@@ -21,10 +21,6 @@
     return typeof text === "string" && text.trim().toLowerCase() === "shorts";
   }
 
-  function isTopbarLogo(target) {
-    return Boolean(target && typeof target.closest === "function" && target.closest(globalThis.YouTubeLeanConstants.topbarLogoSelector));
-  }
-
   function buildLocalSearchUrl(searchPageUrl, query) {
     return `${searchPageUrl}?q=${encodeURIComponent(query)}`;
   }
@@ -43,7 +39,6 @@
     isVideoTile,
     isShortsLabel,
     buildLeanWatchUrl,
-    buildLocalSearchUrl,
-    isTopbarLogo
+    buildLocalSearchUrl
   });
 })();

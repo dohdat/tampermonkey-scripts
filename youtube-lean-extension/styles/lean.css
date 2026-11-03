@@ -6,8 +6,8 @@ ytd-guide-renderer,
 }
 
 html[data-youtube-lean-mode="true"] ytd-masthead #guide-button,
-html[data-youtube-lean-mode="true"] ytd-masthead #center,
-html[data-youtube-lean-mode="true"] ytd-masthead #end {
+html[data-youtube-lean-mode="true"]:not([data-youtube-lean-home="true"]) ytd-masthead #center,
+html[data-youtube-lean-mode="true"]:not([data-youtube-lean-home="true"]) ytd-masthead #end {
   display: none !important;
 }
 
@@ -20,18 +20,6 @@ html[data-youtube-lean-watch="true"] .youtube-lean-header-search {
 
 html[data-youtube-lean-watch="true"] ytd-masthead ytd-topbar-logo-renderer {
   opacity: .22;
-}
-
-html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-player-overlay,
-html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-player-overlay-instream-info,
-html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-text,
-html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-message-container,
-html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-preview-container,
-html[data-youtube-lean-watch="true"] #movie_player .ytp-ad-image-overlay,
-html[data-youtube-lean-watch="true"] #movie_player .ytp-video-interstitial-buttoned-centered-layout__content {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  visibility: hidden !important;
 }
 
 .youtube-lean-header-search {
@@ -123,9 +111,6 @@ html[data-youtube-lean-mode="true"] ytd-rich-item-renderer:has(a[href^="/shorts/
 html[data-youtube-lean-mode="true"] ytd-video-renderer:has(a[href^="/shorts/"]),
 html[data-youtube-lean-mode="true"] ytd-compact-video-renderer:has(a[href^="/shorts/"]),
 html[data-youtube-lean-mode="true"] ytd-guide-entry-renderer:has(a[href^="/shorts/"]),
-html[data-youtube-lean-mode="true"] ytd-display-ad-renderer,
-html[data-youtube-lean-mode="true"] ytd-ad-slot-renderer,
-html[data-youtube-lean-mode="true"] ytd-promoted-sparkles-web-renderer,
 ytd-watch-flexy #secondary,
 ytd-watch-flexy #below,
 ytd-watch-flexy ytd-comments,

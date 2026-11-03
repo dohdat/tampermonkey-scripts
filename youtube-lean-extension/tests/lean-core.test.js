@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-const context = vm.createContext({ URLSearchParams, globalThis: {} });
+const context = vm.createContext({ URL, URLSearchParams, globalThis: {} });
 for (const file of ["src/core/constants.js", "src/core/lean-core.js"]) {
   vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 }
@@ -18,10 +18,6 @@ assert.equal(core.isVideoTile({ closest: (selector) => selector.includes("ytd-ri
 assert.equal(core.isVideoTile({ closest: () => null }), false);
 assert.equal(core.isShortsLabel(" Shorts "), true);
 assert.equal(core.isShortsLabel("Shorts feed"), false);
-assert.equal(core.isTopbarLogo({ closest: (selector) => selector.includes("ytd-topbar-logo-renderer") ? {} : null }), true);
-assert.equal(core.isTopbarLogo({ closest: () => null }), false);
-assert.equal(context.globalThis.YouTubeLeanConstants.adSkipSelector.includes("ytp-ad-skip-button-modern"), true);
-assert.equal(context.globalThis.YouTubeLeanConstants.adSkipSelector.includes("ytp-skip-ad-button"), true);
 assert.equal(core.buildLocalSearchUrl("chrome-extension://test/search.html", "pixel art games"), "chrome-extension://test/search.html?q=pixel%20art%20games");
 assert.equal(core.buildLeanWatchUrl("dQw4w9WgXcQ"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
 assert.equal(core.buildLeanWatchUrl("invalid"), "");

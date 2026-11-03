@@ -4,11 +4,6 @@
   let removeListeners = null;
   let shortsCleanupTimers = [];
   let headerSetupTimers = [];
-  let adSkipObserver = null;
-  let adSkipPlayerObserver = null;
-  let adSkipFrame = null;
-  let clickedAdSkipButtons = new WeakSet();
-  let adPlaybackState = null;
   let headerSuggestionsTimer = null;
   let headerSuggestionsRequest = null;
   let headerSuggestionIndex = -1;
@@ -30,18 +25,20 @@
   function updateRouteState() {
     const pathname = window.location.pathname;
     if (globalThis.YouTubeLeanCore.isHomePath(pathname)) {
-      const localSearchPageUrl = getLocalSearchPageUrl();
-      if (localSearchPageUrl) {
-        window.location.replace(localSearchPageUrl);
-      }
+      document.documentElement.setAttribute("data-test-skedpal", "youtube-lean-root");
+      document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.homeAttribute, "true");
+      document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.leanAttribute, "true");
+      document.documentElement.setAttribute("data-youtube-lean-watch", "false");
+      scheduleShortsCleanups();
       return;
     }
 
+    const isWatchPage = globalThis.YouTubeLeanCore.isWatchPath(pathname);
     document.documentElement.setAttribute("data-test-skedpal", "youtube-lean-root");
     document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.homeAttribute, String(globalThis.YouTubeLeanCore.isHomePath(pathname)));
     document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.leanAttribute, "true");
-    document.documentElement.setAttribute("data-youtube-lean-watch", String(globalThis.YouTubeLeanCore.isWatchPath(pathname)));
-    if (!globalThis.YouTubeLeanCore.isWatchPath(pathname)) {
+    document.documentElement.setAttribute("data-youtube-lean-watch", String(isWatchPage));
+    if (!isWatchPage) {
       stopMastheadHeightObserver();
     }
 
@@ -52,7 +49,6 @@
 
     scheduleShortsCleanups();
     scheduleLeanHeader();
-    scheduleAdSkipObserver();
   }
 
   function onNavigationFinished() {
@@ -101,23 +97,6 @@
       event.preventDefault();
       event.stopImmediatePropagation();
     }
-  }
-
-  function onTopbarLogoClick(event) {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    if (!globalThis.YouTubeLeanCore.isTopbarLogo(event.target)) {
-      return;
-    }
-
-    const localSearchPageUrl = getLocalSearchPageUrl();
-    if (!localSearchPageUrl) {
-      return;
-    }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    window.location.assign(localSearchPageUrl);
   }
 
   function onLeanHeaderSearchSubmit(event) {
@@ -262,160 +241,8 @@
     leanHeaderSuggestions = null;
   }
 
-  function clickVisibleAdSkipButton() {
-    const player = document.querySelector("#movie_player");
-    if (!player || !player.classList.contains("ad-showing")) {
-      return false;
-    }
-    const skipButtons = player.querySelectorAll(globalThis.YouTubeLeanConstants.adSkipSelector);
-    for (const button of skipButtons) {
-      if (isEnabledAdSkipButton(button) && !clickedAdSkipButtons.has(button)) {
-        clickedAdSkipButtons.add(button);
-        button.click();
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function isEnabledAdSkipButton(button) {
-    return button.getClientRects().length > 0 &&
-      !button.disabled &&
-      button.getAttribute("aria-disabled") !== "true" &&
-      !button.classList.contains("ytp-ad-skip-button-disabled") &&
-      !button.classList.contains("ytp-button-disabled");
-  }
-
-  function onAdPlayerMutations() {
-    handleAdPlayback();
-    scheduleAdSkipFrame();
-  }
-
-  function onAdPlayerRootMutations() {
-    setupAdSkipObserver();
-  }
-
-  function handleAdPlayback() {
-    if (!clickVisibleAdSkipButton()) {
-      speedUpUnskippableAd();
-    }
-  }
-
-  function onAdSkipAnimationFrame() {
-    adSkipFrame = null;
-    handleAdPlayback();
-  }
-
-  function scheduleAdSkipFrame() {
-    if (adSkipFrame === null) {
-      adSkipFrame = window.requestAnimationFrame(onAdSkipAnimationFrame);
-    }
-  }
-
-  function stopAdSkipObserver() {
-    if (adSkipObserver) {
-      adSkipObserver.disconnect();
-      adSkipObserver = null;
-    }
-    if (adSkipPlayerObserver) {
-      adSkipPlayerObserver.disconnect();
-      adSkipPlayerObserver = null;
-    }
-    if (adSkipFrame !== null) {
-      window.cancelAnimationFrame(adSkipFrame);
-      adSkipFrame = null;
-    }
-    clickedAdSkipButtons = new WeakSet();
-    restoreAdPlayback();
-  }
-
-  function restoreAdPlayback() {
-    if (!adPlaybackState) {
-      return;
-    }
-    const video = document.querySelector("video.html5-main-video");
-    if (video) {
-      video.muted = adPlaybackState.muted;
-      video.volume = adPlaybackState.volume;
-      video.playbackRate = adPlaybackState.playbackRate;
-    }
-    adPlaybackState = null;
-  }
-
-  function speedUpUnskippableAd() {
-    const player = document.querySelector("#movie_player");
-    const video = document.querySelector("video.html5-main-video");
-    if (!player || !video || !player.classList.contains("ad-showing")) {
-      restoreAdPlayback();
-      return;
-    }
-    if (!adPlaybackState) {
-      adPlaybackState = {
-        muted: video.muted,
-        playbackRate: video.playbackRate,
-        volume: video.volume
-      };
-    }
-    video.muted = true;
-    video.playbackRate = 16;
-    fastForwardAd(video);
-    video.play().catch(onAdPlaybackError);
-  }
-
-  function fastForwardAd(video) {
-    if (!Number.isFinite(video.duration) || video.duration <= 0) {
-      return;
-    }
-    const adEnd = Math.max(0, video.duration - 0.1);
-    if (video.currentTime < adEnd) {
-      video.currentTime = adEnd;
-    }
-  }
-
-  function onAdPlaybackError() {
-    // Playback can be user-gesture gated; the skip observer remains active.
-  }
-
-  function setupAdSkipObserver() {
-    if (!globalThis.YouTubeLeanCore.isWatchPath(window.location.pathname)) {
-      return;
-    }
-    const player = document.querySelector("#movie_player");
-    if (!player) {
-      if (adSkipPlayerObserver) {
-        return;
-      }
-      adSkipPlayerObserver = new MutationObserver(onAdPlayerRootMutations);
-      adSkipPlayerObserver.observe(document.documentElement, {
-        childList: true,
-        subtree: true
-      });
-      return;
-    }
-    if (adSkipObserver) {
-      return;
-    }
-    if (adSkipPlayerObserver) {
-      adSkipPlayerObserver.disconnect();
-      adSkipPlayerObserver = null;
-    }
-    handleAdPlayback();
-    adSkipObserver = new MutationObserver(onAdPlayerMutations);
-    adSkipObserver.observe(player, {
-      attributes: true,
-      attributeFilter: ["aria-disabled", "aria-hidden", "class", "disabled", "style"],
-      childList: true,
-      subtree: true
-    });
-  }
-
-  function scheduleAdSkipObserver() {
-    stopAdSkipObserver();
-    setupAdSkipObserver();
-  }
-
   function setupLeanHeader() {
-    if (removeLeanHeader || document.querySelector("[data-test-skedpal='youtube-lean-header-search']")) {
+    if (globalThis.YouTubeLeanCore.isHomePath(window.location.pathname) || removeLeanHeader || document.querySelector("[data-test-skedpal='youtube-lean-header-search']")) {
       return;
     }
 
@@ -514,7 +341,6 @@
     stopMastheadHeightObserver();
     clearShortsCleanupTimers();
     clearHeaderSetupTimers();
-    stopAdSkipObserver();
     if (removeLeanHeader) {
       removeLeanHeader();
       removeLeanHeader = null;
@@ -532,7 +358,6 @@
     }
     stopMastheadHeightObserver();
     clearShortsCleanupTimers();
-    stopAdSkipObserver();
   }
 
   function onPageHide() {
@@ -544,14 +369,12 @@
     window.addEventListener("pagehide", onPageHide, true);
     document.addEventListener("pointerover", onTilePointerOver, true);
     document.addEventListener("mouseover", onTileMouseOver, true);
-    document.addEventListener("click", onTopbarLogoClick, true);
 
     return function removeAllListeners() {
       window.removeEventListener("yt-navigate-finish", onNavigationFinished, true);
       window.removeEventListener("pagehide", onPageHide, true);
       document.removeEventListener("pointerover", onTilePointerOver, true);
       document.removeEventListener("mouseover", onTileMouseOver, true);
-      document.removeEventListener("click", onTopbarLogoClick, true);
     };
   }
 

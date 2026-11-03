@@ -8,9 +8,6 @@
   const status = document.querySelector("#youtube-search-status");
   const results = document.querySelector("#youtube-search-results");
   const homeRefreshButton = document.querySelector("#youtube-home-refresh");
-  const loadingPlayer = document.querySelector("#youtube-video-loading .video-loading-player");
-  const loadingTitle = document.querySelector("#youtube-video-loading .video-loading-title");
-  const loadingMetadata = document.querySelector("#youtube-video-loading .video-loading-metadata");
   const sentinel = document.querySelector("#youtube-search-sentinel");
   let suggestionsTimer = null;
   let suggestionsRequest = null;
@@ -22,8 +19,6 @@
   let warmupRequest = null;
   let resultCount = 0;
   let activeSuggestionIndex = -1;
-  let pendingVideoUrl = "";
-  let navigationTimer = null;
   let displayedHomeItems = [];
   let pendingHomeItems = null;
   let pendingHomeReconcileTimer = null;
@@ -120,35 +115,6 @@
       credentials: "omit",
       signal: warmupRequest.signal
     }).catch(() => {});
-  }
-
-  function openPendingVideo() {
-    navigationTimer = null;
-    if (pendingVideoUrl) {
-      window.location.assign(pendingVideoUrl);
-    }
-  }
-
-  function onResultClick(event) {
-    const link = event.target.closest("a[data-test-skedpal='youtube-lean-search-result']");
-    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    if (pendingVideoUrl) {
-      return;
-    }
-    pendingVideoUrl = link.href;
-    const thumbnail = link.querySelector("img");
-    const title = link.querySelector(".result-title");
-    const metadata = link.querySelector(".result-metadata");
-    loadingPlayer.style.backgroundImage = thumbnail && thumbnail.currentSrc ? `url("${thumbnail.currentSrc}")` : "";
-    loadingTitle.textContent = title ? title.textContent : "";
-    loadingMetadata.textContent = metadata ? metadata.textContent : "";
-    document.body.dataset.youtubeLeanNavigating = "true";
-    window.requestAnimationFrame(() => {
-      navigationTimer = window.setTimeout(openPendingVideo, 320);
-    });
   }
 
   function getResultDetailsText(item) {
@@ -580,7 +546,6 @@
     input.removeEventListener("input", onSearchInput);
     input.removeEventListener("keydown", onSearchKeyDown);
     suggestions.removeEventListener("click", onSuggestionClick);
-    results.removeEventListener("click", onResultClick);
     results.removeEventListener("pointerout", onResultsPointerOut);
     results.removeEventListener("focusout", onResultsFocusOut);
     homeRefreshButton.removeEventListener("click", onHomeRefreshClick);
@@ -606,10 +571,6 @@
       warmupRequest.abort();
       warmupRequest = null;
     }
-    if (navigationTimer !== null) {
-      window.clearTimeout(navigationTimer);
-      navigationTimer = null;
-    }
     if (pendingHomeReconcileTimer !== null) {
       window.clearTimeout(pendingHomeReconcileTimer);
       pendingHomeReconcileTimer = null;
@@ -621,7 +582,6 @@
   input.addEventListener("input", onSearchInput);
   input.addEventListener("keydown", onSearchKeyDown);
   suggestions.addEventListener("click", onSuggestionClick);
-  results.addEventListener("click", onResultClick);
   results.addEventListener("pointerout", onResultsPointerOut);
   results.addEventListener("focusout", onResultsFocusOut);
   homeRefreshButton.addEventListener("click", onHomeRefreshClick);

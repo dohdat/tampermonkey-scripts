@@ -1,30 +1,18 @@
 {
   "manifest_version": 3,
   "name": "YouTube Lean Player",
-  "version": "0.1.81",
-  "description": "Conservative YouTube ad-request filtering and a lean playback interface with captions enabled by default.",
+  "version": "0.2.4",
+  "description": "A lean YouTube Home and theater-style playback interface with captions enabled by default.",
   "icons": {
     "16": "icons/youtube-16.png",
     "32": "icons/youtube-32.png",
     "48": "icons/youtube-48.png",
     "128": "icons/youtube-128.png"
   },
-  "permissions": ["declarativeNetRequest"],
   "host_permissions": [
     "*://*.youtube.com/*",
-    "*://youtube.com/*",
-    "*://*.googleads.g.doubleclick.net/*",
-    "*://*.googlesyndication.com/*"
+    "*://youtube.com/*"
   ],
-  "declarative_net_request": {
-    "rule_resources": [
-      {
-        "id": "youtube_ad_filters",
-        "enabled": true,
-        "path": "rules/youtube-ad-filters.json"
-      }
-    ]
-  },
   "content_scripts": [
     {
       "matches": ["*://www.youtube.com/*", "*://youtube.com/*"],
@@ -35,7 +23,8 @@
         "src/core/search-core.js",
         "src/content.js"
       ],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "world": "ISOLATED"
     }
   ],
   "web_accessible_resources": [

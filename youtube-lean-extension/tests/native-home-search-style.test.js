@@ -1,0 +1,10 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+
+const css = fs.readFileSync("styles/lean.css", "utf8");
+
+assert.match(css, /html\[data-youtube-lean-mode="true"\]:not\(\[data-youtube-lean-home="true"\]\) ytd-masthead #center,/);
+assert.match(css, /html\[data-youtube-lean-watch="true"\] ytd-masthead #center,/);
+assert.doesNotMatch(css, /html\[data-youtube-lean-mode="true"\] ytd-masthead #center,/);
+
+console.log("native Home search style tests passed");

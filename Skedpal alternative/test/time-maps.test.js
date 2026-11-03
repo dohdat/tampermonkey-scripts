@@ -2125,6 +2125,28 @@ describe("time maps", () => {
     assert.strictEqual(pickerPresets.children[1].attributes["aria-pressed"], "false");
   });
 
+  it("defaults duplicate time ranges from weekend days to the weekends preset", () => {
+    const dayRows = elements.get("timemap-day-rows");
+
+    [0, 6].forEach((sourceDay) => {
+      renderDayRows(dayRows, [{ day: sourceDay, startTime: "08:00", endTime: "10:30" }]);
+
+      const pickerDays = findByTestAttr(dayRows, "timemap-day-duplicate-picker-days");
+      const pickerPresets = findByTestAttr(dayRows, "timemap-day-duplicate-picker-presets");
+      const pickerApply = findByTestAttr(dayRows, "timemap-day-duplicate-picker-apply");
+
+      assert.deepStrictEqual(
+        pickerDays.children.map((button) => button.dataset.selected),
+        sourceDay === 0
+          ? ["false", "false", "false", "false", "false", "false", "true"]
+          : ["true", "false", "false", "false", "false", "false", "false"]
+      );
+      assert.strictEqual(pickerPresets.children[0].dataset.selected, "false");
+      assert.strictEqual(pickerPresets.children[1].dataset.selected, "true");
+      assert.strictEqual(pickerApply.textContent, "Copy to 1 day");
+    });
+  });
+
   it("renders day actions on the bottom time range row", () => {
     const dayRows = elements.get("timemap-day-rows");
     renderDayRows(dayRows, [

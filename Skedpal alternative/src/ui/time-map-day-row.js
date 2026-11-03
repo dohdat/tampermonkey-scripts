@@ -107,7 +107,10 @@ function createDuplicateDayPickerHeader(day) {
 
 function createDuplicateDayPicker(day) {
   const sourceDay = Number(day);
-  const defaultTargetDays = new Set((TIMEMAP_DUPLICATE_DAY_PRESETS[0]?.days || [])
+  const defaultPreset = TIMEMAP_DUPLICATE_DAY_PRESETS.find((preset) =>
+    preset.days.includes(sourceDay)
+  ) || TIMEMAP_DUPLICATE_DAY_PRESETS[0];
+  const defaultTargetDays = new Set((defaultPreset?.days || [])
     .filter((presetDay) => Number(presetDay) !== sourceDay));
   const picker = document.createElement("div");
   picker.className = "timemap-day-duplicate-picker";
@@ -131,7 +134,7 @@ function createDuplicateDayPicker(day) {
     button.className = "timemap-day-duplicate-picker__preset";
     button.textContent = preset.label;
     button.dataset.duplicateDayPreset = preset.days.join(",");
-    button.dataset.selected = preset === TIMEMAP_DUPLICATE_DAY_PRESETS[0] ? "true" : "false";
+    button.dataset.selected = preset === defaultPreset ? "true" : "false";
     button.setAttribute("aria-pressed", button.dataset.selected);
     button.setAttribute("aria-label", `Select ${preset.label}`);
     button.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-preset");
@@ -166,7 +169,7 @@ function createDuplicateDayPicker(day) {
   const applyButton = document.createElement("button");
   applyButton.type = "button";
   applyButton.className = "timemap-day-duplicate-picker__apply";
-  applyButton.textContent = `${TIMEMAP_DUPLICATE_APPLY_LABEL} ${defaultTargetDays.size} days`;
+  applyButton.textContent = `${TIMEMAP_DUPLICATE_APPLY_LABEL} ${defaultTargetDays.size} day${defaultTargetDays.size === 1 ? "" : "s"}`;
   applyButton.disabled = defaultTargetDays.size === 0;
   applyButton.setAttribute("aria-disabled", defaultTargetDays.size === 0 ? "true" : "false");
   applyButton.setAttribute("data-day-duplicate-apply", "true");

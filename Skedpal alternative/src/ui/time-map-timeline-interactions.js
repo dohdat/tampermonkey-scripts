@@ -99,7 +99,14 @@ function createTimeEditorController() {
     return activeEditor?.block === block;
   }
 
-  return { closeTimeEditor, isOpenFor, openTimeEditor };
+  function containsTarget(target) {
+    return Boolean(
+      activeEditor?.node
+      && (activeEditor.node === target || activeEditor.node.contains?.(target))
+    );
+  }
+
+  return { closeTimeEditor, containsTarget, isOpenFor, openTimeEditor };
 }
 
 export function setupTimeMapTimelineInteractionController({
@@ -162,9 +169,18 @@ export function setupTimeMapTimelineInteractionController({
     window.addEventListener("pointercancel", handlePointerUp);
   }
 
+  function handleDocumentPointerDown(event) {
+    if (!editor.containsTarget(event?.target)) {
+      editor.closeTimeEditor();
+    }
+  }
+
+  const documentRef = typeof document === "undefined" ? null : document;
   container.addEventListener("pointerdown", handlePointerDown);
+  documentRef?.addEventListener?.("pointerdown", handleDocumentPointerDown, true);
   return () => {
     container.removeEventListener("pointerdown", handlePointerDown);
+    documentRef?.removeEventListener?.("pointerdown", handleDocumentPointerDown, true);
     clearActiveDrag();
     editor.closeTimeEditor();
   };

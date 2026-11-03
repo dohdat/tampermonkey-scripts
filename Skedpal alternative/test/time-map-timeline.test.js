@@ -110,6 +110,11 @@ class FakeElement {
     this.parentElement = null;
   }
 
+  contains(target) {
+    if (this === target) {return true;}
+    return this.children.some((child) => child.contains?.(target));
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
     if (name.startsWith("data-")) {
@@ -623,7 +628,19 @@ describe("time map timeline helpers", () => {
   it("opens precise time fields after clicking a compact range", () => {
     const originalElement = global.Element;
     const defaultRect = FakeElement.prototype._defaultRect;
-    installDomStubs();
+    const documentListeners = new Map();
+    global.document = {
+      createElement: (tag) => new FakeElement(tag),
+      getElementById: () => null,
+      addEventListener(type, handler) {
+        documentListeners.set(type, handler);
+      },
+      removeEventListener(type, handler) {
+        if (documentListeners.get(type) === handler) {
+          documentListeners.delete(type);
+        }
+      }
+    };
     const container = new FakeElement("div");
     const timeline = new FakeElement("div");
     timeline.dataset.timeline = "mon";
@@ -745,8 +762,12 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(belowEditor.style.top, "34px");
     assert.strictEqual(belowEditor.style.bottom, "auto");
     assert.strictEqual(belowEditor.dataset.editorPlacement, "below");
-    belowEditor.children[3].dispatchEvent({ type: "click" });
+    documentListeners.get("pointerdown")({ target: belowEditor.children[0].children[1] });
+    assert.strictEqual(timeline.children.includes(belowEditor), true);
+    documentListeners.get("pointerdown")({ target: new FakeElement("button") });
+    assert.strictEqual(timeline.children.includes(belowEditor), false);
     cleanup();
+    assert.strictEqual(documentListeners.has("pointerdown"), false);
     FakeElement.prototype._defaultRect = defaultRect;
     global.Element = originalElement;
   });

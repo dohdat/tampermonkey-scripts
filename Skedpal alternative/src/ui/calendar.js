@@ -277,7 +277,10 @@ export function syncCalendarViewRuntime() {
       onRender: renderCalendar,
       onEventClick: handleCalendarGridClick
     });
-    ensureCalendarScrollPerformanceHandlers(domRefs.calendarGrid);
+    ensureCalendarScrollPerformanceHandlers(
+      domRefs.calendarGrid,
+      getCalendarScrollPerformanceTarget()
+    );
     updateNowIndicator();
     return;
   }
@@ -405,6 +408,11 @@ function isCalendarVisible() {
     isCalendarSplitVisible(),
     domRefs.appShell?.dataset?.activeView
   );
+}
+
+function getCalendarScrollPerformanceTarget() {
+  if (isCalendarSplitVisible()) {return domRefs.calendarGrid;}
+  return typeof window !== "undefined" ? window : domRefs.calendarGrid;
 }
 
 function handleCalendarTodayClick() {

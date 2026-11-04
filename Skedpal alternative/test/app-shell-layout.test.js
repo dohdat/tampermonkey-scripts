@@ -1402,7 +1402,7 @@ describe("app shell layout", () => {
       css.includes(".calendar-schedule-group-rail__icon{position:absolute;left:0;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:var(--size-14px);height:var(--size-14px);border-radius:var(--size-999px);background:var(--color-slate-950);color:var(--color-white);box-shadow:0 0 0 var(--size-1px) var(--color-slate-950),0 0 0 var(--size-2px) rgba(var(--color-lime-300-rgb),.95),0 var(--size-2px) var(--size-8px) rgba(var(--color-black-rgb),.55);transform:translateY(-50%);opacity:1;pointer-events:auto}")
     );
     assert.ok(
-      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event{transition:none;box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
+      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event{transition:none;box-shadow:none}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event:not(.calendar-event--pinned):not([data-event-pinned="true"]) .calendar-event-pin-ribbon{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}')
@@ -1411,10 +1411,10 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--pinned,')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] [data-event-pinned="true"]{box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
+      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] [data-event-pinned="true"]{box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--selected[data-event-pinned="true"]{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
+      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--selected[data-event-pinned="true"]{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .open-in-new-tab-icon{opacity:0!important;transform:none!important;transition:none!important}')

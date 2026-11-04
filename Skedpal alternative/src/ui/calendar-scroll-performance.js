@@ -1,6 +1,7 @@
 import { CALENDAR_SCROLL_PERFORMANCE_DEBOUNCE_MS } from "./constants.js";
 
 let calendarScrollIdleTimer = null, calendarScrollPerformanceGrid = null;
+let calendarScrollPerformanceTarget = null;
 
 function getTimerTarget() {
   if (typeof window !== "undefined") {
@@ -45,18 +46,24 @@ function handleCalendarGridScroll() {
 
 export function cleanupCalendarScrollPerformanceHandlers() {
   const trackedGrid = calendarScrollPerformanceGrid;
-  if (trackedGrid?.removeEventListener) {
-    trackedGrid.removeEventListener("scroll", handleCalendarGridScroll);
+  const trackedTarget = calendarScrollPerformanceTarget;
+  if (trackedTarget?.removeEventListener) {
+    trackedTarget.removeEventListener("scroll", handleCalendarGridScroll);
   }
   calendarScrollPerformanceGrid = null;
+  calendarScrollPerformanceTarget = null;
   clearCalendarScrollIdleTimer();
   setCalendarScrollingState(false, trackedGrid);
 }
 
-export function ensureCalendarScrollPerformanceHandlers(calendarGrid) {
-  if (!calendarGrid?.addEventListener) {return;}
-  if (calendarScrollPerformanceGrid === calendarGrid) {return;}
+export function ensureCalendarScrollPerformanceHandlers(calendarGrid, scrollTarget = calendarGrid) {
+  if (!calendarGrid?.dataset || !scrollTarget?.addEventListener) {return;}
+  if (
+    calendarScrollPerformanceGrid === calendarGrid &&
+    calendarScrollPerformanceTarget === scrollTarget
+  ) {return;}
   cleanupCalendarScrollPerformanceHandlers();
-  calendarGrid.addEventListener("scroll", handleCalendarGridScroll, { passive: true });
+  scrollTarget.addEventListener("scroll", handleCalendarGridScroll, { passive: true });
   calendarScrollPerformanceGrid = calendarGrid;
+  calendarScrollPerformanceTarget = scrollTarget;
 }

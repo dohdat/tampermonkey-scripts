@@ -224,8 +224,9 @@ function withCalendarTimerStubs(run) {
   const timeoutFns = [];
 
   globalThis.window = globalThis.window || globalThis;
-  globalThis.window.addEventListener = () => {};
-  globalThis.window.removeEventListener = () => {};
+  const windowHandlers = {};
+  globalThis.window.addEventListener = (type, handler) => { windowHandlers[type] = handler; };
+  globalThis.window.removeEventListener = (type) => { delete windowHandlers[type]; };
   globalThis.setInterval = () => 1;
   globalThis.clearInterval = () => {};
   globalThis.setTimeout = (handler) => {
@@ -239,7 +240,7 @@ function withCalendarTimerStubs(run) {
   globalThis.window.clearTimeout = globalThis.clearTimeout;
 
   try {
-    run(timeoutFns);
+    run(timeoutFns, windowHandlers);
   } finally {
     cleanupCalendarView();
     globalThis.window = originalWindow;
@@ -892,15 +893,15 @@ describe("calendar view", () => {
     }
   });
 
-  it("marks the calendar grid while scrolling and clears it after idle", () => {
+  it("marks the full calendar grid while the viewport scrolls and clears it after idle", () => {
     domRefs.appShell.dataset.activeView = "calendar";
 
-    withCalendarTimerStubs((timeoutFns) => {
+    withCalendarTimerStubs((timeoutFns, windowHandlers) => {
       initCalendarView();
 
-      assert.strictEqual(typeof domRefs.calendarGrid._handlers.scroll, "function");
+      assert.strictEqual(typeof windowHandlers.scroll, "function");
 
-      domRefs.calendarGrid._handlers.scroll();
+      windowHandlers.scroll();
 
       assert.strictEqual(domRefs.calendarGrid.dataset.calendarScrolling, "true");
       assert.strictEqual(timeoutFns.length > 0, true);
@@ -909,11 +910,22 @@ describe("calendar view", () => {
 
       assert.strictEqual(domRefs.calendarGrid.dataset.calendarScrolling, undefined);
 
-      domRefs.calendarGrid._handlers.scroll();
+      windowHandlers.scroll();
       cleanupCalendarView();
 
-      assert.strictEqual(domRefs.calendarGrid._handlers.scroll, undefined);
+      assert.strictEqual(windowHandlers.scroll, undefined);
       assert.strictEqual(domRefs.calendarGrid.dataset.calendarScrolling, undefined);
+
+      domRefs.tasksCalendarSplitWrap.dataset.split = "true";
+      initCalendarView();
+
+      assert.strictEqual(typeof domRefs.calendarGrid._handlers.scroll, "function");
+
+      domRefs.calendarGrid._handlers.scroll();
+
+      assert.strictEqual(domRefs.calendarGrid.dataset.calendarScrolling, "true");
+      cleanupCalendarView();
+      assert.strictEqual(domRefs.calendarGrid._handlers.scroll, undefined);
     });
   });
 });

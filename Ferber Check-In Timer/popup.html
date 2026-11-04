@@ -49,6 +49,17 @@
         <label class="schedule-row" data-test-skedpal="ferber-third-interval"><span>Third check and onward</span><input id="third-interval" type="number" min="1" max="120" step="1" inputmode="numeric" aria-label="Third and later check interval in minutes" value="10"></label>
       </section>
 
+      <section class="history" aria-labelledby="history-title" data-test-skedpal="ferber-history">
+        <h2 id="history-title" data-test-skedpal="ferber-history-title">Check-in history</h2>
+        <p class="history-summary" id="history-summary" data-test-skedpal="ferber-history-summary">No check-ins logged today.</p>
+        <section class="history-chart-section" aria-labelledby="history-chart-title" data-test-skedpal="ferber-history-chart-section">
+          <h3 id="history-chart-title" data-test-skedpal="ferber-history-chart-title">Last 7 days</h3>
+          <p class="history-chart-help" data-test-skedpal="ferber-history-chart-help">Bar height shows logged check-ins.</p>
+          <ol class="history-chart" id="history-chart" aria-label="Check-ins over the last 7 days" data-test-skedpal="ferber-history-chart"></ol>
+        </section>
+        <ul class="history-list" id="history-list" data-test-skedpal="ferber-history-list"></ul>
+      </section>
+
       <p class="note" data-test-skedpal="ferber-note">These representative intervals are a starting point, not a rule. Adjust or stop if this does not feel right for your family.</p>
     </main>
     <script type="module" src="src/popup.js"></script>

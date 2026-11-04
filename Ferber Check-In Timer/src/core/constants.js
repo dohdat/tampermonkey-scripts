@@ -1,4 +1,12 @@
 export const ALARM_NAME = "ferber-next-check";
+export const BADGE_REFRESH_ALARM_NAME = "ferber-badge-refresh";
+export const BADGE_REFRESH_INTERVAL_MINUTES = 0.5;
+export const BADGE_REFRESH_INTERVAL_MS = 1000;
+export const BADGE_COLORS = {
+  active: "#7C3AED",
+  due: "#C2410C",
+  paused: "#64748B"
+};
 export const DEFAULT_NIGHT = 1;
 export const DEFAULT_TIMER_STATE = {
   selectedNight: DEFAULT_NIGHT,
@@ -21,6 +29,7 @@ export const NIGHT_SCHEDULES = [
 ];
 export const CHECK_LABELS = ["First check", "Second check", "Third check", "Next check"];
 export const STORAGE_KEY = "ferberTimerState";
+export const HISTORY_STORAGE_KEY = "ferberCheckInHistory";
 export const MINUTE_IN_MS = 60 * 1000;
 export const CLOCK_UPDATE_INTERVAL_MS = 250;
 export const MIN_INTERVAL_MINUTES = 1;

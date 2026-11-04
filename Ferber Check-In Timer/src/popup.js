@@ -2,6 +2,7 @@ import {
   ALARM_NAME,
   CLOCK_UPDATE_INTERVAL_MS,
   DEFAULT_TIMER_STATE,
+  HISTORY_STORAGE_KEY,
   MAX_INTERVAL_MINUTES,
   MIN_INTERVAL_MINUTES,
   STORAGE_KEY
@@ -16,8 +17,16 @@ import {
   pauseTimerState,
   resumeTimerState
 } from "./core/timer.js";
+import {
+  createCheckInHistoryEntry,
+  formatWaitDuration,
+  getDailyHistorySummaries,
+  getLocalDateKey,
+  getRecentDailyHistorySummaries
+} from "./core/history.js";
 
 let timerState = { ...DEFAULT_TIMER_STATE };
+let checkInHistory = [];
 let clockIntervalId = null;
 
 const elements = {
@@ -32,7 +41,10 @@ const elements = {
   resetButton: document.querySelector("#reset-button"),
   firstInterval: document.querySelector("#first-interval"),
   secondInterval: document.querySelector("#second-interval"),
-  thirdInterval: document.querySelector("#third-interval")
+  thirdInterval: document.querySelector("#third-interval"),
+  historySummary: document.querySelector("#history-summary"),
+  historyChart: document.querySelector("#history-chart"),
+  historyList: document.querySelector("#history-list")
 };
 
 function getStoredTimerState() {
@@ -44,6 +56,16 @@ function getStoredTimerState() {
 
 function saveTimerState() {
   return chrome.storage.local.set({ [STORAGE_KEY]: timerState });
+}
+
+function getStoredCheckInHistory() {
+  return chrome.storage.local.get(HISTORY_STORAGE_KEY).then((result) =>
+    Array.isArray(result[HISTORY_STORAGE_KEY]) ? result[HISTORY_STORAGE_KEY] : []
+  );
+}
+
+function saveCheckInHistory() {
+  return chrome.storage.local.set({ [HISTORY_STORAGE_KEY]: checkInHistory });
 }
 
 function scheduleCurrentAlarm() {
@@ -90,6 +112,88 @@ function renderTimer() {
   elements.skipButton.hidden = !isActive;
   elements.checkInButton.hidden = !isReady;
   renderSchedule();
+  renderHistory();
+}
+
+function renderHistory() {
+  const summaries = getDailyHistorySummaries(checkInHistory);
+  const todayKey = getLocalDateKey(Date.now());
+  const todaySummary = summaries.find((summary) => summary.dateKey === todayKey);
+
+  elements.historySummary.textContent = todaySummary
+    ? `Today: ${formatCheckInCount(todaySummary.checkInCount)} · ${formatWaitDuration(todaySummary.totalWaitedMs)} waiting.`
+    : "No check-ins logged today.";
+  renderHistoryChart();
+  elements.historyList.replaceChildren(...summaries.map(createHistoryRow));
+}
+
+function renderHistoryChart() {
+  const chartSummaries = getRecentDailyHistorySummaries(checkInHistory);
+  const maxCheckInCount = Math.max(1, ...chartSummaries.map((summary) => summary.checkInCount));
+
+  elements.historyChart.replaceChildren(
+    ...chartSummaries.map((summary) => createHistoryChartColumn(summary, maxCheckInCount))
+  );
+}
+
+function createHistoryChartColumn(summary, maxCheckInCount) {
+  const column = document.createElement("li");
+  const value = document.createElement("span");
+  const track = document.createElement("span");
+  const bar = document.createElement("span");
+  const label = document.createElement("span");
+  const barHeight = summary.checkInCount === 0
+    ? 0
+    : Math.max(18, (summary.checkInCount / maxCheckInCount) * 100);
+
+  column.className = "history-chart-column";
+  column.dataset.testSkedpal = "ferber-history-chart-column";
+  column.title = `${formatHistoryDate(summary.dateKey)}: ${formatCheckInCount(summary.checkInCount)} · ${formatWaitDuration(summary.totalWaitedMs)}`;
+  value.className = "history-chart-value";
+  value.dataset.testSkedpal = "ferber-history-chart-value";
+  value.textContent = String(summary.checkInCount);
+  track.className = "history-chart-bar-track";
+  track.dataset.testSkedpal = "ferber-history-chart-track";
+  bar.className = `history-chart-bar${summary.checkInCount === 0 ? " is-empty" : ""}`;
+  bar.dataset.testSkedpal = "ferber-history-chart-bar";
+  bar.style.setProperty("--history-chart-bar-height", `${barHeight}%`);
+  label.className = "history-chart-label";
+  label.dataset.testSkedpal = "ferber-history-chart-label";
+  label.textContent = formatHistoryChartDay(summary.dateKey);
+  track.append(bar);
+  column.append(value, track, label);
+  return column;
+}
+
+function createHistoryRow(summary) {
+  const row = document.createElement("li");
+  const date = document.createElement("strong");
+  const details = document.createElement("span");
+
+  row.className = "history-row";
+  row.dataset.testSkedpal = "ferber-history-row";
+  date.dataset.testSkedpal = "ferber-history-date";
+  details.dataset.testSkedpal = "ferber-history-details";
+  date.textContent = formatHistoryDate(summary.dateKey);
+  details.textContent = `${formatCheckInCount(summary.checkInCount)} · ${formatWaitDuration(summary.totalWaitedMs)}`;
+  row.append(date, details);
+  return row;
+}
+
+function formatCheckInCount(checkInCount) {
+  return `${checkInCount} ${checkInCount === 1 ? "check-in" : "check-ins"}`;
+}
+
+function formatHistoryDate(dateKey) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
+    .format(new Date(year, month - 1, day));
+}
+
+function formatHistoryChartDay(dateKey) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Intl.DateTimeFormat(undefined, { weekday: "short" })
+    .format(new Date(year, month - 1, day));
 }
 
 function startClockUpdates() {
@@ -142,8 +246,13 @@ function onPauseClick() {
 }
 
 function onCheckInClick() {
+  const checkedInAt = Date.now();
+  checkInHistory = [
+    createCheckInHistoryEntry(timerState, getCurrentIntervals(), checkedInAt),
+    ...checkInHistory
+  ];
   timerState = buildNextTimerState(timerState, Date.now(), getCurrentIntervals());
-  saveTimerState().then(scheduleCurrentAlarm).then(renderTimer);
+  Promise.all([saveTimerState(), saveCheckInHistory()]).then(scheduleCurrentAlarm).then(renderTimer);
 }
 
 function onSkipClick() {
@@ -220,8 +329,9 @@ function teardown() {
 }
 
 function initialize() {
-  getStoredTimerState().then((storedTimerState) => {
+  Promise.all([getStoredTimerState(), getStoredCheckInHistory()]).then(([storedTimerState, storedHistory]) => {
     timerState = storedTimerState;
+    checkInHistory = storedHistory;
     if (timerState.isRunning && !timerState.isPaused && !timerState.isDue && getRemainingMs(timerState) === 0) {
       timerState = { ...timerState, isDue: true, endsAt: null, remainingMs: 0 };
       saveTimerState().then(scheduleCurrentAlarm);

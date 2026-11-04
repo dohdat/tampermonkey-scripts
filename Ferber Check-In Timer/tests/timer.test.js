@@ -9,7 +9,15 @@ import {
   pauseTimerState,
   resumeTimerState
 } from "../src/core/timer.js";
-import { DEFAULT_TIMER_STATE, MINUTE_IN_MS } from "../src/core/constants.js";
+import { getBadgeRefreshDelayMs, getTimerBadge } from "../src/core/badge.js";
+import { shouldNotifyForTimerStateChange } from "../src/core/notifications.js";
+import {
+  createCheckInHistoryEntry,
+  formatWaitDuration,
+  getDailyHistorySummaries,
+  getRecentDailyHistorySummaries
+} from "../src/core/history.js";
+import { BADGE_COLORS, DEFAULT_TIMER_STATE, MINUTE_IN_MS } from "../src/core/constants.js";
 
 test("uses the representative Night 1 progression and repeats its final interval", () => {
   assert.equal(getIntervalMinutes(1, 0), 3);
@@ -70,4 +78,94 @@ test("marks a timer ready when a shortened interval has already elapsed", () => 
 test("formats a remaining duration as a readable clock", () => {
   assert.equal(formatDuration(61000), "01:01");
   assert.equal(formatDuration(0), "00:00");
+});
+
+test("shows the active countdown in the toolbar badge", () => {
+  const now = 1000;
+  const timerState = buildNextTimerState({ ...DEFAULT_TIMER_STATE, selectedNight: 1 }, now, [9, 9, 9]);
+
+  assert.deepEqual(getTimerBadge(timerState, now + 6 * MINUTE_IN_MS + 24 * 1000), {
+    text: "2:36",
+    color: BADGE_COLORS.active,
+    title: "Next check-in: 02:36"
+  });
+});
+
+test("keeps the saved countdown visible while paused and flags a due check", () => {
+  const now = 1000;
+  const startedTimer = buildNextTimerState({ ...DEFAULT_TIMER_STATE, selectedNight: 1 }, now);
+  const pausedTimer = pauseTimerState(startedTimer, now + MINUTE_IN_MS);
+
+  assert.deepEqual(getTimerBadge(pausedTimer, now + 2 * MINUTE_IN_MS), {
+    text: "2:00",
+    color: BADGE_COLORS.paused,
+    title: "Paused: 02:00"
+  });
+  assert.deepEqual(getTimerBadge({ ...pausedTimer, isDue: true, remainingMs: 0 }), {
+    text: "GO!",
+    color: BADGE_COLORS.due,
+    title: "Check-in time"
+  });
+});
+
+test("refreshes the badge when the displayed countdown second changes", () => {
+  const timerState = {
+    ...DEFAULT_TIMER_STATE,
+    isRunning: true,
+    endsAt: 192456
+  };
+
+  assert.equal(getBadgeRefreshDelayMs(timerState, 12456), 1000);
+  assert.equal(getBadgeRefreshDelayMs(timerState, 12700), 756);
+  assert.equal(getBadgeRefreshDelayMs({ ...timerState, isPaused: true }, 12700), null);
+});
+
+test("notifies only when a timer becomes due", () => {
+  assert.equal(
+    shouldNotifyForTimerStateChange(
+      { ...DEFAULT_TIMER_STATE, isRunning: true, isDue: false },
+      { ...DEFAULT_TIMER_STATE, isRunning: true, isDue: true }
+    ),
+    true
+  );
+  assert.equal(
+    shouldNotifyForTimerStateChange(
+      { ...DEFAULT_TIMER_STATE, isRunning: true, isDue: true },
+      { ...DEFAULT_TIMER_STATE, isRunning: true, isDue: true }
+    ),
+    false
+  );
+});
+
+test("records completed check-ins and summarizes them by day", () => {
+  const timerState = { ...DEFAULT_TIMER_STATE, selectedNight: 1, checkIndex: 1 };
+  const firstEntry = createCheckInHistoryEntry(timerState, [3, 5, 10], new Date(2026, 10, 4, 1).getTime());
+  const secondEntry = createCheckInHistoryEntry(timerState, [3, 5, 10], new Date(2026, 10, 4, 2).getTime());
+  const olderEntry = createCheckInHistoryEntry(timerState, [3, 5, 10], new Date(2026, 10, 3, 2).getTime());
+
+  assert.deepEqual(getDailyHistorySummaries([olderEntry, firstEntry, secondEntry]), [
+    { dateKey: "2026-11-04", checkInCount: 2, totalWaitedMs: 10 * MINUTE_IN_MS },
+    { dateKey: "2026-11-03", checkInCount: 1, totalWaitedMs: 5 * MINUTE_IN_MS }
+  ]);
+  assert.equal(formatWaitDuration(65 * MINUTE_IN_MS), "1 hr 5 min");
+});
+
+test("fills the seven-day chart with quiet days as well as logged check-ins", () => {
+  const entry = createCheckInHistoryEntry(
+    { ...DEFAULT_TIMER_STATE, selectedNight: 1 },
+    [3, 5, 10],
+    new Date(2026, 10, 3, 2).getTime()
+  );
+
+  const chartSummaries = getRecentDailyHistorySummaries(
+    [entry],
+    3,
+    new Date(2026, 10, 4, 12).getTime()
+  );
+
+  assert.deepEqual(chartSummaries.map((summary) => [summary.dateKey, summary.checkInCount]), [
+    ["2026-11-02", 0],
+    ["2026-11-03", 1],
+    ["2026-11-04", 0]
+  ]);
 });

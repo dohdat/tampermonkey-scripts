@@ -1,11 +1,14 @@
 import {
   ONE,
-  TIMEMAP_DUPLICATE_DAY_PRESETS,
   WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS,
   ZERO,
   dayOptions
 } from "./constants.js";
 import { getWeekdayShortLabel } from "./utils.js";
+import {
+  createWeekdayPresetPicker,
+  parseWeekdayPresetDays
+} from "./weekday-preset-picker.js";
 
 function setRepeatWeekdayButtonSelection(button, isSelected) {
   if (!button) {return;}
@@ -13,18 +16,11 @@ function setRepeatWeekdayButtonSelection(button, isSelected) {
   button.setAttribute("aria-pressed", button.dataset.selected);
 }
 
-function getRepeatWeekdayPresetDays(button) {
-  return String(button?.dataset?.weekdayPreset || "")
-    .split(",")
-    .map((value) => Number(value))
-    .filter((day) => Number.isFinite(day));
-}
-
 export function syncRepeatWeekdaySelection(container, selected = []) {
   if (!container) {return;}
   const selectedDays = new Set(selected);
   container.querySelectorAll?.("[data-weekday-preset]").forEach((button) => {
-    const presetDays = getRepeatWeekdayPresetDays(button);
+    const presetDays = parseWeekdayPresetDays(button?.dataset?.weekdayPreset);
     setRepeatWeekdayButtonSelection(
       button,
       presetDays.length > 0 && presetDays.every((day) => selectedDays.has(day))
@@ -40,22 +36,15 @@ export function renderRepeatWeekdayOptions(container, selected = []) {
   container.innerHTML = "";
 
   const selectedDays = new Set(selected);
-  const presets = document.createElement("div");
-  presets.className = "repeat-weekday-picker__presets";
-  presets.setAttribute("data-test-skedpal", "task-repeat-weekday-presets");
-  TIMEMAP_DUPLICATE_DAY_PRESETS.forEach((preset) => {
-    const button = document.createElement("button");
-    const isSelected = preset.days.every((day) => selectedDays.has(day));
-    button.type = "button";
-    button.className = "repeat-weekday-picker__preset";
-    button.textContent = preset.label;
-    button.dataset.weekdayPreset = preset.days.join(",");
-    setRepeatWeekdayButtonSelection(button, isSelected);
-    button.setAttribute("aria-label", `Toggle ${preset.label}`);
-    button.setAttribute("data-test-skedpal", "task-repeat-weekday-preset");
-    presets.appendChild(button);
-  });
-  container.appendChild(presets);
+  container.appendChild(createWeekdayPresetPicker({
+    className: "repeat-weekday-picker__presets",
+    testId: "task-repeat-weekday-presets",
+    buttonClassName: "repeat-weekday-picker__preset",
+    buttonTestId: "task-repeat-weekday-preset",
+    presetDataset: "weekdayPreset",
+    selectedDays,
+    ariaLabel: (label) => `Toggle ${label}`
+  }));
 
   const days = document.createElement("div");
   days.className = "repeat-weekday-picker__days";

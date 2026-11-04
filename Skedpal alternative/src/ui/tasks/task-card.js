@@ -319,6 +319,7 @@ function buildTaskHeader(task, options) {
     summaryRow = buildTaskSummaryRow(task, {
       showOutOfRangeIcon: options.showOutOfRangeIcon,
       showUnscheduledIcon: options.showUnscheduledIcon,
+      unscheduledOccurrenceDate: options.unscheduledOccurrenceDate,
       showFutureStartIcon: options.showFutureStartIcon,
       futureStartTooltip: options.futureStartTooltip,
       showOnHoldIcon: options.showOnHoldIcon,
@@ -425,8 +426,7 @@ export function renderTaskCard(task, context) {
     futureStartTooltip,
     futureStartDate,
     futureStartDerived,
-    showOutOfRangeIcon,
-    showUnscheduledIcon
+    showOutOfRangeIcon, showUnscheduledIcon, unscheduledOccurrenceDate
   } =
     buildSummaryIconFlags(task, { childTasks, hasChildren, now, context });
   applyTaskCardIndicators(taskCard, task, now, context, { showFutureStartIcon });
@@ -447,6 +447,7 @@ export function renderTaskCard(task, context) {
     futureStartTooltip,
     showOutOfRangeIcon,
     showUnscheduledIcon,
+    unscheduledOccurrenceDate,
     showOnHoldIcon: Boolean(onHoldInfo),
     onHoldLabel,
     ...onHoldReleaseOptions

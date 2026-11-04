@@ -3,7 +3,6 @@ import {
   closeIconSvg,
   duplicateIconSvg,
   plusIconSvg,
-  TIMEMAP_DUPLICATE_DAY_PRESETS,
   TIMEMAP_DUPLICATE_APPLY_LABEL,
   TIMEMAP_DUPLICATE_BUTTON_LABEL,
   TIMEMAP_DUPLICATE_CANCEL_LABEL,
@@ -12,6 +11,10 @@ import {
   TIMEMAP_DUPLICATE_PICKER_SUBTITLE_SUFFIX
 } from "./constants.js";
 import { createTimeline } from "./time-map-timeline.js";
+import {
+  createWeekdayPresetPicker,
+  getWeekdayPresetForDay
+} from "./weekday-preset-picker.js";
 
 function getDayOptionLabel(day) {
   return dayOptions.find((opt) => opt.value === Number(day))?.label || String(day);
@@ -107,9 +110,7 @@ function createDuplicateDayPickerHeader(day) {
 
 function createDuplicateDayPicker(day) {
   const sourceDay = Number(day);
-  const defaultPreset = TIMEMAP_DUPLICATE_DAY_PRESETS.find((preset) =>
-    preset.days.includes(sourceDay)
-  ) || TIMEMAP_DUPLICATE_DAY_PRESETS[0];
+  const defaultPreset = getWeekdayPresetForDay(sourceDay);
   const defaultTargetDays = new Set((defaultPreset?.days || [])
     .filter((presetDay) => Number(presetDay) !== sourceDay));
   const picker = document.createElement("div");
@@ -125,22 +126,16 @@ function createDuplicateDayPicker(day) {
   picker.appendChild(header);
   picker.appendChild(subtitle);
 
-  const presets = document.createElement("div");
-  presets.className = "timemap-day-duplicate-picker__presets";
-  presets.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-presets");
-  TIMEMAP_DUPLICATE_DAY_PRESETS.forEach((preset) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "timemap-day-duplicate-picker__preset";
-    button.textContent = preset.label;
-    button.dataset.duplicateDayPreset = preset.days.join(",");
-    button.dataset.selected = preset === defaultPreset ? "true" : "false";
-    button.setAttribute("aria-pressed", button.dataset.selected);
-    button.setAttribute("aria-label", `Select ${preset.label}`);
-    button.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-preset");
-    presets.appendChild(button);
-  });
-  picker.appendChild(presets);
+  picker.appendChild(createWeekdayPresetPicker({
+    className: "timemap-day-duplicate-picker__presets",
+    testId: "timemap-day-duplicate-picker-presets",
+    buttonClassName: "timemap-day-duplicate-picker__preset",
+    buttonTestId: "timemap-day-duplicate-picker-preset",
+    presetDataset: "duplicateDayPreset",
+    selectedDays: defaultTargetDays,
+    excludedDays: [sourceDay],
+    ariaLabel: (label) => `Select ${label}`
+  }));
 
   const options = document.createElement("div");
   options.className = "timemap-day-duplicate-picker__days";

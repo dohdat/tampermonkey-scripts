@@ -1,4 +1,5 @@
 import { TIMEMAP_DUPLICATE_APPLY_LABEL, TIMEMAP_DUPLICATE_PICKER_EDGE_PADDING_PX } from "./constants.js";
+import { parseWeekdayPresetDays } from "./weekday-preset-picker.js";
 
 let openDuplicatePicker = null;
 
@@ -231,11 +232,7 @@ function handleDuplicateTargetDayClick(button) {
 }
 
 function getDuplicateDayPresetDays(button) {
-  return String(button.dataset.duplicateDayPreset || "")
-    .split(",")
-    .filter((value) => value.trim() !== "")
-    .map((value) => Number(value))
-    .filter((day) => Number.isFinite(day));
+  return parseWeekdayPresetDays(button?.dataset?.duplicateDayPreset);
 }
 
 function isDuplicateDayPresetMode(picker) {

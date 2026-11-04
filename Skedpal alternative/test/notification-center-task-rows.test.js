@@ -138,6 +138,7 @@ describe("notification center task rows", () => {
       timeMapIds: [],
       repeat: { type: "custom", unit: "week" },
       firstOccurrenceUnscheduled: true,
+      firstOccurrenceUnscheduledOccurrenceDate: new Date(2026, 10, 4, 9, 0, 0),
       notificationSummaryTexts: ["Missed 1 of 2"]
     };
 
@@ -155,7 +156,7 @@ describe("notification center task rows", () => {
     assert.ok(firstUnscheduledLabel);
     assert.strictEqual(
       firstUnscheduledLabel.textContent,
-      "Next repeat has no available time slot"
+      "No available time slot on Wed, Nov 4, 2026"
     );
     assert.strictEqual(findByTestId(wrapper, "notification-center-task-delay").length, 1);
     const completeButton = findByTestId(wrapper, "task-complete-btn")[0];

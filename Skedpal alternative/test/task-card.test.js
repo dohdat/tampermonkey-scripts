@@ -1651,7 +1651,10 @@ describe("task card", () => {
       getTaskDepthById: () => 0,
       getSectionName: () => "",
       getSubsectionName: () => "",
-      firstOccurrenceUnscheduledByTaskId: new Map([["t8", true]])
+      firstOccurrenceUnscheduledByTaskId: new Map([["t8", true]]),
+      firstOccurrenceUnscheduledOccurrenceDateByTaskId: new Map([
+        ["t8", new Date(2026, 0, 5, 9, 15)]
+      ])
     };
 
     const card = renderTaskCard(task, context);
@@ -1661,7 +1664,7 @@ describe("task card", () => {
     assert.ok(indicator);
     assert.strictEqual(
       indicator.attributes["data-skedpal-tooltip"],
-      "Next repeat has no available time slot"
+      "No available time slot on Mon, Jan 5, 2026"
     );
   });
 

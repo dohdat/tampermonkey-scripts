@@ -1,5 +1,4 @@
 import {
-  FIRST_UNSCHEDULED_TASK_MESSAGE,
   NOTIFICATION_TYPE_DUE_SOON,
   NOTIFICATION_TYPE_FIRST_UNSCHEDULED,
   NOTIFICATION_TYPE_MISSED,
@@ -18,6 +17,7 @@ import {
   streakIconSvg,
   unscheduledIconSvg
 } from "./constants.js";
+import { formatFirstUnscheduledTaskMessage } from "./repeat-unscheduled-message.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { buildSchedulingDisabledTaskIdSet } from "../core/scheduler/subsection-scheduling-utils.js";
 import { state } from "./state/page-state.js";
@@ -242,11 +242,13 @@ export function buildNotificationTaskRowContext(rows) {
   };
 }
 
-function buildFirstOccurrenceIssueLabel() {
+function buildFirstOccurrenceIssueLabel(row) {
   const issueText = document.createElement("span");
   issueText.className = "font-medium text-red-300";
   issueText.setAttribute("data-test-skedpal", "notification-center-task-first-unscheduled");
-  issueText.textContent = FIRST_UNSCHEDULED_TASK_MESSAGE;
+  issueText.textContent = formatFirstUnscheduledTaskMessage(
+    row?.firstOccurrenceUnscheduledOccurrenceDate
+  );
   return issueText;
 }
 
@@ -259,7 +261,7 @@ function buildNotificationTaskSummaryRow(row) {
   summaryRow.style.marginLeft = "auto";
   summaryRow.style.gap = "0.35rem";
   if (row.firstOccurrenceUnscheduled) {
-    summaryRow.appendChild(buildFirstOccurrenceIssueLabel());
+    summaryRow.appendChild(buildFirstOccurrenceIssueLabel(row));
   }
   const summaryTexts = Array.isArray(row.notificationSummaryTexts)
     ? row.notificationSummaryTexts.filter(Boolean)

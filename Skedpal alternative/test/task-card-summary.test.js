@@ -195,7 +195,8 @@ describe("task card summary", () => {
       futureStartDate: null,
       futureStartDerived: false,
       showOutOfRangeIcon: false,
-      showUnscheduledIcon: false
+      showUnscheduledIcon: false,
+      unscheduledOccurrenceDate: null
     });
   });
 

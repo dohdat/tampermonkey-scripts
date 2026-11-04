@@ -1,5 +1,4 @@
 import {
-  FIRST_UNSCHEDULED_TASK_MESSAGE,
   MS_PER_DAY,
   TASK_CARD_DEADLINE_REMINDER_DAYS,
   TASK_CARD_MISSED_COLOR,
@@ -11,6 +10,7 @@ import {
   streakIconSvg,
   unscheduledIconSvg
 } from "../constants.js";
+import { formatFirstUnscheduledTaskMessage } from "../repeat-unscheduled-message.js";
 import { themeColors } from "../theme.js";
 import { state } from "../state/page-state.js";
 import { getLocalDateKey } from "../utils.js";
@@ -98,7 +98,9 @@ export function buildSummaryIconFlags(task, options) {
       : Boolean(context.firstOccurrenceOutOfRangeByTaskId?.get(task.id)),
     showUnscheduledIcon: suppressSummaryIcons || suppressRepeatAlertIcons
       ? false
-      : Boolean(context.firstOccurrenceUnscheduledByTaskId?.get(task.id))
+      : Boolean(context.firstOccurrenceUnscheduledByTaskId?.get(task.id)),
+    unscheduledOccurrenceDate:
+      context.firstOccurrenceUnscheduledOccurrenceDateByTaskId?.get(task.id) || null
   };
 }
 
@@ -261,7 +263,7 @@ function appendOccurrenceStatusIcon(summaryRow, options) {
   }
   if (options.showUnscheduledIcon) {
     summaryRow.appendChild(buildSummaryIcon({
-      tooltip: FIRST_UNSCHEDULED_TASK_MESSAGE,
+      tooltip: formatFirstUnscheduledTaskMessage(options.unscheduledOccurrenceDate),
       testId: "task-summary-unscheduled",
       iconSvg: unscheduledIconSvg,
       color: themeColors.red400

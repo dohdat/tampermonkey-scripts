@@ -136,6 +136,10 @@ describe("app shell layout", () => {
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface date-picker-panel" data-test-skedpal="date-picker-panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface" data-test-skedpal="subsection-modal-panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface" data-test-skedpal="repeat-modal-panel"'));
+    assert.ok(
+      modals.indexOf('data-test-skedpal="task-repeat-weekly-mode-all-label"') <
+      modals.indexOf('data-test-skedpal="task-repeat-weekly-mode-any-label"')
+    );
     const normalizedModals = modals.replace(/\r\n/g, "\n");
     assert.ok(/id="task-start-from"\n\s+type="text"\n\s+class="field-input field-input--clearable"\n\s+data-date-picker="true"\n\s+data-date-picker-hours="true"\n\s+data-date-picker-manual="true"/.test(normalizedModals));
     assert.ok(/id="task-deadline"\n\s+type="text"\n\s+class="field-input field-input--clearable"\n\s+data-date-picker="true"\n\s+data-date-picker-hours="true"\n\s+data-date-picker-manual="true"/.test(normalizedModals));

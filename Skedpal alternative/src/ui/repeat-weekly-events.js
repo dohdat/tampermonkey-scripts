@@ -9,6 +9,7 @@ import {
   normalizeWeeklyMinimumGapHours,
   syncRepeatWeekdaySelection
 } from "./repeat-weekly.js";
+import { parseWeekdayPresetDays } from "./weekday-preset-picker.js";
 import { attachNumberFieldStepper } from "./duration-stepper.js";
 
 function getRepeatWeeklyEventRefs() {
@@ -35,11 +36,13 @@ function handleRepeatWeekdaysClick(event) {
       set.add(day);
     }
   } else {
-    const days = String(presetBtn.dataset.weekdayPreset || "")
-      .split(",")
-      .map((value) => Number(value))
-      .filter((day) => Number.isFinite(day));
-    set = new Set(days);
+    const days = parseWeekdayPresetDays(presetBtn.dataset.weekdayPreset);
+    const presetIsSelected = days.length > 0 && days.every((day) => set.has(day));
+    if (presetIsSelected) {
+      days.forEach((day) => set.delete(day));
+    } else {
+      days.forEach((day) => set.add(day));
+    }
   }
   if (set.size === 0) {set.add(getStartDate().getDay());}
   repeatStore.repeatState.weeklyDays = Array.from(set).sort((a, b) => a - b);

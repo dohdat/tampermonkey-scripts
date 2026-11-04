@@ -249,6 +249,15 @@ export function buildFirstOccurrenceUnscheduledMap(
   now = new Date(),
   timeMaps = []
 ) {
+  return buildFirstOccurrenceUnscheduledMaps(tasks, settings, now, timeMaps).unscheduledById;
+}
+
+export function buildFirstOccurrenceUnscheduledMaps(
+  tasks,
+  settings,
+  now = new Date(),
+  timeMaps = []
+) {
   const horizonDays =
     Number(settings?.schedulingHorizonDays) || DEFAULT_SCHEDULING_HORIZON_DAYS;
   const horizonEnd = endOfDay(addDays(now, horizonDays));
@@ -260,6 +269,7 @@ export function buildFirstOccurrenceUnscheduledMap(
   const nextChildByParent = buildSequentialSingleNextChildMap(tasks, now);
   const holidayDateSet = normalizeHolidayDateSet(settings?.holidayDates);
   const unscheduledById = new Map();
+  const unscheduledOccurrenceDateById = new Map();
   const context = {
     childrenByParent,
     firstEntryById,
@@ -273,16 +283,18 @@ export function buildFirstOccurrenceUnscheduledMap(
     holidayDateSet
   };
   tasks.forEach((task) => {
-    if (isFirstOccurrenceUnscheduled(task, context)) {
+    const occurrenceDate = getFirstUnscheduledOccurrenceDate(task, context);
+    if (occurrenceDate) {
       unscheduledById.set(task.id, true);
+      unscheduledOccurrenceDateById.set(task.id, occurrenceDate);
     }
   });
-  return unscheduledById;
+  return { unscheduledById, unscheduledOccurrenceDateById };
 }
 
-function isFirstOccurrenceUnscheduled(task, context) {
-  if (!isFirstOccurrenceCheckEligible(task, context.now)) {return false;}
-  if (isSequentialSingleBlocked(task, context.nextChildByParent)) {return false;}
+function getFirstUnscheduledOccurrenceDate(task, context) {
+  if (!isFirstOccurrenceCheckEligible(task, context.now)) {return null;}
+  if (isSequentialSingleBlocked(task, context.nextChildByParent)) {return null;}
   const occurrences = getUpcomingOccurrences(
     task,
     context.now,
@@ -290,9 +302,9 @@ function isFirstOccurrenceUnscheduled(task, context) {
     UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
     context.tasks
   );
-  if (!occurrences.length) {return false;}
+  if (!occurrences.length) {return null;}
   const first = occurrences[0];
-  if (!isOccurrenceWithinHorizon(task, first.date, context.horizonEnd)) {return false;}
+  if (!isOccurrenceWithinHorizon(task, first.date, context.horizonEnd)) {return null;}
   if (
     shouldDelayForUnavailableTimeMapDay(
       task,
@@ -302,7 +314,7 @@ function isFirstOccurrenceUnscheduled(task, context) {
       context.holidayDateSet
     )
   ) {
-    return false;
+    return null;
   }
   if (
     shouldDelayFirstOccurrenceUnscheduledWarning(
@@ -312,7 +324,7 @@ function isFirstOccurrenceUnscheduled(task, context) {
       context.horizonEnd
     )
   ) {
-    return false;
+    return null;
   }
   if (isDeferredSequentialSingleOccurrence(
     task,
@@ -322,11 +334,12 @@ function isFirstOccurrenceUnscheduled(task, context) {
     context.indexById,
     context.firstEntryById
   )) {
-    return false;
+    return null;
   }
-  return !findScheduledOccurrenceMatches(task, first.date, first.occurrenceId, {
+  const matchingInstances = findScheduledOccurrenceMatches(task, first.date, first.occurrenceId, {
     allowCompletionFallback: true
-  }).length;
+  });
+  return matchingInstances.length ? null : first.date;
 }
 
 function shouldDelayForUnavailableTimeMapDay(

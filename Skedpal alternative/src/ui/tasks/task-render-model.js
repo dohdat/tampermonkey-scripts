@@ -10,7 +10,7 @@ import {
   buildChildrenByParent,
   buildDurationCalculator,
   buildFirstOccurrenceOutOfRangeMap,
-  buildFirstOccurrenceUnscheduledMap
+  buildFirstOccurrenceUnscheduledMaps
 } from "./tasks-render-helpers.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../../core/scheduler/subsection-scheduling-utils.js";
 
@@ -73,6 +73,12 @@ function buildTaskCardContext(
   const missedTaskRowById = new Map(
     getMissedTaskRows(baseTasks, state.settingsCache, now).map((row) => [row.id, row])
   );
+  const firstOccurrenceUnscheduled = buildFirstOccurrenceUnscheduledMaps(
+    baseTasks,
+    state.settingsCache,
+    now,
+    timeMaps
+  );
   return {
     tasks: baseTasks,
     timeMapById,
@@ -88,12 +94,9 @@ function buildTaskCardContext(
       state.settingsCache,
       now
     ),
-    firstOccurrenceUnscheduledByTaskId: buildFirstOccurrenceUnscheduledMap(
-      baseTasks,
-      state.settingsCache,
-      now,
-      timeMaps
-    ),
+    firstOccurrenceUnscheduledByTaskId: firstOccurrenceUnscheduled.unscheduledById,
+    firstOccurrenceUnscheduledOccurrenceDateByTaskId:
+      firstOccurrenceUnscheduled.unscheduledOccurrenceDateById,
     missedTaskRowById,
     sequentialFutureBlockedReasonByTaskId: buildSequentialFutureBlockedReasonMap(baseTasks),
     getSectionName: (sectionId) => getSectionNameFromLookup(nameLookups.section, sectionId),

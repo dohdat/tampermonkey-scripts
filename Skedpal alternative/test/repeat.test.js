@@ -372,6 +372,10 @@ describe("repeat utils", () => {
     assert.strictEqual(defaultRepeatState().dayMode, "completion");
   });
 
+  it("defaults new weekly repeats to every selected day", () => {
+    assert.strictEqual(defaultRepeatState().weeklyMode, "all");
+  });
+
   it("builds rrule strings from state", () => {
     repeatStore.repeatState = {
       unit: "week",
@@ -687,7 +691,7 @@ describe("repeat utils", () => {
     assert.ok(repeatStore.repeatState.weeklyDays.length > 0);
   });
 
-  it("renders weekday presets that replace the selected days", () => {
+  it("renders weekday presets that toggle their days without clearing other selections", () => {
     repeatStore.repeatState = { ...defaultRepeatState(), unit: "week", weeklyDays: [1, 2, 3, 4, 5] };
     renderRepeatUI();
 
@@ -708,6 +712,15 @@ describe("repeat utils", () => {
           : null
       }
     });
+    assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [0, 1, 2, 3, 4, 5, 6]);
+
+    domRefs.taskRepeatWeekdays._handlers.click({
+      target: {
+        closest: (selector) => selector === "button[data-weekday-preset]"
+          ? { dataset: { weekdayPreset: "1,2,3,4,5" } }
+          : null
+      }
+    });
     assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [0, 6]);
 
     domRefs.taskRepeatWeekdays._handlers.click({
@@ -717,7 +730,7 @@ describe("repeat utils", () => {
           : null
       }
     });
-    assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [0, 6]);
+    assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [3]);
   });
 
   it("falls back when removing the last weekly day", () => {

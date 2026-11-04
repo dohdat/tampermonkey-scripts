@@ -23,7 +23,7 @@ import {
   buildTaskReportMetrics
 } from "./report-repeat-metrics.js";
 import { state } from "./state/page-state.js";
-import { buildFirstOccurrenceUnscheduledMap } from "./tasks/tasks-render-helpers.js";
+import { buildFirstOccurrenceUnscheduledMaps } from "./tasks/tasks-render-helpers.js";
 import { ensureExternalEvents } from "./calendar-external.js";
 import { filterTimeMapUsageRowsByTaskSearch, getCachedTimeMapUsageData } from "./report-timemap-cache.js";
 import {
@@ -246,7 +246,7 @@ export function getMissedTaskRows(
   now = new Date(),
   timeMaps = state.tasksTimeMapsCache
 ) {
-  const firstOccurrenceUnscheduledByTaskId = buildFirstOccurrenceUnscheduledMap(
+  const firstOccurrenceUnscheduled = buildFirstOccurrenceUnscheduledMaps(
     tasks,
     settings,
     now,
@@ -256,7 +256,9 @@ export function getMissedTaskRows(
     const metrics = buildTaskReportMetrics(task, now, settings, tasks, timeMaps);
     return {
       ...task,
-      firstOccurrenceUnscheduled: firstOccurrenceUnscheduledByTaskId.has(task.id),
+      firstOccurrenceUnscheduled: firstOccurrenceUnscheduled.unscheduledById.has(task.id),
+      firstOccurrenceUnscheduledOccurrenceDate:
+        firstOccurrenceUnscheduled.unscheduledOccurrenceDateById.get(task.id) || null,
       expectedCount: metrics.expectedCount,
       missedLastRun: metrics.missedLastRun
     };
@@ -290,6 +292,8 @@ export function getMissedTaskRows(
         scheduledEnd: task.scheduledEnd || "",
         completed: Boolean(task.completed),
         firstOccurrenceUnscheduled: Boolean(task.firstOccurrenceUnscheduled),
+        firstOccurrenceUnscheduledOccurrenceDate:
+          task.firstOccurrenceUnscheduledOccurrenceDate || null,
         sectionLabel: getSectionLabel(task.section, settings),
         subsectionLabel: getSubsectionLabel(task.section, task.subsection, settings),
         timeMapIds: getTaskTimeMapIds(task)

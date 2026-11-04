@@ -104,7 +104,7 @@ export function defaultRepeatState(startDate = getStartDate()) {
     interval: 1,
     dayMode: TASK_REPEAT_DAY_MODE_DEFAULT,
     weeklyDays: [weekday],
-    weeklyMode: "any",
+    weeklyMode: "all",
     weeklyAnyCount: ONE,
     weeklyAllCount: ONE,
     weeklyMinimumGapHours: normalizeWeeklyMinimumGapHours(),

@@ -1327,7 +1327,7 @@ describe("notifications", () => {
       assert.strictEqual(firstOccurrenceIssue.length, 1);
       assert.strictEqual(
         firstOccurrenceIssue[0].textContent,
-        "Next repeat has no available time slot"
+        "No available time slot on Tue, Apr 21, 2026"
       );
       assert.strictEqual(summaries.length, 0);
       assert.strictEqual(badge.textContent, "1");

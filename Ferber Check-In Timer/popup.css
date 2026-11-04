@@ -1,0 +1,207 @@
+:root {
+  color: #162850;
+  background: #fffdfa;
+  font-family: ui-rounded, "Avenir Next", "Nunito Sans", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 360px;
+  margin: 0;
+}
+
+button,
+select {
+  font: inherit;
+}
+
+.app-shell {
+  padding: 24px;
+}
+
+.hero {
+  margin-bottom: 22px;
+}
+
+.eyebrow {
+  margin: 0 0 5px;
+  color: #b57918;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 6px;
+  font-size: 26px;
+  letter-spacing: -0.04em;
+}
+
+.hero p:last-child,
+.note,
+.timer-status {
+  color: #586985;
+  line-height: 1.45;
+}
+
+.hero p:last-child {
+  margin-bottom: 0;
+  font-size: 14px;
+}
+
+.night-picker {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+label,
+h2 {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #d9cdbd;
+  border-radius: 10px;
+  background: #fff;
+  color: #162850;
+  padding: 0 11px;
+}
+
+select:focus-visible,
+button:focus-visible {
+  outline: 3px solid #f0c97b;
+  outline-offset: 2px;
+}
+
+.timer-card {
+  border: 1px solid #f0dfc5;
+  border-radius: 16px;
+  background: #fff8ed;
+  padding: 20px;
+  text-align: center;
+}
+
+.timer-label {
+  margin-bottom: 3px;
+  color: #b57918;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.clock {
+  display: block;
+  color: #162850;
+  font-size: 54px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.timer-status {
+  min-height: 20px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 22px;
+}
+
+button {
+  min-height: 42px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.primary-button {
+  border: 1px solid #162850;
+  background: #162850;
+  color: #fff;
+}
+
+.primary-button:hover {
+  background: #0d1c3b;
+}
+
+.secondary-button {
+  border: 1px solid #d9cdbd;
+  background: #fff;
+  color: #162850;
+}
+
+.text-button {
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  color: #586985;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.schedule {
+  border-top: 1px solid #e7ded1;
+  padding-top: 18px;
+}
+
+h2 {
+  margin-bottom: 10px;
+}
+
+.schedule-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  border-top: 1px solid #eee6dc;
+  padding: 10px 0;
+  color: #586985;
+  font-size: 13px;
+}
+
+.schedule-row strong {
+  color: #162850;
+}
+
+.schedule-help {
+  margin: -3px 0 10px;
+  color: #586985;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.schedule-row input {
+  width: 63px;
+  border: 1px solid #d9cdbd;
+  border-radius: 7px;
+  color: #162850;
+  font-weight: 800;
+  padding: 4px 7px;
+  text-align: right;
+}
+
+.schedule-row input:disabled {
+  background: #f4eee5;
+  color: #7d8799;
+}
+
+.note {
+  margin: 17px 0 0;
+  font-size: 11px;
+}

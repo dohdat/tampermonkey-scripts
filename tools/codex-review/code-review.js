@@ -56,8 +56,8 @@ var GitLabAutoReviewers = (function () {
     var SELECTORS = {
         REVIEWER_BLOCK: '.block.reviewer',
         DROPDOWN: '.reviewers-dropdown.gl-ml-auto.gl-new-dropdown',
-        DROPDOWN_BUTTON: 'button',
-        SEARCH_INPUT: '.gl-listbox-search-input',
+        DROPDOWN_BUTTON: '[data-testid="reviewers-edit-button"]',
+        SEARCH_INPUT: '[data-testid="listbox-search-input"].gl-listbox-search-input',
         DROPDOWN_ITEM: '.gl-new-dropdown-item',
         USERNAME_ELEMENT: '.gl-text-subtle',
         ASSIGNEE_BLOCK: '.block.assignee',
@@ -91,6 +91,53 @@ var GitLabAutoReviewers = (function () {
 
     function findElement(selector, root) {
         return (root || document).querySelector(selector);
+    }
+
+    function isElementVisible(element) {
+        if (!element || !element.isConnected || !element.getClientRects().length) return false;
+
+        var styles = window.getComputedStyle(element);
+        return styles.display !== 'none' && styles.visibility !== 'hidden';
+    }
+
+    function findVisibleElement(selector, root) {
+        var elements = (root || document).querySelectorAll(selector);
+
+        for (var i = 0; i < elements.length; i++) {
+            if (isElementVisible(elements[i])) return elements[i];
+        }
+
+        return null;
+    }
+
+    function getOpenReviewerSearchInput() {
+        var input = findVisibleElement(SELECTORS.SEARCH_INPUT);
+        if (!input || input.getAttribute('aria-expanded') !== 'true') return null;
+
+        return input;
+    }
+
+    async function waitForOpenReviewerSearchInput() {
+        var startedAt = Date.now();
+
+        while (Date.now() - startedAt < TIMING.MAX_WAIT_TIME) {
+            var input = getOpenReviewerSearchInput();
+            if (input) return input;
+
+            await sleep(TIMING.SHORT_DELAY);
+        }
+
+        return null;
+    }
+
+    function setSearchInputValue(input, value) {
+        var valueSetter = Object.getOwnPropertyDescriptor(
+            window.HTMLInputElement.prototype,
+            'value'
+        ).set;
+
+        valueSetter.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     function injectStyles() {
@@ -476,30 +523,41 @@ var GitLabAutoReviewers = (function () {
             return false;
         }
 
-        var button = dropdown.querySelector(SELECTORS.DROPDOWN_BUTTON);
+        if (getOpenReviewerSearchInput()) return true;
+
+        var button = findVisibleElement(SELECTORS.DROPDOWN_BUTTON, dropdown);
         if (!button) {
             log('Dropdown button not found', 'error');
             return false;
         }
 
+        button.focus();
         button.click();
-        await sleep(TIMING.SHORT_DELAY);
+        var input = await waitForOpenReviewerSearchInput();
+
+        if (!input) {
+            log('Reviewers dropdown did not open', 'error');
+            return false;
+        }
+
         return true;
     }
 
     async function searchForReviewer(reviewer) {
-        var input = findElement(SELECTORS.SEARCH_INPUT);
-        if (!input) return false;
+        var input = getOpenReviewerSearchInput();
+        if (!input) {
+            log('Reviewer search input is not open', 'error');
+            return false;
+        }
 
-        input.value = '';
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+        setSearchInputValue(input, '');
         await sleep(TIMING.SHORT_DELAY);
 
-        input.value = reviewer;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        setSearchInputValue(input, reviewer);
         await sleep(TIMING.SHORT_DELAY);
 
-        return true;
+        return input.value === reviewer;
     }
 
     async function findAndClickReviewer(reviewer) {
@@ -508,7 +566,7 @@ var GitLabAutoReviewers = (function () {
         while (Date.now() - startTime < TIMING.MAX_WAIT_TIME) {
             var items = Array.prototype.slice.call(
                 document.querySelectorAll(SELECTORS.DROPDOWN_ITEM)
-            );
+            ).filter(isElementVisible);
 
             for (var i = 0; i < items.length; i++) {
                 var item = items[i];
@@ -560,7 +618,10 @@ var GitLabAutoReviewers = (function () {
         log('Adding ' + reviewers.length + ' reviewers');
         beginReviewerLoading('Updating reviewers...');
 
-        await clickReviewersDropdown();
+        if (!(await clickReviewersDropdown())) {
+            setStatusMessage('Could not open the reviewer picker.', 'error');
+            return;
+        }
 
         for (var i = 0; i < reviewers.length; i++) {
             await addReviewer(reviewers[i]);

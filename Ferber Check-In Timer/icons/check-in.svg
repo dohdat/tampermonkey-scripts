@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Moon and star">
+  <rect width="128" height="128" rx="28" fill="#1c315e"/>
+  <path d="M76 27a38 38 0 1 0 26 59A42 42 0 1 1 76 27Z" fill="#fff8ed"/>
+  <path d="m93 31 4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#dfaa4a"/>
+</svg>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ferber Check-In Timer</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body data-test-skedpal="ferber-popup">
+    <main class="app-shell" data-test-skedpal="ferber-timer-app">
+      <header class="hero" data-test-skedpal="ferber-header">
+        <p class="eyebrow" data-test-skedpal="ferber-eyebrow">Graduated waiting</p>
+        <h1 data-test-skedpal="ferber-title">Check-in timer</h1>
+        <p data-test-skedpal="ferber-subtitle">A gentle guide for tonight, at your pace.</p>
+      </header>
+
+      <section class="night-picker" aria-labelledby="night-label" data-test-skedpal="ferber-night-picker">
+        <label id="night-label" for="night-select" data-test-skedpal="ferber-night-label">Choose tonight</label>
+        <select id="night-select" data-test-skedpal="ferber-night-select">
+          <option value="1">Night 1</option>
+          <option value="2">Night 2</option>
+          <option value="3">Night 3</option>
+          <option value="4">Night 4</option>
+          <option value="5">Night 5</option>
+          <option value="6">Night 6</option>
+          <option value="7">Night 7+</option>
+        </select>
+      </section>
+
+      <section class="timer-card" aria-live="polite" data-test-skedpal="ferber-timer-card">
+        <p class="timer-label" id="check-label" data-test-skedpal="ferber-check-label">First check</p>
+        <output class="clock" id="timer-display" data-test-skedpal="ferber-timer-display">03:00</output>
+        <p class="timer-status" id="timer-status" data-test-skedpal="ferber-timer-status">Ready when you are</p>
+      </section>
+
+      <div class="actions" data-test-skedpal="ferber-actions">
+        <button class="primary-button" id="start-button" type="button" data-test-skedpal="ferber-start-button">Start timer</button>
+        <button class="secondary-button" id="pause-button" type="button" hidden data-test-skedpal="ferber-pause-button">Pause</button>
+        <button class="secondary-button" id="skip-button" type="button" hidden data-test-skedpal="ferber-skip-button">Skip this check</button>
+        <button class="secondary-button" id="check-in-button" type="button" hidden data-test-skedpal="ferber-check-in-button">I checked in</button>
+        <button class="text-button" id="reset-button" type="button" data-test-skedpal="ferber-reset-button">Reset</button>
+      </div>
+
+      <section class="schedule" aria-labelledby="schedule-title" data-test-skedpal="ferber-schedule">
+        <h2 id="schedule-title" data-test-skedpal="ferber-schedule-title">Tonight’s intervals</h2>
+        <p class="schedule-help" data-test-skedpal="ferber-schedule-help">Adjust these if a different pace works better for your family.</p>
+        <label class="schedule-row" data-test-skedpal="ferber-first-interval"><span>First check</span><input id="first-interval" type="number" min="1" max="120" step="1" inputmode="numeric" aria-label="First check interval in minutes" value="3"></label>
+        <label class="schedule-row" data-test-skedpal="ferber-second-interval"><span>Second check</span><input id="second-interval" type="number" min="1" max="120" step="1" inputmode="numeric" aria-label="Second check interval in minutes" value="5"></label>
+        <label class="schedule-row" data-test-skedpal="ferber-third-interval"><span>Third check and onward</span><input id="third-interval" type="number" min="1" max="120" step="1" inputmode="numeric" aria-label="Third and later check interval in minutes" value="10"></label>
+      </section>
+
+      <p class="note" data-test-skedpal="ferber-note">These representative intervals are a starting point, not a rule. Adjust or stop if this does not feel right for your family.</p>
+    </main>
+    <script type="module" src="src/popup.js"></script>
+  </body>
+</html>

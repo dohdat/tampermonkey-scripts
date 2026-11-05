@@ -80,15 +80,39 @@ class FakeSortableNode {
 }
 
 describe("task sortable", () => {
-  it("does not add an outer zone ring while task dragging", async () => {
+  it("does not add an outer zone ring while task dragging", () => {
     installTasksSortableDomStubs();
-    const { toggleZoneHighlight } = await import("../src/ui/tasks/tasks-sortable.js");
-    const zone = new FakeSortableNode();
+    const source = fs.readFileSync(
+      path.join(projectRoot, "src", "ui", "tasks", "tasks-sortable.js"),
+      "utf8"
+    );
 
-    toggleZoneHighlight(zone, true);
+    assert.strictEqual(source.includes("ring-1"), false);
+    assert.strictEqual(source.includes("ring-lime-400/50"), false);
+  });
 
-    assert.strictEqual(zone.classList.contains("ring-1"), false);
-    assert.strictEqual(zone.classList.contains("ring-lime-400/50"), false);
+  it("keeps the add-task footer after a dragged task during Sortable changes", async () => {
+    const { handleTaskSortableChange } = await import("../src/ui/tasks/task-sortable-footer.js");
+    const task = new FakeSortableNode({ taskId: "task-1" });
+    const addRow = new FakeSortableNode();
+    const futureStart = new FakeSortableNode();
+    addRow.setAttribute("data-test-skedpal", "task-add-row");
+    futureStart.setAttribute("data-test-skedpal", "task-future-start-separator");
+    const zone = {
+      children: [addRow, task, futureStart],
+      appendChild(node) {
+        this.children = this.children.filter((child) => child !== node);
+        this.children.push(node);
+      },
+      insertBefore(node, reference) {
+        this.children = this.children.filter((child) => child !== node);
+        this.children.splice(this.children.indexOf(reference), 0, node);
+      }
+    };
+
+    handleTaskSortableChange({ to: zone });
+
+    assert.deepStrictEqual(zone.children, [task, addRow, futureStart]);
   });
 
   it("inherits parent fields when becoming a subtask", () => {

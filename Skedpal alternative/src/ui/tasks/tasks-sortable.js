@@ -19,16 +19,13 @@ import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
 import { clearTaskReorderDropPreview, isTaskReorderPointerOnDraggedTask, updateTaskReorderDropPreview } from "./task-reorder-drop-preview.js";
 import { clearTaskSubtaskDropPreview, getActiveTaskSubtaskDropPreviewTargetId, handleTaskSubtaskDropPreviewDragOver, updateTaskSubtaskDropPreview } from "./task-subtask-drop-preview.js";
 import { clearTaskSelectionForUnselectedSortableDrag, handleTaskSortableDeselect, handleTaskSortableSelect } from "./task-sortable-selection.js";
+import { handleTaskSortableChange } from "./task-sortable-footer.js";
 const getTaskList = () => domRefs.taskList;
 let multiDragMounted = false;
 let activeTaskSortableMoveEvent = null;
 let activeTaskSortableItem = null;
 let activeTaskSortableMovedMultiple = false;
 export { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
-export function toggleZoneHighlight(zone, shouldHighlight) {
-  void zone;
-  void shouldHighlight;
-}
 
 export function destroyTaskSortables() {
   restoreTaskDragTooltips();
@@ -508,7 +505,6 @@ export async function handleTaskSortEnd(evt, options = {}) {
 }
 
 function handleTaskSortableStart(event, taskList) {
-  toggleZoneHighlight(event.from, true);
   activeTaskSortableMoveEvent = event;
   activeTaskSortableItem = getSortableEventItem(event);
   clearTaskSelectionForUnselectedSortableDrag(event);
@@ -577,8 +573,6 @@ export async function closeBulkEditAfterMultiTaskSort(event, options = {}) {
 }
 
 function handleTaskSortableEnd(event) {
-  toggleZoneHighlight(event.from, false);
-  toggleZoneHighlight(event.to, false);
   document.removeEventListener("dragover", handleTaskSortableDocumentDragOver, true);
   const dropTargets = syncTaskDropPreviewsForEnd(event);
   clearTaskSubtaskDropPreview();
@@ -635,6 +629,7 @@ export function setupTaskSortables() {
       swapThreshold: 0.65,
       fallbackOnBody: true,
       onMove: handleTaskSortableMove,
+      onChange: handleTaskSortableChange,
       onSelect: handleTaskSortableSelect,
       onDeselect: handleTaskSortableDeselect,
       onStart: (event) => handleTaskSortableStart(event, taskList),

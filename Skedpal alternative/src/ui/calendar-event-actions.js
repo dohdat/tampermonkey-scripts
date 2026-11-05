@@ -5,8 +5,6 @@ import {
   completionHistoryIconSvg,
   deferIconSvg,
   editIconSvg,
-  pinActiveIconSvg,
-  pinIconSvg,
   removeIconSvg
 } from "./constants.js";
 
@@ -15,7 +13,6 @@ export const TASK_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   zoom: true,
   history: true,
   defer: true,
-  pin: true,
   edit: true,
   delete: true
 });
@@ -25,7 +22,6 @@ export const EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   zoom: false,
   history: false,
   defer: false,
-  pin: false,
   edit: true,
   delete: true
 });
@@ -39,7 +35,6 @@ const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
   },
   history: { iconSvg: completionHistoryIconSvg, tooltip: "Completion history" },
   defer: { iconSvg: deferIconSvg, tooltip: "Defer" },
-  pin: { iconSvg: pinIconSvg, tooltip: "Pin task" },
   edit: { iconSvg: editIconSvg, tooltip: "Edit" },
   delete: { iconSvg: removeIconSvg, tooltip: "Delete" }
 });
@@ -68,15 +63,6 @@ export function setCalendarEventCompleteButtonState(buttons = [], checked = fals
   completeButton.classList?.toggle?.("calendar-event-modal__complete-btn--checked", Boolean(checked));
   completeButton.setAttribute?.("aria-pressed", checked ? "true" : "false");
   setTooltip?.(completeButton, checked ? "Mark incomplete" : "Complete");
-}
-
-export function setCalendarEventPinButtonState(buttons = [], pinned = false, setTooltip) {
-  const pinButton = buttons.find((button) => button?.dataset?.calendarEventAction === "pin");
-  if (!pinButton) {return;}
-  pinButton.innerHTML = pinned ? pinActiveIconSvg : pinIconSvg;
-  pinButton.classList?.toggle?.("calendar-event-modal__pin-btn--active", Boolean(pinned));
-  pinButton.setAttribute?.("aria-pressed", pinned ? "true" : "false");
-  setTooltip?.(pinButton, pinned ? "Unpin task" : "Pin task");
 }
 
 export function applyCalendarEventActionIcons(buttons = [], setTooltip) {
@@ -119,7 +105,6 @@ export function resolveCalendarEventAction(action, options = {}) {
     onZoom,
     onHistory,
     onDefer,
-    onPin,
     onEdit,
     onDelete,
     onExternalEdit,
@@ -136,7 +121,6 @@ export function resolveCalendarEventAction(action, options = {}) {
     zoom: onZoom,
     history: onHistory,
     defer: onDefer,
-    pin: onPin,
     edit: onEdit,
     delete: onDelete
   };

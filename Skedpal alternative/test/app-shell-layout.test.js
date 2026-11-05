@@ -172,8 +172,8 @@ describe("app shell layout", () => {
     assert.ok(normalizedIndexMarkup.includes('id="task-guests"'));
     assert.ok(normalizedModals.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-default-next-day-when-today="true"\n              data-date-picker-skip-open-animation="true"'));
     assert.ok(normalizedIndexMarkup.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-default-next-day-when-today="true"\n              data-date-picker-skip-open-animation="true"'));
-    assert.ok(normalizedModals.includes('data-test-skedpal="calendar-event-modal-pin"'));
-    assert.ok(normalizedIndexMarkup.includes('data-test-skedpal="calendar-event-modal-pin"'));
+    assert.ok(!normalizedModals.includes('data-test-skedpal="calendar-event-modal-pin"'));
+    assert.ok(!normalizedIndexMarkup.includes('data-test-skedpal="calendar-event-modal-pin"'));
     assert.ok(normalizedModals.includes('time(s) a week on ANY selected days'));
     assert.ok(normalizedModals.includes('time(s) on EVERY selected day'));
     assert.ok(normalizedIndexMarkup.includes('time(s) a week on ANY selected days'));

@@ -105,16 +105,14 @@ function buildDomRefs() {
     new FakeElement("button"),
     new FakeElement("button"),
     new FakeElement("button"),
-    new FakeElement("button"),
     new FakeElement("button")
   ];
   actions[0].dataset.calendarEventAction = "complete";
   actions[1].dataset.calendarEventAction = "zoom";
   actions[2].dataset.calendarEventAction = "defer";
-  actions[3].dataset.calendarEventAction = "pin";
-  actions[4].dataset.calendarEventAction = "history";
-  actions[5].dataset.calendarEventAction = "edit";
-  actions[6].dataset.calendarEventAction = "delete";
+  actions[3].dataset.calendarEventAction = "history";
+  actions[4].dataset.calendarEventAction = "edit";
+  actions[5].dataset.calendarEventAction = "delete";
   const repeatCompleteModal = new FakeElement("div");
   repeatCompleteModal.className = "hidden";
   return {
@@ -394,9 +392,6 @@ describe("calendar event modal", () => {
     assert.ok(!refs.actions[1].innerHTML.includes("M9 4h2"));
     assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Complete");
     assert.strictEqual(refs.actions[1].attributes["data-skedpal-tooltip"], "Zoom in");
-    assert.ok(getActionButton(refs, "pin").innerHTML.includes("calendar-event-pin-icon-outline"));
-    assert.strictEqual(getActionButton(refs, "pin").attributes["data-skedpal-tooltip"], "Pin task");
-    assert.strictEqual(getActionButton(refs, "pin").attributes["aria-pressed"], "false");
     assert.strictEqual(refs.actions[2].attributes["data-skedpal-tooltip"], "Defer");
     assert.strictEqual(getActionButton(refs, "history").attributes["data-skedpal-tooltip"], "Completion history");
     assert.strictEqual(getActionButton(refs, "edit").attributes["data-skedpal-tooltip"], "Edit");
@@ -406,50 +401,6 @@ describe("calendar event modal", () => {
     assert.ok(btn.attributes["aria-label"]);
     });
     assert.strictEqual(refs.defer.lastDispatched?.type, "click");
-  });
-
-  it("keeps the modal open while pinning and unpinning the current calendar event", async () => {
-    const eventMeta = {
-      taskId: "task-1",
-      timeMapId: "tm-1",
-      start: new Date(2026, 0, 6, 9, 0, 0),
-      end: new Date(2026, 0, 6, 10, 30, 0)
-    };
-    const anchor = new FakeElement("div");
-    let staleClicks = 0;
-    anchor.querySelector = (selector) => selector === "[data-calendar-event-pin]"
-      ? { click: () => { staleClicks += 1; } }
-      : null;
-    const freshAnchor = new FakeElement("div");
-    freshAnchor.dataset.eventTaskId = eventMeta.taskId;
-    freshAnchor.dataset.eventOccurrenceId = "";
-    freshAnchor.dataset.eventStart = eventMeta.start.toISOString();
-    freshAnchor.dataset.eventEnd = eventMeta.end.toISOString();
-    let freshClicks = 0;
-    freshAnchor.querySelector = (selector) => selector === "[data-calendar-event-pin]"
-      ? { click: () => { freshClicks += 1; } }
-      : null;
-
-    initCalendarEventModal();
-    openCalendarEventModal(eventMeta, anchor);
-    await getActionButton(refs, "pin").listeners.click({
-      currentTarget: getActionButton(refs, "pin")
-    });
-
-    assert.strictEqual(staleClicks, 1);
-    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
-    assert.ok(getActionButton(refs, "pin").innerHTML.includes("calendar-event-pin-icon-slanted"));
-    assert.strictEqual(getActionButton(refs, "pin").attributes["data-skedpal-tooltip"], "Unpin task");
-
-    document.querySelectorAll = (selector) => selector === ".calendar-event" ? [freshAnchor] : [];
-    await getActionButton(refs, "pin").listeners.click({
-      currentTarget: getActionButton(refs, "pin")
-    });
-
-    assert.strictEqual(freshClicks, 1);
-    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
-    assert.ok(getActionButton(refs, "pin").innerHTML.includes("calendar-event-pin-icon-outline"));
-    assert.strictEqual(getActionButton(refs, "pin").attributes["data-skedpal-tooltip"], "Pin task");
   });
 
   it("opens the task TimeMap override editor for overridden calendar events", async () => {
@@ -1236,7 +1187,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.eyebrow.hidden, true);
     assert.strictEqual(refs.toolbar.className.includes("hidden"), false);
     assert.strictEqual(refs.toolbar.hidden, false);
-    ["complete", "zoom", "defer", "pin", "history"].forEach((action) => {
+    ["complete", "zoom", "defer", "history"].forEach((action) => {
       const button = getActionButton(refs, action);
       assert.ok(button.className.includes("hidden"));
       assert.strictEqual(button.hidden, true);

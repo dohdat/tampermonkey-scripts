@@ -179,6 +179,7 @@
 
   function appendResults(items) {
     let appendedCount = 0;
+    const fragment = document.createDocumentFragment();
     for (const item of items) {
       const playerUrl = globalThis.YouTubeLeanCore.buildLeanWatchUrl(item.videoId);
       if (!playerUrl) {
@@ -211,9 +212,10 @@
       metadata.textContent = details.join(" · ");
       detailsContainer.append(title, metadata);
       link.append(image, detailsContainer);
-      results.append(link);
+      fragment.append(link);
       appendedCount += 1;
     }
+    results.append(fragment);
     resultCount += appendedCount;
   }
 

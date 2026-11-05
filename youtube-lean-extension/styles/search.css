@@ -154,6 +154,8 @@ button {
 .result {
   border-radius: 10px;
   color: inherit;
+  contain-intrinsic-size: auto 172px;
+  content-visibility: auto;
   display: grid;
   gap: 16px;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -222,6 +224,7 @@ body[data-youtube-lean-page="home"] #youtube-search-results {
 
 body[data-youtube-lean-page="home"] .result {
   background: #1b1b1b;
+  contain-intrinsic-size: auto 280px;
   display: block;
   overflow: hidden;
   padding: 0;

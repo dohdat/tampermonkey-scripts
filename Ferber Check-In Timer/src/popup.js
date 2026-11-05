@@ -11,6 +11,7 @@ import {
 import {
   adjustActiveTimerInterval,
   buildNextTimerState,
+  completeTimerSession,
   formatDuration,
   getCheckLabel,
   getIntervalMinutes,
@@ -22,6 +23,7 @@ import {
   createCheckInHistoryEntry,
   formatWaitDuration,
   getDailyHistorySummaries,
+  getElapsedWaitMs,
   getLocalDateKey,
   getRecentDailyHistorySummaries
 } from "./core/history.js";
@@ -29,13 +31,14 @@ import {
 let timerState = { ...DEFAULT_TIMER_STATE };
 let checkInHistory = [];
 let clockIntervalId = null;
+let isCompletingDone = false;
 
 const elements = {
   nightSelect: document.querySelector("#night-select"),
   checkLabel: document.querySelector("#check-label"),
   timerDisplay: document.querySelector("#timer-display"),
   timerStatus: document.querySelector("#timer-status"),
-  closeButton: document.querySelector("#close-button"),
+  doneButton: document.querySelector("#done-button"),
   startButton: document.querySelector("#start-button"),
   pauseButton: document.querySelector("#pause-button"),
   skipButton: document.querySelector("#skip-button"),
@@ -242,8 +245,42 @@ function onStartClick() {
   saveTimerState().then(scheduleCurrentAlarm).then(renderTimer);
 }
 
-function onCloseClick() {
+function closeTimerWindow() {
   chrome.runtime.sendMessage({ type: CLOSE_TIMER_WINDOW_MESSAGE });
+}
+
+function onDoneClick() {
+  if (isCompletingDone) {
+    return;
+  }
+
+  if (!timerState.isRunning) {
+    closeTimerWindow();
+    return;
+  }
+
+  isCompletingDone = true;
+  elements.doneButton.disabled = true;
+  const checkedInAt = Date.now();
+  const intervals = getCurrentIntervals();
+  const waitedMs = getElapsedWaitMs(timerState, intervals, checkedInAt);
+  if (waitedMs > 0) {
+    checkInHistory = [
+      createCheckInHistoryEntry(timerState, intervals, checkedInAt, waitedMs),
+      ...checkInHistory
+    ];
+  }
+  timerState = completeTimerSession(timerState);
+  Promise.all([saveTimerState(), saveCheckInHistory()])
+    .then(scheduleCurrentAlarm)
+    .then(closeTimerWindow)
+    .catch(onDoneSaveError);
+}
+
+function onDoneSaveError(error) {
+  console.warn("Ferber check-in could not be logged before closing.", error);
+  isCompletingDone = false;
+  elements.doneButton.disabled = false;
 }
 
 function onPauseClick() {
@@ -267,11 +304,7 @@ function onSkipClick() {
 }
 
 function onResetClick() {
-  timerState = {
-    ...DEFAULT_TIMER_STATE,
-    selectedNight: timerState.selectedNight,
-    customIntervalsByNight: timerState.customIntervalsByNight || {}
-  };
+  timerState = completeTimerSession(timerState);
   saveTimerState().then(scheduleCurrentAlarm).then(renderTimer);
 }
 
@@ -302,7 +335,7 @@ function inputElementsIndex(input) {
 }
 
 function addListeners() {
-  elements.closeButton.addEventListener("click", onCloseClick);
+  elements.doneButton.addEventListener("click", onDoneClick);
   elements.nightSelect.addEventListener("change", onNightChange);
   elements.startButton.addEventListener("click", onStartClick);
   elements.pauseButton.addEventListener("click", onPauseClick);
@@ -318,7 +351,7 @@ function addListeners() {
 }
 
 function removeListeners() {
-  elements.closeButton.removeEventListener("click", onCloseClick);
+  elements.doneButton.removeEventListener("click", onDoneClick);
   elements.nightSelect.removeEventListener("change", onNightChange);
   elements.startButton.removeEventListener("click", onStartClick);
   elements.pauseButton.removeEventListener("click", onPauseClick);

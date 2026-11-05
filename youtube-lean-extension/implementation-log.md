@@ -16,6 +16,8 @@
 - Clarification: the user wanted the native YouTube Home/SPA route retained, but without the later twelve-card/shelf trimming. Restored that native Home route without any native-feed CSS overrides.
 - Chromium recheck confirmed the untrimmed native Home feed is visible and a physical native card click emits `Page.navigatedWithinDocument`, then reaches a ready watch player.
 - Home masthead now uses YouTube's native center search. Chromium confirmed the native center is visible, the extension-created search form is absent, and there are no runtime exceptions.
+- Removed the legacy injected search form from results and other non-watch routes, so YouTube's native search remains the only search UI.
+- Kept the native masthead end region on non-watch routes so its native search control retains YouTube's centered layout.
 - Removed the stale logo click interception. Dedicated Chromium confirmed the active Lean Home attributes remain present after a physical native-logo click from a watch page, and the destination is `https://www.youtube.com/`, never the extension search page.
 - Removed the native Home masthead's Ask YouTube chip and voice-search button while preserving the normal YouTube search input and submit button.
 - Returned watch-page sizing to YouTube by removing Lean's fixed player-frame and masthead-height overrides.

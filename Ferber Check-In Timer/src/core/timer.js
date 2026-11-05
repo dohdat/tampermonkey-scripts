@@ -1,4 +1,4 @@
-import { CHECK_LABELS, MINUTE_IN_MS, NIGHT_SCHEDULES } from "./constants.js";
+import { CHECK_LABELS, DEFAULT_TIMER_STATE, MINUTE_IN_MS, NIGHT_SCHEDULES } from "./constants.js";
 
 export function getNightSchedule(night) {
   return NIGHT_SCHEDULES.find((schedule) => schedule.night === night) || NIGHT_SCHEDULES[0];
@@ -48,6 +48,14 @@ export function buildNextTimerState(timerState, now = Date.now(), intervalOverri
     isRunning: true,
     isPaused: false,
     isDue: false
+  };
+}
+
+export function completeTimerSession(timerState) {
+  return {
+    ...DEFAULT_TIMER_STATE,
+    selectedNight: timerState.selectedNight,
+    customIntervalsByNight: timerState.customIntervalsByNight || {}
   };
 }
 

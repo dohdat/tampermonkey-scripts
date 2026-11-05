@@ -3,23 +3,6 @@
 
   let removeListeners = null;
   let shortsCleanupTimers = [];
-  let headerSetupTimers = [];
-  let headerSuggestionsTimer = null;
-  let headerSuggestionsRequest = null;
-  let headerSuggestionIndex = -1;
-  let leanHeaderInput = null;
-  let leanHeaderSuggestions = null;
-  let removeLeanHeader = null;
-
-  function getLocalSearchPageUrl() {
-    const runtime = globalThis.chrome && globalThis.chrome.runtime;
-    return runtime && typeof runtime.getURL === "function" ? runtime.getURL("search.html") : "";
-  }
-
-  function getLocalSearchUrl(query) {
-    const localSearchPageUrl = getLocalSearchPageUrl();
-    return localSearchPageUrl ? globalThis.YouTubeLeanCore.buildLocalSearchUrl(localSearchPageUrl, query) : "";
-  }
 
   function updateRouteState() {
     const pathname = window.location.pathname;
@@ -43,14 +26,9 @@
     }
 
     scheduleShortsCleanups();
-    scheduleLeanHeader();
   }
 
   function onNavigationFinished() {
-    if (removeLeanHeader) {
-      removeLeanHeader();
-      removeLeanHeader = null;
-    }
     updateRouteState();
   }
 
@@ -65,215 +43,6 @@
     if (globalThis.YouTubeLeanCore.isVideoTile(event.target)) {
       event.preventDefault();
       event.stopImmediatePropagation();
-    }
-  }
-
-  function onLeanHeaderSearchSubmit(event) {
-    const input = event.currentTarget.querySelector("input");
-    const query = input.value.trim();
-    if (!query) {
-      return;
-    }
-    const localSearchUrl = getLocalSearchUrl(query);
-    if (localSearchUrl) {
-      event.preventDefault();
-      window.location.assign(localSearchUrl);
-    }
-  }
-
-  function getHeaderSuggestionButtons() {
-    return leanHeaderSuggestions ? [...leanHeaderSuggestions.querySelectorAll("button[data-test-skedpal='youtube-lean-header-suggestion']")] : [];
-  }
-
-  function clearHeaderSuggestions() {
-    if (leanHeaderSuggestions) {
-      leanHeaderSuggestions.replaceChildren();
-    }
-    headerSuggestionIndex = -1;
-    if (leanHeaderInput) {
-      leanHeaderInput.removeAttribute("aria-activedescendant");
-    }
-  }
-
-  function setHeaderSuggestion(index) {
-    const buttons = getHeaderSuggestionButtons();
-    headerSuggestionIndex = index;
-    for (const [buttonIndex, button] of buttons.entries()) {
-      const isActive = buttonIndex === headerSuggestionIndex;
-      button.classList.toggle("youtube-lean-header-suggestion--active", isActive);
-      button.setAttribute("aria-selected", String(isActive));
-      if (isActive) {
-        leanHeaderInput.setAttribute("aria-activedescendant", button.id);
-      }
-    }
-  }
-
-  function renderHeaderSuggestions(values) {
-    clearHeaderSuggestions();
-    for (const value of values.slice(0, 8)) {
-      const button = document.createElement("button");
-      button.className = "youtube-lean-header-suggestion";
-      button.dataset.query = value;
-      button.dataset.testSkedpal = "youtube-lean-header-suggestion";
-      button.id = `youtube-lean-header-suggestion-${leanHeaderSuggestions.childElementCount}`;
-      button.setAttribute("role", "option");
-      button.textContent = value;
-      button.type = "button";
-      leanHeaderSuggestions.append(button);
-    }
-  }
-
-  async function loadHeaderSuggestions(query) {
-    if (headerSuggestionsRequest) {
-      headerSuggestionsRequest.abort();
-    }
-    const request = new AbortController();
-    headerSuggestionsRequest = request;
-    try {
-      const response = await fetch(globalThis.YouTubeLeanSearchCore.buildSuggestionsUrl(query), { signal: request.signal });
-      const result = await response.json();
-      if (headerSuggestionsRequest === request) {
-        renderHeaderSuggestions(globalThis.YouTubeLeanSearchCore.normalizeSuggestions(result));
-      }
-    } catch (error) {
-      if (error.name !== "AbortError") {
-        clearHeaderSuggestions();
-      }
-    }
-  }
-
-  function onLeanHeaderSearchInput() {
-    const query = leanHeaderInput.value.trim();
-    if (headerSuggestionsTimer !== null) {
-      window.clearTimeout(headerSuggestionsTimer);
-      headerSuggestionsTimer = null;
-    }
-    if (!query) {
-      if (headerSuggestionsRequest) {
-        headerSuggestionsRequest.abort();
-        headerSuggestionsRequest = null;
-      }
-      clearHeaderSuggestions();
-      return;
-    }
-    headerSuggestionsTimer = window.setTimeout(() => {
-      headerSuggestionsTimer = null;
-      loadHeaderSuggestions(query);
-    }, 150);
-  }
-
-  function onLeanHeaderSearchKeyDown(event) {
-    const buttons = getHeaderSuggestionButtons();
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (!buttons.length) {
-        return;
-      }
-      event.preventDefault();
-      const direction = event.key === "ArrowDown" ? "down" : "up";
-      setHeaderSuggestion(globalThis.YouTubeLeanSearchCore.nextSuggestionIndex(headerSuggestionIndex, buttons.length, direction));
-      return;
-    }
-    if (event.key === "Escape") {
-      clearHeaderSuggestions();
-      return;
-    }
-    if (event.key === "Enter" && headerSuggestionIndex >= 0 && buttons[headerSuggestionIndex]) {
-      const localSearchUrl = getLocalSearchUrl(buttons[headerSuggestionIndex].dataset.query);
-      if (localSearchUrl) {
-        event.preventDefault();
-        window.location.assign(localSearchUrl);
-      }
-    }
-  }
-
-  function onLeanHeaderSuggestionClick(event) {
-    const button = event.target.closest("button[data-test-skedpal='youtube-lean-header-suggestion']");
-    if (button) {
-      const localSearchUrl = getLocalSearchUrl(button.dataset.query);
-      if (localSearchUrl) {
-        window.location.assign(localSearchUrl);
-      }
-    }
-  }
-
-  function cleanupHeaderSuggestions() {
-    if (headerSuggestionsTimer !== null) {
-      window.clearTimeout(headerSuggestionsTimer);
-      headerSuggestionsTimer = null;
-    }
-    if (headerSuggestionsRequest) {
-      headerSuggestionsRequest.abort();
-      headerSuggestionsRequest = null;
-    }
-    clearHeaderSuggestions();
-    leanHeaderInput = null;
-    leanHeaderSuggestions = null;
-  }
-
-  function setupLeanHeader() {
-    if (globalThis.YouTubeLeanCore.isHomePath(window.location.pathname) || removeLeanHeader || document.querySelector("[data-test-skedpal='youtube-lean-header-search']")) {
-      return;
-    }
-
-    const masthead = document.querySelector("ytd-masthead");
-    if (!masthead) {
-      return;
-    }
-    if (globalThis.YouTubeLeanCore.isWatchPath(window.location.pathname)) {
-      return;
-    }
-
-    const form = document.createElement("form");
-    const input = document.createElement("input");
-    const button = document.createElement("button");
-    const suggestions = document.createElement("div");
-    form.className = "youtube-lean-header-search";
-    form.dataset.testSkedpal = "youtube-lean-header-search";
-    input.dataset.testSkedpal = "youtube-lean-header-search-input";
-    input.name = "query";
-    input.placeholder = "Search YouTube";
-    input.type = "search";
-    input.setAttribute("aria-autocomplete", "list");
-    input.setAttribute("aria-controls", "youtube-lean-header-suggestions");
-    button.dataset.testSkedpal = "youtube-lean-header-search-submit";
-    button.textContent = "Search";
-    button.type = "submit";
-    suggestions.className = "youtube-lean-header-suggestions";
-    suggestions.dataset.testSkedpal = "youtube-lean-header-suggestions";
-    suggestions.id = "youtube-lean-header-suggestions";
-    suggestions.setAttribute("role", "listbox");
-    form.append(input, button, suggestions);
-    leanHeaderInput = input;
-    leanHeaderSuggestions = suggestions;
-    form.addEventListener("submit", onLeanHeaderSearchSubmit);
-    input.addEventListener("input", onLeanHeaderSearchInput);
-    input.addEventListener("keydown", onLeanHeaderSearchKeyDown);
-    suggestions.addEventListener("click", onLeanHeaderSuggestionClick);
-    masthead.append(form);
-
-    removeLeanHeader = function removeHeader() {
-      form.removeEventListener("submit", onLeanHeaderSearchSubmit);
-      input.removeEventListener("input", onLeanHeaderSearchInput);
-      input.removeEventListener("keydown", onLeanHeaderSearchKeyDown);
-      suggestions.removeEventListener("click", onLeanHeaderSuggestionClick);
-      cleanupHeaderSuggestions();
-      form.remove();
-    };
-  }
-
-  function clearHeaderSetupTimers() {
-    for (const timer of headerSetupTimers) {
-      window.clearTimeout(timer);
-    }
-    headerSetupTimers = [];
-  }
-
-  function scheduleLeanHeader() {
-    clearHeaderSetupTimers();
-    setupLeanHeader();
-    for (const delay of [300, 1200]) {
-      const timer = window.setTimeout(setupLeanHeader, delay);
-      headerSetupTimers.push(timer);
     }
   }
 
@@ -307,11 +76,6 @@
 
   function scheduleShortsCleanups() {
     clearShortsCleanupTimers();
-    clearHeaderSetupTimers();
-    if (removeLeanHeader) {
-      removeLeanHeader();
-      removeLeanHeader = null;
-    }
     for (const delay of [0, 600, 1800]) {
       const timer = window.setTimeout(hideShortsShelves, delay);
       shortsCleanupTimers.push(timer);

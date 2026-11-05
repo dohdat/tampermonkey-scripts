@@ -7,6 +7,7 @@ assert.match(source, /if \(globalThis\.YouTubeLeanCore\.isHomePath\(pathname\)\)
 assert.doesNotMatch(source, /isHomePath\(pathname\)[\s\S]{0,350}window\.location\.replace\(localSearchPageUrl\)/);
 assert.doesNotMatch(source, /function onTopbarLogoClick\(/);
 assert.match(source, /document\.documentElement\.setAttribute\("data-youtube-lean-watch", "false"\);/);
-assert.match(source, /function setupLeanHeader\(\) \{\s+if \(globalThis\.YouTubeLeanCore\.isHomePath\(window\.location\.pathname\)/);
+assert.doesNotMatch(source, /youtube-lean-header-search/);
+assert.doesNotMatch(source, /function setupLeanHeader\(/);
 
 console.log("native Home route tests passed");

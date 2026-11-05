@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   adjustActiveTimerInterval,
   buildNextTimerState,
+  completeTimerSession,
   formatDuration,
   getIntervalMinutes,
   getRemainingMs,
@@ -16,6 +17,7 @@ import {
   createCheckInHistoryEntry,
   formatWaitDuration,
   getDailyHistorySummaries,
+  getElapsedWaitMs,
   getRecentDailyHistorySummaries
 } from "../src/core/history.js";
 import { BADGE_COLORS, DEFAULT_TIMER_STATE, MINUTE_IN_MS } from "../src/core/constants.js";
@@ -47,6 +49,20 @@ test("moves to the next interval only after a due check-in is recorded", () => {
   assert.equal(firstTimer.endsAt, now + 3 * MINUTE_IN_MS);
   assert.equal(nextTimer.checkIndex, 1);
   assert.equal(nextTimer.endsAt, now + 5 * MINUTE_IN_MS);
+});
+
+test("finishes a timer session without starting the next check", () => {
+  const activeTimer = buildNextTimerState(
+    { ...DEFAULT_TIMER_STATE, selectedNight: 2, customIntervalsByNight: { 2: [6, 11, 14] } },
+    1000
+  );
+  const finishedTimer = completeTimerSession(activeTimer);
+
+  assert.deepEqual(finishedTimer, {
+    ...DEFAULT_TIMER_STATE,
+    selectedNight: 2,
+    customIntervalsByNight: { 2: [6, 11, 14] }
+  });
 });
 
 test("preserves remaining time across pause and resume", () => {
@@ -149,6 +165,17 @@ test("records completed check-ins and summarizes them by day", () => {
     { dateKey: "2026-11-03", checkInCount: 1, totalWaitedMs: 5 * MINUTE_IN_MS }
   ]);
   assert.equal(formatWaitDuration(65 * MINUTE_IN_MS), "1 hr 5 min");
+});
+
+test("logs the elapsed portion of an active or paused check-in", () => {
+  const now = 1000;
+  const activeTimer = buildNextTimerState({ ...DEFAULT_TIMER_STATE, selectedNight: 1 }, now, [5, 8, 12]);
+  const pausedTimer = pauseTimerState(activeTimer, now + 2 * MINUTE_IN_MS);
+  const waitedMs = getElapsedWaitMs(pausedTimer, [5, 8, 12], now + 4 * MINUTE_IN_MS);
+
+  assert.equal(getElapsedWaitMs(activeTimer, [5, 8, 12], now + 2 * MINUTE_IN_MS), 2 * MINUTE_IN_MS);
+  assert.equal(waitedMs, 2 * MINUTE_IN_MS);
+  assert.equal(createCheckInHistoryEntry(pausedTimer, [5, 8, 12], now + 4 * MINUTE_IN_MS, waitedMs).waitedMs, waitedMs);
 });
 
 test("fills the seven-day chart with quiet days as well as logged check-ins", () => {

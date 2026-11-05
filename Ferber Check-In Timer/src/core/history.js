@@ -1,13 +1,18 @@
-import { getIntervalMs } from "./timer.js";
+import { getIntervalMs, getRemainingMs } from "./timer.js";
 
-export function createCheckInHistoryEntry(timerState, intervalOverrides, checkedInAt = Date.now()) {
+export function createCheckInHistoryEntry(timerState, intervalOverrides, checkedInAt = Date.now(), waitedMs) {
   return {
     checkedInAt,
     dateKey: getLocalDateKey(checkedInAt),
     night: timerState.selectedNight,
     checkNumber: timerState.checkIndex + 1,
-    waitedMs: getIntervalMs(timerState.selectedNight, timerState.checkIndex, intervalOverrides)
+    waitedMs: waitedMs ?? getIntervalMs(timerState.selectedNight, timerState.checkIndex, intervalOverrides)
   };
+}
+
+export function getElapsedWaitMs(timerState, intervalOverrides, now = Date.now()) {
+  const intervalMs = getIntervalMs(timerState.selectedNight, timerState.checkIndex, intervalOverrides);
+  return Math.max(0, intervalMs - getRemainingMs(timerState, now));
 }
 
 export function getDailyHistorySummaries(history) {

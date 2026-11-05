@@ -5,9 +5,7 @@ ytd-guide-renderer,
   display: none !important;
 }
 
-html[data-youtube-lean-mode="true"] ytd-masthead #guide-button,
-html[data-youtube-lean-mode="true"]:not([data-youtube-lean-home="true"]) ytd-masthead #center,
-html[data-youtube-lean-mode="true"]:not([data-youtube-lean-home="true"]) ytd-masthead #end {
+html[data-youtube-lean-mode="true"] ytd-masthead #guide-button {
   display: none !important;
 }
 
@@ -25,74 +23,12 @@ html[data-youtube-lean-home="true"] ytd-masthead ytd-notification-topbar-button-
 
 html[data-youtube-lean-watch="true"] ytd-masthead #guide-button,
 html[data-youtube-lean-watch="true"] ytd-masthead #center,
-html[data-youtube-lean-watch="true"] ytd-masthead #end,
-html[data-youtube-lean-watch="true"] .youtube-lean-header-search {
+html[data-youtube-lean-watch="true"] ytd-masthead #end {
   display: none !important;
 }
 
 html[data-youtube-lean-watch="true"] ytd-masthead ytd-topbar-logo-renderer {
   opacity: .22;
-}
-
-.youtube-lean-header-search {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-  left: 50%;
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(620px, 52vw);
-  z-index: 2200;
-}
-
-.youtube-lean-header-search input {
-  background: #121212;
-  border: 1px solid #3f3f3f;
-  border-radius: 18px;
-  color: #f1f1f1;
-  flex: 1;
-  min-width: 0;
-  padding: 9px 14px;
-}
-
-.youtube-lean-header-search button {
-  background: #f1f1f1;
-  border: 0;
-  border-radius: 18px;
-  color: #0f0f0f;
-  cursor: pointer;
-  font-weight: 700;
-  padding: 9px 15px;
-}
-
-.youtube-lean-header-suggestions:not(:empty) {
-  background: #1f1f1f;
-  border: 1px solid #3f3f3f;
-  border-radius: 12px;
-  left: 0;
-  overflow: hidden;
-  position: absolute;
-  top: calc(100% + 6px);
-  width: calc(100% - 82px);
-}
-
-.youtube-lean-header-suggestion {
-  background: transparent;
-  border: 0;
-  color: #f1f1f1;
-  cursor: pointer;
-  display: block;
-  font: inherit;
-  padding: 10px 14px;
-  text-align: left;
-  width: 100%;
-}
-
-.youtube-lean-header-suggestion:hover,
-.youtube-lean-header-suggestion--active,
-.youtube-lean-header-suggestion:focus-visible {
-  background: #3f3f3f;
 }
 
 html[data-youtube-lean-mode="true"] ytd-watch-flexy #player-container-outer,

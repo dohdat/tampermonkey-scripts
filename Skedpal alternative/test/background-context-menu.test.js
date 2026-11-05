@@ -12,7 +12,10 @@ import {
   CREATE_TASK_MENU_ID,
   CREATE_TASK_QUICK_MENU_ID,
   CREATE_TASK_MENU_TITLE,
-  CREATE_TASK_QUICK_MENU_TITLE
+  CREATE_TASK_QUICK_MENU_TITLE,
+  ONLINE_NOTEPAD_URL,
+  OPEN_NOTEPAD_MENU_ID,
+  OPEN_NOTEPAD_MENU_TITLE
 } from "../src/constants.js";
 
 describe("background context menu helpers", () => {
@@ -274,12 +277,86 @@ describe("background context menu helpers", () => {
       title: CREATE_TASK_MENU_TITLE,
       contexts: ["page", "selection", "link"]
     });
+    assert.deepStrictEqual(calls[3].payload, {
+      id: OPEN_NOTEPAD_MENU_ID,
+      title: OPEN_NOTEPAD_MENU_TITLE,
+      contexts: ["page", "selection", "link"]
+    });
   });
 
   it("skips context menu setup when the API is unavailable", () => {
     globalThis.chrome = {};
 
     assert.doesNotThrow(() => ensureContextMenu());
+  });
+
+  it("opens Online Notepad beside the clicked tab in Chrome split view", async () => {
+    const createdTabs = [];
+    globalThis.chrome = {
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      { menuItemId: OPEN_NOTEPAD_MENU_ID },
+      { id: 7, windowId: 3, splitViewId: -1 }
+    );
+
+    assert.deepStrictEqual(createdTabs, [{
+      url: ONLINE_NOTEPAD_URL,
+      splitWithTabId: 7,
+      windowId: 3
+    }]);
+  });
+
+  it("opens Online Notepad in a regular tab when the clicked tab is already split", async () => {
+    const createdTabs = [];
+    globalThis.chrome = {
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      { menuItemId: OPEN_NOTEPAD_MENU_ID },
+      { id: 7, windowId: 3, splitViewId: 91 }
+    );
+
+    assert.deepStrictEqual(createdTabs, [{ url: ONLINE_NOTEPAD_URL }]);
+  });
+
+  it("falls back to a regular Online Notepad tab when Chrome rejects split view", async () => {
+    const createdTabs = [];
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    globalThis.chrome = {
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+          if (payload.splitWithTabId) {
+            throw new Error("Split View is unavailable");
+          }
+        }
+      }
+    };
+    try {
+      await handleContextMenuClick(
+        { menuItemId: OPEN_NOTEPAD_MENU_ID },
+        { id: 7, windowId: 3, splitViewId: -1 }
+      );
+    } finally {
+      console.warn = originalWarn;
+    }
+
+    assert.deepStrictEqual(createdTabs, [
+      { url: ONLINE_NOTEPAD_URL, splitWithTabId: 7, windowId: 3 },
+      { url: ONLINE_NOTEPAD_URL }
+    ]);
   });
 
   it("opens the overlay from the context menu when injection succeeds", async () => {

@@ -3,7 +3,11 @@ import {
   CREATE_TASK_QUICK_MENU_ID,
   CREATE_TASK_MENU_TITLE,
   CREATE_TASK_QUICK_MENU_TITLE,
-  CREATE_TASK_OVERLAY_SCRIPT
+  CREATE_TASK_OVERLAY_SCRIPT,
+  ONLINE_NOTEPAD_URL,
+  OPEN_NOTEPAD_MENU_ID,
+  OPEN_NOTEPAD_MENU_TITLE,
+  SPLIT_VIEW_ID_NONE
 } from "../constants.js";
 import { quickCreateTask } from "./quick-create-task.js";
 
@@ -68,6 +72,11 @@ export function ensureContextMenu() {
     chrome.contextMenus.create({
       id: CREATE_TASK_MENU_ID,
       title: CREATE_TASK_MENU_TITLE,
+      contexts: ["page", "selection", "link"]
+    });
+    chrome.contextMenus.create({
+      id: OPEN_NOTEPAD_MENU_ID,
+      title: OPEN_NOTEPAD_MENU_TITLE,
       contexts: ["page", "selection", "link"]
     });
   });
@@ -167,6 +176,34 @@ function isCreateTaskMenuItem(menuItemId) {
   return menuItemId === CREATE_TASK_MENU_ID || menuItemId === CREATE_TASK_QUICK_MENU_ID;
 }
 
+function canOpenSplitView(tab) {
+  return typeof tab?.id === "number" && (tab.splitViewId ?? SPLIT_VIEW_ID_NONE) === SPLIT_VIEW_ID_NONE;
+}
+
+function createNotepadTab(createProperties) {
+  if (!chrome.tabs?.create) {return Promise.resolve();}
+  return Promise.resolve(chrome.tabs.create(createProperties));
+}
+
+export async function openNotepadInSplitView(tab) {
+  if (canOpenSplitView(tab)) {
+    const splitProperties = {
+      url: ONLINE_NOTEPAD_URL,
+      splitWithTabId: tab.id
+    };
+    if (typeof tab.windowId === "number") {
+      splitProperties.windowId = tab.windowId;
+    }
+    try {
+      await createNotepadTab(splitProperties);
+      return;
+    } catch (error) {
+      console.warn("Failed to open Online Notepad in split view; opening a regular tab instead.", error);
+    }
+  }
+  await createNotepadTab({ url: ONLINE_NOTEPAD_URL });
+}
+
 function showQuickCreateNotification(task) {
   if (!chrome.notifications?.create) {return;}
   chrome.notifications.create({
@@ -178,6 +215,10 @@ function showQuickCreateNotification(task) {
 }
 
 export async function handleContextMenuClick(info, tab, options = {}) {
+  if (info.menuItemId === OPEN_NOTEPAD_MENU_ID) {
+    await openNotepadInSplitView(tab);
+    return;
+  }
   if (!isCreateTaskMenuItem(info.menuItemId)) {return;}
   const baseUrl = chrome.runtime.getURL("pages/index.html");
   const tabId = tab?.id ?? info?.tabId;

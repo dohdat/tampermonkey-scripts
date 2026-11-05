@@ -5,6 +5,7 @@ import { domRefs } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
 import {
   runBulkEditDuplicateAction,
+  runBulkEditHoldAction,
   runBulkEditReminderAction
 } from "../src/ui/tasks/task-bulk-edit-actions.js";
 
@@ -228,5 +229,29 @@ describe("task bulk edit actions", () => {
     assert.strictEqual(taskReminderModal.classList.contains("hidden"), false);
     assert.strictEqual(taskReminderTitle.textContent, "Add reminders");
     assert.strictEqual(taskReminderSaveBtn.textContent, "Add reminders");
+  });
+
+  it("puts each selected task on hold and reports the updated count", async () => {
+    const updates = [];
+    const notices = [];
+    let closed = 0;
+
+    const updated = await runBulkEditHoldAction(["task-1", "task-2", "task-1"], "until-release", {
+      applyTaskMenuHoldUpdate: async (taskId, holdUntil) => {
+        updates.push([taskId, holdUntil]);
+        return taskId === "task-1";
+      },
+      closeBulkEditBanner: () => {
+        closed += 1;
+      },
+      showNotificationBanner: (message) => {
+        notices.push(message);
+      }
+    });
+
+    assert.strictEqual(updated, true);
+    assert.deepStrictEqual(updates, [["task-1", "until-release"], ["task-2", "until-release"]]);
+    assert.strictEqual(closed, 1);
+    assert.deepStrictEqual(notices, ["1 task put on hold"]);
   });
 });

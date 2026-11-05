@@ -1,6 +1,7 @@
 import {
   calendarIconSvg,
   clockIconSvg,
+  holdIconSvg,
   linkIconSvg,
   priorityFlagFilledIconSvg,
   priorityFlagIconSvg,
@@ -361,6 +362,8 @@ function ensureBulkEditMoreMenu(nodes) {
   });
   appendToMorePanel(panel, nodes.moveToTrigger?.closest?.('[data-test-skedpal="task-bulk-edit-move-to-field"]'));
   appendToMorePanel(panel, nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-footer-actions"]'));
+  const holdIcon = nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-hold-icon"]');
+  if (holdIcon) {holdIcon.innerHTML = holdIconSvg;}
 }
 
 function syncFieldPill(nodes, def) {

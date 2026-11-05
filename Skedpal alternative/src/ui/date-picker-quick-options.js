@@ -2,6 +2,7 @@ import {
   formatShortDateLabel,
   toDateInputValue
 } from "./date-picker-utils.js";
+import { isIndefiniteQuickPickValue } from "./date-picker-custom-options.js";
 
 function isSameQuickOptionDate(a, b) {
   if (!a || !b) {return false;}
@@ -36,6 +37,9 @@ export function createQuickOption(option, selected = false) {
 }
 
 export function isQuickOptionSelected(option, state) {
+  if (isIndefiniteQuickPickValue(state, state.selectedValue)) {
+    return option?.value === state.selectedValue;
+  }
   if (option?.value && option.value === state.selectedValue) {return true;}
   if (!option?.date || !state.selectedDate) {return false;}
   return isSameQuickOptionDate(option.date, state.selectedDate);

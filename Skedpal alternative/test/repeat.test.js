@@ -730,7 +730,7 @@ describe("repeat utils", () => {
           : null
       }
     });
-    assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [3]);
+    assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [new Date().getDay()]);
   });
 
   it("falls back when removing the last weekly day", () => {

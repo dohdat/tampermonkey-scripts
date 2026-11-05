@@ -1814,6 +1814,23 @@ describe("sections ui", () => {
     assert.strictEqual(document.body.children.length, 0);
   });
 
+  it("defaults a new subsection hold to until release", async () => {
+    const originalCreateElement = document.createElement;
+    let holdInput = null;
+    document.createElement = (tag) => {
+      const element = originalCreateElement(tag);
+      if (tag === "input") {holdInput = element;}
+      return element;
+    };
+
+    try {
+      assert.strictEqual(await promptForSubsectionHoldUntil(), null);
+      assert.strictEqual(holdInput?.value, SUBSECTION_HOLD_UNTIL_RELEASE);
+    } finally {
+      document.createElement = originalCreateElement;
+    }
+  });
+
   it("returns null from subsection hold picker without a document body", async () => {
     const originalDocument = global.document;
     delete global.document;

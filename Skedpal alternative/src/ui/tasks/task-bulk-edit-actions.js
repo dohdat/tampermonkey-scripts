@@ -61,3 +61,29 @@ export function runBulkEditReminderAction(taskIds, event, deps = {}) {
     deps.openBulkTaskReminderModal || openBulkTaskReminderModal;
   return openBulkTaskReminderModalFn(taskIds, { event });
 }
+
+export async function runBulkEditHoldAction(taskIds, holdUntil, deps = {}) {
+  const applyTaskMenuHoldUpdateFn =
+    deps.applyTaskMenuHoldUpdate ||
+    (await import("./task-menu-action-updates.js")).applyTaskMenuHoldUpdate;
+  const showNotificationBannerFn = deps.showNotificationBanner || showNotificationBanner;
+  const taskIdsToUpdate = [...new Set((taskIds || []).filter(Boolean))];
+  let updatedCount = 0;
+
+  for (const taskId of taskIdsToUpdate) {
+    if (await applyTaskMenuHoldUpdateFn(taskId, holdUntil)) {
+      updatedCount += 1;
+    }
+  }
+
+  if (!updatedCount) {
+    showNotificationBannerFn("No changes.", { autoHideMs: 2500 });
+    return false;
+  }
+  deps.closeBulkEditBanner?.();
+  showNotificationBannerFn(
+    `${updatedCount} task${updatedCount === 1 ? "" : "s"} put on hold`,
+    { autoHideMs: 2500 }
+  );
+  return true;
+}

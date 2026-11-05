@@ -72,6 +72,7 @@ import {
   runBulkEditDuplicateAction,
   runBulkEditReminderAction
 } from "./tasks/task-bulk-edit-actions.js";
+import { openBulkEditHoldPicker } from "./tasks/task-bulk-edit-hold.js";
 import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
 import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
 import { setupTaskScheduleGroupListeners } from "./tasks/task-schedule-group-listeners.js";
@@ -110,7 +111,6 @@ const taskTitleGrammarSuccessTimers = new WeakMap();
 const TASK_TITLE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
 const TASK_TITLE_GRAMMAR_SUCCESS_LABEL = "Grammar fixed";
 const taskSelectionImagePasteController = createSelectedTaskImagePasteController();
-
 function clearReportTimeMapSearchDebounceTimer() {
   if (!reportTimeMapSearchDebounceTimer) {return;}
   clearTimeout(reportTimeMapSearchDebounceTimer);
@@ -164,7 +164,6 @@ function handleTaskToggleClick() {
 function handleTaskSelectionDateClick(event) { openBulkEditBanner("", { focusField: "deadline", triggerElement: event?.currentTarget || null }); }
 function handleTaskSelectionPriorityClick(event) { openBulkEditBanner("", { focusField: "priority", triggerElement: event?.currentTarget || null }); }
 function handleTaskSelectionMoveToClick(event) { openBulkEditBanner("", { focusField: "moveTo", triggerElement: event?.currentTarget || null }); }
-
 function handleTaskSelectionEditClick(event) {
   openBulkEditBanner("", {
     triggerElement: event?.currentTarget || null
@@ -174,6 +173,8 @@ function handleTaskSelectionEditClick(event) {
 async function handleTaskSelectionDuplicateClick() {
   await runBulkEditDuplicateAction(getSelectedTaskIds());
 }
+
+async function handleTaskSelectionHoldClick() { await openBulkEditHoldPicker(getSelectedTaskIds(), { closeBulkEditBanner }); }
 
 function handleTaskSelectionReminderClick(event) {
   runBulkEditReminderAction(getSelectedTaskIds(), event);
@@ -497,7 +498,7 @@ function setupTaskSelectionBar(cleanupFns) {
     [domRefs.taskSelectionDeleteBtn, handleTaskSelectionDeleteClick], [domRefs.taskSelectionClearBtn, handleTaskSelectionClearClick]
   ];
   const bulkEditControls = [
-    [domRefs.taskBulkEditDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
+    [domRefs.taskBulkEditDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskBulkEditHoldBtn, handleTaskSelectionHoldClick], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
     [domRefs.taskBulkEditCompleteBtn, handleTaskSelectionCompleteClick], [domRefs.taskBulkEditDeleteBtn, handleTaskSelectionDeleteClick]
   ];
   [...selectionControls, ...bulkEditControls].forEach(([element, handler]) => {

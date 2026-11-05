@@ -24,7 +24,7 @@ export function promptForSchedulingHoldUntil(
     const input = document.createElement("input");
     let settled = false;
     input.type = "text";
-    input.value = currentValue || "";
+    input.value = currentValue || SUBSECTION_HOLD_UNTIL_RELEASE;
     input.dataset.datePicker = "true";
     input.dataset.datePickerHours = "true";
     input.dataset.datePickerManual = "true";

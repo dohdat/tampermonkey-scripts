@@ -326,6 +326,7 @@ export const domRefs = {
   taskBulkEditApplyBtn: document.getElementById("task-bulk-edit-apply"),
   taskBulkEditCancelBtn: document.getElementById("task-bulk-edit-cancel"), taskBulkEditCloseBtn: document.getElementById("task-bulk-edit-close"),
   taskBulkEditDuplicateBtn: document.getElementById("task-bulk-edit-duplicate"),
+  taskBulkEditHoldBtn: document.getElementById("task-bulk-edit-hold"),
   taskBulkEditReminderBtn: document.getElementById("task-bulk-edit-reminder"),
   taskBulkEditScheduleGroupBtn: document.getElementById("task-bulk-edit-schedule-group"),
   taskBulkEditCompleteBtn: document.getElementById("task-bulk-edit-complete"),

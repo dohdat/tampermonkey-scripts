@@ -11,6 +11,7 @@ import {
   buildSuggestedQuickOptions
 } from "../src/ui/date-picker-suggestions.js";
 import { buildQuickPickSections } from "../src/ui/date-picker-utils.js";
+import { isQuickOptionSelected } from "../src/ui/date-picker-quick-options.js";
 import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../src/constants.js";
 import { DATE_PICKER_SUGGESTED_COUNT } from "../src/ui/constants.js";
 import { state as pageState } from "../src/ui/state/page-state.js";
@@ -37,6 +38,25 @@ describe("date picker suggested quick picks", () => {
         ["In 3 days", 16],
         ["In 5 days", 18]
       ]
+    );
+  });
+
+  it("selects only the indefinite option for an until-release hold", () => {
+    const state = {
+      activeInput: {
+        dataset: {
+          datePickerIndefinite: "true",
+          datePickerIndefiniteValue: SUBSECTION_HOLD_UNTIL_RELEASE
+        }
+      },
+      selectedDate: new Date(2026, 10, 5),
+      selectedValue: SUBSECTION_HOLD_UNTIL_RELEASE
+    };
+
+    assert.strictEqual(isQuickOptionSelected({ date: state.selectedDate }, state), false);
+    assert.strictEqual(
+      isQuickOptionSelected({ value: SUBSECTION_HOLD_UNTIL_RELEASE }, state),
+      true
     );
   });
 

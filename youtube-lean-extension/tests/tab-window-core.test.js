@@ -12,15 +12,27 @@ assert.equal(core.isSkedPalTab({ title: "SkedPal - Tasks" }), true);
 assert.equal(core.isSkedPalTab({ title: "YouTube" }), false);
 assert.equal(core.isSkedPalTab({}), false);
 assert.deepEqual(
-  JSON.parse(JSON.stringify(core.buildTabSeparationPlan([
-    { id: 12, title: "YouTube" },
-    { id: 4, title: "SkedPal - Tasks" },
-    { id: 8, title: "Email" },
-    { id: 16, title: "SkedPal - TimeMaps" }
+  JSON.parse(JSON.stringify(core.buildSkedPalTabMergePlan([
+    { id: 12, windowId: 10, title: "YouTube", lastAccessed: 10 },
+    { id: 4, windowId: 20, title: "SkedPal - Tasks", lastAccessed: 30 },
+    { id: 8, windowId: 10, title: "Email", lastAccessed: 40 },
+    { id: 16, windowId: 30, title: "SkedPal - TimeMaps", lastAccessed: 20 },
+    { id: 18, windowId: 30, title: "Calendar", lastAccessed: 5 },
+    { id: 22, windowId: 50, title: "Unrelated Chrome", lastAccessed: 50 }
   ]))),
-  { skedPalTabIds: [4, 16], otherTabIds: [12, 8] }
+  {
+    skedPalTabId: 4,
+    otherTabId: 22,
+    targetWindowId: 20,
+    tabIdsToMove: [12, 8, 16, 18, 22]
+  },
+  "all normal Chrome tabs merge into the selected SkedPal window"
 );
-assert.equal(core.buildTabSeparationPlan([{ id: 4, title: "SkedPal - Tasks" }]), null);
-assert.equal(core.buildTabSeparationPlan([{ id: 12, title: "YouTube" }]), null);
+assert.equal(
+  core.buildSkedPalTabMergePlan([{ id: 4, windowId: 20, title: "SkedPal - Tasks" }]),
+  null
+);
+assert.equal(
+  core.buildSkedPalTabMergePlan([{ id: 12, windowId: 10, title: "YouTube" }]), null);
 
 console.log("tab window core tests passed");

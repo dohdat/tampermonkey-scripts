@@ -1,6 +1,7 @@
 importScripts("core/constants.js", "core/tab-window-core.js");
 
-const tabSeparationCommand = "separate-skedpal-tabs";
+const focusSkedPalCommand = "focus-skedpal-tab";
+const focusOtherSkedPalCommand = "focus-other-skedpal-tab";
 
 async function moveTabsToWindow(tabIds, windowId) {
   for (const tabId of tabIds) {
@@ -8,42 +9,34 @@ async function moveTabsToWindow(tabIds, windowId) {
   }
 }
 
-async function separateSkedPalTabs() {
+async function focusSkedPalTab(command) {
   const normalWindows = await chrome.windows.getAll({ windowTypes: ["normal"] });
   const normalWindowIds = new Set(normalWindows.map((window) => window.id));
   const tabs = await chrome.tabs.query({});
   const normalTabs = tabs.filter((tab) => normalWindowIds.has(tab.windowId));
-  const plan = globalThis.YouTubeLeanTabWindowCore.buildTabSeparationPlan(normalTabs);
+  const plan = globalThis.YouTubeLeanTabWindowCore.buildSkedPalTabMergePlan(normalTabs);
 
   if (!plan) {
-    console.warn("YouTube Lean: no SkedPal and non-SkedPal tabs were available to separate.");
+    console.warn("YouTube Lean: no SkedPal and non-SkedPal tabs were available to focus.");
     return;
   }
 
-  const skedPalTab = normalTabs.find((tab) => tab.id === plan.skedPalTabIds[0]);
-  const otherTab = normalTabs.find((tab) => (
-    plan.otherTabIds.includes(tab.id) && tab.windowId !== skedPalTab.windowId
-  ));
-  const otherTargetTabId = otherTab?.id ?? plan.otherTabIds[0];
-  const otherWindowId = otherTab
-    ? otherTab.windowId
-    : (await chrome.windows.create({ tabId: otherTargetTabId, focused: false })).id;
-
-  await moveTabsToWindow(plan.skedPalTabIds.slice(1), skedPalTab.windowId);
-  await moveTabsToWindow(
-    plan.otherTabIds.filter((tabId) => tabId !== otherTargetTabId),
-    otherWindowId
+  await moveTabsToWindow(plan.tabIdsToMove, plan.targetWindowId);
+  await chrome.windows.update(plan.targetWindowId, { focused: true });
+  await chrome.tabs.update(
+    command === focusSkedPalCommand ? plan.skedPalTabId : plan.otherTabId,
+    { active: true }
   );
 }
 
 function onCommand(command) {
-  if (command !== tabSeparationCommand) return;
+  if (command !== focusSkedPalCommand && command !== focusOtherSkedPalCommand) return;
 
-  return separateSkedPalTabs().catch(onTabSeparationError);
+  return focusSkedPalTab(command).catch(onTabFocusError);
 }
 
-function onTabSeparationError(error) {
-  console.error("YouTube Lean: could not separate SkedPal tabs.", error);
+function onTabFocusError(error) {
+  console.error("YouTube Lean: could not focus the requested SkedPal tab.", error);
 }
 
 function registerCommandListener() {

@@ -2,6 +2,7 @@ import {
   ALARM_NAME,
   BADGE_REFRESH_ALARM_NAME,
   BADGE_REFRESH_INTERVAL_MINUTES,
+  CLOSE_TIMER_WINDOW_MESSAGE,
   DEFAULT_TIMER_STATE,
   NOTIFICATION_ID,
   NOTIFICATION_OPTIONS,
@@ -9,8 +10,61 @@ import {
 } from "./core/constants.js";
 import { getBadgeRefreshDelayMs, getTimerBadge } from "./core/badge.js";
 import { shouldNotifyForTimerStateChange } from "./core/notifications.js";
+import { findExtensionWindow } from "./core/window.js";
 
 let badgeClockTimeoutId = null;
+let timerWindowId = null;
+
+function openTimerWindow() {
+  const timerPageUrl = chrome.runtime.getURL("popup.html");
+  return chrome.windows.getAll({ populate: true }).then((windows) => {
+    const existingWindow = findExtensionWindow(windows, timerPageUrl);
+    if (existingWindow) {
+      timerWindowId = existingWindow.id;
+      return chrome.windows.update(existingWindow.id, { focused: true });
+    }
+
+    return chrome.windows.create({
+      url: timerPageUrl,
+      type: "popup",
+      width: 440,
+      height: 800
+    }).then((windowInfo) => {
+      timerWindowId = windowInfo.id;
+      return windowInfo;
+    });
+  }).catch(onTimerWindowError);
+}
+
+function closeTimerWindow(windowId) {
+  if (windowId === undefined || windowId === chrome.windows.WINDOW_ID_NONE) {
+    return;
+  }
+
+  chrome.windows.remove(windowId).catch(onTimerWindowError);
+}
+
+function onActionClicked() {
+  openTimerWindow();
+}
+
+function onTimerWindowRemoved(windowId) {
+  if (windowId === timerWindowId) {
+    timerWindowId = null;
+  }
+}
+
+function onRuntimeMessage(message, sender) {
+  if (message?.type !== CLOSE_TIMER_WINDOW_MESSAGE) {
+    return;
+  }
+
+  closeTimerWindow(sender.tab?.windowId);
+}
+
+function onTimerWindowError(error) {
+  console.warn("Ferber timer window could not be opened or closed.", error);
+}
 
 function getStoredTimerState() {
   return chrome.storage.local.get(STORAGE_KEY).then((result) => ({
@@ -137,6 +191,9 @@ function onTimerStateUpdateError(error) {
 function addBackgroundListeners() {
   chrome.alarms.onAlarm.addListener(onAlarm);
   chrome.storage.onChanged.addListener(onStorageChanged);
+  chrome.action.onClicked.addListener(onActionClicked);
+  chrome.runtime.onMessage.addListener(onRuntimeMessage);
+  chrome.windows.onRemoved.addListener(onTimerWindowRemoved);
 
   return removeBackgroundListeners;
 }
@@ -144,6 +201,9 @@ function addBackgroundListeners() {
 function removeBackgroundListeners() {
   chrome.alarms.onAlarm.removeListener(onAlarm);
   chrome.storage.onChanged.removeListener(onStorageChanged);
+  chrome.action.onClicked.removeListener(onActionClicked);
+  chrome.runtime.onMessage.removeListener(onRuntimeMessage);
+  chrome.windows.onRemoved.removeListener(onTimerWindowRemoved);
   stopBadgeClock();
 }
 

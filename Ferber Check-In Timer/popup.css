@@ -9,7 +9,8 @@
 }
 
 body {
-  width: 360px;
+  min-width: 360px;
+  width: 100%;
   margin: 0;
 }
 
@@ -19,11 +20,13 @@ select {
 }
 
 .app-shell {
+  position: relative;
   padding: 24px;
 }
 
 .hero {
   margin-bottom: 22px;
+  padding-right: 64px;
 }
 
 .eyebrow {
@@ -129,6 +132,18 @@ button {
   border-radius: 10px;
   cursor: pointer;
   font-weight: 800;
+}
+
+.close-button {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  min-height: 32px;
+  border: 1px solid #d9cdbd;
+  background: #fff;
+  color: #586985;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 .primary-button {

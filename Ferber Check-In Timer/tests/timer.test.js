@@ -11,6 +11,7 @@ import {
 } from "../src/core/timer.js";
 import { getBadgeRefreshDelayMs, getTimerBadge } from "../src/core/badge.js";
 import { shouldNotifyForTimerStateChange } from "../src/core/notifications.js";
+import { findExtensionWindow } from "../src/core/window.js";
 import {
   createCheckInHistoryEntry,
   formatWaitDuration,
@@ -168,4 +169,15 @@ test("fills the seven-day chart with quiet days as well as logged check-ins", ()
     ["2026-11-03", 1],
     ["2026-11-04", 0]
   ]);
+});
+
+test("finds the existing timer window so the toolbar action focuses it", () => {
+  const timerWindow = { id: 8, tabs: [{ url: "chrome-extension://example/popup.html" }] };
+  const otherWindow = { id: 4, tabs: [{ url: "https://example.test" }] };
+
+  assert.equal(
+    findExtensionWindow([otherWindow, timerWindow], "chrome-extension://example/popup.html"),
+    timerWindow
+  );
+  assert.equal(findExtensionWindow([otherWindow], "chrome-extension://example/popup.html"), null);
 });

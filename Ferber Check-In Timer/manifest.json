@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ferber Check-In Timer",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "A gentle, customizable check-in timer based on a representative graduated-waiting schedule.",
   "permissions": ["alarms", "notifications", "storage"],
   "icons": {
@@ -12,7 +12,6 @@
   },
   "action": {
     "default_title": "Ferber Check-In Timer",
-    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/ferber-baby.png",
       "32": "icons/ferber-baby.png",

@@ -35,6 +35,7 @@ export const CLOCK_UPDATE_INTERVAL_MS = 250;
 export const MIN_INTERVAL_MINUTES = 1;
 export const MAX_INTERVAL_MINUTES = 120;
 export const NOTIFICATION_ID = "ferber-check-in-ready";
+export const CLOSE_TIMER_WINDOW_MESSAGE = "ferber-close-timer-window";
 export const NOTIFICATION_OPTIONS = {
   type: "basic",
   iconUrl: "icons/ferber-baby.png",

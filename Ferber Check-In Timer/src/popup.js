@@ -1,6 +1,7 @@
 import {
   ALARM_NAME,
   CLOCK_UPDATE_INTERVAL_MS,
+  CLOSE_TIMER_WINDOW_MESSAGE,
   DEFAULT_TIMER_STATE,
   HISTORY_STORAGE_KEY,
   MAX_INTERVAL_MINUTES,
@@ -34,6 +35,7 @@ const elements = {
   checkLabel: document.querySelector("#check-label"),
   timerDisplay: document.querySelector("#timer-display"),
   timerStatus: document.querySelector("#timer-status"),
+  closeButton: document.querySelector("#close-button"),
   startButton: document.querySelector("#start-button"),
   pauseButton: document.querySelector("#pause-button"),
   skipButton: document.querySelector("#skip-button"),
@@ -240,6 +242,10 @@ function onStartClick() {
   saveTimerState().then(scheduleCurrentAlarm).then(renderTimer);
 }
 
+function onCloseClick() {
+  chrome.runtime.sendMessage({ type: CLOSE_TIMER_WINDOW_MESSAGE });
+}
+
 function onPauseClick() {
   timerState = timerState.isPaused ? resumeTimerState(timerState) : pauseTimerState(timerState);
   saveTimerState().then(scheduleCurrentAlarm).then(renderTimer);
@@ -296,6 +302,7 @@ function inputElementsIndex(input) {
 }
 
 function addListeners() {
+  elements.closeButton.addEventListener("click", onCloseClick);
   elements.nightSelect.addEventListener("change", onNightChange);
   elements.startButton.addEventListener("click", onStartClick);
   elements.pauseButton.addEventListener("click", onPauseClick);
@@ -311,6 +318,7 @@ function addListeners() {
 }
 
 function removeListeners() {
+  elements.closeButton.removeEventListener("click", onCloseClick);
   elements.nightSelect.removeEventListener("change", onNightChange);
   elements.startButton.removeEventListener("click", onStartClick);
   elements.pauseButton.removeEventListener("click", onPauseClick);

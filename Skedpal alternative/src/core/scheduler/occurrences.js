@@ -2,6 +2,7 @@ import {
   addDays,
   endOfDay,
   getLocalDateKey,
+  getWeekdayOffsetFromWeekStart,
   nthWeekdayOfMonth,
   startOfDay,
   startOfWeek
@@ -115,7 +116,10 @@ function buildDailyOccurrences({ anchor, interval, limitDate, maxCount, nowStart
 
 function getWeeklyDays(repeat, anchor) {
   if (Array.isArray(repeat.weeklyDays) && repeat.weeklyDays.length > 0) {
-    return Array.from(new Set(repeat.weeklyDays.map((d) => Number(d)))).sort((a, b) => a - b);
+    return Array.from(new Set(repeat.weeklyDays.map((day) => Number(day)))).sort(
+      (left, right) =>
+        getWeekdayOffsetFromWeekStart(left) - getWeekdayOffsetFromWeekStart(right)
+    );
   }
   return [anchor.getDay()];
 }
@@ -135,7 +139,7 @@ function appendOccurrenceCopies(occurrences, candidate, copyCount, maxCount, emi
 
 function buildWeeklyAnyCandidate(weekStart, weeklyDays, anchor, nowStart, limitDate, horizonEnd) {
   for (const day of weeklyDays) {
-    const candidate = addDays(weekStart, day);
+    const candidate = addDays(weekStart, getWeekdayOffsetFromWeekStart(day));
     if (candidate < anchor || candidate < nowStart) {continue;}
     if (candidate > limitDate || candidate > horizonEnd) {continue;}
     return candidate;
@@ -159,7 +163,7 @@ function buildWeeklyAllOccurrences({
   let emitted = 0;
   while (weekStart <= limitDate && emitted < maxCount) {
     for (const day of weeklyDays) {
-      const candidate = addDays(weekStart, day);
+      const candidate = addDays(weekStart, getWeekdayOffsetFromWeekStart(day));
       if (candidate < anchor || candidate < nowStart) {continue;}
       if (candidate > limitDate || candidate > horizonEnd) {continue;}
       emitted = appendOccurrenceCopies(occurrences, candidate, occurrenceCount, maxCount, emitted);

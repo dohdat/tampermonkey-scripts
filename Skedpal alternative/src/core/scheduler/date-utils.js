@@ -33,8 +33,12 @@ export function endOfDay(date) {
 
 export function startOfWeek(date) {
   const d = startOfDay(date);
-  d.setDate(d.getDate() - d.getDay());
+  d.setDate(d.getDate() - ((d.getDay() + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK));
   return d;
+}
+
+export function getWeekdayOffsetFromWeekStart(weekday) {
+  return (Number(weekday) + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK;
 }
 
 export function getLocalDateKey(value) {

@@ -1,6 +1,7 @@
 import {
   addDays,
   endOfDay,
+  getWeekdayOffsetFromWeekStart,
   startOfDay,
   startOfWeek
 } from "./scheduler/date-utils.js";
@@ -15,7 +16,7 @@ import {
   resolveSequentialCompletionEntries
 } from "./scheduler/sequential-repeat-utils.js";
 import { buildSchedulerSequentialContext } from "./scheduler/sequential-context.js";
-import { applyCandidateHierarchyRank, buildCandidateHierarchyRank, compareCandidateOrder } from "./scheduler/candidate-order-utils.js?v=0.1.49";
+import { applyCandidateHierarchyRank, buildCandidateHierarchyRank, compareCandidateOrder } from "./scheduler/candidate-order-utils.js?v=0.1.50";
 import {
   applyPlacementsToSlots,
   buildSchedulingWindows,
@@ -48,7 +49,7 @@ import {
   buildCompletedOccurrenceStore,
   isOccurrenceCompleted
 } from "./scheduler/completion-utils.js";
-import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js?v=0.1.49";
+import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js?v=0.1.50";
 import {
   buildTaskBusyWithMinimumGap,
   resolveCompletedMinimumGapStart,
@@ -150,9 +151,13 @@ function resolveWeeklyAnyDeadline(repeat, occurrenceDate, horizonEnd) {
     return occurrenceDate;
   }
   const days = getWeeklyAnyDays(repeat, occurrenceDate);
-  const maxDay = Math.max(...days);
+  const deadlineDay = days.reduce(
+    (latest, day) =>
+      getWeekdayOffsetFromWeekStart(day) > getWeekdayOffsetFromWeekStart(latest) ? day : latest,
+    days[0]
+  );
   const weekStart = startOfWeek(occurrenceDate);
-  const candidate = addDays(weekStart, maxDay);
+  const candidate = addDays(weekStart, getWeekdayOffsetFromWeekStart(deadlineDay));
   let deadline = endOfDay(candidate);
   deadline = clampDeadlineToRepeatEnd(deadline, repeat);
   deadline = clampDeadlineToHorizon(deadline, horizonEnd);

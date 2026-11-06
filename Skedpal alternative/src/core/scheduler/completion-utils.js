@@ -1,4 +1,11 @@
-import { addDays, endOfDay, getLocalDateKey, startOfDay, startOfWeek } from "./date-utils.js";
+import {
+  addDays,
+  endOfDay,
+  getLocalDateKey,
+  getWeekdayOffsetFromWeekStart,
+  startOfDay,
+  startOfWeek
+} from "./date-utils.js";
 import { THREE } from "../../constants.js";
 
 const LOCAL_DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -109,11 +116,17 @@ function getWeeklyAnyWindow(repeat, occurrenceDate) {
       .map((day) => Number(day))
       .filter((day) => Number.isFinite(day) && day >= 0 && day <= WEEKDAY_MAX_INDEX)
     : [];
-  const uniqueDays = Array.from(new Set(days)).sort((a, b) => a - b);
+  const uniqueDays = Array.from(new Set(days)).sort(
+    (left, right) =>
+      getWeekdayOffsetFromWeekStart(left) - getWeekdayOffsetFromWeekStart(right)
+  );
   const activeDays = uniqueDays.length ? uniqueDays : [occurrenceDate.getDay()];
   const weekStart = startOfWeek(occurrenceDate);
-  const start = addDays(weekStart, activeDays[0]);
-  const end = addDays(weekStart, activeDays[activeDays.length - 1]);
+  const start = addDays(weekStart, getWeekdayOffsetFromWeekStart(activeDays[0]));
+  const end = addDays(
+    weekStart,
+    getWeekdayOffsetFromWeekStart(activeDays[activeDays.length - 1])
+  );
   return { start: startOfDay(start), end: endOfDay(end) };
 }
 

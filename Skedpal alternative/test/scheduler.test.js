@@ -2434,7 +2434,7 @@ describe("scheduler", () => {
     assert.ok(result.scheduled.length >= 1);
     const first = [...result.scheduled].sort((a, b) => a.start - b.start)[0];
     assert.ok(first);
-    assert.strictEqual(first.start.getDate(), 15);
+    assert.strictEqual(first.start.getDate(), 16);
   });
 
   it("schedules yearly range repeats within the window", () => {

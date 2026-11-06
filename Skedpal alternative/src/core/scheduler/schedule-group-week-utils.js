@@ -7,12 +7,12 @@ import {
   TWO
 } from "../../constants.js";
 import { getLocalDateKey, startOfDay } from "./date-utils.js";
-import { sortCandidates } from "./candidate-order-utils.js?v=0.1.49";
+import { sortCandidates } from "./candidate-order-utils.js?v=0.1.50";
 import { runSchedulingLoop } from "./schedule-loop.js?v=0.1.38";
 import {
   buildScheduleGroupPlanMap,
   buildScheduleGroupPlacementFn
-} from "./schedule-group-utils.js?v=0.1.49";
+} from "./schedule-group-utils.js?v=0.1.50";
 
 function getCandidateKey(candidate) {
   return candidate?.occurrenceId || candidate?.id || "";

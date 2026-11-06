@@ -72,7 +72,7 @@ describe("scheduler occurrences", () => {
     const dates = buildOccurrenceDates(task, now, horizonEnd);
     assert.ok(dates.length > 0);
     assert.ok(dates.length > 1);
-    assert.strictEqual(dates[1].getDay(), 0);
+    assert.strictEqual(dates[1].getDay(), 1);
   });
 
   it("uses repeatAnchor when resolving weekly any occurrences", () => {
@@ -93,7 +93,21 @@ describe("scheduler occurrences", () => {
     };
     const dates = buildOccurrenceDates(task, localNow, localHorizon);
     assert.ok(dates.length > 0);
-    assert.strictEqual(dates[0].getDay(), 0);
+    assert.strictEqual(dates[0].getDay(), 1);
+  });
+
+  it("keeps Saturday and Sunday in the same weekly any window", () => {
+    const localNow = new Date(2026, 10, 7);
+    const task = {
+      id: "weekend-once",
+      repeatAnchor: new Date(2026, 10, 1),
+      repeat: {
+        type: "custom", unit: "week", interval: 1, weeklyMode: "any",
+        weeklyAnyCount: 1, weeklyDays: [0, 6]
+      }
+    };
+    const dates = buildOccurrenceDates(task, localNow, new Date(2026, 10, 21, 23, 59, 59));
+    assert.deepStrictEqual(dates.map((date) => date.getDate()), [7, 14, 21]);
   });
 
   it("emits multiple weekly any occurrences per interval when count is configured", () => {
@@ -754,7 +768,7 @@ describe("scheduler occurrences", () => {
     const upcoming = getUpcomingOccurrences(task, localNow, 2, 30);
     assert.ok(upcoming.length > 0);
     assert.notStrictEqual(upcoming[0].date.getDate(), 12);
-    assert.strictEqual(upcoming[0].date.getDate(), 15);
+    assert.strictEqual(upcoming[0].date.getDate(), 16);
   });
 
   it("advances an identified every-12-weeks any-day completion to the next cycle", () => {
@@ -784,6 +798,6 @@ describe("scheduler occurrences", () => {
     assert.strictEqual(upcoming.length, 1);
     assert.strictEqual(upcoming[0].date.getFullYear(), 2026);
     assert.strictEqual(upcoming[0].date.getMonth(), 11);
-    assert.strictEqual(upcoming[0].date.getDate(), 13);
+    assert.strictEqual(upcoming[0].date.getDate(), 14);
   });
 });

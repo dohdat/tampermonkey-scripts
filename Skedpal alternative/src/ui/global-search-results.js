@@ -1,16 +1,14 @@
 import { checkboxCheckedIconSvg, checkboxIconSvg, closeIconSvg, searchIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { renderTaskCard } from "./tasks/task-card.js";
+import {
+  buildFirstOccurrenceOutOfRangeMap,
+  buildFirstOccurrenceUnscheduledMaps
+} from "./tasks/tasks-render-helpers.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
 
 function getGlobalSearchResultId(entryId = "") {
   return entryId ? `global-search-result-${entryId}` : "";
-}
-
-function buildGlobalSearchTimeMapById() {
-  return new Map(
-    state.tasksTimeMapsCache.map((timeMap) => [timeMap.id, timeMap])
-  );
 }
 
 function findGlobalSearchTaskById(taskId = "") {
@@ -44,16 +42,30 @@ function buildGlobalSearchDurationCalculator(childrenByParent) {
 
 export function buildGlobalSearchTaskCardContext() {
   const tasks = state.tasksCache;
+  const timeMaps = state.tasksTimeMapsCache;
+  const firstOccurrenceUnscheduled = buildFirstOccurrenceUnscheduledMaps(
+    tasks,
+    state.settingsCache,
+    new Date(),
+    timeMaps
+  );
   const childrenByParent = buildGlobalSearchChildrenByParent(tasks);
   return {
     tasks,
-    timeMapById: buildGlobalSearchTimeMapById(),
+    timeMapById: new Map(timeMaps.map((timeMap) => [timeMap.id, timeMap])),
     collapsedTasks: state.collapsedTasks instanceof Set ? state.collapsedTasks : new Set(),
     expandedTaskDetails:
       state.expandedTaskDetails instanceof Set ? state.expandedTaskDetails : new Set(),
     computeTotalDuration: buildGlobalSearchDurationCalculator(childrenByParent),
     getTaskDepthById: () => 0,
     schedulingOnHoldTaskInfoById: buildSchedulingOnHoldTaskInfoMap(tasks, state.settingsCache),
+    firstOccurrenceOutOfRangeByTaskId: buildFirstOccurrenceOutOfRangeMap(
+      tasks,
+      state.settingsCache
+    ),
+    firstOccurrenceUnscheduledByTaskId: firstOccurrenceUnscheduled.unscheduledById,
+    firstOccurrenceUnscheduledOccurrenceDateByTaskId:
+      firstOccurrenceUnscheduled.unscheduledOccurrenceDateById,
     suppressCollapseTaskHandleIds: new Set(tasks.map((task) => task.id)),
     hideSummaryRow: false
   };

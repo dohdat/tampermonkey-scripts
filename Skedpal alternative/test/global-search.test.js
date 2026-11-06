@@ -1988,6 +1988,60 @@ describe("global search", () => {
     cleanup();
   });
 
+  it("renders the outside-horizon indicator on task search results", async () => {
+    const repeatAnchor = new Date();
+    repeatAnchor.setDate(repeatAnchor.getDate() + 45);
+    repeatAnchor.setHours(0, 0, 0, 0);
+    state.tasksCache = [
+      {
+        id: "task-outside-horizon-search",
+        title: "Outside horizon repeat",
+        section: "home",
+        priority: 1,
+        durationMin: 30,
+        repeatAnchor,
+        repeat: { type: "custom", unit: "month", interval: 1 },
+        deleted: false
+      }
+    ];
+    state.taskTemplatesCache = [];
+    state.tasksTimeMapsCache = [];
+    state.settingsCache = {
+      schedulingHorizonDays: 21,
+      sections: [{ id: "home", name: "Home" }],
+      subsections: {}
+    };
+    invalidateGlobalSearchEntriesCache();
+
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    const trigger = new FakeElement("button");
+    const modal = new FakeElement("div");
+    modal.classList.add("hidden");
+    const input = new FakeElement("input");
+    const matchCount = new FakeElement("span");
+    const results = new FakeElement("div");
+    domRefs.globalSearchTrigger = trigger;
+    domRefs.globalSearchModal = modal;
+    domRefs.globalSearchInput = input;
+    domRefs.globalSearchMatchCount = matchCount;
+    domRefs.globalSearchResults = results;
+
+    const cleanup = initGlobalSearch();
+    trigger.listeners.click(createHandledEvent());
+    input.listeners.input({ currentTarget: { value: "outside horizon" } });
+    await waitForGlobalSearchDebounce();
+
+    const indicator = findByTestAttr(results, "task-summary-out-of-range");
+    assert.ok(indicator);
+    assert.strictEqual(
+      indicator.attributes["data-skedpal-tooltip"],
+      "First occurrence is outside the scheduling horizon"
+    );
+
+    cleanup();
+  });
+
   it("routes only the task-card zoom dot from global search task results", async () => {
     const card = new FakeElement("div");
     card.setAttribute("data-test-skedpal", "task-card");

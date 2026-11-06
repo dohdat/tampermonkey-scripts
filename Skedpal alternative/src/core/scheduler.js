@@ -16,7 +16,7 @@ import {
   resolveSequentialCompletionEntries
 } from "./scheduler/sequential-repeat-utils.js";
 import { buildSchedulerSequentialContext } from "./scheduler/sequential-context.js";
-import { applyCandidateHierarchyRank, buildCandidateHierarchyRank, compareCandidateOrder } from "./scheduler/candidate-order-utils.js?v=0.1.50";
+import { applyCandidateHierarchyRank, buildCandidateHierarchyRank, compareCandidateOrder } from "./scheduler/candidate-order-utils.js?v=0.1.51";
 import {
   applyPlacementsToSlots,
   buildSchedulingWindows,
@@ -49,7 +49,7 @@ import {
   buildCompletedOccurrenceStore,
   isOccurrenceCompleted
 } from "./scheduler/completion-utils.js";
-import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js?v=0.1.50";
+import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js?v=0.1.51";
 import {
   buildTaskBusyWithMinimumGap,
   resolveCompletedMinimumGapStart,

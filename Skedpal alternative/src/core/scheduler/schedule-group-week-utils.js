@@ -7,12 +7,12 @@ import {
   TWO
 } from "../../constants.js";
 import { getLocalDateKey, startOfDay } from "./date-utils.js";
-import { sortCandidates } from "./candidate-order-utils.js?v=0.1.38";
+import { sortCandidates } from "./candidate-order-utils.js?v=0.1.49";
 import { runSchedulingLoop } from "./schedule-loop.js?v=0.1.38";
 import {
   buildScheduleGroupPlanMap,
   buildScheduleGroupPlacementFn
-} from "./schedule-group-utils.js";
+} from "./schedule-group-utils.js?v=0.1.49";
 
 function getCandidateKey(candidate) {
   return candidate?.occurrenceId || candidate?.id || "";
@@ -98,6 +98,18 @@ function assignWindowPlanKeys(entries, groupId, windowDays, planKeyByCandidateKe
   flushWindow();
 }
 
+function isCompletionBasedDailyRepeat(candidate) {
+  const repeat = candidate?.repeat;
+  return repeat?.unit === "day" && repeat.dayMode === "completion";
+}
+
+function getCompletionBasedGroupWindowStart(candidate) {
+  if (!isCompletionBasedDailyRepeat(candidate)) {return null;}
+  const start = candidate?.startFrom;
+  if (!(start instanceof Date) || Number.isNaN(start.getTime())) {return null;}
+  return startOfDay(start);
+}
+
 function buildScheduleGroupPlanKeyMap(
   candidates,
   naturalScheduled,
@@ -109,7 +121,8 @@ function buildScheduleGroupPlanKeyMap(
   candidates.forEach((candidate) => {
     if (!shouldUseNaturalScheduleGroup(candidate)) {return;}
     const candidateKey = getCandidateKey(candidate);
-    const placementStart = placementStartByKey.get(candidateKey);
+    const placementStart = getCompletionBasedGroupWindowStart(candidate) ||
+      placementStartByKey.get(candidateKey);
     if (!placementStart) {return;}
     const groupId = getScheduleGroupId(candidate);
     if (!candidatesByGroup.has(groupId)) {
@@ -119,6 +132,10 @@ function buildScheduleGroupPlanKeyMap(
   });
   const planKeyByCandidateKey = new Map();
   candidatesByGroup.forEach((entries, groupId) => {
+    if (entries.every((entry) => isCompletionBasedDailyRepeat(entry.candidate))) {
+      assignWindowPlanKeys(entries, groupId, windowDays, planKeyByCandidateKey);
+      return;
+    }
     if (entries.some((entry) => entry.candidate?.isRepeating)) {
       assignRecurringPlanKeys(entries, groupId, planKeyByCandidateKey);
       return;

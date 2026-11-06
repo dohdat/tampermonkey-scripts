@@ -337,6 +337,33 @@ describe("tasks render helpers", () => {
     assert.strictEqual(unscheduled.has("task-completion-fallback"), false);
   });
 
+  it("does not warn before a flexible completion-based repeat is scheduled", async () => {
+    const { buildFirstOccurrenceUnscheduledMap } =
+      await import("../src/ui/tasks/tasks-render-helpers.js?completion-repeat-warning=1");
+    const now = new Date(2026, 10, 5, 12, 0, 0, 0);
+    const task = {
+      id: "task-completion-flexible",
+      scheduleStatus: "unscheduled",
+      repeatAnchor: new Date(2026, 9, 9, 8, 0, 0, 0).toISOString(),
+      repeat: {
+        type: "custom",
+        unit: "day",
+        interval: 30,
+        dayMode: "completion"
+      },
+      completedOccurrences: ["2026-10-09"],
+      scheduledInstances: []
+    };
+
+    const unscheduled = buildFirstOccurrenceUnscheduledMap(
+      [task],
+      { schedulingHorizonDays: 14 },
+      now
+    );
+
+    assert.strictEqual(unscheduled.has("task-completion-flexible"), false);
+  });
+
   it("does not mark repeat tasks as first-occurrence unscheduled before start-from arrives", async () => {
     const { buildFirstOccurrenceUnscheduledMap } =
       await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=2a");
@@ -718,7 +745,7 @@ describe("tasks render helpers", () => {
     }
   });
 
-  it("marks an overdue completion-based daily occurrence as unscheduled when only a future stale block exists", async () => {
+  it("does not warn for an overdue completion-based repeat with only a future stale block", async () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 6, 12, 0, 0, 0);
     global.Date = class extends OriginalDate {
@@ -760,7 +787,7 @@ describe("tasks render helpers", () => {
         schedulingHorizonDays: 14
       });
 
-      assert.strictEqual(unscheduled.has("task-completion-future-stale"), true);
+      assert.strictEqual(unscheduled.has("task-completion-future-stale"), false);
     } finally {
       global.Date = OriginalDate;
     }

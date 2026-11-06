@@ -275,7 +275,7 @@ describe("report", () => {
     assert.strictEqual(rows.length, 0);
   });
 
-  it("includes first-occurrence unscheduled repeat tasks even before they are missed", () => {
+  it("excludes flexible completion-based repeats before they are missed", () => {
     const now = new Date(2026, 3, 4, 12, 0, 0, 0);
     const tasks = [
       {
@@ -300,10 +300,7 @@ describe("report", () => {
 
     const rows = getMissedTaskRows(tasks, { schedulingHorizonDays: 14 }, now);
 
-    assert.strictEqual(rows.length, 1);
-    assert.strictEqual(rows[0].id, "t7b");
-    assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
-    assert.strictEqual(rows[0].missedLastRun, 0);
+    assert.strictEqual(rows.length, 0);
   });
 
   it("includes first-occurrence unscheduled repeat tasks even when task status is scheduled", () => {

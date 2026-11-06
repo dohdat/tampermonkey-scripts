@@ -180,7 +180,7 @@ describe("needs scheduling notification utils", () => {
     assert.deepStrictEqual(filterActionableNeedsSchedulingTasks(null), []);
   });
 
-  it("does not alert for repeating tasks with no due occurrence in the horizon", () => {
+  it("alerts for unscheduled repeating tasks even if their next occurrence is not due yet", () => {
     const now = new Date("2026-07-05T21:00:00.000Z");
     const tasks = [
       {
@@ -197,7 +197,23 @@ describe("needs scheduling notification utils", () => {
       filterActionableNeedsSchedulingTasks(tasks, {
         now,
         settings: { schedulingHorizonDays: "bad" }
-      }),
+      }).map((task) => task.id),
+      ["future-repeat"]
+    );
+  });
+
+  it("does not alert for repeating tasks that skip missed repeat alerts", () => {
+    const task = {
+      id: "quiet-repeat",
+      title: "Quiet repeat",
+      scheduleStatus: TASK_STATUS_UNSCHEDULED,
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      suppressMissedRepeatNotifications: true,
+      lastScheduledRun: "2026-07-05T21:00:00.000Z"
+    };
+
+    assert.deepStrictEqual(
+      filterActionableNeedsSchedulingTasks([task]).map((entry) => entry.id),
       []
     );
   });
@@ -282,7 +298,7 @@ describe("needs scheduling notification utils", () => {
           settings: { schedulingHorizonDays: 7 }
         }
       ).map((task) => task.id),
-      ["partial-context-child", "date-instance-task"]
+      ["partial-context-child"]
     );
   });
 });

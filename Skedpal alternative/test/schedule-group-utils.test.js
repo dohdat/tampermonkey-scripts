@@ -140,4 +140,32 @@ describe("schedule group placement utils", () => {
     assert.deepStrictEqual(calls[1], [todaySlot, tomorrowSlot]);
     assert.strictEqual(groupDates.get("group-1"), "2026-01-05");
   });
+
+  it("uses independent placement when a planned group has no feasible common date", () => {
+    const groupDates = new Map();
+    const calls = [];
+    const scheduleGroupPlanKeyByCandidateKey = new Map([["t1", "group-1::2026-01-05::4"]]);
+    const place = buildScheduleGroupPlacementFn(
+      (task, slots) => {
+        calls.push({ task, slots });
+        return {
+          success: true,
+          placements: [{ start: tomorrowSlot.start, end: tomorrowSlot.end }]
+        };
+      },
+      groupDates,
+      new Map(),
+      { scheduleGroupPlanKeyByCandidateKey }
+    );
+
+    const result = place(
+      groupedTask,
+      [todaySlot, tomorrowSlot],
+      new Date(2026, 0, 5, 8, 0)
+    );
+
+    assert.strictEqual(result.success, true);
+    assert.deepStrictEqual(calls[0].slots, [todaySlot, tomorrowSlot]);
+    assert.strictEqual(groupDates.has("group-1::2026-01-05::4"), false);
+  });
 });

@@ -388,6 +388,11 @@ function shouldDelayFirstOccurrenceUnscheduledWarning(task, occurrenceDate, now,
     return true;
   }
   const repeat = task?.repeat;
+  // Completion-based repeats have an eligible start date, not a fixed due
+  // date. They remain available until the task is completed again.
+  if (repeat?.unit === "day" && repeat.dayMode === "completion") {
+    return true;
+  }
   if (!repeat || repeat.unit !== "week" || repeat.weeklyMode !== "any") {
     return false;
   }

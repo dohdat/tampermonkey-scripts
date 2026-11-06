@@ -1807,8 +1807,8 @@ describe("tasks actions", () => {
   it("updates schedule summary counts", async () => {
     await updateScheduleSummary([
       { id: "scheduled-1", scheduleStatus: "scheduled" },
-      { id: "unscheduled-1", title: "Call dentist", scheduleStatus: "unscheduled" },
-      { id: "unscheduled-2", title: "<script>alert(1)</script>", scheduleStatus: "unscheduled" },
+      { id: "unscheduled-1", title: "Call dentist", scheduleStatus: "unscheduled", lastScheduledRun: "2026-07-05T21:00:00.000Z" },
+      { id: "unscheduled-2", title: "<script>alert(1)</script>", scheduleStatus: "unscheduled", lastScheduledRun: "2026-07-05T21:00:00.000Z" },
       { id: "ignored-1", scheduleStatus: "ignored" }
     ], { scheduleSummary });
 
@@ -1831,8 +1831,8 @@ describe("tasks actions", () => {
     const notices = [];
     const tasks = [
       { id: "scheduled-1", scheduleStatus: "scheduled" },
-      { id: "unscheduled-1", title: "Call dentist", scheduleStatus: "unscheduled" },
-      { id: "unscheduled-2", title: "Renew license", scheduleStatus: "unscheduled" }
+      { id: "unscheduled-1", title: "Call dentist", scheduleStatus: "unscheduled", lastScheduledRun: "2026-07-05T21:00:00.000Z" },
+      { id: "unscheduled-2", title: "Renew license", scheduleStatus: "unscheduled", lastScheduledRun: "2026-07-05T21:00:00.000Z" }
     ];
 
     const counts = await updateScheduleSummary(tasks, {
@@ -1861,12 +1861,15 @@ describe("tasks actions", () => {
     };
 
     assert.strictEqual(
-      maybeNotifyNeedsSchedulingTasks([{ id: "task-b" }, { id: "task-a" }], options),
+      maybeNotifyNeedsSchedulingTasks([
+        { id: "task-b", lastScheduledRun: "2026-07-05T21:00:00.000Z" },
+        { id: "task-a", lastScheduledRun: "2026-07-05T21:00:00.000Z" }
+      ], options),
       true
     );
     assert.strictEqual(state.needsSchedulingNoticeSignature, "task-a|task-b");
     assert.strictEqual(state.needsSchedulingNoticeCount, 2);
-    assert.strictEqual(state.needsSchedulingNoticeRunAt, "");
+    assert.strictEqual(state.needsSchedulingNoticeRunAt, "2026-07-05T21:00:00.000Z");
     assert.deepStrictEqual(notices, []);
     assert.strictEqual(syncCount, 1);
     assert.strictEqual(persistedSettings.at(-1)?.scheduleIssueNotificationsEnabled, false);
@@ -1874,7 +1877,10 @@ describe("tasks actions", () => {
     assert.strictEqual(persistedSettings.at(-1)?.needsSchedulingNoticeCount, 2);
 
     assert.strictEqual(
-      maybeNotifyNeedsSchedulingTasks([{ id: "task-a" }, { id: "task-b" }], options),
+      maybeNotifyNeedsSchedulingTasks([
+        { id: "task-a", lastScheduledRun: "2026-07-05T21:00:00.000Z" },
+        { id: "task-b", lastScheduledRun: "2026-07-05T21:00:00.000Z" }
+      ], options),
       false
     );
     assert.strictEqual(syncCount, 1);

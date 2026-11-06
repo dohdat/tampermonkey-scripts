@@ -125,31 +125,36 @@ describe("schedule summary helper", () => {
         id: "prep-parent",
         title: "Prep for Sofi interview",
         subtaskParentId: "interview-parent",
-        scheduleStatus: "unscheduled"
+        scheduleStatus: "unscheduled",
+        lastScheduledRun: "2026-04-30T11:00:00.000Z"
       },
       {
         id: "prep-1",
         title: "Review resume",
         subtaskParentId: "prep-parent",
-        scheduleStatus: "unscheduled"
+        scheduleStatus: "unscheduled",
+        lastScheduledRun: "2026-04-30T11:00:00.000Z"
       },
       {
         id: "prep-2",
         title: "Practice answers",
         subtaskParentId: "prep-parent",
-        scheduleStatus: "unscheduled"
+        scheduleStatus: "unscheduled",
+        lastScheduledRun: "2026-04-30T11:00:00.000Z"
       },
       {
         id: "prep-3",
         title: "Research Sofi",
         subtaskParentId: "prep-parent",
-        scheduleStatus: "unscheduled"
+        scheduleStatus: "unscheduled",
+        lastScheduledRun: "2026-04-30T11:00:00.000Z"
       },
       {
         id: "prep-4",
         title: "Prepare questions",
         subtaskParentId: "prep-parent",
-        scheduleStatus: "unscheduled"
+        scheduleStatus: "unscheduled",
+        lastScheduledRun: "2026-04-30T11:00:00.000Z"
       }
     ], {
       collapsedTasks: new Set(["prep-parent"]),
@@ -251,7 +256,7 @@ describe("schedule summary helper", () => {
     assert.ok(counts.ignoredTasks.some((task) => task.id === "branch-b-child"));
   });
 
-  it("keeps repeat tasks with upcoming due dates out of needs scheduling", () => {
+  it("keeps repeated tasks from a completed run in needs scheduling", () => {
     const counts = getScheduleSummaryCounts([
       {
         id: "scheduled-task",
@@ -274,10 +279,10 @@ describe("schedule summary helper", () => {
       }
     });
 
-    assert.strictEqual(counts.unscheduled, 0);
-    assert.strictEqual(counts.ignored, 1);
-    assert.deepStrictEqual(counts.unscheduledTasks, []);
-    assert.ok(counts.ignoredTasks.some((task) => task.id === "upcoming-repeat"));
+    assert.strictEqual(counts.unscheduled, 1);
+    assert.strictEqual(counts.ignored, 0);
+    assert.deepStrictEqual(counts.unscheduledTasks.map((task) => task.id), ["upcoming-repeat"]);
+    assert.ok(!counts.ignoredTasks.some((task) => task.id === "upcoming-repeat"));
   });
 
   it("keeps sequential-single children out of needs scheduling while an earlier sibling is scheduled", () => {

@@ -1,13 +1,9 @@
-import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
 import {
-  DEFAULT_SCHEDULING_HORIZON_DAYS,
   SUBTASK_SCHEDULE_SEQUENTIAL,
   SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE,
   TASK_REPEAT_NONE,
   TASK_STATUS_SCHEDULED
 } from "../../constants.js";
-import { getUpcomingOccurrences } from "../../core/scheduler.js";
-import { addDays, endOfDay } from "../../core/scheduler/date-utils.js";
 import { hasPendingPartialCompletion } from "../../core/partial-completion.js";
 import { isTaskInactive } from "../../core/task-state.js";
 
@@ -22,37 +18,22 @@ function parseTaskDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function resolveNowDate(now) {
-  const date = now instanceof Date ? now : new Date(now || Date.now());
-  return Number.isNaN(date.getTime()) ? new Date() : date;
-}
-
 function getScheduledInstanceDates(task) {
   return (Array.isArray(task?.scheduledInstances) ? task.scheduledInstances : [])
     .map((instance) => parseTaskDate(instance?.start))
     .filter(Boolean);
 }
 
-function getTaskNotificationActionDate(task) {
-  const dates = [
-    parseTaskDate(task?.startFrom),
-    parseTaskDate(task?.repeatAnchor),
-    parseTaskDate(task?.scheduledStart),
-    parseTaskDate(task?.deadline),
-    ...getScheduledInstanceDates(task)
-  ].filter(Boolean);
-  if (!dates.length) {return null;}
-  return dates.reduce((earliest, date) =>
-    date < earliest ? date : earliest
-  );
-}
-
-function isRepeatingTask(task) {
-  return Boolean(task?.repeat && task.repeat.type !== TASK_REPEAT_NONE);
-}
-
 function hasScheduleAttempt(task) {
   return Boolean(parseTaskDate(task?.lastScheduledRun));
+}
+
+function suppressesMissedRepeatAlerts(task) {
+  return Boolean(
+    task?.repeat?.type &&
+    task.repeat.type !== TASK_REPEAT_NONE &&
+    task.suppressMissedRepeatNotifications
+  );
 }
 
 function getTaskOrderValue(task) {
@@ -127,41 +108,15 @@ function isDeferredByScheduledSibling(task, context) {
   return false;
 }
 
-function getHorizonDays(options = {}) {
-  const days = Number(options.horizonDays ?? options.settings?.schedulingHorizonDays);
-  return Number.isFinite(days) && days > 0 ? days : DEFAULT_SCHEDULING_HORIZON_DAYS;
-}
-
-function hasDueRepeatOccurrence(task, now, options = {}) {
-  const horizonDays = getHorizonDays(options);
-  const occurrences = getUpcomingOccurrences(
-    task,
-    now,
-    1,
-    horizonDays,
-    options.allTasks
-  );
-  const nextOccurrence = occurrences[0]?.date;
-  if (!(nextOccurrence instanceof Date) || Number.isNaN(nextOccurrence.getTime())) {
-    return false;
-  }
-  const dueDate = resolveOccurrenceDueDate(task.repeat, nextOccurrence, endOfDay(addDays(now, horizonDays)));
-  return dueDate <= now;
-}
-
 export function filterActionableNeedsSchedulingTasks(tasks = [], options = {}) {
   if (!Array.isArray(tasks)) {return [];}
-  const now = resolveNowDate(options.now);
   const allTasks = Array.isArray(options.allTasks) ? options.allTasks : tasks;
   const context = buildTaskNotificationContext(allTasks);
   return tasks.filter((task) => {
     if (hasPendingPartialCompletion(task)) {return false;}
     if (isDeferredByScheduledSibling(task, context)) {return false;}
-    const actionDate = getTaskNotificationActionDate(task);
-    if (actionDate && actionDate > now && !hasScheduleAttempt(task)) {return false;}
-    return !isRepeatingTask(task) || hasDueRepeatOccurrence(task, now, {
-      ...options,
-      allTasks
-    });
+    if (suppressesMissedRepeatAlerts(task)) {return false;}
+    if (!hasScheduleAttempt(task)) {return false;}
+    return true;
   });
 }

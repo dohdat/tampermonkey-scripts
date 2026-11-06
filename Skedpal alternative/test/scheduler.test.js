@@ -348,6 +348,108 @@ describe("scheduler", () => {
     assert.strictEqual(byTask.get("group-early").end.getTime(), byTask.get("group-later").start.getTime());
   });
 
+  it("schedules group members independently when no common slot fits inside the group window", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const tomorrow = shiftDate(now, 1, 8, 0);
+    const timeMaps = [{
+      id: "tm-1",
+      rules: [
+        { day: now.getDay(), startTime: "09:00", endTime: "09:30" },
+        { day: tomorrow.getDay(), startTime: "09:00", endTime: "09:30" }
+      ]
+    }];
+    const tasks = [
+      {
+        id: "group-early",
+        title: "Early group task",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      },
+      {
+        id: "group-later",
+        title: "Later group task",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 1,
+        timeMapIds: ["tm-1"],
+        startFrom: tomorrow,
+        deadline: shiftDate(now, 1, 23, 59),
+        scheduleGroupId: "parents-errands",
+        scheduleGroupName: "Parents errands"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 2,
+      settings: { scheduleGroupWindowDays: 4 },
+      now
+    });
+
+    const byTask = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-early").start), toLocalDateKey(now));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-later").start), toLocalDateKey(tomorrow));
+    assert.deepStrictEqual(result.unscheduled, []);
+  });
+
+  it("falls back independently at the inclusive edge of a four-day group window", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const fourthDay = shiftDate(now, 3, 8, 0);
+    const timeMaps = [{
+      id: "tm-1",
+      rules: [
+        { day: now.getDay(), startTime: "09:00", endTime: "09:30" },
+        { day: fourthDay.getDay(), startTime: "09:00", endTime: "09:30" }
+      ]
+    }];
+    const tasks = [
+      {
+        id: "group-early-edge",
+        title: "Early group task",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        deadline: shiftDate(now, 0, 23, 59),
+        scheduleGroupId: "four-day-group",
+        scheduleGroupName: "Four day group"
+      },
+      {
+        id: "group-later-edge",
+        title: "Later group task",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 1,
+        timeMapIds: ["tm-1"],
+        startFrom: fourthDay,
+        deadline: shiftDate(now, 3, 23, 59),
+        scheduleGroupId: "four-day-group",
+        scheduleGroupName: "Four day group"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 4,
+      settings: { scheduleGroupWindowDays: 4 },
+      now
+    });
+
+    const byTask = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-early-edge").start), toLocalDateKey(now));
+    assert.strictEqual(toLocalDateKey(byTask.get("group-later-edge").start), toLocalDateKey(fourthDay));
+    assert.deepStrictEqual(result.unscheduled, []);
+  });
+
   it("does not pull same-label schedule group tasks together outside the group window", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const later = shiftDate(now, 20, 8, 0);
@@ -516,6 +618,125 @@ describe("scheduler", () => {
       assert.strictEqual(placements.length, 2);
       assert.strictEqual(placements[0].end.getTime(), placements[1].start.getTime());
     });
+  });
+
+  it("batches completion-based repeats on their next shared slot inside the group window", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const yesterday = shiftDate(now, -1, 8, 0);
+    const tomorrow = shiftDate(now, 1, 8, 0);
+    const timeMaps = [{
+      id: "tm-1",
+      rules: [
+        { day: now.getDay(), startTime: "09:00", endTime: "09:30" },
+        { day: tomorrow.getDay(), startTime: "09:00", endTime: "10:00" }
+      ]
+    }];
+    const repeat = { type: "custom", unit: "day", interval: 1, dayMode: "completion" };
+    const tasks = [
+      {
+        id: "completion-group-early",
+        title: "First flexible batch task",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 5,
+        timeMapIds: ["tm-1"],
+        repeatAnchor: shiftDate(now, -7, 8, 0),
+        completedOccurrences: [yesterday.toISOString()],
+        repeat,
+        scheduleGroupId: "washing-batch",
+        scheduleGroupName: "Washing batch"
+      },
+      {
+        id: "completion-group-later",
+        title: "Second flexible batch task",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 1,
+        timeMapIds: ["tm-1"],
+        repeatAnchor: shiftDate(now, -7, 8, 0),
+        completedOccurrences: [now.toISOString()],
+        repeat,
+        scheduleGroupId: "washing-batch",
+        scheduleGroupName: "Washing batch"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 2,
+      settings: { scheduleGroupWindowDays: 4 },
+      now
+    });
+
+    const placements = result.scheduled.filter((placement) => placement.taskId.startsWith("completion-group-"));
+    assert.strictEqual(placements.length, 2);
+    assert.strictEqual(toLocalDateKey(placements[0].start), toLocalDateKey(tomorrow));
+    assert.strictEqual(toLocalDateKey(placements[1].start), toLocalDateKey(tomorrow));
+    assert.strictEqual(placements[0].end.getTime(), placements[1].start.getTime());
+  });
+
+  it("keeps flexible completion batches together after higher-priority work splits their natural placements", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 1);
+    const timeMaps = [{
+      id: "tm-1",
+      rules: Array.from({ length: 7 }, (_, day) => ({ day, startTime: "09:00", endTime: "10:00" }))
+    }];
+    const repeat = { type: "custom", unit: "day", interval: 1, dayMode: "completion" };
+    const blockers = Array.from({ length: 10 }, (_, day) => ({
+      id: `blocker-${day}`,
+      title: `Blocker ${day}`,
+      durationMin: day === 5 ? 30 : 60,
+      minBlockMin: 30,
+      priority: 5,
+      timeMapIds: ["tm-1"],
+      startFrom: shiftDate(now, day, 8, 0),
+      deadline: shiftDate(now, day, 23, 59)
+    }));
+    const tasks = [
+      ...blockers,
+      {
+        id: "flexible-batch-first",
+        title: "First flexible batch task",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 3,
+        timeMapIds: ["tm-1"],
+        repeatAnchor: shiftDate(now, -7, 8, 0),
+        completedOccurrences: [shiftDate(now, -1, 8, 0).toISOString()],
+        repeat,
+        scheduleGroupId: "flexible-batch",
+        scheduleGroupName: "Flexible batch"
+      },
+      {
+        id: "flexible-batch-second",
+        title: "Second flexible batch task",
+        durationMin: 30,
+        minBlockMin: 30,
+        priority: 2,
+        timeMapIds: ["tm-1"],
+        repeatAnchor: shiftDate(now, -7, 8, 0),
+        completedOccurrences: [now.toISOString()],
+        repeat,
+        scheduleGroupId: "flexible-batch",
+        scheduleGroupName: "Flexible batch"
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 11,
+      settings: { scheduleGroupWindowDays: 4 },
+      now
+    });
+
+    const placements = result.scheduled.filter((placement) => placement.taskId.startsWith("flexible-batch-"));
+    assert.strictEqual(placements.length, 2);
+    assert.strictEqual(toLocalDateKey(placements[0].start), toLocalDateKey(placements[1].start));
+    assert.strictEqual(placements[0].end.getTime(), placements[1].start.getTime());
   });
 
   it("replans a group when earlier tasks consume the initial consecutive block", () => {

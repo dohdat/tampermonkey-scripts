@@ -67,4 +67,40 @@ describe("candidate order utils", () => {
 
     assert.deepStrictEqual(sorted.map((entry) => entry.id), ["a", "b"]);
   });
+
+  it("keeps every planned batch member adjacent across constrained work", () => {
+    const plannedKeyByCandidateKey = new Map([
+      ["batch-first-occurrence", "batch-plan"],
+      ["batch-second-occurrence", "batch-plan"]
+    ]);
+    const constrainedOverride = { rules: [{ startTime: "09:00", endTime: "10:00" }] };
+    const sorted = sortCandidates([
+      candidate({
+        id: "batch-first",
+        occurrenceId: "batch-first-occurrence",
+        priority: 5,
+        scheduleGroupId: "batch",
+        scheduleGroupMode: "same-day",
+        timeMapOverrides: { "tm-1": constrainedOverride }
+      }),
+      candidate({
+        id: "constrained-work",
+        priority: 4,
+        timeMapOverrides: { "tm-1": constrainedOverride }
+      }),
+      candidate({
+        id: "batch-second",
+        occurrenceId: "batch-second-occurrence",
+        priority: 3,
+        scheduleGroupId: "batch",
+        scheduleGroupMode: "same-day"
+      })
+    ], new Map(), { scheduleGroupPlanKeyByCandidateKey: plannedKeyByCandidateKey });
+
+    assert.deepStrictEqual(sorted.map((entry) => entry.id), [
+      "batch-first",
+      "batch-second",
+      "constrained-work"
+    ]);
+  });
 });

@@ -235,6 +235,10 @@ function shouldClusterScheduleGroupCandidate(candidate, scheduleGroupPlanKeyByCa
   return mode === TASK_SCHEDULE_GROUP_MODE_SAME_DAY;
 }
 
+function isPlannedScheduleGroupCandidate(candidate, scheduleGroupPlanKeyByCandidateKey) {
+  return Boolean(scheduleGroupPlanKeyByCandidateKey?.has(getCandidateKey(candidate)));
+}
+
 function canMoveScheduleGroupEntryAheadOfInterveningCandidates(
   entry,
   entryIndex,
@@ -243,6 +247,9 @@ function canMoveScheduleGroupEntryAheadOfInterveningCandidates(
   sortedCandidates,
   scheduleGroupPlanKeyByCandidateKey
 ) {
+  if (isPlannedScheduleGroupCandidate(entry, scheduleGroupPlanKeyByCandidateKey)) {
+    return true;
+  }
   for (let index = anchorIndex + 1; index < entryIndex; index += 1) {
     const interveningCandidate = sortedCandidates[index];
     if (getEffectiveScheduleGroupId(interveningCandidate, scheduleGroupPlanKeyByCandidateKey) === groupId) {

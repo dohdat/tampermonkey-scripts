@@ -622,6 +622,7 @@ describe("notifications", () => {
         title: "Sprint Demo",
         completed: false,
         scheduleStatus: "unscheduled",
+        lastScheduledRun: "2026-07-05T21:00:00.000Z",
         durationMin: 30,
         section: "section-work-default",
         subsection: "subsection-work",

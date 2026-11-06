@@ -1,11 +1,16 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.53
+// @version      0.67
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
 // @match        https://cd.splunkdev.com/sparta/aie/itsi-ai-assistants/episode-summarization/-/merge_requests/*
+// @match        https://cd.splunkdev.com/observability/aidd/aidd-ims/-/merge_requests/*
+// @match        https://cd.splunkdev.com/observability/shared/olly/-/merge_requests/*
+// @match        https://cd.splunkdev.com/observability/platform/notification-server/-/merge_requests/*
+// @match        https://cd.splunkdev.com/observability/aidd/aidd-anomaly-detection/-/merge_requests/*
+// @match        https://cd.splunkdev.com/*/-/merge_requests/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=gitlab.com
 // @updateURL    file:///D:/tampermonkey-scripts/tools/codex-review/code-review.js
 // @downloadURL  file:///D:/tampermonkey-scripts/tools/codex-review/code-review.js
@@ -19,18 +24,15 @@ var GitLabAutoReviewers = (function () {
     var ENABLE_LOGGING = true;
 
     var defaultReviewers = [
-        '@mpawar',
-        '@yfang',
+        '@dgrant',
+        '@dhowell',
         '@jessechung',
-        '@aniketp',
-        '@meharg',
+        '@junfeiz',
+        '@mpawar',
         '@ssuryawanshi',
         '@skharnar',
-        '@matthewscott',
-        '@hoyeoll',
-        '@samuellee',
-        '@ekotler',
-        '@jmak'
+        '@nstawski',
+        '@vshainiak'
     ];
 
     var TIMING = {
@@ -48,6 +50,11 @@ var GitLabAutoReviewers = (function () {
         TITLE_MAX_LENGTH: 110
     };
 
+    var REVIEW_MODE = {
+        MAKE_CHANGES: 'make-changes',
+        REVIEW_ONLY: 'review-only'
+    };
+
     var COLLAPSE_CONFIG = {
         ENABLE_WHEN_OVER: 8,
         SHOW_FIRST: 5
@@ -63,18 +70,31 @@ var GitLabAutoReviewers = (function () {
         ASSIGNEE_BLOCK: '.block.assignee',
         BRANCH_LINK: 'a.ref-container',
         MERGE_REQUEST_TITLE: '[data-testid="issuable-title"], .detail-page-header h1, h1.title',
+        AUTHOR_LINK: '.author-link[data-username]',
         REVIEWER_VALUE_CONTAINER: '.value.hide-collapsed',
-        REVIEWER_GRID: '[data-testid="reviewer"]'
+        REVIEWER_GRID: '[data-testid="reviewer"]',
+        DESCRIPTION_CONTENT: '[data-testid="description-content"]',
+        APPROVE_BUTTON: '[data-testid="approve-button"]',
+        APPROVALS_SECTION: '.js-mr-approvals'
+    };
+
+    var DESCRIPTION_COLLAPSE = {
+        COLLAPSE_WHEN_TALLER_THAN: 520,
+        COLLAPSED_HEIGHT: 320
     };
 
     var STATE = {
         expanded: false,
         refreshTimer: null,
+        previewRefreshTimer: null,
+        previewObserver: null,
+        previewEnvironmentExpansionAttempted: false,
         statusTimer: null,
         reviewersReady: false,
         reviewerLoadStartedAt: 0,
         reviewerLastCount: -1,
-        reviewerStablePasses: 0
+        reviewerStablePasses: 0,
+        reviewMode: REVIEW_MODE.MAKE_CHANGES
     };
 
     function sleep(ms) {
@@ -147,27 +167,172 @@ var GitLabAutoReviewers = (function () {
         style.id = 'auto-reviewers-style';
         style.textContent =
             '.auto-reviewers-toolbar {' +
+            '  display: grid;' +
+            '  gap: 1rem;' +
+            '  margin-top: 0.875rem;' +
+            '  padding: 1rem;' +
+            '  border: 1px solid #45404f;' +
+            '  border-radius: 14px;' +
+            '  background: linear-gradient(145deg, #1c1828 0%, #15131d 100%);' +
+            '  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);' +
+            '  color: #f1f0f5;' +
+            '}' +
+            '.auto-reviewers-toolbar-header {' +
             '  display: flex;' +
-            '  flex-wrap: wrap;' +
             '  align-items: center;' +
+            '  justify-content: space-between;' +
             '  gap: 0.75rem;' +
-            '  margin-top: 0.75rem;' +
-            '  padding: 0.875rem;' +
-            '  border: 1px solid #43454f;' +
-            '  border-radius: 12px;' +
-            '  background: #171321;' +
+            '}' +
+            '.auto-reviewers-toolbar-title {' +
+            '  margin: 0;' +
+            '  color: #f8f7fb;' +
+            '  font-size: 0.875rem;' +
+            '  font-weight: 700;' +
+            '  letter-spacing: 0.01em;' +
+            '}' +
+            '.auto-reviewers-toolbar-subtitle {' +
+            '  margin: 0.2rem 0 0;' +
+            '  color: #a9a4b5;' +
+            '  font-size: 0.75rem;' +
+            '}' +
+            '.auto-reviewers-mode {' +
+            '  display: flex;' +
+            '  align-items: stretch;' +
+            '  flex-direction: column;' +
+            '  gap: 0.75rem;' +
+            '  padding: 0.7rem 0.75rem;' +
+            '  border: 1px solid #3e3948;' +
+            '  border-radius: 10px;' +
+            '  background: rgba(10, 8, 15, 0.28);' +
+            '}' +
+            '.auto-reviewers-mode-label {' +
+            '  display: flex;' +
+            '  flex-direction: column;' +
+            '  gap: 0.15rem;' +
+            '  color: #e8e5ee;' +
+            '  font-size: 0.8125rem;' +
+            '  font-weight: 700;' +
+            '}' +
+            '.auto-reviewers-mode-help {' +
+            '  color: #9e98aa;' +
+            '  font-size: 0.6875rem;' +
+            '  font-weight: 500;' +
+            '}' +
+            '.auto-reviewers-mode-options {' +
+            '  display: flex;' +
+            '  width: 100%;' +
+            '  box-sizing: border-box;' +
+            '  padding: 0.2rem;' +
+            '  border: 1px solid #4a4455;' +
+            '  border-radius: 8px;' +
+            '  background: #211d2c;' +
+            '}' +
+            '.auto-reviewers-mode-option {' +
+            '  min-width: 0;' +
+            '  flex: 1 1 0;' +
+            '  min-height: 2rem;' +
+            '  padding: 0.4rem 0.65rem;' +
+            '  border: 0;' +
+            '  border-radius: 6px;' +
+            '  background: transparent;' +
+            '  color: #aaa5b5;' +
+            '  cursor: pointer;' +
+            '  font-size: 0.75rem;' +
+            '  font-weight: 700;' +
+            '  white-space: nowrap;' +
+            '}' +
+            '.auto-reviewers-mode-option:hover {' +
+            '  color: #f3f1f7;' +
+            '}' +
+            '.auto-reviewers-mode-option:focus-visible, .auto-reviewers-btn:focus-visible {' +
+            '  outline: 2px solid #a78bfa;' +
+            '  outline-offset: 2px;' +
+            '}' +
+            '.auto-reviewers-mode-option[aria-checked="true"] {' +
+            '  background: #8151e8;' +
+            '  color: #ffffff;' +
+            '  box-shadow: 0 2px 8px rgba(129, 81, 232, 0.28);' +
+            '}' +
+            '.auto-reviewers-action-groups {' +
+            '  display: grid;' +
+            '  gap: 0.875rem;' +
+            '}' +
+            '.auto-reviewers-action-group {' +
+            '  display: grid;' +
+            '  gap: 0.5rem;' +
+            '}' +
+            '.auto-reviewers-actions-label {' +
+            '  margin: 0;' +
+            '  color: #9e98aa;' +
+            '  font-size: 0.6875rem;' +
+            '  font-weight: 700;' +
+            '  letter-spacing: 0.08em;' +
+            '  text-transform: uppercase;' +
             '}' +
             '.auto-reviewers-actions {' +
             '  display: flex;' +
             '  flex-wrap: wrap;' +
-            '  gap: 0.625rem;' +
-            '  flex: 1 1 420px;' +
+            '  gap: 0.5rem;' +
+            '}' +
+            '.auto-reviewers-native-approve {' +
+            '  display: none !important;' +
+            '}' +
+            '.auto-reviewers-description-collapsed {' +
+            '  position: relative;' +
+            '  max-height: ' + DESCRIPTION_COLLAPSE.COLLAPSED_HEIGHT + 'px;' +
+            '  overflow: hidden;' +
+            '}' +
+            '.auto-reviewers-description-collapsed::after {' +
+            '  position: absolute;' +
+            '  right: 0;' +
+            '  bottom: 0;' +
+            '  left: 0;' +
+            '  height: 4rem;' +
+            '  content: "";' +
+            '  pointer-events: none;' +
+            '  background: linear-gradient(transparent, var(--gl-background-color-default, #fff));' +
+            '}' +
+            '.auto-reviewers-description-toggle {' +
+            '  display: inline-flex !important;' +
+            '  align-items: center;' +
+            '  gap: 0.4rem;' +
+            '  min-height: 2.25rem;' +
+            '  margin-top: 0.75rem;' +
+            '  padding: 0.45rem 0.7rem;' +
+            '  border: 1px solid #625b6d !important;' +
+            '  border-radius: 8px;' +
+            '  background: #292532 !important;' +
+            '  color: #e9e6ef !important;' +
+            '  cursor: pointer !important;' +
+            '  font-size: 0.8125rem;' +
+            '  font-weight: 700;' +
+            '}' +
+            '.auto-reviewers-description-toggle:hover {' +
+            '  background: #363040 !important;' +
+            '  border-color: #8b5cf6 !important;' +
+            '}' +
+            '.auto-reviewers-description-toggle::before {' +
+            '  display: inline-flex;' +
+            '  align-items: center;' +
+            '  justify-content: center;' +
+            '  width: 1rem;' +
+            '  height: 1rem;' +
+            '  flex: 0 0 1rem;' +
+            '  content: "";' +
+            '  background: center / 1rem 1rem no-repeat;' +
+            '}' +
+            '.auto-reviewers-description-toggle[data-state="collapsed"]::before {' +
+            '  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27 fill=%27none%27%3E%3Cpath d=%27m4 6 4 4 4-4%27 stroke=%27%23e9e6ef%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%272%27/%3E%3C/svg%3E");' +
+            '}' +
+            '.auto-reviewers-description-toggle[data-state="expanded"]::before {' +
+            '  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27 fill=%27none%27%3E%3Cpath d=%27m4 10 4-4 4 4%27 stroke=%27%23e9e6ef%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27 stroke-width=%272%27/%3E%3C/svg%3E");' +
             '}' +
             '.auto-reviewers-status {' +
-            '  min-height: 1.25rem;' +
-            '  font-size: 0.8125rem;' +
+            '  min-height: 1rem;' +
+            '  color: #aaa5b5;' +
+            '  font-size: 0.75rem;' +
             '  font-weight: 600;' +
-            '  color: #cbd5e1;' +
+            '  line-height: 1.35;' +
             '}' +
             '.auto-reviewers-status[data-tone="success"] {' +
             '  color: #86efac;' +
@@ -193,20 +358,20 @@ var GitLabAutoReviewers = (function () {
             '  display: inline-flex;' +
             '  align-items: center;' +
             '  justify-content: center;' +
-            '  min-height: 2.25rem;' +
-            '  padding: 0.5rem 0.875rem;' +
+            '  min-height: 2.375rem;' +
+            '  padding: 0.55rem 0.9rem;' +
             '  border: 1px solid transparent;' +
-            '  border-radius: 6px;' +
+            '  border-radius: 8px;' +
             '  cursor: pointer;' +
             '  font-size: 0.875rem;' +
             '  font-weight: 600;' +
             '  line-height: 1.1;' +
-            '  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;' +
-            '  box-shadow: none;' +
+            '  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;' +
+            '  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);' +
             '}' +
             '.auto-reviewers-btn:hover {' +
-            '  transform: none;' +
-            '  box-shadow: none;' +
+            '  transform: translateY(-1px);' +
+            '  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);' +
             '}' +
             '.auto-reviewers-btn:disabled {' +
             '  cursor: wait;' +
@@ -214,22 +379,29 @@ var GitLabAutoReviewers = (function () {
             '  transform: none;' +
             '  box-shadow: none;' +
             '}' +
+            '.auto-reviewers-btn[data-state="approved"]:disabled {' +
+            '  cursor: default;' +
+            '  opacity: 1;' +
+            '  background: #3f3a49;' +
+            '  border-color: #625b6d;' +
+            '  color: #d9d5e0;' +
+            '}' +
             '.auto-reviewers-btn[data-variant="toggle"] {' +
-            '  background: #2b2836;' +
-            '  color: #e5e7eb;' +
-            '  border-color: #43454f;' +
+            '  background: transparent;' +
+            '  color: #c5bfce;' +
+            '  border-color: #514b5c;' +
             '}' +
             '.auto-reviewers-btn[data-variant="toggle"]:hover {' +
-            '  background: #363342;' +
+            '  background: #2b2736;' +
             '}' +
             '.auto-reviewers-btn[data-variant="frontend"] {' +
-            '  background: #428fdc;' +
-            '  border-color: #428fdc;' +
+            '  background: #438fdc;' +
+            '  border-color: #438fdc;' +
             '  color: #ffffff;' +
             '}' +
             '.auto-reviewers-btn[data-variant="frontend"]:hover {' +
-            '  background: #559ae0;' +
-            '  border-color: #559ae0;' +
+            '  background: #5aa1e7;' +
+            '  border-color: #5aa1e7;' +
             '}' +
             '.auto-reviewers-btn[data-variant="backend"] {' +
             '  background: #2f7f58;' +
@@ -241,27 +413,43 @@ var GitLabAutoReviewers = (function () {
             '  border-color: #3b9067;' +
             '}' +
             '.auto-reviewers-btn[data-variant="copy"] {' +
-            '  background: #2b2836;' +
-            '  color: #e5e7eb;' +
-            '  border-color: #43454f;' +
+            '  background: #292532;' +
+            '  color: #e9e6ef;' +
+            '  border-color: #514b5c;' +
             '}' +
             '.auto-reviewers-btn[data-variant="copy"]:hover {' +
-            '  background: #363342;' +
+            '  background: #363040;' +
             '}' +
             '.auto-reviewers-btn[data-variant="launch"] {' +
-            '  background: #7c3aed;' +
-            '  border-color: #7c3aed;' +
+            '  background: #7d3fe5;' +
+            '  border-color: #7d3fe5;' +
             '  color: #ffffff;' +
             '}' +
             '.auto-reviewers-btn[data-variant="launch"]:hover {' +
-            '  background: #8b5cf6;' +
+            '  background: #925cf2;' +
+            '  border-color: #925cf2;' +
+            '}' +
+            '.auto-reviewers-btn[data-variant="remote"] {' +
+            '  background: transparent;' +
             '  border-color: #8b5cf6;' +
+            '  color: #c4b5fd;' +
+            '}' +
+            '.auto-reviewers-btn[data-variant="remote"]:hover {' +
+            '  background: rgba(139, 92, 246, 0.14);' +
+            '  border-color: #a78bfa;' +
+            '  color: #ede9fe;' +
             '}' +
             '.auto-reviewers-reviewers-loading {' +
             '  display: none !important;' +
             '}' +
             '.auto-reviewers-hidden {' +
             '  display: none !important;' +
+            '}' +
+            '@media (max-width: 560px) {' +
+            '  .auto-reviewers-toolbar-header {' +
+            '    align-items: flex-start;' +
+            '    flex-direction: column;' +
+            '  }' +
             '}' +
             '@keyframes auto-reviewers-pulse {' +
             '  0% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.55); }' +
@@ -359,19 +547,418 @@ var GitLabAutoReviewers = (function () {
         return btn;
     }
 
+    function getPreviewDeploymentUrl() {
+        var deploymentLinks = document.querySelectorAll('a[href]');
+
+        for (var index = 0; index < deploymentLinks.length; index += 1) {
+            var environmentLink = deploymentLinks[index];
+            var linkText = normalizeText(environmentLink.textContent);
+
+            // GitLab labels the environment link as, for example,
+            // "preview/olly/feature-branch" in the merge request pipeline.
+            if (!/\bpreview\//.test(linkText)) {
+                continue;
+            }
+
+            // The environment-name link opens GitLab's environment details. The
+            // neighboring "View app" link is the deployed preview itself.
+            var container = environmentLink.parentElement;
+            while (container && container !== document.body) {
+                var appLinks = container.querySelectorAll('a[href]');
+                for (var appIndex = 0; appIndex < appLinks.length; appIndex += 1) {
+                    if (normalizeText(appLinks[appIndex].textContent) === 'view app') {
+                        return appLinks[appIndex].href;
+                    }
+                }
+                container = container.parentElement;
+            }
+        }
+
+        return '';
+    }
+
+    function openPreviewDeployment() {
+        var previewUrl = getPreviewDeploymentUrl();
+
+        if (!previewUrl) {
+            setStatusMessage('No preview deployment is available for this merge request.', 'error');
+            return false;
+        }
+
+        window.open(previewUrl, '_blank', 'noopener');
+        setStatusMessage('Opened the preview deployment.', 'success');
+        return true;
+    }
+
+    function expandEnvironmentsForPreview() {
+        if (STATE.previewEnvironmentExpansionAttempted) return false;
+
+        var environmentCards = document.querySelectorAll('.mr-widget-extension');
+        for (var index = 0; index < environmentCards.length; index += 1) {
+            var card = environmentCards[index];
+            if (!/\benvironments impacted\b/.test(normalizeText(card.textContent))) {
+                continue;
+            }
+
+            var expandButton = card.querySelector('button[aria-label="Expand"]');
+            if (!expandButton) continue;
+
+            STATE.previewEnvironmentExpansionAttempted = true;
+            expandButton.click();
+            log('Expanded the environments card to look for a preview deployment');
+            return true;
+        }
+
+        return false;
+    }
+
+    function syncPreviewButton(previewActions) {
+        if (!previewActions) return;
+
+        var previewUrl = getPreviewDeploymentUrl();
+        var previewButton = previewActions.querySelector(
+            '[data-auto-reviewers-role="open-preview"]'
+        );
+        var environmentGroup = previewActions.parentElement;
+
+        if (!previewUrl) {
+            if (previewButton) previewButton.remove();
+            if (environmentGroup) environmentGroup.classList.add('auto-reviewers-hidden');
+            expandEnvironmentsForPreview();
+            return;
+        }
+
+        if (!previewButton) {
+            previewButton = createButton({
+                label: 'Open preview',
+                busyLabel: 'Opening preview...',
+                variant: 'frontend',
+                testId: 'gitlab-open-preview',
+                title: 'Open this merge request\'s preview deployment',
+                callback: openPreviewDeployment
+            });
+            previewButton.dataset.autoReviewersRole = 'open-preview';
+            previewActions.appendChild(previewButton);
+        }
+
+        if (environmentGroup) environmentGroup.classList.remove('auto-reviewers-hidden');
+        previewButton.dataset.previewUrl = previewUrl;
+    }
+
+    function schedulePreviewButtonRefresh() {
+        clearTimeout(STATE.previewRefreshTimer);
+        STATE.previewRefreshTimer = setTimeout(function () {
+            addCustomButtons();
+        }, 100);
+    }
+
+    function watchPreviewDeployment() {
+        if (STATE.previewObserver || !document.body || !window.MutationObserver) return;
+
+        STATE.previewObserver = new window.MutationObserver(function () {
+            schedulePreviewButtonRefresh();
+        });
+        STATE.previewObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
+    function onDescriptionToggle(event) {
+        var button = event.currentTarget;
+        var description = document.querySelector(
+            '[data-auto-reviewers-role="description-content"]'
+        );
+        if (!button || !description) return;
+
+        var isCollapsed = description.classList.toggle('auto-reviewers-description-collapsed');
+        button.textContent = isCollapsed ? 'Show full description' : 'Collapse description';
+        button.dataset.state = isCollapsed ? 'collapsed' : 'expanded';
+        button.setAttribute('aria-expanded', String(!isCollapsed));
+    }
+
+    function removeDescriptionToggle(button) {
+        if (!button) return;
+
+        button.removeEventListener('click', onDescriptionToggle);
+        button.remove();
+    }
+
+    function syncDescriptionCollapse() {
+        var description = findElement(SELECTORS.DESCRIPTION_CONTENT);
+        var toggle = document.querySelector('[data-auto-reviewers-role="description-toggle"]');
+
+        if (!description) {
+            removeDescriptionToggle(toggle);
+            return;
+        }
+
+        if (description.dataset.autoReviewersDescriptionManaged === 'true') {
+            return;
+        }
+
+        description.dataset.autoReviewersDescriptionManaged = 'true';
+        description.dataset.autoReviewersRole = 'description-content';
+        description.dataset.testSkedpal = 'gitlab-mr-description';
+
+        if (description.scrollHeight <= DESCRIPTION_COLLAPSE.COLLAPSE_WHEN_TALLER_THAN) {
+            removeDescriptionToggle(toggle);
+            return;
+        }
+
+        description.classList.add('auto-reviewers-description-collapsed');
+
+        if (!toggle) {
+            toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'btn gl-button btn-default btn-sm btn-default-tertiary auto-reviewers-description-toggle';
+            toggle.dataset.autoReviewersRole = 'description-toggle';
+            toggle.dataset.testSkedpal = 'gitlab-description-toggle';
+            toggle.addEventListener('click', onDescriptionToggle);
+            description.insertAdjacentElement('afterend', toggle);
+        }
+
+        toggle.textContent = 'Show full description';
+        toggle.dataset.state = 'collapsed';
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-controls', 'auto-reviewers-description-content');
+        description.id = 'auto-reviewers-description-content';
+    }
+
+    function approveMergeRequest() {
+        var nativeApproveButton = findElement(SELECTORS.APPROVE_BUTTON);
+
+        if (!nativeApproveButton || nativeApproveButton.disabled) {
+            setStatusMessage('Approval is not currently available for this merge request.', 'error');
+            return false;
+        }
+
+        nativeApproveButton.click();
+        return true;
+    }
+
+    function isCurrentUserApproved() {
+        var approvalsSection = findElement(SELECTORS.APPROVALS_SECTION);
+        return /\bapproved by you\b/.test(
+            normalizeText(approvalsSection ? approvalsSection.textContent : '')
+        );
+    }
+
+    function syncApproveButton(approvalActions) {
+        if (!approvalActions) return;
+
+        var approvalGroup = approvalActions.parentElement;
+        var approveButton = findElement(SELECTORS.APPROVE_BUTTON);
+        var approvalProxy = approvalActions.querySelector(
+            '[data-auto-reviewers-role="approve"]'
+        );
+        var approved = isCurrentUserApproved();
+
+        if (!approveButton && !approved) {
+            if (approvalGroup) approvalGroup.classList.add('auto-reviewers-hidden');
+            if (approvalProxy) approvalProxy.remove();
+            return;
+        }
+
+        if (approveButton) {
+            approveButton.dataset.autoReviewersRole = 'native-approve';
+            approveButton.dataset.testSkedpal = 'gitlab-approve-merge-request';
+            approveButton.classList.add('auto-reviewers-native-approve');
+        }
+
+        if (!approvalProxy) {
+            approvalProxy = createButton({
+                label: 'Approve',
+                busyLabel: 'Approving...',
+                variant: 'backend',
+                testId: 'gitlab-approve-merge-request-proxy',
+                title: 'Approve this merge request',
+                callback: approveMergeRequest
+            });
+            approvalProxy.dataset.autoReviewersRole = 'approve';
+            approvalActions.appendChild(approvalProxy);
+        }
+
+        approvalProxy.disabled = approved || !approveButton || approveButton.disabled;
+        approvalProxy.dataset.state = approved ? 'approved' : '';
+        approvalProxy.textContent = approved ? 'Approved' : 'Approve';
+        approvalProxy.setAttribute(
+            'aria-label',
+            approved ? 'You approved this merge request' : 'Approve this merge request'
+        );
+        if (approvalGroup) approvalGroup.classList.remove('auto-reviewers-hidden');
+    }
+
+    function getMergeRequestAuthor() {
+        var authorLink = findElement(SELECTORS.AUTHOR_LINK);
+        return normalizeText(authorLink ? authorLink.getAttribute('data-username') : '').replace(
+            /^@/,
+            ''
+        );
+    }
+
+    function isOwnMergeRequest() {
+        return getMergeRequestAuthor() === 'ddo';
+    }
+
+    function updateReviewModeButtons(mode) {
+        var modeButtons = document.querySelectorAll('[data-auto-reviewers-role="mode-option"]');
+
+        Array.prototype.forEach.call(modeButtons, function (button) {
+            var isSelected = button.dataset.reviewMode === mode;
+            button.setAttribute('aria-checked', String(isSelected));
+        });
+    }
+
+    function createReviewModeControl() {
+        var mode = document.createElement('div');
+        mode.className = 'auto-reviewers-mode';
+        mode.dataset.autoReviewersRole = 'review-mode';
+        mode.dataset.testSkedpal = 'gitlab-review-mode';
+
+        var label = document.createElement('div');
+        label.className = 'auto-reviewers-mode-label';
+        label.textContent = 'Review mode';
+
+        var helpText = document.createElement('span');
+        helpText.className = 'auto-reviewers-mode-help';
+        helpText.textContent = 'Choose what Codex should do with findings';
+        label.appendChild(helpText);
+
+        var options = document.createElement('div');
+        options.className = 'auto-reviewers-mode-options';
+        options.setAttribute('role', 'radiogroup');
+        options.setAttribute('aria-label', 'Review mode');
+
+        [
+            { value: REVIEW_MODE.MAKE_CHANGES, label: 'Make changes' },
+            { value: REVIEW_MODE.REVIEW_ONLY, label: 'Review only' }
+        ].forEach(function (reviewOption) {
+            var option = document.createElement('button');
+            option.type = 'button';
+            option.className = 'auto-reviewers-mode-option';
+            option.dataset.autoReviewersRole = 'mode-option';
+            option.dataset.reviewMode = reviewOption.value;
+            option.dataset.testSkedpal = 'gitlab-review-mode-' + reviewOption.value;
+            option.textContent = reviewOption.label;
+            option.setAttribute('role', 'radio');
+            option.setAttribute('aria-checked', String(reviewOption.value === STATE.reviewMode));
+            option.addEventListener('click', function (event) {
+                event.stopPropagation();
+                STATE.reviewMode = reviewOption.value;
+                updateReviewModeButtons(STATE.reviewMode);
+                setStatusMessage(
+                    STATE.reviewMode === REVIEW_MODE.MAKE_CHANGES
+                        ? 'Codex will implement findings on this branch.'
+                        : 'Codex will return findings without changing the branch.',
+                    'neutral'
+                );
+            });
+            options.appendChild(option);
+        });
+
+        mode.appendChild(label);
+        mode.appendChild(options);
+        return mode;
+    }
+
+    function createActionGroup(labelText, role, testId) {
+        var group = document.createElement('div');
+        group.className = 'auto-reviewers-action-group';
+        group.dataset.autoReviewersRole = role;
+        group.dataset.testSkedpal = testId;
+
+        var label = document.createElement('p');
+        label.className = 'auto-reviewers-actions-label';
+        label.textContent = labelText;
+
+        var actions = document.createElement('div');
+        actions.className = 'auto-reviewers-actions';
+        actions.dataset.autoReviewersRole = role + '-actions';
+        actions.dataset.testSkedpal = testId + '-actions';
+
+        group.appendChild(label);
+        group.appendChild(actions);
+        return group;
+    }
+
+    function ensureEnvironmentActionGroup(toolbar) {
+        var group = toolbar.querySelector('[data-auto-reviewers-role="environment-group"]');
+        if (group) return group;
+
+        var actionGroups = toolbar.querySelector('.auto-reviewers-action-groups');
+        if (!actionGroups) return null;
+
+        group = createActionGroup('Environment', 'environment-group', 'gitlab-environment');
+        group.classList.add('auto-reviewers-hidden');
+        actionGroups.appendChild(group);
+        return group;
+    }
+
+    function ensureApprovalActionGroup(toolbar) {
+        var group = toolbar.querySelector('[data-auto-reviewers-role="approval-group"]');
+        if (group) return group;
+
+        var actionGroups = toolbar.querySelector('.auto-reviewers-action-groups');
+        if (!actionGroups) return null;
+
+        group = createActionGroup('Approval', 'approval-group', 'gitlab-approval');
+        group.classList.add('auto-reviewers-hidden');
+        actionGroups.appendChild(group);
+        return group;
+    }
+
+    function ensureReviewModeControl(toolbar) {
+        if (!isOwnMergeRequest() || toolbar.querySelector('[data-auto-reviewers-role="review-mode"]')) {
+            return;
+        }
+
+        var actionsSection = toolbar.querySelector('.auto-reviewers-actions-section');
+        toolbar.insertBefore(createReviewModeControl(), actionsSection || toolbar.firstChild);
+    }
+
     function ensureActionToolbar(reviewerBlock) {
         var toolbar = reviewerBlock.querySelector('[data-auto-reviewers-role="toolbar"]');
-        if (toolbar) return toolbar;
+        if (toolbar) {
+            ensureReviewModeControl(toolbar);
+            ensureEnvironmentActionGroup(toolbar);
+            ensureApprovalActionGroup(toolbar);
+            return toolbar;
+        }
 
         toolbar = document.createElement('div');
         toolbar.className = 'auto-reviewers-toolbar';
         toolbar.dataset.autoReviewersRole = 'toolbar';
         toolbar.dataset.testSkedpal = 'gitlab-reviewer-toolbar';
 
-        var actions = document.createElement('div');
-        actions.className = 'auto-reviewers-actions';
-        actions.dataset.autoReviewersRole = 'actions';
-        actions.dataset.testSkedpal = 'gitlab-reviewer-actions';
+        var header = document.createElement('div');
+        header.className = 'auto-reviewers-toolbar-header';
+
+        var heading = document.createElement('div');
+        var title = document.createElement('p');
+        title.className = 'auto-reviewers-toolbar-title';
+        title.textContent = 'Review workspace';
+        var subtitle = document.createElement('p');
+        subtitle.className = 'auto-reviewers-toolbar-subtitle';
+        subtitle.textContent = 'Manage reviewers and start a focused Codex review.';
+        heading.appendChild(title);
+        heading.appendChild(subtitle);
+        header.appendChild(heading);
+        toolbar.appendChild(header);
+
+        var actionsSection = document.createElement('div');
+        actionsSection.className = 'auto-reviewers-actions-section';
+
+        var actionGroups = document.createElement('div');
+        actionGroups.className = 'auto-reviewers-action-groups';
+        actionGroups.appendChild(
+            createActionGroup(
+                'Reviewer management',
+                'reviewer-group',
+                'gitlab-reviewer-management'
+            )
+        );
+        actionGroups.appendChild(
+            createActionGroup('Codex review', 'codex-group', 'gitlab-codex-review')
+        );
+        actionsSection.appendChild(actionGroups);
 
         var status = document.createElement('div');
         status.className = 'auto-reviewers-status';
@@ -379,7 +966,10 @@ var GitLabAutoReviewers = (function () {
         status.dataset.testSkedpal = 'gitlab-reviewer-status';
         status.dataset.tone = 'neutral';
 
-        toolbar.appendChild(actions);
+        toolbar.appendChild(actionsSection);
+        ensureEnvironmentActionGroup(toolbar);
+        ensureApprovalActionGroup(toolbar);
+        ensureReviewModeControl(toolbar);
         toolbar.appendChild(status);
         reviewerBlock.appendChild(toolbar);
 
@@ -655,8 +1245,65 @@ var GitLabAutoReviewers = (function () {
         };
     }
 
-    function buildReviewPrompt(branchName, author, targetBranchName) {
+    function getGitLabProjectPath() {
+        var pathname =
+            (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+        var mergeRequestMarker = '/-/merge_requests/';
+        var markerIndex = pathname.indexOf(mergeRequestMarker);
+
+        if (markerIndex <= 1) {
+            return '';
+        }
+
+        return decodeURIComponent(pathname.slice(1, markerIndex));
+    }
+
+    function getGitLabRepositoryUrl(projectPath) {
+        if (!projectPath || !/^(?:[a-zA-Z0-9._-]+\/)+[a-zA-Z0-9._-]+$/.test(projectPath)) {
+            return '';
+        }
+
+        return (window.location && window.location.origin ? window.location.origin : '') +
+            '/' + projectPath + '.git';
+    }
+
+    function getLocalReviewRepositoryPath(projectPath) {
+        var projectSegments = (projectPath || '').split('/');
+        var repositoryName = projectSegments[projectSegments.length - 1];
+        var separatorIndex = Math.max(
+            CODEX_LAUNCHER.PROJECT_PATH.lastIndexOf('\\'),
+            CODEX_LAUNCHER.PROJECT_PATH.lastIndexOf('/')
+        );
+
+        if (!repositoryName || !/^[a-zA-Z0-9._-]+$/.test(repositoryName) || separatorIndex === -1) {
+            return CODEX_LAUNCHER.PROJECT_PATH;
+        }
+
+        return CODEX_LAUNCHER.PROJECT_PATH.slice(0, separatorIndex + 1) + repositoryName;
+    }
+
+    function getRemoteReviewRepositoryPath(projectPath) {
+        var projectSegments = (projectPath || '').split('/');
+        var repositoryName = projectSegments[projectSegments.length - 1];
+
+        if (!repositoryName || !/^[a-zA-Z0-9._-]+$/.test(repositoryName)) {
+            return '';
+        }
+
+        return '~/git/' + repositoryName;
+    }
+
+    function buildReviewPrompt(branchName, author, targetBranchName, options) {
+        options = options || {};
         var targetBranch = normalizeWhitespace(targetBranchName) || 'develop';
+        var remoteRepositoryPath = options.remote
+            ? getRemoteReviewRepositoryPath(options.gitLabProjectPath)
+            : '';
+        var gitDiffCommand =
+            'git fetch origin && git diff --minimal origin/' +
+            targetBranch +
+            '...origin/' +
+            branchName;
         var textToCopy =
             branchName + ' MR Review:\n' +
             '<System>\n' +
@@ -664,14 +1311,22 @@ var GitLabAutoReviewers = (function () {
             '</System>\n\n' +
             '<Context>\n' +
             '1. Examine the diff:\n' +
-            '   ( git fetch origin && git diff --minimal origin/' + targetBranch + '...origin/' + branchName + ' )\n\n' +
+            (remoteRepositoryPath
+                ? '   Remote repository: `' + remoteRepositoryPath + '`. Run every Git command from this directory; the current directory may be another repository.\n'
+                : '') +
+            '   ( ' +
+            (remoteRepositoryPath ? 'cd ' + remoteRepositoryPath + ' && ' : '') +
+            gitDiffCommand +
+            ' )\n\n' +
             '2. Enforce the following review filters:\n' +
             '   - For UI work, ensure developers use only components from @splunk/react-ui and avoid handcrafted replacements.\n' +
             '   - For frontend tests and page objects, verify Splunk UI controls use the correct `SUI` selector suffix when targeting rendered SUI elements, for example `${SUI.link}`, `${SUI.button}`, `${SUI.select}`, `${SUI.dropdown}`, `${SUI.multiselect}`, `${SUI.table}`, or `${SUI.modal}`. Flag bare `[data-test-itsi="..."]` selectors for obvious SUI controls unless the element is custom/non-SUI or `data-test-itsi` is already on the exact rendered element.\n' +
             '   - Identify duplicate code that should be consolidated into functions.\n' +
             '   - Flag magic numbers that should be constants.\n' +
-            '   - Add comprehensive test coverage for all newly introduced code paths, including edge cases and failure scenarios. Do not allow new WDIO `.spec` tests; existing `.spec` tests may be modified, but any net-new integration tests must be written in Playwright.\n' +
-            '   - Treat missing or stale automated coverage as a real review finding when the diff changes critical behavior. If user-facing flows, cross-page workflows, data mutations, save/edit paths, permissions, or other regression-prone behavior change without adequate Playwright integration coverage, call that out explicitly and name the missing scenario.\n' +
+//             '   - Add comprehensive test coverage for all newly introduced code paths, including edge cases and failure scenarios. Do not allow new WDIO `.spec` tests; existing `.spec` tests may be modified, but any net-new integration tests must be written in Playwright.\n' +
+            '   - Add comprehensive test coverage for all newly introduced code paths, including edge cases and failure scenarios.' +
+//             '   - Treat missing or stale automated coverage as a real review finding when the diff changes critical behavior. If user-facing flows, cross-page workflows, data mutations, save/edit paths, permissions, or other regression-prone behavior change without adequate Playwright integration coverage, call that out explicitly and name the missing scenario.\n' +
+            '   - Treat missing or stale automated coverage as a real review finding when the diff changes critical behavior. If user-facing flows, cross-page workflows, data mutations, save/edit paths, permissions, or other regression-prone behavior change without adequate test coverage, call that out explicitly and name the missing scenario.\n' +
             '   - Check for performance issues or unnecessary complexity.\n' +
             '   - Watch for deprecated Splunk UI patterns: react-toast-notifications, Accordion, Monogram, Message appearance="banner", Message.Link, and component-specific deprecated props/values such as Switch appearance="checkbox", Select appearance="link"/"primary", Button appearance="flat"/"pill"/"toggle" or selected, SplitButton appearance="default", Popover appearance="inverted", TabBar/TabLayout appearance/iconSize/iconPosition, Card selected/showBorder, Card.Header anchor, RadioList direction, Text/TextArea/Number placeholder, Text multiline/rowsMax/rowsMin, TextArea canClear, Menu retainFocus, CollapsiblePanel titleWithActions, NavigationProvider prefix, and JSONTree expandChildren="withShiftModifier".\n' +
             '   - For UI styling, flag hardcoded values when Splunk theme/design-system variables should be used, especially colors, borders, backgrounds, typography, SVG fills, spacing, and any value that must work in both dark mode and light mode. Examples: prefer `gap: ${variables.spacingMedium}` over `gap: 12px`, `border-color: ${variables.borderColorWeak}` over `border-color: #c3cbd4`, and theme-aware SVG fills over fixed hex colors. In React prefer `@splunk/themes/variables` with styled components; in Backbone or legacy JS transition code prefer variables from `apps/itsi/ui/src/common/utils/cssUtils`, for example `const styles = { gap: variables.spacingMedium, borderColor: variables.borderColorWeak };`.\n' +
@@ -691,6 +1346,32 @@ var GitLabAutoReviewers = (function () {
             '3. Depth expectations:\n' +
             '   - If the diff is sizable, aim to produce 10 to 15 or more findings as needed and do not stop early if additional issues are visible.\n\n' +
             '</Context>\n\n' +
+
+            '<MR Comment Style>\n' +
+            'Write Example MR Comments like a real engineer reviewing a coworker\'s code.\n' +
+            '- Be very casual, friendly, direct, and natural.\n' +
+            '- Keep comments usually 3-12 sentences and under 400 words.\n' +
+            '- Sound like a teammate leaving quick GitLab feedback, not an AI reviewer.\n' +
+            '- Use normal phrases like "I think...", "Looks like...", "What happens if...", "Do we need...", "It might be...", or "Can we...".\n' +
+            '- Vary the wording and do not force these phrases. Do not start every comment the same way.\n' +
+            '- Mention the actual concern without explaining the entire issue.\n' +
+            '- For bugs, briefly say what might break.\n' +
+            '- For missing tests, ask for the specific scenario.\n' +
+            '- For suggestions, explain what could be simplified.\n' +
+            '- For nits, keep it extremely short.\n' +
+            '- Avoid formal phrases like "Please ensure", "Consider implementing", "To prevent regressions", "This introduces a risk", or "This lacks coverage".\n' +
+            '- Avoid corporate language, unnecessary jargon, and overly polished sentences.\n' +
+            '- Do not mention P1/P2 severity inside comments.\n' +
+            '- Do not exaggerate issues or sound demanding.\n' +
+            '- Keep the Issue section technical and detailed. Only Example MR Comment should be casual.\n' +
+            'Examples of good comments:\n' +
+            '- "Can we add a test for loading the second page? Want to make sure the IDs are mapped correctly."\n' +
+            '- "Looks like we have this logic in two places. Maybe we should move it into a helper?"\n' +
+            '- "What happens if this API call fails? Looks like we might get stuck loading."\n' +
+            '- "I think we should use a theme variable here so it works in dark mode too?"\n' +
+            '- "Could this show stale data if the user switches episodes?"\n' +
+            '</MR Comment Style>\n\n' +
+
             '<Output Format>\n' +
             'Return only markdown using exactly the sections below. Do not add any extra intro, work log summary, or additional sections.\n' +
             'Use this exact structure:\n\n' +
@@ -724,18 +1405,26 @@ var GitLabAutoReviewers = (function () {
             '- Example MR Comment is required for every finding.\n' +
             '- The MR comment must start with exactly one of: 🛑bug:, 💡suggestion:, 🔍nit:, ❓question:.\n' +
             '- Include a fenced code block for every finding whenever possible.\n' +
-            '- Missing or insufficient Playwright coverage for critical behavior is a valid standalone finding when the diff changes that behavior.\n' +
+//             '- Missing or insufficient Playwright coverage for critical behavior is a valid standalone finding when the diff changes that behavior.\n' +
             '- Before finishing, verify every finding has all required fields: numbered item, Severity, File, Lines, Issue, Snippet, and Example MR Comment.\n' +
             '- If there are no findings, write `No findings.` under `## Findings`.\n\n' +
             '## Final Note\n' +
             'Write one brief sentence about constraints that did not apply, missing runtime verification, or anything you could not validate.\n\n' +
+
             '</Output Format>\n';
 
-        if (author.toLowerCase() === 'ddo') {
-            textToCopy +=
-                'Address and implement all review feedback directly, including bugs, suggestions, and nits directly on ' +
-                branchName +
-                ' (Do not commit).\n';
+        if (normalizeText(author).replace(/^@/, '') === 'ddo') {
+            if (options.reviewMode === REVIEW_MODE.REVIEW_ONLY) {
+                textToCopy +=
+                    'Review only. Do not modify files, make commits, or implement findings on ' +
+                    branchName +
+                    '.\n';
+            } else {
+                textToCopy +=
+                    'Address and implement all review feedback directly, including bugs, suggestions, and nits directly on ' +
+                    branchName +
+                    ' (Do not commit).\n';
+            }
         }
 
         return textToCopy;
@@ -802,45 +1491,6 @@ var GitLabAutoReviewers = (function () {
         }
 
         return title.slice(0, CODEX_LAUNCHER.TITLE_MAX_LENGTH);
-    }
-
-    function getGitLabProjectPath() {
-        var pathname = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
-        var mergeRequestMarker = '/-/merge_requests/';
-        var markerIndex = pathname.indexOf(mergeRequestMarker);
-
-        if (markerIndex <= 1) {
-            return '';
-        }
-
-        return decodeURIComponent(pathname.slice(1, markerIndex));
-    }
-
-    function getGitLabRepositoryUrl(projectPath) {
-        if (!projectPath || !/^(?:[a-zA-Z0-9._-]+\/)+[a-zA-Z0-9._-]+$/.test(projectPath)) {
-            return '';
-        }
-
-        var origin = typeof window !== 'undefined' && window.location && window.location.origin
-            ? window.location.origin
-            : '';
-
-        return origin + '/' + projectPath + '.git';
-    }
-
-    function getLocalReviewRepositoryPath(projectPath) {
-        var projectSegments = (projectPath || '').split('/');
-        var repositoryName = projectSegments[projectSegments.length - 1];
-        var separatorIndex = Math.max(
-            CODEX_LAUNCHER.PROJECT_PATH.lastIndexOf('\\'),
-            CODEX_LAUNCHER.PROJECT_PATH.lastIndexOf('/')
-        );
-
-        if (!repositoryName || !/^[a-zA-Z0-9._-]+$/.test(repositoryName) || separatorIndex === -1) {
-            return CODEX_LAUNCHER.PROJECT_PATH;
-        }
-
-        return CODEX_LAUNCHER.PROJECT_PATH.slice(0, separatorIndex + 1) + repositoryName;
     }
 
     function getPowerShellFlowButtonLabel() {
@@ -924,7 +1574,8 @@ var GitLabAutoReviewers = (function () {
         var textToCopy = buildReviewPrompt(
             reviewContext.branchName,
             reviewContext.author,
-            reviewContext.targetBranchName
+            reviewContext.targetBranchName,
+            { reviewMode: STATE.reviewMode }
         );
 
         try {
@@ -952,7 +1603,12 @@ var GitLabAutoReviewers = (function () {
         var promptText = buildReviewPrompt(
             reviewContext.branchName,
             reviewContext.author,
-            reviewContext.targetBranchName
+            reviewContext.targetBranchName,
+            {
+                remote: options.remote,
+                gitLabProjectPath: reviewContext.gitLabProjectPath,
+                reviewMode: STATE.reviewMode
+            }
         );
 
         try {
@@ -1015,10 +1671,19 @@ var GitLabAutoReviewers = (function () {
         if (!reviewerBlock) return;
 
         var toolbar = ensureActionToolbar(reviewerBlock);
-        var actions = toolbar.querySelector('[data-auto-reviewers-role="actions"]');
-        if (!actions) return;
+        var reviewerActions = toolbar.querySelector(
+            '[data-auto-reviewers-role="reviewer-group-actions"]'
+        );
+        var codexActions = toolbar.querySelector('[data-auto-reviewers-role="codex-group-actions"]');
+        var environmentActions = toolbar.querySelector(
+            '[data-auto-reviewers-role="environment-group-actions"]'
+        );
+        var approvalActions = toolbar.querySelector(
+            '[data-auto-reviewers-role="approval-group-actions"]'
+        );
+        if (!reviewerActions || !codexActions || !environmentActions || !approvalActions) return;
 
-        if (!actions.querySelector('[data-auto-reviewers-role="toggle"]')) {
+        if (!reviewerActions.querySelector('[data-auto-reviewers-role="toggle"]')) {
             var toggleBtn = createButton({
                 label: 'Show all reviewers',
                 busyLabel: 'Updating...',
@@ -1035,10 +1700,10 @@ var GitLabAutoReviewers = (function () {
                 }
             });
             toggleBtn.dataset.autoReviewersRole = 'toggle';
-            actions.appendChild(toggleBtn);
+            reviewerActions.appendChild(toggleBtn);
         }
 
-        if (!actions.querySelector('[data-auto-reviewers-role="add-reviewers"]')) {
+        if (!reviewerActions.querySelector('[data-auto-reviewers-role="add-reviewers"]')) {
             var addReviewersBtn = createButton({
                 label: 'Add reviewers',
                 busyLabel: 'Adding reviewers...',
@@ -1050,10 +1715,10 @@ var GitLabAutoReviewers = (function () {
                 }
             });
             addReviewersBtn.dataset.autoReviewersRole = 'add-reviewers';
-            actions.appendChild(addReviewersBtn);
+            reviewerActions.insertBefore(addReviewersBtn, reviewerActions.firstChild);
         }
 
-        if (!actions.querySelector('[data-auto-reviewers-role="copy"]')) {
+        if (!codexActions.querySelector('[data-auto-reviewers-role="copy"]')) {
             var copyBtn = createButton({
                 label: 'Copy review prompt',
                 busyLabel: 'Copying...',
@@ -1063,10 +1728,10 @@ var GitLabAutoReviewers = (function () {
                 callback: copyReviewPrompt
             });
             copyBtn.dataset.autoReviewersRole = 'copy';
-            actions.appendChild(copyBtn);
+            codexActions.appendChild(copyBtn);
         }
 
-        if (!actions.querySelector('[data-auto-reviewers-role="launch"]')) {
+        if (!codexActions.querySelector('[data-auto-reviewers-role="launch"]')) {
             var launchBtn = createButton({
                 label: getPowerShellFlowButtonLabel(),
                 busyLabel: 'Opening...',
@@ -1076,26 +1741,32 @@ var GitLabAutoReviewers = (function () {
                 callback: openPowerShellFlow
             });
             launchBtn.dataset.autoReviewersRole = 'launch';
-            actions.appendChild(launchBtn);
+            codexActions.insertBefore(launchBtn, codexActions.firstChild);
         }
 
-        if (!actions.querySelector('[data-auto-reviewers-role="remote-launch"]')) {
+        if (!codexActions.querySelector('[data-auto-reviewers-role="remote-launch"]')) {
             var remoteLaunchBtn = createButton({
                 label: getRemoteFlowButtonLabel(),
                 busyLabel: 'Opening...',
-                variant: 'launch',
+                variant: 'remote',
                 testId: 'gitlab-open-remote-flow',
                 title: getRemoteFlowButtonTitle(),
                 callback: openRemoteFlow
             });
             remoteLaunchBtn.dataset.autoReviewersRole = 'remote-launch';
-            actions.appendChild(remoteLaunchBtn);
+            var copyButton = codexActions.querySelector('[data-auto-reviewers-role="copy"]');
+            codexActions.insertBefore(remoteLaunchBtn, copyButton || null);
         }
+
+        syncPreviewButton(environmentActions);
+        syncApproveButton(approvalActions);
     }
 
     function init() {
         injectStyles();
+        syncDescriptionCollapse();
         addCustomButtons();
+        watchPreviewDeployment();
         beginReviewerLoading('Loading reviewers...');
 
         scheduleRefresh();
@@ -1122,6 +1793,8 @@ var GitLabAutoReviewers = (function () {
         buildCodexWindowTitle: buildCodexWindowTitle,
         buildReviewPrompt: buildReviewPrompt,
         copyReviewPrompt: copyReviewPrompt,
+        expandEnvironmentsForPreview: expandEnvironmentsForPreview,
+        getPreviewDeploymentUrl: getPreviewDeploymentUrl,
         getReviewContext: getReviewContext,
         getPowerShellFlowButtonLabel: getPowerShellFlowButtonLabel,
         getPowerShellFlowButtonTitle: getPowerShellFlowButtonTitle,
@@ -1129,7 +1802,12 @@ var GitLabAutoReviewers = (function () {
         getRemoteFlowButtonTitle: getRemoteFlowButtonTitle,
         openRemoteFlow: openRemoteFlow,
         openPowerShellFlow: openPowerShellFlow,
-        sanitizeCodexTitleSegment: sanitizeCodexTitleSegment
+        openPreviewDeployment: openPreviewDeployment,
+        approveMergeRequest: approveMergeRequest,
+        isCurrentUserApproved: isCurrentUserApproved,
+        sanitizeCodexTitleSegment: sanitizeCodexTitleSegment,
+        syncApproveButton: syncApproveButton,
+        syncDescriptionCollapse: syncDescriptionCollapse
     };
 })();
 

@@ -11,11 +11,59 @@ class FakeElement {
     this.style = {};
     this.textContent = "";
     this.attributes = {};
+    this.className = "";
+    this.listeners = {};
+    this.classList = {
+      add: (...names) => {
+        const classes = new Set(this.className.split(/\s+/u).filter(Boolean));
+        names.forEach((name) => classes.add(name));
+        this.className = [...classes].join(" ");
+      },
+      remove: (...names) => {
+        const classes = new Set(this.className.split(/\s+/u).filter(Boolean));
+        names.forEach((name) => classes.delete(name));
+        this.className = [...classes].join(" ");
+      },
+      contains: (name) => this.className.split(/\s+/u).includes(name),
+      toggle: (name) => {
+        const hasClass = this.classList.contains(name);
+        if (hasClass) this.classList.remove(name);
+        else this.classList.add(name);
+        return !hasClass;
+      },
+    };
   }
 
   appendChild(child) {
+    child.parentElement = this;
     this.children.push(child);
     return child;
+  }
+
+  insertBefore(child, referenceChild) {
+    child.parentElement = this;
+    const index = referenceChild ? this.children.indexOf(referenceChild) : -1;
+    if (index === -1) this.children.push(child);
+    else this.children.splice(index, 0, child);
+    return child;
+  }
+
+  insertAdjacentElement(_position, child) {
+    return this.parentElement.appendChild(child);
+  }
+
+  addEventListener(name, listener) {
+    this.listeners[name] = listener;
+  }
+
+  removeEventListener(name) {
+    delete this.listeners[name];
+  }
+
+  remove() {
+    if (!this.parentElement) return;
+    this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+    this.parentElement = null;
   }
 
   setAttribute(name, value) {
@@ -43,7 +91,16 @@ class FakeElement {
 
 function matchesSelector(element, selector) {
   const roleMatch = selector.match(/^\[data-auto-reviewers-role="([^"]+)"\]$/);
-  return Boolean(roleMatch && element.dataset.autoReviewersRole === roleMatch[1]);
+  if (roleMatch) return element.dataset.autoReviewersRole === roleMatch[1];
+
+  const testIdMatch = selector.match(/^\[data-testid="([^"]+)"\]$/);
+  if (testIdMatch) return element.dataset.testid === testIdMatch[1];
+
+  if (selector.startsWith(".")) {
+    return element.classList.contains(selector.slice(1));
+  }
+
+  return false;
 }
 
 test("buildCodexLaunchUrl includes cwd, title, and prompt for the launcher protocol", () => {
@@ -203,6 +260,7 @@ test("addCustomButtons includes the reviewer action", () => {
     querySelector: (selector) => (
       selector === ".block.reviewer" ? reviewerBlock : null
     ),
+    querySelectorAll: () => [],
   };
 
   try {
@@ -211,10 +269,147 @@ test("addCustomButtons includes the reviewer action", () => {
     global.document = originalDocument;
   }
 
-  const actions = reviewerBlock.querySelector('[data-auto-reviewers-role="actions"]');
+  const actions = reviewerBlock.querySelector(
+    '[data-auto-reviewers-role="reviewer-group-actions"]',
+  );
   const reviewerButton = actions.querySelector('[data-auto-reviewers-role="add-reviewers"]');
 
   assert.equal(reviewerButton.textContent, "Add reviewers");
   assert.equal(reviewerButton.dataset.variant, "frontend");
   assert.equal(reviewerButton.dataset.testSkedpal, "gitlab-add-reviewers");
+  assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="environment-group"]'));
+  assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="approval-group"]'));
+});
+
+test("syncApproveButton adds a styled proxy for GitLab's native action", () => {
+  const approvalGroup = new FakeElement("div");
+  const approvalActions = new FakeElement("div");
+  const approveButton = new FakeElement("button");
+  approveButton.dataset.testid = "approve-button";
+  approvalGroup.appendChild(approvalActions);
+
+  const originalDocument = global.document;
+  global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelector: (selector) => (
+      selector === '[data-testid="approve-button"]' ? approveButton : null
+    ),
+  };
+
+  try {
+    GitLabAutoReviewers.syncApproveButton(approvalActions);
+  } finally {
+    global.document = originalDocument;
+  }
+
+  const approvalProxy = approvalActions.querySelector(
+    '[data-auto-reviewers-role="approve"]',
+  );
+
+  assert.equal(approveButton.parentElement, undefined);
+  assert.equal(approveButton.dataset.autoReviewersRole, "native-approve");
+  assert.equal(approveButton.dataset.testSkedpal, "gitlab-approve-merge-request");
+  assert.ok(approveButton.classList.contains("auto-reviewers-native-approve"));
+  assert.equal(approvalProxy.dataset.variant, "backend");
+  assert.equal(approvalProxy.dataset.testSkedpal, "gitlab-approve-merge-request-proxy");
+});
+
+test("syncApproveButton keeps a disabled Approved proxy after GitLab removes its action", () => {
+  const approvalGroup = new FakeElement("div");
+  const approvalActions = new FakeElement("div");
+  const approvalsSection = new FakeElement("div");
+  approvalsSection.textContent = "Approved by you";
+  approvalGroup.appendChild(approvalActions);
+
+  const originalDocument = global.document;
+  global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelector: (selector) => {
+      if (selector === ".js-mr-approvals") return approvalsSection;
+      return null;
+    },
+  };
+
+  try {
+    GitLabAutoReviewers.syncApproveButton(approvalActions);
+  } finally {
+    global.document = originalDocument;
+  }
+
+  const approvalProxy = approvalActions.querySelector(
+    '[data-auto-reviewers-role="approve"]',
+  );
+  assert.equal(approvalProxy.textContent, "Approved");
+  assert.equal(approvalProxy.disabled, true);
+  assert.equal(approvalProxy.dataset.state, "approved");
+  assert.equal(approvalProxy.getAttribute("aria-label"), "You approved this merge request");
+});
+
+test("syncDescriptionCollapse collapses only descriptions over the height threshold", () => {
+  const originalDocument = global.document;
+  const container = new FakeElement("div");
+  const description = new FakeElement("div");
+  description.dataset.testid = "description-content";
+  description.scrollHeight = 600;
+  container.appendChild(description);
+
+  global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelector: (selector) => {
+      if (selector === '[data-testid="description-content"]') return description;
+      return container.querySelector(selector);
+    },
+  };
+
+  try {
+    GitLabAutoReviewers.syncDescriptionCollapse();
+  } finally {
+    global.document = originalDocument;
+  }
+
+  const toggle = container.querySelector('[data-auto-reviewers-role="description-toggle"]');
+  assert.ok(description.classList.contains("auto-reviewers-description-collapsed"));
+  assert.equal(toggle.textContent, "Show full description");
+  assert.equal(toggle.dataset.state, "collapsed");
+  assert.equal(toggle.getAttribute("aria-expanded"), "false");
+
+  description.scrollHeight = 0;
+  global.document = {
+    querySelector: (selector) => {
+      if (selector === '[data-testid="description-content"]') return description;
+      return container.querySelector(selector);
+    },
+  };
+  try {
+    GitLabAutoReviewers.syncDescriptionCollapse();
+  } finally {
+    global.document = originalDocument;
+  }
+
+  assert.ok(description.classList.contains("auto-reviewers-description-collapsed"));
+  assert.equal(toggle.textContent, "Show full description");
+});
+
+test("syncDescriptionCollapse leaves a short description unchanged", () => {
+  const originalDocument = global.document;
+  const container = new FakeElement("div");
+  const description = new FakeElement("div");
+  description.dataset.testid = "description-content";
+  description.scrollHeight = 320;
+  container.appendChild(description);
+
+  global.document = {
+    querySelector: (selector) => (
+      selector === '[data-testid="description-content"]' ? description : null
+    ),
+  };
+
+  try {
+    GitLabAutoReviewers.syncDescriptionCollapse();
+  } finally {
+    global.document = originalDocument;
+  }
+
+  assert.equal(description.classList.contains("auto-reviewers-description-collapsed"), false);
+  assert.equal(container.children.length, 1);
 });

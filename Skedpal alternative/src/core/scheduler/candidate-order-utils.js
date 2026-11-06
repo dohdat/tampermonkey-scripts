@@ -1,5 +1,6 @@
 import {
   INDEX_NOT_FOUND,
+  MINUTES_PER_HOUR,
   TASK_SCHEDULE_GROUP_MODE_SAME_DAY
 } from "../../constants.js";
 import { compareSequentialIndex } from "./sequential-utils.js";
@@ -104,6 +105,27 @@ function hasProtectedScheduleConstraint(candidate) {
   );
 }
 
+function parseTimeMinutes(value) {
+  const [hours, minutes] = String(value).split(":").map(Number);
+  return hours * MINUTES_PER_HOUR + minutes;
+}
+
+function getTaskTimeMapOverrideMinutes(candidate) {
+  let total = 0;
+  Object.values(candidate?.timeMapOverrides || {}).forEach((override) => {
+    (Array.isArray(override?.rules) ? override.rules : []).forEach((rule) => {
+      const start = parseTimeMinutes(rule?.startTime);
+      const end = parseTimeMinutes(rule?.endTime);
+      total += end - start;
+    });
+  });
+  return total || Number.POSITIVE_INFINITY;
+}
+
+function compareConstrainedAvailability(a, b) {
+  return compareNumeric(getTaskTimeMapOverrideMinutes(a), getTaskTimeMapOverrideMinutes(b));
+}
+
 function compareProtectedDeadline(a, b) {
   if (!hasProtectedScheduleConstraint(a) || !hasProtectedScheduleConstraint(b)) {
     return 0;
@@ -113,6 +135,9 @@ function compareProtectedDeadline(a, b) {
 
 export function compareCandidateOrder(a, b) {
   const comparisons = [
+    // A task-specific TimeMap is a hard availability constraint. Keep work
+    // with less usable time ahead of flexible, movable work.
+    () => compareConstrainedAvailability(a, b),
     () => compareNumeric(
       Number(hasProtectedScheduleConstraint(b)),
       Number(hasProtectedScheduleConstraint(a))
@@ -210,6 +235,26 @@ function shouldClusterScheduleGroupCandidate(candidate, scheduleGroupPlanKeyByCa
   return mode === TASK_SCHEDULE_GROUP_MODE_SAME_DAY;
 }
 
+function canMoveScheduleGroupEntryAheadOfInterveningCandidates(
+  entry,
+  entryIndex,
+  anchorIndex,
+  groupId,
+  sortedCandidates,
+  scheduleGroupPlanKeyByCandidateKey
+) {
+  for (let index = anchorIndex + 1; index < entryIndex; index += 1) {
+    const interveningCandidate = sortedCandidates[index];
+    if (getEffectiveScheduleGroupId(interveningCandidate, scheduleGroupPlanKeyByCandidateKey) === groupId) {
+      continue;
+    }
+    if (getTaskTimeMapOverrideMinutes(interveningCandidate) < getTaskTimeMapOverrideMinutes(entry)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function applyScheduleGroupCandidateOrdering(sortedCandidates, options = {}) {
   if (options.disableScheduleGroupOrdering) {
     return sortedCandidates;
@@ -218,7 +263,7 @@ function applyScheduleGroupCandidateOrdering(sortedCandidates, options = {}) {
   const emittedGroupIds = new Set();
   const emittedOccurrenceIds = new Set();
   const ordered = [];
-  sortedCandidates.forEach((candidate) => {
+  sortedCandidates.forEach((candidate, anchorIndex) => {
     const candidateKey = getCandidateKey(candidate);
     if (emittedOccurrenceIds.has(candidateKey)) {return;}
     if (!shouldClusterScheduleGroupCandidate(candidate, scheduleGroupPlanKeyByCandidateKey)) {
@@ -227,12 +272,24 @@ function applyScheduleGroupCandidateOrdering(sortedCandidates, options = {}) {
       return;
     }
     const groupId = getEffectiveScheduleGroupId(candidate, scheduleGroupPlanKeyByCandidateKey);
-    if (emittedGroupIds.has(groupId)) {return;}
-    sortedCandidates.forEach((entry) => {
+    if (emittedGroupIds.has(groupId)) {
+      ordered.push(candidate);
+      emittedOccurrenceIds.add(candidateKey);
+      return;
+    }
+    sortedCandidates.forEach((entry, entryIndex) => {
       const entryKey = getCandidateKey(entry);
       if (emittedOccurrenceIds.has(entryKey)) {return;}
       if (getEffectiveScheduleGroupId(entry, scheduleGroupPlanKeyByCandidateKey) !== groupId) {return;}
       if (!shouldClusterScheduleGroupCandidate(entry, scheduleGroupPlanKeyByCandidateKey)) {return;}
+      if (!canMoveScheduleGroupEntryAheadOfInterveningCandidates(
+        entry,
+        entryIndex,
+        anchorIndex,
+        groupId,
+        sortedCandidates,
+        scheduleGroupPlanKeyByCandidateKey
+      )) {return;}
       ordered.push(entry);
       emittedOccurrenceIds.add(entryKey);
     });

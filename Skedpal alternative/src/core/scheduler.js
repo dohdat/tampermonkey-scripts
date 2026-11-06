@@ -9,23 +9,23 @@ import {
   buildOccurrenceId,
   getUpcomingOccurrences
 } from "./scheduler/occurrences.js";
-import { hasTaskSpecificCalendarAvailability, normalizeTask } from "./scheduler/task-utils.js?v=0.1.23";
+import { hasTaskSpecificCalendarAvailability, normalizeTask } from "./scheduler/task-utils.js?v=0.1.38";
 import { applyRemainingDurationToCandidate } from "./partial-completion.js";
 import {
   resolveSequentialCompletionEntries
 } from "./scheduler/sequential-repeat-utils.js";
 import { buildSchedulerSequentialContext } from "./scheduler/sequential-context.js";
-import { applyCandidateHierarchyRank, buildCandidateHierarchyRank, compareCandidateOrder } from "./scheduler/candidate-order-utils.js";
+import { applyCandidateHierarchyRank, buildCandidateHierarchyRank, compareCandidateOrder } from "./scheduler/candidate-order-utils.js?v=0.1.38";
 import {
   applyPlacementsToSlots,
   buildSchedulingWindows,
   getAvailableSlotsForTask,
   replaceSlotAndRemovePlacement,
   subtractBusy
-} from "./scheduler/slots-utils.js?v=0.1.22";
+} from "./scheduler/slots-utils.js?v=0.1.38";
 import { buildPinnedSchedulingState } from "./scheduler/pinned-utils.js";
 import { buildFilteredPinnedInputs } from "./scheduler/pinned-filter-utils.js";
-import { runSchedulingLoop } from "./scheduler/schedule-loop.js?v=0.1.23";
+import { runSchedulingLoop } from "./scheduler/schedule-loop.js?v=0.1.38";
 import {
   addPlacementZoneUsage,
   addPlacementsZoneUsage,
@@ -48,7 +48,7 @@ import {
   buildCompletedOccurrenceStore,
   isOccurrenceCompleted
 } from "./scheduler/completion-utils.js";
-import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js?v=0.1.23";
+import { buildScheduleGroupSchedulingState } from "./scheduler/schedule-group-week-utils.js?v=0.1.38";
 import {
   buildTaskBusyWithMinimumGap,
   resolveCompletedMinimumGapStart,

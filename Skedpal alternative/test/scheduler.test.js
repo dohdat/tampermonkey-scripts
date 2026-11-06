@@ -1105,6 +1105,172 @@ describe("scheduler", () => {
     assert.strictEqual(override.start.getHours(), 12);
   });
 
+  it("reserves a narrow task TimeMap override ahead of equal-priority daily repeats", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 6);
+    const timeMaps = [
+      { id: "weekends", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "church",
+        title: "Church",
+        durationMin: 90,
+        minBlockMin: 90,
+        priority: 3,
+        timeMapIds: ["weekends"],
+        repeatAnchor: now.toISOString(),
+        repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [now.getDay()], weeklyMode: "any" },
+        timeMapOverrides: {
+          weekends: { rules: [{ day: now.getDay(), startTime: "09:00", endTime: "10:30" }] }
+        }
+      },
+      {
+        id: "daily",
+        title: "Daily",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 3,
+        timeMapIds: ["weekends"],
+        repeatAnchor: now.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        timeMapOverrides: {
+          weekends: { rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const byTaskId = new Map(result.scheduled.map((placement) => [placement.taskId, placement]));
+    assert.strictEqual(byTaskId.get("church")?.start.getHours(), 9);
+    assert.strictEqual(byTaskId.get("church")?.end.getHours(), 10);
+    assert.strictEqual(byTaskId.get("church")?.end.getMinutes(), 30);
+    assert.strictEqual(byTaskId.get("daily")?.start.getHours(), 10);
+    assert.strictEqual(byTaskId.get("daily")?.start.getMinutes(), 30);
+  });
+
+  it("does not let a schedule group move flexible work ahead of a narrow override", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 6);
+    const timeMaps = [
+      { id: "weekends", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "church",
+        title: "Church",
+        durationMin: 90,
+        minBlockMin: 90,
+        priority: 3,
+        timeMapIds: ["weekends"],
+        repeatAnchor: now.toISOString(),
+        repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [now.getDay()], weeklyMode: "any" },
+        timeMapOverrides: {
+          weekends: { rules: [{ day: now.getDay(), startTime: "09:00", endTime: "10:30" }] }
+        }
+      },
+      {
+        id: "group-anchor",
+        title: "Group anchor",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 4,
+        timeMapIds: ["weekends"],
+        repeatAnchor: now.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        scheduleGroupId: "baby-drinks",
+        scheduleGroupMode: "same-day",
+        timeMapOverrides: {
+          weekends: { rules: [{ day: now.getDay(), startTime: "10:30", endTime: "12:00" }] }
+        }
+      },
+      {
+        id: "group-daily",
+        title: "Flexible group task",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 3,
+        timeMapIds: ["weekends"],
+        repeatAnchor: now.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        scheduleGroupId: "baby-drinks",
+        scheduleGroupMode: "same-day",
+        timeMapOverrides: {
+          weekends: { rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const church = result.scheduled.find((placement) => placement.taskId === "church");
+    assert.strictEqual(church?.start.getHours(), 9);
+    assert.strictEqual(church?.end.getHours(), 10);
+    assert.strictEqual(church?.end.getMinutes(), 30);
+  });
+
+  it("protects a narrow task TimeMap override from higher-priority flexible work", () => {
+    const now = nextWeekday(new Date(2026, 0, 1), 6);
+    const timeMaps = [
+      { id: "weekends", rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+    ];
+    const tasks = [
+      {
+        id: "church",
+        title: "Church",
+        durationMin: 90,
+        minBlockMin: 90,
+        priority: 3,
+        timeMapIds: ["weekends"],
+        repeatAnchor: now.toISOString(),
+        repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [now.getDay()], weeklyMode: "any" },
+        timeMapOverrides: {
+          weekends: { rules: [{ day: now.getDay(), startTime: "09:00", endTime: "10:30" }] }
+        }
+      },
+      {
+        id: "daily",
+        title: "Higher priority daily",
+        durationMin: 15,
+        minBlockMin: 15,
+        priority: 4,
+        timeMapIds: ["weekends"],
+        repeatAnchor: now.toISOString(),
+        repeat: { type: "custom", unit: "day", interval: 1 },
+        timeMapOverrides: {
+          weekends: { rules: [{ day: now.getDay(), startTime: "09:00", endTime: "12:00" }] }
+        }
+      }
+    ];
+
+    const result = scheduleTasks({
+      tasks,
+      timeMaps,
+      busy: [],
+      schedulingHorizonDays: 1,
+      now
+    });
+
+    const church = result.scheduled.find((placement) => placement.taskId === "church");
+    const daily = result.scheduled.find((placement) => placement.taskId === "daily");
+    assert.strictEqual(church?.start.getHours(), 9);
+    assert.strictEqual(church?.end.getHours(), 10);
+    assert.strictEqual(church?.end.getMinutes(), 30);
+    assert.strictEqual(daily?.start.getHours(), 10);
+    assert.strictEqual(daily?.start.getMinutes(), 30);
+  });
+
   it("keeps pinned placements and avoids rescheduling them", () => {
     const now = nextWeekday(new Date(2026, 0, 1), 1);
     const timeMaps = [

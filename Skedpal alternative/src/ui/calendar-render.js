@@ -1,5 +1,9 @@
 import { addCalendarDays, getDayKey } from "./calendar-utils.js";
-import { buildDayEventLayout, getCalendarItemHorizontalLayout } from "./calendar-layout.js";
+import {
+  buildDayEventLayout,
+  getCalendarItemHorizontalLayout,
+  getEventsOverlappingCalendarDay
+} from "./calendar-layout.js";
 import {
   CALENDAR_ALL_DAY_LABEL,
   CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT,
@@ -562,12 +566,6 @@ function buildCalendarDays(range, events, timeMapColorById) {
   daysWrap.className = "calendar-days";
   daysWrap.setAttribute("data-test-skedpal", "calendar-days");
   daysWrap.style.gridTemplateColumns = `repeat(${range.days}, minmax(0, 1fr))`;
-  const eventsByDay = new Map();
-  events.forEach((event) => {
-    const key = getDayKey(event.start);
-    if (!eventsByDay.has(key)) {eventsByDay.set(key, []);}
-    eventsByDay.get(key).push(event);
-  });
   for (let i = 0; i < range.days; i += 1) {
     const day = addCalendarDays(range.start, i);
     const dayKey = getDayKey(day);
@@ -575,7 +573,7 @@ function buildCalendarDays(range, events, timeMapColorById) {
     col.className = "calendar-day-col";
     col.setAttribute("data-test-skedpal", "calendar-day-col");
     col.dataset.day = dayKey;
-    const dayEvents = eventsByDay.get(dayKey) || [];
+    const dayEvents = getEventsOverlappingCalendarDay(events, day);
     const layout = buildDayEventLayout(dayEvents, day);
     layout.forEach((item) => {
       const block = buildCalendarEventBlock(item, timeMapColorById);

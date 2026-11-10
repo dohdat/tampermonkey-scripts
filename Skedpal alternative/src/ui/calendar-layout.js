@@ -1,14 +1,24 @@
 import { addCalendarDays, getMinutesIntoDay } from "./calendar-utils.js";
 import { EIGHT, TWO } from "./constants.js";
+import { HOURS_PER_DAY, MINUTES_PER_HOUR } from "../constants.js";
 
 const EVENT_GUTTER = TWO;
 const EVENT_EDGE_INSET = EIGHT;
+const MINUTES_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR;
+
+function getCalendarDayBounds(day) {
+  const dayStart = new Date(day);
+  dayStart.setHours(0, 0, 0, 0);
+  return { dayStart, dayEnd: addCalendarDays(dayStart, 1) };
+}
 
 function normalizeEventToDay(event, dayStart, dayEnd) {
   const eventStart = new Date(Math.max(event.start.getTime(), dayStart.getTime()));
   const eventEnd = new Date(Math.min(event.end.getTime(), dayEnd.getTime()));
   const startMinutes = getMinutesIntoDay(eventStart);
-  const endMinutes = getMinutesIntoDay(eventEnd);
+  const endMinutes = eventEnd.getTime() === dayEnd.getTime()
+    ? MINUTES_PER_DAY
+    : getMinutesIntoDay(eventEnd);
   if (endMinutes <= startMinutes) {return null;}
   return {
     event,
@@ -38,10 +48,18 @@ function buildOverlapGroups(items) {
   return groups;
 }
 
+export function getEventsOverlappingCalendarDay(events = [], day) {
+  const { dayStart, dayEnd } = getCalendarDayBounds(day);
+  return (events || []).filter((event) => {
+    const start = event?.start instanceof Date ? event.start : new Date(event?.start);
+    const end = event?.end instanceof Date ? event.end : new Date(event?.end);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {return false;}
+    return end > dayStart && start < dayEnd;
+  });
+}
+
 export function buildDayEventLayout(dayEvents, day) {
-  const dayStart = new Date(day);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = addCalendarDays(dayStart, 1);
+  const { dayStart, dayEnd } = getCalendarDayBounds(day);
   const normalized = dayEvents
     .map((event) => normalizeEventToDay(event, dayStart, dayEnd))
     .filter(Boolean);

@@ -8,6 +8,7 @@ global.document = {
 
 const {
   buildDayEventLayout,
+  getEventsOverlappingCalendarDay,
   getCalendarItemHorizontalLayout,
   getCalendarItemRightExpression
 } = await import("../src/ui/calendar-layout.js");
@@ -54,6 +55,28 @@ describe("calendar overlap layout", () => {
 
     assert.strictEqual(layout.length, 2);
     assert.deepStrictEqual(Array.from(columnCounts), [1]);
+  });
+
+  it("renders overnight events in each day they overlap", () => {
+    const overnight = buildEvent("overnight", "2026-01-06T20:30:00", "2026-01-07T00:30:00");
+    const firstDay = new Date(2026, 0, 6, 0, 0, 0);
+    const secondDay = new Date(2026, 0, 7, 0, 0, 0);
+
+    const firstDayLayout = buildDayEventLayout(
+      getEventsOverlappingCalendarDay([overnight], firstDay),
+      firstDay
+    );
+    const secondDayLayout = buildDayEventLayout(
+      getEventsOverlappingCalendarDay([overnight], secondDay),
+      secondDay
+    );
+
+    assert.strictEqual(firstDayLayout.length, 1);
+    assert.strictEqual(firstDayLayout[0].startMinutes, 20 * 60 + 30);
+    assert.strictEqual(firstDayLayout[0].endMinutes, 24 * 60);
+    assert.strictEqual(secondDayLayout.length, 1);
+    assert.strictEqual(secondDayLayout[0].startMinutes, 0);
+    assert.strictEqual(secondDayLayout[0].endMinutes, 30);
   });
 
   it("keeps overlapped cards aligned to the same outer edge as single cards", () => {

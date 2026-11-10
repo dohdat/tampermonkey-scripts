@@ -156,7 +156,9 @@ describe("task action menu submenus", () => {
     const startClear = findByTestAttr(startWrap, "task-menu-start-from-option-clear");
     const startClearDivider = findByTestAttr(startWrap, "task-menu-start-from-clear-divider");
     const startTomorrow = findByTestAttr(startWrap, "task-menu-start-from-option-1-days");
-    const startTwoWeeks = findByTestAttr(startWrap, "task-menu-start-from-option-14-days");
+    const startInThreeDays = findByTestAttr(startWrap, "task-menu-start-from-option-3-days");
+    const startThisWeekend = findByTestAttr(startWrap, "task-menu-start-from-option-this-weekend");
+    const startNextMonday = findByTestAttr(startWrap, "task-menu-start-from-option-next-monday");
     const startPicker = findByTestAttr(startWrap, "task-menu-start-from-option-picker");
     const startPanel = findByTestAttr(startWrap, "task-menu-start-from-panel");
     const dueToggle = findByTestAttr(dueWrap, "task-menu-due");
@@ -171,14 +173,18 @@ describe("task action menu submenus", () => {
     assert.ok(startToggle.innerHTML.includes("None"));
     assert.deepStrictEqual(
       startPanel.children.map((option) => option.textContent),
-      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom..."]
+      ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week", "Custom..."]
     );
     assert.strictEqual(startClear, null);
     assert.strictEqual(startClearDivider, null);
     assert.strictEqual(startTomorrow.dataset.setTaskStartFrom, "task-date");
     assert.ok(startTomorrow.dataset.startFromValue);
-    assert.strictEqual(startTwoWeeks.dataset.setTaskStartFrom, "task-date");
-    assert.ok(startTwoWeeks.dataset.startFromValue);
+    assert.strictEqual(startInThreeDays.dataset.setTaskStartFrom, "task-date");
+    assert.ok(startInThreeDays.dataset.startFromValue);
+    assert.strictEqual(startThisWeekend.dataset.setTaskStartFrom, "task-date");
+    assert.ok(startThisWeekend.dataset.startFromValue);
+    assert.strictEqual(startNextMonday.dataset.setTaskStartFrom, "task-date");
+    assert.ok(startNextMonday.dataset.startFromValue);
     assert.strictEqual(startPicker.dataset.openTaskStartFromPicker, "task-date");
     assert.strictEqual(startPicker.textContent, "Custom...");
     assert.ok(dueToggle);
@@ -215,7 +221,7 @@ describe("task action menu submenus", () => {
 
     assert.deepStrictEqual(
       startPanel.children.map((option) => option.textContent),
-      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "", "Clear"]
+      ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week", "Custom...", "", "Clear"]
     );
     assert.ok(startClearDivider.className.includes("border-t"));
     assert.strictEqual(startClear.dataset.setTaskStartFrom, "task-date");

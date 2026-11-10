@@ -35,6 +35,7 @@ export const SETTINGS_TASK_ORGANIZATION_REQUEST_TOKEN_BUDGET = SIX_THOUSAND_FIVE
 export const SETTINGS_TASK_ORGANIZATION_ESTIMATED_CHARS_PER_TOKEN = THREE;
 export const SETTINGS_TASK_ORGANIZATION_SPARSE_LEAF_MAX_TASKS = TWO;
 export const TASK_DATE_QUICK_OPTIONS = Object.freeze([{ label: "Clear", offsetDays: null }, { label: "Today", offsetDays: ZERO }, { label: "Tomorrow", offsetDays: ONE }, { label: "In 2 days", offsetDays: TWO }, { label: "Next week", offsetDays: SEVEN }, { label: "In 2 weeks", offsetDays: FOURTEEN }]);
+export const TASK_START_FROM_QUICK_OPTIONS = Object.freeze([{ label: "Clear", offsetDays: null }, { label: "Tomorrow", offsetDays: ONE }, { label: "In 3 days", offsetDays: THREE }, { label: "This weekend", weekday: SIX, minimumOffsetDays: ZERO, id: "this-weekend" }, { label: "Next Monday", weekday: ONE, minimumOffsetDays: ONE, id: "next-monday" }, { label: "Next week", offsetDays: SEVEN }]);
 export const RESCHEDULE_BUTTON_LABEL = "Reschedule", RESCHEDULE_BUTTON_LOADING_LABEL = "Rescheduling...", RESCHEDULE_CALENDAR_LOADING_LABEL = "Updating schedule…", RESCHEDULE_SCROLL_KEYS = Object.freeze([" ", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Home", "PageDown", "PageUp"]);
 export const REPORT_TIMEMAP_ASSIGNED_PREVIEW_COUNT = THREE; export const REPORT_ZONE_TASK_PREVIEW_COUNT = THREE;
 export const REPORT_REPEAT_TASK_PREVIEW_COUNT = THREE;

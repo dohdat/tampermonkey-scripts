@@ -6,12 +6,14 @@ import {
   FIVE,
   FOUR,
   ONE,
+  SEVEN,
   THREE,
   TWO,
   TWELVE,
   ZERO,
   TASK_ACTION_MENU_DURATION_PRESET_COUNT,
   TASK_DATE_QUICK_OPTIONS,
+  TASK_START_FROM_QUICK_OPTIONS,
   TASK_DURATION_PRESET_MINUTES,
   UI_PRIORITY_COLOR_VAR_BY_VALUE,
   caretRightIconSvg,
@@ -364,10 +366,16 @@ function formatLocalDateInput(date) {
   return `${year}-${month}-${day}`;
 }
 
-function buildTaskMenuDateValue(offsetDays) {
-  if (offsetDays === null) {return "";}
+function buildTaskMenuDateValue(option) {
+  if (option.offsetDays === null) {return "";}
   const date = new Date();
   date.setHours(0, 0, 0, 0);
+  const offsetDays = Number.isFinite(option.offsetDays)
+    ? option.offsetDays
+    : Math.max(
+      (option.weekday - date.getDay() + SEVEN) % SEVEN,
+      option.minimumOffsetDays || ZERO
+    );
   date.setDate(date.getDate() + offsetDays);
   return parseLocalDateInput(formatLocalDateInput(date)) || "";
 }
@@ -380,11 +388,14 @@ function getTaskMenuDateKey(value) {
 }
 
 function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefix }) {
+  const quickOptions = field === "startFrom"
+    ? TASK_START_FROM_QUICK_OPTIONS
+    : TASK_DATE_QUICK_OPTIONS;
   const currentKey = getTaskMenuDateKey(task?.[field]);
   const buildOption = (option) => {
-    const value = buildTaskMenuDateValue(option.offsetDays);
+    const value = buildTaskMenuDateValue(option);
     const optionKey = option.offsetDays === null ? "" : getTaskMenuDateKey(value);
-    const suffix = option.offsetDays === null ? "clear" : `${option.offsetDays}-days`;
+    const suffix = option.offsetDays === null ? "clear" : option.id || `${option.offsetDays}-days`;
     return buildTaskActionSubmenuOptionButton({
       label: option.label,
       dataset: {
@@ -396,8 +407,8 @@ function buildDateTaskMenuOptions({ task, field, datasetKey, valueKey, testPrefi
       destructive: option.offsetDays === null
     });
   };
-  const clearOption = TASK_DATE_QUICK_OPTIONS.find((option) => option.offsetDays === null);
-  const options = TASK_DATE_QUICK_OPTIONS
+  const clearOption = quickOptions.find((option) => option.offsetDays === null);
+  const options = quickOptions
     .filter((option) => option.offsetDays !== null)
     .map(buildOption);
   const pickerDatasetKey =

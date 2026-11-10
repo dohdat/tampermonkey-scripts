@@ -603,6 +603,7 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".task-bulk-edit-panel__footer-actions{display:flex;align-items:center;gap:var(--space-0-25);order:10"));
     assert.ok(css.includes(".task-bulk-edit-pill{display:inline-flex;align-items:center;justify-content:center"));
     assert.ok(css.includes(".task-bulk-edit-popover{position:absolute;left:0;bottom:calc(100% + var(--space-0-55))"));
+    assert.ok(css.includes("background:var(--color-slate-950);padding:var(--space-0-5);box-shadow:0 18px 44px rgba(var(--color-black-rgb),.42);isolation:isolate}"));
     assert.ok(css.includes(".task-bulk-edit-duration-stepper{display:grid;grid-template-columns:36px minmax(4rem,1fr) 36px"));
     assert.ok(css.includes('.task-bulk-edit-popover-field[data-bulk-edit-popover="duration"]{order:2}'));
     assert.ok(css.includes('.task-bulk-edit-popover-field[data-bulk-edit-popover="minBlock"]{order:4}'));
@@ -621,6 +622,7 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".task-bulk-edit-more-panel .task-bulk-edit-select-option{min-height:32px;font-weight:var(--font-weight-medium)}"));
     assert.ok(css.includes('.task-bulk-edit-more-panel [data-test-skedpal="task-bulk-edit-move-to-panel"]{position:absolute!important;left:calc(100% + var(--space-0-45))!important;top:0!important'));
     assert.ok(css.includes('[data-test-skedpal="task-floating-panels"]:has(.task-bulk-edit-panel--over-search:not(.hidden)){z-index:calc(var(--z-modal) + 8)!important}'));
+    assert.ok(css.includes('[data-test-skedpal="task-floating-panels"]:has(.task-bulk-edit-panel [aria-expanded="true"]){z-index:calc(var(--z-modal) + 8)!important}'));
     assert.ok(markup.includes('data-test-skedpal="task-floating-panels"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-move-to-field"'));
     const bulkEditFieldsIndex = markup.indexOf('data-test-skedpal="task-bulk-edit-fields"');

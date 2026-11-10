@@ -30,8 +30,15 @@ function collectScheduleGroupRailItems(layout) {
   });
   return Array.from(groupsById.values())
     .filter((group) => group.items.length > 1)
-    .map((group) => ({
+    .sort((a, b) => {
+      const startDelta = Math.min(...a.items.map((item) => item.startMinutes))
+        - Math.min(...b.items.map((item) => item.startMinutes));
+      if (startDelta !== 0) {return startDelta;}
+      return a.id.localeCompare(b.id);
+    })
+    .map((group, index) => ({
       ...group,
+      batchNumber: index + 1,
       items: [...group.items].sort((a, b) => a.startMinutes - b.startMinutes)
     }));
 }
@@ -48,6 +55,7 @@ function getCalendarTaskBatchTooltip(group) {
 
 function buildCalendarScheduleGroupRailIcon(group, item, railTop) {
   const icon = document.createElement("span");
+  const number = document.createElement("span");
   const tooltip = getCalendarTaskBatchTooltip(group);
   icon.className = "calendar-schedule-group-rail__icon";
   icon.style.top = `${getCalendarItemCenter(item) - railTop}px`;
@@ -57,6 +65,11 @@ function buildCalendarScheduleGroupRailIcon(group, item, railTop) {
   icon.setAttribute("data-skedpal-tooltip", tooltip);
   icon.setAttribute("aria-label", tooltip);
   icon.innerHTML = linkIconSvg;
+  number.className = "calendar-schedule-group-rail__number";
+  number.textContent = String(group.batchNumber);
+  number.setAttribute("data-test-skedpal", "calendar-schedule-group-rail-number");
+  number.setAttribute("aria-hidden", "true");
+  icon.appendChild(number);
   return icon;
 }
 

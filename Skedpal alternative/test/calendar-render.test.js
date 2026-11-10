@@ -581,12 +581,72 @@ describe("calendar render", () => {
     assert.strictEqual(icons[1].parentElement, rails[0]);
     assert.strictEqual(icons[0].style.top, "0px");
     assert.strictEqual(icons[1].style.top, "90px");
+    const numbers = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail-number");
+    assert.strictEqual(numbers.length, 2);
+    assert.strictEqual(numbers[0].textContent, "1");
+    assert.strictEqual(numbers[1].textContent, "1");
+    assert.strictEqual(numbers[0].parentElement, icons[0]);
+    assert.strictEqual(numbers[0].attributes["aria-hidden"], "true");
     assert.strictEqual(rails[0].dataset.scheduleGroupId, "parents-errands");
     assert.strictEqual(rails[0].dataset.scheduleGroupName, "Parents errands");
     const tooltip = "Task Batch: Parents errands. Drag any linked task to move the batch. Shift-drag to move only this task.";
     assert.strictEqual(rails[0].attributes["data-skedpal-tooltip"], tooltip);
     assert.strictEqual(rails[0].attributes["aria-label"], tooltip);
     assert.strictEqual(icons[0].attributes["data-skedpal-tooltip"], tooltip);
+  });
+
+  it("numbers different same-day task batches by their first scheduled task", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const tasks = [
+      {
+        id: "task-batch-two-a",
+        title: "Later batch task",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "later-batch",
+        scheduleGroupName: "Later batch",
+        scheduledInstances: [
+          { start: new Date(2026, 0, 6, 14, 0, 0).toISOString(), end: new Date(2026, 0, 6, 14, 30, 0).toISOString(), timeMapId: "tm-quick" }
+        ]
+      },
+      {
+        id: "task-batch-two-b",
+        title: "Later batch follow-up",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "later-batch",
+        scheduleGroupName: "Later batch",
+        scheduledInstances: [
+          { start: new Date(2026, 0, 6, 15, 0, 0).toISOString(), end: new Date(2026, 0, 6, 15, 30, 0).toISOString(), timeMapId: "tm-quick" }
+        ]
+      },
+      {
+        id: "task-batch-one-a",
+        title: "Earlier batch task",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "earlier-batch",
+        scheduleGroupName: "Earlier batch",
+        scheduledInstances: [
+          { start: new Date(2026, 0, 6, 10, 0, 0).toISOString(), end: new Date(2026, 0, 6, 10, 30, 0).toISOString(), timeMapId: "tm-quick" }
+        ]
+      },
+      {
+        id: "task-batch-one-b",
+        title: "Earlier batch follow-up",
+        scheduleStatus: "scheduled",
+        scheduleGroupId: "earlier-batch",
+        scheduleGroupName: "Earlier batch",
+        scheduledInstances: [
+          { start: new Date(2026, 0, 6, 11, 0, 0).toISOString(), end: new Date(2026, 0, 6, 11, 30, 0).toISOString(), timeMapId: "tm-quick" }
+        ]
+      }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-quick", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const rails = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail");
+    assert.deepStrictEqual(rails.map((rail) => rail.dataset.scheduleGroupId), ["earlier-batch", "later-batch"]);
+    const numbers = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail-number");
+    assert.deepStrictEqual(numbers.map((number) => number.textContent), ["1", "1", "2", "2"]);
   });
 
   it("aligns single-column schedule group connectors to the card edge", async () => {

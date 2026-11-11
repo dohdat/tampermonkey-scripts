@@ -1440,10 +1440,13 @@ describe("app shell layout", () => {
       css.includes(".calendar-event--task .calendar-event-task-row .calendar-event-time{display:inline-flex;flex:0 0 auto;min-width:max-content;padding:0!important;white-space:nowrap;line-height:1}")
     );
     assert.ok(
-      !css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--space-0-35)}')
     );
     assert.ok(
-      css.includes('@media (max-width:1280px){[data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}}')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-event--inline-task .calendar-event-time{display:inline-flex}')
+    );
+    assert.ok(
+      css.includes('@media (max-width:1280px){[data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--space-0-35)}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-title{font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-time{display:inline-flex;font-size:var(--font-size-xxs)}}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event{transition:none;box-shadow:none}')

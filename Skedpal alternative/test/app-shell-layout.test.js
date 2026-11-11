@@ -1407,7 +1407,10 @@ describe("app shell layout", () => {
       css.includes(".calendar-schedule-group-rail{position:absolute;width:var(--size-14px);pointer-events:auto;z-index:8;isolation:isolate;cursor:help}")
     );
     assert.ok(
-      css.includes(".calendar-schedule-group-rail__icon{position:absolute;right:0;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-1);width:var(--size-18px);height:var(--size-14px);padding:0 var(--space-0-1);border-radius:var(--size-999px);background:var(--color-slate-950);color:var(--color-white);box-shadow:0 0 0 var(--size-1px) var(--color-slate-950),0 0 0 var(--size-2px) rgba(var(--color-lime-300-rgb),.95),0 var(--size-2px) var(--size-8px) rgba(var(--color-black-rgb),.55);transform:translateY(-50%);opacity:1;pointer-events:auto}")
+      css.includes(".calendar-schedule-group-rail__icon{position:absolute;right:0;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-1);width:var(--size-18px);height:var(--size-14px);padding:0 var(--space-0-1);border-radius:var(--size-999px);background:rgba(var(--color-slate-950-rgb),.82);color:var(--color-slate-200);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.82),0 0 0 var(--size-2px) rgba(var(--color-lime-300-rgb),.65),0 var(--size-1px) var(--size-4px) rgba(var(--color-black-rgb),.42);transform:translateY(-50%);opacity:.82;pointer-events:auto;transition:opacity var(--motion-base) ease,background-color var(--motion-base) ease,box-shadow var(--motion-base) ease}")
+    );
+    assert.ok(
+      css.includes(".calendar-schedule-group-rail:hover .calendar-schedule-group-rail__icon{opacity:.98}")
     );
     assert.ok(
       css.includes(".calendar-schedule-group-rail__number{color:var(--color-slate-200);font-size:calc(var(--font-size-tw-10px) - var(--size-1px));font-weight:var(--font-weight-normal);line-height:1;pointer-events:none}")

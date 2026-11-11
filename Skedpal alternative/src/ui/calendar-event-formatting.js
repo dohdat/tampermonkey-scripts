@@ -4,6 +4,10 @@ export function formatEventTimeRange(start, end) {
   return `${startLabel} - ${endLabel}`;
 }
 
+export function formatEventStartTime(start) {
+  return start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 export function formatCalendarEventWindow(start, end) {
   const startDate = start.toLocaleDateString(undefined, {
     weekday: "long",

@@ -1,0 +1,61 @@
+import { isOptimisticCreateEvent } from "./calendar-create-state.js";
+
+function applyTaskEventDataset(block, event) {
+  block.dataset.eventTaskId = event.taskId;
+  block.dataset.eventOccurrenceId = event.occurrenceId || "";
+  block.dataset.eventTimeMapId = event.timeMapId || "";
+  block.dataset.eventScheduleGroupId = event.scheduleGroupId || "";
+  block.dataset.eventScheduleGroupName = event.scheduleGroupName || "";
+  block.dataset.eventStart = event.start.toISOString();
+  block.dataset.eventEnd = event.end.toISOString();
+  block.dataset.eventInstanceIndex = String(event.instanceIndex);
+  block.dataset.eventPinned = event.pinned ? "true" : "false";
+}
+
+function applyExternalEventDataset(block, event) {
+  block.classList.add("calendar-event--external");
+  block.dataset.eventPinned = "false";
+  block.dataset.eventExternalId = event.id || "";
+  block.dataset.eventCalendarId = event.calendarId || "";
+  block.dataset.eventTitle = event.title || "";
+  block.dataset.eventLink = event.link || "";
+  block.dataset.eventStart = event.start.toISOString();
+  block.dataset.eventEnd = event.end.toISOString();
+  block.dataset.eventPendingCreate = isOptimisticCreateEvent(event) ? "true" : "false";
+}
+
+export function applyCalendarEventDataset(block, item) {
+  const source = item.event.source || "task";
+  block.dataset.eventSource = source;
+  block.dataset.eventAllDay = item.event.allDay ? "true" : "false";
+  if (source === "task") {
+    applyTaskEventDataset(block, item.event);
+    return source;
+  }
+  applyExternalEventDataset(block, item.event);
+  return source;
+}
+
+export function applyCalendarEventStyles(block, styles) {
+  if (!styles) {return;}
+  block.style.backgroundColor = styles.backgroundColor;
+  block.style.borderColor = styles.borderColor;
+  block.style.setProperty?.("--calendar-event-accent-color", styles.borderColor);
+  block.style["--calendar-event-accent-color"] = styles.borderColor;
+}
+
+export function setCalendarControlTooltip(control, text) {
+  if (!control) {return;}
+  control.removeAttribute?.("title");
+  control.setAttribute("data-skedpal-tooltip", text);
+}
+
+export function setCalendarEventTitleTooltip(block, text) {
+  if (!block) {return;}
+  block.removeAttribute?.("title");
+  block.setAttribute("data-skedpal-tooltip", text);
+  block.setAttribute(
+    "data-skedpal-tooltip-overflow-target",
+    '[data-test-skedpal="calendar-event-title"]'
+  );
+}

@@ -9,7 +9,7 @@ const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "..");
 
 function readProjectFile(...segments) {
-  return fs.readFileSync(path.join(projectRoot, ...segments), "utf8");
+  return fs.readFileSync(path.join(projectRoot, ...segments), "utf8").replace(/\r\n/g, "\n");
 }
 
 describe("app shell layout", () => {
@@ -1414,6 +1414,36 @@ describe("app shell layout", () => {
     );
     assert.ok(
       css.includes(".calendar-schedule-group-rail__number{color:var(--color-slate-200);font-size:calc(var(--font-size-tw-10px) - var(--size-1px));font-weight:var(--font-weight-normal);line-height:1;pointer-events:none}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--grouped-joined{border-color:transparent!important;box-shadow:none!important}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--grouped-joined-middle{border-radius:0}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--grouped-joined-middle::before,.calendar-event--grouped-joined-bottom::before{content:\"\";position:absolute;top:0;left:var(--size-12px);right:var(--size-12px);height:0;border-top:var(--size-1px) dashed rgba(var(--color-slate-400-rgb),.22);pointer-events:none}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--grouped-joined.calendar-event--selected{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9))!important}")
+    );
+    assert.ok(
+      css.includes(".calendar-schedule-group-outline{position:absolute;z-index:2;box-sizing:border-box;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.68);border-radius:var(--radius-ui-sm);pointer-events:none}")
+    );
+    assert.ok(
+      css.includes(".calendar-event-task-row{display:flex;align-items:baseline;gap:var(--space-0-35);min-width:0;padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--task .calendar-event-task-row .calendar-event-title{display:block;flex:0 1 auto;min-width:0;padding:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;word-break:normal;-webkit-line-clamp:1}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--task .calendar-event-task-row .calendar-event-time{display:inline-flex;flex:0 0 auto;min-width:max-content;padding:0!important;white-space:nowrap;line-height:1}")
+    );
+    assert.ok(
+      !css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}')
+    );
+    assert.ok(
+      css.includes('@media (max-width:1280px){[data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event{transition:none;box-shadow:none}')

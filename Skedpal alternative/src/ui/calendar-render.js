@@ -8,6 +8,7 @@ import {
   CALENDAR_ALL_DAY_LABEL,
   CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT,
   CALENDAR_ALL_DAY_VISIBLE_LIMIT,
+  CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES,
   EIGHT,
   HOURS_PER_DAY,
   REPORT_PRIORITY_RGB_VAR_BY_VALUE,
@@ -29,7 +30,10 @@ import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
-import { formatEventTimeRange } from "./calendar-event-formatting.js";
+import {
+  formatEventStartTime,
+  formatEventTimeRange
+} from "./calendar-event-formatting.js";
 import {
   buildCalendarEventStatusWrap,
   buildEventTitle,
@@ -37,9 +41,16 @@ import {
   shouldShowFutureStartIndicator
 } from "./calendar-event-title.js";
 import { isOptimisticCreateEvent } from "./calendar-create-state.js";
+import {
+  applyCalendarEventDataset,
+  applyCalendarEventStyles,
+  setCalendarControlTooltip,
+  setCalendarEventTitleTooltip
+} from "./calendar-event-dom.js";
 import { buildTaskDueReminderBadge } from "./tasks/task-card-summary.js";
 import {
-  appendCalendarScheduleGroupRails
+  appendCalendarScheduleGroupRails,
+  applyCalendarScheduleGroupBorderMerging
 } from "./calendar-schedule-group-rails.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
 const FALLBACK_EXTERNAL_RGB_VARS = [
@@ -149,14 +160,6 @@ export function getCalendarEventStyles(event, timeMapColorById) {
   };
 }
 
-function applyCalendarEventStyles(block, styles) {
-  if (!styles) {return;}
-  block.style.backgroundColor = styles.backgroundColor;
-  block.style.borderColor = styles.borderColor;
-  block.style.setProperty?.("--calendar-event-accent-color", styles.borderColor);
-  block.style["--calendar-event-accent-color"] = styles.borderColor;
-}
-
 function isAllDayExternalEvent(event) {
   return event?.source === "external" && Boolean(event?.allDay);
 }
@@ -179,58 +182,6 @@ function buildCalendarTimeColumn() {
     timeCol.appendChild(label);
   }
   return timeCol;
-}
-
-function applyTaskEventDataset(block, event) {
-  block.dataset.eventTaskId = event.taskId;
-  block.dataset.eventOccurrenceId = event.occurrenceId || "";
-  block.dataset.eventTimeMapId = event.timeMapId || "";
-  block.dataset.eventScheduleGroupId = event.scheduleGroupId || "";
-  block.dataset.eventScheduleGroupName = event.scheduleGroupName || "";
-  block.dataset.eventStart = event.start.toISOString();
-  block.dataset.eventEnd = event.end.toISOString();
-  block.dataset.eventInstanceIndex = String(event.instanceIndex);
-  block.dataset.eventPinned = event.pinned ? "true" : "false";
-}
-
-function applyExternalEventDataset(block, event) {
-  block.classList.add("calendar-event--external");
-  block.dataset.eventPinned = "false";
-  block.dataset.eventExternalId = event.id || "";
-  block.dataset.eventCalendarId = event.calendarId || "";
-  block.dataset.eventTitle = event.title || "";
-  block.dataset.eventLink = event.link || "";
-  block.dataset.eventStart = event.start.toISOString();
-  block.dataset.eventEnd = event.end.toISOString();
-  block.dataset.eventPendingCreate = isOptimisticCreateEvent(event) ? "true" : "false";
-}
-
-function applyEventDataset(block, item) {
-  const source = item.event.source || "task";
-  block.dataset.eventSource = source;
-  block.dataset.eventAllDay = item.event.allDay ? "true" : "false";
-  if (source === "task") {
-    applyTaskEventDataset(block, item.event);
-    return source;
-  }
-  applyExternalEventDataset(block, item.event);
-  return source;
-}
-
-function setCalendarControlTooltip(control, text) {
-  if (!control) {return;}
-  control.removeAttribute?.("title");
-  control.setAttribute("data-skedpal-tooltip", text);
-}
-
-function setCalendarEventTitleTooltip(block, text) {
-  if (!block) {return;}
-  block.removeAttribute?.("title");
-  block.setAttribute("data-skedpal-tooltip", text);
-  block.setAttribute(
-    "data-skedpal-tooltip-overflow-target",
-    '[data-test-skedpal="calendar-event-title"]'
-  );
 }
 
 function buildExternalDeleteButton(event) {
@@ -406,6 +357,44 @@ function appendCalendarEventControls(block, { source, event, statusWrap }) {
   block.appendChild(buildPinRibbon(event));
 }
 
+function appendCalendarEventTaskContent(block, title, time) {
+  const row = document.createElement("div");
+  row.className = "calendar-event-task-row";
+  row.setAttribute("data-test-skedpal", "calendar-event-task-row");
+  row.appendChild(title);
+  row.appendChild(time);
+  block.appendChild(row);
+}
+
+function isInlineTaskEvent(item, source) {
+  return source === "task"
+    && item.endMinutes - item.startMinutes <= CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES;
+}
+
+function buildCalendarEventTime(item, { dueReminderBadge, isInlineTask }) {
+  const time = document.createElement("div");
+  time.className = "calendar-event-time";
+  time.textContent = isInlineTask
+    ? formatEventStartTime(item.eventStart)
+    : formatEventTimeRange(item.eventStart, item.eventEnd);
+  time.setAttribute("data-test-skedpal", "calendar-event-time");
+  if (dueReminderBadge) {
+    time.appendChild(dueReminderBadge);
+  }
+  return time;
+}
+
+function appendCalendarEventContent(block, { event, isInlineTask, source, statusWrap, time, title }) {
+  if (isInlineTask) {
+    appendCalendarEventTaskContent(block, title, time);
+    appendCalendarEventControls(block, { source, event, statusWrap });
+    return;
+  }
+  block.appendChild(title);
+  appendCalendarEventControls(block, { source, event, statusWrap });
+  block.appendChild(time);
+}
+
 export function buildCalendarEventBlock(item, timeMapColorById) {
   const top = (item.startMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   const height = Math.max(
@@ -422,11 +411,15 @@ export function buildCalendarEventBlock(item, timeMapColorById) {
   if (horizontalLayout.width) {
     block.style.width = horizontalLayout.width;
   }
-  const source = applyEventDataset(block, item);
+  const source = applyCalendarEventDataset(block, item);
+  const isInlineTask = isInlineTaskEvent(item, source);
   const showFutureStartIndicator = shouldShowFutureStartIndicator(item.event, source);
   const styles = getCalendarEventStyles(item.event, timeMapColorById);
   applyCalendarEventStyles(block, styles);
   applyTaskCalendarEventClasses(block, item.event, source);
+  if (isInlineTask) {
+    block.classList.add("calendar-event--inline-task");
+  }
   applyFutureStartVisualState(block, item.event, source);
   if (item.eventEnd < new Date()) {
     block.classList.add("calendar-event--past");
@@ -440,16 +433,15 @@ export function buildCalendarEventBlock(item, timeMapColorById) {
   const statusWrap = source === "task"
     ? buildCalendarEventStatusWrap({ showFutureStartIndicator, track })
     : null;
-  const time = document.createElement("div");
-  time.className = "calendar-event-time";
-  time.textContent = formatEventTimeRange(item.eventStart, item.eventEnd);
-  time.setAttribute("data-test-skedpal", "calendar-event-time");
-  if (dueReminderBadge) {
-    time.appendChild(dueReminderBadge);
-  }
-  block.appendChild(title);
-  appendCalendarEventControls(block, { source, event: item.event, statusWrap });
-  block.appendChild(time);
+  const time = buildCalendarEventTime(item, { dueReminderBadge, isInlineTask });
+  appendCalendarEventContent(block, {
+    event: item.event,
+    isInlineTask,
+    source,
+    statusWrap,
+    time,
+    title
+  });
   block.appendChild(buildResizeHandle());
   return block;
 }
@@ -479,7 +471,7 @@ export function buildAllDayEventBlock(event, timeMapColorById) {
   const item = { event };
   const block = document.createElement("div");
   block.className = "calendar-event calendar-event--all-day";
-  const source = applyEventDataset(block, item);
+  const source = applyCalendarEventDataset(block, item);
   const styles = getCalendarEventStyles(event, timeMapColorById);
   applyCalendarEventStyles(block, styles);
   if (event.end < new Date()) {
@@ -575,10 +567,13 @@ function buildCalendarDays(range, events, timeMapColorById) {
     col.dataset.day = dayKey;
     const dayEvents = getEventsOverlappingCalendarDay(events, day);
     const layout = buildDayEventLayout(dayEvents, day);
+    const blocksByItem = new Map();
     layout.forEach((item) => {
       const block = buildCalendarEventBlock(item, timeMapColorById);
+      blocksByItem.set(item, block);
       col.appendChild(block);
     });
+    applyCalendarScheduleGroupBorderMerging(col, layout, blocksByItem);
     appendCalendarScheduleGroupRails(col, layout);
     daysWrap.appendChild(col);
   }

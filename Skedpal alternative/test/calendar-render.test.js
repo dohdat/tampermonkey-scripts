@@ -236,6 +236,55 @@ describe("calendar render", () => {
     assert.strictEqual(links[0].attributes.title, undefined);
   });
 
+  it("uses an inline start time only for task cards shorter than 30 minutes", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 9, 0, 0);
+    const end = new Date(2026, 0, 6, 9, 15, 0);
+    const longStart = new Date(2026, 0, 6, 10, 0, 0);
+    const longEnd = new Date(2026, 0, 6, 10, 30, 0);
+    const tasks = [{
+      id: "task-short",
+      title: "Short task",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [{
+        start: start.toISOString(),
+        end: end.toISOString(),
+        timeMapId: "tm-short",
+        occurrenceId: "occ-short"
+      }]
+    }, {
+      id: "task-long",
+      title: "Long task",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [{
+        start: longStart.toISOString(),
+        end: longEnd.toISOString(),
+        timeMapId: "tm-short",
+        occurrenceId: "occ-long"
+      }]
+    }];
+    state.tasksTimeMapsCache = [{ id: "tm-short", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    const rows = findByTestId(events[0], "calendar-event-task-row");
+    const title = findByTestId(events[0], "calendar-event-title")[0];
+    const time = findByTestId(events[0], "calendar-event-time")[0];
+    const longRows = findByTestId(events[1], "calendar-event-task-row");
+    const longTitle = findByTestId(events[1], "calendar-event-title")[0];
+    const longTime = findByTestId(events[1], "calendar-event-time")[0];
+    assert.ok(events[0].className.includes("calendar-event--inline-task"));
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].children[0], title);
+    assert.strictEqual(rows[0].children[1], time);
+    assert.strictEqual(time.textContent, "9:00 AM");
+    assert.strictEqual(longRows.length, 0);
+    assert.strictEqual(longTitle.parentElement, events[1]);
+    assert.strictEqual(longTime.parentElement, events[1]);
+    assert.strictEqual(longTime.textContent, "10:00 AM - 10:30 AM");
+  });
+
   it("renders holiday toggle state in the day header", async () => {
     const { domRefs, renderCalendar } = testRefs;
     state.settingsCache = {
@@ -570,21 +619,18 @@ describe("calendar render", () => {
     const rails = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail");
     assert.strictEqual(rails.length, 1);
     assert.strictEqual(rails[0].parentElement, findByTestId(domRefs.calendarGrid, "calendar-day-col")[0]);
-    assert.strictEqual(rails[0].style.top, "1350px");
-    assert.strictEqual(rails[0].style.height, "90px");
+    assert.strictEqual(rails[0].style.top, "1320px");
+    assert.strictEqual(rails[0].style.height, "180px");
     assert.ok(rails[0].style.left.includes("2 * ((100% - 16px - 2px) / 2)"));
     assert.ok(rails[0].style.left.includes("+ 2px"));
     assert.ok(rails[0].style.left.includes("var(--size-14px) / 2"));
     const icons = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail-icon");
-    assert.strictEqual(icons.length, 2);
+    assert.strictEqual(icons.length, 1);
     assert.strictEqual(icons[0].parentElement, rails[0]);
-    assert.strictEqual(icons[1].parentElement, rails[0]);
-    assert.strictEqual(icons[0].style.top, "0px");
-    assert.strictEqual(icons[1].style.top, "90px");
+    assert.strictEqual(icons[0].style.top, "90px");
     const numbers = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail-number");
-    assert.strictEqual(numbers.length, 2);
+    assert.strictEqual(numbers.length, 1);
     assert.strictEqual(numbers[0].textContent, "1");
-    assert.strictEqual(numbers[1].textContent, "1");
     assert.strictEqual(numbers[0].parentElement, icons[0]);
     assert.strictEqual(numbers[0].attributes["aria-hidden"], "true");
     assert.strictEqual(rails[0].dataset.scheduleGroupId, "parents-errands");
@@ -593,6 +639,12 @@ describe("calendar render", () => {
     assert.strictEqual(rails[0].attributes["data-skedpal-tooltip"], tooltip);
     assert.strictEqual(rails[0].attributes["aria-label"], tooltip);
     assert.strictEqual(icons[0].attributes["data-skedpal-tooltip"], tooltip);
+    assert.ok(groupedEvents[0].className.includes("calendar-event--grouped-joined-top"));
+    assert.ok(groupedEvents[1].className.includes("calendar-event--grouped-joined-bottom"));
+    const outlines = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-outline");
+    assert.strictEqual(outlines.length, 1);
+    assert.strictEqual(outlines[0].style.top, "1320px");
+    assert.strictEqual(outlines[0].style.height, "180px");
   });
 
   it("numbers different same-day task batches by their first scheduled task", async () => {
@@ -646,7 +698,9 @@ describe("calendar render", () => {
     const rails = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail");
     assert.deepStrictEqual(rails.map((rail) => rail.dataset.scheduleGroupId), ["earlier-batch", "later-batch"]);
     const numbers = findByTestId(domRefs.calendarGrid, "calendar-schedule-group-rail-number");
-    assert.deepStrictEqual(numbers.map((number) => number.textContent), ["1", "1", "2", "2"]);
+    assert.deepStrictEqual(numbers.map((number) => number.textContent), ["1", "2"]);
+    const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.ok(events.every((event) => !event.className.includes("calendar-event--grouped-joined")));
   });
 
   it("aligns single-column schedule group connectors to the card edge", async () => {

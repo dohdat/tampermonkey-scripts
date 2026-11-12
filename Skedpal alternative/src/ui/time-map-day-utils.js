@@ -106,7 +106,10 @@ function buildDuplicatedRulesForDays(sourceRules, targetDays = []) {
       day,
       startTime: rule.startTime,
       endTime: rule.endTime,
-      mode: rule.mode || TIME_MAP_RULE_MODE_REGULAR
+      mode: rule.mode || TIME_MAP_RULE_MODE_REGULAR,
+      ...(typeof rule.titleOverride === "string" && rule.titleOverride.trim()
+        ? { titleOverride: rule.titleOverride.trim() }
+        : {})
     }))
   );
 }

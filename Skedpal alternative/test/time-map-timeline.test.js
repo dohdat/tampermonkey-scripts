@@ -23,6 +23,7 @@ import {
   TIME_MAP_RULE_MODE_FALLBACK,
   TIME_MAP_RULE_MODE_REGULAR
 } from "../src/constants.js";
+import { favoriteIconSvg, titleOverridePencilIconSvg } from "../src/ui/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -138,6 +139,11 @@ class FakeElement {
     if (selector === "[data-test-skedpal='timemap-timeline-header-track']") {
       return this.children.find(
         (child) => child?.attributes?.["data-test-skedpal"] === "timemap-timeline-header-track"
+      ) || null;
+    }
+    if (selector === "[data-test-skedpal='timemap-block-title-override-indicator']") {
+      return this.children.find(
+        (child) => child?.attributes?.["data-test-skedpal"] === "timemap-block-title-override-indicator"
       ) || null;
     }
     return null;
@@ -271,6 +277,22 @@ describe("time map timeline helpers", () => {
       block.children.some((child) => child?.dataset?.blockRemove === "true"),
       false
     );
+  });
+
+  it("marks time ranges with a task title override", () => {
+    installDomStubs();
+    const block = createTimeBlock(1, {
+      startTime: "09:00",
+      endTime: "14:00",
+      titleOverride: "Morning errands"
+    }, { allowTitleOverride: true });
+    const indicator = block.querySelector("[data-test-skedpal='timemap-block-title-override-indicator']");
+
+    assert.ok(indicator);
+    assert.strictEqual(indicator.children[0].innerHTML, titleOverridePencilIconSvg);
+    assert.strictEqual(indicator.children[1].innerHTML, favoriteIconSvg);
+    assert.strictEqual(indicator.attributes["data-skedpal-tooltip"], "Task title override: Morning errands");
+    assert.strictEqual(block.attributes["aria-label"], "9:00 AM - 2:00 PM, task title override: Morning errands");
   });
 
   it("uses a compact label for short timeline windows", () => {
@@ -642,9 +664,14 @@ describe("time map timeline helpers", () => {
       }
     };
     const container = new FakeElement("div");
+    container.dataset.titleOverrideBaseTaskTitle = "Original task title";
     const timeline = new FakeElement("div");
     timeline.dataset.timeline = "mon";
-    const block = createTimeBlock("mon", { startTime: "16:30", endTime: "16:45" });
+    const block = createTimeBlock(
+      "mon",
+      { startTime: "16:30", endTime: "16:45" },
+      { allowTitleOverride: true }
+    );
     timeline._rect = { left: 100, width: 800, top: 200, bottom: 230 };
     block._rect = { left: 500, width: 20, top: 202, bottom: 228 };
     FakeElement.prototype._defaultRect = { left: 0, width: 200, top: 0, bottom: 30, height: 30 };
@@ -680,10 +707,16 @@ describe("time map timeline helpers", () => {
     pointerUp()?.({ pointerId: 12 });
 
     const editor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    const startInput = editor.children[0].children[1];
-    const endInput = editor.children[1].children[1];
-    const fallbackButton = editor.children[2];
-    const doneButton = editor.children[3];
+    const fields = editor.children[0];
+    const titleField = editor.children[1];
+    const actions = editor.children[2];
+    const startInput = fields.children[0].children[1];
+    const endInput = fields.children[1].children[1];
+    const titleInput = titleField.children[1].children[0];
+    const titleClear = titleField.children[1].children[1];
+    const fallbackField = actions.children[0];
+    const fallbackInput = fallbackField.children[0];
+    const doneButton = actions.children[1];
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(startInput.value, "16:30");
     assert.strictEqual(endInput.value, "16:45");
@@ -694,18 +727,43 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(editor.style.top, "auto");
     assert.strictEqual(editor.style.bottom, "34px");
     assert.strictEqual(editor.dataset.editorPlacement, "above");
-    assert.strictEqual(fallbackButton.textContent, "Fallback");
+    assert.strictEqual(titleInput.value, "Original task title");
+    assert.ok(titleClear.classList.contains("hidden"));
+    assert.strictEqual(fallbackInput.checked, false);
     assert.strictEqual(
-      fallbackButton.attributes["data-skedpal-tooltip"],
+      fallbackField.attributes["data-skedpal-tooltip"],
       "Fallback ranges are used only when no regular time is available"
     );
-    fallbackButton.dispatchEvent({ type: "click" });
+    fallbackInput.checked = true;
+    fallbackInput.dispatchEvent({ type: "change" });
     assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
-    assert.strictEqual(fallbackButton.textContent, "Regular");
-    assert.strictEqual(fallbackButton.attributes["data-skedpal-tooltip"], "Use this range as regular TimeMap time");
-    fallbackButton.dispatchEvent({ type: "click" });
+    assert.strictEqual(fallbackInput.checked, true);
+    assert.strictEqual(
+      fallbackField.attributes["data-skedpal-tooltip"],
+      "This range is used only when no regular TimeMap time is available"
+    );
+    fallbackInput.checked = false;
+    fallbackInput.dispatchEvent({ type: "change" });
     assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_REGULAR);
-    assert.strictEqual(fallbackButton.textContent, "Fallback");
+    assert.strictEqual(fallbackInput.checked, false);
+
+    titleInput.value = "Evening routine";
+    titleInput.dispatchEvent({ type: "input" });
+    assert.strictEqual(block.dataset.titleOverride, "Evening routine");
+    assert.strictEqual(
+      block.querySelector("[data-test-skedpal='timemap-block-title-override-indicator']")
+        ?.attributes["data-skedpal-tooltip"],
+      "Task title override: Evening routine"
+    );
+    assert.ok(!titleClear.classList.contains("hidden"));
+    titleClear.dispatchEvent({ type: "click", preventDefault() {} });
+    assert.strictEqual(block.dataset.titleOverride, "");
+    assert.strictEqual(titleInput.value, "Original task title");
+    assert.ok(titleClear.classList.contains("hidden"));
+    assert.strictEqual(
+      block.querySelector("[data-test-skedpal='timemap-block-title-override-indicator']"),
+      null
+    );
 
     pointerDown({
       target: block,
@@ -762,7 +820,7 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(belowEditor.style.top, "34px");
     assert.strictEqual(belowEditor.style.bottom, "auto");
     assert.strictEqual(belowEditor.dataset.editorPlacement, "below");
-    documentListeners.get("pointerdown")({ target: belowEditor.children[0].children[1] });
+    documentListeners.get("pointerdown")({ target: belowEditor.children[0].children[0].children[1] });
     assert.strictEqual(timeline.children.includes(belowEditor), true);
     documentListeners.get("pointerdown")({ target: new FakeElement("button") });
     assert.strictEqual(timeline.children.includes(belowEditor), false);

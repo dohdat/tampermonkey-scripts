@@ -87,7 +87,7 @@ async function writeActiveTimeMapOverrides(overrides, options = {}) {
 
 function getRuleKey(rules = []) {
   return collectComparableRules(rules)
-    .map((rule) => `${rule.day}:${rule.startTime}:${rule.endTime}`)
+    .map((rule) => `${rule.day}:${rule.startTime}:${rule.endTime}:${rule.titleOverride}`)
     .join("|");
 }
 
@@ -110,7 +110,8 @@ function collectComparableRules(rules = []) {
     .map((rule) => ({
       day: Number(rule.day),
       startTime: rule.startTime,
-      endTime: rule.endTime
+      endTime: rule.endTime,
+      titleOverride: typeof rule.titleOverride === "string" ? rule.titleOverride.trim() : ""
     }))
     .filter((rule) => Number.isInteger(rule.day) && rule.startTime && rule.endTime)
     .sort((a, b) => a.day - b.day || a.startTime.localeCompare(b.startTime));
@@ -214,6 +215,13 @@ function getOverrideSubtitle() {
   return "Gray ranges use the global TimeMap. Bright ranges override it for this task.";
 }
 
+function getActiveOverrideTaskTitle() {
+  const title = isTaskRecordOverrideContext()
+    ? activeOverrideTask?.title
+    : domRefs.taskTitleInput?.value;
+  return String(title || "").trim();
+}
+
 function openOverrideModal(timeMapId, context = "task", options = {}) {
   hideActiveTooltip();
   activeTimeMapId = String(timeMapId || "");
@@ -223,8 +231,9 @@ function openOverrideModal(timeMapId, context = "task", options = {}) {
   if (!nodes.rows || !timeMap) {return false;}
   nodes.title.textContent = `${timeMap.name || "TimeMap"} override`;
   nodes.subtitle.textContent = getOverrideSubtitle();
+  nodes.rows.dataset.titleOverrideBaseTaskTitle = getActiveOverrideTaskTitle();
   syncOverrideTimelineHeader();
-  renderDayRows(nodes.rows, getEditableRules(timeMap));
+  renderDayRows(nodes.rows, getEditableRules(timeMap), { allowTitleOverride: true });
   syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
   showTimeMapModal(nodes.modal, nodes.panel);
   return true;
@@ -404,7 +413,7 @@ function applyOverrideDuplicateSelection({ dayRow, selectedDays }, rows, timeMap
     collectTimeMapRules
   );
   if (!duplicated.length) {return false;}
-  renderDayRows(rows, duplicated);
+  renderDayRows(rows, duplicated, { allowTitleOverride: true });
   syncOverrideRows(rows, getOverrideNodes().dayChips, timeMap);
   return true;
 }
@@ -423,7 +432,7 @@ function handleOverrideDayChipsClick(event) {
     syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
     return;
   }
-  nodes.rows.appendChild(createTimeMapDayRow(day, []));
+  nodes.rows.appendChild(createTimeMapDayRow(day, [], { allowTitleOverride: true }));
   sortTimeMapDayRows(nodes.rows);
   syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
 }

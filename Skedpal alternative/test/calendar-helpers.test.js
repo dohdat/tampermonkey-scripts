@@ -58,6 +58,39 @@ describe("calendar helper branches", () => {
     assert.deepStrictEqual(event.timeMapOverrides, task.timeMapOverrides);
   });
 
+  it("uses a TimeMap title override only when the task starts in that range", () => {
+    const task = {
+      id: "task-title-override",
+      title: "Original task title",
+      timeMapOverrides: {
+        "tm-evening": {
+          rules: [{
+            day: 3,
+            startTime: "17:00",
+            endTime: "23:00",
+            titleOverride: "Evening routine"
+          }]
+        }
+      }
+    };
+    const matching = buildScheduledEvent(task, {
+      start: "2026-01-07T18:00:00",
+      end: "2026-01-07T19:00:00",
+      timeMapId: "tm-evening"
+    }, 0, new Set());
+    const nonMatching = buildScheduledEvent(task, {
+      start: "2026-01-07T16:00:00",
+      end: "2026-01-07T17:00:00",
+      timeMapId: "tm-evening"
+    }, 0, new Set());
+
+    assert.strictEqual(matching.title, "Evening routine");
+    assert.strictEqual(matching.titleOverride, "Evening routine");
+    assert.strictEqual(matching.originalTaskTitle, "Original task title");
+    assert.strictEqual(nonMatching.title, "Original task title");
+    assert.strictEqual(nonMatching.titleOverride, "");
+  });
+
   it("returns null for invalid or completed scheduled events", () => {
     const task = { id: "task-1", title: "Task" };
     assert.strictEqual(buildScheduledEvent(task, { start: "", end: "" }, 0, new Set()), null);

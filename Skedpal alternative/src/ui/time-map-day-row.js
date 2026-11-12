@@ -174,32 +174,36 @@ function createDuplicateDayPicker(day) {
   return picker;
 }
 
-function createDayBody(day, blocks) {
+function createDayBody(day, blocks, options = {}) {
   const body = document.createElement("div");
   body.className = "timemap-day-body";
   body.setAttribute("data-test-skedpal", "timemap-day-body");
   body.appendChild(createTimeline(day, blocks, {
-    rowActions: [...createDayActions(day).children]
+    rowActions: [...createDayActions(day).children],
+    allowTitleOverride: Boolean(options.allowTitleOverride)
   }));
   return body;
 }
 
-function createDayLayout(day, blocks) {
+function createDayLayout(day, blocks, options = {}) {
   const layout = document.createElement("div");
   layout.className = "timemap-day-layout";
   layout.setAttribute("data-test-skedpal", "timemap-day-header");
   const label = createDayLabel(day);
-  const body = createDayBody(day, blocks);
+  const body = createDayBody(day, blocks, options);
   layout.appendChild(label);
   layout.appendChild(body);
   return layout;
 }
 
-export function createTimeMapDayRow(day, blocks = []) {
+export function createTimeMapDayRow(day, blocks = [], options = {}) {
   const row = document.createElement("div");
   row.dataset.dayRow = String(day);
+  if (options.allowTitleOverride) {
+    row.dataset.allowTitleOverride = "true";
+  }
   row.className = "timemap-day-row";
   row.setAttribute("data-test-skedpal", "timemap-day-row");
-  row.appendChild(createDayLayout(day, blocks));
+  row.appendChild(createDayLayout(day, blocks, options));
   return row;
 }

@@ -1,7 +1,9 @@
 import {
   clockIconSvg,
+  favoriteIconSvg,
   noteIconSvg,
   outOfRangeIconSvg,
+  titleOverridePencilIconSvg,
   videoMeetingIconSvg
 } from "./constants.js";
 
@@ -71,5 +73,28 @@ export function buildTaskModifiedTimeMapIndicator() {
   icon.setAttribute("data-skedpal-tooltip", "This task uses a custom TimeMap");
   icon.setAttribute("data-test-skedpal", "calendar-event-modified-timemap-icon");
   icon.innerHTML = clockIconSvg;
+  return icon;
+}
+
+export function buildTaskTitleOverrideIndicator() {
+  const icon = document.createElement("span");
+  const label = "This task uses a custom calendar title.";
+  icon.className = "calendar-event-icon calendar-event-icon--title-override";
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("data-skedpal-tooltip", label);
+  icon.setAttribute("data-test-skedpal", "calendar-event-title-override-icon");
+
+  const pencil = document.createElement("span");
+  pencil.className = "calendar-event-title-override-icon__pencil";
+  pencil.innerHTML = titleOverridePencilIconSvg;
+  pencil.setAttribute("data-test-skedpal", "calendar-event-title-override-icon-pencil");
+
+  const badge = document.createElement("span");
+  badge.className = "calendar-event-title-override-icon__badge";
+  badge.innerHTML = favoriteIconSvg;
+  badge.setAttribute("data-test-skedpal", "calendar-event-title-override-icon-badge");
+
+  icon.appendChild(pencil);
+  icon.appendChild(badge);
   return icon;
 }

@@ -208,8 +208,9 @@ describe("task TimeMap overrides UI", () => {
     const block = rows.querySelector("[data-block]");
     block.dataset.startMinute = "540";
     block.dataset.endMinute = "1080";
+    block.dataset.titleOverride = "Morning errands";
     elements.get("task-timemap-override-save")._handlers.click();
-    assert.ok(elements.get("task-timemap-overrides").value.includes("tm-1"));
+    assert.ok(elements.get("task-timemap-overrides").value.includes("Morning errands"));
 
     renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-1"]);
     domRefs.taskTimeMapOptions._handlers.click({

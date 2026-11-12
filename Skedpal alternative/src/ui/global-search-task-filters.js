@@ -188,6 +188,7 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "has-notes": (payload = {}) => Boolean(payload.hasNotes),
   "has-links": (payload = {}) => Boolean(payload.hasLinks),
   "has-timemap-overrides": (payload = {}) => Boolean(payload.hasTimeMapOverrides),
+  "has-timemap-title-overrides": (payload = {}) => Boolean(payload.hasTimeMapTitleOverrides),
   "multi-timemap": (payload = {}) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.length > 1,
   "uses-fallback-timemap": (payload = {}) => Boolean(payload.usesFallbackTimeMap),
   recurring: (payload = {}) => Boolean(payload.recurring),

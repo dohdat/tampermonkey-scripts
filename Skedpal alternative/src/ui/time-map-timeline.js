@@ -13,7 +13,9 @@ import {
   TIME_MAP_LABEL_HOURS,
   TIME_MAP_MINUTES_IN_DAY,
   TIME_MAP_MINUTE_STEP,
-  dragHandleIconSvg
+  dragHandleIconSvg,
+  favoriteIconSvg,
+  titleOverridePencilIconSvg
 } from "./constants.js";
 import {
   TIME_MAP_RULE_MODE_FALLBACK,
@@ -74,9 +76,10 @@ function buildTooltipTimeRangeLabel(startMinutes, endMinutes) {
   return `${buildMeridiemTimeLabel(startMinutes)} - ${buildMeridiemTimeLabel(endMinutes)}`;
 }
 
-function buildTimeBlockAccessibleLabel(startMinutes, endMinutes, mode) {
+function buildTimeBlockAccessibleLabel(startMinutes, endMinutes, mode, titleOverride = "") {
   const suffix = mode === TIME_MAP_RULE_MODE_FALLBACK ? TIME_MAP_RULE_FALLBACK_SUFFIX : "";
-  return `${buildTooltipTimeRangeLabel(startMinutes, endMinutes)}${suffix}`;
+  const titleSuffix = titleOverride ? `, task title override: ${titleOverride}` : "";
+  return `${buildTooltipTimeRangeLabel(startMinutes, endMinutes)}${suffix}${titleSuffix}`;
 }
 
 function buildTimeBlockAccessibleLabelFromDataset(block) {
@@ -85,8 +88,58 @@ function buildTimeBlockAccessibleLabelFromDataset(block) {
   return buildTimeBlockAccessibleLabel(
     startMinutes,
     endMinutes,
-    normalizeTimeMapRuleMode(block.dataset.blockMode)
+    normalizeTimeMapRuleMode(block.dataset.blockMode),
+    typeof block.dataset.titleOverride === "string" ? block.dataset.titleOverride.trim() : ""
   );
+}
+
+function getTimeBlockTitleOverride(block) {
+  return typeof block?.dataset?.titleOverride === "string"
+    ? block.dataset.titleOverride.trim()
+    : "";
+}
+
+function createTimeBlockTitleOverrideIndicator(titleOverride) {
+  const indicator = document.createElement("span");
+  const label = `Task title override: ${titleOverride}`;
+  indicator.className = "timemap-block-title-override-indicator";
+  indicator.setAttribute("aria-label", label);
+  indicator.setAttribute("data-skedpal-tooltip", label);
+  indicator.setAttribute("role", "img");
+  indicator.setAttribute("data-test-skedpal", "timemap-block-title-override-indicator");
+
+  const pencil = document.createElement("span");
+  pencil.className = "timemap-block-title-override-indicator__pencil";
+  pencil.innerHTML = titleOverridePencilIconSvg;
+  pencil.setAttribute("data-test-skedpal", "timemap-block-title-override-indicator-pencil");
+
+  const badge = document.createElement("span");
+  badge.className = "timemap-block-title-override-indicator__badge";
+  badge.innerHTML = favoriteIconSvg;
+  badge.setAttribute("data-test-skedpal", "timemap-block-title-override-indicator-badge");
+
+  indicator.appendChild(pencil);
+  indicator.appendChild(badge);
+  return indicator;
+}
+
+export function syncTimeBlockTitleOverrideIndicator(block) {
+  if (!block) {return;}
+  const titleOverride = getTimeBlockTitleOverride(block);
+  const existing = block.querySelector?.("[data-test-skedpal='timemap-block-title-override-indicator']");
+  if (!titleOverride) {
+    existing?.remove?.();
+    syncTimeBlockAccessibleLabel(block);
+    return;
+  }
+  if (existing) {
+    const label = `Task title override: ${titleOverride}`;
+    existing.setAttribute("aria-label", label);
+    existing.setAttribute("data-skedpal-tooltip", label);
+  } else {
+    block.appendChild(createTimeBlockTitleOverrideIndicator(titleOverride));
+  }
+  syncTimeBlockAccessibleLabel(block);
 }
 
 function normalizeTimelineRowActions(rowActions) {
@@ -169,7 +222,7 @@ export function createTimeBlock(day, block = {
   startTime: TIME_MAP_DEFAULT_START,
   endTime: TIME_MAP_DEFAULT_END,
   mode: TIME_MAP_RULE_MODE_REGULAR
-}) {
+}, options = {}) {
   const startMinutes = timeStringToMinutes(
     block.startTime,
     timeStringToMinutes(TIME_MAP_DEFAULT_START, ZERO)
@@ -181,6 +234,12 @@ export function createTimeBlock(day, block = {
   const wrapper = document.createElement("div");
   wrapper.className = "timemap-block-range";
   wrapper.dataset.block = day;
+  if (options.allowTitleOverride) {
+    wrapper.dataset.titleOverrideEnabled = "true";
+    wrapper.dataset.titleOverride = typeof block?.titleOverride === "string"
+      ? block.titleOverride.trim()
+      : "";
+  }
   wrapper.setAttribute("data-test-skedpal", "timemap-block");
 
   const startHandle = document.createElement("span");
@@ -201,6 +260,7 @@ export function createTimeBlock(day, block = {
   wrapper.appendChild(startHandle);
   wrapper.appendChild(label);
   wrapper.appendChild(endHandle);
+  syncTimeBlockTitleOverrideIndicator(wrapper);
   setTimeBlockMinutes(wrapper, startMinutes, endMinutes);
   setTimeBlockMode(wrapper, block?.mode);
   return wrapper;
@@ -232,7 +292,7 @@ export function createTimelineRow(
   timeline.className = "timemap-timeline";
   timeline.dataset.timeline = day;
   timeline.setAttribute("data-test-skedpal", "timemap-timeline");
-  const timeBlock = createTimeBlock(day, block);
+  const timeBlock = createTimeBlock(day, block, options);
   timeline.appendChild(timeBlock);
   const removeBtn = buildIconButton({
     label: "Remove time range",
@@ -269,7 +329,8 @@ export function createTimeline(day, blocks, options = {}) {
     : [{ startTime: TIME_MAP_DEFAULT_START, endTime: TIME_MAP_DEFAULT_END }];
   safeBlocks.forEach((block, index) => {
     timelineStack.appendChild(createTimelineRow(day, block, {
-      rowActions: index === safeBlocks.length - 1 ? options.rowActions : null
+      rowActions: index === safeBlocks.length - 1 ? options.rowActions : null,
+      allowTitleOverride: Boolean(options.allowTitleOverride)
     }));
   });
   return timelineStack;
@@ -498,6 +559,7 @@ export function setupTimeMapTimelineInteractions(container) {
     buildDragState,
     container,
     createEditorHelpers: (block) => ({
+      baseTaskTitle: String(container?.dataset?.titleOverrideBaseTaskTitle || ""),
       isFallback: () => normalizeTimeMapRuleMode(block.dataset.blockMode) === TIME_MAP_RULE_MODE_FALLBACK,
       onToggleFallback: () => toggleTimeBlockMode(block),
       setTimeBlockMinutes,

@@ -8,6 +8,7 @@ import {
   buildTaskFutureStartIndicator,
   buildTaskModifiedTimeMapIndicator,
   buildTaskNotesIndicator,
+  buildTaskTitleOverrideIndicator,
   buildVideoMeetingLink
 } from "./calendar-event-icons.js";
 import { hasTaskNotesContent } from "./tasks/task-notes.js";
@@ -55,12 +56,20 @@ export function shouldShowModifiedTimeMapIndicator(event, source = event?.source
   return source === "task" && hasTaskTimeMapOverride(event?.timeMapOverrides, event?.timeMapId);
 }
 
+export function shouldShowTitleOverrideIndicator(event, source = event?.source || "task") {
+  return source === "task" && Boolean(String(event?.titleOverride || "").trim());
+}
+
 function appendTaskTitleIndicators(titleMain, {
   hasModifiedTimeMap = false,
-  hasNotes = false
+  hasNotes = false,
+  hasTitleOverride = false
 } = {}) {
   if (hasModifiedTimeMap) {
     titleMain.appendChild(buildTaskModifiedTimeMapIndicator());
+  }
+  if (hasTitleOverride) {
+    titleMain.appendChild(buildTaskTitleOverrideIndicator());
   }
   if (hasNotes) {
     titleMain.appendChild(buildTaskNotesIndicator());
@@ -85,11 +94,14 @@ function buildCalendarTitleMain({
   hasActionLinks,
   hasModifiedTimeMap,
   hasNotes,
+  hasTitleOverride,
+  originalTaskTitle,
+  titleOverride,
   source
 }) {
   const titleMain = document.createElement("span");
   titleMain.className = "calendar-event-title-main";
-  if (hasModifiedTimeMap || hasNotes) {
+  if (hasModifiedTimeMap || hasNotes || hasTitleOverride) {
     titleMain.classList.add("calendar-event-title-main--with-inline-icons");
   }
   titleMain.setAttribute("data-test-skedpal", "calendar-event-title-main");
@@ -97,7 +109,13 @@ function buildCalendarTitleMain({
     titleMain.appendChild(buildExternalEventIcon());
   }
   titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks }));
-  appendTaskTitleIndicators(titleMain, { hasModifiedTimeMap, hasNotes });
+  appendTaskTitleIndicators(titleMain, {
+    hasModifiedTimeMap,
+    hasNotes,
+    hasTitleOverride,
+    originalTaskTitle,
+    titleOverride
+  });
   return titleMain;
 }
 
@@ -123,27 +141,37 @@ function buildTaskTitleActionLinks({ meetingUrl = "", calendarUrl = "" } = {}) {
   return actions.children.length ? actions : null;
 }
 
-function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, source }) {
-  return Boolean(hasActionLinks || hasModifiedTimeMap || hasNotes || source === "external");
+function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, source }) {
+  return Boolean(hasActionLinks || hasModifiedTimeMap || hasNotes || hasTitleOverride || source === "external");
+}
+
+function getTaskTitleIndicatorState(event, source) {
+  return {
+    hasNotes: source !== "external" && hasTaskNotesContent(event?.notes || ""),
+    hasModifiedTimeMap: shouldShowModifiedTimeMapIndicator(event, source),
+    hasTitleOverride: shouldShowTitleOverrideIndicator(event, source)
+  };
 }
 
 export function buildEventTitle(item) {
   const { calendarUrl, fallbackTitle, meetingUrl } = getEventTitleMeta(item);
   const source = item?.event?.source || "task";
-  const hasNotes = source !== "external" && hasTaskNotesContent(item?.event?.notes || "");
-  const hasModifiedTimeMap = shouldShowModifiedTimeMapIndicator(item?.event, source);
+  const { hasNotes, hasModifiedTimeMap, hasTitleOverride } = getTaskTitleIndicatorState(item?.event, source);
   const title = document.createElement("div");
   const hasActionLinks = Boolean(calendarUrl || meetingUrl);
   title.className = hasActionLinks
     ? "calendar-event-title calendar-event-title--with-actions"
     : "calendar-event-title";
   title.setAttribute("data-test-skedpal", "calendar-event-title");
-  if (shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, source })) {
+  if (shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, source })) {
     title.appendChild(buildCalendarTitleMain({
       fallbackTitle,
       hasActionLinks,
       hasModifiedTimeMap,
       hasNotes,
+      hasTitleOverride,
+      originalTaskTitle: item?.event?.originalTaskTitle || "",
+      titleOverride: item?.event?.titleOverride || "",
       source
     }));
     const actionLinks = buildTaskTitleActionLinks({ meetingUrl, calendarUrl });
@@ -153,7 +181,13 @@ export function buildEventTitle(item) {
     return title;
   }
   title.textContent = fallbackTitle;
-  appendTaskTitleIndicators(title, { hasModifiedTimeMap, hasNotes });
+  appendTaskTitleIndicators(title, {
+    hasModifiedTimeMap,
+    hasNotes,
+    hasTitleOverride,
+    originalTaskTitle: item?.event?.originalTaskTitle || "",
+    titleOverride: item?.event?.titleOverride || ""
+  });
   return title;
 }
 

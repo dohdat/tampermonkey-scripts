@@ -2,7 +2,6 @@ import {
   REPORT_SECTION_OPTIONS,
   SETTINGS_SECTION_OPTIONS,
   SUBSECTION_HOLD_UNTIL_RELEASE,
-  TASK_REPEAT_NONE,
   TIME_MAP_RULE_MODE_FALLBACK,
   UI_GLOBAL_SEARCH_GROUP_ORDER,
   UI_GLOBAL_SEARCH_RESULT_LIMIT,
@@ -17,11 +16,10 @@ import {
   hasActiveGlobalSearchFilters,
   matchesGlobalSearchTaskFilters
 } from "./global-search-task-filters.js";
+import { getGlobalSearchTaskData } from "./global-search-task-data.js";
 import { state } from "./state/page-state.js";
-import { hasAnyTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
-import { getTaskLinkCount } from "./tasks/task-links.js";
 import { buildFirstOccurrenceOutOfRangeMap } from "./tasks/tasks-render-helpers.js";
-import { isStartFromNotToday, normalizeSubtaskScheduleMode, normalizeTimeMap } from "./utils.js";
+import { normalizeTimeMap } from "./utils.js";
 import { buildSchedulingOnHoldTaskInfoMap } from "../core/scheduler/subsection-scheduling-utils.js";
 
 const SEARCH_WEIGHT_BASE = Object.freeze({
@@ -275,17 +273,6 @@ function buildGlobalSearchTaskHoldKeywords(holdInfo) {
   return holdLabel ? `${holdLabel} on hold hold paused scheduling paused` : "";
 }
 
-function getTaskDurationMin(task) {
-  const minutes = Number(task?.durationMin);
-  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
-}
-
-function getTaskMinBlockMin(task) {
-  const minutes = Number(task?.minBlockMin);
-  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
-}
-
-function getTaskTimeMapIds(task) { return Array.isArray(task?.timeMapIds) ? task.timeMapIds.map((id) => String(id || "")).filter(Boolean) : []; }
 function hasFallbackTimeMapRule(rules = []) { return Array.isArray(rules) && rules.some((rule) => rule?.mode === TIME_MAP_RULE_MODE_FALLBACK); }
 
 function buildFallbackTimeMapIdSet(timeMaps = []) {
@@ -315,47 +302,6 @@ function doesTaskUseFallbackTimeMap(task, fallbackTimeMapIds = new Set()) {
   return scheduledTimeMapIds.some((id) => ids.has(id)) ||
     instances.some((instance) => instance?.timeMapMode === TIME_MAP_RULE_MODE_FALLBACK);
 }
-
-function hasTaskSchedule(task) {
-  return Boolean(
-    task?.scheduledStart ||
-    (Array.isArray(task?.scheduledInstances) && task.scheduledInstances.length > 0)
-  );
-}
-
-function hasTaskTemplate(task) {
-  return Boolean(String(task?.templateId || task?.sourceTemplateId || "").trim());
-}
-
-function hasTaskAttachments(task) {
-  return Array.isArray(task?.imageIds) && task.imageIds.some((id) => String(id || "").trim());
-}
-
-function hasTaskReminders(task) {
-  return Array.isArray(task?.reminders) && task.reminders.some((entry) => entry && !entry.dismissedAt);
-}
-
-function hasTaskNotes(task) {
-  return Boolean(
-    String(task?.notes || "")
-      .replace(/<[^>]*>/g, " ")
-      .replace(/&nbsp;/gi, " ")
-      .trim()
-  );
-}
-
-function hasTaskLinks(task) {
-  return getTaskLinkCount(task) > 0;
-}
-
-function isTaskRecurring(task) {
-  return Boolean(task?.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE);
-}
-
-function doesTaskStartInFuture(task) {
-  return isStartFromNotToday(task?.startFrom, new Date());
-}
-
 function resolveTaskSubtitle(location, holdInfo) {
   const holdLabel = formatGlobalSearchTaskHoldLabel(holdInfo?.holdUntil || "");
   return holdLabel ? `${location} · ${holdLabel}` : location;
@@ -382,20 +328,6 @@ function resolveTaskLocation(sectionLabel, subsectionLabel) {
   return subsectionLabel ? `${sectionLabel} / ${subsectionLabel}` : sectionLabel;
 }
 
-function getTaskCompletedAt(task) {
-  return typeof task?.completedAt === "string" ? task.completedAt : "";
-}
-
-function getTaskScheduleGroupId(task) {
-  return String(task?.scheduleGroupId || "").trim();
-}
-
-function getTaskZoneId(task) {
-  return String(task?.zoneId || "").trim();
-}
-
-function getTaskSubtaskParentId(task) { return String(task?.subtaskParentId || "").trim(); }
-
 function buildTaskEntry(task, settings, sectionNames, holdInfo = null, context = {}) {
   const sectionLabel = resolveTaskSectionLabel(task, sectionNames);
   const subsectionLabel = getSubsectionName(settings, task.section || "", task.subsection || "");
@@ -417,28 +349,10 @@ function buildTaskEntry(task, settings, sectionNames, holdInfo = null, context =
       sectionId: task.section || "",
       subsectionId: task.subsection || "",
       priority,
-      durationMin: getTaskDurationMin(task),
-      minBlockMin: getTaskMinBlockMin(task),
       deadline: task.deadline || "",
-      completed: Boolean(task.completed),
-      completedAt: getTaskCompletedAt(task),
-      timeMapIds: getTaskTimeMapIds(task),
-      taskBatchId: getTaskScheduleGroupId(task),
-      zoneId: getTaskZoneId(task),
-      scheduled: hasTaskSchedule(task),
-      hasTemplate: hasTaskTemplate(task),
-      hasAttachments: hasTaskAttachments(task),
-      hasReminders: hasTaskReminders(task),
-      hasNotes: hasTaskNotes(task),
-      hasLinks: hasTaskLinks(task),
-      hasTimeMapOverrides: hasAnyTaskTimeMapOverride(task.timeMapOverrides),
+      ...getGlobalSearchTaskData(task),
       usesFallbackTimeMap: doesTaskUseFallbackTimeMap(task, context.fallbackTimeMapIds),
       outsideSchedulingHorizon: Boolean(context.outOfRangeById?.get(task.id)),
-      recurring: isTaskRecurring(task),
-      skipMissedRepeatAlerts: Boolean(task.suppressMissedRepeatNotifications),
-      startsInFuture: doesTaskStartInFuture(task),
-      subtaskParentId: getTaskSubtaskParentId(task),
-      subtaskScheduleMode: normalizeSubtaskScheduleMode(task.subtaskScheduleMode),
       holdLabel
     }
   });

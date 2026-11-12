@@ -82,7 +82,9 @@ export function appendTimeMapBlockRow(trigger) {
   const timelineStack = row?.querySelector?.(`[data-timeline-stack="${day}"]`);
   if (!timelineStack) {return;}
   const previousLastRow = getLastTimelineRow(timelineStack);
-  const nextRow = createTimelineRow(day);
+  const nextRow = createTimelineRow(day, undefined, {
+    allowTitleOverride: row.dataset?.allowTitleOverride === "true"
+  });
   timelineStack.appendChild(nextRow);
   transferDayActionsToLastTimelineRow(previousLastRow, timelineStack);
 }

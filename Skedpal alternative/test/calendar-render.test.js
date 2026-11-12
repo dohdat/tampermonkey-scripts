@@ -484,7 +484,7 @@ describe("calendar render", () => {
         title: "Custom availability",
         scheduleStatus: "scheduled",
         timeMapOverrides: {
-          "tm-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
+          "tm-1": { rules: [{ day: 2, startTime: "09:00", endTime: "10:00", titleOverride: "Custom hours" }] }
         },
         scheduledInstances: [
           {
@@ -503,9 +503,15 @@ describe("calendar render", () => {
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
     assert.strictEqual(events.length, 1);
     const modifiedIcons = findByTestId(events[0], "calendar-event-modified-timemap-icon");
+    const titleOverrideIcons = findByTestId(events[0], "calendar-event-title-override-icon");
     const statusWrap = findByTestId(events[0], "calendar-event-status-wrap");
     const titleMain = findByTestId(events[0], "calendar-event-title-main");
     assert.strictEqual(modifiedIcons.length, 1);
+    assert.strictEqual(titleOverrideIcons.length, 1);
+    assert.strictEqual(
+      titleOverrideIcons[0].attributes["data-skedpal-tooltip"],
+      "This task uses a custom calendar title."
+    );
     assert.strictEqual(statusWrap.length, 0);
     assert.strictEqual(titleMain.length, 1);
     assert.strictEqual(titleMain[0].children[1], modifiedIcons[0]);

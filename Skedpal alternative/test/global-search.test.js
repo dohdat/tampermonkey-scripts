@@ -587,7 +587,9 @@ describe("global search", () => {
           scheduledStart: "2099-05-02T09:00:00",
           timeMapIds: ["timemap-1", "timemap-2"],
           timeMapOverrides: {
-            "timemap-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
+            "timemap-1": {
+              rules: [{ day: 1, startTime: "09:00", endTime: "10:00", titleOverride: "Focus time" }]
+            }
           },
           repeat: { type: "custom", unit: "week", interval: 1, weeklyDays: [1] },
           suppressMissedRepeatNotifications: true,
@@ -727,6 +729,9 @@ describe("global search", () => {
     const hasTimeMapOverrides = filterGlobalSearchEntries(entries, "", 40, {
       moreOptions: "has-timemap-overrides"
     });
+    const hasTimeMapTitleOverrides = filterGlobalSearchEntries(entries, "", 40, {
+      moreOptions: "has-timemap-title-overrides"
+    });
     const multiTimeMap = filterGlobalSearchEntries(entries, "", 40, { moreOptions: "multi-timemap" });
     const fallbackTimeMap = filterGlobalSearchEntries(entries, "", 40, {
       moreOptions: "uses-fallback-timemap"
@@ -804,6 +809,7 @@ describe("global search", () => {
     assert.deepStrictEqual(hasNotes.map((entry) => entry.id), ["task:task-no-deadline"]);
     assert.deepStrictEqual(hasLinks.map((entry) => entry.id), ["task:task-overdue"]);
     assert.deepStrictEqual(hasTimeMapOverrides.map((entry) => entry.id), ["task:task-focus"]);
+    assert.deepStrictEqual(hasTimeMapTitleOverrides.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(multiTimeMap.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(fallbackTimeMap.map((entry) => entry.id), ["task:task-focus"]);
     assert.deepStrictEqual(recurringWithCustomTimeMaps.map((entry) => entry.id), ["task:task-focus"]);
@@ -3287,6 +3293,16 @@ describe("global search", () => {
         node.dataset.globalSearchFilterValue === "uses-fallback-timemap"
       );
     assert.ok(searchedFallbackOption);
+    const titleOverrideOption = findAllByTestAttr(openedTaskDataGroup, "global-search-filter-option")
+      .find((node) =>
+        node.dataset.globalSearchFilter === "moreOptions" &&
+        node.dataset.globalSearchFilterValue === "has-timemap-title-overrides"
+      );
+    assert.ok(titleOverrideOption);
+    assert.strictEqual(
+      titleOverrideOption.attributes["data-skedpal-tooltip"],
+      "Tasks with a title override in a custom TimeMap range."
+    );
     filters.listeners.click({
       ...createHandledEvent(),
       target: searchedFallbackOption

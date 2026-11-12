@@ -5,6 +5,7 @@ import {
   filterTaskTimeMapOverrides,
   hasAnyTaskTimeMapOverride,
   hasTaskTimeMapOverride,
+  hasTaskTimeMapTitleOverride,
   parseTaskTimeMapOverridesValue,
   readTaskTimeMapOverrides,
   writeTaskTimeMapOverrides
@@ -36,6 +37,10 @@ describe("task TimeMap override state", () => {
     assert.strictEqual(hasTaskTimeMapOverride(parsed, "tm-1"), true);
     assert.strictEqual(hasAnyTaskTimeMapOverride(parsed), true);
     assert.strictEqual(hasAnyTaskTimeMapOverride({ "tm-1": { rules: [] } }), false);
+    assert.strictEqual(hasTaskTimeMapTitleOverride(parsed), false);
+    assert.strictEqual(hasTaskTimeMapTitleOverride({
+      "tm-1": { rules: [{ day: 0, startTime: "10:00", endTime: "12:00", titleOverride: "Morning routine" }] }
+    }), true);
     assert.deepStrictEqual(filterTaskTimeMapOverrides(parsed, ["tm-2"]), {
       "tm-2": { rules: [{ day: 1, startTime: "10:00", endTime: "12:00" }] }
     });

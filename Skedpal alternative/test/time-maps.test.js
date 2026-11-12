@@ -238,7 +238,8 @@ function createRow({
           dataset: {
             startMinute: block.startMinute,
             endMinute: block.endMinute,
-            blockMode: block.mode
+            blockMode: block.mode,
+            titleOverride: block.titleOverride
           },
           querySelector: (inputSelector) => {
             if (inputSelector === "input[data-start-for]") {
@@ -1654,7 +1655,11 @@ describe("time maps", () => {
   it("duplicates the current time range to selected days and preserves the rest", () => {
     const sourceRow = createRow({
       day: 1,
-      blocks: [{ startTime: "08:00", endTime: "10:30" }]
+      blocks: [{
+        startTime: "08:00",
+        endTime: "10:30",
+        titleOverride: "Morning errands"
+      }]
     });
     const rows = [
       sourceRow,
@@ -1669,12 +1674,12 @@ describe("time maps", () => {
       collectTimeMapRules
     );
     assert.deepStrictEqual(
-      rules.map((rule) => `${rule.day}:${rule.startTime}-${rule.endTime}`),
+      rules.map((rule) => `${rule.day}:${rule.startTime}-${rule.endTime}:${rule.titleOverride || ""}`),
       [
-        "1:08:00-10:30",
-        "2:08:00-10:30",
-        "3:12:00-14:30",
-        "5:08:00-10:30"
+        "1:08:00-10:30:Morning errands",
+        "2:08:00-10:30:Morning errands",
+        "3:12:00-14:30:",
+        "5:08:00-10:30:Morning errands"
       ]
     );
   });

@@ -7,6 +7,7 @@ import {
   TASK_STATUS_SCHEDULED
 } from "./constants.js";
 import { getLocalDateKey, parseLocalDateInput } from "./utils.js";
+import { resolveTimeMapOverrideTitle } from "../core/scheduler/availability-utils.js";
 
 const LOCAL_DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -119,6 +120,19 @@ function isScheduledInstanceCompleted(
   );
 }
 
+function resolveScheduledEventTitleOverride(task, instance, start) {
+  return resolveTimeMapOverrideTitle(
+    task.timeMapOverrides,
+    instance.timeMapId || "",
+    start
+  );
+}
+
+function resolveScheduledEventTitle(task, instance, start) {
+  const titleOverride = resolveScheduledEventTitleOverride(task, instance, start);
+  return titleOverride || task.title || "Untitled task";
+}
+
 export function buildScheduledEvent(
   task,
   instance,
@@ -132,9 +146,13 @@ export function buildScheduledEvent(
   if (isScheduledInstanceCompleted(dates, instance, completedOccurrences, completedOccurrenceIds)) {
     return null;
   }
+  const timeMapId = instance.timeMapId || "";
+  const titleOverride = resolveScheduledEventTitleOverride(task, instance, dates.start);
   return {
     taskId: task.id,
-    title: task.title || "Untitled task",
+    title: resolveScheduledEventTitle(task, instance, dates.start),
+    titleOverride,
+    originalTaskTitle: task.title || "Untitled task",
     link: task.link || "",
     notes: task.notes || "",
     ...resolveCalendarTaskScheduleGroupFields(task),
@@ -144,7 +162,7 @@ export function buildScheduledEvent(
     pinned: Boolean(instance?.pinned),
     start: dates.start,
     end: dates.end,
-    timeMapId: instance.timeMapId || "",
+    timeMapId,
     occurrenceId: instance.occurrenceId || "",
     instanceIndex: index,
     source: "task"

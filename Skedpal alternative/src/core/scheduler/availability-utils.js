@@ -61,10 +61,30 @@ function normalizeTimeMapOverrideRules(rules = []) {
       ) {
         return null;
       }
-      return { day, startTime: rule.startTime, endTime: rule.endTime };
+      const titleOverride = typeof rule?.titleOverride === "string"
+        ? rule.titleOverride.trim()
+        : "";
+      return titleOverride
+        ? { day, startTime: rule.startTime, endTime: rule.endTime, titleOverride }
+        : { day, startTime: rule.startTime, endTime: rule.endTime };
     })
     .filter(Boolean)
     .sort((a, b) => a.day - b.day);
+}
+
+export function resolveTimeMapOverrideTitle(overrides, timeMapId, scheduledStart) {
+  const start = scheduledStart instanceof Date ? scheduledStart : new Date(scheduledStart);
+  if (!timeMapId || Number.isNaN(start.getTime())) {return "";}
+  const rules = normalizeTimeMapOverrides(overrides)[timeMapId]?.rules || [];
+  const day = start.getDay();
+  const minutes = start.getHours() * MINUTES_PER_HOUR + start.getMinutes();
+  const rule = rules.find((candidate) => {
+    if (candidate.day !== day || !candidate.titleOverride) {return false;}
+    const startMinutes = parseAvailabilityTime(candidate.startTime);
+    const endMinutes = parseAvailabilityTime(candidate.endTime, true);
+    return startMinutes !== null && endMinutes !== null && minutes >= startMinutes && minutes < endMinutes;
+  });
+  return rule?.titleOverride || "";
 }
 
 export function normalizeTimeMapOverrides(overrides = {}) {

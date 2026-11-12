@@ -100,7 +100,7 @@ function handleTimeMapDayRowsClick(event) {
     handleRemoveBlockClick(removeBlockBtn);
   }
 }
-export function renderDayRows(container, rules = []) {
+export function renderDayRows(container, rules = [], options = {}) {
   container.innerHTML = "";
   syncTimeMapTimelineHeader();
   const rulesMap = new Map();
@@ -111,7 +111,7 @@ export function renderDayRows(container, rules = []) {
   });
   const sortedDays = [...rulesMap.keys()].sort((a, b) => a - b);
   sortedDays.forEach((day) => {
-    container.appendChild(createTimeMapDayRow(day, rulesMap.get(day)));
+    container.appendChild(createTimeMapDayRow(day, rulesMap.get(day), options));
   });
   syncTimeMapDayChips(getTimeMapDayChips(), getTimeMapDayRows());
 }

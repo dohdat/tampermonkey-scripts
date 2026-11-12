@@ -27,7 +27,7 @@ describe("calendar event styles", () => {
     const styles = getCalendarEventStyles({ timeMapId: "tm-1" }, colors);
     state.settingsCache.taskBackgroundMode = previousMode;
     assert.deepStrictEqual(styles, {
-      backgroundColor: "#22c55e1a",
+      backgroundColor: "color-mix(in srgb, #22c55e 12%, var(--color-slate-800))",
       borderColor: "#22c55e"
     });
   });
@@ -38,7 +38,7 @@ describe("calendar event styles", () => {
     const styles = getCalendarEventStyles({ priority: 2 }, new Map());
     state.settingsCache.taskBackgroundMode = previousMode;
     assert.deepStrictEqual(styles, {
-      backgroundColor: "rgba(var(--color-priority-2-rgb), .1)",
+      backgroundColor: "color-mix(in srgb, rgb(var(--color-priority-2-rgb)) 12%, var(--color-slate-800))",
       borderColor: "rgb(var(--color-priority-2-rgb))"
     });
   });
@@ -57,7 +57,7 @@ describe("calendar event styles", () => {
     const styles = getCalendarEventStyles({ timeMapId: "tm-1" }, new Map());
     state.settingsCache.taskBackgroundMode = previousMode;
     assert.deepStrictEqual(styles, {
-      backgroundColor: `${themeColors.slate400}1a`,
+      backgroundColor: `color-mix(in srgb, ${themeColors.slate400} 12%, var(--color-slate-800))`,
       borderColor: themeColors.slate400
     });
   });
@@ -68,7 +68,7 @@ describe("calendar event styles", () => {
       new Map()
     );
     assert.ok(styles);
-    assert.ok(String(styles.backgroundColor).includes("rgba("));
+    assert.strictEqual(styles.backgroundColor, "color-mix(in srgb, #16a34a 12%, var(--color-slate-800))");
     assert.strictEqual(styles.borderColor, "#16a34a");
     assert.strictEqual(styles.color, "#16a34a");
   });
@@ -86,7 +86,7 @@ describe("calendar event styles", () => {
 
     state.googleCalendarListCache = previousCache;
     assert.ok(styles);
-    assert.ok(String(styles.backgroundColor).includes("rgba("));
+    assert.strictEqual(styles.backgroundColor, "color-mix(in srgb, #63ca00 12%, var(--color-slate-800))");
     assert.strictEqual(styles.borderColor, "#63ca00");
     assert.strictEqual(styles.color, "#63ca00");
   });

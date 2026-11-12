@@ -773,7 +773,7 @@ describe("calendar render", () => {
 
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
     assert.strictEqual(events.length, 1);
-    assert.ok(events[0].className.includes("opacity-60"));
+    assert.ok(events[0].className.includes("calendar-event--future-start"));
     const futureIcons = findByTestId(events[0], "calendar-event-future-start-icon");
     const title = findByTestId(events[0], "calendar-event-title");
     const statusWrap = findByTestId(events[0], "calendar-event-status-wrap");

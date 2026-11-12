@@ -9,15 +9,12 @@ import {
   CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT,
   CALENDAR_ALL_DAY_VISIBLE_LIMIT,
   CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES,
-  EIGHT,
   HOURS_PER_DAY,
   REPORT_PRIORITY_RGB_VAR_BY_VALUE,
   MINUTES_PER_HOUR,
   ONE_TWENTY,
-  OPACITY_TWENTY_TWO,
-  SIXTEEN,
   TWENTY,
-  TWO_FIFTY_FIVE,
+  TWELVE,
   removeIconSvg,
   pinActiveIconSvg,
   pinIconSvg,
@@ -77,7 +74,13 @@ function resolveTaskBackgroundMode() {
 
 function resolvePriorityBackgroundColor(priorityValue) {
   const rgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[priorityValue];
-  return rgbVar ? `rgba(var(${rgbVar}), .1)` : "";
+  return rgbVar ? buildOpaqueCalendarEventBackground(`rgb(var(${rgbVar}))`) : "";
+}
+
+function buildOpaqueCalendarEventBackground(color) {
+  return color
+    ? `color-mix(in srgb, ${color} ${TWELVE}%, var(--color-slate-800))`
+    : "";
 }
 
 function getPaletteIndex(value, count) {
@@ -95,16 +98,6 @@ function normalizeHexColor(value) {
   return hex.toLowerCase();
 }
 
-function hexToRgba(hex, alpha = 1) {
-  const normalized = normalizeHexColor(hex);
-  if (!normalized) {return "";}
-  const intVal = Number.parseInt(normalized.slice(1), SIXTEEN);
-  const r = (intVal >> SIXTEEN) & TWO_FIFTY_FIVE;
-  const g = (intVal >> EIGHT) & TWO_FIFTY_FIVE;
-  const b = intVal & TWO_FIFTY_FIVE;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
 function getCachedCalendarColorHex(calendarId) {
   if (!calendarId || !Array.isArray(state.googleCalendarListCache)) {return "";}
   const calendar = state.googleCalendarListCache.find((entry) => entry?.id === calendarId);
@@ -116,7 +109,7 @@ function getExternalEventStyles(event) {
     getCachedCalendarColorHex(event?.calendarId || "");
   if (colorHex) {
     return {
-      backgroundColor: hexToRgba(colorHex, OPACITY_TWENTY_TWO),
+      backgroundColor: buildOpaqueCalendarEventBackground(colorHex),
       borderColor: colorHex,
       color: colorHex
     };
@@ -127,7 +120,7 @@ function getExternalEventStyles(event) {
   );
   const rgbVar = FALLBACK_EXTERNAL_RGB_VARS[fallbackIndex];
   return {
-    backgroundColor: `rgba(var(${rgbVar}), .22)`,
+    backgroundColor: buildOpaqueCalendarEventBackground(`rgb(var(${rgbVar}))`),
     borderColor: `rgb(var(${rgbVar}))`,
     color: `rgb(var(${rgbVar}))`
   };
@@ -148,14 +141,14 @@ export function getCalendarEventStyles(event, timeMapColorById) {
   }
   if (backgroundMode === "none") {
     return {
-      backgroundColor: `${themeColors.slate400}1a`,
+      backgroundColor: buildOpaqueCalendarEventBackground(themeColors.slate400),
       borderColor: themeColors.slate400
     };
   }
   const color = timeMapColorById?.get?.(event?.timeMapId || "");
   if (!color) {return null;}
   return {
-    backgroundColor: `${color}1a`,
+    backgroundColor: buildOpaqueCalendarEventBackground(color),
     borderColor: color
   };
 }
@@ -329,7 +322,7 @@ function getScheduleGroupName(event) {
 
 function applyFutureStartVisualState(block, event, source) {
   if (!shouldShowFutureStartIndicator(event, source)) {return;}
-  block.classList.add("opacity-60");
+  block.classList.add("calendar-event--future-start");
 }
 
 function applyTaskCalendarEventClasses(block, event, source) {

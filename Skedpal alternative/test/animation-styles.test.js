@@ -105,12 +105,17 @@ describe("animation styles", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(css.includes(".calendar-event{"));
-    assert.ok(css.includes("border-radius:var(--radius-ui-sm);background:rgba(var(--color-sky-400-rgb), .12)"));
+    assert.ok(css.includes("border-radius:var(--radius-ui-sm);background:var(--color-slate-800)"));
     assert.ok(css.includes("cursor:pointer;user-select:none;touch-action:none"));
     assert.ok(css.includes(".calendar-event-resize-handle{position:absolute;left:0;right:0;bottom:0;height:var(--size-10px);border-radius:0;background:transparent;cursor:ns-resize;opacity:0;visibility:visible;pointer-events:auto}"));
     assert.ok(css.includes(".calendar-event--dragging{cursor:all-scroll!important"));
     assert.ok(css.includes(".calendar-event--dragging *{cursor:all-scroll!important}"));
     assert.ok(css.includes(".calendar-event--external{"));
+    assert.ok(css.includes(".calendar-event--external{background:var(--color-slate-800)"));
+    assert.ok(css.includes(".calendar-event--draft{background:var(--color-slate-800)"));
+    assert.ok(css.includes(".calendar-event--past,.calendar-event--future-start{filter:saturate(.72) brightness(.78)}"));
+    assert.ok(!css.includes(".calendar-event--past{opacity:"));
+    assert.ok(!css.includes(".calendar-event--future-start{opacity:"));
     assert.ok(css.includes("color:var(--color-amber-300);cursor:pointer;touch-action:none"));
   });
 

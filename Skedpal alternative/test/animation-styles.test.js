@@ -110,6 +110,7 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event-resize-handle{position:absolute;left:0;right:0;bottom:0;height:var(--size-10px);border-radius:0;background:transparent;cursor:ns-resize;opacity:0;visibility:visible;pointer-events:auto}"));
     assert.ok(css.includes(".calendar-event--dragging{cursor:all-scroll!important"));
     assert.ok(css.includes(".calendar-event--dragging *{cursor:all-scroll!important}"));
+    assert.ok(css.includes(".calendar-event--resizing{cursor:ns-resize;z-index:var(--z-drag);will-change:height}"));
     assert.ok(css.includes(".calendar-event--external{"));
     assert.ok(css.includes(".calendar-event--external{background:var(--color-slate-800)"));
     assert.ok(css.includes(".calendar-event--draft{background:var(--color-slate-800)"));

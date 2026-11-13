@@ -2121,7 +2121,7 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 [data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--selected[data-event-pinned="true"]{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)}
 .calendar-event--draft{background:var(--color-slate-800);border-color:rgba(var(--color-lime-400-rgb), .6);color:var(--color-lime-200);cursor:pointer}
 .calendar-event--draft .calendar-event-time{color:var(--color-lime-200)}
-.calendar-event--resizing{cursor:ns-resize;will-change:height}
+.calendar-event--resizing{cursor:ns-resize;z-index:var(--z-drag);will-change:height}
 .calendar-event-resize-handle{position:absolute;left:0;right:0;bottom:0;height:var(--size-10px);border-radius:0;background:transparent;cursor:ns-resize;opacity:0;visibility:visible;pointer-events:auto}
 .calendar-event-delete{position:absolute;top:var(--space-0-35);right:var(--space-0-35);display:inline-flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--size-9999px);border:var(--size-1px) solid rgba(var(--color-red-400-rgb), .72)!important;background:rgba(var(--color-slate-980-rgb), .92);color:var(--color-red-400)!important;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-black-rgb), .62),0 var(--size-6px) var(--size-14px) rgba(var(--color-black-rgb), .28);opacity:0;pointer-events:none;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,box-shadow var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}
 .calendar-event-delete svg{width:var(--size-12px);height:var(--size-12px)}

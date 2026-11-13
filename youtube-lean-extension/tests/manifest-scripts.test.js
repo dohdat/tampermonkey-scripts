@@ -14,6 +14,10 @@ assert.equal(manifest.commands["focus-skedpal-tab"].suggested_key.default, "Ctrl
 assert.equal(manifest.commands["focus-skedpal-tab"].global, true, "SkedPal focus can be triggered while Chrome is unfocused");
 assert.equal(manifest.commands["focus-other-skedpal-tab"].suggested_key.default, "Ctrl+Shift+8", "other-tab focus has the AutoHotkey trigger command");
 assert.equal(manifest.commands["focus-other-skedpal-tab"].global, true, "other-tab focus can be triggered while Chrome is unfocused");
+assert.equal(manifest.commands["focus-skedpal-window"].suggested_key.default, "Ctrl+Shift+7", "separate SkedPal-window focus has the AutoHotkey trigger command");
+assert.equal(manifest.commands["focus-skedpal-window"].global, true, "separate SkedPal-window focus can be triggered while Chrome is unfocused");
+assert.equal(manifest.commands["focus-other-skedpal-window"].suggested_key.default, "Ctrl+Shift+6", "separate other-window focus has the AutoHotkey trigger command");
+assert.equal(manifest.commands["focus-other-skedpal-window"].global, true, "separate other-window focus can be triggered while Chrome is unfocused");
 assert.equal("declarative_net_request" in manifest, false, "the extension declares no network filtering rules");
 
 console.log("manifest content-script tests passed");

@@ -113,6 +113,7 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event--external{"));
     assert.ok(css.includes(".calendar-event--external{background:var(--color-slate-800)"));
     assert.ok(css.includes(".calendar-event--draft{background:var(--color-slate-800)"));
+    assert.ok(css.includes(".calendar-now-indicator{position:absolute;z-index:2;"));
     assert.ok(css.includes(".calendar-event--past,.calendar-event--future-start{filter:saturate(.72) brightness(.78)}"));
     assert.ok(!css.includes(".calendar-event--past{opacity:"));
     assert.ok(!css.includes(".calendar-event--future-start{opacity:"));

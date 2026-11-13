@@ -6,7 +6,8 @@ import {
   getAuthToken,
   removeCachedToken
 } from "./google-calendar-auth.js";
-import { buildCreateEventPayload, isDuplicateCreateEventResponse } from "./google-calendar-create.js";
+import { buildCreateEventPayload } from "./google-calendar-create.js";
+import { resolveDuplicateCreateEvent } from "./google-calendar-duplicate-create.js";
 
 function parseIsoDate(value) {
   if (!value) {return null;}
@@ -505,7 +506,19 @@ export async function createCalendarEvent(calendarId, title, start, end, options
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
-  if (isDuplicateCreateEventResponse(response, options)) {return normalizeGoogleEvent(payload, calendarId);}
+  const duplicate = await resolveDuplicateCreateEvent({
+    response,
+    calendarId,
+    title,
+    start,
+    end,
+    options,
+    payload,
+    url,
+    request: fetchWithAuth,
+    normalizeEvent: normalizeGoogleEvent
+  });
+  if (duplicate.handled) {return duplicate.event;}
   if (!response.ok) {
     const text = await response.text();
     throw new Error(`Google Calendar create error (${response.status}): ${text}`);

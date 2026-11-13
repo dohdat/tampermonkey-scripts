@@ -488,38 +488,34 @@ async function finalizeCalendarSyncJob() {
 
 async function processCalendarSyncItem(item) {
   if (!item || item.skip) {return;}
-  try {
-    if (item.action === "delete") {
-      if (item.eventId) {
-        await deleteCalendarEvent(item.calendarId, item.eventId);
-      }
-      return;
-    }
+  if (item.action === "delete") {
     if (item.eventId) {
-      await updateCalendarEvent(item.calendarId, item.eventId, item.start, item.end, {
-        colorId: item.colorId,
-        title: item.title,
-        description: item.description,
-        attendees: item.guestEmails,
-        sendUpdates: item.guestEmails?.length ? "all" : "none"
-      });
-      return;
+      await deleteCalendarEvent(item.calendarId, item.eventId);
     }
-    await createCalendarEvent(
-      item.calendarId,
-      item.title,
-      item.start,
-      item.end,
-      {
-        colorId: item.colorId,
-        description: item.description,
-        attendees: item.guestEmails,
-        extendedProperties: buildSkedpalExtendedProperties(item), eventId: item.calendarEventId
-      }
-    );
-  } catch (error) {
-    console.warn("Failed to sync scheduled calendar event.", error);
+    return;
   }
+  if (item.eventId) {
+    await updateCalendarEvent(item.calendarId, item.eventId, item.start, item.end, {
+      colorId: item.colorId,
+      title: item.title,
+      description: item.description,
+      attendees: item.guestEmails,
+      sendUpdates: item.guestEmails?.length ? "all" : "none"
+    });
+    return;
+  }
+  await createCalendarEvent(
+    item.calendarId,
+    item.title,
+    item.start,
+    item.end,
+    {
+      colorId: item.colorId,
+      description: item.description,
+      attendees: item.guestEmails,
+      extendedProperties: buildSkedpalExtendedProperties(item), eventId: item.calendarEventId
+    }
+  );
 }
 
 function getJobCursor(job) {
@@ -540,7 +536,11 @@ async function runCalendarSyncStep() {
       await finalizeCalendarSyncJob();
       return;
     }
-    await processCalendarSyncItem(job.items[cursor]);
+    try {
+      await processCalendarSyncItem(job.items[cursor]);
+    } catch (error) {
+      console.warn("Failed to sync scheduled calendar event; retaining it for retry.", error); scheduleNextSyncStep(getRandomDelayMs()); return;
+    }
     job.cursor = cursor + 1;
     await saveCalendarSyncJob(job);
     if (job.cursor >= job.items.length) {

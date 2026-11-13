@@ -1353,7 +1353,7 @@ describe("calendar sync planning", () => {
     assert.strictEqual(lastMethod, "POST");
   });
 
-  it("continues when sync step writes fail", async () => {
+  it("retains failed sync steps for retry", async () => {
     let alarmHandler = null;
     globalThis.chrome = {
       identity: {
@@ -1393,12 +1393,8 @@ describe("calendar sync planning", () => {
     });
     initCalendarSyncAlarms();
     await alarmHandler({ name: "skedpal-calendar-sync-step" });
-    let cached = await getCalendarCacheEntry(GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY);
-    for (let attempt = 0; attempt < 5 && cached; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      cached = await getCalendarCacheEntry(GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY);
-    }
-    assert.strictEqual(cached, null);
+    const cached = await getCalendarCacheEntry(GOOGLE_CALENDAR_SYNC_JOB_CACHE_KEY);
+    assert.strictEqual(cached?.value?.cursor, 0);
   });
 
   it("uses a timeout fallback when alarms are unavailable", async () => {

@@ -388,10 +388,8 @@ export async function openCalendarEditModal(event, anchorEl = null) {
   }
   calendarCreateModal.classList.remove("hidden");
   scheduleCalendarCreatePosition();
+  calendarCreateTitle?.focus?.({ preventScroll: true });
   await loadEditCalendarOptions(calendarCreateCalendarSelect, defaults.calendarId);
-  setTimeout(() => {
-    calendarCreateTitle?.focus?.();
-  }, FIFTY);
   return true;
 }
 

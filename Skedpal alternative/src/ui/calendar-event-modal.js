@@ -87,6 +87,7 @@ function dispatchTaskEditEvent(taskId, options = {}) {
         switchView: false,
         skipOpenAnimation: true,
         skipBodyScrollLock: true,
+        focusImmediately: true,
         ...(options.focusTarget ? { focusTarget: options.focusTarget } : {})
       }
     })
@@ -399,8 +400,8 @@ async function handleHistoryAction() {
 function handleEditAction() {
   const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
-  dispatchTaskEditEvent(activeTask.id);
   closeCalendarEventModal();
+  dispatchTaskEditEvent(activeTask.id);
 }
 
 async function handleDeleteAction() {

@@ -200,6 +200,18 @@ describe("task form ui", () => {
     assert.strictEqual(toggle.textContent, "Add task");
   });
 
+  it("focuses the handoff target without waiting for the modal animation", () => {
+    const originalSetTimeout = global.setTimeout;
+    global.setTimeout = () => {
+      throw new Error("calendar handoff should not defer focus");
+    };
+
+    assert.doesNotThrow(() => openTaskForm({ focusImmediately: true }));
+    assert.strictEqual(elementMap.get("task-title")._focused, true);
+
+    global.setTimeout = originalSetTimeout;
+  });
+
   it("falls back to the title when notes focus is requested", () => {
     openTaskForm({ focusTarget: "notes" });
 

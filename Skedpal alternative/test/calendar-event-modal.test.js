@@ -993,6 +993,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(dispatched.detail.switchView, false);
     assert.strictEqual(dispatched.detail.skipOpenAnimation, true);
     assert.strictEqual(dispatched.detail.skipBodyScrollLock, true);
+    assert.strictEqual(dispatched.detail.focusImmediately, true);
   });
 
   it("renders notes inline from the notes detail row", () => {

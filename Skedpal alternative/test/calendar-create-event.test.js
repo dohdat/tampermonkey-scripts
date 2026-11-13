@@ -421,6 +421,26 @@ describe("calendar create modal", () => {
     assert.strictEqual(await pendingOpen, true);
   });
 
+  it("focuses the edit title before the calendar list finishes loading", async () => {
+    let calendarListCallback = null;
+    global.chrome.runtime.sendMessage = (_message, callback) => {
+      calendarListCallback = callback;
+    };
+    domRefs.calendarCreateTitle._focused = false;
+    const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
+    const pendingOpen = openCalendarEditModal({
+      id: "evt-pending-focus",
+      calendarId: "cal-1",
+      title: "Focus now",
+      start: new Date(2026, 0, 8, 13, 15, 0),
+      end: new Date(2026, 0, 8, 14, 0, 0)
+    });
+
+    assert.strictEqual(domRefs.calendarCreateTitle._focused, true);
+    calendarListCallback({ ok: true, calendars: [{ id: "cal-1", summary: "Work" }] });
+    assert.strictEqual(await pendingOpen, true);
+  });
+
   it("keeps the existing calendar label while edit calendar options reload", async () => {
     const option = document.createElement("option");
     option.value = "cal-1";

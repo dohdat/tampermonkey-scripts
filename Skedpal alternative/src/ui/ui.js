@@ -64,6 +64,31 @@ function openTaskModalRepeatEditor() {
   return true;
 }
 
+function focusTaskFormTarget(focusTarget) {
+  if (focusTarget === "notes") {
+    expandTaskModalNotesSection();
+    if (focusTaskNotesEditor()) {
+      return;
+    }
+  }
+  if (focusTarget === "timemaps" && focusTaskModalTimeMapsSection()) {
+    return;
+  }
+  if (focusTarget === "repeat" && openTaskModalRepeatEditor()) {
+    return;
+  }
+  const focusTargetIdByName = {
+    duration: "task-duration",
+    minBlock: "task-min-block"
+  };
+  const focusTargetId = focusTargetIdByName[focusTarget] || "";
+  const focusTargetNode = focusTargetId ? document.getElementById(focusTargetId) : null;
+  if (focusNodeForTaskForm(focusTargetNode)) {
+    return;
+  }
+  document.getElementById("task-title")?.focus({ preventScroll: true });
+}
+
 export function openTaskForm(options = {}) {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
@@ -75,30 +100,11 @@ export function openTaskForm(options = {}) {
     taskToggle.textContent = "Add task";
   }
   setTaskFormBodyLockState(taskFormWrap, options);
-  setTimeout(() => {
-    if (focusTarget === "notes") {
-      expandTaskModalNotesSection();
-      if (focusTaskNotesEditor()) {
-        return;
-      }
-    }
-    if (focusTarget === "timemaps" && focusTaskModalTimeMapsSection()) {
-      return;
-    }
-    if (focusTarget === "repeat" && openTaskModalRepeatEditor()) {
-      return;
-    }
-    const focusTargetIdByName = {
-      duration: "task-duration",
-      minBlock: "task-min-block"
-    };
-    const focusTargetId = focusTargetIdByName[focusTarget] || "";
-    const focusTargetNode = focusTargetId ? document.getElementById(focusTargetId) : null;
-    if (focusNodeForTaskForm(focusTargetNode)) {
-      return;
-    }
-    document.getElementById("task-title")?.focus({ preventScroll: true });
-  }, FIFTY);
+  if (options.focusImmediately === true) {
+    focusTaskFormTarget(focusTarget);
+    return;
+  }
+  setTimeout(() => focusTaskFormTarget(focusTarget), FIFTY);
 }
 
 export function closeTaskForm() {

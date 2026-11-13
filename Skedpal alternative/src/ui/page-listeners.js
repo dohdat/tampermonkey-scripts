@@ -255,6 +255,7 @@ function handleTaskEditEvent(event) {
     switchView: shouldSwitch,
     skipOpenAnimation: detail.skipOpenAnimation === true,
     skipBodyScrollLock: detail.skipBodyScrollLock === true,
+    focusImmediately: detail.focusImmediately === true,
     focusTarget: detail.focusTarget || undefined
   });
 }

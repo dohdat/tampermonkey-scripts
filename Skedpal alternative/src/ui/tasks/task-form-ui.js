@@ -507,7 +507,8 @@ export function openTaskEdit(task, options = {}) {
     focusNotes = false,
     focusTarget = "title",
     skipOpenAnimation = false,
-    skipBodyScrollLock = false
+    skipBodyScrollLock = false,
+    focusImmediately = false
   } = options;
   const isParentTask = state.tasksCache.some((t) => t.subtaskParentId === task.id);
   populateTaskEditBasics(task);
@@ -520,7 +521,8 @@ export function openTaskEdit(task, options = {}) {
   openTaskForm({
     focusTarget: focusNotes ? "notes" : focusTarget,
     skipOpenAnimation,
-    skipBodyScrollLock
+    skipBodyScrollLock,
+    focusImmediately
   });
   if (shouldSwitchView) {
     switchView("tasks");

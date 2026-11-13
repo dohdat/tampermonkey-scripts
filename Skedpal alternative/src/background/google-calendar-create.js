@@ -18,6 +18,21 @@ function normalizeTransparency(value) {
     : GOOGLE_CALENDAR_TRANSPARENCY_BUSY;
 }
 
+function addOptionalPayloadFields(payload, {
+  eventId,
+  extendedProperties,
+  colorId,
+  transparency,
+  attendees
+}) {
+  if (eventId) {payload.id = eventId;}
+  if (extendedProperties) {payload.extendedProperties = extendedProperties;}
+  if (colorId) {payload.colorId = colorId;}
+  if (transparency) {payload.transparency = transparency;}
+  if (attendees.length) {payload.attendees = attendees.map((email) => ({ email }));}
+  return payload;
+}
+
 export function buildCreateEventPayload(title, start, end, options = {}) {
   const extendedProperties = options.extendedProperties || null;
   const description = options.description || "";
@@ -25,17 +40,19 @@ export function buildCreateEventPayload(title, start, end, options = {}) {
   const transparency = Object.prototype.hasOwnProperty.call(options, "transparency")
     ? normalizeTransparency(options.transparency)
     : "";
-  return {
-    id: options.eventId,
+  const payload = {
     summary: title || "",
     start: { dateTime: start },
     end: { dateTime: end },
-    description,
-    ...(extendedProperties ? { extendedProperties } : {}),
-    ...(colorId ? { colorId } : {}),
-    ...(transparency ? { transparency } : {}),
-    ...(attendees.length ? { attendees: attendees.map((email) => ({ email })) } : {})
+    description
   };
+  return addOptionalPayloadFields(payload, {
+    eventId: options.eventId,
+    extendedProperties,
+    colorId,
+    transparency,
+    attendees
+  });
 }
 
 export function isDuplicateCreateEventResponse(response, options = {}) {

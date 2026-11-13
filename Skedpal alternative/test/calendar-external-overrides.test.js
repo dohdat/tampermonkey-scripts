@@ -95,6 +95,28 @@ describe("calendar external event overrides", () => {
     assert.deepStrictEqual(events, []);
   });
 
+  it("keeps collapsed events visible while marking their local display state", () => {
+    state.settingsCache.googleCalendarEventOverrides = {
+      "cal-1::evt-1": {
+        calendarId: "cal-1",
+        eventId: "evt-1",
+        start: "2026-05-10T10:00:00.000Z",
+        end: "2026-05-10T11:00:00.000Z",
+        collapsed: true
+      }
+    };
+
+    const events = applyExternalEventOverrides([{
+      id: "evt-1",
+      calendarId: "cal-1",
+      start: new Date("2026-05-10T10:00:00.000Z"),
+      end: new Date("2026-05-10T11:00:00.000Z")
+    }]);
+
+    assert.strictEqual(events.length, 1);
+    assert.strictEqual(events[0].collapsed, true);
+  });
+
   it("clears only the hidden flag when restoring a locally hidden event", async () => {
     state.settingsCache.googleCalendarEventOverrides = {
       "cal-1::evt-1": {

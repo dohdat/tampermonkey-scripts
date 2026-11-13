@@ -1055,6 +1055,59 @@ describe("calendar render", () => {
     assert.ok(events[0].dataset.eventEnd);
   });
 
+  it("renders a collapsed external event as an all-day-row chip without affecting timed layout", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 13, 0, 0);
+    const end = new Date(2026, 0, 6, 17, 0, 0);
+    state.settingsCache = {
+      ...state.settingsCache,
+      googleCalendarEventOverrides: {
+        "cal-1::ext-collapsed": {
+          calendarId: "cal-1",
+          eventId: "ext-collapsed",
+          start: start.toISOString(),
+          end: end.toISOString(),
+          collapsed: true
+        }
+      }
+    };
+    state.calendarExternalEvents = [{
+      id: "ext-collapsed",
+      calendarId: "cal-1",
+      title: "Long external block",
+      start,
+      end,
+      source: "external"
+    }, {
+      id: "ext-visible",
+      calendarId: "cal-1",
+      title: "Visible external block",
+      start: new Date(2026, 0, 6, 13, 0, 0),
+      end: new Date(2026, 0, 6, 14, 0, 0),
+      source: "external"
+    }];
+
+    const range = getCalendarRange(state.calendarAnchorDate, state.calendarViewMode);
+    const bufferedRange = buildBufferedRange(range);
+    state.calendarExternalRange = bufferedRange;
+    state.calendarExternalRangeKey = buildRangeKey(
+      bufferedRange,
+      state.calendarViewMode,
+      state.settingsCache.googleCalendarIds
+    );
+    await renderCalendar([]);
+
+    const event = findByTestId(domRefs.calendarGrid, "calendar-event")[0];
+    const chip = findByTestId(domRefs.calendarGrid, "calendar-event-collapsed-chip")[0];
+    assert.strictEqual(event.dataset.eventExternalId, "ext-visible");
+    assert.strictEqual(event.style.width, undefined);
+    assert.ok(chip.className.includes("calendar-event--all-day"));
+    assert.ok(chip.className.includes("calendar-event--collapsed"));
+    assert.strictEqual(chip.dataset.eventCollapsed, "true");
+    assert.strictEqual(findByTestId(chip, "calendar-event-collapsed-indicator").length, 1);
+    assert.strictEqual(findByTestId(chip, "calendar-event-collapsed-time")[0].textContent, "1:00 PM - 5:00 PM");
+  });
+
   it("renders all-day external events in the top row without timed blocks", async () => {
     const { domRefs, renderCalendar } = testRefs;
     state.calendarExternalEvents = [

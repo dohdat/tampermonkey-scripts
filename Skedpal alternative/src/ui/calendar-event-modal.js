@@ -4,6 +4,7 @@ import {
   applyCalendarEventActionIcons,
   EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY,
   resolveCalendarEventAction,
+  setExternalCalendarEventCollapseButtonState,
   setCalendarEventCompleteButtonState,
   setActionButtonVisibility,
   TASK_CALENDAR_EVENT_ACTION_VISIBILITY
@@ -51,6 +52,7 @@ import { deleteCalendarModalTaskWithUndo } from "./calendar-event-modal-delete.j
 import { bindCalendarEventModalDeferInput, clearCalendarEventModalDatePickerSuspension, setCalendarEventModalDeferPickerContext } from "./calendar-event-modal-date-picker-suspension.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 import { setActionButtonTooltip, triggerTaskButton } from "./calendar-event-modal-helpers.js";
+import { setExternalEventCollapsedOverride } from "./calendar-external-overrides.js";
 
 let calendarEventModalInitializedFor = null; let calendarEventModalCleanupFns = [];
 let selectedCalendarEventAnchor = null;
@@ -174,7 +176,8 @@ async function triggerCalendarEventShortcutAction(action) {
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
     onExternalEdit: handleExternalEditAction,
-    onExternalDelete: handleExternalDeleteAction
+    onExternalDelete: handleExternalDeleteAction,
+    onExternalCollapse: handleExternalCollapseAction
   });
   if (typeof handler !== "function") {return false;}
   await handler();
@@ -306,6 +309,7 @@ export function openExternalEventModal(event, anchorEl = null) {
   setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
   setActionButtonVisibility(actionButtons, EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY);
+  setExternalCalendarEventCollapseButtonState(actionButtons, event.collapsed, setActionButtonTooltip);
   setDeferInputVisibility(false);
   setCalendarEventPriorityBadge(null);
   const model = buildExternalCalendarEventModalModel(event);
@@ -471,7 +475,8 @@ async function handleCalendarEventActionClick(event) {
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
     onExternalEdit: handleExternalEditAction,
-    onExternalDelete: handleExternalDeleteAction
+    onExternalDelete: handleExternalDeleteAction,
+    onExternalCollapse: handleExternalCollapseAction
   });
   await handler?.();
 }
@@ -506,6 +511,25 @@ function handleExternalDeleteAction() {
     deleteBtn.click();
   }
   closeCalendarEventModal();
+}
+
+async function handleExternalCollapseAction() {
+  const { activeExternalEvent } = getActiveCalendarEventModalState();
+  if (!activeExternalEvent) {return;}
+  const collapsed = !activeExternalEvent.collapsed;
+  const saved = await setExternalEventCollapsedOverride(activeExternalEvent, collapsed);
+  if (!saved) {
+    showNotificationBanner("Couldn't update the calendar display.");
+    return;
+  }
+  closeCalendarEventModal();
+  if (typeof window !== "undefined" && typeof window.__skedpalRenderCalendar === "function") {
+    await window.__skedpalRenderCalendar(state.tasksCache);
+  } else {
+    const { renderCalendar } = await import("./calendar.js");
+    await renderCalendar(state.tasksCache);
+  }
+  showNotificationBanner(collapsed ? "Event collapsed on calendar." : "Event expanded on calendar.");
 }
 
 function resetCalendarEventModalListeners() {

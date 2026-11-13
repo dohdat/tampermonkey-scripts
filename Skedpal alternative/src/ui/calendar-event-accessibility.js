@@ -10,12 +10,13 @@ function getAccessibleEventTitle(item) {
 
 export function buildCalendarEventAriaLabel(item, allDay = false) {
   const title = getAccessibleEventTitle(item);
+  const collapsedPrefix = item?.event?.collapsed ? "Collapsed calendar event. " : "";
   if (allDay) {
-    return `${title}. ${CALENDAR_ALL_DAY_LABEL}.`;
+    return `${collapsedPrefix}${title}. ${CALENDAR_ALL_DAY_LABEL}.`;
   }
   const start = item?.eventStart || item?.event?.start || item?.start;
   const end = item?.eventEnd || item?.event?.end || item?.end;
-  return `${title}. ${formatEventTimeRange(start, end)}.`;
+  return `${collapsedPrefix}${title}. ${formatEventTimeRange(start, end)}.`;
 }
 
 export function applyCalendarEventAccessibility(block, item, options = {}) {

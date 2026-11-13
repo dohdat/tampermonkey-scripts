@@ -49,6 +49,7 @@ import {
 import { buildExternalEventMeta } from "./calendar-external-events.js";
 import { updateCalendarPastEventStates } from "./calendar-event-state.js";
 import { deleteExternalEventFromButton } from "./calendar-external-delete.js";
+import { applyExternalEventOverrides } from "./calendar-external-overrides.js";
 import { saveSettings, saveTask, saveTasks } from "../data/db.js";
 import { getTaskAndDescendants } from "./utils.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
@@ -179,9 +180,10 @@ export async function deleteExternalEvent(deleteBtn) {
 }
 
 function findExternalEventByMeta(eventMeta) {
-  return (state.calendarExternalEvents || []).find(
+  const event = (state.calendarExternalEvents || []).find(
     (item) => item.id === eventMeta.eventId && item.calendarId === eventMeta.calendarId
-  ) || null;
+  );
+  return event ? applyExternalEventOverrides([event], state.settingsCache)[0] || null : null;
 }
 
 function runCalendarInteractionDecision(decision, event) {

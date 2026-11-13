@@ -21,6 +21,25 @@ describe("app shell layout", () => {
     );
   });
 
+  it("keeps the all-day overflow trigger open on the trailing edge", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".calendar-all-day-overflow-trigger{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-22px);padding:0 var(--space-0-55);border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.28);border-right:0;border-radius:var(--size-9999px) 0 0 var(--size-9999px);")
+    );
+  });
+
+  it("vertically aligns collapsed calendar-chip title icons", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(
+      css.includes(".calendar-event--all-day.calendar-event--collapsed .calendar-event-title{display:flex;align-items:center;min-width:0;flex:1 1 auto;padding-right:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-line-clamp:unset}")
+    );
+    assert.ok(
+      css.includes(".calendar-event--all-day.calendar-event--collapsed .calendar-event-title-main{display:inline-flex;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-line-clamp:unset}")
+    );
+  });
+
   it("switches the sidebar into overlay mode below the wide-layout breakpoint", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
@@ -174,6 +193,8 @@ describe("app shell layout", () => {
     assert.ok(normalizedIndexMarkup.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-default-next-day-when-today="true"\n              data-date-picker-skip-open-animation="true"'));
     assert.ok(!normalizedModals.includes('data-test-skedpal="calendar-event-modal-pin"'));
     assert.ok(!normalizedIndexMarkup.includes('data-test-skedpal="calendar-event-modal-pin"'));
+    assert.ok(normalizedModals.includes('data-test-skedpal="calendar-event-modal-collapse"'));
+    assert.ok(normalizedIndexMarkup.includes('data-test-skedpal="calendar-event-modal-collapse"'));
     assert.ok(normalizedModals.includes('time(s) a week on ANY selected days'));
     assert.ok(normalizedModals.includes('time(s) on EVERY selected day'));
     assert.ok(normalizedIndexMarkup.includes('time(s) a week on ANY selected days'));

@@ -22,6 +22,7 @@ function applyExternalEventDataset(block, event) {
   block.dataset.eventStart = event.start.toISOString();
   block.dataset.eventEnd = event.end.toISOString();
   block.dataset.eventPendingCreate = isOptimisticCreateEvent(event) ? "true" : "false";
+  block.dataset.eventCollapsed = event.collapsed ? "true" : "false";
 }
 
 export function applyCalendarEventDataset(block, item) {

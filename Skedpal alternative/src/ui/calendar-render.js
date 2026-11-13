@@ -27,10 +27,7 @@ import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { state } from "./state/page-state.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
-import {
-  formatEventStartTime,
-  formatEventTimeRange
-} from "./calendar-event-formatting.js";
+import { formatEventStartTime, formatEventTimeRange } from "./calendar-event-formatting.js";
 import {
   buildCalendarEventStatusWrap,
   buildEventTitle,
@@ -49,6 +46,8 @@ import {
   appendCalendarScheduleGroupRails,
   applyCalendarScheduleGroupBorderMerging
 } from "./calendar-schedule-group-rails.js";
+import { splitEventsForCalendar, sortAllDayEvents } from "./calendar-all-day-events.js";
+import { appendCollapsedExternalEventChip } from "./calendar-collapsed-event-chip.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
 const FALLBACK_EXTERNAL_RGB_VARS = [
   "--color-blue-500-rgb",
@@ -151,10 +150,6 @@ export function getCalendarEventStyles(event, timeMapColorById) {
     backgroundColor: buildOpaqueCalendarEventBackground(color),
     borderColor: color
   };
-}
-
-function isAllDayExternalEvent(event) {
-  return event?.source === "external" && Boolean(event?.allDay);
 }
 
 function formatHourLabel(hour) {
@@ -439,27 +434,6 @@ export function buildCalendarEventBlock(item, timeMapColorById) {
   return block;
 }
 
-function splitEventsForCalendar(events = []) {
-  const timedEvents = [];
-  const allDayEvents = [];
-  (events || []).forEach((event) => {
-    if (isAllDayExternalEvent(event)) {
-      allDayEvents.push(event);
-      return;
-    }
-    timedEvents.push(event);
-  });
-  return { timedEvents, allDayEvents };
-}
-
-function sortAllDayEvents(events = []) {
-  return [...events].sort((a, b) => {
-    const startDelta = a.start.getTime() - b.start.getTime();
-    if (startDelta !== 0) {return startDelta;}
-    return String(a.title || "").localeCompare(String(b.title || ""));
-  });
-}
-
 export function buildAllDayEventBlock(event, timeMapColorById) {
   const item = { event };
   const block = document.createElement("div");
@@ -475,7 +449,11 @@ export function buildAllDayEventBlock(event, timeMapColorById) {
   applyCalendarEventAccessibility(block, item, { allDay: true });
   const title = buildEventTitle(item);
   setCalendarEventTitleTooltip(block, getEventTitleMeta(item).fallbackTitle);
-  block.appendChild(title);
+  if (event.collapsed) {
+    appendCollapsedExternalEventChip(block, title, event);
+  } else {
+    block.appendChild(title);
+  }
   if (source === "external") {
     block.appendChild(buildExternalDeleteButton(event));
   }

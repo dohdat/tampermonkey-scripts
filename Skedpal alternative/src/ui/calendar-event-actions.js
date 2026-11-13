@@ -5,6 +5,8 @@ import {
   completionHistoryIconSvg,
   deferIconSvg,
   editIconSvg,
+  eyeIconSvg,
+  eyeOffIconSvg,
   removeIconSvg
 } from "./constants.js";
 
@@ -14,7 +16,8 @@ export const TASK_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   history: true,
   defer: true,
   edit: true,
-  delete: true
+  delete: true,
+  collapse: false
 });
 
 export const EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
@@ -23,7 +26,8 @@ export const EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   history: false,
   defer: false,
   edit: true,
-  delete: true
+  delete: true,
+  collapse: true
 });
 
 const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
@@ -36,7 +40,8 @@ const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
   history: { iconSvg: completionHistoryIconSvg, tooltip: "Completion history" },
   defer: { iconSvg: deferIconSvg, tooltip: "Defer" },
   edit: { iconSvg: editIconSvg, tooltip: "Edit" },
-  delete: { iconSvg: removeIconSvg, tooltip: "Delete" }
+  delete: { iconSvg: removeIconSvg, tooltip: "Delete" },
+  collapse: { iconSvg: eyeOffIconSvg, tooltip: "Collapse on calendar" }
 });
 
 function buildCalendarEventCompleteIconMarkup(checked = false) {
@@ -76,6 +81,16 @@ export function applyCalendarEventActionIcons(buttons = [], setTooltip) {
   });
 }
 
+export function setExternalCalendarEventCollapseButtonState(buttons = [], collapsed, setTooltip) {
+  const button = buttons.find((item) => item?.dataset?.calendarEventAction === "collapse");
+  if (!button) {return;}
+  const isCollapsed = Boolean(collapsed);
+  button.innerHTML = isCollapsed ? eyeIconSvg : eyeOffIconSvg;
+  button.setAttribute?.("aria-pressed", isCollapsed ? "true" : "false");
+  button.setAttribute?.("aria-label", isCollapsed ? "Expand on calendar" : "Collapse on calendar");
+  setTooltip?.(button, isCollapsed ? "Expand on calendar" : "Collapse on calendar");
+}
+
 export function setActionButtonVisibility(buttons = [], visibility = {}) {
   if (!buttons.length) {return;}
   buttons.forEach((button) => {
@@ -108,12 +123,14 @@ export function resolveCalendarEventAction(action, options = {}) {
     onEdit,
     onDelete,
     onExternalEdit,
-    onExternalDelete
+    onExternalDelete,
+    onExternalCollapse
   } = options;
   if (!action) {return null;}
   if (!activeTask && activeExternalEvent) {
     if (action === "edit") {return onExternalEdit;}
     if (action === "delete") {return onExternalDelete;}
+    if (action === "collapse") {return onExternalCollapse;}
     return null;
   }
   const taskActions = {

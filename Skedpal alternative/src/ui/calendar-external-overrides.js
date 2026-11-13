@@ -26,6 +26,9 @@ function applyOptionalTextFields(override, value) {
   if (hasOwn(value, "hidden")) {
     override.hidden = Boolean(value.hidden);
   }
+  if (hasOwn(value, "collapsed")) {
+    override.collapsed = Boolean(value.collapsed);
+  }
   if (hasOwn(value, "title")) {
     override.title = value.title || "";
   }
@@ -102,6 +105,9 @@ export function applyExternalEventOverrides(events = [], settings = state.settin
     if (hasOwn(override, "isBlocking")) {
       next.isBlocking = override.isBlocking !== false;
     }
+    if (hasOwn(override, "collapsed")) {
+      next.collapsed = Boolean(override.collapsed);
+    }
     result.push(next);
     return result;
   }, []);
@@ -147,4 +153,15 @@ export async function clearExternalEventHiddenOverride(calendarId, eventId, opti
   await saveSettingsFn(nextSettings);
   state.settingsCache = nextSettings;
   return true;
+}
+
+export async function setExternalEventCollapsedOverride(event, collapsed, options = {}) {
+  if (!event?.calendarId || !event?.id) {return false;}
+  return persistExternalEventOverride({
+    calendarId: event.calendarId,
+    eventId: event.id,
+    start: event.start,
+    end: event.end,
+    collapsed: Boolean(collapsed)
+  }, options);
 }

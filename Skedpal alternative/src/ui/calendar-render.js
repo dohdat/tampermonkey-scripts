@@ -48,7 +48,9 @@ import {
 } from "./calendar-schedule-group-rails.js";
 import { splitEventsForCalendar, sortAllDayEvents } from "./calendar-all-day-events.js";
 import { appendCollapsedExternalEventChip } from "./calendar-collapsed-event-chip.js";
+import { setupAllDayOverflowDismissal } from "./calendar-all-day-overflow-dismissal.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
+const allDayOverflowDismissalCleanups = new WeakMap();
 const FALLBACK_EXTERNAL_RGB_VARS = [
   "--color-blue-500-rgb",
   "--color-green-500-rgb",
@@ -565,6 +567,8 @@ function buildCalendarStickyHeader(header, allDayRow) {
 
 export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid, options = {}) {
   if (!calendarGrid) {return;}
+  allDayOverflowDismissalCleanups.get(calendarGrid)?.();
+  allDayOverflowDismissalCleanups.delete(calendarGrid);
   calendarGrid.innerHTML = "";
   calendarGrid.style.setProperty("--calendar-hour-height", `${HOUR_HEIGHT}px`);
   const { timedEvents, allDayEvents } = splitEventsForCalendar(events);
@@ -587,6 +591,10 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
     calendarGrid.appendChild(allDayRow);
   }
   calendarGrid.appendChild(body);
+  allDayOverflowDismissalCleanups.set(
+    calendarGrid,
+    setupAllDayOverflowDismissal(calendarGrid)
+  );
 }
 
 export function buildEmptyState() {

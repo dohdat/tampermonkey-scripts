@@ -21,11 +21,14 @@ describe("app shell layout", () => {
     );
   });
 
-  it("keeps the all-day overflow trigger open on the trailing edge", () => {
+  it("keeps the all-day overflow trigger borderless", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes(".calendar-all-day-overflow-trigger{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-22px);padding:0 var(--space-0-55);border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.28);border-right:0;border-radius:var(--size-9999px) 0 0 var(--size-9999px);")
+      css.includes(".calendar-all-day-overflow-trigger{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-22px);padding:0 var(--space-0-55);border:0;border-radius:0;background:transparent;color:var(--color-slate-400);")
+    );
+    assert.ok(
+      css.includes(".calendar-all-day-overflow-trigger:hover,.calendar-all-day-overflow[open] .calendar-all-day-overflow-trigger{background:transparent;color:var(--color-lime-200)}")
     );
   });
 

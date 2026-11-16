@@ -1,58 +1,19 @@
-import {
-  SIX_THOUSAND_FIVE_HUNDRED,
-  NOTIFICATION_TYPE_ACTIVE,
-  NOTIFICATION_TYPE_NEEDS_SCHEDULING,
-  TASK_DEADLINE_NOTIFICATION_SOURCE,
-  domRefs
-} from "./constants.js";
+import { SIX_THOUSAND_FIVE_HUNDRED, NOTIFICATION_TYPE_ACTIVE, NOTIFICATION_TYPE_NEEDS_SCHEDULING, TASK_DEADLINE_NOTIFICATION_SOURCE, domRefs } from "./constants.js";
 import { buildRescheduleFallbackNotificationItem } from "./reschedule-fallback-notification.js";
 import { persistSelectedStaleOneOffSnoozes } from "./notification-stale-snooze.js";
-import {
-  appendNotificationActivity,
-  clearStoredNotificationActivityUndo
-} from "./notification-activity.js";
+import { appendNotificationActivity, buildNotificationActivityOptions, buildUndoNotificationActivityOptions, clearStoredNotificationActivityUndo } from "./notification-activity.js";
 import { state } from "./state/page-state.js";
-import {
-  buildNotificationCenterTaskRow,
-  buildNotificationTaskRowContext,
-  getNotificationTaskRows
-} from "./notification-center-task-rows.js";
+import { buildNotificationCenterTaskRow, buildNotificationTaskRowContext, getNotificationTaskRows } from "./notification-center-task-rows.js";
 import { getScheduleSummaryCounts } from "./tasks/schedule-summary.js";
-import {
-  clearNotificationSelectedReadIds,
-  getNotificationItemReadId,
-  getNotificationReadIdsForRows,
-  getNotificationSelectedReadIds,
-  getNotificationTaskRowReadId,
-  isNotificationRead,
-  markNotificationReadIds,
-  pruneNotificationSelectedReadIds,
-  selectNotificationReadIds,
-  toggleNotificationSelected
-} from "./notification-read-state.js";
+import { clearNotificationSelectedReadIds, getNotificationItemReadId, getNotificationReadIdsForRows, getNotificationSelectedReadIds, getNotificationTaskRowReadId, isNotificationRead, markNotificationReadIds, pruneNotificationSelectedReadIds, selectNotificationReadIds, toggleNotificationSelected } from "./notification-read-state.js";
 import { filterActionableNeedsSchedulingTasks } from "./tasks/needs-scheduling-notification-utils.js";
-import {
-  appendTaskRowUnreadDot,
-  buildNotificationCenterActivityItem,
-  buildNotificationCenterEmptyState,
-  buildNotificationCenterItem
-} from "./notification-center-dom.js";
-import {
-  clearNodeChildren,
-  getNotificationCenterNodes,
-  getNotificationNodes,
-  getNotificationToggleNodes,
-  setNodeAttribute,
-  setNodeDisabled,
-  toggleNodeClass
-} from "./notification-center-nodes.js";
-import {
-  cancelScheduledNotificationCenterContentRender,
-  scheduleNotificationCenterContentRender
-} from "./notification-center-deferred-render.js";
-import { formatActivityTime } from "./notification-center-format.js";
+import { appendTaskRowUnreadDot, buildNotificationCenterEmptyState, buildNotificationCenterItem } from "./notification-center-dom.js";
+import { clearNodeChildren, getNotificationCenterNodes, getNotificationNodes, getNotificationToggleNodes, setNodeAttribute, setNodeDisabled, toggleNodeClass } from "./notification-center-nodes.js";
+import { cancelScheduledNotificationCenterContentRender, scheduleNotificationCenterContentRender } from "./notification-center-deferred-render.js";
+import { renderNotificationCenterActivities, resetNotificationActivityPage, setNotificationActivityPage as setActivityPage } from "./notification-center-activity-render.js";
 const NOTIFICATION_CENTER_TAB_NOTIFICATIONS = "notifications", NOTIFICATION_CENTER_TAB_ACTIVITIES = "activities";
 const NOTIFICATION_BADGE_CAP = 99;
+
 function setNotificationBannerPosition(banner, position = "bottom") {
   if (!banner?.classList) {return;}
   banner.classList.remove("notification-banner--top");
@@ -60,7 +21,6 @@ function setNotificationBannerPosition(banner, position = "bottom") {
     banner.classList.add("notification-banner--top");
   }
 }
-
 function buildNotificationToggleLabel(issueCount) {
   if (issueCount <= 0) {return "Notifications";}
   const labelCount = issueCount > NOTIFICATION_BADGE_CAP
@@ -69,7 +29,6 @@ function buildNotificationToggleLabel(issueCount) {
   const noun = issueCount === 1 ? "alert" : "alerts";
   return `Notifications (${labelCount} ${noun})`;
 }
-
 function getNotificationBadgeCountNode(badge) {
   if (!badge) {return null;}
   const existing = badge.querySelector?.(".notification-toggle-badge__count");
@@ -94,10 +53,10 @@ function getVisibleNotificationSelectReadIds(content) {
 
 function syncNotificationCenterReadControls() {
   const { content, selectAllButton, markReadButton } = getNotificationCenterNodes();
-  const visibleReadIds = getVisibleNotificationSelectReadIds(content);
-  const selectedIds = getNotificationSelectedReadIds();
+  const visibleReadIds = getVisibleNotificationSelectReadIds(content); const selectedIds = getNotificationSelectedReadIds();
   const activitiesActive = state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES;
   if (selectAllButton) {
+    selectAllButton.hidden = activitiesActive;
     setNodeDisabled(
       selectAllButton,
       activitiesActive ||
@@ -106,6 +65,7 @@ function syncNotificationCenterReadControls() {
     );
   }
   if (!markReadButton) {return;}
+  markReadButton.hidden = activitiesActive;
   setNodeDisabled(
     markReadButton,
     activitiesActive || selectedIds.size === 0
@@ -263,25 +223,23 @@ function getNotificationCenterItems(taskRows = []) {
   return items;
 }
 
+function getNotificationCenterRenderTarget(content) {
+  if (typeof document?.createDocumentFragment !== "function" || typeof content?.replaceChildren !== "function") {return content;}
+  return document.createDocumentFragment();
+}
+
+function commitNotificationCenterContent(content, target) {
+  if (target !== content) {content.replaceChildren(target);}
+}
+
 function renderNotificationCenterContent() {
   const { content } = getNotificationCenterNodes();
   if (!content || typeof document?.createElement !== "function") {return null;}
-  clearNodeChildren(content);
+  const target = getNotificationCenterRenderTarget(content);
+  if (target === content) {clearNodeChildren(content);}
   if (state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES) {
-    const activities = state.notificationActivityItems || [];
-    if (!activities.length) {
-      content.appendChild(
-        buildNotificationCenterEmptyState(
-          "No activity yet",
-          "Recent alerts and undo messages will appear here"
-        )
-      );
-      syncNotificationCenterReadControls();
-      return null;
-    }
-    activities.forEach((item, index) => {
-      content.appendChild(buildNotificationCenterActivityItem(item, index, formatActivityTime));
-    });
+    renderNotificationCenterActivities(target);
+    commitNotificationCenterContent(content, target);
     syncNotificationCenterReadControls();
     return null;
   }
@@ -297,26 +255,28 @@ function renderNotificationCenterContent() {
     getNotificationReadIdsForRows(taskRows, items, state.notificationCenterTab)
   );
   if (!taskRows.length && !items.length) {
-    content.appendChild(
+    target.appendChild(
       buildNotificationCenterEmptyState(
         "No notifications",
         "Shared list messages will appear here"
       )
     );
+    commitNotificationCenterContent(content, target);
     syncNotificationCenterReadControls();
     return 0;
   }
   items.forEach((item, index) => {
-    content.appendChild(buildNotificationCenterItem(item, index));
+    target.appendChild(buildNotificationCenterItem(item, index));
   });
   if (taskRows.length) {
     const context = buildNotificationTaskRowContext(taskRows);
     taskRows.forEach((row) => {
       const rowNode = buildNotificationCenterTaskRow(row, context);
       appendTaskRowUnreadDot(rowNode, row);
-      content.appendChild(rowNode);
+      target.appendChild(rowNode);
     });
   }
+  commitNotificationCenterContent(content, target);
   syncNotificationCenterReadControls();
   return taskRows.length + items.filter((item) => item?.id !== "active-banner").length;
 }
@@ -350,9 +310,19 @@ export function setNotificationCenterTab(tab) {
   ) {
     return;
   }
+  if (state.notificationCenterTab === tab) {return;}
   cancelScheduledNotificationCenterContentRender();
+  if (tab === NOTIFICATION_CENTER_TAB_ACTIVITIES && state.notificationCenterTab !== tab) {
+    resetNotificationActivityPage();
+  }
   state.notificationCenterTab = tab;
   syncNotificationCenterTabs();
+  renderNotificationCenterContent();
+}
+
+export function setNotificationActivityPage(page) {
+  if (state.notificationCenterTab !== NOTIFICATION_CENTER_TAB_ACTIVITIES) {return;}
+  setActivityPage(page);
   renderNotificationCenterContent();
 }
 
@@ -530,9 +500,7 @@ export function hideNotificationBanner() {
 
 export function clearNotificationActivityUndo(activityId) {
   const changed = clearStoredNotificationActivityUndo(activityId);
-  if (changed && state.notificationCenterOpen) {
-    renderNotificationCenterContent();
-  }
+  if (changed && state.notificationCenterOpen) {renderNotificationCenterContent();}
   return changed;
 }
 
@@ -563,10 +531,7 @@ export function showUndoBanner(message, undoHandler, options = {}) {
     }
   }
   if (options.trackActivity !== false) {
-    activityId = appendNotificationActivity(options.activityMessage || message, "undo", {
-      undoHandler: handleUndo,
-      undoLabel: options.activityUndoLabel || "Undo"
-    });
+    activityId = appendNotificationActivity(options.activityMessage || message, "undo", buildUndoNotificationActivityOptions(options, handleUndo));
   }
   state.notificationUndoHandler = handleUndo;
   state.notificationRestoreHandler = () => showUndoBanner(message, undoHandler, options);
@@ -602,7 +567,9 @@ export function showNotificationBanner(message, options = {}) {
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = String(message || "");
-  appendNotificationActivity(message, "notification");
+  if (options.trackActivity !== false) {
+    appendNotificationActivity(message, "notification", buildNotificationActivityOptions(options));
+  }
   state.notificationRestoreHandler = () => showNotificationBanner(message, {
     ...options,
     autoHideMs: 0
@@ -626,7 +593,6 @@ export function showNotificationBanner(message, options = {}) {
   }
   syncNotificationToggleState();
 }
-
 export function openLatestNotification() {
   if (typeof state.notificationRestoreHandler !== "function") {return false;}
   state.notificationRestoreHandler();

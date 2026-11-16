@@ -441,7 +441,7 @@ async function handleCalendarDragEnd() {
       start: eventMeta.start,
       end: eventMeta.end
     };
-    showNotificationBanner("Saving...");
+    showNotificationBanner("Saving...", { trackActivity: false });
     applyOptimisticExternalEventUpdate(payload);
     try {
       const result = await persistDraggedExternalEvent(payload);
@@ -452,26 +452,32 @@ async function handleCalendarDragEnd() {
           ? formatRescheduledMessage(payload.start)
           : "Saved in Skedpal only.",
         async () => {
-          showNotificationBanner("Undoing...");
+          showNotificationBanner("Undoing...", { trackActivity: false });
           applyOptimisticExternalEventUpdate(previous);
           try {
             await persistDraggedExternalEvent(previous);
             state.calendarExternalAllowFetch = true;
             calendarRenderHandler?.();
-            showNotificationBanner("Changes reverted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
+            showNotificationBanner("Changes reverted.", {
+              autoHideMs: TWO_THOUSAND_FIVE_HUNDRED,
+              trackActivity: false
+            });
           } catch (error) {
             console.warn("Failed to undo external calendar update.", error);
             showNotificationBanner("Undo failed.", {
-              autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+              autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+              trackActivity: false
             });
           }
-        }
+        },
+        { trackActivity: false }
       );
       return;
     } catch (error) {
       console.warn("Failed to update external calendar event.", error);
       showNotificationBanner("Update failed.", {
-        autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+        autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+        trackActivity: false
       });
     }
   } else {
@@ -514,7 +520,7 @@ async function handleCalendarResizeEnd() {
       start: eventMeta.start,
       end: eventMeta.end
     };
-    showNotificationBanner("Saving...");
+    showNotificationBanner("Saving...", { trackActivity: false });
     applyOptimisticExternalEventUpdate(payload);
     try {
       const result = await persistDraggedExternalEvent(payload);
@@ -525,26 +531,32 @@ async function handleCalendarResizeEnd() {
           ? formatRescheduledMessage(payload.start)
           : "Saved in Skedpal only.",
         async () => {
-          showNotificationBanner("Undoing...");
+          showNotificationBanner("Undoing...", { trackActivity: false });
           applyOptimisticExternalEventUpdate(previous);
           try {
             await persistDraggedExternalEvent(previous);
             state.calendarExternalAllowFetch = true;
             calendarRenderHandler?.();
-            showNotificationBanner("Changes reverted.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
+            showNotificationBanner("Changes reverted.", {
+              autoHideMs: TWO_THOUSAND_FIVE_HUNDRED,
+              trackActivity: false
+            });
           } catch (error) {
             console.warn("Failed to undo external calendar update.", error);
             showNotificationBanner("Undo failed.", {
-              autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+              autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+              trackActivity: false
             });
           }
-        }
+        },
+        { trackActivity: false }
       );
       return;
     } catch (error) {
       console.warn("Failed to update external calendar event.", error);
       showNotificationBanner("Update failed.", {
-        autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+        autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+        trackActivity: false
       });
     }
   } else {

@@ -80,7 +80,7 @@ function buildUndoPayload(previousEvent) {
 
 async function undoOptimisticUpdatePayload(previousEvent, options) {
   const undoPayload = buildUndoPayload(previousEvent);
-  showNotificationBanner("Undoing...");
+  showNotificationBanner("Undoing...", { trackActivity: false });
   try {
     await options.submitUpdatePayload(undoPayload);
     const attendees = await submitAddGuestsPayload(options.runtime, {
@@ -94,12 +94,14 @@ async function undoOptimisticUpdatePayload(previousEvent, options) {
     await syncExternalEventsCache(state.calendarExternalEvents);
     options.renderCalendar?.();
     showNotificationBanner("Changes reverted.", {
-      autoHideMs: TWO_THOUSAND_FIVE_HUNDRED
+      autoHideMs: TWO_THOUSAND_FIVE_HUNDRED,
+      trackActivity: false
     });
   } catch (error) {
     console.warn("Failed to undo external calendar update.", error);
     showNotificationBanner("Undo failed.", {
-      autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+      autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+      trackActivity: false
     });
   }
 }
@@ -116,14 +118,17 @@ async function finishOptimisticUpdatePayload(payload, options) {
     await syncExternalEventsCache(state.calendarExternalEvents);
     options.renderCalendar?.();
     if (options.previousEvent) {
-      showUndoBanner("Event updated.", () =>
-        undoOptimisticUpdatePayload(options.previousEvent, options)
+      showUndoBanner(
+        "Event updated.",
+        () => undoOptimisticUpdatePayload(options.previousEvent, options),
+        { trackActivity: false }
       );
     }
   } catch (error) {
     console.warn("Update failed.", error);
     showNotificationBanner(error?.userMessage || "Update failed.", {
-      autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+      autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+      trackActivity: false
     });
   }
 }

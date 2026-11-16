@@ -40,6 +40,7 @@ export const state = {
   needsSchedulingNoticeRunAt: "",
   notificationCenterOpen: false,
   notificationCenterTab: "notifications",
+  notificationActivityPage: 1,
   notificationActivityItems: [],
   notificationReadIds: new Set(),
   notificationReadTimestamps: new Map(),

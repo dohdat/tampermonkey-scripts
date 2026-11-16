@@ -4,6 +4,7 @@ import {
   markAllNotificationCenterRead,
   openNotificationCenter,
   selectAllNotificationCenterRead,
+  setNotificationActivityPage,
   setNotificationCenterTab,
   syncNotificationToggleState,
   toggleNotificationCenterSelection,
@@ -123,8 +124,18 @@ async function handleNotificationActivityUndo(event) {
   return true;
 }
 
+function handleNotificationActivityPagination(event) {
+  const pageButton = event.target?.closest?.("[data-notification-activity-page]");
+  const page = Number(pageButton?.dataset?.notificationActivityPage);
+  if (!Number.isInteger(page) || page < 1 || pageButton?.disabled) {return false;}
+  event?.preventDefault?.();
+  setNotificationActivityPage(page);
+  return true;
+}
+
 function handleNotificationCenterControlClick(event) {
   if (handleNotificationSelectionToggle(event)) {return true;}
+  if (handleNotificationActivityPagination(event)) {return true;}
   const tabButton = event.target?.closest?.("[data-notification-center-tab]");
   const tab = tabButton?.dataset?.notificationCenterTab || "";
   if (tab) {

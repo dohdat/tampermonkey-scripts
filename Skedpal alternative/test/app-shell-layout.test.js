@@ -74,6 +74,18 @@ describe("app shell layout", () => {
       css.includes(".notification-banner__undo:hover,.notification-center__activity-undo:hover{background:var(--color-slate-800);color:var(--color-lime-300);")
     );
     assert.ok(
+      css.includes(".notification-center__item--activity{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:var(--space-0-55);row-gap:0;padding:var(--space-0-55) var(--space-0-75)}")
+    );
+    assert.ok(
+      css.includes(".notification-center__item--activity.notification-center__item--undoable{grid-template-columns:max-content minmax(0,1fr) var(--size-26px);grid-template-areas:\"meta message actions\"}")
+    );
+    assert.ok(
+      css.includes(".notification-center__activity-undo{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);padding:0;")
+    );
+    assert.ok(
+      css.includes(".notification-center__activity-pagination{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-45);padding-top:var(--space-0-25)}")
+    );
+    assert.ok(
       css.includes(".notification-banner__zoom{border:var(--size-1px) solid var(--color-slate-700);")
     );
   });
@@ -462,8 +474,9 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".notification-center__mark-read{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-35);flex:0 0 auto;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.42);border-radius:var(--size-999px);padding:var(--space-0-45) var(--space-0-75);background:rgba(var(--color-slate-900-rgb),.4);color:var(--color-slate-300);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:1.2;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}")
     );
+    assert.ok(css.includes(".notification-center__mark-read[hidden]{display:none!important}"));
     assert.ok(
-      css.includes(".notification-center__tab{border:none;border-radius:var(--size-999px);padding:var(--space-0-45) var(--space-0-75);background:transparent;color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}")
+      css.includes(".notification-center__tab{border:none;border-radius:var(--size-999px);padding:var(--space-0-45) var(--space-0-75);background:transparent;color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);cursor:pointer;transition:none}")
     );
     assert.ok(
       css.includes(".notification-center .notification-center__unread-dot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-14px);width:var(--size-14px);height:var(--size-14px);padding:0;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.62)!important;border-radius:var(--size-9999px);background:transparent;box-shadow:none;cursor:pointer;opacity:.88;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,opacity var(--motion-base) ease}")

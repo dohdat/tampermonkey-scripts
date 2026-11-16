@@ -61,7 +61,9 @@ class FakeElement {
 
   replaceChildren(...children) {
     this.children = [];
-    children.forEach((child) => this.appendChild(child));
+    children.forEach((child) => {
+      (child?.isDocumentFragment ? child.children : [child]).forEach((entry) => this.appendChild(entry));
+    });
   }
 
   setAttribute(name, value) {
@@ -158,6 +160,11 @@ function toLocalDateKey(date) {
 function installDomStubs() {
   global.document = {
     createElement: (tagName) => new FakeElement(tagName),
+    createDocumentFragment: () => {
+      const fragment = new FakeElement("#document-fragment");
+      fragment.isDocumentFragment = true;
+      return fragment;
+    },
     querySelectorAll: () => [],
     getElementById: (id) => {
       if (!elements.has(id)) {
@@ -190,7 +197,9 @@ const {
 } = await import("../src/ui/notification-read-state.js");
 const {
   appendNotificationActivity,
-  clearStoredNotificationActivityUndo
+  clearStoredNotificationActivityUndo,
+  hydrateNotificationActivities,
+  registerNotificationActivityUndoAction
 } = await import("../src/ui/notification-activity.js");
 const {
   closeNotificationCenter,
@@ -201,6 +210,7 @@ const {
   hideNotificationBanner,
   openLatestNotification,
   selectAllNotificationCenterRead,
+  setNotificationActivityPage,
   setNotificationCenterTab,
   showNotificationBanner,
   showUndoBanner,
@@ -266,6 +276,7 @@ describe("notifications", () => {
     state.needsSchedulingNoticeRunAt = "";
     state.notificationCenterOpen = false;
     state.notificationCenterTab = "notifications";
+    state.notificationActivityPage = 1;
     state.notificationActivityItems = [];
     state.notificationReadIds = new Set();
     state.notificationReadTimestamps = new Map();
@@ -815,6 +826,12 @@ describe("notifications", () => {
     const panel = elements.get("notification-center-panel");
     const content = elements.get("notification-center-content");
     const button = elements.get("notification-toggle");
+    const replaceChildren = content.replaceChildren;
+    const swaps = [];
+    content.replaceChildren = (...children) => {
+      swaps.push(children);
+      return replaceChildren.call(content, ...children);
+    };
 
     openNotificationCenter({ tab: "notifications" });
 
@@ -822,12 +839,15 @@ describe("notifications", () => {
     const emptyTitle = findByTestId(content, "notification-center-empty-title");
     assert.strictEqual(panel.classList.contains("hidden"), false);
     assert.strictEqual(button.attributes["aria-pressed"], "true");
+    assert.strictEqual(swaps[0][0].isDocumentFragment, true);
     assert.strictEqual(empty.length, 1);
     assert.strictEqual(emptyTitle[0].textContent, "No notifications");
   });
 
   it("renders activities inside the notification center", () => {
     const content = elements.get("notification-center-content");
+    const selectAllButton = elements.get("notification-center-select-all");
+    const markReadButton = elements.get("notification-center-mark-read");
 
     showNotificationBanner("Saved");
     openNotificationCenter({ tab: "activities" });
@@ -836,10 +856,68 @@ describe("notifications", () => {
     const activityMessage = findByTestId(content, "notification-center-activity-message-0");
     assert.strictEqual(activity.length, 1);
     assert.strictEqual(activityMessage[0].textContent, "Saved");
+    assert.strictEqual(selectAllButton.hidden, true);
+    assert.strictEqual(markReadButton.hidden, true);
+
+    let replaceCount = 0;
+    const replaceChildren = content.replaceChildren;
+    content.replaceChildren = (...children) => {
+      replaceCount += 1;
+      return replaceChildren.call(content, ...children);
+    };
+    setNotificationCenterTab("activities");
+    assert.strictEqual(replaceCount, 0);
 
     setNotificationCenterTab("notifications");
+    assert.strictEqual(selectAllButton.hidden, false);
+    assert.strictEqual(markReadButton.hidden, false);
     closeNotificationCenter();
     assert.strictEqual(elements.get("notification-center-panel").classList.contains("hidden"), true);
+  });
+
+  it("paginates activities after the first twenty entries", () => {
+    const content = elements.get("notification-center-content");
+    state.notificationActivityItems = Array.from({ length: 21 }, (_, index) => ({
+      id: `activity-${index + 1}`,
+      message: `Activity ${index + 1}`,
+      createdAt: new Date().toISOString()
+    }));
+
+    openNotificationCenter({ tab: "activities" });
+
+    assert.strictEqual(findByTestId(content, "notification-center-activity-item").length, 20);
+    assert.strictEqual(
+      findByTestId(content, "notification-center-activity-page-label")[0].textContent,
+      "Page 1 of 2 · 21 activities"
+    );
+    assert.strictEqual(
+      findByTestId(content, "notification-center-activity-page-previous")[0].disabled,
+      true
+    );
+    setNotificationActivityPage(2);
+    assert.strictEqual(findByTestId(content, "notification-center-activity-item").length, 1);
+    assert.strictEqual(
+      findByTestId(content, "notification-center-activity-message-20")[0].textContent,
+      "Activity 21"
+    );
+    assert.strictEqual(
+      findByTestId(content, "notification-center-activity-page-next")[0].disabled,
+      true
+    );
+    setNotificationActivityPage(0);
+    assert.strictEqual(state.notificationActivityPage, 1);
+    state.notificationActivityPage = 0;
+    openNotificationCenter({ tab: "activities" });
+    assert.strictEqual(state.notificationActivityPage, 1);
+    setNotificationActivityPage(99);
+    assert.strictEqual(state.notificationActivityPage, 2);
+    assert.strictEqual(
+      findByTestId(content, "notification-center-activity-page-label")[0].textContent,
+      "Page 2 of 2 · 21 activities"
+    );
+    setNotificationCenterTab("notifications");
+    setNotificationCenterTab("activities");
+    assert.strictEqual(state.notificationActivityPage, 1);
   });
 
   it("renders reminder summaries and empty activities states in the notification center", () => {
@@ -1554,8 +1632,60 @@ describe("notifications", () => {
       undoHandler: () => {}
     }, 0, () => "");
     const undoButton = findByTestId(undoActivity, "notification-center-activity-undo-0")[0];
-    assert.strictEqual(undoButton.textContent, "Undo");
+    assert.strictEqual(undoActivity.classList.contains("notification-center__item--activity"), true);
+    assert.strictEqual(undoActivity.classList.contains("notification-center__item--undoable"), true);
+    assert.strictEqual(undoButton.attributes["aria-label"], "Undo");
     assert.strictEqual(undoButton.dataset.undoActivityId, "");
+    assert.strictEqual(findByTestId(undoActivity, "notification-center-activity-undo-icon-0").length, 1);
+    assert.strictEqual(findByTestId(undoActivity, "notification-center-activity-undo-label-0")[0].textContent, "Undo");
+
+    const linkedActivity = buildNotificationCenterActivityItem({
+      message: "Event deleted:",
+      title: "[Cisco] Incidents design sync",
+      link: "https://cisco.webex.com/cisco/j.php?MTID=abc"
+    }, 0, () => "");
+    const activityLink = findByTestId(linkedActivity, "notification-center-activity-link-0")[0];
+    assert.strictEqual(activityLink.textContent, "[Cisco] Incidents design sync");
+    assert.strictEqual(activityLink.href, "https://cisco.webex.com/cisco/j.php?MTID=abc");
+    assert.strictEqual(
+      findByTestId(linkedActivity, "notification-center-activity-link-icon-0").length,
+      1
+    );
+
+    const legacyLinkedActivity = buildNotificationCenterActivityItem({
+      message: "Event deleted:",
+      undoAction: {
+        removed: {
+          event: {
+            title: "[Cisco] Incidents design sync #UID:abc https://cisco.webex.com/cisco/j.php?MTID=abc"
+          }
+        }
+      }
+    }, 0, () => "");
+    assert.strictEqual(
+      findByTestId(legacyLinkedActivity, "notification-center-activity-link-0")[0].textContent,
+      "[Cisco] Incidents design sync"
+    );
+    assert.strictEqual(
+      findByTestId(legacyLinkedActivity, "notification-center-activity-message-0")[0].textContent,
+      "Event deleted: [Cisco] Incidents design sync"
+    );
+
+    const legacyRestoredActivity = buildNotificationCenterActivityItem({
+      message: "Event restored."
+    }, 0, () => "", {
+      undoAction: {
+        removed: {
+          event: {
+            title: "[Cisco] Incidents design sync #UID:abc https://cisco.webex.com/cisco/j.php?MTID=abc"
+          }
+        }
+      }
+    });
+    assert.strictEqual(
+      findByTestId(legacyRestoredActivity, "notification-center-activity-message-0")[0].textContent,
+      "Event restored. [Cisco] Incidents design sync"
+    );
   });
 
   it("handles activity helper fallback branches", () => {
@@ -1572,6 +1702,81 @@ describe("notifications", () => {
 
     state.notificationActivityItems = null;
     assert.strictEqual(clearStoredNotificationActivityUndo("missing"), false);
+  });
+
+  it("persists activities for two days and restores their durable data after refresh", async () => {
+    let savedSettings = null;
+    const saveSettingsFn = async (settings) => {
+      savedSettings = structuredClone(settings);
+    };
+    state.settingsCache = {};
+    const activityId = appendNotificationActivity("Event deleted: Planning.", "undo", {
+      undoAction: {
+        type: "external-calendar-delete",
+        deleteKey: "calendar:planning",
+        removed: { event: { id: "planning" } }
+      },
+      undoHandler: () => {},
+      saveSettingsFn
+    });
+    await state.pendingSettingsSave;
+
+    assert.ok(activityId);
+    assert.deepStrictEqual(
+      savedSettings.notificationActivities.map((item) => item.message),
+      ["Event deleted: Planning."]
+    );
+    assert.strictEqual(savedSettings.notificationActivities[0].undoHandler, undefined);
+
+    state.notificationActivityItems = [];
+    hydrateNotificationActivities(savedSettings);
+
+    assert.strictEqual(state.notificationActivityItems.length, 1);
+    assert.strictEqual(state.notificationActivityItems[0].message, "Event deleted: Planning.");
+
+    state.settingsCache = savedSettings;
+    hydrateNotificationActivities({
+      notificationActivities: [
+        {
+          id: "expired",
+          kind: "notification",
+          message: "Expired activity",
+          createdAt: new Date(Date.now() - (48 * 60 * 60 * 1000) - 1).toISOString()
+        },
+        {
+          id: "routine-calendar-update",
+          kind: "undo",
+          message: "Event moved.",
+          createdAt: new Date().toISOString()
+        }
+      ]
+    });
+    assert.deepStrictEqual(state.notificationActivityItems, []);
+
+    registerNotificationActivityUndoAction("", () => {});
+    registerNotificationActivityUndoAction("invalid-notification-activity", null);
+    hydrateNotificationActivities({
+      notificationActivities: [
+        {
+          id: "",
+          kind: "notification",
+          message: "Malformed activity",
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: "display-only",
+          kind: "notification",
+          message: "Activity without Undo",
+          createdAt: new Date().toISOString()
+        }
+      ]
+    }, { now: Date.now() });
+    assert.strictEqual(state.notificationActivityItems[0].undoHandler, null);
+
+    state.settingsCache = null;
+    appendNotificationActivity("Activity without prior settings", "notification", { saveSettingsFn });
+    await state.pendingSettingsSave;
+    assert.strictEqual(savedSettings.notificationActivities[0].message, "Activity without prior settings");
   });
 
   it("supports notification center fallback DOM helpers", () => {

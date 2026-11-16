@@ -6,6 +6,7 @@ import { restoreExternalEventEntry } from "./calendar-external-delete-state.js";
 import { sendExternalCreateRequest } from "./calendar-external-events.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { showNotificationBanner } from "./notifications.js";
+import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { state } from "./state/page-state.js";
 
 function parseEventDate(value) {
@@ -61,6 +62,14 @@ function showRestoreFailed() {
   showNotificationBanner("Restore failed.", { autoHideMs: THREE_THOUSAND_FIVE_HUNDRED });
 }
 
+function getRestoredActivityDetails(event) {
+  const { displayTitle, embeddedUrl } = parseExternalEventTitle(event?.title || "");
+  return {
+    title: displayTitle || "this event",
+    link: embeddedUrl || String(event?.link || "").trim()
+  };
+}
+
 export async function undoExternalDelete({
   deleteKey,
   deletedKeys,
@@ -94,7 +103,12 @@ export async function undoExternalDelete({
     markExternalEventsCacheDirty();
     restoreCreatedExternalEvent(createdEvent, removed, onRender);
     syncExternalEventsCacheInBackground(state.calendarExternalEvents);
-    showNotificationBanner("Event restored.", { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED });
+    const activity = getRestoredActivityDetails(event);
+    showNotificationBanner("Event restored.", {
+      autoHideMs: TWO_THOUSAND_FIVE_HUNDRED,
+      activityTitle: activity.title,
+      activityLink: activity.link
+    });
   } catch (error) {
     console.warn("Failed to restore Google Calendar event.", error);
     showRestoreFailed();

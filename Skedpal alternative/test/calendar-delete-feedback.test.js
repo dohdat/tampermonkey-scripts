@@ -142,6 +142,7 @@ describe("calendar external delete feedback", () => {
     state.calendarExternalRange = null;
     state.calendarExternalDeletedKeys = new Set();
     state.calendarExternalAllowFetch = false;
+    state.notificationActivityItems = [];
   });
 
   afterEach(() => {
@@ -176,6 +177,7 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(nodes.message.textContent, "Deleting event...");
     assert.strictEqual(button.disabled, true);
     assert.strictEqual(state.calendarExternalEvents.length, 0);
+    assert.deepStrictEqual(state.notificationActivityItems, []);
 
     deleteCallback({ ok: true });
     await pendingDelete;
@@ -186,6 +188,7 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(nodes.undo.classList.contains("hidden"), false);
     assert.strictEqual(typeof nodes.undo.onclick, "function");
     assert.strictEqual(button.disabled, false);
+    assert.strictEqual(state.notificationActivityItems[0].title, "Focus block");
   });
 
   it("treats missing delete responses as successful stale cleanup", async () => {
@@ -278,6 +281,122 @@ describe("calendar external delete feedback", () => {
     assert.ok(state.calendarExternalEvents[0].start instanceof Date);
     assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), false);
     assert.strictEqual(state.calendarExternalAllowFetch, true);
+    assert.strictEqual(state.notificationActivityItems[0].message, "Event restored.");
+    assert.strictEqual(state.notificationActivityItems[0].title, "Focus block");
+  });
+
+  it("records the deleted event title and can restore it from a reloaded activity", async () => {
+    const messages = [];
+    const callbacks = [];
+    global.chrome.runtime.sendMessage = (payload, callback) => {
+      messages.push(payload);
+      callbacks.push(callback);
+    };
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-persisted-undo");
+    const { hydrateNotificationActivities } = await import("../src/ui/notification-activity.js");
+    const { undoNotificationActivity } = await import("../src/ui/notifications.js");
+    const button = buildDeleteButton({ eventTitle: "Quarterly planning" });
+    state.calendarExternalEvents[0].title = "Quarterly planning";
+
+    const pendingDelete = deleteExternalEvent(button);
+    callbacks[0]({ ok: true });
+    await pendingDelete;
+    await state.pendingSettingsSave;
+
+    const savedSettings = structuredClone(state.settingsCache);
+    assert.strictEqual(
+      savedSettings.notificationActivities[0].message,
+      "Event deleted:"
+    );
+    assert.strictEqual(savedSettings.notificationActivities[0].title, "Quarterly planning");
+
+    state.notificationActivityItems = [];
+    state.settingsCache = savedSettings;
+    hydrateNotificationActivities(savedSettings);
+    const activityId = state.notificationActivityItems[0].id;
+    assert.strictEqual(typeof state.notificationActivityItems[0].undoHandler, "function");
+
+    const pendingUndo = undoNotificationActivity(activityId);
+    assert.strictEqual(messages[1].type, "calendar-create-event");
+    callbacks[1]({
+      ok: true,
+      event: {
+        id: "evt-restored",
+        calendarId: "cal-1",
+        title: "Quarterly planning",
+        start: "2026-01-08T09:00:00.000Z",
+        end: "2026-01-08T09:30:00.000Z"
+      }
+    });
+    await pendingUndo;
+
+    assert.strictEqual(state.calendarExternalEvents[0].title, "Quarterly planning");
+    assert.strictEqual(state.notificationActivityItems[0].undoHandler, null);
+  });
+
+  it("uses the available event title when the calendar cache is incomplete", async () => {
+    global.chrome.runtime.sendMessage = (_payload, callback) => callback({ ok: true });
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-activity-title-fallback");
+    state.calendarExternalEvents[0].title = "";
+
+    await deleteExternalEvent(buildDeleteButton({ eventTitle: "Fallback agenda" }));
+    assert.strictEqual(state.notificationActivityItems[0].message, "Event deleted:");
+    assert.strictEqual(state.notificationActivityItems[0].title, "Fallback agenda");
+
+    state.calendarExternalEvents = [{
+      id: "evt-2",
+      calendarId: "cal-1",
+      title: " ",
+      start: new Date("2026-01-08T10:00:00.000Z"),
+      end: new Date("2026-01-08T10:30:00.000Z")
+    }];
+    await deleteExternalEvent(buildDeleteButton({ eventId: "evt-2", eventTitle: " " }));
+    assert.strictEqual(state.notificationActivityItems[0].message, "Event deleted:");
+    assert.strictEqual(state.notificationActivityItems[0].title, "this event");
+
+    await deleteExternalEvent(buildDeleteButton({ eventId: "uncached", eventTitle: "Uncached event" }));
+    assert.strictEqual(state.notificationActivityItems[0].message, "Event deleted:");
+    assert.strictEqual(state.notificationActivityItems[0].title, "Uncached event");
+  });
+
+  it("stores an embedded calendar meeting link separately from the activity title", async () => {
+    global.chrome.runtime.sendMessage = (_payload, callback) => callback({ ok: true });
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-activity-link");
+    state.calendarExternalEvents[0].title =
+      "[Cisco] Incidents design sync #UID:abc:2026-11-16T17:30:00.000Z https://cisco.webex.com/cisco/j.php?MTID=abc";
+
+    await deleteExternalEvent(buildDeleteButton());
+
+    assert.strictEqual(state.notificationActivityItems[0].message, "Event deleted:");
+    assert.strictEqual(state.notificationActivityItems[0].title, "[Cisco] Incidents design sync");
+    assert.strictEqual(
+      state.notificationActivityItems[0].link,
+      "https://cisco.webex.com/cisco/j.php?MTID=abc"
+    );
+  });
+
+  it("restores a locally hidden event from a reloaded activity", async () => {
+    global.chrome.runtime.sendMessage = (_payload, callback) => {
+      callback({ ok: false, error: "Delete failed" });
+    };
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-persisted-local-undo");
+    const { hydrateNotificationActivities } = await import("../src/ui/notification-activity.js");
+    const { undoNotificationActivity } = await import("../src/ui/notifications.js");
+
+    await deleteExternalEvent(buildDeleteButton());
+    await state.pendingSettingsSave;
+    const savedSettings = structuredClone(state.settingsCache);
+
+    state.notificationActivityItems = [];
+    state.settingsCache = savedSettings;
+    hydrateNotificationActivities(savedSettings);
+    await undoNotificationActivity(state.notificationActivityItems[0].id);
+
+    assert.strictEqual(state.calendarExternalEvents[0].title, "Focus block");
+    assert.strictEqual(
+      state.settingsCache.googleCalendarEventOverrides["cal-1::evt-1"].hidden,
+      undefined
+    );
   });
 
   it("keeps the event deleted when undo restore returns invalid data", async () => {
@@ -399,6 +518,8 @@ describe("calendar external delete feedback", () => {
       undefined
     );
     assert.strictEqual(nodes.message.textContent, "Event restored locally.");
+    assert.strictEqual(state.notificationActivityItems[0].message, "Event restored locally.");
+    assert.strictEqual(state.notificationActivityItems[0].title, "Focus block");
   });
 
   it("queues rapid deletes and processes both requests", async () => {

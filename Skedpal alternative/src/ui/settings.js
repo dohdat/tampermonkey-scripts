@@ -20,6 +20,7 @@ import {
   domRefs
 } from "./constants.js";
 import { state } from "./state/page-state.js";
+import { hydrateNotificationActivities } from "./notification-activity.js";
 import { normalizeHorizonDays, debounce } from "./utils.js";
 import { invalidateExternalEventsCache } from "./calendar-external.js";
 import { loadTasks, updateScheduleSummary, renderTimeMapsAndTasks } from "./tasks/tasks-actions.js";
@@ -583,6 +584,7 @@ function initBackupSettings() {
 export async function initSettings(prefetchedSettings) {
   const settings = prefetchedSettings || (await getSettings());
   state.settingsCache = { ...DEFAULT_SETTINGS, ...settings };
+  hydrateNotificationActivities(state.settingsCache);
   applyTheme(globalThis.document?.documentElement || null, state.settingsCache.themeId, state.settingsCache.priorityColors);
   applyAnimationsPreference();
   try {

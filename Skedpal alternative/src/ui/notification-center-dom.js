@@ -8,11 +8,17 @@ import {
   NOTIFICATION_TYPE_ACTIVE,
   NOTIFICATION_TYPE_FALLBACK,
   NOTIFICATION_TYPE_NEEDS_SCHEDULING,
+  caretLeftIconSvg,
+  caretRightIconSvg,
   calendarIconSvg,
   deferIconSvg,
   reminderIconSvg,
+  undoIconSvg,
   unscheduledIconSvg
 } from "./constants.js";
+import { parseExternalEventTitle } from "./calendar-external-title.js";
+import { buildIconButton } from "./icon-button.js";
+import { buildOpenInNewTabIcon } from "./utils.js";
 
 function getNotificationTypeIconSvg(type) {
   if (type === NOTIFICATION_TYPE_NEEDS_SCHEDULING) {return unscheduledIconSvg;}
@@ -161,33 +167,125 @@ export function buildNotificationCenterItem(item, index) {
   return wrap;
 }
 
-export function buildNotificationCenterActivityItem(item, index, formatTime) {
+function isRestoredActivity(item) {
+  return item?.message === "Event restored." || item?.message === "Event restored locally.";
+}
+
+function getNotificationActivityTitleMeta(item, relatedItem) {
+  const title = String(item?.title || "").trim();
+  const link = String(item?.link || "").trim();
+  if (title) {return { title, link, legacy: false };}
+  const relatedUndoAction = isRestoredActivity(item) ? relatedItem?.undoAction : null;
+  const event = (item?.undoAction || relatedUndoAction)?.removed?.event;
+  if (!event?.title) {return { title: "", link: "", legacy: false };}
+  const parsed = parseExternalEventTitle(event.title);
+  return {
+    title: parsed.displayTitle,
+    link: parsed.embeddedUrl || String(event.link || "").trim(),
+    legacy: true
+  };
+}
+
+function getNotificationActivityMessageText(item, legacy) {
+  const message = String(item?.message || "");
+  if (!legacy) {return message;}
+  const prefix = message.match(/^(Event deleted:|Delete failed; event hidden locally:)/);
+  return prefix ? prefix[1] : message;
+}
+
+function buildNotificationActivityMessage(item, index, relatedItem) {
+  const message = document.createElement("div");
+  message.className = "notification-center__item-message";
+  message.setAttribute("data-test-skedpal", `notification-center-activity-message-${index}`);
+  const { title: activityTitle, link: activityLink, legacy } = getNotificationActivityTitleMeta(item, relatedItem);
+  const messageText = getNotificationActivityMessageText(item, legacy);
+  message.textContent = activityTitle ? `${messageText} ` : messageText;
+  if (activityTitle && activityLink) {
+    const titleLink = document.createElement("a");
+    titleLink.className = "inline-flex items-center gap-1 text-lime-300 hover:text-lime-200 underline decoration-lime-400";
+    titleLink.href = activityLink;
+    titleLink.target = "_blank";
+    titleLink.rel = "noopener noreferrer";
+    titleLink.title = activityLink;
+    titleLink.textContent = activityTitle;
+    titleLink.setAttribute("data-test-skedpal", `notification-center-activity-link-${index}`);
+    titleLink.appendChild(buildOpenInNewTabIcon(`notification-center-activity-link-icon-${index}`));
+    message.appendChild(titleLink);
+  } else if (activityTitle) {
+    const titleText = document.createElement("span");
+    titleText.textContent = activityTitle;
+    titleText.setAttribute("data-test-skedpal", `notification-center-activity-title-${index}`);
+    message.appendChild(titleText);
+  }
+  return message;
+}
+
+export function buildNotificationCenterActivityItem(item, index, formatTime, relatedItem = null) {
   const wrap = document.createElement("div");
   wrap.className = "notification-center__item";
+  wrap.classList.add("notification-center__item--activity");
   wrap.setAttribute("data-test-skedpal", "notification-center-activity-item");
   const meta = document.createElement("div");
   meta.className = "notification-center__item-meta";
   meta.textContent = formatTime(item.createdAt) || "Just now";
   meta.setAttribute("data-test-skedpal", `notification-center-activity-meta-${index}`);
-  const message = document.createElement("div");
-  message.className = "notification-center__item-message";
-  message.textContent = item.message || "";
-  message.setAttribute("data-test-skedpal", `notification-center-activity-message-${index}`);
+  const message = buildNotificationActivityMessage(item, index, relatedItem);
   wrap.appendChild(meta);
   wrap.appendChild(message);
   if (typeof item.undoHandler === "function") {
+    wrap.classList.add("notification-center__item--undoable");
     const actions = document.createElement("div");
     actions.className = "notification-center__activity-actions";
     actions.setAttribute("data-test-skedpal", `notification-center-activity-actions-${index}`);
-    const undo = document.createElement("button");
-    undo.type = "button";
-    undo.className = "notification-center__activity-undo";
-    undo.textContent = item.undoLabel || "Undo";
-    undo.dataset.undoActivityId = item.id || "";
+    const undo = buildIconButton({
+      label: item.undoLabel || "Undo",
+      iconSvg: undoIconSvg,
+      className: "notification-center__activity-undo",
+      dataset: { undoActivityId: item.id || "" },
+      testId: `notification-center-activity-undo-${index}`,
+      iconTestId: `notification-center-activity-undo-icon-${index}`,
+      labelTestId: `notification-center-activity-undo-label-${index}`
+    });
     undo.setAttribute("data-undo-activity-id", item.id || "");
-    undo.setAttribute("data-test-skedpal", `notification-center-activity-undo-${index}`);
     actions.appendChild(undo);
     wrap.appendChild(actions);
   }
   return wrap;
+}
+
+export function buildNotificationActivityPagination({ page, totalPages, totalItems }) {
+  const pagination = document.createElement("div");
+  pagination.className = "notification-center__activity-pagination";
+  pagination.setAttribute("data-test-skedpal", "notification-center-activity-pagination");
+  const previous = buildIconButton({
+    label: "Previous activity page",
+    iconSvg: caretLeftIconSvg,
+    className: "notification-center__activity-pagination-button",
+    dataset: { notificationActivityPage: page - 1 },
+    testId: "notification-center-activity-page-previous",
+    iconTestId: "notification-center-activity-page-previous-icon",
+    labelTestId: "notification-center-activity-page-previous-label"
+  });
+  previous.disabled = page <= 1;
+  previous.setAttribute("aria-disabled", previous.disabled ? "true" : "false");
+  const pageLabel = document.createElement("div");
+  pageLabel.className = "notification-center__activity-pagination-label";
+  pageLabel.textContent = `Page ${page} of ${totalPages} · ${totalItems} activities`;
+  pageLabel.setAttribute("aria-live", "polite");
+  pageLabel.setAttribute("data-test-skedpal", "notification-center-activity-page-label");
+  const next = buildIconButton({
+    label: "Next activity page",
+    iconSvg: caretRightIconSvg,
+    className: "notification-center__activity-pagination-button",
+    dataset: { notificationActivityPage: page + 1 },
+    testId: "notification-center-activity-page-next",
+    iconTestId: "notification-center-activity-page-next-icon",
+    labelTestId: "notification-center-activity-page-next-label"
+  });
+  next.disabled = page >= totalPages;
+  next.setAttribute("aria-disabled", next.disabled ? "true" : "false");
+  pagination.appendChild(previous);
+  pagination.appendChild(pageLabel);
+  pagination.appendChild(next);
+  return pagination;
 }

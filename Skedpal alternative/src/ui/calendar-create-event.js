@@ -459,7 +459,7 @@ async function handleCalendarCreateSubmit(event) {
   event.preventDefault();
   const payload = buildCreatePayload();
   if (payload.error) {
-    showNotificationBanner(payload.error);
+    showNotificationBanner(payload.error, { trackActivity: false });
     return;
   }
   const isEditMode = Boolean(editExternalEventMeta?.eventId && editExternalEventMeta?.calendarId);
@@ -479,7 +479,7 @@ async function handleCalendarCreateSubmit(event) {
   markExternalEventsCacheDirty();
   calendarRenderHandler?.();
   closeCalendarCreateModal();
-  showNotificationBanner("Creating...");
+  showNotificationBanner("Creating...", { trackActivity: false });
   try {
     const created = await submitCreatePayload(getRuntime(), payload);
     replaceOptimisticCreatedEvent(optimisticEvent, created);
@@ -487,7 +487,8 @@ async function handleCalendarCreateSubmit(event) {
     await syncExternalEventsCache(state.calendarExternalEvents);
     calendarRenderHandler?.();
     showNotificationBanner("Event created.", {
-      autoHideMs: TWO_THOUSAND_FIVE_HUNDRED
+      autoHideMs: TWO_THOUSAND_FIVE_HUNDRED,
+      trackActivity: false
     });
   } catch (error) {
     console.warn("Create failed.", error);
@@ -496,7 +497,8 @@ async function handleCalendarCreateSubmit(event) {
     await syncExternalEventsCache(state.calendarExternalEvents);
     calendarRenderHandler?.();
     showNotificationBanner(error?.userMessage || "Create failed.", {
-      autoHideMs: THREE_THOUSAND_FIVE_HUNDRED
+      autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+      trackActivity: false
     });
   }
 }

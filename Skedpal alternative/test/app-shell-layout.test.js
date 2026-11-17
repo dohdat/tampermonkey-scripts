@@ -1082,7 +1082,7 @@ describe("app shell layout", () => {
     const sectionNavButtonSource = readProjectFile("src", "ui", "section-nav-button.js");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
-    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=theme-light-settings-v4"'));
+    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=theme-light-settings-v7"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
     assert.ok(!markup.includes('data-settings-section="sections"'));
@@ -1155,8 +1155,11 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="codex-features-title">Codex tools</h3>'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-sidebar"]{position:sticky;top:var(--space-1);'));
-    assert.ok(styles.includes('@media (min-width:900px){[data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-test-skedpal="settings-compact-rows"]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-feedback-notifications"],[data-test-skedpal="settings-reschedule-panel"],[data-test-skedpal="settings-task-status"]{grid-column:1/-1}'));
+    assert.ok(markup.includes('data-test-skedpal="settings-general-intro"'));
+    assert.ok(markup.includes('data-test-skedpal="settings-general-intro-title">General</h2>'));
+    assert.ok(styles.includes('[data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-test-skedpal="settings-general-intro"]{display:grid;gap:var(--space-0-1)}'));
+    assert.ok(styles.includes('@media (min-width:900px){[data-test-skedpal="settings-section-layout"]{grid-template-columns:200px minmax(0,56rem);justify-content:center}[data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-test-skedpal="settings-compact-rows"]{grid-template-columns:minmax(0,1fr);align-items:stretch}'));
+    assert.ok(styles.includes('[data-test-skedpal="floating-actions"]:is([data-view="settings"],[data-view="report"]) [data-test-skedpal="reschedule-btn"]{display:none}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"],[data-test-skedpal="report-section-button"]{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-0-75);min-width:0;padding:var(--space-0-75) var(--space-1);border-radius:var(--radius-ui-sm);font-size:var(--font-size-base);'));
     assert.ok(styles.includes('[data-test-skedpal="settings-section-button"].hidden{display:none!important}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"]:not(.hidden){display:grid}'));
@@ -1789,11 +1792,7 @@ describe("app shell layout", () => {
     assert.ok(actionsIndex !== -1 && disconnectIndex !== -1 && toggleIndex !== -1);
     assert.ok(actionsIndex < disconnectIndex);
     assert.ok(disconnectIndex < toggleIndex);
-    assert.ok(
-      css.includes(
-        '@media (min-width:900px){[data-test-skedpal="settings-google-calendar"],[data-test-skedpal="settings-backup"]{grid-column:1/-1}}'
-      )
-    );
+    assert.ok(css.includes('[data-test-skedpal="backup-trim"],[data-test-skedpal="google-calendar-disconnect"]{border:var(--size-1px) solid rgba(var(--color-red-400-rgb),.45);'));
   });
 
   it("groups feedback controls with one-off notifications", () => {

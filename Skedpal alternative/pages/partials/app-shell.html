@@ -1179,6 +1179,13 @@
             </div>
           </div>
           <div class="rounded-2xl border-slate-800 bg-slate-900/70 shadow-lg" data-test-skedpal="settings-compact-card">
+            <header class="settings-general-intro" data-test-skedpal="settings-general-intro">
+              <p class="settings-general-intro__eyebrow" data-test-skedpal="settings-general-intro-eyebrow">Settings</p>
+              <h2 class="settings-general-intro__title" data-test-skedpal="settings-general-intro-title">General</h2>
+              <p class="settings-general-intro__subtitle" data-test-skedpal="settings-general-intro-subtitle">
+                Configure workspace behavior, notifications, planning, and your connected data.
+              </p>
+            </header>
             <div class="divide-y divide-slate-800/70" data-test-skedpal="settings-compact-rows">
             <div class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="general">
               <div class="settings-general-card__header" data-test-skedpal="settings-sections-header">
@@ -1461,6 +1468,34 @@
                   <option value="timemap">TimeMap</option>
                   <option value="none">No background color</option>
                 </select>
+              </label>
+            </div>
+
+            <div class="hidden settings-general-card" data-test-skedpal="settings-notepad-auto-open" data-settings-panel="general">
+              <div class="settings-general-card__header" data-test-skedpal="notepad-auto-open-header">
+                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="notepad-auto-open-icon">
+                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="notepad-auto-open-icon-svg">
+                    <rect x="4" y="2.8" width="12" height="14.4" rx="1.5" data-test-skedpal="notepad-auto-open-icon-page"></rect>
+                    <path d="M6.8 7h6.4M6.8 10h6.4M6.8 13h4.2" stroke-linecap="round" data-test-skedpal="notepad-auto-open-icon-lines"></path>
+                  </svg>
+                </span>
+                <div class="settings-general-card__title-block" data-test-skedpal="notepad-auto-open-title-block">
+                  <h3 class="settings-general-card__title" data-test-skedpal="notepad-auto-open-title">Auto-open Notepad</h3>
+                  <p class="settings-general-card__subtitle" data-test-skedpal="notepad-auto-open-subtitle">Open Online Notepad beside pages whose URLs match one of these regular expressions.</p>
+                </div>
+              </div>
+              <label class="settings-general-field" data-test-skedpal="notepad-auto-open-label">
+                <span class="sr-only" data-test-skedpal="notepad-auto-open-label-text">Website URL regular expressions</span>
+                <textarea
+                  id="notepad-auto-open-patterns"
+                  class="field-input text-sm"
+                  rows="4"
+                  data-test-skedpal="notepad-auto-open-patterns-input"
+                  title="Enter one website URL regular expression per line"
+                  aria-label="Website URL regular expressions"
+                  placeholder="^https://example\\.com/"
+                ></textarea>
+                <span class="settings-general-field-help" data-test-skedpal="notepad-auto-open-hint">One regular expression per line. Matching pages open Online Notepad beside them.</span>
               </label>
             </div>
 

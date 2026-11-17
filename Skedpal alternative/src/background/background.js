@@ -40,6 +40,7 @@ import {
 } from "./calendar-event-reminders.js";
 import { createTaskDeadlineReminderAlarmHandler, handleTaskDeadlineReminderUpdatedMessage, syncTaskDeadlineReminderAlarm } from "./task-deadline-reminders.js";
 import { ensureContextMenu, handleContextMenuClick } from "./context-menu.js";
+import { registerNotepadAutoOpenTabUpdated } from "./notepad-auto-open.js";
 import { buildSequentialSingleDeferredIds } from "./deferred-utils.js";
 import {
   createAlarmHandler,
@@ -626,6 +627,7 @@ chrome.alarms?.onAlarm?.addListener(handleCalendarEventReminderAlarm);
 chrome.alarms?.onAlarm?.addListener(handleTaskDeadlineReminderAlarm);
 
 chrome.contextMenus?.onClicked?.addListener(handleContextMenuClick);
+registerNotepadAutoOpenTabUpdated();
 
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 

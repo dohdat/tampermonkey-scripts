@@ -56,10 +56,8 @@ import {
 import { applyAnimationsSetting, applyTheme } from "./theme.js";
 import { resetTaskCompletionSoundContext } from "./task-completion-sound.js";
 import { initSidebarAlwaysOpenSetting } from "./settings-sidebar.js";
-import { initThemeSettings } from "./settings-theme.js";
-
-const {
-  horizonInput,
+import { initThemeSettings } from "./settings-theme.js"; import { initNotepadAutoOpenSetting } from "./settings-notepad.js";
+const { horizonInput,
   backupNowBtn,
   backupExportBtn,
   backupImportBtn,
@@ -72,7 +70,6 @@ const {
   animationsEnabledCheckbox,
   taskBackgroundModeSelect
 } = domRefs;
-
 function setBackupStatus(message) {
   if (!backupStatus) {return;}
   backupStatus.textContent = message;
@@ -615,6 +612,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initCodexFeatureSettings(persistSettingsSafely));
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));
+  cleanupFns.push(initNotepadAutoOpenSetting(persistSettingsSafely));
   cleanupFns.push(initSettingsSectionNav());
   cleanupFns.push(initTaskZonesSettings(persistSettings));
   cleanupFns.push(initTaskBatchesSettings(persistSettings));

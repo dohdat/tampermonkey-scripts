@@ -52,6 +52,7 @@ const DEFAULT_SETTINGS = {
   collapsedFutureTaskZones: [],
   lastPrunedAt: null,
   groqApiKey: "",
+  notepadAutoOpenUrlPatterns: [],
   taskBackgroundMode: "priority",
   sections: DEFAULT_SECTIONS,
   subsections: {
@@ -63,14 +64,8 @@ const FRESH_DEFAULT_SETTINGS = {
   ...DEFAULT_SETTINGS,
   defaultTimeMapId: DEFAULT_WORK_TIMEMAP.id
 };
-
 let dbPromise = null, cachedIndexedDbFactory = null;
-
-function resetCachedDb() {
-  cachedIndexedDbFactory = indexedDB;
-  dbPromise = null;
-}
-
+function resetCachedDb() { cachedIndexedDbFactory = indexedDB; dbPromise = null; }
 function shouldRetryTransactionOpen(error) {
   return error?.name === "InvalidStateError";
 }

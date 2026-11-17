@@ -1065,6 +1065,8 @@ describe("task image viewer", () => {
     assert.strictEqual(global.window.__lastLightGalleryInstance.settings.slideDelay, 0);
     assert.strictEqual(global.window.__lastLightGalleryInstance.settings.zoomFromOrigin, false);
     assert.strictEqual(global.window.__lastLightGalleryInstance.settings.scale, 1.3);
+    assert.strictEqual(global.window.__lastLightGalleryInstance.settings.closeOnTap, false);
+    assert.strictEqual(global.window.__lastLightGalleryInstance.settings.closable, true);
 
     const zoomOutBtn = findByTestAttr(body, "task-image-viewer-zoom-out");
     const zoomInBtn = findByTestAttr(body, "task-image-viewer-zoom-in");

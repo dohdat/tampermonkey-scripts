@@ -42,7 +42,9 @@ export function buildTaskImageViewerSettings(globals) {
     loop: true,
     hideControlOnEnd: false,
     closeOnTap: false,
-    closable: false,
+    // Enables LightGallery's explicit toolbar close button; closeOnTap above
+    // still keeps outside clicks from dismissing the viewer.
+    closable: true,
     download: false,
     counter: true,
     appendCounterTo: ".lg-toolbar",

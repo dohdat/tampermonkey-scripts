@@ -1,10 +1,14 @@
 import assert from "assert";
 import { describe, it } from "mocha";
 import {
+  getNotepadAutoOpenPageUrl,
+  getNotepadAutoOpenPageUrlError,
   getNotepadAutoOpenUrlPatternError,
   matchesNotepadAutoOpenUrl,
+  normalizeNotepadAutoOpenPageUrl,
   normalizeNotepadAutoOpenUrlPatterns
 } from "../src/core/notepad-auto-open.js";
+import { ONLINE_NOTEPAD_URL } from "../src/constants.js";
 import {
   createNotepadAutoOpenTabUpdatedHandler,
   registerNotepadAutoOpenTabUpdated,
@@ -29,6 +33,7 @@ describe("Notepad auto-open", () => {
   it("does not match the Notepad tab itself", () => {
     const settings = { notepadAutoOpenUrlPatterns: ["onlinenotepad"] };
     assert.strictEqual(shouldAutoOpenNotepadForUrl("https://onlinenotepad.org/notepad", settings), false);
+    assert.strictEqual(shouldAutoOpenNotepadForUrl("https://onlinenotepad.org/notepad?note=project-plan", settings), false);
     assert.strictEqual(shouldAutoOpenNotepadForUrl("https://example.com/docs", settings), false);
     assert.strictEqual(
       shouldAutoOpenNotepadForUrl("https://example.com/docs", {
@@ -36,19 +41,47 @@ describe("Notepad auto-open", () => {
       }),
       true
     );
+    assert.strictEqual(
+      shouldAutoOpenNotepadForUrl("https://notepad.is/", {
+        notepadAutoOpenPageUrl: "https://notepad.is/",
+        notepadAutoOpenUrlPatterns: ["notepad\\.is"]
+      }),
+      false
+    );
+  });
+
+  it("uses a selected Notepad page and falls back safely", () => {
+    const selectedPageUrl = "https://notepad.is/";
+    assert.strictEqual(normalizeNotepadAutoOpenPageUrl("  "), ONLINE_NOTEPAD_URL);
+    assert.strictEqual(getNotepadAutoOpenPageUrlError(selectedPageUrl), "");
+    assert.strictEqual(
+      getNotepadAutoOpenPageUrl({ notepadAutoOpenPageUrl: selectedPageUrl }),
+      selectedPageUrl
+    );
+    assert.strictEqual(getNotepadAutoOpenPageUrlError("ftp://notepad.is/"), "Use an HTTP or HTTPS Notepad page URL.");
+    assert.strictEqual(
+      getNotepadAutoOpenPageUrl({ notepadAutoOpenPageUrl: "ftp://notepad.is/" }),
+      ONLINE_NOTEPAD_URL
+    );
   });
 
   it("opens Notepad next to a tab only after a matching URL update", async () => {
     const openedTabs = [];
     const handler = createNotepadAutoOpenTabUpdatedHandler({
-      getSettingsFn: async () => ({ notepadAutoOpenUrlPatterns: ["^https://example\\.com/"] }),
-      openNotepadFn: async (tab) => openedTabs.push(tab)
+      getSettingsFn: async () => ({
+        notepadAutoOpenPageUrl: "https://notepad.is/",
+        notepadAutoOpenUrlPatterns: ["^https://example\\.com/"]
+      }),
+      openNotepadFn: async (tab, pageUrl) => openedTabs.push({ tab, pageUrl })
     });
     const tab = { id: 42, windowId: 7 };
     assert.strictEqual(await handler(42, {}, tab), false);
     assert.strictEqual(await handler(42, { url: "https://other.example/" }, tab), false);
     assert.strictEqual(await handler(42, { url: "https://example.com/docs" }, tab), true);
-    assert.deepStrictEqual(openedTabs, [tab]);
+    assert.deepStrictEqual(openedTabs, [{
+      tab,
+      pageUrl: "https://notepad.is/"
+    }]);
   });
 
   it("contains settings and open failures", async () => {

@@ -561,7 +561,7 @@ export const domRefs = {
   taskTemplateToggleBtn: document.getElementById("task-template-toggle"),
   taskTemplateList: document.getElementById("task-template-list"),
   taskTemplateListWrap: document.getElementById("task-template-list-wrap"),
-  taskBackgroundModeSelect: document.getElementById("task-background-mode"), notepadAutoOpenPatternsInput: document.getElementById("notepad-auto-open-patterns"),
+  taskBackgroundModeSelect: document.getElementById("task-background-mode"), notepadAutoOpenPatternsInput: document.getElementById("notepad-auto-open-patterns"), notepadAutoOpenPageUrlInput: document.getElementById("notepad-auto-open-page-url"),
   calendarView: document.getElementById("calendar"),
   calendarGrid: document.getElementById("calendar-grid"), calendarRescheduleLoading: queryByTestId("calendar-reschedule-loading"), calendarRescheduleVeil: queryByTestId("calendar-reschedule-veil"),
   calendarTitle: document.getElementById("calendar-title"),

@@ -5,6 +5,7 @@ import {
   ensureContextMenu,
   extractUrlFromText,
   findLinkTextInPage,
+  getConfiguredNotepadPageUrl,
   handleContextMenuClick,
   openSkedpalCreateTaskOverlayInPage
 } from "../src/background/context-menu.js";
@@ -310,6 +311,42 @@ describe("background context menu helpers", () => {
       splitWithTabId: 7,
       windowId: 3
     }]);
+  });
+
+  it("uses the configured Notepad page for the context-menu action", async () => {
+    const createdTabs = [];
+    globalThis.chrome = {
+      tabs: {
+        create(payload) {
+          createdTabs.push(payload);
+        }
+      }
+    };
+
+    await handleContextMenuClick(
+      { menuItemId: OPEN_NOTEPAD_MENU_ID },
+      { id: 7, windowId: 3, splitViewId: -1 },
+      { getSettingsFn: async () => ({ notepadAutoOpenPageUrl: "https://notepad.is/" }) }
+    );
+
+    assert.deepStrictEqual(createdTabs, [{
+      url: "https://notepad.is/",
+      splitWithTabId: 7,
+      windowId: 3
+    }]);
+  });
+
+  it("falls back to Online Notepad when the configured page cannot load", async () => {
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+      assert.strictEqual(
+        await getConfiguredNotepadPageUrl(async () => { throw new Error("settings unavailable"); }),
+        ONLINE_NOTEPAD_URL
+      );
+    } finally {
+      console.warn = originalWarn;
+    }
   });
 
   it("opens Online Notepad in a regular tab when the clicked tab is already split", async () => {

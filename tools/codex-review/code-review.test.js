@@ -232,6 +232,22 @@ test("getReviewContext reads source and target branches from the merge request h
   }
 });
 
+test("buildFreshPreviewUrl bypasses cached preview responses without changing the app route", () => {
+  const originalDateNow = Date.now;
+  Date.now = () => 1731736800000;
+
+  try {
+    const freshUrl = new URL(GitLabAutoReviewers.buildFreshPreviewUrl(
+      "https://preview-server.lab0.observability.splunkcloud.com/olly/preview/refs/changes/abc123/app/?preview_refresh=old",
+    ));
+
+    assert.equal(freshUrl.pathname, "/olly/preview/refs/changes/abc123/app/");
+    assert.equal(freshUrl.searchParams.get("preview_refresh"), "1731736800000");
+  } finally {
+    Date.now = originalDateNow;
+  }
+});
+
 test("flow button labels keep local and remote flows separate", () => {
   assert.equal(
     GitLabAutoReviewers.getPowerShellFlowButtonLabel(),

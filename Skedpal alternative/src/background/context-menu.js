@@ -9,6 +9,8 @@ import {
   OPEN_NOTEPAD_MENU_TITLE,
   SPLIT_VIEW_ID_NONE
 } from "../constants.js";
+import { getNotepadAutoOpenPageUrl } from "../core/notepad-auto-open.js";
+import { getSettings } from "../data/db.js";
 import { quickCreateTask } from "./quick-create-task.js";
 
 const URL_PATTERN = /https?:\/\/[^\s]+/i;
@@ -185,10 +187,10 @@ function createNotepadTab(createProperties) {
   return Promise.resolve(chrome.tabs.create(createProperties));
 }
 
-export async function openNotepadInSplitView(tab) {
+export async function openNotepadInSplitView(tab, notepadUrl = ONLINE_NOTEPAD_URL) {
   if (canOpenSplitView(tab)) {
     const splitProperties = {
-      url: ONLINE_NOTEPAD_URL,
+      url: notepadUrl,
       splitWithTabId: tab.id
     };
     if (typeof tab.windowId === "number") {
@@ -201,7 +203,16 @@ export async function openNotepadInSplitView(tab) {
       console.warn("Failed to open Online Notepad in split view; opening a regular tab instead.", error);
     }
   }
-  await createNotepadTab({ url: ONLINE_NOTEPAD_URL });
+  await createNotepadTab({ url: notepadUrl });
+}
+
+export async function getConfiguredNotepadPageUrl(getSettingsFn = getSettings) {
+  try {
+    return getNotepadAutoOpenPageUrl(await getSettingsFn());
+  } catch (error) {
+    console.warn("Failed to load the configured Notepad page URL.", error);
+    return ONLINE_NOTEPAD_URL;
+  }
 }
 
 function showQuickCreateNotification(task) {
@@ -216,7 +227,7 @@ function showQuickCreateNotification(task) {
 
 export async function handleContextMenuClick(info, tab, options = {}) {
   if (info.menuItemId === OPEN_NOTEPAD_MENU_ID) {
-    await openNotepadInSplitView(tab);
+    await openNotepadInSplitView(tab, await getConfiguredNotepadPageUrl(options.getSettingsFn));
     return;
   }
   if (!isCreateTaskMenuItem(info.menuItemId)) {return;}

@@ -33,6 +33,7 @@ export const NOTIFICATION_ACTIVITY_SETTINGS_KEY = "notificationActivities";
 export const NOTIFICATION_ACTIVITY_RETENTION_MS = TWO * MS_PER_DAY;
 export const NOTIFICATION_ACTIVITY_PAGE_SIZE = TWENTY;
 export const NOTEPAD_AUTO_OPEN_URL_PATTERNS_SETTINGS_KEY = "notepadAutoOpenUrlPatterns";
+export const NOTEPAD_AUTO_OPEN_PAGE_URL_SETTINGS_KEY = "notepadAutoOpenPageUrl";
 export const NOTIFICATION_ACTIVITY_IGNORED_MESSAGES = Object.freeze([
   "Changes reverted.",
   "Creating...",

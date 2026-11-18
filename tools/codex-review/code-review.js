@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.67
+// @version      0.68
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -403,6 +403,15 @@ var GitLabAutoReviewers = (function () {
             '  background: #5aa1e7;' +
             '  border-color: #5aa1e7;' +
             '}' +
+            '.auto-reviewers-btn[data-variant="preview"] {' +
+            '  background: #0f766e;' +
+            '  border-color: #0f766e;' +
+            '  color: #ffffff;' +
+            '}' +
+            '.auto-reviewers-btn[data-variant="preview"]:hover {' +
+            '  background: #0d9488;' +
+            '  border-color: #0d9488;' +
+            '}' +
             '.auto-reviewers-btn[data-variant="backend"] {' +
             '  background: #2f7f58;' +
             '  border-color: #2f7f58;' +
@@ -551,30 +560,33 @@ var GitLabAutoReviewers = (function () {
         var deploymentLinks = document.querySelectorAll('a[href]');
 
         for (var index = 0; index < deploymentLinks.length; index += 1) {
-            var environmentLink = deploymentLinks[index];
-            var linkText = normalizeText(environmentLink.textContent);
+            var previewUrl = new URL(deploymentLinks[index].href);
 
-            // GitLab labels the environment link as, for example,
-            // "preview/olly/feature-branch" in the merge request pipeline.
-            if (!/\bpreview\//.test(linkText)) {
+            if (
+                previewUrl.hostname !== 'preview-server.lab0.observability.splunkcloud.com' ||
+                !/^\/olly\/preview\/refs\/changes\//.test(previewUrl.pathname)
+            ) {
                 continue;
             }
 
-            // The environment-name link opens GitLab's environment details. The
-            // neighboring "View app" link is the deployed preview itself.
-            var container = environmentLink.parentElement;
-            while (container && container !== document.body) {
-                var appLinks = container.querySelectorAll('a[href]');
-                for (var appIndex = 0; appIndex < appLinks.length; appIndex += 1) {
-                    if (normalizeText(appLinks[appIndex].textContent) === 'view app') {
-                        return appLinks[appIndex].href;
-                    }
-                }
-                container = container.parentElement;
+            if (!/\/app\/?$/.test(previewUrl.pathname)) {
+                previewUrl = new URL('app/', previewUrl.href);
             }
+
+            return previewUrl.href;
         }
 
         return '';
+    }
+
+    function buildFreshPreviewUrl(previewUrl) {
+        var freshPreviewUrl = new URL(previewUrl);
+
+        // Preview deployments can be rebuilt at the same route. Give each
+        // explicit Open preview action a unique URL so the browser does not
+        // reuse a previous document or asset cache entry.
+        freshPreviewUrl.searchParams.set('preview_refresh', String(Date.now()));
+        return freshPreviewUrl.href;
     }
 
     function openPreviewDeployment() {
@@ -585,8 +597,8 @@ var GitLabAutoReviewers = (function () {
             return false;
         }
 
-        window.open(previewUrl, '_blank', 'noopener');
-        setStatusMessage('Opened the preview deployment.', 'success');
+        window.open(buildFreshPreviewUrl(previewUrl), '_blank', 'noopener');
+        setStatusMessage('Opened a fresh preview deployment.', 'success');
         return true;
     }
 
@@ -632,7 +644,7 @@ var GitLabAutoReviewers = (function () {
             previewButton = createButton({
                 label: 'Open preview',
                 busyLabel: 'Opening preview...',
-                variant: 'frontend',
+                variant: 'preview',
                 testId: 'gitlab-open-preview',
                 title: 'Open this merge request\'s preview deployment',
                 callback: openPreviewDeployment
@@ -1791,6 +1803,7 @@ var GitLabAutoReviewers = (function () {
         addCustomButtons: addCustomButtons,
         buildCodexLaunchUrl: buildCodexLaunchUrl,
         buildCodexWindowTitle: buildCodexWindowTitle,
+        buildFreshPreviewUrl: buildFreshPreviewUrl,
         buildReviewPrompt: buildReviewPrompt,
         copyReviewPrompt: copyReviewPrompt,
         expandEnvironmentsForPreview: expandEnvironmentsForPreview,

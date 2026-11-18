@@ -1,6 +1,7 @@
-import { ONLINE_NOTEPAD_URL } from "../constants.js";
 import { getSettings } from "../data/db.js";
 import {
+  getNotepadAutoOpenPageUrl,
+  isNotepadAutoOpenPageUrl,
   matchesNotepadAutoOpenUrl,
   NOTEPAD_AUTO_OPEN_URL_PATTERNS_SETTINGS_KEY
 } from "../core/notepad-auto-open.js";
@@ -10,7 +11,7 @@ export function shouldAutoOpenNotepadForUrl(url, settings = {}) {
   const targetUrl = String(url || "").trim();
   return Boolean(
     targetUrl &&
-    !targetUrl.startsWith(ONLINE_NOTEPAD_URL) &&
+    !isNotepadAutoOpenPageUrl(targetUrl, settings) &&
     matchesNotepadAutoOpenUrl(
       targetUrl,
       settings[NOTEPAD_AUTO_OPEN_URL_PATTERNS_SETTINGS_KEY]
@@ -27,7 +28,7 @@ export function createNotepadAutoOpenTabUpdatedHandler(options = {}) {
     try {
       const settings = await getSettingsFn();
       if (!shouldAutoOpenNotepadForUrl(url, settings)) {return false;}
-      await openNotepadFn(tab);
+      await openNotepadFn(tab, getNotepadAutoOpenPageUrl(settings));
       return true;
     } catch (error) {
       console.warn("Failed to auto-open Online Notepad.", error);

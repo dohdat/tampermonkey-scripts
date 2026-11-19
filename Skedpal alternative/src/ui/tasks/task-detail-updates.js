@@ -116,7 +116,7 @@ export function syncTaskChecklistCompletionControl(task) {
   });
 }
 
-export function previewTaskNotesDraft(task, notes) {
+export function previewTaskNotesDraft(task, notes, { deferTitleUpdates = false } = {}) {
   if (!task) {return;}
   const nextNotes = notes || "";
   task.notes = nextNotes;
@@ -128,6 +128,7 @@ export function previewTaskNotesDraft(task, notes) {
     }
   }
   syncTaskChecklistCompletionControl(task);
+  if (deferTitleUpdates) {return;}
   syncTaskChecklistTitle(task);
   syncCalendarChecklistTitles(task);
 }
@@ -170,16 +171,18 @@ export async function updateTaskDetailField(task, updates) {
   emitTaskCacheUpdated();
 }
 
-export async function updateTaskNotesDraft(task, notes) {
+export async function updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates } = {}) {
   if (!task) {return;}
   const updatedTask = { ...task, notes: notes || "" };
   await saveTask(updatedTask);
   state.tasksCache = mergeTasksIntoCache(state.tasksCache, [updatedTask]);
   task.notes = updatedTask.notes;
   syncTaskNotesSummaryButton(updatedTask);
-  syncTaskChecklistTitle(updatedTask);
   syncTaskChecklistCompletionControl(updatedTask);
-  await refreshCalendarViewFromCache();
+  if (!shouldDeferTitleUpdates?.()) {
+    syncTaskChecklistTitle(updatedTask);
+    await refreshCalendarViewFromCache();
+  }
   emitTaskCacheUpdated();
 }
 

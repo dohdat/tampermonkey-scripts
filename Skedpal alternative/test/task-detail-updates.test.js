@@ -228,6 +228,27 @@ describe("task detail updates", () => {
     assert.strictEqual(existingButton.attributes["aria-pressed"], "false");
   });
 
+  it("persists checklist changes while a calendar modal has deferred title updates", async () => {
+    const task = { id: "notes-deferred", title: "Prep", notes: "[ ] Milk", checklistTitleEnabled: true };
+    const card = new FakeElement("div");
+    card.dataset.taskId = task.id;
+    const title = new FakeElement("span");
+    title.setAttribute("data-test-skedpal", "task-title");
+    card.appendChild(title);
+    const button = new FakeElement("button");
+    button.setAttribute("data-test-skedpal", "task-complete-btn");
+    card.appendChild(button);
+    button.disabled = true;
+    global.document.querySelectorAll = () => [card];
+    state.tasksCache = [task];
+
+    await updateTaskNotesDraft(task, "[x] Milk", { shouldDeferTitleUpdates: () => true });
+
+    assert.strictEqual((await getAllTasks()).find((entry) => entry.id === task.id).notes, "[x] Milk");
+    assert.strictEqual(button.disabled, false);
+    assert.strictEqual(title.children.length, 0);
+  });
+
   it("refreshes the active calendar view after inline notes change", async () => {
     const calendarGrid = new FakeElement("div");
     const appShell = new FakeElement("div");

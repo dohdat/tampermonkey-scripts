@@ -23,6 +23,8 @@ import {
 import {
   clearActiveCalendarEventModalState,
   getActiveCalendarEventModalState,
+  getDeferredCalendarEventChecklistTitle,
+  releaseCalendarEventChecklistTitle,
   setActiveExternalCalendarEventModalState,
   setActiveTaskCalendarEventModalState
 } from "./calendar-event-modal-state.js";
@@ -53,6 +55,7 @@ import { setExternalEventCollapsedOverride } from "./calendar-external-overrides
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js"; import { completeCalendarEventModalTask } from "./calendar-event-modal-complete.js";
 import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
+import { refreshCalendarEventChecklistTitles } from "./calendar-event-modal-checklist-title.js";
 
 let calendarEventModalInitializedFor = null; let calendarEventModalCleanupFns = [];
 let selectedCalendarEventAnchor = null;
@@ -128,7 +131,9 @@ export function closeCalendarEventModal() {
   resetCalendarModalPosition(calendarEventModal);
   cleanupCalendarEventModalDetails();
   setSelectedCalendarEventAnchor(null);
+  const deferredTitle = releaseCalendarEventChecklistTitle();
   clearActiveCalendarEventModalState();
+  if (deferredTitle) {refreshCalendarEventChecklistTitles(deferredTitle.id);}
 }
 
 function closeCalendarEventModalForNavigation() {
@@ -204,7 +209,10 @@ function applyCalendarEventModalFields(task, eventMeta) {
     "calendar-event-modal-title",
     model.title
   );
-  renderTaskChecklistTitle(domRefs.calendarEventModalTitle, displayTask);
+  const deferredTitle = getDeferredCalendarEventChecklistTitle(task.id);
+  renderTaskChecklistTitle(domRefs.calendarEventModalTitle, deferredTitle
+    ? { ...displayTask, notes: getTaskNotesForRepeatOccurrence(deferredTitle, eventMeta) }
+    : displayTask);
   if (model.timeText) {
     setCalendarModalText(
       domRefs.calendarEventModalTime,
@@ -295,6 +303,7 @@ export function openCalendarEventModal(eventMeta, anchorEl = null) {
   if (!calendarEventModal || !eventMeta) {return;}
   const task = state.tasksCache.find((entry) => entry.id === eventMeta.taskId);
   if (!task) {return;}
+  if (isCalendarModalOpen()) {closeCalendarEventModal();}
   setSelectedCalendarEventAnchor(anchorEl);
   setActiveTaskCalendarEventModalState(task, eventMeta);
   setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");
@@ -314,6 +323,7 @@ export function openExternalEventModal(event, anchorEl = null) {
     "calendar-event-modal"
   );
   if (!calendarEventModal || !event) {return;}
+  if (isCalendarModalOpen()) {closeCalendarEventModal();}
   setSelectedCalendarEventAnchor(anchorEl);
   setActiveExternalCalendarEventModalState(event, anchorEl);
   setCalendarModalEyebrow(domRefs.calendarEventModalEyebrow, "");

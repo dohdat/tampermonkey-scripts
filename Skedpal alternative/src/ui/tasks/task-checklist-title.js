@@ -38,10 +38,14 @@ export function shouldShowTaskChecklistTitle(task = {}) {
   return Boolean(task?.checklistTitleEnabled && getTaskChecklistTitleItems(task?.notes || "").length);
 }
 
+function getChecklistItemsInTitleOrder(notes) {
+  return getTaskChecklistTitleItems(notes).sort((a, b) => Number(a.checked) - Number(b.checked));
+}
+
 export function getTaskChecklistTitleText(task = {}, fallbackTitle = "Untitled task") {
   const title = String(task?.title || "").trim() || fallbackTitle;
   if (!shouldShowTaskChecklistTitle(task)) {return title;}
-  const checklistText = getTaskChecklistTitleItems(task.notes).map((item) => item.text).join(", ");
+  const checklistText = getChecklistItemsInTitleOrder(task.notes).map((item) => item.text).join(", ");
   return `${title}${TASK_CHECKLIST_TITLE_SEPARATOR}${checklistText}`;
 }
 
@@ -62,7 +66,7 @@ export function appendTaskChecklistTitleSuffix(container, task = {}) {
   const suffix = document.createElement("span");
   suffix.setAttribute("data-test-skedpal", "task-checklist-title-suffix");
   suffix.appendChild(document.createTextNode(TASK_CHECKLIST_TITLE_SEPARATOR));
-  getTaskChecklistTitleItems(task.notes).forEach((item, index) => {
+  getChecklistItemsInTitleOrder(task.notes).forEach((item, index) => {
     appendChecklistTitleItem(suffix, item, index);
   });
   container.appendChild(suffix);

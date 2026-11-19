@@ -20,6 +20,7 @@ import {
   shouldShowTaskChecklistTitle
 } from "./tasks/task-checklist-title.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
+import { getDeferredCalendarEventChecklistTitle } from "./calendar-event-modal-state.js";
 import { buildOpenInNewTabIcon, isStartFromNotToday } from "./utils.js";
 
 function getEmbeddedMeetingUrl(url) {
@@ -167,9 +168,10 @@ function getTaskTitleIndicatorState(event, source) {
 function getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle) {
   if (source !== "task" || hasTitleOverride) {return null;}
   const event = item?.event || {};
+  const deferredTask = getDeferredCalendarEventChecklistTitle(event.taskId);
   return {
     checklistTitleEnabled: event.checklistTitleEnabled,
-    notes: event.notes || "",
+    notes: deferredTask ? getTaskNotesForRepeatOccurrence(deferredTask, event.start) : event.notes || "",
     title: event.originalTaskTitle || fallbackTitle
   };
 }
@@ -238,7 +240,8 @@ export function syncCalendarEventChecklistTitle(block, task = {}) {
     '[data-test-skedpal="calendar-event-title-link-text"], [data-test-skedpal="calendar-event-title-text"], [data-test-skedpal="calendar-event-title"]'
   );
   if (!title) {return false;}
-  const occurrenceTask = { ...task, notes: getTaskNotesForRepeatOccurrence(task, occurrenceStart) };
+  const titleTask = getDeferredCalendarEventChecklistTitle(task.id) || task;
+  const occurrenceTask = { ...task, notes: getTaskNotesForRepeatOccurrence(titleTask, occurrenceStart) };
   renderTaskChecklistTitle(title, occurrenceTask);
   block.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(occurrenceTask));
   return true;

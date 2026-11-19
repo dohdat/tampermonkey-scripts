@@ -8,10 +8,10 @@ import { buildTaskNotesActions, buildTaskNotesEditorHolder } from "./tasks/task-
 import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
 import { extractTaskNotesPlainText, renderTaskNotesHtml } from "./tasks/task-notes.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
-import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
 import { setTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
 import { updateCalendarEventModalChecklistTitle } from "./calendar-event-modal-checklist-title.js";
+import { deferCalendarEventChecklistTitle, getDeferredCalendarEventChecklistTitle } from "./calendar-event-modal-state.js";
 
 let detailZoomButtons = [], detailZoomHandler = null, detailActionButtons = [], detailActionHandler = null;
 let detailDateClearButtons = [], detailDateClearHandler = null, detailNotesEditorCleanups = [];
@@ -239,16 +239,18 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
     task,
     initialHtml: renderTaskNotesHtml(task?.notes || ""),
     onNotesChange: (notes) => {
+      deferCalendarEventChecklistTitle(task);
       Object.assign(task, setTaskNotesForRepeatOccurrence(task, notes, occurrence));
-      previewTaskNotesDraft(task, task.notes);
-      renderTaskChecklistTitle(document.getElementById("calendar-event-modal-title"), task);
+      previewTaskNotesDraft(task, task.notes, { deferTitleUpdates: Boolean(getDeferredCalendarEventChecklistTitle(task.id)) });
       syncCalendarEventModalChecklistCompletion(task);
     },
     onSave: async (notes) => {
+      deferCalendarEventChecklistTitle(task);
       Object.assign(task, setTaskNotesForRepeatOccurrence(task, notes, occurrence));
-      await updateTaskNotesDraft(task, task.notes);
-      renderTaskChecklistTitle(document.getElementById("calendar-event-modal-title"), task);
-      syncCalendarEventModalChecklistCompletion(task);
+      await updateTaskNotesDraft(task, task.notes, {
+        shouldDeferTitleUpdates: () => Boolean(getDeferredCalendarEventChecklistTitle(task.id))
+      });
+      if (getDeferredCalendarEventChecklistTitle(task.id)) {syncCalendarEventModalChecklistCompletion(task);}
     },
     onChecklistTitleChange: (checked) => updateCalendarEventModalChecklistTitle(task, checked)
   });
@@ -262,6 +264,7 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
     cleanupActions();
     editorActions();
   };
+  cleanup.flushPendingChanges = editorActions.flushPendingChanges;
   detailNotesEditorCleanups.push(cleanup);
   return cleanup;
 }

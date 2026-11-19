@@ -486,7 +486,10 @@ describe("calendar event modal", () => {
     assert.strictEqual(getActionButton(refs, "complete").disabled, false);
   });
 
-  it("opens and closes the task modal", () => {
+  it("opens and closes the task modal and releases deferred checklist titles", async () => {
+    const { deferCalendarEventChecklistTitle, getDeferredCalendarEventChecklistTitle } = await import(
+      "../src/ui/calendar-event-modal-state.js"
+    );
     const eventMeta = {
       taskId: "task-1",
       timeMapId: "tm-1",
@@ -498,12 +501,15 @@ describe("calendar event modal", () => {
     openCalendarEventModal(eventMeta);
     assert.strictEqual(isCalendarEventModalOpen(), true);
     assert.strictEqual(refs.modal.hidden, false);
+    deferCalendarEventChecklistTitle(state.tasksCache.find((task) => task.id === eventMeta.taskId));
+    assert.ok(getDeferredCalendarEventChecklistTitle(eventMeta.taskId));
 
     closeCalendarEventModal();
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
     assert.strictEqual(refs.modal.hidden, true);
     assert.strictEqual(isCalendarEventModalOpen(), false);
+    assert.strictEqual(getDeferredCalendarEventChecklistTitle(eventMeta.taskId), null);
   });
 
   it("closes the mounted modal when the cached modal reference is detached", () => {

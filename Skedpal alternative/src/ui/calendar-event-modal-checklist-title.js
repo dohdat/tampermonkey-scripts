@@ -1,6 +1,13 @@
 import { domRefs } from "./constants.js";
-import { updateTaskDetailField } from "./tasks/task-detail-updates.js";
+import { state } from "./state/page-state.js";
+import { refreshCalendarViewFromCache, syncTaskChecklistTitle, updateTaskDetailField } from "./tasks/task-detail-updates.js";
 import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
+
+export function refreshCalendarEventChecklistTitles(taskId) {
+  const task = state.tasksCache.find((entry) => entry.id === taskId);
+  if (task) {syncTaskChecklistTitle(task);}
+  void refreshCalendarViewFromCache().catch((error) => console.warn("Failed to refresh calendar checklist titles.", error));
+}
 
 export async function updateCalendarEventModalChecklistTitle(task, checked) {
   const previousValue = Boolean(task.checklistTitleEnabled);

@@ -17,15 +17,20 @@ const {
   renderTaskChecklistTitle,
   shouldShowTaskChecklistTitle
 } = await import("../src/ui/tasks/task-checklist-title.js");
-const { syncCalendarEventChecklistTitle } = await import("../src/ui/calendar-event-title.js");
+const { buildEventTitle, syncCalendarEventChecklistTitle } = await import("../src/ui/calendar-event-title.js");
 const { previewTaskNotesDraft } = await import("../src/ui/tasks/task-detail-updates.js");
+const {
+  clearActiveCalendarEventModalState,
+  deferCalendarEventChecklistTitle,
+  setActiveTaskCalendarEventModalState
+} = await import("../src/ui/calendar-event-modal-state.js");
 
 class FakeTitleNode {
   constructor() {
     this.attributes = {};
     this.children = [];
     this.listeners = {};
-    this.classList = { toggle: () => {} };
+    this.classList = { add: () => {}, toggle: (name, enabled) => { if (enabled) {this.className = name;} } };
   }
 
   appendChild(node) {
@@ -121,11 +126,12 @@ describe("task checklist title", () => {
     global.document.querySelectorAll = () => [taskCard, taskCard];
     const task = { id: "task-preview", notes: "[ ] Milk" };
 
-    previewTaskNotesDraft(task, "[x] Milk");
+    previewTaskNotesDraft(task, "[x] Milk", { deferTitleUpdates: true });
 
     assert.strictEqual(completeButton.disabled, false);
     assert.strictEqual(completeButton.attributes["aria-disabled"], "false");
     assert.strictEqual(completeButton.attributes["data-skedpal-tooltip"], "Mark completed");
+    assert.deepStrictEqual(title.attributes, {});
     global.document.querySelectorAll = previousQuerySelectorAll;
   });
 
@@ -159,6 +165,52 @@ describe("task checklist title", () => {
     assert.strictEqual(syncCalendarEventChecklistTitle(block, task), true);
     assert.strictEqual(block.attributes["data-skedpal-tooltip"], "Prep: Milk");
     global.document = priorDocument;
+  });
+
+  it("keeps calendar title items unstruck during Notes edits and applies the changes after close", () => {
+    const priorDocument = global.document;
+    global.document = {
+      createElement: () => new FakeTitleNode(),
+      createTextNode: (textContent) => ({ textContent })
+    };
+    try {
+      const task = {
+        id: "title-deferral",
+        title: "Prep",
+        checklistTitleEnabled: true,
+        notes: "[ ] Milk\n[ ] Bottles\n[ ] Sleep sack\n[ ] Food"
+      };
+      const title = new FakeTitleNode();
+      const block = {
+        dataset: { eventTaskId: task.id, eventStart: "2026-11-22T20:00:00.000Z" },
+        querySelector: () => title,
+        setAttribute() {}
+      };
+      const start = new Date(block.dataset.eventStart);
+      deferCalendarEventChecklistTitle(task);
+      setActiveTaskCalendarEventModalState(task, { taskId: task.id });
+      deferCalendarEventChecklistTitle(task);
+      task.notes = "[x] Milk\n[ ] Bottles\n[x] Sleep sack\n[ ] Food";
+      deferCalendarEventChecklistTitle(task);
+      const rebuilt = buildEventTitle({ event: { ...task, taskId: task.id, start } });
+      assert.strictEqual(rebuilt.children[0].children[0].children[0].children.at(-1).className, "task-checklist-title-item");
+      syncCalendarEventChecklistTitle(block, task);
+      assert.strictEqual(title.children.at(-1).children.at(-1).className, "task-checklist-title-item");
+      const getRenderedOrder = () => title.children.at(-1).children
+        .filter((node) => node.attributes?.["data-test-skedpal"] === "task-checklist-title-item")
+        .map((node) => node.textContent);
+      assert.deepStrictEqual(getRenderedOrder(), ["Milk", "Bottles", "Sleep sack", "Food"]);
+      clearActiveCalendarEventModalState();
+      syncCalendarEventChecklistTitle(block, task);
+      assert.strictEqual(title.children.at(-1).children.at(-1).className, "task-checklist-title-item--checked");
+      assert.deepStrictEqual(getRenderedOrder(), ["Bottles", "Food", "Milk", "Sleep sack"]);
+      assert.strictEqual(getTaskChecklistTitleText(task), "Prep: Bottles, Food, Milk, Sleep sack");
+      assert.deepStrictEqual(getTaskChecklistTitleItems(task.notes).map((item) => item.text),
+        ["Milk", "Bottles", "Sleep sack", "Food"]);
+    } finally {
+      clearActiveCalendarEventModalState();
+      global.document = priorDocument;
+    }
   });
 
   it("keeps the original title when Notes do not contain checklist items", () => {

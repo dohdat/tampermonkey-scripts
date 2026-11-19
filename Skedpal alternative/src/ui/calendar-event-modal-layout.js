@@ -59,12 +59,15 @@ export function positionCalendarEventModal(
   if (!panel) {return;}
   const margin = CALENDAR_EVENT_MODAL_MARGIN_PX;
   const viewport = resolveViewportSize();
+  panel.style.maxHeight = "";
   const panelRect = panel.getBoundingClientRect();
   const left = computeModalLeft(anchorRect, panelRect.width, viewport.width, margin);
-  const top = computeModalTop(anchorRect, panelRect.height, viewport.height, margin);
+  const top = Math.round(computeModalTop(anchorRect, panelRect.height, viewport.height, margin));
   panel.style.position = "fixed";
   panel.style.left = `${Math.round(left)}px`;
-  panel.style.top = `${Math.round(top)}px`;
+  panel.style.top = `${top}px`;
+  // Leave room for the modal body to scroll if notes grow after positioning.
+  panel.style.maxHeight = `calc(100dvh - ${top + margin}px)`;
 }
 
 export function scheduleCalendarEventModalPosition(

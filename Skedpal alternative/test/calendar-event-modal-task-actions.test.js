@@ -169,6 +169,18 @@ describe("calendar event modal task actions", () => {
     assert.ok(audioLog.starts.length > 0);
   });
 
+  it("does not complete a task with outstanding checklist items", async () => {
+    await actions.toggleTaskCompletionFallback({
+      id: "task-checklist",
+      title: "Prep",
+      completed: false,
+      notes: "[ ] Milk\n[x] Prune juice"
+    });
+
+    assert.strictEqual((await getAllTasks()).find((task) => task.id === "task-checklist"), undefined);
+    assert.deepStrictEqual(dispatchedEvents, []);
+  });
+
   it("toggles a completed task back to unscheduled", async () => {
     await actions.toggleTaskCompletionFallback({
       id: "task-2",

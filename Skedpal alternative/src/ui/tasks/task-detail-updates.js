@@ -1,5 +1,6 @@
 import { saveTask } from "../../data/db.js";
 import { TASK_CACHE_UPDATED_EVENT, noteIconSvg } from "../constants.js";
+import { syncCalendarEventChecklistTitle } from "../calendar-event-title.js";
 import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { renderFavoriteShortcuts } from "../sections-favorites.js";
@@ -8,6 +9,7 @@ import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
+import { getTaskChecklistCompletionState, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
 
 function emitTaskCacheUpdated() {
   if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
@@ -26,9 +28,13 @@ function didTaskPriorityChange(task, updates, updatedTask) {
 }
 
 function getRenderedTaskCard(taskId) {
-  if (!taskId || typeof document?.querySelectorAll !== "function") {return null;}
+  return getRenderedTaskCards(taskId)[0] || null;
+}
+
+function getRenderedTaskCards(taskId) {
+  if (!taskId || typeof document?.querySelectorAll !== "function") {return [];}
   return [...document.querySelectorAll('[data-test-skedpal="task-card"], [data-task-id]')]
-    .find((card) => card?.dataset?.taskId === taskId) || null;
+    .filter((card) => card?.dataset?.taskId === taskId);
 }
 
 function buildTaskNotesSummaryButton(taskId, detailsOpen) {
@@ -82,6 +88,50 @@ function syncTaskNotesSummaryButton(task) {
   insertTaskNotesSummaryButton(taskCard, taskId, detailsOpen);
 }
 
+export function syncTaskChecklistTitle(task) {
+  getRenderedTaskCards(task?.id || "").forEach((taskCard) => {
+    const title = taskCard?.querySelector?.('[data-test-skedpal="task-title"]') || null;
+    if (!title) {return;}
+    syncTaskChecklistTitleSuffix(title, task);
+    title.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(task));
+  });
+}
+
+function syncCalendarChecklistTitles(task) {
+  if (!task?.id || typeof document?.querySelectorAll !== "function") {return;}
+  document.querySelectorAll('[data-test-skedpal="calendar-event"]').forEach((eventBlock) => {
+    syncCalendarEventChecklistTitle(eventBlock, task);
+  });
+}
+
+export function syncTaskChecklistCompletionControl(task) {
+  const { disabled, tooltip } = getTaskChecklistCompletionState(task);
+  getRenderedTaskCards(task?.id || "").forEach((taskCard) => {
+    const completeButton = taskCard?.querySelector?.('[data-test-skedpal="task-complete-btn"]') || null;
+    if (!completeButton) {return;}
+    completeButton.disabled = disabled;
+    completeButton.setAttribute("aria-disabled", disabled ? "true" : "false");
+    completeButton.setAttribute("aria-label", tooltip);
+    completeButton.setAttribute("data-skedpal-tooltip", tooltip);
+  });
+}
+
+export function previewTaskNotesDraft(task, notes) {
+  if (!task) {return;}
+  const nextNotes = notes || "";
+  task.notes = nextNotes;
+  const cachedTask = state.tasksCache?.find?.((entry) => entry?.id === task.id);
+  if (cachedTask) {
+    cachedTask.notes = nextNotes;
+    if (task.checklistNotesByOccurrence) {
+      cachedTask.checklistNotesByOccurrence = { ...task.checklistNotesByOccurrence };
+    }
+  }
+  syncTaskChecklistCompletionControl(task);
+  syncTaskChecklistTitle(task);
+  syncCalendarChecklistTitles(task);
+}
+
 export async function updateTaskDetailField(task, updates) {
   if (!task) {return;}
   const updatedTask = preserveOrClearTaskSchedule(
@@ -127,6 +177,8 @@ export async function updateTaskNotesDraft(task, notes) {
   state.tasksCache = mergeTasksIntoCache(state.tasksCache, [updatedTask]);
   task.notes = updatedTask.notes;
   syncTaskNotesSummaryButton(updatedTask);
+  syncTaskChecklistTitle(updatedTask);
+  syncTaskChecklistCompletionControl(updatedTask);
   await refreshCalendarViewFromCache();
   emitTaskCacheUpdated();
 }

@@ -395,6 +395,7 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-notes-section__action:hover{background:rgba(var(--color-white-rgb),.08);color:var(--color-slate-100)}
 .task-notes-section__action svg{width:var(--size-14px);height:var(--size-14px)}
 .task-notes-section__action--copied{color:var(--color-lime-300)}
+.task-checklist-title-item--checked{text-decoration:line-through;text-decoration-thickness:var(--size-1px);opacity:.65}
 .task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc(var(--size-38px) + var(--space-0-35));padding-right:calc((var(--size-28px) * 2) + var(--space-1));color:var(--color-slate-100)}
 .task-notes-editorjs .codex-editor,.task-notes-editorjs .ce-block,.task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-paragraph,.task-notes-editorjs .ce-header,.task-notes-editorjs .cdx-list{animation:none!important;transition:none!important}
 .task-notes-editorjs .codex-editor{color:var(--color-slate-100)}
@@ -416,20 +417,27 @@ body[data-skedpal-view-switching]{overflow-x:hidden}
 .task-notes-editorjs .ce-toolbar__plus,.task-notes-editorjs .ce-toolbar__settings-btn{width:var(--size-24px);height:var(--size-24px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.56);color:rgba(var(--color-slate-300-rgb),.72);box-shadow:none;opacity:.72}
 .task-notes-editorjs .ce-toolbar__plus:hover,.task-notes-editorjs .ce-toolbar__plus:focus-visible,.task-notes-editorjs .ce-toolbar__settings-btn:hover,.task-notes-editorjs .ce-toolbar__settings-btn:focus-visible{background:rgba(var(--color-sky-400-rgb),.12);color:var(--color-slate-200);opacity:1}
 .task-notes-editorjs .ce-toolbar__plus svg,.task-notes-editorjs .ce-toolbar__settings-btn svg{width:var(--size-14px);height:var(--size-14px)}
+.task-notes-editorjs .ce-toolbar__plus,.task-notes-editorjs .ce-toolbar__settings-btn,.task-notes-editorjs .ce-toolbar__actions,.task-notes-editorjs .ce-popover,.task-notes-editorjs .ce-popover__container,.task-notes-editorjs .ce-popover-item,.task-notes-editorjs .ce-conversion-toolbar,.task-notes-editorjs .ce-settings,.task-notes-editorjs .ce-settings__button,.task-notes-editorjs .ce-inline-toolbar,.task-notes-editorjs .ce-inline-tool,.task-notes-editorjs .ce-inline-toolbar__dropdown,.task-notes-editorjs .cdx-list__checkbox-check,.task-notes-editorjs .cdx-list__checkbox-check:before{animation:none!important;transition:none!important}
 .task-notes-editorjs .ce-popover,.task-notes-editorjs .ce-popover__container,.task-notes-editorjs .ce-conversion-toolbar,.task-notes-editorjs .ce-settings,.task-notes-editorjs .ce-inline-toolbar,.task-notes-editorjs .ce-inline-toolbar__dropdown,.task-notes-editorjs .ce-inline-tool-input{background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900))!important;color:var(--color-slate-100)!important}
 .task-notes-editorjs .ce-popover,.task-notes-editorjs .ce-popover__container,.task-notes-editorjs .ce-conversion-toolbar,.task-notes-editorjs .ce-settings{border-color:rgba(var(--color-slate-700-rgb),.9)!important}
 .task-notes-editorjs .ce-popover__items{background:transparent!important;color:var(--color-slate-100)!important}
 .task-notes-editorjs .ce-popover-item,.task-notes-editorjs .ce-conversion-tool,.task-notes-editorjs .ce-settings__button,.task-notes-editorjs .ce-inline-tool{color:var(--color-slate-200)!important;background:transparent!important}
 .task-notes-editorjs .ce-popover-item:hover,.task-notes-editorjs .ce-popover-item--focused,.task-notes-editorjs .ce-conversion-tool:hover,.task-notes-editorjs .ce-settings__button:hover,.task-notes-editorjs .ce-inline-tool:hover,.task-notes-editorjs .ce-inline-toolbar__dropdown:hover{background:rgba(var(--color-slate-700-rgb),.62)!important;color:var(--color-white)!important}
+.task-notes-editorjs .ce-popover-item[data-item-name="task-notes-checklist-title"] .ce-popover-item__icon--tool{position:relative}
+.task-notes-editorjs .ce-popover-item--active[data-item-name="task-notes-checklist-title"] .ce-popover-item__icon--tool:after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:var(--color-lime-300);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);line-height:1}
 .task-notes-editorjs .ce-popover__search,.task-notes-editorjs .cdx-search-field{background:rgba(var(--color-slate-950-rgb),.42)!important;border-color:rgba(var(--color-slate-700-rgb),.82)!important;color:var(--color-slate-100)!important}
 .task-notes-editorjs .ce-popover__search input,.task-notes-editorjs .cdx-search-field__input{color:var(--color-slate-100)!important}
 .task-notes-editorjs .ce-popover__search input::placeholder,.task-notes-editorjs .cdx-search-field__input::placeholder{color:var(--color-slate-500)!important;opacity:1}
 [data-test-skedpal="task-notes-strikethrough-tool"]{display:inline-flex;align-items:center;justify-content:center}
 [data-test-skedpal="task-notes-strikethrough-icon"]{display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:var(--font-weight-bold);line-height:1;text-decoration:line-through;text-decoration-thickness:var(--size-2px);text-decoration-skip-ink:none;transform:translateY(0)}
-.task-notes-checkbox{width:var(--size-14px);height:var(--size-14px);margin:0 var(--space-0-45) 0 0;accent-color:var(--color-lime-400);cursor:pointer;vertical-align:-0.15em}
-.task-notes-checkbox:disabled{cursor:default;opacity:.68}
+.task-notes-checkbox{display:inline-grid;width:var(--size-14px);height:var(--size-14px);margin:0 var(--space-0-45) 0 0;place-content:center;box-sizing:border-box;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.7);border-radius:var(--radius-ui-xs);background:var(--color-slate-900);vertical-align:-0.15em}
+.task-notes-checkbox[aria-checked="true"]{border-color:var(--color-lime-400);background:var(--color-lime-400)}
+.task-notes-checkbox[aria-checked="true"]:after{content:"";display:block;box-sizing:border-box;width:var(--size-6px);height:var(--size-4px);margin-top:calc(var(--size-1px) * -1);border-right:var(--size-2px) solid var(--color-slate-100);border-bottom:var(--size-2px) solid var(--color-slate-100);transform:rotate(45deg)}
+.task-notes-checkbox[aria-disabled="true"]{opacity:.75}
 .task-notes-checkbox-label{transition:color var(--motion-base) ease,opacity var(--motion-base) ease,text-decoration-color var(--motion-base) ease}
-.task-notes-checkbox:checked+.task-notes-checkbox-label{color:var(--color-slate-400);opacity:.72;text-decoration:line-through;text-decoration-color:var(--color-lime-400);text-decoration-thickness:var(--size-2px)}
+.task-notes-checkbox[aria-checked="true"]+.task-notes-checkbox-label{color:var(--color-slate-400);opacity:.72;text-decoration:line-through;text-decoration-color:currentColor;text-decoration-thickness:var(--size-1px)}
+.task-notes-editorjs .cdx-list-checklist{--color-bg-checked:var(--color-lime-400);--color-bg-checked-hover:var(--color-lime-300);--color-tick:var(--color-slate-100)}
+.task-notes-editorjs .cdx-list__checkbox--checked+.cdx-list__item-content{color:var(--color-slate-400);opacity:.72;text-decoration:line-through;text-decoration-color:currentColor;text-decoration-thickness:var(--size-1px)}
 .task-modal__section-grid{display:grid;gap:var(--space-0-75)}
 .task-modal__section-grid--two{grid-template-columns:repeat(auto-fit,minmax(var(--size-240px),1fr))}
 .task-modal__section-grid--three{grid-template-columns:repeat(auto-fit,minmax(var(--size-210px),1fr))}
@@ -1286,6 +1294,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-card--on-hold .task-title-cluster > :not(.task-title-actions),.task-card--on-hold .task-summary-row,.task-card--on-hold .task-details{opacity:.52}
 .favorite-active{border-color:var(--color-amber-400);color:var(--color-amber-400);background:var(--color-amber-900)}
 .task-complete-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}
+.task-complete-btn:disabled,[data-test-skedpal="calendar-event-modal-complete-btn"]:disabled{cursor:not-allowed;color:var(--color-slate-500);opacity:.32;pointer-events:none}
 .task-complete-btn:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300);opacity:.9}
 .task-card-shell:hover .task-complete-btn,.task-complete-btn:focus-visible{color:var(--color-lime-300);opacity:.9}
 .task-complete-btn--checked{border-color:transparent!important;background:transparent;color:var(--color-green-300);box-shadow:none;opacity:.8}
@@ -2160,6 +2169,7 @@ body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],body[data-sked
 .calendar-event-complete:hover .calendar-event-complete__icon--hover,
 .calendar-event-complete:focus-visible .calendar-event-complete__icon--hover{opacity:1}
 .calendar-event:hover .calendar-event-complete,.calendar-event:focus-within .calendar-event-complete,.calendar-event-complete:focus-visible{opacity:.85;pointer-events:auto}
+.calendar-event .calendar-event-complete:disabled{cursor:not-allowed;opacity:.35;pointer-events:none;color:var(--color-slate-500)}
 .calendar-event-complete:hover{opacity:1;background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-lime-200)}
 @media (hover: none){.calendar-event-complete{opacity:.85;pointer-events:auto}}
 .calendar-event--completed{border-color:rgba(var(--color-lime-400-rgb),.72)!important;box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.28),0 14px 28px rgba(var(--color-green-500-rgb),.14);filter:saturate(.82)}
@@ -2413,6 +2423,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:0;background:transparent;color:var(--color-slate-300);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}
 .calendar-event-modal__icon-btn:hover{background:rgba(var(--color-sky-400-rgb),.12);color:var(--color-slate-200)}
 [data-test-skedpal="calendar-event-modal-complete-btn"]{position:relative;overflow:visible;border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.8}
+[data-test-skedpal="calendar-event-modal-complete-btn"]:disabled{pointer-events:auto;cursor:not-allowed}
 [data-test-skedpal="calendar-event-modal-complete-btn"]:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300);opacity:1}
 [data-test-skedpal="calendar-event-modal-complete-btn"]:hover .task-complete-btn__icon--default,
 [data-test-skedpal="calendar-event-modal-complete-btn"]:focus-visible .task-complete-btn__icon--default{opacity:0;transform:scale(.82)}

@@ -10,6 +10,7 @@ import {
   parseCompletedOccurrenceDate,
   removeCompletedOccurrenceEntries
 } from "./repeat-complete-history.js";
+import { resetRepeatChecklistForNextOccurrence } from "./task-repeat-checklist.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { getLocalDateKey } from "../utils.js";
 import { buildRepeatCompletionActivityMessage } from "./task-completion-activity.js";
@@ -172,10 +173,10 @@ export async function handleRepeatOccurrenceCompleteAction({
     return;
   }
   void playTaskCompletionSound();
-  const nextTask = buildRepeatOccurrenceSavePayload(task, [
+  const nextTask = resetRepeatChecklistForNextOccurrence(buildRepeatOccurrenceSavePayload(task, [
     ...completedOccurrences,
     buildCompletedOccurrenceMarker(storedOccurrenceIso, now, occurrenceId)
-  ], occurrenceId, storedOccurrenceIso);
+  ], occurrenceId, storedOccurrenceIso), storedOccurrenceIso);
   await saveTask(nextTask);
   await loadTasks();
   closeRepeatCompleteModal();

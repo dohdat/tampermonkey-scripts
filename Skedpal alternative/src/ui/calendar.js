@@ -63,6 +63,7 @@ import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCa
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback, waitForTaskCompletionFeedback } from "./tasks/task-completion-feedback.js";
 import { buildTaskCompletionActivityMessage } from "./tasks/task-completion-activity.js";
+import { isTaskChecklistCompletionBlocked } from "./tasks/task-checklist-title.js";
 import {
   cleanupCalendarScrollPerformanceHandlers, ensureCalendarScrollPerformanceHandlers
 } from "./calendar-scroll-performance.js";
@@ -90,9 +91,14 @@ function formatTaskCountLabel(count, action) {
   return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
 }
 
+function getCompletableScheduledTask(taskId) {
+  const task = state.tasksCache.find((candidate) => candidate.id === taskId);
+  return isTaskChecklistCompletionBlocked(task) ? null : task;
+}
+
 export async function completeScheduledTask(eventMeta, options = {}) {
   const { completeBtn = null } = options;
-  const task = state.tasksCache.find((candidate) => candidate.id === eventMeta.taskId);
+  const task = getCompletableScheduledTask(eventMeta.taskId);
   if (!task) {return;}
   const shouldHoldForFeedback = triggerCalendarCompletionFeedback(completeBtn);
   if (task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE) {

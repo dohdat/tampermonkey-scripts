@@ -823,6 +823,8 @@ describe("task notes", () => {
     holder.dataset = {};
     const task = { id: "task-editorjs", notes: "<p>Initial</p>" };
     let savedNotes = "";
+    let previewNotes = "";
+    let checklistTitleEnabled = null;
     let timer = null;
     let clearCount = 0;
     let destroyed = false;
@@ -891,6 +893,13 @@ describe("task notes", () => {
         holder,
         task,
         initialHtml: "<p>Initial</p>",
+        onNotesChange: (notes) => {
+          previewNotes = notes;
+        },
+        onChecklistTitleChange: async (checked) => {
+          checklistTitleEnabled = checked;
+          task.checklistTitleEnabled = checked;
+        },
         onSave: async (notes) => {
           savedNotes = notes;
         }
@@ -911,6 +920,21 @@ describe("task notes", () => {
         listTool.renderSettings().map((setting) => setting.label),
         ["Convert to", "Move up", "Delete", "Move down"]
       );
+      listTool.listStyle = "checklist";
+      const checklistSettings = listTool.renderSettings();
+      assert.deepStrictEqual(
+        checklistSettings.map((setting) => setting.label),
+        ["Convert to", "Show in title", "Move up", "Delete", "Move down"]
+      );
+      assert.strictEqual(checklistSettings[1].name, "task-notes-checklist-title");
+      assert.strictEqual(checklistSettings[1].isActive(), false);
+      assert.strictEqual(checklistSettings[1].toggle, true);
+      await checklistSettings[1].onActivate();
+      assert.strictEqual(checklistTitleEnabled, true);
+      assert.strictEqual(checklistSettings[1].isActive(), true);
+      const refreshedListTool = new editorConfig.tools.list.class();
+      refreshedListTool.listStyle = "checklist";
+      assert.strictEqual(refreshedListTool.renderSettings()[1].label, "Shown in title");
       assert.strictEqual(editorConfig.tools.strikethrough.class.isInline, true);
       assert.strictEqual(editorConfig.tools.strikethrough.class.title, "Strikethrough");
       assert.deepStrictEqual(editorConfig.tools.strikethrough.class.sanitize, {
@@ -960,6 +984,11 @@ describe("task notes", () => {
       assert.strictEqual(timer.delay, 650);
       assert.notStrictEqual(timer, firstTimer);
       assert.strictEqual(clearCount, 1);
+      for (let index = 0; index < 4; index += 1) {
+        await Promise.resolve();
+      }
+      assert.ok(previewNotes.includes("Saved"));
+      assert.strictEqual(savedNotes, "");
       timer.handler();
       for (let index = 0; index < 4; index += 1) {
         await Promise.resolve();
@@ -1210,8 +1239,8 @@ describe("task notes", () => {
     const labelText = replacement?.children?.[1];
 
     assert.strictEqual(count, 1);
-    assert.strictEqual(checkbox?.type, "checkbox");
-    assert.strictEqual(checkbox?.checked, false);
+    assert.strictEqual(checkbox?.getAttribute("role"), "checkbox");
+    assert.strictEqual(checkbox?.getAttribute("aria-checked"), "false");
     assert.strictEqual(checkbox?.dataset?.taskNotesCheckboxIndex, "0");
     assert.strictEqual(checkbox?.dataset?.testSkedpal, "task-notes-checkbox");
     assert.strictEqual(labelText?.dataset?.testSkedpal, "task-notes-checkbox-label");
@@ -1233,8 +1262,8 @@ describe("task notes", () => {
     const checkbox = replacement?.children?.[0];
 
     assert.strictEqual(count, 1);
-    assert.strictEqual(checkbox?.checked, true);
-    assert.strictEqual(checkbox?.disabled, true);
+    assert.strictEqual(checkbox?.getAttribute("aria-checked"), "true");
+    assert.strictEqual(checkbox?.getAttribute("aria-disabled"), "true");
     assert.strictEqual(checkbox?.getAttribute("aria-label"), "Mark note item incomplete");
     assert.strictEqual(replacement?.children?.[1]?.className, "task-notes-checkbox-label");
   });

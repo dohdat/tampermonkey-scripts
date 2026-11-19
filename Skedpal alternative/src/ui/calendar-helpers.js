@@ -8,6 +8,8 @@ import {
 } from "./constants.js";
 import { getLocalDateKey, parseLocalDateInput } from "./utils.js";
 import { resolveTimeMapOverrideTitle } from "../core/scheduler/availability-utils.js";
+import { getTaskChecklistTitleText } from "./tasks/task-checklist-title.js";
+import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 
 const LOCAL_DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -130,7 +132,8 @@ function resolveScheduledEventTitleOverride(task, instance, start) {
 
 function resolveScheduledEventTitle(task, instance, start) {
   const titleOverride = resolveScheduledEventTitleOverride(task, instance, start);
-  return titleOverride || task.title || "Untitled task";
+  const occurrenceTask = { ...task, notes: getTaskNotesForRepeatOccurrence(task, start) };
+  return titleOverride || getTaskChecklistTitleText(occurrenceTask);
 }
 
 export function buildScheduledEvent(
@@ -148,13 +151,15 @@ export function buildScheduledEvent(
   }
   const timeMapId = instance.timeMapId || "";
   const titleOverride = resolveScheduledEventTitleOverride(task, instance, dates.start);
+  const occurrenceNotes = getTaskNotesForRepeatOccurrence(task, dates.start);
   return {
     taskId: task.id,
     title: resolveScheduledEventTitle(task, instance, dates.start),
     titleOverride,
     originalTaskTitle: task.title || "Untitled task",
     link: task.link || "",
-    notes: task.notes || "",
+    notes: occurrenceNotes,
+    checklistTitleEnabled: Boolean(task.checklistTitleEnabled),
     ...resolveCalendarTaskScheduleGroupFields(task),
     priority: Number(task.priority) || 0,
     timeMapOverrides: task.timeMapOverrides || {},

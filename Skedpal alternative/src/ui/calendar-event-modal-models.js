@@ -8,6 +8,7 @@ import {
 import { formatCalendarEventWindow } from "./calendar-event-formatting.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { getLocalDateKey } from "./utils.js";
+import { getTaskChecklistTitleText } from "./tasks/task-checklist-title.js";
 
 export function resolveTaskDeferValue(task, now = new Date()) {
   const startKey = getLocalDateKey(task?.startFrom);
@@ -20,7 +21,7 @@ export function resolveTaskDeferValue(task, now = new Date()) {
 export function buildTaskCalendarEventModalModel(task, eventMeta, now = new Date()) {
   const deferValue = resolveTaskDeferValue(task, now);
   return {
-    title: task?.title || "Untitled task",
+    title: getTaskChecklistTitleText(task),
     timeText:
       eventMeta?.start && eventMeta?.end
         ? formatCalendarEventWindow(eventMeta.start, eventMeta.end)

@@ -144,6 +144,23 @@ describe("calendar quick complete", () => {
     assert.strictEqual(after.length, before.length);
   });
 
+  it("does not complete a scheduled task with unchecked checklist items", async () => {
+    const start = new Date("2026-01-06T12:00:00.000Z");
+    const end = new Date("2026-01-06T13:00:00.000Z");
+    state.tasksCache = [{
+      id: "task-incomplete-checklist",
+      title: "Finish report",
+      notes: "[ ] Gather data",
+      completed: false,
+      scheduledInstances: [{ start: start.toISOString(), end: end.toISOString() }]
+    }];
+
+    await completeScheduledTask({ taskId: "task-incomplete-checklist", start, end });
+
+    assert.strictEqual((await getAllTasks()).length, 0);
+    assert.strictEqual(state.tasksCache[0].completed, false);
+  });
+
   it("holds calendar completion updates until visual feedback can play", async () => {
     const originalSetTimeout = globalThis.setTimeout;
     let capturedCallback = null;

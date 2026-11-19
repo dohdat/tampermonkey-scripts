@@ -58,6 +58,19 @@ describe("calendar event modal models", () => {
     assert.strictEqual(model.deferValue, "");
   });
 
+  it("uses enabled Notes checklist items in the task modal title", () => {
+    const model = buildTaskCalendarEventModalModel(
+      {
+        title: "Prep",
+        checklistTitleEnabled: true,
+        notes: "<ul><li>[ ] Milk</li><li>[x] Prune juice</li></ul>"
+      },
+      {}
+    );
+
+    assert.strictEqual(model.title, "Prep: Milk, Prune juice");
+  });
+
   it("keeps today's and future defer dates available", () => {
     const now = new Date("2026-05-13T12:00:00.000Z");
 

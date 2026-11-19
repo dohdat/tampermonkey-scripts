@@ -42,6 +42,7 @@ import {
   setCalendarEventTitleTooltip
 } from "./calendar-event-dom.js";
 import { buildTaskDueReminderBadge } from "./tasks/task-card-summary.js";
+import { isTaskChecklistCompletionBlocked } from "./tasks/task-checklist-title.js";
 import {
   appendCalendarScheduleGroupRails,
   applyCalendarScheduleGroupBorderMerging
@@ -199,12 +200,16 @@ function buildCalendarCompleteIcon(testId, iconSvg, extraClass = "") {
 }
 
 function buildCompleteButton(event) {
+  const completionBlocked = isTaskChecklistCompletionBlocked(event);
+  const tooltip = completionBlocked ? "Complete every checklist item first" : "Mark completed";
   const completeBtn = document.createElement("button");
   completeBtn.type = "button";
   completeBtn.className = "calendar-event-complete";
-  setCalendarControlTooltip(completeBtn, "Mark completed");
+  setCalendarControlTooltip(completeBtn, tooltip);
   completeBtn.dataset.calendarEventComplete = "true";
-  completeBtn.setAttribute("aria-label", `Complete ${event?.title || "task"}`);
+  completeBtn.disabled = completionBlocked;
+  completeBtn.setAttribute("aria-disabled", completionBlocked ? "true" : "false");
+  completeBtn.setAttribute("aria-label", completionBlocked ? tooltip : `Complete ${event?.title || "task"}`);
   completeBtn.setAttribute("data-test-skedpal", "calendar-event-complete");
   completeBtn.appendChild(
     buildCalendarCompleteIcon(

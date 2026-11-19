@@ -35,6 +35,7 @@ import {
 } from "./task-title-elements.js";
 import { state } from "../state/page-state.js";
 import { buildMenuToggleButton, buildTaskActionsMenu } from "./task-card-actions-menu.js";
+import { getTaskChecklistCompletionState } from "./task-checklist-title.js";
 
 function escapeHtmlAttribute(value) {
   return String(value || "")
@@ -134,7 +135,7 @@ function buildTaskCompleteIcon(testId, iconSvg, extraClass = "") {
 }
 
 function buildTaskCompleteButton(task) {
-  const tooltipText = task.completed ? "Mark incomplete" : "Mark completed";
+  const { disabled: completionBlocked, tooltip: tooltipText } = getTaskChecklistCompletionState(task);
   const completeBtn = document.createElement("button");
   completeBtn.type = "button";
   completeBtn.dataset.completeTask = task.id;
@@ -143,6 +144,8 @@ function buildTaskCompleteButton(task) {
   completeBtn.setAttribute("data-skedpal-tooltip", tooltipText);
   completeBtn.setAttribute("aria-label", tooltipText);
   completeBtn.setAttribute("aria-pressed", task.completed ? "true" : "false");
+  completeBtn.disabled = completionBlocked;
+  completeBtn.setAttribute("aria-disabled", completionBlocked ? "true" : "false");
   if (task.completed) {
     completeBtn.classList.add("task-complete-btn--checked");
     completeBtn.appendChild(

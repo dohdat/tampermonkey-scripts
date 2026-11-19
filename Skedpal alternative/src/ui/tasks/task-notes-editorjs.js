@@ -4,6 +4,7 @@ import {
   normalizeTaskNotesEditorJsData,
   serializeTaskNotesEditorJsData
 } from "./task-notes-editorjs-data.js";
+import { checkboxIconSvg, TASK_CHECKLIST_TITLE_CONTROL_LABEL } from "../constants.js";
 
 const TASK_NOTES_EDITOR_SAVE_DELAY_MS = 650;
 const TASK_NOTES_DEFAULT_HEADER_LEVEL = 2;
@@ -166,13 +167,36 @@ async function loadEditorJsModules() {
   return { EditorJS, Header, EditorjsList, Code };
 }
 
-function buildEditorJsTools(Header, EditorjsList, Code) {
+function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange) {
+  function buildChecklistTitleSetting() {
+    return {
+      label: task?.checklistTitleEnabled ? "Shown in title" : TASK_CHECKLIST_TITLE_CONTROL_LABEL,
+      icon: checkboxIconSvg,
+      name: "task-notes-checklist-title",
+      isActive: () => Boolean(task?.checklistTitleEnabled),
+      toggle: true,
+      closeOnActivate: false,
+      onActivate: async () => {
+        const enabled = !task?.checklistTitleEnabled;
+        try {
+          await onChecklistTitleChange?.(enabled);
+        } catch (error) {
+          console.warn("Failed to update checklist title setting.", error);
+        }
+      }
+    };
+  }
+
   class TaskNotesListTool extends EditorjsList {
     renderSettings() {
-      return super.renderSettings().filter((setting) => {
+      const settings = super.renderSettings().filter((setting) => {
         const label = setting?.label;
         return !label || !TASK_NOTES_HIDDEN_LIST_SETTING_LABELS.has(label);
       });
+      if (this.listStyle !== "checklist" || typeof onChecklistTitleChange !== "function") {return settings;}
+      const moveUpIndex = settings.findIndex((setting) => setting?.label === "Move up");
+      settings.splice(moveUpIndex < 0 ? settings.length : moveUpIndex, 0, buildChecklistTitleSetting());
+      return settings;
     }
   }
 
@@ -299,6 +323,8 @@ function buildTaskNotesEditorConfig({
   Header,
   EditorjsList,
   Code,
+  task,
+  onChecklistTitleChange,
   onReady,
   onChange
 }) {
@@ -308,23 +334,29 @@ function buildTaskNotesEditorConfig({
     placeholder: data.blocks.length ? "" : "Add notes...",
     data,
     inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
-    tools: buildEditorJsTools(Header, EditorjsList, Code),
+    tools: buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange),
     onReady,
     onChange
   };
+}
+
+function queueNotesPreview(editor, onNotesChange, isCurrentPreview) {
+  if (typeof onNotesChange !== "function") {return;}
+  void editor.save().then((data) => {
+    if (!isCurrentPreview()) {return;}
+    onNotesChange(serializeTaskNotesEditorJsData(normalizeTaskNotesEditorJsData(data)));
+  }).catch((error) => {
+    console.warn("Failed to preview task notes.", error);
+  });
 }
 
 export function mountTaskNotesEditorJs(options) {
   return mountTaskNotesEditorJsWithLoader(options, loadEditorJsModules);
 }
 
-export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, onSave }, loadModules = loadEditorJsModules) {
+export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange }, loadModules = loadEditorJsModules) {
   if (typeof Element === "undefined" || !(holder instanceof Element)) {setHolderState(holder, "ready"); return () => {};}
-  let editor = null;
-  let saveTimer = null;
-  let destroyed = false;
-  let clearing = false;
-  let renderingNormalizedNotes = false;
+  let editor = null, saveTimer = null, destroyed = false, clearing = false, renderingNormalizedNotes = false, notesPreviewVersion = 0;
   const cleanupHolderEvents = setupHolderEventContainment(holder);
 
   function clearPendingSaveTimer() {
@@ -352,6 +384,9 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
   function queueSave() {
     if (clearing || renderingNormalizedNotes) {return;}
     setHolderState(holder, "dirty");
+    notesPreviewVersion += 1;
+    const previewVersion = notesPreviewVersion;
+    queueNotesPreview(editor, onNotesChange, () => !destroyed && previewVersion === notesPreviewVersion);
     if (saveTimer) {clearTimeout(saveTimer);}
     saveTimer = setTimeout(() => {
       saveTimer = null;
@@ -370,6 +405,8 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
         Header,
         EditorjsList,
         Code,
+        task,
+        onChecklistTitleChange,
         onReady: () => setHolderState(holder, "ready"),
         onChange: queueSave
       }));

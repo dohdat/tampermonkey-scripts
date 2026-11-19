@@ -3,19 +3,18 @@ import { buildTaskModifiedTimeMapIndicator } from "./calendar-event-icons.js";
 import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
 import { calendarIconSvg, CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, closeIconSvg, noteIconSvg, subtaskIconSvg, THREE, TWO } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
-import { updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
+import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
 import { buildTaskNotesActions, buildTaskNotesEditorHolder } from "./tasks/task-card-details.js";
 import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
 import { extractTaskNotesPlainText, renderTaskNotesHtml } from "./tasks/task-notes.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
+import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
+import { setTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
+import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
+import { updateCalendarEventModalChecklistTitle } from "./calendar-event-modal-checklist-title.js";
 
-let detailZoomButtons = [];
-let detailZoomHandler = null;
-let detailActionButtons = [];
-let detailActionHandler = null;
-let detailDateClearButtons = [];
-let detailDateClearHandler = null;
-let detailNotesEditorCleanups = [];
+let detailZoomButtons = [], detailZoomHandler = null, detailActionButtons = [], detailActionHandler = null;
+let detailDateClearButtons = [], detailDateClearHandler = null, detailNotesEditorCleanups = [];
 const CALENDAR_EVENT_NOTES_SCROLL_CONTROL_CLASSES = Object.freeze(["ce-toolbar__plus", "ce-toolbar__settings-btn", "ce-popover", "ce-conversion-toolbar", "ce-settings"]);
 
 function pushDetailRow(rows, label, value, extra = {}) {
@@ -227,7 +226,7 @@ function clearNodeChildren(node) {
   }
 }
 
-function mountCalendarEventNotesEditor({ task, value }) {
+function mountCalendarEventNotesEditor({ task, value, occurrence }) {
   if (!task?.id || !value || value.dataset?.notesEditing === "true") {return null;}
   value.dataset.notesEditing = "true";
   value.classList?.add("calendar-event-modal__detail-value--notes-editor");
@@ -239,7 +238,19 @@ function mountCalendarEventNotesEditor({ task, value }) {
     holder,
     task,
     initialHtml: renderTaskNotesHtml(task?.notes || ""),
-    onSave: (notes) => updateTaskNotesDraft(task, notes)
+    onNotesChange: (notes) => {
+      Object.assign(task, setTaskNotesForRepeatOccurrence(task, notes, occurrence));
+      previewTaskNotesDraft(task, task.notes);
+      renderTaskChecklistTitle(document.getElementById("calendar-event-modal-title"), task);
+      syncCalendarEventModalChecklistCompletion(task);
+    },
+    onSave: async (notes) => {
+      Object.assign(task, setTaskNotesForRepeatOccurrence(task, notes, occurrence));
+      await updateTaskNotesDraft(task, task.notes);
+      renderTaskChecklistTitle(document.getElementById("calendar-event-modal-title"), task);
+      syncCalendarEventModalChecklistCompletion(task);
+    },
+    onChecklistTitleChange: (checked) => updateCalendarEventModalChecklistTitle(task, checked)
   });
   const { actions, cleanup: cleanupActions } = buildTaskNotesActions({
     task,
@@ -254,7 +265,6 @@ function mountCalendarEventNotesEditor({ task, value }) {
   detailNotesEditorCleanups.push(cleanup);
   return cleanup;
 }
-
 function appendDetailDateValue(value, row, index) {
   if (!row.clearDateField) {
     value.textContent = row.value;
@@ -353,7 +363,7 @@ function appendTaskDetailRow(container, row, index, context = {}) {
     applyLinkValueAttributes(value, row, index);
   } else if (row.notesEditor && context.task?.id) {
     value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
-    mountCalendarEventNotesEditor({ task: context.task, value });
+    mountCalendarEventNotesEditor({ task: context.task, value, occurrence: context.eventMeta });
   } else {
     appendDetailDateValue(value, row, index);
     if (row.multiline) {
@@ -568,7 +578,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     if (typeof sectionConfig.render === "function") {
       sectionConfig.render(body, sectionRows);
     } else {
-      sectionRows.forEach(({ row, index }) => appendTaskDetailRow(body, row, index, { task }));
+      sectionRows.forEach(({ row, index }) => appendTaskDetailRow(body, row, index, { task, eventMeta }));
     }
     container.appendChild(section);
   });

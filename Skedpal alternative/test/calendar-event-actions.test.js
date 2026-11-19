@@ -36,6 +36,7 @@ class FakeButton {
 describe("calendar event actions", () => {
   let applyCalendarEventActionIcons = null;
   let resolveCalendarEventAction = null;
+  let setCalendarEventCompleteButtonState = null;
   let setActionButtonVisibility = null;
 
   beforeEach(async () => {
@@ -48,6 +49,7 @@ describe("calendar event actions", () => {
     ({
       applyCalendarEventActionIcons,
       resolveCalendarEventAction,
+      setCalendarEventCompleteButtonState,
       setActionButtonVisibility
     } = await import("../src/ui/calendar-event-actions.js"));
   });
@@ -96,6 +98,17 @@ describe("calendar event actions", () => {
 
     assert.strictEqual(button.hidden, false);
     assert.strictEqual(button.getAttribute("aria-hidden"), undefined);
+  });
+
+  it("disables Complete while a task still has checklist items outstanding", () => {
+    const complete = new FakeButton("complete");
+    setCalendarEventCompleteButtonState([complete], false, (button, tooltip) => {
+      button.setAttribute("data-tooltip", tooltip);
+    }, { disabled: true });
+
+    assert.strictEqual(complete.disabled, true);
+    assert.strictEqual(complete.getAttribute("aria-disabled"), "true");
+    assert.strictEqual(complete.getAttribute("data-tooltip"), "Complete every checklist item first");
   });
 
   it("resolves task handlers and ignores unknown actions", () => {

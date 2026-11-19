@@ -3,6 +3,7 @@ import { isOptimisticCreateEvent } from "./calendar-create-state.js";
 function applyTaskEventDataset(block, event) {
   block.dataset.eventTaskId = event.taskId;
   block.dataset.eventOccurrenceId = event.occurrenceId || "";
+  block.dataset.eventTitleOverride = event.titleOverride || "";
   block.dataset.eventTimeMapId = event.timeMapId || "";
   block.dataset.eventScheduleGroupId = event.scheduleGroupId || "";
   block.dataset.eventScheduleGroupName = event.scheduleGroupName || "";

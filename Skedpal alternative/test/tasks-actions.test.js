@@ -490,6 +490,7 @@ describe("task action state", () => {
       },
       existingTask: {
         id: "task-1",
+        checklistTitleEnabled: true,
         createdAt: "2026-04-01T08:00:00.000Z",
         imageIds: ["img-existing"],
         completed: true,
@@ -507,6 +508,7 @@ describe("task action state", () => {
     });
 
     assert.strictEqual(payload.notes, "Fresh notes");
+    assert.strictEqual(payload.checklistTitleEnabled, true);
     assert.deepStrictEqual(payload.timeMapIds, ["tm-2"]);
     assert.deepStrictEqual(payload.guestEmails, ["guest@example.com"]);
     assert.strictEqual(payload.scheduleGroupId, "group-1");

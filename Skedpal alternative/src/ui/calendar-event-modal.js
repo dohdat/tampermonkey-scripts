@@ -5,7 +5,6 @@ import {
   EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY,
   resolveCalendarEventAction,
   setExternalCalendarEventCollapseButtonState,
-  setCalendarEventCompleteButtonState,
   setActionButtonVisibility,
   TASK_CALENDAR_EVENT_ACTION_VISIBILITY
 } from "./calendar-event-actions.js";
@@ -17,12 +16,10 @@ import {
 } from "./calendar-event-modal-details.js";
 import {
   buildExternalCalendarEventModalModel,
-  buildRepeatOccurrenceCompletionIso,
   buildTaskCalendarEventModalModel,
   resolveCalendarEventZoomTargetTask,
   resolveExternalCalendarEventLink
 } from "./calendar-event-modal-models.js";
-import { buildPartialCompletionUpdate, getScheduledDurationMin } from "../core/partial-completion.js";
 import {
   clearActiveCalendarEventModalState,
   getActiveCalendarEventModalState,
@@ -40,7 +37,7 @@ import {
 } from "./calendar-event-modal-ui.js";
 import { showNotificationBanner } from "./notifications.js";
 import { getPriorityShortLabel } from "./tasks/task-priority-dropdown.js";
-import { deferScheduledTaskToDate, toggleTaskCompletionFallback } from "./calendar-event-modal-task-actions.js";
+import { deferScheduledTaskToDate } from "./calendar-event-modal-task-actions.js";
 import { clearTaskDateFromCalendarModal } from "./calendar-event-modal-date-actions.js";
 import {
   openTaskBatchesReportFromCalendarEventModal,
@@ -53,6 +50,9 @@ import { bindCalendarEventModalDeferInput, clearCalendarEventModalDatePickerSusp
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 import { setActionButtonTooltip, triggerTaskButton } from "./calendar-event-modal-helpers.js";
 import { setExternalEventCollapsedOverride } from "./calendar-external-overrides.js";
+import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js"; import { completeCalendarEventModalTask } from "./calendar-event-modal-complete.js";
+import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
+import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 
 let calendarEventModalInitializedFor = null; let calendarEventModalCleanupFns = [];
 let selectedCalendarEventAnchor = null;
@@ -186,13 +186,15 @@ async function triggerCalendarEventShortcutAction(action) {
 }
 
 function applyCalendarEventModalFields(task, eventMeta) {
-  const model = buildTaskCalendarEventModalModel(task, eventMeta);
-  setCalendarEventPriorityBadge(task);
+  const displayTask = { ...task, notes: getTaskNotesForRepeatOccurrence(task, eventMeta) };
+  const model = buildTaskCalendarEventModalModel(displayTask, eventMeta);
+  setCalendarEventPriorityBadge(displayTask);
   setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
     model.title
   );
+  renderTaskChecklistTitle(domRefs.calendarEventModalTitle, displayTask);
   if (model.timeText) {
     setCalendarModalText(
       domRefs.calendarEventModalTime,
@@ -205,11 +207,7 @@ function applyCalendarEventModalFields(task, eventMeta) {
     "calendar-event-modal-complete-checkbox",
     model.completeChecked
   );
-  setCalendarEventCompleteButtonState(
-    getCalendarEventActionButtons(domRefs.calendarEventModal),
-    model.completeChecked,
-    setActionButtonTooltip
-  );
+  syncCalendarEventModalChecklistCompletion(displayTask, getCalendarEventActionButtons(domRefs.calendarEventModal));
   setCalendarModalValue(
     domRefs.calendarEventModalDeferInput,
     "calendar-event-modal-defer-date",
@@ -220,7 +218,7 @@ function applyCalendarEventModalFields(task, eventMeta) {
     domRefs.calendarEventModalDetails,
     "calendar-event-modal-details"
   );
-  renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, handleTaskDetailAction);
+  renderTaskDetailRows(displayTask, eventMeta, calendarEventModalDetails, handleTaskDetailAction);
 }
 
 function openTaskDetailTaskZoom(taskId, options = {}) {
@@ -337,38 +335,12 @@ export function openExternalEventModal(event, anchorEl = null) {
 
 async function handleCompleteAction() {
   const { activeTask, activeEventMeta } = getActiveCalendarEventModalState();
-  if (!activeTask) {return;}
-  const occurrenceIso = buildRepeatOccurrenceCompletionIso(activeTask, activeEventMeta);
-  if (occurrenceIso) {
-    window.dispatchEvent(
-      new CustomEvent("skedpal:repeat-occurrence-complete", {
-        detail: {
-          taskId: activeTask.id,
-          occurrenceIso,
-          occurrenceId: activeEventMeta?.occurrenceId || "",
-          completedDurationMin: getScheduledDurationMin(activeEventMeta)
-        }
-      })
-    );
-    closeCalendarEventModal();
-    return;
-  }
-  const partialUpdate = buildPartialCompletionUpdate(activeTask, {
-    occurrenceId: activeEventMeta?.occurrenceId || "",
-    occurrenceIso: activeEventMeta?.start,
-    completedDurationMin: getScheduledDurationMin(activeEventMeta)
+  await completeCalendarEventModalTask({
+    activeTask,
+    activeEventMeta,
+    closeModal: closeCalendarEventModal,
+    notify: showNotificationBanner
   });
-  if (partialUpdate) {
-    const { completeScheduledTask } = await import("./calendar.js");
-    await completeScheduledTask(activeEventMeta);
-    closeCalendarEventModal();
-    return;
-  }
-  const handled = triggerTaskButton(`[data-complete-task="${activeTask.id}"]`);
-  if (!handled) {
-    toggleTaskCompletionFallback(activeTask);
-  }
-  closeCalendarEventModal();
 }
 
 function handleZoomAction() {

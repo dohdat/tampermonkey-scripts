@@ -22,10 +22,10 @@ function createTaskNotesFragment() {
 }
 
 function createTaskNotesCheckbox(index, checked, disabled) {
-  const checkbox = document.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.checked = checked;
-  checkbox.disabled = disabled;
+  const checkbox = document.createElement("span");
+  checkbox.setAttribute("role", "checkbox");
+  checkbox.setAttribute("aria-checked", String(checked));
+  checkbox.setAttribute("aria-disabled", String(disabled));
   checkbox.className = "task-notes-checkbox";
   checkbox.dataset.taskNotesCheckboxIndex = String(index);
   checkbox.setAttribute("aria-label", checked ? "Mark note item incomplete" : "Mark note item complete");

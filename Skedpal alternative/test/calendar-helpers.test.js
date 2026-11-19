@@ -91,6 +91,47 @@ describe("calendar helper branches", () => {
     assert.strictEqual(nonMatching.titleOverride, "");
   });
 
+  it("uses enabled Notes checklist items in a scheduled event title", () => {
+    const task = {
+      id: "task-checklist-title",
+      title: "Prep",
+      checklistTitleEnabled: true,
+      notes: "<ul><li>[ ] Milk</li><li>[x] Prune juice</li></ul>"
+    };
+    const event = buildScheduledEvent(task, {
+      start: "2026-01-07T18:00:00Z",
+      end: "2026-01-07T18:15:00Z"
+    }, 0, new Set());
+
+    assert.strictEqual(event.title, "Prep: Milk, Prune juice");
+    assert.strictEqual(event.checklistTitleEnabled, true);
+  });
+
+  it("uses unchecked checklist state for a new completion-based daily occurrence", () => {
+    const task = {
+      id: "task-repeat-checklist-title",
+      title: "Prep",
+      checklistTitleEnabled: true,
+      notes: JSON.stringify({
+        blocks: [{
+          type: "list",
+          data: {
+            style: "checklist",
+            items: [{ content: "Milk", meta: { checked: true }, items: [] }]
+          }
+        }]
+      }),
+      repeat: { unit: "day", dayMode: "completion" }
+    };
+    const event = buildScheduledEvent(task, {
+      start: "2026-01-07T18:00:00Z",
+      end: "2026-01-07T18:15:00Z"
+    }, 0, new Set());
+
+    assert.strictEqual(event.title, "Prep: Milk");
+    assert.match(event.notes, /"checked":false/u);
+  });
+
   it("returns null for invalid or completed scheduled events", () => {
     const task = { id: "task-1", title: "Task" };
     assert.strictEqual(buildScheduledEvent(task, { start: "", end: "" }, 0, new Set()), null);

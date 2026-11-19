@@ -14,6 +14,12 @@ import {
 import { hasTaskNotesContent } from "./tasks/task-notes.js";
 import { getPrimaryTaskLink } from "./tasks/task-links.js";
 import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
+import {
+  getTaskChecklistTitleText,
+  renderTaskChecklistTitle,
+  shouldShowTaskChecklistTitle
+} from "./tasks/task-checklist-title.js";
+import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 import { buildOpenInNewTabIcon, isStartFromNotToday } from "./utils.js";
 
 function getEmbeddedMeetingUrl(url) {
@@ -76,9 +82,13 @@ function appendTaskTitleIndicators(titleMain, {
   }
 }
 
-function buildCalendarTitleText(text, { hasActionLinks = false } = {}) {
+function buildCalendarTitleText(text, { hasActionLinks = false, checklistTitleTask = null } = {}) {
   const titleTextNode = document.createElement("span");
-  titleTextNode.textContent = text;
+  if (checklistTitleTask) {
+    renderTaskChecklistTitle(titleTextNode, checklistTitleTask, text);
+  } else {
+    titleTextNode.textContent = text;
+  }
   titleTextNode.className = hasActionLinks
     ? "calendar-event-title-link calendar-event-title-link-text"
     : "calendar-event-title-text";
@@ -97,7 +107,8 @@ function buildCalendarTitleMain({
   hasTitleOverride,
   originalTaskTitle,
   titleOverride,
-  source
+  source,
+  checklistTitleTask
 }) {
   const titleMain = document.createElement("span");
   titleMain.className = "calendar-event-title-main";
@@ -108,7 +119,7 @@ function buildCalendarTitleMain({
   if (source === "external") {
     titleMain.appendChild(buildExternalEventIcon());
   }
-  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks }));
+  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks, checklistTitleTask }));
   appendTaskTitleIndicators(titleMain, {
     hasModifiedTimeMap,
     hasNotes,
@@ -141,8 +152,8 @@ function buildTaskTitleActionLinks({ meetingUrl = "", calendarUrl = "" } = {}) {
   return actions.children.length ? actions : null;
 }
 
-function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, source }) {
-  return Boolean(hasActionLinks || hasModifiedTimeMap || hasNotes || hasTitleOverride || source === "external");
+function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, hasChecklistTitle, source }) {
+  return Boolean(hasActionLinks || hasModifiedTimeMap || hasNotes || hasTitleOverride || hasChecklistTitle || source === "external");
 }
 
 function getTaskTitleIndicatorState(event, source) {
@@ -153,17 +164,42 @@ function getTaskTitleIndicatorState(event, source) {
   };
 }
 
+function getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle) {
+  if (source !== "task" || hasTitleOverride) {return null;}
+  const event = item?.event || {};
+  return {
+    checklistTitleEnabled: event.checklistTitleEnabled,
+    notes: event.notes || "",
+    title: event.originalTaskTitle || fallbackTitle
+  };
+}
+
+function appendEventTitleFallback(title, fallbackTitle, checklistTitleTask) {
+  if (checklistTitleTask) {
+    renderTaskChecklistTitle(title, checklistTitleTask, fallbackTitle);
+    return;
+  }
+  title.textContent = fallbackTitle;
+}
+
+function appendEventTitleActions(title, meetingUrl, calendarUrl) {
+  const actionLinks = buildTaskTitleActionLinks({ meetingUrl, calendarUrl });
+  if (actionLinks) {title.appendChild(actionLinks);}
+}
+
 export function buildEventTitle(item) {
   const { calendarUrl, fallbackTitle, meetingUrl } = getEventTitleMeta(item);
   const source = item?.event?.source || "task";
   const { hasNotes, hasModifiedTimeMap, hasTitleOverride } = getTaskTitleIndicatorState(item?.event, source);
+  const checklistTitleTask = getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle);
+  const hasChecklistTitle = shouldShowTaskChecklistTitle(checklistTitleTask);
   const title = document.createElement("div");
   const hasActionLinks = Boolean(calendarUrl || meetingUrl);
   title.className = hasActionLinks
     ? "calendar-event-title calendar-event-title--with-actions"
     : "calendar-event-title";
   title.setAttribute("data-test-skedpal", "calendar-event-title");
-  if (shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, source })) {
+  if (shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, hasChecklistTitle, source })) {
     title.appendChild(buildCalendarTitleMain({
       fallbackTitle,
       hasActionLinks,
@@ -172,15 +208,13 @@ export function buildEventTitle(item) {
       hasTitleOverride,
       originalTaskTitle: item?.event?.originalTaskTitle || "",
       titleOverride: item?.event?.titleOverride || "",
-      source
+      source,
+      checklistTitleTask
     }));
-    const actionLinks = buildTaskTitleActionLinks({ meetingUrl, calendarUrl });
-    if (actionLinks) {
-      title.appendChild(actionLinks);
-    }
+    appendEventTitleActions(title, meetingUrl, calendarUrl);
     return title;
   }
-  title.textContent = fallbackTitle;
+  appendEventTitleFallback(title, fallbackTitle, checklistTitleTask);
   appendTaskTitleIndicators(title, {
     hasModifiedTimeMap,
     hasNotes,
@@ -189,6 +223,25 @@ export function buildEventTitle(item) {
     titleOverride: item?.event?.titleOverride || ""
   });
   return title;
+}
+
+export function syncCalendarEventChecklistTitle(block, task = {}) {
+  if (
+    !block ||
+    block.dataset?.eventTaskId !== task.id ||
+    block.dataset?.eventTitleOverride ||
+    !block.dataset?.eventStart
+  ) {return false;}
+  const occurrenceStart = new Date(block.dataset.eventStart);
+  if (Number.isNaN(occurrenceStart.getTime())) {return false;}
+  const title = block.querySelector?.(
+    '[data-test-skedpal="calendar-event-title-link-text"], [data-test-skedpal="calendar-event-title-text"], [data-test-skedpal="calendar-event-title"]'
+  );
+  if (!title) {return false;}
+  const occurrenceTask = { ...task, notes: getTaskNotesForRepeatOccurrence(task, occurrenceStart) };
+  renderTaskChecklistTitle(title, occurrenceTask);
+  block.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(occurrenceTask));
+  return true;
 }
 
 export function buildCalendarEventStatusWrap({

@@ -228,6 +228,18 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs .codex-editor{color:var(--color-slate-100)}")
     );
     assert.ok(
+      css.includes(".task-notes-editorjs .cdx-list-checklist{--color-bg-checked:var(--color-lime-400);--color-bg-checked-hover:var(--color-lime-300);--color-tick:var(--color-slate-100)}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .cdx-list__checkbox--checked+.cdx-list__item-content{color:var(--color-slate-400);opacity:.72;text-decoration:line-through")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .ce-popover-item--active[data-item-name=\"task-notes-checklist-title\"] .ce-popover-item__icon--tool:after{content:\"✓\"")
+    );
+    assert.ok(
+      css.includes(".task-notes-checkbox[aria-checked=\"true\"]:after{content:\"\";display:block;box-sizing:border-box;width:var(--size-6px);height:var(--size-4px)")
+    );
+    assert.ok(
       css.includes(".task-notes-editorjs .codex-editor__redactor{padding-bottom:0!important}")
     );
     assert.ok(
@@ -256,6 +268,9 @@ describe("task card layout styles", () => {
     );
     assert.ok(
       css.includes(".task-notes-editorjs .ce-toolbar__plus svg,.task-notes-editorjs .ce-toolbar__settings-btn svg{width:var(--size-14px);height:var(--size-14px)}")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .ce-toolbar__plus,.task-notes-editorjs .ce-toolbar__settings-btn,.task-notes-editorjs .ce-toolbar__actions,.task-notes-editorjs .ce-popover,.task-notes-editorjs .ce-popover__container,.task-notes-editorjs .ce-popover-item,.task-notes-editorjs .ce-conversion-toolbar,.task-notes-editorjs .ce-settings,.task-notes-editorjs .ce-settings__button,.task-notes-editorjs .ce-inline-toolbar,.task-notes-editorjs .ce-inline-tool,.task-notes-editorjs .ce-inline-toolbar__dropdown,.task-notes-editorjs .cdx-list__checkbox-check,.task-notes-editorjs .cdx-list__checkbox-check:before{animation:none!important;transition:none!important}")
     );
     assert.ok(
       css.includes(".task-notes-editorjs .ce-popover,.task-notes-editorjs .ce-popover__container,.task-notes-editorjs .ce-conversion-toolbar,.task-notes-editorjs .ce-settings,.task-notes-editorjs .ce-inline-toolbar,.task-notes-editorjs .ce-inline-toolbar__dropdown,.task-notes-editorjs .ce-inline-tool-input{background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900))!important;color:var(--color-slate-100)!important}")

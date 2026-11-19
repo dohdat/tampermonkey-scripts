@@ -558,6 +558,27 @@ describe("calendar render", () => {
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 
+  it("disables quick completion until every task checklist item is checked", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const start = new Date(2026, 0, 6, 11, 0, 0);
+    const end = new Date(2026, 0, 6, 12, 0, 0);
+    const tasks = [{
+      id: "task-incomplete-checklist",
+      title: "Finish report",
+      notes: "[ ] Gather data",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [{ start: start.toISOString(), end: end.toISOString(), timeMapId: "tm-quick" }]
+    }];
+    state.tasksTimeMapsCache = [{ id: "tm-quick", color: "#22c55e" }];
+
+    await renderCalendar(tasks);
+
+    const complete = findByTestId(domRefs.calendarGrid, "calendar-event-complete")[0];
+    assert.strictEqual(complete.disabled, true);
+    assert.strictEqual(complete.attributes["aria-disabled"], "true");
+    assert.strictEqual(complete.attributes["data-skedpal-tooltip"], "Complete every checklist item first");
+  });
+
   it("links same-day schedule group events with card-edge connectors", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const tasks = [

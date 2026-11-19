@@ -378,6 +378,8 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.eyebrow.className.includes("hidden"), true);
     assert.strictEqual(refs.eyebrow.hidden, true);
     assert.strictEqual(refs.title.textContent, "Prep for interview");
+    const notesRow = findDetailRow(refs.details, "Notes");
+    assert.strictEqual(findByTestId(notesRow, "task-checklist-title-control").length, 0);
     assert.ok(refs.details.children.length > 0);
     const timeMapRow = findDetailRow(refs.details, "TimeMap");
     const timeMapValue = timeMapRow?.children?.[1];
@@ -456,6 +458,28 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-hover"), false);
     assert.strictEqual(refs.actions[0].attributes["aria-pressed"], "true");
     assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Mark incomplete");
+  });
+
+  it("disables Complete until all checklist items are checked", () => {
+    state.tasksCache[0].notes = "[ ] Milk\n[x] Prune juice";
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    openCalendarEventModal(eventMeta);
+
+    assert.strictEqual(refs.complete.disabled, true);
+    assert.strictEqual(getActionButton(refs, "complete").disabled, true);
+    assert.strictEqual(getActionButton(refs, "complete").attributes["data-skedpal-tooltip"], "Complete every checklist item first");
+
+    state.tasksCache[0].notes = "[x] Milk\n[x] Prune juice";
+    openCalendarEventModal(eventMeta);
+
+    assert.strictEqual(refs.complete.disabled, false);
+    assert.strictEqual(getActionButton(refs, "complete").disabled, false);
   });
 
   it("opens and closes the task modal", () => {

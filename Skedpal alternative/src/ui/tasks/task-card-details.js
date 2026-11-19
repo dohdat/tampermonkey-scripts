@@ -15,7 +15,7 @@ import {
   renderTaskNotesHtml
 } from "./task-notes.js";
 import { renderTaskNotesCheckboxes } from "./task-notes-checkboxes.js";
-import { updateTaskNotesDraft } from "./task-detail-updates.js";
+import { previewTaskNotesDraft, updateTaskDetailField, updateTaskNotesDraft } from "./task-detail-updates.js";
 import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
 
 function getTaskCreatedHelperText(task) {
@@ -214,7 +214,18 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
     holder,
     task,
     initialHtml: notesHtml,
-    onSave: (notes) => updateTaskNotesDraft(task, notes)
+    onNotesChange: (notes) => previewTaskNotesDraft(task, notes),
+    onSave: (notes) => updateTaskNotesDraft(task, notes),
+    onChecklistTitleChange: async (checked) => {
+      const previousValue = Boolean(task.checklistTitleEnabled);
+      task.checklistTitleEnabled = checked;
+      try {
+        await updateTaskDetailField(task, { checklistTitleEnabled: checked });
+      } catch (error) {
+        task.checklistTitleEnabled = previousValue;
+        throw error;
+      }
+    }
   });
   const { actions, cleanup: cleanupActions } = buildTaskNotesActions({
     task,
@@ -235,6 +246,7 @@ export function buildTaskNotesDetails(task, { disableInteractions = false } = {}
   const bodyWrap = document.createElement("div");
   bodyWrap.className = "task-notes-section__body";
   bodyWrap.setAttribute("data-test-skedpal", "task-notes-section-body");
+  wrap.appendChild(bodyWrap);
 
   const notesHtml = renderTaskNotesHtml(task?.notes || "");
   const cleanupBody = mountExpandedTaskNotesBody({
@@ -243,10 +255,10 @@ export function buildTaskNotesDetails(task, { disableInteractions = false } = {}
     notesHtml,
     disableInteractions
   });
-  wrap.appendChild(bodyWrap);
-
   return {
     item: wrap,
-    cleanup: cleanupBody
+    cleanup: () => {
+      cleanupBody();
+    }
   };
 }

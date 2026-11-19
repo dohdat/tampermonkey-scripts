@@ -61,13 +61,22 @@ function getCalendarEventActionIconMarkup(action, config) {
   return config.iconSvg;
 }
 
-export function setCalendarEventCompleteButtonState(buttons = [], checked = false, setTooltip) {
+function getCalendarEventCompleteTooltip(checked, disabled) {
+  if (checked) {return "Mark incomplete";}
+  if (disabled) {return "Complete every checklist item first";}
+  return "Complete";
+}
+
+export function setCalendarEventCompleteButtonState(buttons = [], checked = false, setTooltip, options = {}) {
   const completeButton = buttons.find((button) => button?.dataset?.calendarEventAction === "complete");
   if (!completeButton) {return;}
+  const disabled = Boolean(options.disabled && !checked);
   completeButton.innerHTML = buildCalendarEventCompleteIconMarkup(Boolean(checked));
   completeButton.classList?.toggle?.("calendar-event-modal__complete-btn--checked", Boolean(checked));
   completeButton.setAttribute?.("aria-pressed", checked ? "true" : "false");
-  setTooltip?.(completeButton, checked ? "Mark incomplete" : "Complete");
+  completeButton.disabled = disabled;
+  completeButton.setAttribute?.("aria-disabled", disabled ? "true" : "false");
+  setTooltip?.(completeButton, getCalendarEventCompleteTooltip(checked, disabled));
 }
 
 export function applyCalendarEventActionIcons(buttons = [], setTooltip) {

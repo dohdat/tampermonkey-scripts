@@ -9,6 +9,7 @@ import {
 } from "./background-reschedule.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { computeSubsectionPrioritySortUpdates } from "./tasks/task-priority-sort.js";
+import { isTaskChecklistCompletionBlocked } from "./tasks/task-checklist-title.js";
 
 export function emitTasksUpdated() {
   window.dispatchEvent(new Event("skedpal:tasks-updated"));
@@ -63,6 +64,7 @@ async function saveDeferredTaskToDate(task, dateValue) {
 
 export async function toggleTaskCompletionFallback(task) {
   if (!task) {return;}
+  if (isTaskChecklistCompletionBlocked(task)) {return;}
   const completed = !task.completed;
   if (completed) {
     void playTaskCompletionSound();

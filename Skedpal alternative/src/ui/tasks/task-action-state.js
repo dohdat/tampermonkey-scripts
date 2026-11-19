@@ -146,6 +146,10 @@ function resolveTaskGuestEmails(values) {
   return normalizeGuestEmails(values.guestEmails || []);
 }
 
+function resolveChecklistTitleEnabled(values, existingTask) {
+  return Boolean(values.checklistTitleEnabled ?? existingTask?.checklistTitleEnabled);
+}
+
 export function buildTaskActionPayload(options = {}) {
   const {
     values,
@@ -182,6 +186,7 @@ export function buildTaskActionPayload(options = {}) {
     subtaskParentId: resolveTaskParentId(values, parentTask),
     link: values.link || "",
     notes: values.notes || "",
+    checklistTitleEnabled: resolveChecklistTitleEnabled(values, existingTask),
     templateId: resolveTaskTemplateId(values, existingTask),
     createdAt: existingTask?.createdAt || now.toISOString(),
     timeMapIds: values.timeMapIds,

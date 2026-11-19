@@ -83,6 +83,21 @@ const originalClearTimeout = global.clearTimeout;
 const originalDateNow = Date.now;
 const originalChrome = global.chrome;
 
+function trackDragReadouts() {
+  const readouts = new Set();
+  global.window.innerWidth = 800;
+  global.window.innerHeight = 600;
+  global.document.body = { appendChild: (node) => readouts.add(node) };
+  global.document.createElement = () => {
+    const node = new FakeElement("div");
+    node.append = (...children) => node.children.push(...children);
+    node.remove = () => readouts.delete(node);
+    node.getBoundingClientRect = () => ({ width: 150, height: 45 });
+    return node;
+  };
+  return readouts;
+}
+
 describe("calendar drag handlers", () => {
   beforeEach(() => {
     const windowHandlers = new Map();
@@ -198,6 +213,9 @@ describe("calendar drag handlers", () => {
   it("runs drag lifecycle and invokes render/click handlers", async () => {
     const { domRefs } = await import("../src/ui/constants.js");
     const { state } = await import("../src/ui/state/page-state.js");
+    const { getCalendarDragTimeRange } = await import("../src/ui/calendar-drag-readout.js");
+    assert.strictEqual(getCalendarDragTimeRange("invalid", 0, 60), "");
+    const readouts = trackDragReadouts();
     const calendarGrid = new FakeElement("div");
     calendarGrid.setAttribute("data-test-skedpal", "calendar-grid");
 
@@ -213,6 +231,7 @@ describe("calendar drag handlers", () => {
 
     const timeLabel = new FakeElement("span");
     const block = new FakeElement("div");
+    block.setAttribute("data-skedpal-tooltip", "Long event");
     block.dataset.eventSource = "task";
     block.dataset.eventTaskId = "missing-task";
     block.dataset.eventStart = "2026-02-01T10:00:00.000Z";
@@ -266,8 +285,10 @@ describe("calendar drag handlers", () => {
     global.window._runTimers();
     assert.strictEqual(block.getAttribute("data-skedpal-tooltip-ignore"), "true");
     pointerMove({ clientX: 15, clientY: 180 });
+    assert.strictEqual(readouts.size, 0);
     Date.now = () => 2000;
     await pointerUp();
+    assert.strictEqual(readouts.size, 0);
     assert.strictEqual(block.getAttribute("data-skedpal-tooltip-ignore"), null);
     click({});
     assert.strictEqual(clickCount, 0);
@@ -350,6 +371,91 @@ describe("calendar drag handlers", () => {
     assert.ok(renderCount > 0);
     assert.strictEqual(clickCount, 0);
 
+    cleanupCalendarDragHandlers();
+  });
+
+  it("keeps the drag active across an edge navigation and drops within the new range", async () => {
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const calendarGrid = new FakeElement("div");
+    calendarGrid.setAttribute("data-test-skedpal", "calendar-grid");
+    calendarGrid.getBoundingClientRect = () => ({ left: 0, right: 600, top: 0, height: 240 });
+
+    const dayColumns = ["2026-02-01", "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05", "2026-02-06"].map((day) => {
+      const dayCol = new FakeElement("div");
+      dayCol.dataset.day = day;
+      dayCol.getBoundingClientRect = () => ({ top: 0, height: 240 });
+      return dayCol;
+    });
+    calendarGrid.querySelectorAll = () => dayColumns.slice(0, 3);
+
+    const block = new FakeElement("div");
+    block.dataset.eventSource = "task";
+    block.dataset.eventTaskId = "missing-task";
+    block.dataset.eventStart = "2026-02-01T10:00:00.000Z";
+    block.dataset.eventEnd = "2026-02-01T11:00:00.000Z";
+    block.closest = (selector) => (selector === ".calendar-day-col" ? dayColumns[0] : null);
+    block.setPointerCapture = () => {};
+
+    domRefs.calendarGrid = calendarGrid;
+    state.tasksCache = [];
+    const {
+      ensureCalendarDragHandlers,
+      cleanupCalendarDragHandlers,
+      restoreCalendarDragAfterRender
+    } = await import("../src/ui/calendar-drag.js?ui=calendar-drag-edge-range");
+    const directions = [];
+    let renderCount = 0;
+    ensureCalendarDragHandlers({
+      onRender: () => {
+        renderCount += 1;
+      },
+      onEdgeNavigate: (direction) => {
+        directions.push(direction);
+        calendarGrid.querySelectorAll = () => dayColumns.slice(3);
+        restoreCalendarDragAfterRender();
+      }
+    });
+
+    const pointerDown = [...calendarGrid._handlers.get("pointerdown")][0];
+    const pointerMove = [...global.window._handlers.get("pointermove")][0];
+    const pointerUp = [...global.window._handlers.get("pointerup")][0];
+    pointerDown({
+      target: { closest: (selector) => (selector === ".calendar-event" ? block : null) },
+      button: 0,
+      pointerId: 1,
+      clientX: 300,
+      clientY: 100
+    });
+    global.window._runTimers();
+    pointerMove({ clientX: 590, clientY: 100 });
+    assert.deepStrictEqual(directions, []);
+    global.window._runTimers();
+    assert.deepStrictEqual(directions, ["forward"]);
+    assert.ok(block.classList.contains("calendar-event--dragging"));
+    assert.ok(dayColumns[5].children.includes(block));
+    assert.strictEqual(renderCount, 0);
+    // A refreshed frame can replace the day columns again while the pointer is held.
+    const refreshedColumn = new FakeElement("div");
+    refreshedColumn.dataset.day = dayColumns[5].dataset.day;
+    let duplicateRemoved = false;
+    refreshedColumn.querySelectorAll = () => [
+      { dataset: {}, remove: () => assert.fail("unrelated events must remain") },
+      { dataset: { ...block.dataset }, remove: () => { duplicateRemoved = true; } }
+    ];
+    calendarGrid.querySelectorAll = () => [dayColumns[3], dayColumns[4], refreshedColumn];
+    restoreCalendarDragAfterRender();
+    assert.ok(duplicateRemoved);
+    assert.ok(refreshedColumn.children.includes(block));
+    pointerMove({ clientX: 590, clientY: 110 });
+    global.window._runTimers();
+    assert.deepStrictEqual(directions, ["forward"]);
+    global.document.elementFromPoint = () => ({ closest: () => dayColumns[4] });
+    pointerMove({ clientX: 300, clientY: 120 });
+    assert.ok(dayColumns[4].children.includes(block));
+    await pointerUp();
+    assert.ok(!block.classList.contains("calendar-event--dragging"));
+    assert.strictEqual(renderCount, 1);
     cleanupCalendarDragHandlers();
   });
 
@@ -506,10 +612,12 @@ describe("calendar drag handlers", () => {
   });
 
   it("runs resize lifecycle and allows click after stale drag timestamp", async () => {
+    const readouts = trackDragReadouts();
     const { domRefs } = await import("../src/ui/constants.js");
     const { state } = await import("../src/ui/state/page-state.js");
     const calendarGrid = new FakeElement("div");
     calendarGrid.setAttribute("data-test-skedpal", "calendar-grid");
+    calendarGrid.querySelector = () => ({ getBoundingClientRect: () => ({ bottom: 80 }) });
 
     const dayCol = new FakeElement("div");
     dayCol.dataset.day = "2026-02-03";
@@ -517,6 +625,8 @@ describe("calendar drag handlers", () => {
 
     const timeLabel = new FakeElement("span");
     const block = new FakeElement("div");
+    block.setAttribute("data-skedpal-tooltip", "Long event");
+    block.getBoundingClientRect = () => ({ top: -400, bottom: 480, left: 720 });
     block.dataset.eventSource = "task";
     block.dataset.eventTaskId = "missing-task";
     block.dataset.eventStart = "2026-02-03T10:00:00.000Z";
@@ -567,7 +677,20 @@ describe("calendar drag handlers", () => {
       clientY: 100
     });
     pointerMove({ clientX: 10, clientY: 210 });
+    const [readout] = readouts;
+    assert.strictEqual(readout.dataset.testSkedpal, "calendar-drag-readout");
+    assert.strictEqual(readout.children[0].textContent, "Long event");
+    assert.strictEqual(readout.style.left, "638px");
+    assert.strictEqual(readout.style.top, "92px");
+    const extendedRange = timeLabel.textContent;
+    assert.ok(extendedRange);
+    assert.strictEqual(readout.children[1].textContent, extendedRange);
+    pointerMove({ clientX: 795, clientY: 145 });
+    assert.strictEqual(readout.style.top, "92px");
+    assert.notStrictEqual(timeLabel.textContent, extendedRange);
+    assert.strictEqual(readout.children[1].textContent, timeLabel.textContent);
     await pointerUp();
+    assert.strictEqual(readouts.size, 0);
 
     Date.now = () => fixedNow + 500;
     click({});

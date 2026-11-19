@@ -108,9 +108,11 @@ describe("animation styles", () => {
     assert.ok(css.includes("border-radius:var(--radius-ui-sm);background:var(--color-slate-800)"));
     assert.ok(css.includes("cursor:pointer;user-select:none;touch-action:none"));
     assert.ok(css.includes(".calendar-event-resize-handle{position:absolute;left:0;right:0;bottom:0;height:var(--size-10px);border-radius:0;background:transparent;cursor:ns-resize;opacity:0;visibility:visible;pointer-events:auto}"));
-    assert.ok(css.includes(".calendar-event--dragging{cursor:all-scroll!important"));
+    assert.ok(css.includes(".calendar-event--dragging{cursor:all-scroll!important;opacity:.88;z-index:calc(var(--z-toolbar) + 4);"));
     assert.ok(css.includes(".calendar-event--dragging *{cursor:all-scroll!important}"));
     assert.ok(css.includes(".calendar-event--resizing{cursor:ns-resize;z-index:var(--z-drag);will-change:height}"));
+    assert.ok(css.includes(".calendar-drag-edge-indicator{position:fixed;z-index:calc(var(--z-toolbar) + 5);pointer-events:none;"));
+    assert.ok(css.includes('[data-test-skedpal="calendar-grid"] .calendar-event--dragging .calendar-event-time{display:flex!important;white-space:nowrap}'));
     assert.ok(css.includes(".calendar-event--external{"));
     assert.ok(css.includes(".calendar-event--external{background:var(--color-slate-800)"));
     assert.ok(css.includes(".calendar-event--draft{background:var(--color-slate-800)"));

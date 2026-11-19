@@ -42,7 +42,7 @@ import { buildPartialCompletionUpdate, getScheduledDurationMin } from "../core/p
 import {
   ensureExternalEvents, hydrateExternalEvents, cancelExternalEventsPrefetch
 } from "./calendar-external.js";
-import { ensureCalendarDragHandlers, cleanupCalendarDragHandlers } from "./calendar-drag.js";
+import { ensureCalendarDragHandlers, cleanupCalendarDragHandlers, restoreCalendarDragAfterRender } from "./calendar-drag.js";
 import {
   initCalendarCreateModal, openCalendarCreateFromClick, cleanupCalendarCreateModal
 } from "./calendar-create-event.js";
@@ -283,7 +283,8 @@ export function syncCalendarViewRuntime() {
     ensureNowIndicatorTimer();
     ensureCalendarDragHandlers({
       onRender: renderCalendar,
-      onEventClick: handleCalendarGridClick
+      onEventClick: handleCalendarGridClick,
+      onEdgeNavigate: (direction) => navigateCalendarRange(direction, { animate: false })
     });
     ensureCalendarScrollPerformanceHandlers(
       domRefs.calendarGrid,
@@ -372,28 +373,16 @@ function setCalendarViewMode(viewMode) {
   }
 }
 function handleCalendarPrevClick() {
-  const splitVisible = isCalendarSplitVisible();
-  animateCalendarGridTransition("backward", splitVisible);
-  const update = resolveCalendarNavigationUpdate(
-    "backward",
-    state.calendarAnchorDate,
-    splitVisible,
-    {
-      getActiveCalendarViewModeFn: getActiveCalendarViewMode,
-      getCalendarViewStepFn: getCalendarViewStep,
-      addCalendarDaysFn: addCalendarDays,
-      addCalendarMonthsFn: addCalendarMonths
-    }
-  );
-  state.calendarAnchorDate = update.nextAnchorDate;
-  state.calendarExternalAllowFetch = update.allowExternalFetch;
-  renderCalendar();
+  navigateCalendarRange("backward");
 }
 function handleCalendarNextClick() {
+  navigateCalendarRange("forward");
+}
+function navigateCalendarRange(direction, { animate = true } = {}) {
   const splitVisible = isCalendarSplitVisible();
-  animateCalendarGridTransition("forward", splitVisible);
+  if (animate) {animateCalendarGridTransition(direction, splitVisible);}
   const update = resolveCalendarNavigationUpdate(
-    "forward",
+    direction,
     state.calendarAnchorDate,
     splitVisible,
     {
@@ -458,6 +447,12 @@ export function focusCalendarNow(options = {}) {
   indicator.scrollIntoView({ block, inline: "nearest", behavior });
   return true;
 }
+function renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible) {
+  const signature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+  restoreCalendarDragAfterRender();
+  return signature;
+}
+
 export async function renderCalendar(tasks = state.tasksCache) {
   const splitVisible = isCalendarSplitVisible();
   const request = buildCalendarRenderRequest({
@@ -469,7 +464,7 @@ export async function renderCalendar(tasks = state.tasksCache) {
   });
   const { viewMode, range, requestedSignature } = request;
   const renderVersion = ++calendarRenderVersion;
-  lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+  lastCalendarFrameSignature = renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible);
   syncCalendarViewRuntime();
   const hydrated = await hydrateExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS);
   const hydratedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
@@ -485,7 +480,7 @@ export async function renderCalendar(tasks = state.tasksCache) {
     lastFrameSignature: lastCalendarFrameSignature,
     nextFrameSignature: hydratedFrameSignature
   })) {
-    lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+    lastCalendarFrameSignature = renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible);
   }
   if (!isCalendarRenderRequestCurrent({
     renderVersion,
@@ -513,7 +508,7 @@ export async function renderCalendar(tasks = state.tasksCache) {
           lastFrameSignature: lastCalendarFrameSignature,
           nextFrameSignature: refreshedFrameSignature
         })) {
-          lastCalendarFrameSignature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+          lastCalendarFrameSignature = renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible);
         }
       })
       .catch((error) => {

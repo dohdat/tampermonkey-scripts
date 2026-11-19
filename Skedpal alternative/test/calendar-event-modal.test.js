@@ -1507,6 +1507,22 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
+  it("closes the external preview before a duplicate form can finish opening", async () => {
+    const externalEvent = {
+      id: "ext-duplicate",
+      title: "External duplicate",
+      start: new Date(2026, 0, 8, 8, 0, 0),
+      end: new Date(2026, 0, 8, 9, 0, 0)
+    };
+
+    initCalendarEventModal();
+    openExternalEventModal(externalEvent, { dataset: {} });
+    const duplicateAction = getActionButton(refs, "duplicate");
+    await duplicateAction.listeners.click({ currentTarget: duplicateAction });
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
   it("keeps the modal open when clicking outside the panel", () => {
     const panel = new FakeElement("div");
     panel.className = "calendar-event-modal__panel";

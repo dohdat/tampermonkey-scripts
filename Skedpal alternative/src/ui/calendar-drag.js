@@ -1,17 +1,7 @@
 import { DEFAULT_TASK_MIN_BLOCK_MIN, EIGHT, EIGHTY, HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_MINUTE, TWENTY, TWO_FIFTY, TWO_THOUSAND_FIVE_HUNDRED, THREE_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
-import {
-  getDateFromDayKey,
-  roundMinutesToStep,
-  clampMinutes,
-  getMinutesIntoDay
-} from "./calendar-utils.js";
-import {
-  buildEventMetaFromDataset,
-  buildUpdatedTasksForScheduleGroupDrag,
-  buildUpdatedTaskForDrag,
-  formatRescheduledMessage
-} from "./calendar-helpers.js";
+import { getDateFromDayKey, roundMinutesToStep, clampMinutes, getMinutesIntoDay } from "./calendar-utils.js";
+import { buildEventMetaFromDataset, buildUpdatedTasksForScheduleGroupDrag, buildUpdatedTaskForDrag, formatRescheduledMessage } from "./calendar-helpers.js";
 import { saveTask, saveTasks } from "../data/db.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
 import {
@@ -22,7 +12,7 @@ import {
 import { persistExternalEventOverride } from "./calendar-external-overrides.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
-import { formatEventTimeRange } from "./calendar-event-formatting.js";
+import { clearCalendarDragReadout, getCalendarDragTimeRange, updateCalendarDragReadout } from "./calendar-drag-readout.js";
 import { hideActiveTooltip } from "./tooltip.js";
 import {
   addCalendarDragTargetClasses,
@@ -31,20 +21,12 @@ import {
   removeCalendarDragTargetClasses,
   updateCalendarDragGroupTargets
 } from "./calendar-drag-groups.js";
+import { clearCalendarDragEdgeNavigation, getDraggedCalendarDayColumn, restoreCalendarDragPreview, updateCalendarDragEdgeNavigation } from "./calendar-drag-edge-navigation.js";
 
-const DRAG_STEP_MINUTES = DEFAULT_TASK_MIN_BLOCK_MIN;
-const DRAG_ACTIVATION_DELAY = EIGHTY;
-const DRAG_ACTIVATION_DISTANCE = EIGHT;
-let dragState = null;
-let pendingDrag = null;
-let resizeState = null;
-let lastDragCompletedAt = 0;
-let lastDragMoved = false;
-let lastResizeCompletedAt = 0;
-let lastResizeMoved = false;
-let calendarDragCleanup = null;
-let calendarRenderHandler = null;
-let calendarClickHandler = null;
+const DRAG_STEP_MINUTES = DEFAULT_TASK_MIN_BLOCK_MIN, DRAG_ACTIVATION_DELAY = EIGHTY, DRAG_ACTIVATION_DISTANCE = EIGHT;
+let dragState = null, pendingDrag = null, resizeState = null;
+let lastDragCompletedAt = 0, lastDragMoved = false, lastResizeCompletedAt = 0, lastResizeMoved = false;
+let calendarDragCleanup = null, calendarRenderHandler = null, calendarClickHandler = null, calendarDragEdgeNavigationHandler = null;
 
 function suppressCalendarEventTooltip(block) {
   if (!block || typeof block.getAttribute !== "function") {return () => {};}
@@ -174,29 +156,19 @@ function updateDragTarget(dayCol, block, minutes, durationMinutes) {
   block.style.top = `${top}px`;
   const timeLabel = block.querySelector('[data-test-skedpal="calendar-event-time"]');
   if (timeLabel) {
-    const start = getDateFromDayKey(dayCol.dataset.day);
-    if (start) {
-      start.setMinutes(minutes, 0, 0);
-      const end = new Date(start.getTime() + durationMinutes * MS_PER_MINUTE);
-      timeLabel.textContent = formatEventTimeRange(start, end);
-    }
+    const range = getCalendarDragTimeRange(dayCol.dataset.day, minutes, durationMinutes);
+    if (range) {timeLabel.textContent = range;}
   }
 }
 
 function updateResizeTarget(dayCol, block, startMinutes, endMinutes) {
   const height = ((endMinutes - startMinutes) / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   block.style.height = `${Math.max(TWENTY, height)}px`;
+  const range = getCalendarDragTimeRange(dayCol.dataset.day, startMinutes, endMinutes - startMinutes);
+  if (!range) {return;}
   const timeLabel = block.querySelector('[data-test-skedpal="calendar-event-time"]');
-  if (timeLabel) {
-    const start = getDateFromDayKey(dayCol.dataset.day);
-    if (start) {
-      start.setMinutes(startMinutes, 0, 0);
-      const end = new Date(
-        start.getTime() + (endMinutes - startMinutes) * MS_PER_MINUTE
-      );
-      timeLabel.textContent = formatEventTimeRange(start, end);
-    }
-  }
+  if (timeLabel) {timeLabel.textContent = range;}
+  updateCalendarDragReadout(block, domRefs.calendarGrid, range);
 }
 
 function clearDragState() {
@@ -204,6 +176,7 @@ function clearDragState() {
   removeCalendarDragTargetClasses(dragState);
   dragState.dayCol?.classList?.remove("calendar-day-col--drag-target");
   dragState.restoreTooltip?.();
+  clearCalendarDragEdgeNavigation();
   dragState = null;
 }
 
@@ -211,6 +184,7 @@ function clearResizeState() {
   if (!resizeState) {return;}
   resizeState.block?.classList?.remove("calendar-event--resizing");
   resizeState.restoreTooltip?.();
+  clearCalendarDragReadout();
   resizeState = null;
 }
 
@@ -244,6 +218,7 @@ function beginCalendarDrag(pending) {
     block,
     dayCol,
     eventMeta,
+    pointerId,
     dragIndividually,
     durationMinutes,
     groupTargets: dragGroup.groupTargets,
@@ -260,9 +235,7 @@ function beginCalendarDrag(pending) {
   clearPendingDrag();
   addCalendarDragTargetClasses(dragState);
   dayCol.classList.add("calendar-day-col--drag-target");
-  if (typeof block.setPointerCapture === "function") {
-    block.setPointerCapture(pointerId);
-  }
+  block.setPointerCapture?.(pointerId);
 }
 
 function beginCalendarResize(event, handle) {
@@ -344,18 +317,27 @@ function updatePendingDrag(event) {
   }
 }
 
+function moveDragToCalendarDayColumn(nextDayCol) {
+  if (nextDayCol === dragState.dayCol) {return;}
+  dragState.dayCol?.classList?.remove("calendar-day-col--drag-target");
+  nextDayCol.classList.add("calendar-day-col--drag-target");
+  moveCalendarDragGroupNodes(dragState, nextDayCol);
+  dragState.dayCol = nextDayCol;
+  dragState.moved = true;
+}
+
 function updateActiveDrag(event) {
   if (!dragState) {return;}
-  const hovered = document.elementFromPoint(event.clientX, event.clientY);
-  const nextDayCol = hovered?.closest?.(".calendar-day-col") || dragState.dayCol;
-  if (!nextDayCol || !nextDayCol.dataset.day) {return;}
-  if (nextDayCol !== dragState.dayCol) {
-    dragState.dayCol?.classList?.remove("calendar-day-col--drag-target");
-    nextDayCol.classList.add("calendar-day-col--drag-target");
-    moveCalendarDragGroupNodes(dragState, nextDayCol);
-    dragState.dayCol = nextDayCol;
-    dragState.moved = true;
+  dragState.pointer = { clientX: event.clientX, clientY: event.clientY };
+  if (calendarDragEdgeNavigationHandler) {
+    updateCalendarDragEdgeNavigation(event, domRefs.calendarGrid, navigateCalendarDragEdge);
   }
+  positionActiveDrag(event, getDraggedCalendarDayColumn(event, dragState.dayCol));
+}
+
+function positionActiveDrag(event, nextDayCol) {
+  if (!nextDayCol) {return;}
+  moveDragToCalendarDayColumn(nextDayCol);
   const rect = nextDayCol.getBoundingClientRect();
   const y = clampMinutes(event.clientY - rect.top, 0, rect.height);
   const pointerMinutes = (y / rect.height) * HOURS_PER_DAY * MINUTES_PER_HOUR;
@@ -368,6 +350,10 @@ function updateActiveDrag(event) {
   }
   dragState.minutes = minutes;
   updateCalendarDragGroupTargets(dragState, nextDayCol, minutes, updateDragTarget);
+}
+
+export function restoreCalendarDragAfterRender() {
+  restoreCalendarDragPreview(dragState, domRefs.calendarGrid, positionActiveDrag);
 }
 
 function updateActiveResize(event) {
@@ -407,11 +393,70 @@ function handleCalendarPointerMove(event) {
   updateActiveDrag(event);
 }
 
+function navigateCalendarDragEdge(direction) {
+  // The grid survives the render that replaces the captured event's day column.
+  domRefs.calendarGrid?.setPointerCapture?.(dragState.pointerId);
+  dragState.navigationDirection = direction;
+  calendarDragEdgeNavigationHandler(direction);
+}
+
+async function handleExternalCalendarDragEnd(eventMeta, targetDayKey, minutes, durationMinutes) {
+  const payload = buildExternalUpdatePayload(eventMeta, targetDayKey, minutes, durationMinutes);
+  if (!payload) {
+    calendarRenderHandler?.();
+    return;
+  }
+  const previous = {
+    eventId: eventMeta.eventId,
+    calendarId: eventMeta.calendarId,
+    start: eventMeta.start,
+    end: eventMeta.end
+  };
+  showNotificationBanner("Saving...", { trackActivity: false });
+  applyOptimisticExternalEventUpdate(payload);
+  try {
+    const result = await persistDraggedExternalEvent(payload);
+    state.calendarExternalAllowFetch = true;
+    calendarRenderHandler?.();
+    showUndoBanner(
+      result?.savedToGoogle
+        ? formatRescheduledMessage(payload.start)
+        : "Saved in Skedpal only.",
+      async () => {
+        showNotificationBanner("Undoing...", { trackActivity: false });
+        applyOptimisticExternalEventUpdate(previous);
+        try {
+          await persistDraggedExternalEvent(previous);
+          state.calendarExternalAllowFetch = true;
+          calendarRenderHandler?.();
+          showNotificationBanner("Changes reverted.", {
+            autoHideMs: TWO_THOUSAND_FIVE_HUNDRED,
+            trackActivity: false
+          });
+        } catch (error) {
+          console.warn("Failed to undo external calendar update.", error);
+          showNotificationBanner("Undo failed.", {
+            autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+            trackActivity: false
+          });
+        }
+      },
+      { trackActivity: false }
+    );
+  } catch (error) {
+    console.warn("Failed to update external calendar event.", error);
+    showNotificationBanner("Update failed.", {
+      autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
+      trackActivity: false
+    });
+    calendarRenderHandler?.();
+  }
+}
+
 async function handleCalendarDragEnd() {
   clearPendingDrag();
   if (!dragState) {return;}
-  const { eventMeta, dayCol, minutes, durationMinutes, originDayKey, originMinutes } =
-    dragState;
+  const { eventMeta, dayCol, minutes, durationMinutes, originDayKey, originMinutes } = dragState;
   const includeScheduleGroup = !dragState.dragIndividually;
   lastDragCompletedAt = Date.now();
   lastDragMoved = Boolean(dragState.moved);
@@ -420,71 +465,18 @@ async function handleCalendarDragEnd() {
     calendarRenderHandler?.();
     return;
   }
-  if (dayCol.dataset.day === originDayKey && minutes === originMinutes) {
+  const targetDayKey = dayCol.dataset.day;
+  if (targetDayKey === originDayKey && minutes === originMinutes) {
     calendarRenderHandler?.();
     return;
   }
   if (eventMeta.source === "external") {
-    const payload = buildExternalUpdatePayload(
-      eventMeta,
-      dayCol.dataset.day,
-      minutes,
-      durationMinutes
-    );
-    if (!payload) {
-      calendarRenderHandler?.();
-      return;
-    }
-    const previous = {
-      eventId: eventMeta.eventId,
-      calendarId: eventMeta.calendarId,
-      start: eventMeta.start,
-      end: eventMeta.end
-    };
-    showNotificationBanner("Saving...", { trackActivity: false });
-    applyOptimisticExternalEventUpdate(payload);
-    try {
-      const result = await persistDraggedExternalEvent(payload);
-      state.calendarExternalAllowFetch = true;
-      calendarRenderHandler?.();
-      showUndoBanner(
-        result?.savedToGoogle
-          ? formatRescheduledMessage(payload.start)
-          : "Saved in Skedpal only.",
-        async () => {
-          showNotificationBanner("Undoing...", { trackActivity: false });
-          applyOptimisticExternalEventUpdate(previous);
-          try {
-            await persistDraggedExternalEvent(previous);
-            state.calendarExternalAllowFetch = true;
-            calendarRenderHandler?.();
-            showNotificationBanner("Changes reverted.", {
-              autoHideMs: TWO_THOUSAND_FIVE_HUNDRED,
-              trackActivity: false
-            });
-          } catch (error) {
-            console.warn("Failed to undo external calendar update.", error);
-            showNotificationBanner("Undo failed.", {
-              autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
-              trackActivity: false
-            });
-          }
-        },
-        { trackActivity: false }
-      );
-      return;
-    } catch (error) {
-      console.warn("Failed to update external calendar event.", error);
-      showNotificationBanner("Update failed.", {
-        autoHideMs: THREE_THOUSAND_FIVE_HUNDRED,
-        trackActivity: false
-      });
-    }
-  } else {
-    await persistDraggedEvent(eventMeta, dayCol.dataset.day, minutes, durationMinutes, {
-      includeScheduleGroup
-    });
+    await handleExternalCalendarDragEnd(eventMeta, targetDayKey, minutes, durationMinutes);
+    return;
   }
+  await persistDraggedEvent(eventMeta, targetDayKey, minutes, durationMinutes, {
+    includeScheduleGroup
+  });
   calendarRenderHandler?.();
 }
 
@@ -565,7 +557,13 @@ async function handleCalendarResizeEnd() {
   calendarRenderHandler?.();
 }
 
-async function handleCalendarPointerEnd() {
+async function handleCalendarPointerEnd(event) {
+  if (event?.type === "pointercancel" && (dragState || resizeState)) {
+    clearDragState();
+    clearResizeState();
+    calendarRenderHandler?.();
+    return;
+  }
   if (resizeState) {
     await handleCalendarResizeEnd();
     return;
@@ -593,9 +591,10 @@ function handleCalendarEventKeydown(event) {
 }
 
 export function ensureCalendarDragHandlers(options = {}) {
-  const { onRender, onEventClick } = options;
+  const { onRender, onEventClick, onEdgeNavigate } = options;
   if (onRender) {calendarRenderHandler = onRender;}
   if (onEventClick) {calendarClickHandler = onEventClick;}
+  if (onEdgeNavigate) {calendarDragEdgeNavigationHandler = onEdgeNavigate;}
   const { calendarGrid } = domRefs;
   if (!calendarGrid || calendarGrid.dataset.dragReady === "true") {return;}
   calendarGrid.dataset.dragReady = "true";
@@ -611,6 +610,7 @@ export function ensureCalendarDragHandlers(options = {}) {
     clearPendingDrag();
     clearDragState();
     clearResizeState();
+    calendarDragEdgeNavigationHandler = null;
     calendarGrid.removeEventListener("pointerdown", handleCalendarPointerDown);
     calendarGrid.removeEventListener("click", handleCalendarEventClick);
     calendarGrid.removeEventListener("contextmenu", handleCalendarEventClick);

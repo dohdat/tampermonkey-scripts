@@ -495,8 +495,10 @@ async function handleExternalDuplicateAction() {
   if (!activeExternalEvent) {return;}
   try {
     const { openCalendarDuplicateModal } = await import("./calendar-create-event.js");
-    const opened = await openCalendarDuplicateModal(activeExternalEvent, activeExternalAnchor);
-    if (opened) {closeCalendarEventModal();}
+    const openDuplicatePromise = openCalendarDuplicateModal(activeExternalEvent, activeExternalAnchor);
+    closeCalendarEventModal();
+    const opened = await openDuplicatePromise;
+    if (!opened) {showNotificationBanner("Couldn't duplicate the calendar event.");}
   } catch (error) {
     console.warn("Failed to open calendar event duplicate modal.", error);
     showNotificationBanner("Couldn't duplicate the calendar event.");

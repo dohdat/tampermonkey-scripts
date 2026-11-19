@@ -127,6 +127,7 @@ describe("calendar event actions", () => {
 
   it("prefers external handlers when viewing external events", () => {
     const onExternalEdit = () => "external-edit";
+    const onExternalDuplicate = () => "external-duplicate";
     const onExternalDelete = () => "external-delete";
 
     assert.strictEqual(
@@ -134,9 +135,19 @@ describe("calendar event actions", () => {
         activeTask: null,
         activeExternalEvent: { id: "ext-1" },
         onExternalEdit,
+        onExternalDuplicate,
         onExternalDelete
       }),
       onExternalEdit
+    );
+
+    assert.strictEqual(
+      resolveCalendarEventAction("duplicate", {
+        activeTask: null,
+        activeExternalEvent: { id: "ext-1" },
+        onExternalDuplicate
+      }),
+      onExternalDuplicate
     );
 
     assert.strictEqual(

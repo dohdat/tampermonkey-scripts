@@ -106,6 +106,7 @@ function buildDomRefs() {
     new FakeElement("button"),
     new FakeElement("button"),
     new FakeElement("button"),
+    new FakeElement("button"),
     new FakeElement("button")
   ];
   actions[0].dataset.calendarEventAction = "complete";
@@ -114,7 +115,8 @@ function buildDomRefs() {
   actions[3].dataset.calendarEventAction = "history";
   actions[4].dataset.calendarEventAction = "edit";
   actions[5].dataset.calendarEventAction = "delete";
-  actions[6].dataset.calendarEventAction = "collapse";
+  actions[6].dataset.calendarEventAction = "duplicate";
+  actions[7].dataset.calendarEventAction = "collapse";
   const repeatCompleteModal = new FakeElement("div");
   repeatCompleteModal.className = "hidden";
   return {
@@ -554,7 +556,7 @@ describe("calendar event modal", () => {
 
     openCalendarEventModal(eventMeta);
 
-    refs.actions.filter((button) => button.dataset.calendarEventAction !== "collapse").forEach((button) => {
+    refs.actions.filter((button) => !["collapse", "duplicate"].includes(button.dataset.calendarEventAction)).forEach((button) => {
       assert.strictEqual(button.hidden, false);
       assert.strictEqual(button.className.includes("hidden"), false);
     });
@@ -1271,6 +1273,7 @@ describe("calendar event modal", () => {
       assert.strictEqual(button.hidden, true);
     });
     assert.strictEqual(getActionButton(refs, "edit").className.includes("hidden"), false);
+    assert.strictEqual(getActionButton(refs, "duplicate").className.includes("hidden"), false);
     assert.strictEqual(getActionButton(refs, "delete").className.includes("hidden"), false);
     assert.strictEqual(getActionButton(refs, "collapse").className.includes("hidden"), false);
     assert.strictEqual(getActionButton(refs, "collapse").attributes["data-skedpal-tooltip"], "Collapse on calendar");

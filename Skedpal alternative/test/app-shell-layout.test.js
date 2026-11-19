@@ -210,6 +210,8 @@ describe("app shell layout", () => {
     assert.ok(!normalizedIndexMarkup.includes('data-test-skedpal="calendar-event-modal-pin"'));
     assert.ok(normalizedModals.includes('data-test-skedpal="calendar-event-modal-collapse"'));
     assert.ok(normalizedIndexMarkup.includes('data-test-skedpal="calendar-event-modal-collapse"'));
+    assert.ok(normalizedModals.includes('data-test-skedpal="calendar-event-modal-duplicate"'));
+    assert.ok(normalizedIndexMarkup.includes('data-test-skedpal="calendar-event-modal-duplicate"'));
     assert.ok(normalizedModals.includes('time(s) a week on ANY selected days'));
     assert.ok(normalizedModals.includes('time(s) on EVERY selected day'));
     assert.ok(normalizedIndexMarkup.includes('time(s) a week on ANY selected days'));

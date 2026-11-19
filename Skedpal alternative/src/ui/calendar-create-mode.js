@@ -6,6 +6,10 @@ const CALENDAR_CREATE_COPY = {
   edit: {
     heading: "Edit event",
     submit: "Save changes"
+  },
+  duplicate: {
+    heading: "Duplicate event",
+    submit: "Create duplicate"
   }
 };
 

@@ -528,6 +528,14 @@ function clearDetailNotesEditors() {
   detailNotesEditorCleanups = [];
 }
 
+export function flushCalendarEventModalDetailNotes() {
+  const flushes = detailNotesEditorCleanups
+    .map((cleanup) => cleanup.flushPendingChanges)
+    .filter(Boolean);
+  if (!flushes.length) {return null;}
+  return Promise.all(flushes.map((flush) => flush()));
+}
+
 export function cleanupCalendarEventModalDetails() {
   clearDetailZoomListeners();
   clearDetailActionListeners();

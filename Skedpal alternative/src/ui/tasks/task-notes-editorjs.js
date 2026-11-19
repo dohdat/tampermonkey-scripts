@@ -4,7 +4,11 @@ import {
   normalizeTaskNotesEditorJsData,
   serializeTaskNotesEditorJsData
 } from "./task-notes-editorjs-data.js";
-import { checkboxIconSvg, TASK_CHECKLIST_TITLE_CONTROL_LABEL } from "../constants.js";
+import {
+  checkboxIconSvg,
+  TASK_CHECKLIST_TITLE_CONTROL_LABEL,
+  TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR
+} from "../constants.js";
 
 const TASK_NOTES_EDITOR_SAVE_DELAY_MS = 650;
 const TASK_NOTES_DEFAULT_HEADER_LEVEL = 2;
@@ -242,29 +246,76 @@ function stopNotesEditorEventPropagation(event) {
   event?.stopPropagation?.();
 }
 
-function setupHolderEventContainment(holder) {
+function isTaskNotesChecklistToggle(event) {
+  const target = getElementFromNode(event?.target);
+  return Boolean(target?.closest?.(TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR));
+}
+
+function setupHolderEventContainment(holder, onChecklistToggle) {
   if (typeof holder.addEventListener !== "function" || typeof holder.removeEventListener !== "function") {
     return () => {};
   }
+  function handleTaskNotesEvent(event) {
+    if (event?.type === "click" && isTaskNotesChecklistToggle(event)) {
+      onChecklistToggle?.();
+    }
+    stopNotesEditorEventPropagation(event);
+  }
   TASK_NOTES_CONTAINED_EVENT_TYPES.forEach((eventType) => {
-    holder.addEventListener(eventType, stopNotesEditorEventPropagation);
+    holder.addEventListener(eventType, handleTaskNotesEvent);
   });
   return () => {
     TASK_NOTES_CONTAINED_EVENT_TYPES.forEach((eventType) => {
-      holder.removeEventListener(eventType, stopNotesEditorEventPropagation);
+      holder.removeEventListener(eventType, handleTaskNotesEvent);
     });
   };
 }
 
-async function saveEditorNotes(editor, task, onSave) {
+async function saveEditorNotes(editor, task, onSave, isCurrent) {
   const data = await editor.save();
+  if (!isCurrent()) {return null;}
   const normalizedData = normalizeTaskNotesEditorJsData(data);
   const rawNormalizedData = normalizeTaskNotesEditorJsData(data, { linkifyInline: false });
   const shouldRenderNormalized = JSON.stringify(rawNormalizedData.blocks) !== JSON.stringify(normalizedData.blocks);
   const serialized = serializeTaskNotesEditorJsData(normalizedData);
   await onSave(serialized);
+  if (!isCurrent()) {return null;}
   task.notes = serialized;
   return { normalizedData, serialized, shouldRenderNormalized };
+}
+
+async function flushEditorNotesSave({
+  editor,
+  task,
+  onSave,
+  isCurrent,
+  holder,
+  isDestroyed,
+  setRenderingNormalized
+}) {
+  if (!editor) {return;}
+  try {
+    const result = await saveEditorNotes(editor, task, onSave, isCurrent);
+    if (!result) {return;}
+    const { normalizedData, serialized, shouldRenderNormalized } = result;
+    if (shouldRenderNormalized && typeof editor.render === "function" && !isDestroyed()) {
+      setRenderingNormalized(true); await editor.render(normalizedData); setRenderingNormalized(false);
+    }
+    holder.dataset.notesEmpty = serialized ? "false" : "true";
+    setHolderState(holder, "saved");
+  } catch (error) {
+    setRenderingNormalized(false);
+    setHolderState(holder, "error");
+    console.warn("Failed to save task notes.", error);
+  }
+}
+
+function createNotesSaveQueue(flushSave) {
+  let saveQueue = Promise.resolve();
+  return (editor, saveVersion) => {
+    saveQueue = saveQueue.then(() => flushSave(editor, saveVersion));
+    return saveQueue;
+  };
 }
 
 function buildMountedTaskNotesEditorActions({
@@ -356,44 +407,37 @@ export function mountTaskNotesEditorJs(options) {
 
 export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange }, loadModules = loadEditorJsModules) {
   if (typeof Element === "undefined" || !(holder instanceof Element)) {setHolderState(holder, "ready"); return () => {};}
-  let editor = null, saveTimer = null, destroyed = false, clearing = false, renderingNormalizedNotes = false, notesPreviewVersion = 0;
-  const cleanupHolderEvents = setupHolderEventContainment(holder);
-
+  let editor = null, saveTimer = null, destroyed = false, clearing = false, renderingNormalizedNotes = false, shouldFlushNextChange = false, notesPreviewVersion = 0;
+  const cleanupHolderEvents = setupHolderEventContainment(holder, () => { shouldFlushNextChange = true; });
   function clearPendingSaveTimer() {
     if (!saveTimer) {return;}
-    clearTimeout(saveTimer);
-    saveTimer = null;
+    clearTimeout(saveTimer); saveTimer = null;
   }
-
-  async function flushSave() {
-    if (!editor || destroyed) {return;}
-    try {
-      const { normalizedData, serialized, shouldRenderNormalized } = await saveEditorNotes(editor, task, onSave);
-      if (shouldRenderNormalized && typeof editor.render === "function" && !destroyed) {
-        renderingNormalizedNotes = true; await editor.render(normalizedData); renderingNormalizedNotes = false;
-      }
-      holder.dataset.notesEmpty = serialized ? "false" : "true";
-      setHolderState(holder, "saved");
-    } catch (error) {
-      renderingNormalizedNotes = false;
-      setHolderState(holder, "error");
-      console.warn("Failed to save task notes.", error);
-    }
+  function flushSave(editorToSave, saveVersion) {
+    return flushEditorNotesSave({
+      editor: editorToSave, task, onSave, isCurrent: () => saveVersion === notesPreviewVersion,
+      holder, isDestroyed: () => destroyed,
+      setRenderingNormalized: (value) => { renderingNormalizedNotes = value; }
+    });
   }
-
+  const enqueueSave = createNotesSaveQueue(flushSave);
   function queueSave() {
     if (clearing || renderingNormalizedNotes) {return;}
+    const saveImmediately = shouldFlushNextChange; shouldFlushNextChange = false;
     setHolderState(holder, "dirty");
     notesPreviewVersion += 1;
     const previewVersion = notesPreviewVersion;
     queueNotesPreview(editor, onNotesChange, () => !destroyed && previewVersion === notesPreviewVersion);
     if (saveTimer) {clearTimeout(saveTimer);}
+    if (saveImmediately) {
+      void enqueueSave(editor, previewVersion);
+      return;
+    }
     saveTimer = setTimeout(() => {
       saveTimer = null;
-      void flushSave();
+      void enqueueSave(editor, previewVersion);
     }, TASK_NOTES_EDITOR_SAVE_DELAY_MS);
   }
-
   async function initEditor() {
     try {
       const { EditorJS, Header, EditorjsList, Code } = await loadModules();
@@ -415,7 +459,6 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
       console.warn("Failed to load task notes editor.", error);
     }
   }
-
   void initEditor();
   const actions = buildMountedTaskNotesEditorActions({
     holder,
@@ -426,17 +469,16 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
     clearPendingSaveTimer,
     setClearing: (value) => { clearing = value; }
   });
-
   function cleanup() {
     const hadPendingSave = Boolean(saveTimer);
     clearPendingSaveTimer();
-    if (hadPendingSave) {void flushSave();}
+    if (hadPendingSave) {void enqueueSave(editor, notesPreviewVersion);}
     destroyed = true;
     cleanupHolderEvents();
     editor?.destroy?.();
     editor = null;
   }
-
+  cleanup.flushPendingChanges = async function flushPendingChanges() { clearPendingSaveTimer(); await enqueueSave(editor, notesPreviewVersion); };
   cleanup.getNotesText = actions.getNotesText;
   cleanup.clearNotes = actions.clearNotes;
   return cleanup;

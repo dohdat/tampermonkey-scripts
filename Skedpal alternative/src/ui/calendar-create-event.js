@@ -393,6 +393,39 @@ export async function openCalendarEditModal(event, anchorEl = null) {
   return true;
 }
 
+export async function openCalendarDuplicateModal(event, anchorEl = null) {
+  const { calendarCreateModal, calendarCreateTitle, calendarCreateCalendarSelect } = domRefs;
+  if (!calendarCreateModal || !event) {return false;}
+  const defaults = resolveEditModalDefaults(event);
+  if (!defaults) {return false;}
+  clearDraftBlock();
+  activeCalendarCreateAnchor = anchorEl;
+  editExternalEventMeta = null;
+  setCalendarCreateMode(domRefs, "duplicate");
+  setCalendarSelectDisabled(false);
+  setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, true);
+  fillCalendarEventGuestsInput(domRefs.calendarCreateGuests, event);
+  fillCalendarDescriptionInput(domRefs, event);
+  fillCalendarVideoLinkInput(domRefs.calendarCreateVideoLink, event);
+  if (domRefs.calendarCreateVideoLink) {
+    domRefs.calendarCreateVideoLink.dataset.originalDescription =
+      domRefs.calendarCreateDescription?.value || event.description || "";
+  }
+  applyModalDefaults({ dayKey: defaults.dayKey, startMinutes: defaults.startMinutes });
+  if (domRefs.calendarCreateDuration) {
+    setMinutesInputValue(domRefs.calendarCreateDuration, defaults.durationMinutes);
+  }
+  setCalendarCreateAvailability(defaults.transparency);
+  syncCalendarCreateDurationHelper();
+  if (calendarCreateTitle) {calendarCreateTitle.value = defaults.title;}
+  calendarCreateModal.classList.remove("hidden");
+  scheduleCalendarCreatePosition();
+  calendarCreateTitle?.focus?.({ preventScroll: true });
+  const calendars = await requestCalendarList();
+  setCalendarOptions(calendarCreateCalendarSelect, calendars, defaults.calendarId, { includeMissingSelected: true });
+  return true;
+}
+
 async function loadEditCalendarOptions(select, calendarId) {
   const calendars = await requestCalendarList();
   setCalendarOptions(select, calendars, calendarId, { includeMissingSelected: true });

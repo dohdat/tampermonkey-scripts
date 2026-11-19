@@ -4,12 +4,17 @@ import { toggleTaskCompletionFallback } from "./calendar-event-modal-task-action
 import { triggerTaskButton } from "./calendar-event-modal-helpers.js";
 import { isTaskChecklistCompletionBlocked } from "./tasks/task-checklist-title.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
+import { flushCalendarEventModalDetailNotes } from "./calendar-event-modal-details.js";
+import { state } from "./state/page-state.js";
 
 export async function completeCalendarEventModalTask({ activeTask, activeEventMeta, closeModal, notify }) {
   if (!activeTask) {return;}
+  const pendingNotesFlush = flushCalendarEventModalDetailNotes();
+  if (pendingNotesFlush) {await pendingNotesFlush;}
+  const currentTask = state.tasksCache.find((task) => task?.id === activeTask.id) || activeTask;
   const occurrenceTask = {
-    ...activeTask,
-    notes: getTaskNotesForRepeatOccurrence(activeTask, activeEventMeta)
+    ...currentTask,
+    notes: getTaskNotesForRepeatOccurrence(currentTask, activeEventMeta)
   };
   if (isTaskChecklistCompletionBlocked(occurrenceTask)) {
     notify?.("Complete every checklist item first.");
@@ -20,7 +25,7 @@ export async function completeCalendarEventModalTask({ activeTask, activeEventMe
     window.dispatchEvent(
       new CustomEvent("skedpal:repeat-occurrence-complete", {
         detail: {
-          taskId: activeTask.id,
+          taskId: currentTask.id,
           occurrenceIso,
           occurrenceId: activeEventMeta?.occurrenceId || "",
           completedDurationMin: getScheduledDurationMin(activeEventMeta)
@@ -30,7 +35,7 @@ export async function completeCalendarEventModalTask({ activeTask, activeEventMe
     closeModal();
     return;
   }
-  const partialUpdate = buildPartialCompletionUpdate(activeTask, {
+  const partialUpdate = buildPartialCompletionUpdate(currentTask, {
     occurrenceId: activeEventMeta?.occurrenceId || "",
     occurrenceIso: activeEventMeta?.start,
     completedDurationMin: getScheduledDurationMin(activeEventMeta)
@@ -41,9 +46,9 @@ export async function completeCalendarEventModalTask({ activeTask, activeEventMe
     closeModal();
     return;
   }
-  const handled = triggerTaskButton(`[data-complete-task="${activeTask.id}"]`);
+  const handled = triggerTaskButton(`[data-complete-task="${currentTask.id}"]`);
   if (!handled) {
-    await toggleTaskCompletionFallback(activeTask);
+    await toggleTaskCompletionFallback(currentTask);
   }
   closeModal();
 }

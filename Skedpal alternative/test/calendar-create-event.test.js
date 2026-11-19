@@ -298,6 +298,37 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 0);
   });
 
+  it("prefills duplicate mode without retaining the source event identity", async () => {
+    const { openCalendarDuplicateModal } = await import("../src/ui/calendar-create-event.js");
+    const opened = await openCalendarDuplicateModal({
+      id: "evt-duplicate-1",
+      calendarId: "cal-1",
+      title: "Planning sync",
+      start: new Date(2026, 0, 8, 13, 15, 0),
+      end: new Date(2026, 0, 8, 14, 0, 0),
+      attendees: [{ email: "actual@example.com" }],
+      isBlocking: false
+    });
+
+    assert.strictEqual(opened, true);
+    assert.strictEqual(domRefs.calendarCreateHeading.textContent, "Duplicate event");
+    assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Create duplicate");
+    assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, false);
+  });
+
+  it("does not open duplicate mode without a valid external event identity", async () => {
+    const { openCalendarDuplicateModal } = await import("../src/ui/calendar-create-event.js");
+
+    assert.strictEqual(await openCalendarDuplicateModal(null), false);
+    assert.strictEqual(await openCalendarDuplicateModal({
+      calendarId: "cal-1",
+      start: new Date(2026, 0, 8, 13, 15, 0),
+      end: new Date(2026, 0, 8, 14, 0, 0)
+    }), false);
+  });
+
   it("renders description URLs as clickable links and refreshes them while editing", async () => {
     const { initCalendarCreateModal, cleanupCalendarCreateModal, openCalendarEditModal } =
       await import("../src/ui/calendar-create-event.js");

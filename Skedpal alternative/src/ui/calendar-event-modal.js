@@ -186,6 +186,7 @@ async function triggerCalendarEventShortcutAction(action) {
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
     onExternalEdit: handleExternalEditAction,
+    onExternalDuplicate: handleExternalDuplicateAction,
     onExternalDelete: handleExternalDeleteAction,
     onExternalCollapse: handleExternalCollapseAction
   });
@@ -459,6 +460,7 @@ async function handleCalendarEventActionClick(event) {
     onEdit: handleEditAction,
     onDelete: handleDeleteAction,
     onExternalEdit: handleExternalEditAction,
+    onExternalDuplicate: handleExternalDuplicateAction,
     onExternalDelete: handleExternalDeleteAction,
     onExternalCollapse: handleExternalCollapseAction
   });
@@ -486,6 +488,19 @@ async function handleExternalEditAction() {
     window.open(link, "_blank", "noopener,noreferrer");
   }
   closeCalendarEventModal();
+}
+
+async function handleExternalDuplicateAction() {
+  const { activeExternalEvent, activeExternalAnchor } = getActiveCalendarEventModalState();
+  if (!activeExternalEvent) {return;}
+  try {
+    const { openCalendarDuplicateModal } = await import("./calendar-create-event.js");
+    const opened = await openCalendarDuplicateModal(activeExternalEvent, activeExternalAnchor);
+    if (opened) {closeCalendarEventModal();}
+  } catch (error) {
+    console.warn("Failed to open calendar event duplicate modal.", error);
+    showNotificationBanner("Couldn't duplicate the calendar event.");
+  }
 }
 
 function handleExternalDeleteAction() {

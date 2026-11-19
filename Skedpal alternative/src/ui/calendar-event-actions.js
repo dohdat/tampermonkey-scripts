@@ -4,6 +4,7 @@ import {
   checkboxIconSvg,
   completionHistoryIconSvg,
   deferIconSvg,
+  duplicateIconSvg,
   editIconSvg,
   eyeIconSvg,
   eyeOffIconSvg,
@@ -16,6 +17,7 @@ export const TASK_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   history: true,
   defer: true,
   edit: true,
+  duplicate: false,
   delete: true,
   collapse: false
 });
@@ -26,6 +28,7 @@ export const EXTERNAL_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   history: false,
   defer: false,
   edit: true,
+  duplicate: true,
   delete: true,
   collapse: true
 });
@@ -40,6 +43,7 @@ const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
   history: { iconSvg: completionHistoryIconSvg, tooltip: "Completion history" },
   defer: { iconSvg: deferIconSvg, tooltip: "Defer" },
   edit: { iconSvg: editIconSvg, tooltip: "Edit" },
+  duplicate: { iconSvg: duplicateIconSvg, tooltip: "Duplicate" },
   delete: { iconSvg: removeIconSvg, tooltip: "Delete" },
   collapse: { iconSvg: eyeOffIconSvg, tooltip: "Collapse on calendar" }
 });
@@ -132,12 +136,14 @@ export function resolveCalendarEventAction(action, options = {}) {
     onEdit,
     onDelete,
     onExternalEdit,
+    onExternalDuplicate,
     onExternalDelete,
     onExternalCollapse
   } = options;
   if (!action) {return null;}
   if (!activeTask && activeExternalEvent) {
     if (action === "edit") {return onExternalEdit;}
+    if (action === "duplicate") {return onExternalDuplicate;}
     if (action === "delete") {return onExternalDelete;}
     if (action === "collapse") {return onExternalCollapse;}
     return null;

@@ -998,6 +998,9 @@ describe("task notes", () => {
       assert.strictEqual(task.notes, savedNotes);
       assert.strictEqual(holder.dataset.editorState, "saved");
       assert.strictEqual(await cleanup.getNotesText(), "Saved");
+      editorConfig.onChange();
+      await cleanup.flushPendingChanges();
+      assert.strictEqual(holder.dataset.editorState, "saved");
       await cleanup.clearNotes();
       assert.strictEqual(cleared, true);
       assert.strictEqual(savedNotes, "");
@@ -1010,7 +1013,7 @@ describe("task notes", () => {
         await Promise.resolve();
       }
       assert.strictEqual(destroyed, true);
-      assert.strictEqual(clearCount, 2);
+      assert.strictEqual(clearCount, 3);
       ["pointerdown", "mousedown", "mouseup", "click", "dblclick", "keydown"].forEach((eventType) => {
         assert.strictEqual(holder.listeners.has(eventType), false);
       });
@@ -1024,6 +1027,86 @@ describe("task notes", () => {
       await Promise.resolve();
       assert.strictEqual(editorConfigs.at(-1)?.placeholder, "Add notes...");
       emptyCleanup();
+    } finally {
+      global.Element = originalElement;
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("keeps the latest notes when an earlier Editor.js save finishes afterward", async () => {
+    const originalElement = global.Element;
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    class FakeBrowserElement {
+      addEventListener() {}
+      removeEventListener() {}
+    }
+    const holder = new FakeBrowserElement();
+    holder.dataset = {};
+    let editorConfig = null;
+    let timer = null;
+    let saveCallCount = 0;
+    let resolveStaleSave = null;
+    let latestText = "Unchecked";
+    const savedNotes = [];
+    function buildEditorData(text) {
+      return { version: "test", blocks: [{ type: "paragraph", data: { text } }] };
+    }
+    class FakeEditor {
+      constructor(config) {
+        editorConfig = config;
+        config.onReady();
+      }
+      save() {
+        saveCallCount += 1;
+        if (saveCallCount === 1) {
+          return new Promise((resolve) => {
+            resolveStaleSave = resolve;
+          });
+        }
+        return Promise.resolve(buildEditorData(latestText));
+      }
+      destroy() {}
+    }
+    global.Element = FakeBrowserElement;
+    global.setTimeout = (handler) => {
+      timer = { handler };
+      return timer;
+    };
+    global.clearTimeout = () => {
+      timer = null;
+    };
+
+    try {
+      const task = { id: "task-save-order", notes: "" };
+      const cleanup = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task,
+        initialHtml: "",
+        onSave: async (notes) => {
+          savedNotes.push(notes);
+        }
+      }, async () => ({ EditorJS: FakeEditor, Header: class {}, EditorjsList: class {}, Code: class {} }));
+      await Promise.resolve();
+
+      editorConfig.onChange();
+      await Promise.resolve();
+      timer.handler();
+      for (let index = 0; index < 4; index += 1) {
+        await Promise.resolve();
+      }
+      assert.ok(resolveStaleSave);
+      latestText = "Checked";
+      editorConfig.onChange();
+      const flushPromise = cleanup.flushPendingChanges();
+      resolveStaleSave(buildEditorData("Unchecked"));
+      await flushPromise;
+
+      assert.strictEqual(savedNotes.length, 1);
+      assert.strictEqual(JSON.parse(savedNotes[0]).blocks[0].data.text, "Checked");
+      assert.strictEqual(task.notes, savedNotes[0]);
+      cleanup();
     } finally {
       global.Element = originalElement;
       global.setTimeout = originalSetTimeout;
@@ -1083,9 +1166,7 @@ describe("task notes", () => {
 
       editorConfig.onChange();
       timer.handler();
-      for (let index = 0; index < 4; index += 1) {
-        await Promise.resolve();
-      }
+      await cleanup.flushPendingChanges();
 
       assert.ok(JSON.parse(savedNotes).blocks[0].data.text.includes("<a href=\"https://example.com/docs\""));
       assert.ok(renderedData.blocks[0].data.text.includes("<a href=\"https://example.com/docs\""));

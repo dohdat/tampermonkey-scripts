@@ -144,6 +144,7 @@ describe("calendar event modal details", () => {
   let renderTaskDetailRows = null;
   let renderExternalDetailRows = null;
   let cleanupCalendarEventModalDetails = null;
+  let flushCalendarEventModalDetailNotes = null;
 
   beforeEach(async () => {
     global.document = {
@@ -156,6 +157,7 @@ describe("calendar event modal details", () => {
     ({ state } = await import("../src/ui/state/page-state.js"));
     ({
       cleanupCalendarEventModalDetails,
+      flushCalendarEventModalDetailNotes,
       renderExternalDetailRows,
       renderTaskDetailRows
     } = await import("../src/ui/calendar-event-modal-details.js"));
@@ -176,6 +178,10 @@ describe("calendar event modal details", () => {
         () => {}
       )
     );
+  });
+
+  it("flushes pending note editors before a modal completion reads the task", async () => {
+    await flushCalendarEventModalDetailNotes();
   });
 
   it("does not invoke zoom when the handler is missing", () => {

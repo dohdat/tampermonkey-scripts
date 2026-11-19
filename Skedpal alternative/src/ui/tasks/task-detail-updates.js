@@ -9,7 +9,7 @@ import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
-import { getTaskChecklistCompletionState, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
+import { getTaskChecklistCompletionState, getTaskChecklistTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
 
 function emitTaskCacheUpdated() {
   if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
@@ -89,11 +89,13 @@ function syncTaskNotesSummaryButton(task) {
 }
 
 export function syncTaskChecklistTitle(task) {
+  if (!task) {return;}
+  const displayTask = getTaskChecklistTitleDisplayTask(task);
   getRenderedTaskCards(task?.id || "").forEach((taskCard) => {
     const title = taskCard?.querySelector?.('[data-test-skedpal="task-title"]') || null;
     if (!title) {return;}
-    syncTaskChecklistTitleSuffix(title, task);
-    title.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(task));
+    syncTaskChecklistTitleSuffix(title, displayTask);
+    title.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(displayTask));
   });
 }
 

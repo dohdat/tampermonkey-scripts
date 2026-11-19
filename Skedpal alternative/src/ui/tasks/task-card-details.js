@@ -17,6 +17,7 @@ import {
 import { renderTaskNotesCheckboxes } from "./task-notes-checkboxes.js";
 import { previewTaskNotesDraft, updateTaskDetailField, updateTaskNotesDraft } from "./task-detail-updates.js";
 import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
+import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
 
 function getTaskCreatedHelperText(task) {
   if (!task.createdAt) {return "";}
@@ -201,7 +202,7 @@ export function buildTaskNotesActions({ task, editorActions }) {
   };
 }
 
-function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteractions }) {
+function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteractions, taskCard }) {
   if (disableInteractions) {
     bodyWrap.appendChild(buildTaskNotesStaticBody(notesHtml));
     return () => {};
@@ -210,12 +211,16 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
     notesEmpty: !hasTaskNotesContent(task?.notes || "")
   });
   bodyWrap.appendChild(holder);
+  const titleDeferral = setupTaskNotesTitleDeferral(task, taskCard);
   const editorCleanup = mountTaskNotesEditorJs({
     holder,
     task,
     initialHtml: notesHtml,
-    onNotesChange: (notes) => previewTaskNotesDraft(task, notes),
-    onSave: (notes) => updateTaskNotesDraft(task, notes),
+    onNotesChange: (notes) => previewTaskNotesDraft(task, notes, { deferTitleUpdates: titleDeferral.defer() }),
+    onSave: (notes) => {
+      titleDeferral.defer();
+      return updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates: titleDeferral.isDeferred });
+    },
     onChecklistTitleChange: async (checked) => {
       const previousValue = Boolean(task.checklistTitleEnabled);
       task.checklistTitleEnabled = checked;
@@ -233,12 +238,13 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
   });
   bodyWrap.appendChild(actions);
   return () => {
+    titleDeferral.cleanup();
     cleanupActions();
     editorCleanup();
   };
 }
 
-export function buildTaskNotesDetails(task, { disableInteractions = false } = {}) {
+export function buildTaskNotesDetails(task, { disableInteractions = false, taskCard = null } = {}) {
   const wrap = document.createElement("section");
   wrap.className = "task-notes-section";
   wrap.setAttribute("data-test-skedpal", "task-notes-details");
@@ -253,7 +259,8 @@ export function buildTaskNotesDetails(task, { disableInteractions = false } = {}
     bodyWrap,
     task,
     notesHtml,
-    disableInteractions
+    disableInteractions,
+    taskCard
   });
   return {
     item: wrap,

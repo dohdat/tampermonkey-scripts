@@ -93,6 +93,36 @@ describe("task card details", () => {
     global.clearTimeout = originalClearTimeout;
   });
 
+  it("publishes the latest checklist in the task title after clicking outside the card", async () => {
+    installDomStubs();
+    const { setupTaskNotesTitleDeferral } = await import("../src/ui/tasks/task-notes-title-deferral.js");
+    const { getTaskChecklistTitleDisplayTask } = await import("../src/ui/tasks/task-checklist-title.js");
+    const task = { id: "task-title-click-out", title: "Test", notes: "[ ] Test 1", checklistTitleEnabled: true };
+    const card = new FakeElement("div");
+    const notes = new FakeElement("div");
+    card.ownerDocument = new FakeElement("div");
+    card.contains = (target) => target === notes;
+    const controller = setupTaskNotesTitleDeferral(task, card);
+    try {
+      assert.strictEqual(controller.defer(), true);
+      task.notes = "[x] Test 1";
+      card.ownerDocument.dispatchEvent({ type: "click", target: notes });
+      assert.strictEqual(controller.isDeferred(), true);
+      assert.strictEqual(getTaskChecklistTitleDisplayTask(task).notes, "[ ] Test 1");
+      card.ownerDocument.dispatchEvent({ type: "click", target: new FakeElement("div") });
+      assert.strictEqual(controller.isDeferred(), false);
+      assert.strictEqual(getTaskChecklistTitleDisplayTask(task).notes, "[x] Test 1");
+      assert.strictEqual(controller.defer(), false);
+      card.dispatchEvent({ type: "focusin" });
+      assert.strictEqual(controller.defer(), true);
+    } finally {
+      controller.cleanup();
+    }
+    assert.strictEqual(card.ownerDocument.listeners.click, undefined);
+    assert.strictEqual(card.listeners.focusin, undefined);
+    assert.strictEqual(controller.isDeferred(), false);
+  });
+
   it("returns null when there are no active reminders", () => {
     installDomStubs();
     const result = buildReminderDetailItem({

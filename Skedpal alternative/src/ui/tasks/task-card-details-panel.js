@@ -129,7 +129,7 @@ export function appendTaskDetailsToSurface(
     derivedStartFrom: options.derivedStartFrom || null,
     hasChildren: Boolean(options.hasChildren)
   });
-  const notesDetails = buildTaskNotesDetails(task, { disableInteractions });
+  const notesDetails = buildTaskNotesDetails(task, { disableInteractions, taskCard: taskCardSurface });
   detailsWrap.appendChild(meta);
   if (!(task.repeat && task.repeat.type !== TASK_REPEAT_NONE)) {
     const statusRow = buildTaskScheduleDetails(task);

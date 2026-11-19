@@ -1294,7 +1294,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-card--on-hold .task-title-cluster > :not(.task-title-actions),.task-card--on-hold .task-summary-row,.task-card--on-hold .task-details{opacity:.52}
 .favorite-active{border-color:var(--color-amber-400);color:var(--color-amber-400);background:var(--color-amber-900)}
 .task-complete-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}
-.task-complete-btn:disabled,[data-test-skedpal="calendar-event-modal-complete-btn"]:disabled{cursor:not-allowed;color:var(--color-slate-500);opacity:.32;pointer-events:none}
+.task-complete-btn:disabled,[data-test-skedpal="calendar-event-modal-complete-btn"]:disabled{cursor:not-allowed;color:var(--color-slate-500);opacity:.32;pointer-events:auto}
 .task-complete-btn:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300);opacity:.9}
 .task-card-shell:hover .task-complete-btn,.task-complete-btn:focus-visible{color:var(--color-lime-300);opacity:.9}
 .task-complete-btn--checked{border-color:transparent!important;background:transparent;color:var(--color-green-300);box-shadow:none;opacity:.8}

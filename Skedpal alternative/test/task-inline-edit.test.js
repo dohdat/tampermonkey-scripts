@@ -1148,6 +1148,21 @@ describe("inline edit parsing guard", () => {
     }
   });
 
+  it("clears stale saving state when a new inline edit starts", async () => {
+    const { setInlineTitleRowEditing } = await import(
+      "../src/ui/tasks/task-inline-edit-dom.js"
+    );
+    const row = document.createElement("div");
+    row.classList.add("task-title-row", "task-title-row--saving");
+    const titleEl = document.createElement("div");
+    row.appendChild(titleEl);
+
+    setInlineTitleRowEditing(titleEl, true);
+
+    assert.strictEqual(row.classList.contains("task-title-row--editing"), true);
+    assert.strictEqual(row.classList.contains("task-title-row--saving"), false);
+  });
+
   it("ignores double click outside title", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"

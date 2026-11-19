@@ -200,6 +200,7 @@ describe("navigation", () => {
   const elementsById = new Map();
   const historyCalls = [];
   const scrollCalls = [];
+  const dispatchedEvents = [];
   let windowStub;
   let documentStub;
   let domRefs;
@@ -374,6 +375,9 @@ describe("navigation", () => {
       location: { href: "https://example.test/?view=tasks" },
       addEventListener() {},
       removeEventListener() {},
+      dispatchEvent(event) {
+        dispatchedEvents.push(event);
+      },
       requestAnimationFrame(callback) {
         callback();
         return 1;
@@ -421,6 +425,7 @@ describe("navigation", () => {
   beforeEach(() => {
     historyCalls.length = 0;
     scrollCalls.length = 0;
+    dispatchedEvents.length = 0;
     windowStub.location.href = "https://example.test/?view=tasks";
     resetTaskListElement();
     resetState();
@@ -452,6 +457,15 @@ describe("navigation", () => {
     assert.strictEqual(refs.calendarViewDayOnly.classList.contains("hidden"), true);
     assert.deepStrictEqual(scrollCalls, [{ top: 0, left: 0, behavior: "auto" }]);
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
+  });
+
+  it("dismisses the calendar event modal before switching views", () => {
+    navigation.switchView("settings", { updateUrl: false });
+
+    assert.strictEqual(
+      dispatchedEvents.some((event) => event.type === "skedpal:calendar-event-modal-navigation"),
+      true
+    );
   });
 
   it("resets calendar scroll before changing task shell layout", () => {

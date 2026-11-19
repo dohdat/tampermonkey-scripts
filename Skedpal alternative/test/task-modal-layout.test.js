@@ -340,7 +340,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-title-row--editing [data-test-skedpal=\"task-title-inline-edit-row\"]{position:absolute;left:calc(var(--size-26px) + var(--space-0-2));right:calc(var(--size-26px) + var(--space-0-35));top:0;z-index:1;height:var(--size-26px);min-width:0;overflow:visible}"));
     assert.ok(!styles.includes(".task-title-row--edit-enter [data-test-skedpal=\"task-title-inline-edit-row\"]{transform-origin:left center;animation:"));
     assert.ok(!styles.includes("taskTitleInlineEditIn"));
-    assert.ok(styles.includes(".task-title-row--saving [data-test-skedpal=\"task-title-inline-edit-row\"]{opacity:.74;transition:opacity var(--motion-fast) ease}"));
+    assert.ok(!styles.includes(".task-title-row--saving [data-test-skedpal=\"task-title-inline-edit-row\"]{opacity:.74"));
     assert.ok(!styles.includes(".task-title-row--saving [data-test-skedpal=\"task-title-inline-input\"]{cursor:wait}"));
     assert.ok(styles.includes(".task-title-row--editing [data-test-skedpal=\"task-title-inline-input-wrap\"]{height:var(--size-26px);overflow:hidden;border:var(--size-1px) solid var(--color-slate-800);border-radius:var(--radius-ui-sm);background:var(--color-slate-950);"));
     assert.ok(styles.includes(".task-title-row--editing [data-test-skedpal=\"task-title-inline-input\"]{position:relative;z-index:2;height:100%;min-width:0;min-height:0;padding:0 var(--space-0-5);border:0!important;background:transparent!important;box-shadow:none!important;font-family:inherit;font-size:var(--font-size-sm);font-weight:inherit;letter-spacing:0;line-height:calc(var(--size-26px) - (var(--size-1px) * 2))}"));

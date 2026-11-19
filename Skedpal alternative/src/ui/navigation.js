@@ -33,6 +33,7 @@ import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
 import { buildTaskViewRenderSignature, markTasksViewNeedsRender } from "./tasks/task-view-signature.js";
 import { guardPageOverflowDuringViewSwitch } from "./view-switch-overflow.js";
 import {
+  dismissCalendarEventModalForNavigation,
   getActiveViewId,
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
@@ -286,6 +287,7 @@ export function switchView(target, options = {}) {
     historyMode = "push"
   } = options;
   const navButtons = getNavButtons();
+  dismissCalendarEventModalForNavigation();
   const views = getViews();
   const allowedViews = getAllowedViewIds(views, navButtons);
   const resolvedTarget = allowedViews.includes(target) ? target : "tasks";
@@ -392,6 +394,7 @@ export function setZoomFilter(filter, options = {}) {
 
 export function navigateToZoomFilter(filter, options = {}) {
   const { record = true, updateUrl = true, historyMode = "push" } = options;
+  dismissCalendarEventModalForNavigation();
   const currentView = getActiveViewId(getViews());
   const zoomHistoryMode = resolveZoomHistoryMode(currentView, updateUrl, historyMode);
   if (currentView !== "tasks") {

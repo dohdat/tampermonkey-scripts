@@ -200,6 +200,7 @@ describe("calendar event modal", () => {
   let formatCalendarEventWindow = null;
   let state = null;
   let domRefs = null;
+  let calendarEventModalNavigationEvent = "";
   let dispatchedWindowEvents = null;
 
   beforeEach(async () => {
@@ -265,7 +266,7 @@ describe("calendar event modal", () => {
       }
     };
 
-    ({ domRefs } = await import("../src/ui/constants.js"));
+    ({ domRefs, CALENDAR_EVENT_MODAL_NAVIGATION_EVENT: calendarEventModalNavigationEvent } = await import("../src/ui/constants.js"));
     ({ state } = await import("../src/ui/state/page-state.js"));
     ({
       openCalendarEventModal,
@@ -299,6 +300,7 @@ describe("calendar event modal", () => {
       state.zoomFilter = { type, sectionId, subsectionId, taskId };
     };
     refs.documentListeners = documentListeners;
+    refs.windowListeners = windowListeners;
 
     state.tasksCache = [
       {
@@ -493,11 +495,26 @@ describe("calendar event modal", () => {
 
     openCalendarEventModal(eventMeta);
     assert.strictEqual(isCalendarEventModalOpen(), true);
+    assert.strictEqual(refs.modal.hidden, false);
 
     closeCalendarEventModal();
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.strictEqual(refs.modal.hidden, true);
     assert.strictEqual(isCalendarEventModalOpen(), false);
+  });
+
+  it("closes the mounted modal when the cached modal reference is detached", () => {
+    const staleModal = new FakeElement("div");
+    staleModal.isConnected = false;
+    domRefs.calendarEventModal = staleModal;
+    refs.modal.classList.remove("hidden");
+    refs.modal.hidden = false;
+
+    closeCalendarEventModal();
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.strictEqual(refs.modal.hidden, true);
   });
 
   it("marks only the active calendar event as selected", () => {
@@ -632,6 +649,38 @@ describe("calendar event modal", () => {
     assert.strictEqual(state.zoomFilter?.sectionId, "section-work");
     assert.strictEqual(state.zoomFilter?.subsectionId, "subsection-1");
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("closes the modal immediately when starting subsection navigation", () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    openCalendarEventModal(eventMeta);
+    const value = findHierarchyItem(refs.details, "Subsection");
+    value?.listeners?.click?.({ currentTarget: value });
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+  });
+
+  it("closes the modal when another view starts navigation", () => {
+    const eventMeta = {
+      taskId: "task-1",
+      timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9, 0, 0),
+      end: new Date(2026, 0, 6, 10, 30, 0)
+    };
+
+    initCalendarEventModal();
+    openCalendarEventModal(eventMeta);
+    refs.modal.hidden = false;
+    refs.windowListeners[calendarEventModalNavigationEvent]?.();
+
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+    assert.strictEqual(refs.modal.hidden, true);
   });
 
   it("opens the Task Batches report when clicking the task batch detail", async () => {
@@ -971,7 +1020,9 @@ describe("calendar event modal", () => {
         id: "task-3",
         title: "Daily standup",
         durationMin: 15,
-        repeat: { type: "custom", unit: "day", interval: 1 },
+        notes: "[ ] Milk",
+        checklistNotesByOccurrence: { "2026-01-06": "[x] Milk" },
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
         completed: false
       }
     ];

@@ -3,14 +3,19 @@ import { buildRepeatOccurrenceCompletionIso } from "./calendar-event-modal-model
 import { toggleTaskCompletionFallback } from "./calendar-event-modal-task-actions.js";
 import { triggerTaskButton } from "./calendar-event-modal-helpers.js";
 import { isTaskChecklistCompletionBlocked } from "./tasks/task-checklist-title.js";
+import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 
 export async function completeCalendarEventModalTask({ activeTask, activeEventMeta, closeModal, notify }) {
   if (!activeTask) {return;}
-  if (isTaskChecklistCompletionBlocked(activeTask)) {
+  const occurrenceTask = {
+    ...activeTask,
+    notes: getTaskNotesForRepeatOccurrence(activeTask, activeEventMeta)
+  };
+  if (isTaskChecklistCompletionBlocked(occurrenceTask)) {
     notify?.("Complete every checklist item first.");
     return;
   }
-  const occurrenceIso = buildRepeatOccurrenceCompletionIso(activeTask, activeEventMeta);
+  const occurrenceIso = buildRepeatOccurrenceCompletionIso(occurrenceTask, activeEventMeta);
   if (occurrenceIso) {
     window.dispatchEvent(
       new CustomEvent("skedpal:repeat-occurrence-complete", {

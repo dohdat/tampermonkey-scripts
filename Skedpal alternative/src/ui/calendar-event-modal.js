@@ -1,4 +1,4 @@
-import { CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, domRefs } from "./constants.js";
+import { CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH, CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP, CALENDAR_EVENT_MODAL_NAVIGATION_EVENT, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import {
   applyCalendarEventActionIcons,
@@ -114,17 +114,25 @@ function blurCalendarEventModalFocus(calendarEventModal) {
 }
 
 export function closeCalendarEventModal() {
-  const calendarEventModal = domRefs.calendarEventModal;
+  const calendarEventModal = resolveCalendarModalRef(
+    domRefs.calendarEventModal,
+    "calendar-event-modal"
+  );
   if (!calendarEventModal) {return;}
   blurCalendarEventModalFocus(calendarEventModal);
   clearCalendarEventModalDatePickerSuspension(calendarEventModal);
   if (calendarEventModal.classList) {
     calendarEventModal.classList.add("hidden");
   }
+  calendarEventModal.hidden = true;
   resetCalendarModalPosition(calendarEventModal);
   cleanupCalendarEventModalDetails();
   setSelectedCalendarEventAnchor(null);
   clearActiveCalendarEventModalState();
+}
+
+function closeCalendarEventModalForNavigation() {
+  closeCalendarEventModal();
 }
 
 function setDeferInputVisibility(visible) {
@@ -147,6 +155,7 @@ function showCalendarEventModal(calendarEventModal) {
   if (calendarEventModal?.classList) {
     clearCalendarEventModalDatePickerSuspension(calendarEventModal);
     calendarEventModal.classList.remove("hidden");
+    calendarEventModal.hidden = false;
   }
 }
 
@@ -231,12 +240,11 @@ function openTaskDetailTaskZoom(taskId, options = {}) {
 }
 
 function openTaskDetailNavigation(payload) {
+  closeCalendarEventModal();
   if (payload.type === "task" && payload.taskId) {
     return openTaskDetailTaskZoom(payload.taskId);
   }
-  return zoomFromCalendarEventModal(payload.sectionId, payload.subsectionId, payload.type, {
-    onClose: closeCalendarEventModal
-  });
+  return zoomFromCalendarEventModal(payload.sectionId, payload.subsectionId, payload.type);
 }
 
 function handleTaskDetailAction(payload) {
@@ -266,9 +274,12 @@ function scheduleModalPosition(anchorEl) {
 }
 
 function isCalendarModalOpen() {
-  const calendarEventModal = domRefs.calendarEventModal;
+  const calendarEventModal = resolveCalendarModalRef(
+    domRefs.calendarEventModal,
+    "calendar-event-modal"
+  );
   if (!calendarEventModal?.classList) {return false;}
-  return !calendarEventModal.classList.contains("hidden");
+  return !calendarEventModal.hidden && !calendarEventModal.classList.contains("hidden");
 }
 
 export function isCalendarEventModalOpen() {
@@ -545,6 +556,10 @@ export function initCalendarEventModal() {
   }
   calendarEventModalInitializedFor = calendarEventModal;
   resetCalendarEventModalListeners();
+  window.addEventListener(CALENDAR_EVENT_MODAL_NAVIGATION_EVENT, closeCalendarEventModalForNavigation);
+  calendarEventModalCleanupFns.push(() => {
+    window.removeEventListener(CALENDAR_EVENT_MODAL_NAVIGATION_EVENT, closeCalendarEventModalForNavigation);
+  });
   const calendarEventModalCloseButtons = getCalendarEventCloseButtons(calendarEventModal);
   const calendarEventModalActionButtons = getCalendarEventActionButtons(calendarEventModal);
   const calendarEventModalComplete = resolveCalendarModalRef(

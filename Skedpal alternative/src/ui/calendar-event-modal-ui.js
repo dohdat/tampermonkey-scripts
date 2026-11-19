@@ -1,5 +1,5 @@
 export function resolveCalendarModalRef(current, id) {
-  if (current) {return current;}
+  if (current && current.isConnected !== false) {return current;}
   return document.getElementById(id);
 }
 

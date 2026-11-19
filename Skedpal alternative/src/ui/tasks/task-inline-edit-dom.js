@@ -50,6 +50,7 @@ export function setInlineTitleRowEditing(titleEl, isEditing) {
   const shouldEdit = Boolean(isEditing);
   row.classList.toggle("task-title-row--editing", shouldEdit);
   row.classList.toggle("task-title-row--edit-enter", shouldEdit);
+  if (shouldEdit) {row.classList.remove("task-title-row--saving");}
   syncInlineTitleAuxiliaryVisibility(row, shouldEdit);
 }
 

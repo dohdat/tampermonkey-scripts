@@ -1,4 +1,10 @@
 import { state } from "./state/page-state.js";
+import { CALENDAR_EVENT_MODAL_NAVIGATION_EVENT } from "./constants.js";
+
+export function dismissCalendarEventModalForNavigation() {
+  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") {return;}
+  window.dispatchEvent(new Event(CALENDAR_EVENT_MODAL_NAVIGATION_EVENT));
+}
 
 export function getActiveViewId(views = []) {
   const activeView = views.find((view) => !view?.classList?.contains?.("hidden"));

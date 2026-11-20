@@ -64,7 +64,7 @@ describe("calendar event modal layout", () => {
     assert.strictEqual(panel.style.position, "fixed");
     assert.strictEqual(panel.style.left, "68px");
     assert.strictEqual(panel.style.top, "68px");
-    assert.strictEqual(panel.style.maxHeight, "calc(100dvh - 80px)");
+    assert.strictEqual(panel.style.maxHeight, "calc(100dvh - 24px)");
   });
 
   it("uses documentElement viewport fallbacks when window size is zero", () => {
@@ -81,16 +81,56 @@ describe("calendar event modal layout", () => {
 
     assert.strictEqual(panel.style.position, "fixed");
     assert.ok(Number(panel.style.left.replace("px", "")) >= 12);
-    assert.strictEqual(panel.style.maxHeight, "calc(100dvh - 32px)");
+    assert.strictEqual(panel.style.maxHeight, "calc(100dvh - 24px)");
   });
 
-  it("caps later content growth at the space below the anchor", () => {
+  it("uses the full available viewport height even when the anchor is low", () => {
     const panel = new FakePanel();
     installViewport(900, 800);
     positionCalendarEventModal(buildModal(panel), { left: 40, right: 80, top: 560 });
 
     assert.strictEqual(panel.style.top, "560px");
-    assert.strictEqual(panel.style.maxHeight, "calc(100dvh - 572px)");
+    assert.strictEqual(panel.style.maxHeight, "calc(100dvh - 24px)");
+  });
+
+  it("moves a growing modal upward before letting its body scroll and disconnects on close", () => {
+    const previousObserver = global.ResizeObserver;
+    let notifyResize;
+    let disconnected = false;
+    const observed = [];
+    global.ResizeObserver = class {
+      constructor(callback) { notifyResize = callback; }
+      observe(element) { observed.push(element); }
+      disconnect() { disconnected = true; }
+    };
+    try {
+      installViewport(900, 800);
+      global.requestAnimationFrame = (callback) => callback();
+      const panel = new FakePanel();
+      panel.offsetHeight = 120;
+      const modal = buildModal(panel);
+      scheduleCalendarEventModalPosition(modal, {
+        getBoundingClientRect: () => ({ left: 40, right: 80, top: 560 })
+      });
+      assert.deepStrictEqual(observed, [panel]);
+      assert.strictEqual(panel.style.top, "560px");
+
+      panel.offsetHeight = 340;
+      notifyResize();
+      assert.strictEqual(panel.style.top, "448px");
+      assert.strictEqual(panel.style.maxHeight, "calc(100dvh - 24px)");
+
+      panel.offsetHeight = 776;
+      notifyResize();
+      assert.strictEqual(panel.style.top, "12px");
+      assert.strictEqual(panel.style.maxHeight, "calc(100dvh - 24px)");
+      resetCalendarModalPosition(modal);
+      assert.strictEqual(disconnected, true);
+      notifyResize();
+      assert.strictEqual(panel.style.top, "");
+    } finally {
+      global.ResizeObserver = previousObserver;
+    }
   });
 
   it("resets position when no anchor is provided", () => {

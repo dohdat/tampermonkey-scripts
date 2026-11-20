@@ -1,5 +1,7 @@
 import { CALENDAR_EVENT_MODAL_MARGIN_PX } from "../constants.js";
 
+const scheduledPositions = new WeakMap();
+
 function resolveViewportSize() {
   return {
     width: window.innerWidth || document.documentElement.clientWidth || 0,
@@ -41,12 +43,18 @@ export function resetCalendarModalPosition(
   calendarEventModal,
   panelSelector = ".calendar-event-modal__panel"
 ) {
+  stopScheduledPosition(calendarEventModal);
   const panel = getCalendarEventModalPanel(calendarEventModal, panelSelector);
   if (!panel) {return;}
   panel.style.position = "";
   panel.style.top = "";
   panel.style.left = "";
   panel.style.maxHeight = "";
+}
+
+function stopScheduledPosition(modal) {
+  scheduledPositions.get(modal)?.observer?.disconnect();
+  scheduledPositions.delete(modal);
 }
 
 export function positionCalendarEventModal(
@@ -59,15 +67,14 @@ export function positionCalendarEventModal(
   if (!panel) {return;}
   const margin = CALENDAR_EVENT_MODAL_MARGIN_PX;
   const viewport = resolveViewportSize();
-  panel.style.maxHeight = "";
-  const panelRect = panel.getBoundingClientRect();
-  const left = computeModalLeft(anchorRect, panelRect.width, viewport.width, margin);
-  const top = Math.round(computeModalTop(anchorRect, panelRect.height, viewport.height, margin));
   panel.style.position = "fixed";
+  panel.style.maxHeight = `calc(100dvh - ${margin + margin}px)`;
+  // Measure with the viewport-wide cap so the anchor never constrains the content.
+  const panelRect = panel.getBoundingClientRect();
+  const left = computeModalLeft(anchorRect, panel.offsetWidth ?? panelRect.width, viewport.width, margin);
+  const top = Math.floor(computeModalTop(anchorRect, panel.offsetHeight ?? panelRect.height, viewport.height, margin));
   panel.style.left = `${Math.round(left)}px`;
   panel.style.top = `${top}px`;
-  // Leave room for the modal body to scroll if notes grow after positioning.
-  panel.style.maxHeight = `calc(100dvh - ${top + margin}px)`;
 }
 
 export function scheduleCalendarEventModalPosition(
@@ -75,11 +82,27 @@ export function scheduleCalendarEventModalPosition(
   anchorEl,
   panelSelector = ".calendar-event-modal__panel"
 ) {
+  if (!calendarEventModal) {return;}
   if (!anchorEl?.getBoundingClientRect) {
     resetCalendarModalPosition(calendarEventModal, panelSelector);
     return;
   }
   const rect = anchorEl.getBoundingClientRect();
+  stopScheduledPosition(calendarEventModal);
+  const position = { observer: null };
+  scheduledPositions.set(calendarEventModal, position);
+  function reposition() {
+    if (scheduledPositions.get(calendarEventModal) === position) {
+      positionCalendarEventModal(calendarEventModal, rect, panelSelector);
+    }
+  }
   const schedule = globalThis.requestAnimationFrame || ((cb) => cb());
-  schedule(() => positionCalendarEventModal(calendarEventModal, rect, panelSelector));
+  schedule(() => {
+    if (scheduledPositions.get(calendarEventModal) !== position) {return;}
+    reposition();
+    const panel = getCalendarEventModalPanel(calendarEventModal, panelSelector);
+    if (!panel || typeof ResizeObserver !== "function") {return;}
+    position.observer = new ResizeObserver(reposition);
+    position.observer.observe(panel);
+  });
 }

@@ -11,6 +11,7 @@ import { getTaskLinkLabel } from "./tasks/task-links.js";
 import { setTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
 import { updateCalendarEventModalChecklistTitle } from "./calendar-event-modal-checklist-title.js";
+import { addCalendarNotesFocusButton } from "./calendar-event-modal-notes-focus.js";
 import { deferCalendarEventChecklistTitle, getDeferredCalendarEventChecklistTitle } from "./calendar-event-modal-state.js";
 
 let detailZoomButtons = [], detailZoomHandler = null, detailActionButtons = [], detailActionHandler = null;
@@ -259,7 +260,9 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
     editorActions
   });
   value.appendChild(actions);
+  const cleanupNotesFocus = addCalendarNotesFocusButton(actions);
   const cleanup = () => {
+    cleanupNotesFocus();
     cleanupScrollPreservation();
     cleanupActions();
     editorActions();

@@ -382,10 +382,13 @@ describe("app shell layout", () => {
       css.includes('.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"] + .task-notes-section__actions{display:flex}')
     );
     assert.ok(
-      css.includes(".calendar-event-modal__detail-value--notes-editor .task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35);opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor .task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__detail-value--notes-editor:hover .task-notes-section__actions,.calendar-event-modal__detail-value--notes-editor:focus-within .task-notes-section__actions{opacity:1;pointer-events:auto}")
+      css.includes('.calendar-event-modal__panel:has([data-test-skedpal="calendar-event-modal-notes-expand"][aria-expanded="true"]){position:fixed;top:var(--space-1)!important;left:50%!important;translate:-50% 0;')
+    );
+    assert.ok(
+      css.includes('.calendar-event-modal-overlay:has([data-test-skedpal="calendar-event-modal-notes-expand"][aria-expanded="true"])::before{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(var(--color-slate-950-rgb),.22);backdrop-filter:blur(var(--size-6px))}')
     );
     assert.ok(
       !css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar{transform:")

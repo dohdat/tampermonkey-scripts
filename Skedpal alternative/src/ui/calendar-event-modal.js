@@ -56,6 +56,7 @@ import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-moda
 import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 import { refreshCalendarEventChecklistTitles } from "./calendar-event-modal-checklist-title.js";
+import { restoreCalendarNotesFocus } from "./calendar-event-modal-notes-focus.js";
 
 let calendarEventModalInitializedFor = null; let calendarEventModalCleanupFns = [];
 let selectedCalendarEventAnchor = null;
@@ -626,7 +627,7 @@ export function initCalendarEventModal() {
     initModalKeyboardShortcuts([
       {
         getModal: () => domRefs.calendarEventModal,
-        onClose: closeCalendarEventModal,
+        onClose: () => { if (!restoreCalendarNotesFocus(domRefs.calendarEventModal)) {closeCalendarEventModal();} },
         shortcuts: Object.entries(CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS).map(([key, action]) => ({
           key,
           run: () => triggerCalendarEventShortcutAction(action)

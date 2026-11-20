@@ -243,6 +243,9 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs .codex-editor__redactor{padding-bottom:0!important}")
     );
     assert.ok(
+      css.includes('@media (min-width:651px){.task-notes-section__body>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc(1.2em - var(--size-24px) / 2)!important}}')
+    );
+    assert.ok(
       css.includes(".task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-toolbar__content{max-width:none;margin:0}")
     );
     assert.ok(

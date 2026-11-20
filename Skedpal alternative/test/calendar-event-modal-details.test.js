@@ -448,11 +448,28 @@ describe("calendar event modal details", () => {
       const notesRow = findRowByLabel(container, "Notes");
       const copyButton = findByTestId(notesRow, "task-notes-copy")?.[0];
       const clearButton = findByTestId(notesRow, "task-notes-clear")?.[0];
+      const expandButton = findByTestId(notesRow, "calendar-event-modal-notes-expand")?.[0];
       const editorHolder = findByTestId(notesRow, "task-notes-editorjs")?.[0];
       assert.ok(notesRow);
       assert.ok(copyButton);
       assert.ok(clearButton);
       assert.ok(editorHolder);
+      assert.strictEqual(expandButton.attributes["aria-expanded"], "false");
+      const expandIcon = expandButton.children[0].innerHTML;
+      expandButton.listeners.click();
+      assert.strictEqual(expandButton.attributes["aria-expanded"], "true");
+      assert.strictEqual(expandButton.attributes["aria-label"], "Restore notes");
+      assert.notStrictEqual(expandButton.children[0].innerHTML, expandIcon);
+      assert.strictEqual(findByTestId(notesRow, "task-notes-editorjs")[0], editorHolder);
+      const { restoreCalendarNotesFocus } = await import("../src/ui/calendar-event-modal-notes-focus.js");
+      assert.strictEqual(restoreCalendarNotesFocus(null), false);
+      expandButton.click = expandButton.listeners.click;
+      let focused = false;
+      expandButton.focus = () => { focused = true; };
+      assert.strictEqual(restoreCalendarNotesFocus({ querySelector: () => expandButton }), true);
+      assert.strictEqual(focused, true);
+      assert.strictEqual(expandButton.attributes["aria-expanded"], "false");
+      assert.strictEqual(expandButton.children[0].innerHTML, expandIcon);
       assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-copy-notes")?.[0], undefined);
       assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-edit-notes")?.[0], undefined);
       assert.ok(

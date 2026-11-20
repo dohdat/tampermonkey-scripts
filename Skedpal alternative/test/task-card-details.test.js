@@ -93,6 +93,39 @@ describe("task card details", () => {
     global.clearTimeout = originalClearTimeout;
   });
 
+  it("expands and restores the same task notes editor and cleans up the Escape handler", async () => {
+    installDomStubs();
+    const { setupTaskNotesFocus } = await import("../src/ui/tasks/task-notes-focus.js");
+    const body = new FakeElement("div");
+    const editor = body.appendChild(new FakeElement("div"));
+    const actions = body.appendChild(new FakeElement("div"));
+    body.ownerDocument = new FakeElement("document");
+    body.removeAttribute = (name) => delete body.attributes[name];
+    body.showPopover = () => { body.expanded = true; };
+    body.hidePopover = () => { body.expanded = false; };
+    const cleanup = setupTaskNotesFocus(body, actions);
+    const [button] = actions.children;
+    button.click = button.listeners.click;
+    button.focus = () => {};
+    button.click();
+    assert.strictEqual(body.expanded, true);
+    assert.strictEqual(body.attributes.popover, "manual");
+    assert.strictEqual(button.attributes["aria-label"], "Restore notes");
+    assert.strictEqual(body.children[0], editor);
+    body.ownerDocument.dispatchEvent({ type: "keydown", key: "Enter" });
+    assert.strictEqual(body.expanded, true);
+    body.ownerDocument.dispatchEvent({ type: "keydown", key: "Escape", preventDefault() {}, stopPropagation() {} });
+    assert.strictEqual(body.expanded, false);
+    assert.strictEqual(body.attributes.popover, undefined);
+    assert.strictEqual(button.attributes["aria-label"], "Expand notes");
+    assert.strictEqual(body.children[0], editor);
+    button.click();
+    cleanup();
+    assert.strictEqual(body.expanded, false);
+    assert.strictEqual(body.ownerDocument.listeners.keydown, undefined);
+    assert.strictEqual(button.listeners.click, undefined);
+  });
+
   it("publishes the latest checklist in the task title after clicking outside the card", async () => {
     installDomStubs();
     const { setupTaskNotesTitleDeferral } = await import("../src/ui/tasks/task-notes-title-deferral.js");

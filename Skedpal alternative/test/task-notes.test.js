@@ -908,7 +908,7 @@ describe("task notes", () => {
 
       assert.strictEqual(holder.dataset.editorState, "ready");
       assert.strictEqual(editorConfig.placeholder, "");
-      assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "strikethrough"]);
+      assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "underline", "strikethrough"]);
       assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.header.class.conversionConfig, { export: "text" });
@@ -950,6 +950,13 @@ describe("task notes", () => {
         strikeButton.innerHTML.includes('data-test-skedpal="task-notes-strikethrough-icon"')
       );
       assert.ok(strikeButton.innerHTML.includes(">S</span>"));
+      const UnderlineTool = editorConfig.tools.underline.class;
+      assert.strictEqual(UnderlineTool.isInline, true);
+      assert.strictEqual(UnderlineTool.title, "Underline");
+      assert.deepStrictEqual(UnderlineTool.sanitize, { u: {} });
+      const underlineButton = new UnderlineTool().render();
+      assert.strictEqual(underlineButton.getAttribute("aria-label"), "Underline");
+      assert.ok(underlineButton.innerHTML.includes('data-test-skedpal="task-notes-underline-icon"'));
       let propagationStopped = false;
       let defaultPrevented = false;
       [

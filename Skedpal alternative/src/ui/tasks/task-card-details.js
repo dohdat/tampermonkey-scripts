@@ -18,6 +18,7 @@ import { renderTaskNotesCheckboxes } from "./task-notes-checkboxes.js";
 import { previewTaskNotesDraft, updateTaskDetailField, updateTaskNotesDraft } from "./task-detail-updates.js";
 import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
 import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
+import { setupTaskNotesFocus } from "./task-notes-focus.js";
 
 function getTaskCreatedHelperText(task) {
   if (!task.createdAt) {return "";}
@@ -237,7 +238,9 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
     editorActions: editorCleanup
   });
   bodyWrap.appendChild(actions);
+  const cleanupNotesFocus = setupTaskNotesFocus(bodyWrap, actions);
   return () => {
+    cleanupNotesFocus();
     titleDeferral.cleanup();
     cleanupActions();
     editorCleanup();

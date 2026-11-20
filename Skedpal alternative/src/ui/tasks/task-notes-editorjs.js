@@ -16,7 +16,7 @@ const TASK_NOTES_MIN_HEADER_LEVEL = 1;
 const TASK_NOTES_MAX_HEADER_LEVEL = 3;
 const TASK_NOTES_MAX_LIST_LEVEL = 3;
 const TASK_NOTES_LIST_COUNTER_TYPES = Object.freeze(["numeric"]);
-const TASK_NOTES_INLINE_TOOLBAR = Object.freeze(["link", "bold", "italic", "strikethrough"]);
+const TASK_NOTES_INLINE_TOOLBAR = Object.freeze(["link", "bold", "italic", "underline", "strikethrough"]);
 const TASK_NOTES_HIDDEN_LIST_SETTING_LABELS = new Set([
   "Start with",
   "Counter type",
@@ -24,10 +24,6 @@ const TASK_NOTES_HIDDEN_LIST_SETTING_LABELS = new Set([
   "Ordered",
   "Checklist"
 ]);
-const TASK_NOTES_STRIKETHROUGH_SELECTOR = "s,strike,del";
-const TASK_NOTES_STRIKETHROUGH_ICON = `
-  <span data-test-skedpal="task-notes-strikethrough-icon" aria-hidden="true">S</span>
-`;
 const TASK_NOTES_CONTAINED_EVENT_TYPES = Object.freeze([
   "pointerdown",
   "mousedown",
@@ -49,10 +45,10 @@ function getElementFromNode(node) {
   return node.parentElement ?? null;
 }
 
-function findStrikethroughElement(node) {
+function findInlineDecoration(node, selector) {
   const element = getElementFromNode(node);
   if (!element || typeof element.closest !== "function") {return null;}
-  return element.closest(TASK_NOTES_STRIKETHROUGH_SELECTOR);
+  return element.closest(selector);
 }
 
 function selectNodes(firstNode, lastNode) {
@@ -76,11 +72,11 @@ function selectElementContents(element) {
   selection.addRange(range);
 }
 
-class StrikethroughInlineTool {
+class InlineDecorationTool {
   constructor({ api } = {}) {
     this.api = api;
     this.button = null;
-    this.strikethroughElement = null;
+    this.decorationElement = null;
   }
 
   static get isInline() {
@@ -88,43 +84,40 @@ class StrikethroughInlineTool {
   }
 
   static get title() {
-    return "Strikethrough";
+    return this.format.title;
   }
 
   static get sanitize() {
-    return {
-      s: {},
-      strike: {},
-      del: {}
-    };
+    return this.format.sanitize;
   }
 
   render() {
     const button = document.createElement("button");
     button.type = "button";
     button.classList.add(this.api?.styles?.inlineToolButton ?? "ce-inline-tool");
-    button.setAttribute("aria-label", StrikethroughInlineTool.title);
-    button.setAttribute("title", StrikethroughInlineTool.title);
-    button.setAttribute("data-test-skedpal", "task-notes-strikethrough-tool");
-    button.innerHTML = TASK_NOTES_STRIKETHROUGH_ICON;
+    const { id, title, symbol } = this.constructor.format;
+    button.setAttribute("aria-label", title);
+    button.setAttribute("title", title);
+    button.setAttribute("data-test-skedpal", `task-notes-${id}-tool`);
+    button.innerHTML = `<span data-test-skedpal="task-notes-${id}-icon" aria-hidden="true">${symbol}</span>`;
     this.button = button;
     return button;
   }
 
   surround(range) {
     if (!range || range.collapsed) {return;}
-    const strikethroughElement = this.strikethroughElement
-      ?? findStrikethroughElement(range.commonAncestorContainer);
-    if (strikethroughElement) {
-      this.unwrap(strikethroughElement);
+    const element = this.decorationElement
+      ?? findInlineDecoration(range.commonAncestorContainer, this.constructor.format.selector);
+    if (element) {
+      this.unwrap(element);
       return;
     }
     this.wrap(range);
   }
 
   checkState(selection) {
-    this.strikethroughElement = findStrikethroughElement(selection?.anchorNode);
-    const isActive = Boolean(this.strikethroughElement);
+    this.decorationElement = findInlineDecoration(selection?.anchorNode, this.constructor.format.selector);
+    const isActive = Boolean(this.decorationElement);
     this.button?.classList.toggle(
       this.api?.styles?.inlineToolButtonActive ?? "ce-inline-tool--active",
       isActive
@@ -135,25 +128,33 @@ class StrikethroughInlineTool {
   wrap(range) {
     if (typeof document === "undefined") {return;}
     const selectedContent = range.extractContents();
-    const strikethroughElement = document.createElement("s");
-    strikethroughElement.appendChild(selectedContent);
-    range.insertNode(strikethroughElement);
-    selectElementContents(strikethroughElement);
+    const element = document.createElement(this.constructor.format.tag);
+    element.appendChild(selectedContent);
+    range.insertNode(element);
+    selectElementContents(element);
   }
 
-  unwrap(strikethroughElement) {
-    const parent = strikethroughElement?.parentNode;
+  unwrap(element) {
+    const parent = element?.parentNode;
     if (!parent) {return;}
     const movedNodes = [];
-    while (strikethroughElement.firstChild) {
-      const child = strikethroughElement.firstChild;
+    while (element.firstChild) {
+      const child = element.firstChild;
       movedNodes.push(child);
-      parent.insertBefore(child, strikethroughElement);
+      parent.insertBefore(child, element);
     }
-    parent.removeChild(strikethroughElement);
+    parent.removeChild(element);
     selectNodes(movedNodes[0], movedNodes[movedNodes.length - 1]);
-    this.strikethroughElement = null;
+    this.decorationElement = null;
   }
+}
+
+class UnderlineInlineTool extends InlineDecorationTool {
+  static format = { id: "underline", title: "Underline", symbol: "U", tag: "u", selector: "u", sanitize: { u: {} } };
+}
+
+class StrikethroughInlineTool extends InlineDecorationTool {
+  static format = { id: "strikethrough", title: "Strikethrough", symbol: "S", tag: "s", selector: "s,strike,del", sanitize: { s: {}, strike: {}, del: {} } };
 }
 
 async function loadEditorJsModules() {
@@ -230,6 +231,9 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleCh
     },
     code: {
       class: TaskNotesCodeTool
+    },
+    underline: {
+      class: UnderlineInlineTool
     },
     strikethrough: {
       class: StrikethroughInlineTool

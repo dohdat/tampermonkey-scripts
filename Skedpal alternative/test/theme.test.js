@@ -1,4 +1,5 @@
 import assert from "assert";
+import { readFileSync } from "node:fs";
 import { describe, it } from "mocha";
 
 import {
@@ -55,6 +56,21 @@ describe("theme", () => {
 
     applyTheme(doc.documentElement);
     assert.strictEqual(doc.head.children.length, 1);
+  });
+
+  it("applies the app font stack at the document root in both theme modes", () => {
+    const doc = buildDocumentStub();
+    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
+    assert.match(css, /(?:^|})html\{[^}]*font-family:var\(--font-body,\s*system-ui\)/);
+    assert.match(css, /(?:^|})body\.font-body\{font-family:inherit\}/);
+
+    for (const themeId of [DEFAULT_THEME_ID, "light-daylight"]) {
+      applyTheme(doc.documentElement, themeId);
+      assert.match(
+        doc.getElementById("skedpal-theme").textContent,
+        /--font-body:ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI",[^;]+sans-serif/
+      );
+    }
   });
 
   it("defines RGB variables for every priority palette color", () => {

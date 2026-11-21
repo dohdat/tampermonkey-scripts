@@ -1766,10 +1766,8 @@ describe("global search", () => {
     assert.ok(input.attributes["aria-activedescendant"]);
     assert.strictEqual(results.attributes.role, "listbox");
     assert.ok(results.children.length > 0);
-    assert.ok(findByTestAttr(results, "global-search-result")?.className.includes("px-2 py-1.5"));
     assert.ok(findByTestAttr(results, "global-search-result")?.className.includes("global-search-result"));
     assert.strictEqual(findByTestAttr(results, "global-search-result")?.attributes.role, "option");
-    assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("h-8 w-8"));
     assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("global-search-result-icon"));
     assert.strictEqual(findByTestAttr(results, "global-search-result-group"), null);
     assert.strictEqual(findByTestAttr(results, "global-search-result-subtitle"), null);
@@ -1802,6 +1800,14 @@ describe("global search", () => {
     assert.strictEqual(fakeDocument.body.classList.contains("modal-open"), false);
     assert.strictEqual(input.attributes["aria-expanded"], "false");
     assert.strictEqual(input.attributes["aria-activedescendant"], undefined);
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "k", ctrlKey: true }));
+    const dismiss = new FakeElement("button");
+    dismiss.closest = (selector) => selector === "[data-global-search-dismiss]" ? dismiss : null;
+    modal.appendChild(dismiss);
+    modal.listeners.click({ ...createHandledEvent(), target: dismiss });
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(fakeDocument.activeElement, trigger);
 
     cleanup();
 

@@ -1,4 +1,5 @@
 import { NOTIFICATION_ACTIVITY_PAGE_SIZE } from "../core/constants.js";
+import { clockIconSvg } from "./constants.js";
 import {
   buildNotificationActivityPagination,
   buildNotificationCenterActivityItem,
@@ -37,12 +38,7 @@ export function setNotificationActivityPage(page) {
 export function renderNotificationCenterActivities(content) {
   const activities = getNotificationActivities();
   if (!activities.length) {
-    content.appendChild(
-      buildNotificationCenterEmptyState(
-        "No activity yet",
-        "Recent alerts and undo messages will appear here"
-      )
-    );
+    content.appendChild(buildNotificationCenterEmptyState("No activity yet", clockIconSvg));
     return;
   }
   const activityPage = getActivityPage(activities);

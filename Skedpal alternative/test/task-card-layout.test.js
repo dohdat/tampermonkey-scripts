@@ -209,13 +209,23 @@ describe("task card layout styles", () => {
     assert.ok(!css.includes('[data-test-skedpal="tasks-view"] [data-test-skedpal="subsection-title-text"]'));
   });
 
-  it("keeps task titles above inline notes in the typography hierarchy", () => {
+  it("keeps task title typography independent of inline notes", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not(:popover-open)';
     assert.ok(css.includes(".task-title-text--subtask{font-size:var(--font-size-sm);font-weight:var(--font-weight-medium)}"));
     assert.ok(!css.includes('[data-test-skedpal="tasks-view"] .task-title-text'));
-    assert.ok(css.includes(`${inlineNotes} :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);line-height:1.5}`));
-    assert.ok(css.includes(`${inlineNotes} :is(h1.ce-header,.task-notes-rich h1){font-size:var(--font-size-sm-plus);font-weight:var(--font-weight-semibold)`));
+    assert.ok(css.includes(`${inlineNotes} :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);`));
+  });
+
+  it("centers the empty notes toolbar using the same line height and padding as the paragraph", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not(:popover-open)';
+    assert.ok(css.includes(`${inlineNotes}{--task-notes-paragraph-line-height:1.5em;--task-notes-paragraph-padding:var(--space-0-2)}`));
+    assert.ok(css.includes(`${inlineNotes} :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);line-height:var(--task-notes-paragraph-line-height)}`));
+    assert.ok(css.includes(`${inlineNotes} .ce-paragraph{padding-block:var(--task-notes-paragraph-padding)}`));
+    assert.ok(
+      css.includes('@media (min-width:651px){.task-notes-section__body>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc(var(--task-notes-paragraph-padding,.4em) + (var(--task-notes-paragraph-line-height,1.6em) - var(--size-24px)) / 2)!important}}')
+    );
   });
 
   it("uses themed styles for Editor.js notes and note actions", () => {
@@ -264,19 +274,16 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs .codex-editor__redactor{padding-bottom:0!important}")
     );
     assert.ok(
-      css.includes('@media (min-width:651px){.task-notes-section__body>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc(1.2em - var(--size-24px) / 2)!important}}')
-    );
-    assert.ok(
       css.includes(".task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-toolbar__content{max-width:var(--size-900px);margin:0}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs h1.ce-header{font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}")
+      css.includes(".task-notes-editorjs h1.ce-header,.task-notes-rich h1{font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs h2.ce-header{font-size:var(--font-size-base-plus);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}")
+      css.includes(".task-notes-editorjs h2.ce-header,.task-notes-rich h2{font-size:var(--font-size-base-plus);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs h3.ce-header{font-size:var(--font-size-base);font-weight:var(--font-weight-bold);line-height:var(--line-height-snug)}")
+      css.includes(".task-notes-editorjs h3.ce-header,.task-notes-rich h3{font-size:var(--font-size-base);font-weight:var(--font-weight-bold);line-height:var(--line-height-snug)}")
     );
     assert.ok(
       css.includes(".task-notes-editorjs .ce-block--selected .ce-block__content{border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-700-rgb),.28)}")

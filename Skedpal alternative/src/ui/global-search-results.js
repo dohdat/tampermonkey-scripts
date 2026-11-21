@@ -77,7 +77,7 @@ function isGlobalSearchModalOpen(controller) {
 
 function createGlobalSearchResultIcon(entry) {
   const iconWrap = document.createElement("span");
-  iconWrap.className = "global-search-result-icon inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg";
+  iconWrap.className = "global-search-result-icon";
   iconWrap.setAttribute("aria-hidden", "true");
   iconWrap.setAttribute("data-test-skedpal", "global-search-result-icon");
   iconWrap.innerHTML = entry.iconSvg || searchIconSvg;
@@ -105,19 +105,15 @@ export function syncGlobalSearchComboboxState(controller, modalOpen = isGlobalSe
 function createGlobalSearchResultButton(entry, active) {
   const button = document.createElement("button");
   const resultId = getGlobalSearchResultId(entry.id);
-  let buttonClassName = "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
-  if (active) {
-    buttonClassName = "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
-  }
   button.type = "button";
   button.id = resultId;
-  button.className = buttonClassName;
+  button.className = "global-search-result";
   button.setAttribute("id", resultId);
   button.setAttribute("role", "option");
   button.dataset.globalSearchEntryId = entry.id;
   button.setAttribute("data-global-search-entry-id", entry.id);
   button.setAttribute("data-test-skedpal", "global-search-result");
-  button.setAttribute("aria-selected", active ? "true" : "false");
+  updateGlobalSearchResultButtonState(button, active);
 
   const textWrap = document.createElement("span");
   textWrap.className = "min-w-0 flex-1";
@@ -128,7 +124,7 @@ function createGlobalSearchResultButton(entry, active) {
   titleRow.setAttribute("data-test-skedpal", "global-search-result-title-row");
 
   const title = document.createElement("span");
-  title.className = "block min-w-0 flex-1 truncate text-[13px] font-medium leading-5";
+  title.className = "global-search-result-title block min-w-0 flex-1 truncate";
   title.textContent = entry.title;
   title.setAttribute("data-test-skedpal", "global-search-result-title");
 
@@ -285,17 +281,17 @@ function createGlobalSearchHiddenResultsAction(controller) {
 
 export function createGlobalSearchGroupShell(controller, group) {
   const section = document.createElement("section");
-  section.className = "global-search-group px-1 py-1";
+  section.className = "global-search-group";
   section.dataset.globalSearchGroup = group.group;
   section.setAttribute("data-global-search-group", group.group);
   section.setAttribute("data-test-skedpal", "global-search-group");
 
   const header = document.createElement("div");
-  header.className = "global-search-group-header flex items-center gap-2 px-2 pb-1 pt-2";
+  header.className = "global-search-group-header";
   header.setAttribute("data-test-skedpal", "global-search-group-header");
 
   const label = document.createElement("div");
-  label.className = "global-search-group-label text-[11px] font-semibold uppercase tracking-[0.18em]";
+  label.className = "global-search-group-label";
   label.textContent = group.group;
   label.setAttribute("data-test-skedpal", "global-search-group-label");
   header.appendChild(label);
@@ -350,16 +346,7 @@ export function renderGlobalSearchHiddenResultsRestore(resultsNode, controller) 
 
 function updateGlobalSearchResultButtonState(button, active) {
   if (!button) {return;}
-  if (button.dataset?.globalSearchTaskResult === "true") {
-    setClassNamePresence(button, "global-search-result--active", active);
-    button.setAttribute("aria-selected", active ? "true" : "false");
-    return;
-  }
-  let className = "global-search-result flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
-  if (active) {
-    className = "global-search-result global-search-result--active flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left";
-  }
-  button.className = className;
+  setClassNamePresence(button, "global-search-result--active", active);
   button.setAttribute("aria-selected", active ? "true" : "false");
 }
 

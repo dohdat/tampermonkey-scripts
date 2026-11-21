@@ -366,6 +366,7 @@ const {
   initTaskNotesEditor,
   resetTaskNotesLatchedInlineTypingState,
   resolveTaskNotesAutoListCommand,
+  renderTaskNotesHtml,
   setTaskNotesEditorValue,
   sanitizeTaskNotesHtml
 } = await import("../src/ui/tasks/task-notes.js");
@@ -516,6 +517,24 @@ describe("task notes", () => {
     assert.ok(extractTaskNotesEditorJsText(value).includes("const value = 1 < 2;"));
     assert.ok(extractTaskNotesPlainText(value).includes("[x] Done"));
     assert.ok(sanitizeTaskNotesHtml(value).includes("<h2>Plan</h2>"));
+  });
+
+  it("preserves all saved heading levels when reopening task notes", () => {
+    const headings = ["Summary", "Plan", "Details"];
+    const blocks = headings.map((text, index) => ({ type: "header", data: { text, level: index + 1 } }));
+    const html = "<h1>Summary</h1><h2>Plan</h2><h3>Details</h3>";
+    assert.strictEqual(extractTaskNotesPlainText(html), headings.join("\n"));
+    global.DOMParser = class MockDomParser {
+      parseFromString(source) {
+        assert.strictEqual(source, `<div>${html}</div>`);
+        const nodes = headings.map((text, index) => createElementNode(`h${index + 1}`, [createTextNode(text)]));
+        return { body: { firstElementChild: createElementNode("div", nodes) } };
+      }
+    };
+    const rendered = renderTaskNotesHtml(JSON.stringify({ blocks }));
+    assert.strictEqual(rendered, html);
+    assert.deepStrictEqual(buildTaskNotesEditorJsDataFromHtml(rendered).blocks, blocks);
+    assert.strictEqual(extractTaskNotesPlainText(rendered), headings.join("\n\n"));
   });
 
   it("converts sanitized html notes into Editor.js blocks", () => {
@@ -854,6 +873,16 @@ describe("task notes", () => {
       static get conversionConfig() {
         return { export: "text" };
       }
+      constructor(api) {
+        this.api = api;
+        this.heading = { isConnected: true };
+      }
+      setLevel(level) {
+        this.heading = { level, isConnected: true };
+      }
+      render() {
+        return this.heading;
+      }
     }
     class FakeList {
       static get conversionConfig() {
@@ -915,6 +944,20 @@ describe("task notes", () => {
       assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.header.class.conversionConfig, { export: "text" });
+      const openedHeadingLevels = [];
+      const headerTool = new editorConfig.tools.header.class({
+        toolbar: { open: () => openedHeadingLevels.push(headerTool.render().level) }
+      });
+      for (const level of editorConfig.tools.header.config.levels) {
+        headerTool.setLevel(level);
+        assert.strictEqual(openedHeadingLevels.length, level - 1);
+        await Promise.resolve();
+        assert.strictEqual(openedHeadingLevels.at(-1), level);
+      }
+      headerTool.setLevel(1);
+      headerTool.render().isConnected = false;
+      await Promise.resolve();
+      assert.deepStrictEqual(openedHeadingLevels, [1, 2, 3]);
       assert.deepStrictEqual(editorConfig.tools.list.class.conversionConfig, { export: "items" });
       assert.strictEqual(editorConfig.tools.code.class.conversionConfig, undefined);
       assert.strictEqual(editorConfig.tools.table, undefined);

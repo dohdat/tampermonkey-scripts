@@ -361,7 +361,7 @@ function handleGlobalSearchOpenModalKeydown(event, controller) {
     moveGlobalSearchActiveResult(controller, ACTIVE_RESULT_PREVIOUS);
     return true;
   }
-  if (event.key === "Enter" && !event.shiftKey) {
+  if (event.key === "Enter" && !event.shiftKey && !event.target?.closest?.("[data-global-search-dismiss]")) {
     consumeGlobalSearchEvent(event);
     flushGlobalSearchPendingResults(controller);
     void activateGlobalSearchResult(controller);
@@ -480,7 +480,13 @@ function handleGlobalSearchTaskMenuClick(controller, event) {
   });
 }
 
-function closeGlobalSearchFilterCategoryFromModalClick(controller, event) {
+function handleGlobalSearchModalClick(controller, event) {
+  if (event.target?.closest?.("[data-global-search-dismiss]")) {
+    consumeGlobalSearchEvent(event);
+    closeGlobalSearch(controller);
+    controller.nodes.trigger.focus?.({ preventScroll: true });
+    return;
+  }
   if (event.target?.closest?.("#date-picker-modal")) {return;}
   if (!controller.openFilterCategoryId || event.target?.closest?.("[data-global-search-filter-category]")) {return;}
   controller.openFilterCategoryId = "";
@@ -532,7 +538,7 @@ function registerGlobalSearchListeners(controller) {
     openGlobalSearch(controller);
   }
 
-  function handleModalClick(event) { closeGlobalSearchFilterCategoryFromModalClick(controller, event); }
+  function handleModalClick(event) { handleGlobalSearchModalClick(controller, event); }
 
   function handleInput(event) {
     const query = event.currentTarget?.value || "";

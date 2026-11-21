@@ -72,32 +72,21 @@ export function appendTaskRowUnreadDot(rowNode, row) {
   rowNode.appendChild(buildNotificationSelectDot(readId, "notification-center-task-unread-dot"));
 }
 
-export function buildNotificationCenterEmptyState(title, subtitle) {
+export function buildNotificationCenterEmptyState(title, iconSvg) {
   const wrap = document.createElement("div");
   wrap.className = "notification-center__empty";
   wrap.setAttribute("data-test-skedpal", "notification-center-empty");
-  const art = document.createElement("div");
+  wrap.setAttribute("role", "status");
+  const art = document.createElement("span");
   art.className = "notification-center__empty-art";
   art.setAttribute("data-test-skedpal", "notification-center-empty-art");
-  art.innerHTML = `
-    <svg viewBox="0 0 120 120" width="120" height="120" fill="none" xmlns="http://www.w3.org/2000/svg" data-test-skedpal="notification-center-empty-icon">
-      <path d="M28 42c12-18 52-20 64-6 9 10 4 24-5 31-9 7-10 17-26 21-16 4-37-6-41-20-4-14-2-15 8-26Z" fill="rgba(var(--color-slate-700-rgb),0.38)"></path>
-      <path d="M59 38c4-2 11-2 15 0l11 6c3 2 5 5 5 9v7c0 5-2 8-5 10l-11 6c-4 2-11 2-15 0l-11-6c-3-2-5-5-5-10v-7c0-4 2-7 5-9l11-6Z" fill="rgba(var(--color-slate-800-rgb),0.9)" stroke="rgba(var(--color-slate-600-rgb),0.85)"></path>
-      <path d="M51 51c0-8 6-13 13-13h1l13 27h-14c-7 0-13-6-13-14Z" fill="var(--color-blue-400)"></path>
-      <path d="M60 34v-6M50 37l-4-5M71 36l4-5" stroke="var(--color-blue-400)" stroke-width="3" stroke-linecap="round"></path>
-      <path d="M59 69c0 6 4 11 10 12" stroke="var(--color-slate-200)" stroke-width="4" stroke-linecap="round"></path>
-    </svg>
-  `;
-  const heading = document.createElement("div");
-  heading.className = "notification-center__empty-title";
-  heading.textContent = title;
-  heading.setAttribute("data-test-skedpal", "notification-center-empty-title");
-  const text = document.createElement("div");
-  text.className = "notification-center__empty-subtitle";
-  text.textContent = subtitle;
-  text.setAttribute("data-test-skedpal", "notification-center-empty-subtitle");
+  art.setAttribute("aria-hidden", "true");
+  art.innerHTML = iconSvg;
+  const text = document.createElement("p");
+  text.className = "notification-center__empty-title";
+  text.textContent = title;
+  text.setAttribute("data-test-skedpal", "notification-center-empty-title");
   wrap.appendChild(art);
-  wrap.appendChild(heading);
   wrap.appendChild(text);
   return wrap;
 }
@@ -230,8 +219,8 @@ export function buildNotificationCenterActivityItem(item, index, formatTime, rel
   meta.textContent = formatTime(item.createdAt) || "Just now";
   meta.setAttribute("data-test-skedpal", `notification-center-activity-meta-${index}`);
   const message = buildNotificationActivityMessage(item, index, relatedItem);
-  wrap.appendChild(meta);
   wrap.appendChild(message);
+  wrap.appendChild(meta);
   if (typeof item.undoHandler === "function") {
     wrap.classList.add("notification-center__item--undoable");
     const actions = document.createElement("div");

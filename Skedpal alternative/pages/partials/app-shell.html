@@ -143,6 +143,73 @@
       class="global-search-panel w-full max-w-6xl overflow-hidden rounded-2xl"
       data-test-skedpal="global-search-panel"
     >
+      <div class="global-search-header" data-test-skedpal="global-search-header">
+        <span class="global-search-header-icon" aria-hidden="true" data-test-skedpal="global-search-header-icon">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" data-test-skedpal="global-search-header-glyph">
+            <circle cx="8.5" cy="8.5" r="4.75"></circle>
+            <path d="m12 12 4 4"></path>
+          </svg>
+        </span>
+        <div class="global-search-input-wrap min-w-0 flex-1" data-test-skedpal="global-search-input-wrap">
+          <label class="sr-only" for="global-search-input" id="global-search-title" data-test-skedpal="global-search-title">
+            Search everything
+          </label>
+          <input
+            id="global-search-input"
+            type="text"
+            class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"
+            placeholder="Search tasks or run a command"
+            autocomplete="off"
+            data-test-skedpal="global-search-input"
+          />
+          <button
+            id="global-search-clear"
+            type="button"
+            class="global-search-clear modal-close-btn modal-close-btn--sm hidden"
+            aria-label="Clear search"
+            title="Clear search"
+            data-global-search-clear="true"
+            data-test-skedpal="global-search-clear"
+          >
+            <svg
+              class="modal-close-icon modal-close-icon--sm"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              data-test-skedpal="global-search-clear-icon"
+            >
+              <path
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M6 18 17.94 6M18 18 6.06 6"
+              ></path>
+            </svg>
+          </button>
+        </div>
+        <button
+          id="global-search-filter-toggle"
+          type="button"
+          class="global-search-filter-toggle"
+          data-test-skedpal="global-search-filter-toggle"
+          aria-label="Filters"
+          aria-controls="global-search-filters"
+          aria-expanded="false"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" data-test-skedpal="global-search-filter-toggle-icon">
+            <path d="M4 6h12"></path>
+            <path d="M4 14h12"></path>
+            <path d="M7 3v6"></path>
+            <path d="M13 11v6"></path>
+          </svg>
+          <span data-test-skedpal="global-search-filter-toggle-label">Filters</span>
+        </button>
+        <button type="button" class="global-search-dismiss" data-global-search-dismiss
+          data-test-skedpal="global-search-dismiss" aria-label="Close search">
+          <span data-test-skedpal="global-search-dismiss-label">Esc</span>
+        </button>
+      </div>
       <div
         id="global-search-filters"
         class="global-search-filters hidden"
@@ -150,114 +217,58 @@
         aria-label="Task search filters"
       ></div>
       <div class="global-search-main" data-test-skedpal="global-search-main">
-        <div class="global-search-header flex items-center gap-3 px-4 py-3" data-test-skedpal="global-search-header">
-          <span class="global-search-header-icon inline-flex h-9 w-9 items-center justify-center rounded-xl" aria-hidden="true" data-test-skedpal="global-search-header-icon">
-            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-              <circle cx="8.5" cy="8.5" r="4.75"></circle>
-              <path d="m12 12 4 4"></path>
-            </svg>
-          </span>
-          <div class="global-search-input-wrap min-w-0 flex-1" data-test-skedpal="global-search-input-wrap">
-            <label class="sr-only" for="global-search-input" id="global-search-title" data-test-skedpal="global-search-title">
-              Search everything
-            </label>
-            <input
-              id="global-search-input"
-              type="text"
-              class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"
-              placeholder="Search tasks or type a command..."
-              autocomplete="off"
-              data-test-skedpal="global-search-input"
-            />
-            <button
-              id="global-search-clear"
-              type="button"
-              class="global-search-clear modal-close-btn modal-close-btn--sm hidden"
-              aria-label="Clear search"
-              title="Clear search"
-              data-global-search-clear="true"
-              data-test-skedpal="global-search-clear"
-            >
-              <svg
-                class="modal-close-icon modal-close-icon--sm"
-                aria-hidden="true"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                data-test-skedpal="global-search-clear-icon"
-              >
-                <path
-                  stroke="currentColor"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M6 18 17.94 6M18 18 6.06 6"
-                ></path>
-              </svg>
-            </button>
-          </div>
-          <div
-            id="global-search-match-count"
-            class="global-search-match-count hidden"
-            data-test-skedpal="global-search-match-count"
-            aria-live="polite"
-          ></div>
-          <div
-            id="global-search-selected-count"
-            class="global-search-selected-count hidden"
-            data-test-skedpal="global-search-selected-count"
-            aria-live="polite"
-          ></div>
-          <button
-            id="global-search-select-all"
-            type="button"
-            class="global-search-select-all hidden"
-            data-test-skedpal="global-search-select-all"
-            aria-disabled="true"
-          >
-            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" data-test-skedpal="global-search-select-all-icon">
-              <path d="M4.5 10.5 8 14l7.5-8"></path>
-              <path d="M3.5 4.5h13"></path>
-            </svg>
-            <span data-test-skedpal="global-search-select-all-label">Select all</span>
-          </button>
-          <button
-            id="global-search-bulk-edit"
-            type="button"
-            class="global-search-bulk-edit hidden"
-            data-test-skedpal="global-search-bulk-edit"
-            aria-haspopup="dialog"
-            aria-controls="task-bulk-edit-banner"
-            aria-disabled="true"
-          >
-            <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor" data-test-skedpal="global-search-bulk-edit-icon">
-              <path d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-9.2 9.2-3.3.7a.5.5 0 0 1-.6-.6l.7-3.3 9.2-9.2Z"></path>
-              <path d="M2.5 17.5h15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-            </svg>
-            <span data-test-skedpal="global-search-bulk-edit-label">Bulk edit</span>
-          </button>
-          <button
-            id="global-search-filter-toggle"
-            type="button"
-            class="global-search-filter-toggle"
-            data-test-skedpal="global-search-filter-toggle"
-            aria-controls="global-search-filters"
-            aria-expanded="false"
-          >
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" data-test-skedpal="global-search-filter-toggle-icon">
-              <path d="M4 6h12"></path>
-              <path d="M4 14h12"></path>
-              <path d="M7 3v6"></path>
-              <path d="M13 11v6"></path>
-            </svg>
-            <span data-test-skedpal="global-search-filter-toggle-label">Filters</span>
-          </button>
-        </div>
+        <div
+          id="global-search-selected-count"
+          class="global-search-selected-count hidden"
+          data-test-skedpal="global-search-selected-count"
+          aria-live="polite"
+        ></div>
+        <button
+          id="global-search-select-all"
+          type="button"
+          class="global-search-select-all hidden"
+          data-test-skedpal="global-search-select-all"
+          aria-disabled="true"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" data-test-skedpal="global-search-select-all-icon">
+            <path d="M4.5 10.5 8 14l7.5-8"></path>
+            <path d="M3.5 4.5h13"></path>
+          </svg>
+          <span data-test-skedpal="global-search-select-all-label">Select all</span>
+        </button>
+        <button
+          id="global-search-bulk-edit"
+          type="button"
+          class="global-search-bulk-edit hidden"
+          data-test-skedpal="global-search-bulk-edit"
+          aria-haspopup="dialog"
+          aria-controls="task-bulk-edit-banner"
+          aria-disabled="true"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor" data-test-skedpal="global-search-bulk-edit-icon">
+            <path d="M14.7 2.3a1 1 0 0 1 1.4 0l1.6 1.6a1 1 0 0 1 0 1.4l-9.2 9.2-3.3.7a.5.5 0 0 1-.6-.6l.7-3.3 9.2-9.2Z"></path>
+            <path d="M2.5 17.5h15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+          </svg>
+          <span data-test-skedpal="global-search-bulk-edit-label">Bulk edit</span>
+        </button>
         <div
           id="global-search-results"
-          class="global-search-results max-h-[min(68vh,36rem)] overflow-y-auto px-2 py-2"
+          class="global-search-results"
           data-test-skedpal="global-search-results"
         ></div>
       </div>
+      <footer class="global-search-footer" data-test-skedpal="global-search-footer">
+        <div class="global-search-key-hints" data-test-skedpal="global-search-key-hints">
+          <span data-test-skedpal="global-search-navigate-hint"><kbd data-test-skedpal="global-search-navigate-key" aria-label="Up or Down Arrow">&uarr; &darr;</kbd> Navigate</span>
+          <span data-test-skedpal="global-search-open-hint"><kbd data-test-skedpal="global-search-open-key">Enter</kbd> Select</span>
+        </div>
+        <div
+          id="global-search-match-count"
+          class="global-search-match-count hidden"
+          data-test-skedpal="global-search-match-count"
+          aria-live="polite"
+        ></div>
+      </footer>
     </div>
   </div>
   <div class="app-main flex-1 pb-10" data-test-skedpal="app-main">
@@ -363,36 +374,9 @@
       </div>
       <section id="notifications" class="view hidden notification-view" data-test-skedpal="notifications-view">
         <div class="notification-view__shell" data-test-skedpal="notifications-view-shell">
-          <div class="notification-view__header" data-test-skedpal="notifications-view-header">
+          <header class="notification-view__header" data-test-skedpal="notifications-view-header">
             <h1 class="notification-view__title" data-test-skedpal="notifications-view-title">Notifications</h1>
-            <div class="notification-view__actions" data-test-skedpal="notifications-view-actions">
-              <button
-                id="notification-center-select-all"
-                type="button"
-                class="notification-center__mark-read"
-                data-notification-center-select-all="true"
-                data-test-skedpal="notification-center-select-all"
-                aria-disabled="true"
-                disabled
-              >
-                <span data-test-skedpal="notification-center-select-all-label">Select all</span>
-              </button>
-              <button
-                id="notification-center-mark-read"
-                type="button"
-                class="notification-center__mark-read"
-                data-notification-center-mark-read="true"
-                data-test-skedpal="notification-center-mark-read"
-                aria-disabled="true"
-                disabled
-              >
-                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" data-test-skedpal="notification-center-mark-read-icon">
-                  <path d="m3.5 6.5 1.8 1.8 3.4-3.8M3.5 12.5l1.8 1.8 3.4-3.8M11 7h5M11 13h5" stroke-linecap="round" stroke-linejoin="round"></path>
-                </svg>
-                <span data-test-skedpal="notification-center-mark-read-label">Mark all as read</span>
-              </button>
-            </div>
-          </div>
+          </header>
           <div
             id="notification-center-panel"
             class="notification-center hidden"
@@ -401,25 +385,58 @@
             aria-hidden="true"
             data-test-skedpal="notification-center-panel"
           >
-            <div class="notification-center__tabs" data-test-skedpal="notification-center-tabs">
-              <button
-                id="notification-center-tab-notifications"
-                type="button"
-                class="notification-center__tab"
-                data-notification-center-tab="notifications"
-                data-test-skedpal="notification-center-tab-notifications"
-              >
-                Alerts
-              </button>
-              <button
-                id="notification-center-tab-activities"
-                type="button"
-                class="notification-center__tab"
-                data-notification-center-tab="activities"
-                data-test-skedpal="notification-center-tab-activities"
-              >
-                Activities
-              </button>
+            <div class="notification-center__toolbar" data-test-skedpal="notification-center-toolbar">
+              <div class="notification-center__tabs" data-test-skedpal="notification-center-tabs" role="group" aria-label="Notification views">
+                <button
+                  id="notification-center-tab-notifications"
+                  type="button"
+                  class="notification-center__tab"
+                  aria-controls="notification-center-content"
+                  data-notification-center-tab="notifications"
+                  data-test-skedpal="notification-center-tab-notifications"
+                >
+                  Alerts
+                </button>
+                <button
+                  id="notification-center-tab-activities"
+                  type="button"
+                  class="notification-center__tab"
+                  aria-controls="notification-center-content"
+                  data-notification-center-tab="activities"
+                  data-test-skedpal="notification-center-tab-activities"
+                >
+                  Activities
+                </button>
+              </div>
+              <div class="notification-view__actions" data-test-skedpal="notifications-view-actions" role="group" aria-label="Alert actions">
+                <button
+                  id="notification-center-select-all"
+                  type="button"
+                  class="notification-center__mark-read"
+                  data-notification-center-select-all="true"
+                  data-test-skedpal="notification-center-select-all"
+                  aria-disabled="true"
+                  disabled
+                  hidden
+                >
+                  <span data-test-skedpal="notification-center-select-all-label">Select all</span>
+                </button>
+                <button
+                  id="notification-center-mark-read"
+                  type="button"
+                  class="notification-center__mark-read"
+                  data-notification-center-mark-read="true"
+                  data-test-skedpal="notification-center-mark-read"
+                  aria-disabled="true"
+                  disabled
+                  hidden
+                >
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" data-test-skedpal="notification-center-mark-read-icon">
+                    <path d="m3.5 6.5 1.8 1.8 3.4-3.8M3.5 12.5l1.8 1.8 3.4-3.8M11 7h5M11 13h5" stroke-linecap="round" stroke-linejoin="round"></path>
+                  </svg>
+                  <span data-test-skedpal="notification-center-mark-read-label">Mark as read</span>
+                </button>
+              </div>
             </div>
             <div
               id="notification-center-content"

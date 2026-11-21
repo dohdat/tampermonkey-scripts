@@ -1,4 +1,5 @@
 import { TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL } from "../constants.js";
+import { themeVars } from "../theme.js";
 
 const TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH = 960;
 const TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT = 720;
@@ -67,15 +68,16 @@ export function buildTaskImageViewerCaptionHtml(
 export function buildTaskImageViewerPlaceholderDataUrl(taskImage) {
   const title = escapeTaskImageViewerHtml(taskImage?.name || "Attachment");
   const label = escapeTaskImageViewerHtml(TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL);
+  const fontFamily = escapeTaskImageViewerHtml(themeVars["--font-body"]);
   const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH}" height="${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}" viewBox="0 0 ${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH} ${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH}" height="${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}" viewBox="0 0 ${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH} ${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}" font-family="${fontFamily}" data-test-skedpal="task-image-viewer-placeholder">`,
     '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
     '<stop offset="0%" stop-color="#0f172a" /><stop offset="100%" stop-color="#020617" />',
     "</linearGradient></defs>",
     `<rect width="${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH}" height="${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}" fill="url(#bg)" />`,
     `<rect x="${TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_X}" y="${TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_Y}" width="${TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_WIDTH}" height="${TASK_IMAGE_VIEWER_PLACEHOLDER_FRAME_HEIGHT}" rx="28" fill="rgba(15,23,42,.68)" stroke="rgba(148,163,184,.28)" />`,
-    `<text x="50%" y="46%" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, sans-serif" font-size="36" font-weight="700">${title}</text>`,
-    `<text x="50%" y="55%" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, sans-serif" font-size="24">${label}</text>`,
+    `<text x="50%" y="46%" text-anchor="middle" fill="#f8fafc" font-size="36" font-weight="700" data-test-skedpal="task-image-viewer-placeholder-title">${title}</text>`,
+    `<text x="50%" y="55%" text-anchor="middle" fill="#94a3b8" font-size="24" data-test-skedpal="task-image-viewer-placeholder-label">${label}</text>`,
     "</svg>"
   ].join("");
 

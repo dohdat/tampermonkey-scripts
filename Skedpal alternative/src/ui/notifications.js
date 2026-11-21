@@ -1,4 +1,4 @@
-import { SIX_THOUSAND_FIVE_HUNDRED, NOTIFICATION_TYPE_ACTIVE, NOTIFICATION_TYPE_NEEDS_SCHEDULING, TASK_DEADLINE_NOTIFICATION_SOURCE, domRefs } from "./constants.js";
+import { SIX_THOUSAND_FIVE_HUNDRED, NOTIFICATION_TYPE_ACTIVE, NOTIFICATION_TYPE_NEEDS_SCHEDULING, TASK_DEADLINE_NOTIFICATION_SOURCE, checkboxCheckedIconSvg, domRefs } from "./constants.js";
 import { buildRescheduleFallbackNotificationItem } from "./reschedule-fallback-notification.js";
 import { persistSelectedStaleOneOffSnoozes } from "./notification-stale-snooze.js";
 import { appendNotificationActivity, buildNotificationActivityOptions, buildUndoNotificationActivityOptions, clearStoredNotificationActivityUndo } from "./notification-activity.js";
@@ -54,21 +54,20 @@ function getVisibleNotificationSelectReadIds(content) {
 function syncNotificationCenterReadControls() {
   const { content, selectAllButton, markReadButton } = getNotificationCenterNodes();
   const visibleReadIds = getVisibleNotificationSelectReadIds(content); const selectedIds = getNotificationSelectedReadIds();
-  const activitiesActive = state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES;
+  const hideReadControls = state.notificationCenterTab === NOTIFICATION_CENTER_TAB_ACTIVITIES ||
+    visibleReadIds.length === 0;
   if (selectAllButton) {
-    selectAllButton.hidden = activitiesActive;
+    selectAllButton.hidden = hideReadControls;
     setNodeDisabled(
       selectAllButton,
-      activitiesActive ||
-        visibleReadIds.length === 0 ||
-        visibleReadIds.every((readId) => selectedIds.has(readId))
+      hideReadControls || visibleReadIds.every((readId) => selectedIds.has(readId))
     );
   }
   if (!markReadButton) {return;}
-  markReadButton.hidden = activitiesActive;
+  markReadButton.hidden = hideReadControls;
   setNodeDisabled(
     markReadButton,
-    activitiesActive || selectedIds.size === 0
+    hideReadControls || selectedIds.size === 0
   );
 }
 
@@ -255,12 +254,7 @@ function renderNotificationCenterContent() {
     getNotificationReadIdsForRows(taskRows, items, state.notificationCenterTab)
   );
   if (!taskRows.length && !items.length) {
-    target.appendChild(
-      buildNotificationCenterEmptyState(
-        "No notifications",
-        "Shared list messages will appear here"
-      )
-    );
+    target.appendChild(buildNotificationCenterEmptyState("No unread alerts", checkboxCheckedIconSvg));
     commitNotificationCenterContent(content, target);
     syncNotificationCenterReadControls();
     return 0;

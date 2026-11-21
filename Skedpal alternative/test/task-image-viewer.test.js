@@ -2240,12 +2240,13 @@ describe("task image viewer", () => {
     assert.strictEqual(galleryItems[1].hasPreview, true);
   });
 
-  it("builds placeholder previews with default labels", () => {
+  it("builds placeholder previews with default labels in the app font", () => {
     const placeholder = buildTaskImageViewerPlaceholderDataUrl({});
     const decodedPlaceholder = decodeURIComponent(
       placeholder.replace("data:image/svg+xml;charset=UTF-8,", "")
     );
 
+    assert.match(decodedPlaceholder, /<svg [^>]*font-family="ui-sans-serif,[^"]+&quot;Segoe UI Variable Display&quot;/);
     assert.ok(decodedPlaceholder.includes(">Attachment<"));
     assert.ok(decodedPlaceholder.includes(">No preview available<"));
   });

@@ -65,25 +65,25 @@ describe("app shell layout", () => {
       css.includes("padding:var(--space-0-85) var(--space-1);border-radius:var(--radius-ui-sm);border:0;background:rgba(var(--color-slate-800-rgb), .95);")
     );
     assert.ok(
-      css.includes(".notification-banner__undo,.notification-center__activity-undo{border:var(--size-1px) solid var(--color-slate-700);")
+      css.includes(".notification-banner__undo{border:var(--size-1px) solid var(--color-slate-700);")
     );
     assert.ok(
       css.includes("background:var(--color-slate-900);color:var(--color-lime-300);font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);line-height:1.35;")
     );
     assert.ok(
-      css.includes(".notification-banner__undo:hover,.notification-center__activity-undo:hover{background:var(--color-slate-800);color:var(--color-lime-300);")
+      css.includes(".notification-banner__undo:hover{background:var(--color-slate-800);color:var(--color-lime-300);")
     );
     assert.ok(
-      css.includes(".notification-center__item--activity{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;column-gap:var(--space-0-55);row-gap:0;padding:var(--space-0-55) var(--space-0-75)}")
+      css.includes(".notification-center__item--activity{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content) var(--size-26px);grid-template-areas:\"message meta actions\";")
     );
     assert.ok(
-      css.includes(".notification-center__item--activity.notification-center__item--undoable{grid-template-columns:max-content minmax(0,1fr) var(--size-26px);grid-template-areas:\"meta message actions\"}")
+      css.includes(".notification-center__item--activity>.notification-center__item-meta{grid-area:meta;justify-self:end;white-space:nowrap}")
     );
     assert.ok(
       css.includes(".notification-center__activity-undo{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);padding:0;")
     );
     assert.ok(
-      css.includes(".notification-center__activity-pagination{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-45);padding-top:var(--space-0-25)}")
+      css.includes(".notification-center__activity-pagination{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-0-45);padding-block:var(--space-0-65)}")
     );
     assert.ok(
       css.includes(".notification-banner__zoom{border:var(--size-1px) solid var(--color-slate-700);")
@@ -472,30 +472,30 @@ describe("app shell layout", () => {
     );
   });
 
-  it("uses a wider desktop notification center panel for task cards", () => {
+  it("uses a compact notification toolbar and preserves the shared task card layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes(".notification-center{position:relative;z-index:1;display:flex;flex-direction:column;gap:var(--space-1);width:100%;min-width:0;max-width:100%;min-height:min(560px,calc(100vh - var(--space-8)));overflow:hidden;padding:var(--space-1);border:0;border-radius:0;background:transparent;box-shadow:none;transform:none;transform-origin:top left;animation:notificationCenterIn var(--motion-base) ease-out;isolation:isolate}")
+      css.includes(".notification-center{position:relative;z-index:1;display:flex;flex-direction:column;min-width:0;")
     );
     assert.ok(
       css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}")
     );
     assert.ok(
-      css.includes(".notification-view__shell{display:grid;gap:var(--space-1);max-width:var(--size-900px);margin:0 auto;padding-top:var(--space-1)}")
+      css.includes(".notification-view__shell{display:grid;gap:var(--space-0-75);width:100%;max-width:var(--size-900px);")
     );
     assert.ok(
-      css.includes(".notification-view__header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-1);min-width:0}")
+      css.includes(".notification-center__toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;")
     );
     assert.ok(
-      css.includes(".notification-center__tabs{display:inline-grid;grid-template-columns:repeat(2,max-content);align-self:flex-start;gap:var(--space-0-25);width:max-content;max-width:100%;padding:var(--space-0-25);border-radius:var(--size-999px);background:var(--color-slate-850)}")
+      css.includes(".notification-center__tabs{display:flex;flex-wrap:wrap;gap:var(--space-0-25);min-width:0}")
     );
     assert.ok(
-      css.includes(".notification-center__mark-read{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-35);flex:0 0 auto;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.42);border-radius:var(--size-999px);padding:var(--space-0-45) var(--space-0-75);background:rgba(var(--color-slate-900-rgb),.4);color:var(--color-slate-300);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:1.2;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,color var(--motion-base) ease,opacity var(--motion-base) ease}")
+      css.includes(".notification-center__mark-read{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-35);min-height:var(--size-30px);")
     );
     assert.ok(css.includes(".notification-center__mark-read[hidden]{display:none!important}"));
     assert.ok(
-      css.includes(".notification-center__tab{border:none;border-radius:var(--size-999px);padding:var(--space-0-45) var(--space-0-75);background:transparent;color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);cursor:pointer;transition:none}")
+      css.includes(".notification-center__tab{min-height:var(--size-38px);padding:0 var(--space-0-65);")
     );
     assert.ok(
       css.includes(".notification-center .notification-center__unread-dot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-14px);width:var(--size-14px);height:var(--size-14px);padding:0;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.62)!important;border-radius:var(--size-9999px);background:transparent;box-shadow:none;cursor:pointer;opacity:.88;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,opacity var(--motion-base) ease}")
@@ -507,7 +507,7 @@ describe("app shell layout", () => {
       css.includes(".notification-center .notification-center__unread-dot--selected:hover,.notification-center .notification-center__unread-dot--selected:focus-visible{background:rgba(var(--color-lime-400-rgb),.44)}")
     );
     assert.ok(
-      css.includes(".notification-center__type-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-26px);width:var(--size-26px);height:var(--size-26px);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.5);border-radius:var(--size-9999px);background:rgba(var(--color-slate-950-rgb),.3);color:var(--color-slate-300);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.03)}")
+      css.includes(".notification-center__type-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-26px);width:var(--size-26px);height:var(--size-26px);color:var(--color-slate-400)}")
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"]{position:relative;display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr);align-items:center;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}')
@@ -820,6 +820,16 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('class="global-search-panel w-full max-w-6xl overflow-hidden rounded-2xl backdrop-blur"'));
     assert.ok(markup.includes('class="global-search-input-wrap min-w-0 flex-1"'));
     assert.ok(markup.includes('class="global-search-input w-full border-0 bg-transparent px-0 py-0 text-base focus:outline-none"'));
+    for (const html of [markup, indexMarkup]) {
+      const header = html.indexOf('data-test-skedpal="global-search-header"');
+      const filters = html.indexOf('data-test-skedpal="global-search-filters"');
+      const results = html.indexOf('data-test-skedpal="global-search-results"');
+      const footer = html.indexOf('data-test-skedpal="global-search-footer"');
+      const count = html.indexOf('data-test-skedpal="global-search-match-count"');
+      assert.ok(header >= 0 && header < filters && filters < results && results < footer && footer < count);
+      assert.ok(html.includes('data-test-skedpal="global-search-dismiss" aria-label="Close search"'));
+      assert.ok(html.includes("&uarr; &darr;</kbd> Navigate"));
+    }
     const searchIndex = markup.indexOf('data-test-skedpal="global-search-trigger"');
     const favoritesIndex = markup.indexOf('data-test-skedpal="sidebar-favorites"');
     const calendarIndex = markup.indexOf('data-test-skedpal="nav-calendar"');
@@ -865,17 +875,17 @@ describe("app shell layout", () => {
       css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none;overscroll-behavior:contain}")
     );
     assert.ok(
-      css.includes(".global-search-panel{display:grid;grid-template-columns:minmax(34rem,40rem) minmax(0,1fr);width:min(92vw,58rem);max-width:calc(100vw - var(--space-3));height:min(78vh,42rem);max-height:calc(100vh - var(--space-2-5));")
+      css.includes(".global-search-panel{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;")
     );
-    assert.ok(css.includes("box-shadow:0 var(--size-24px) var(--size-48px) rgba(var(--color-black-rgb),.42);overscroll-behavior:contain;transition:width"));
+    assert.ok(css.includes("box-shadow:var(--shadow-modal);overscroll-behavior:contain;transition:width"));
     assert.ok(
-      css.includes(".global-search-panel:has(.global-search-filters:not(.hidden)){width:min(92vw,104rem)}")
+      css.includes(".global-search-panel:has(.global-search-filters:not(.hidden)){grid-template-columns:minmax(34rem,37rem) minmax(0,1fr);width:min(94vw,98rem)}")
     );
     assert.ok(
       css.includes('@media (min-width:96rem){[data-test-skedpal="app-shell"][data-active-view="calendar"][data-global-search-open="true"]>[data-test-skedpal="sidebar"]{position:fixed;left:0;top:0;height:100vh;transform:none}[data-test-skedpal="app-shell"][data-active-view="calendar"][data-global-search-open="true"]>[data-test-skedpal="app-main"]{flex:0 1 calc(100% - var(--app-sidebar-width));width:calc(100% - var(--app-sidebar-width));margin-left:var(--app-sidebar-width)}}')
     );
     assert.ok(
-      css.includes(".global-search-filter-content--with-saved{grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);align-items:start}")
+      css.includes(".global-search-filter-content--with-saved{grid-template-columns:minmax(8rem,10rem) minmax(0,1fr);align-items:start}")
     );
     assert.ok(!css.includes("globalSearchSavedFiltersIn"));
     assert.ok(
@@ -897,10 +907,10 @@ describe("app shell layout", () => {
       css.includes('.global-search-saved-filter-row--drop-before::before,.global-search-saved-filter-row--drop-after::after{content:"";position:absolute;left:0;right:0;height:var(--size-2px);border-radius:999px;background:var(--color-lime-300);box-shadow:0 0 var(--size-8px) rgba(var(--color-lime-300-rgb),.45);pointer-events:none}')
     );
     assert.ok(
-      css.includes(".global-search-main{grid-column:2;display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}")
+      css.includes(".global-search-main{grid-column:2;grid-row:2;display:grid;grid-template-rows:minmax(0,1fr);min-width:0;min-height:0}")
     );
     assert.ok(
-      css.includes(".global-search-header{border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.9);background:var(--color-slate-900)}")
+      css.includes(".global-search-header{grid-row:1;min-height:var(--size-60px);border-bottom:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.15)}")
     );
     assert.ok(css.includes(".global-search-input-wrap{position:relative}"));
     assert.ok(css.includes(".global-search-input{padding-right:var(--space-2)!important;color:var(--color-slate-100)}"));
@@ -908,13 +918,13 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".global-search-clear:hover,.global-search-clear:focus-visible{color:var(--color-slate-100);outline:none}"));
     assert.ok(css.includes(".global-search-clear.hidden{display:none}"));
     assert.ok(
-      css.includes(".global-search-match-count{display:inline-flex;align-items:center;min-height:var(--size-28px);")
+      css.includes(".global-search-footer .global-search-match-count{margin-inline-start:auto}")
     );
     assert.ok(
-      css.includes(".global-search-filter-toggle{box-sizing:border-box;display:inline-flex;align-items:center;gap:var(--space-0-45);height:var(--size-30px);padding:0 var(--space-0-7,0.7rem);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.86)!important;")
+      css.includes(".global-search-filter-toggle,.global-search-dismiss{display:inline-flex;align-items:center;justify-content:center;")
     );
     assert.ok(
-      css.includes(".global-search-filters{grid-column:1;display:flex;flex-direction:column;gap:var(--space-0-75);min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;")
+      css.includes(".global-search-filters{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:var(--space-0-75);min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;")
     );
     assert.ok(
       css.includes(".global-search-filters.hidden+.global-search-main{grid-column:1/-1}")
@@ -943,7 +953,7 @@ describe("app shell layout", () => {
       css.includes(".global-search-filter-popover .priority-dropdown__option.global-search-filter-option{box-sizing:border-box;")
     );
     assert.ok(
-      css.includes(".global-search-results{min-height:0;max-height:none;overflow-x:hidden;overscroll-behavior:contain;scrollbar-color:rgba(var(--color-slate-500-rgb),.9) rgba(var(--color-slate-980-rgb),.18)}")
+      css.includes(".global-search-results{min-height:0;overflow:hidden auto;")
     );
     assert.ok(
       css.includes(".global-search-result-priority-dot{display:block;width:var(--size-6px);height:var(--size-6px);flex:0 0 var(--size-6px);")
@@ -1101,7 +1111,7 @@ describe("app shell layout", () => {
     const sectionNavButtonSource = readProjectFile("src", "ui", "section-nav-button.js");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
-    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=settings-typography-v8"'));
+    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=notifications-inbox-v10"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
     for (const html of [indexMarkup, markup]) {
@@ -1771,6 +1781,14 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notification-center-panel"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-notifications"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-activities"'));
+    for (const page of [markup, readProjectFile("pages", "index.html")]) {
+      const toolbar = page.indexOf('data-test-skedpal="notification-center-toolbar"');
+      const tabs = page.indexOf('data-test-skedpal="notification-center-tabs"', toolbar);
+      const actions = page.indexOf('data-test-skedpal="notifications-view-actions"', tabs);
+      const content = page.indexOf('data-test-skedpal="notification-center-content"', actions);
+      assert.ok(toolbar >= 0 && toolbar < tabs && tabs < actions && actions < content);
+      assert.ok(page.includes('data-test-skedpal="notification-center-mark-read-label">Mark as read</span>'));
+    }
     assert.ok(markup.includes('aria-label="Notifications"'));
     assert.ok(/id="notification-toggle"[\s\S]*?data-skedpal-tooltip-ignore="true"[\s\S]*?data-test-skedpal="notification-toggle"/.test(markup));
     assert.ok(/id="notification-toggle-header"[\s\S]*?data-skedpal-tooltip-ignore="true"[\s\S]*?data-test-skedpal="notification-toggle-header"/.test(markup));

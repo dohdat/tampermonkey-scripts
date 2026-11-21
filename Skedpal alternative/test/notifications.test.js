@@ -557,7 +557,7 @@ describe("notifications", () => {
     assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
     assert.strictEqual(
       findByTestId(content, "notification-center-empty-title")[0].textContent,
-      "No notifications"
+      "No unread alerts"
     );
 
     setNotificationCenterTab("activities");
@@ -841,7 +841,11 @@ describe("notifications", () => {
     assert.strictEqual(button.attributes["aria-pressed"], "true");
     assert.strictEqual(swaps[0][0].isDocumentFragment, true);
     assert.strictEqual(empty.length, 1);
-    assert.strictEqual(emptyTitle[0].textContent, "No notifications");
+    assert.strictEqual(emptyTitle[0].textContent, "No unread alerts");
+    assert.strictEqual(empty[0].attributes.role, "status");
+    assert.strictEqual(findByTestId(empty[0], "notification-center-empty-art")[0].attributes["aria-hidden"], "true");
+    assert.strictEqual(elements.get("notification-center-select-all").hidden, true);
+    assert.strictEqual(elements.get("notification-center-mark-read").hidden, true);
   });
 
   it("renders activities inside the notification center", () => {
@@ -856,6 +860,7 @@ describe("notifications", () => {
     const activityMessage = findByTestId(content, "notification-center-activity-message-0");
     assert.strictEqual(activity.length, 1);
     assert.strictEqual(activityMessage[0].textContent, "Saved");
+    assert.strictEqual(activity[0].children[0], activityMessage[0]);
     assert.strictEqual(selectAllButton.hidden, true);
     assert.strictEqual(markReadButton.hidden, true);
 

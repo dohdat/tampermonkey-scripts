@@ -139,7 +139,7 @@ function convertHtmlNotesToText(value) {
   if (!looksLikeHtml(normalized)) {return normalized;}
   if (typeof DOMParser !== "function") {
     return normalized
-      .replace(/<\/(p|div|li|ul|ol)>/gi, "\n")
+      .replace(/<\/(p|div|li|ul|ol|h[1-3])>/gi, "\n")
       .replace(/<br\s*\/?>/gi, "\n")
       .replace(/<[^>]+>/g, "")
       .replace(/\n{3,}/g, "\n\n")
@@ -160,7 +160,7 @@ function isListContainerTag(tagName) {
 }
 
 function isParagraphLikeTag(tagName) {
-  return tagName === "p" || tagName === "div" || tagName === "h1" || tagName === "pre";
+  return /^(?:p|div|h[1-3]|pre)$/.test(tagName);
 }
 
 function extractListContainerText(node, prefix) {

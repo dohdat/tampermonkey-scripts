@@ -220,6 +220,11 @@ export const themeVars = {
   "--size-999px": "999px",
   "--size-9999px": "9999px",
   "--radius-ui-sm": "6px",
+  "--font-body": [
+    "ui-sans-serif", "-apple-system", "BlinkMacSystemFont", '"Segoe UI Variable Display"',
+    '"Segoe UI"', "Helvetica", '"Apple Color Emoji"', '"Noto Sans Arabic"',
+    '"Noto Sans Hebrew"', "Arial", "sans-serif", '"Segoe UI Emoji"', '"Segoe UI Symbol"'
+  ].join(", "),
   "--font-size-xxs": "0.7rem",
   "--font-size-tw-xs": "0.75rem",
   "--font-size-tw-sm": "0.875rem",

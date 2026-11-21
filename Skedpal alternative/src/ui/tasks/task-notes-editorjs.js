@@ -174,6 +174,16 @@ async function loadEditorJsModules() {
 }
 
 function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange) {
+  class TaskNotesHeaderTool extends Header {
+    setLevel(level) {
+      super.setLevel(level);
+      // Let Editor.js close the settings menu and refresh its editable element before measuring.
+      queueMicrotask(() => {
+        if (this.render().isConnected) {this.api.toolbar.open();}
+      });
+    }
+  }
+
   function buildChecklistTitleSetting() {
     return {
       label: task?.checklistTitleEnabled ? "Shown in title" : TASK_CHECKLIST_TITLE_CONTROL_LABEL,
@@ -214,7 +224,7 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleCh
 
   return {
     header: {
-      class: Header,
+      class: TaskNotesHeaderTool,
       inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
       config: {
         levels: TASK_NOTES_HEADER_LEVELS,

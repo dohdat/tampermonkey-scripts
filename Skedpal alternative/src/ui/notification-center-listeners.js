@@ -174,11 +174,13 @@ export function handleNotificationToggleClick() {
 
 export async function handleNotificationMarkAllReadClick(event) {
   event?.preventDefault?.();
+  event?.stopPropagation?.();
   await markAllNotificationCenterRead();
 }
 
 export function handleNotificationSelectAllClick(event) {
   event?.preventDefault?.();
+  event?.stopPropagation?.();
   selectAllNotificationCenterRead();
 }
 

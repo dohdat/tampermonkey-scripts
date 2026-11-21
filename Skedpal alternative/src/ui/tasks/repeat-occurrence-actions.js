@@ -13,7 +13,8 @@ import {
 import { resetRepeatChecklistForNextOccurrence } from "./task-repeat-checklist.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { getLocalDateKey } from "../utils.js";
-import { buildRepeatCompletionActivityMessage } from "./task-completion-activity.js";
+import { buildRepeatCompletionActivityMessage } from "./task-activity-message.js";
+import { createTaskCompletionUndo } from "./task-completion-undo.js";
 import { buildPartialCompletionUpdate, clearPartialCompletion } from "../../core/partial-completion.js";
 
 function isCompletionBasedDailyRepeat(task) {
@@ -133,6 +134,7 @@ export async function handleRepeatOccurrenceCompleteAction({
   occurrenceId,
   completedDurationMin,
   now,
+  readTasks,
 }) {
   if (!taskId || !occurrenceIso) {return;}
   const task = tasksCache.find((entry) => entry.id === taskId);
@@ -142,7 +144,11 @@ export async function handleRepeatOccurrenceCompleteAction({
     occurrenceIso,
     completionDateMode
   );
-  const previous = JSON.parse(JSON.stringify(task));
+  const undoOptions = {
+    readTasks,
+    persistTasks: (tasks) => Promise.all(tasks.map((entry) => saveTask(entry))),
+    refreshTasks: loadTasks
+  };
   const partialUpdate = buildPartialCompletionUpdate(task, {
     occurrenceId,
     occurrenceIso: storedOccurrenceIso,
@@ -159,10 +165,8 @@ export async function handleRepeatOccurrenceCompleteAction({
         ]?.remainingDurationMin
       ) || 0
     );
-    showUndoBanner(`${Math.round(completedDurationMin)}m completed; ${remaining}m remaining`, async () => {
-      await saveTask(previous);
-      await loadTasks();
-    });
+    const { undo, activityUndoAction } = createTaskCompletionUndo([task], [partialUpdate], undoOptions);
+    showUndoBanner(`${Math.round(completedDurationMin)}m completed; ${remaining}m remaining`, undo, { activityUndoAction });
     return;
   }
   const completedOccurrences = Array.isArray(task.completedOccurrences)
@@ -180,11 +184,10 @@ export async function handleRepeatOccurrenceCompleteAction({
   await saveTask(nextTask);
   await loadTasks();
   closeRepeatCompleteModal();
-  showUndoBanner(formatCompletionCountLabel(1, "added"), async () => {
-    await saveTask(previous);
-    await loadTasks();
-  }, {
-    activityMessage: buildRepeatCompletionActivityMessage(task, "Added")
+  const { undo, activityUndoAction } = createTaskCompletionUndo([task], [nextTask], undoOptions);
+  showUndoBanner(formatCompletionCountLabel(1, "added"), undo, {
+    activityMessage: buildRepeatCompletionActivityMessage(task, "Added"),
+    activityUndoAction
   });
 }
 

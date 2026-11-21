@@ -82,7 +82,7 @@ export async function undoExternalDelete({
   const end = parseEventDate(event?.end);
   if (!event?.calendarId || !start || !end) {
     showRestoreFailed();
-    return;
+    return false;
   }
   try {
     const response = await sendExternalCreateRequest(runtime, {
@@ -109,8 +109,10 @@ export async function undoExternalDelete({
       activityTitle: activity.title,
       activityLink: activity.link
     });
+    return true;
   } catch (error) {
     console.warn("Failed to restore Google Calendar event.", error);
     showRestoreFailed();
+    return false;
   }
 }

@@ -80,6 +80,7 @@ describe("task complete selected", () => {
       saveTask: async (task) => {
         saved.push({ ...task });
       },
+      getAllTasks: async () => saved.slice(0, 2),
       loadTasks: async () => {
         loadCalls += 1;
       },

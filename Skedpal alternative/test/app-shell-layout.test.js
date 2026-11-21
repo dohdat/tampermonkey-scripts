@@ -1851,6 +1851,23 @@ describe("app shell layout", () => {
     assert.ok(css.includes('[data-test-skedpal="backup-trim"],[data-test-skedpal="google-calendar-disconnect"]{border:var(--size-1px) solid rgba(var(--color-red-400-rgb),.45);'));
   });
 
+  it("gives Appearance and the task color row the same horizontal inset", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes('[data-test-skedpal="settings-theme-panel"],[data-test-skedpal="settings-task-background"]{margin-inline:var(--space-1)}'));
+    assert.ok(css.includes('[data-test-skedpal="settings-theme-panel"]{grid-template-columns:minmax(0,1fr);padding-block:var(--space-1);'));
+  });
+
+  it("keeps Settings switch tracks compact within the existing click area", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.settings-switch__control\{[^}]*width:var\(--size-38px\);height:var\(--size-24px\)/);
+    assert.match(css, /\.workspace-section-content \.settings-switch__control\{justify-content:flex-end\}/);
+    assert.match(css, /\.workspace-section-content \.settings-switch__track\{width:var\(--size-30px\);height:var\(--size-16px\)/);
+    assert.match(css, /\.workspace-section-content \.settings-switch__thumb\{width:var\(--size-12px\);height:var\(--size-12px\)/);
+    assert.match(css, /\.workspace-section-content \.settings-switch__input:focus-visible\+\.settings-switch__track\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
+  });
+
   it("groups feedback controls with one-off notifications", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const markup = readProjectFile("pages", "partials", "app-shell.html");

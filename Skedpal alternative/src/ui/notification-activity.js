@@ -5,8 +5,10 @@ import {
 } from "../core/constants.js";
 import { saveSettings } from "../data/db.js";
 import { state } from "./state/page-state.js";
+import { uuid } from "./utils.js";
 
 const notificationActivityUndoActionHandlers = new Map();
+const pendingActivityUndoIds = new Set();
 
 function isActivityWithinRetention(item, now = Date.now()) {
   const createdAt = Date.parse(item?.createdAt || "");
@@ -113,7 +115,7 @@ export function appendNotificationActivity(message, kind = "info", options = {})
   const undoHandler = getActivityUndoHandler(options);
   const latest = state.notificationActivityItems?.[0];
   if (latest?.message === text && latest?.kind === kind && !undoHandler) {return latest.id || "";}
-  const id = `activity-${Date.now()}-${kind}`;
+  const id = `activity-${uuid()}`;
   const nextItems = [
     buildNotificationActivity(id, kind, text, undoHandler, options),
     ...(state.notificationActivityItems || [])
@@ -129,14 +131,32 @@ export function clearStoredNotificationActivityUndo(activityId) {
   state.notificationActivityItems = state.notificationActivityItems.map((item) => {
     if (item?.id !== activityId || !item.undoHandler) {return item;}
     changed = true;
+    // Older calendar entries still read their display title from the event snapshot.
+    const event = item.undoAction?.removed?.event;
     return {
       ...item,
       undoHandler: null,
-      undoLabel: ""
+      undoLabel: "",
+      undoAction: !item.title && event?.title ? { removed: { event } } : null
     };
   });
   if (changed) {
     void persistNotificationActivities();
   }
   return changed;
+}
+
+export async function runNotificationActivityUndo(activityId) {
+  if (pendingActivityUndoIds.has(activityId)) {return false;}
+  const item = (state.notificationActivityItems || []).find((entry) => entry?.id === activityId);
+  if (typeof item?.undoHandler !== "function") {return false;}
+  pendingActivityUndoIds.add(activityId);
+  try {
+    if (await item.undoHandler() === false) {return false;}
+    clearStoredNotificationActivityUndo(activityId);
+    await state.pendingSettingsSave;
+    return true;
+  } finally {
+    pendingActivityUndoIds.delete(activityId);
+  }
 }

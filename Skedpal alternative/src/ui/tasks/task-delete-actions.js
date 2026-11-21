@@ -1,19 +1,18 @@
 import {
   deleteTask,
+  getAllTasks,
   getTaskImagesByTaskId,
-  saveTask,
+  saveTasks,
   saveTaskImage
 } from "../../data/db.js";
+import { TASK_DELETE_UNDO_ACTION } from "../../core/constants.js";
+import { registerNotificationActivityUndoAction } from "../notification-activity.js";
 import { showUndoBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants } from "../utils.js";
 import { persistGoogleCalendarTaskStateSettings } from "../google-calendar-task-completion-settings.js";
 import { loadTasks } from "./tasks-actions.js";
-
-function formatTaskCountLabel(count, action) {
-  const taskCount = Math.max(1, Number(count) || 1);
-  return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
-}
+import { buildTaskListActivityMessage } from "./task-activity-message.js";
 
 function buildDeletedSnapshots(tasks = [], deletedAt = new Date().toISOString()) {
   return tasks.map((task) => ({
@@ -23,27 +22,18 @@ function buildDeletedSnapshots(tasks = [], deletedAt = new Date().toISOString())
   }));
 }
 
-async function restoreDeletedTasks(snapshot = [], taskImageSnapshot = []) {
-  await Promise.all(snapshot.map((task) => saveTask(task)));
-  await persistGoogleCalendarTaskStateSettings(snapshot);
-  await Promise.all(taskImageSnapshot.map((taskImage) => saveTaskImage(taskImage)));
+async function restoreDeletedTasks({ tasks, images }) {
+  const currentTasks = new Map((await getAllTasks()).map((task) => [task.id, task]));
+  await saveTasks(tasks.filter((task) => !currentTasks.has(task.id)));
+  await Promise.all(images.map((image) => saveTaskImage(image)));
+  await persistGoogleCalendarTaskStateSettings(tasks.map((task) => currentTasks.get(task.id) || task));
   await loadTasks();
 }
 
+registerNotificationActivityUndoAction(TASK_DELETE_UNDO_ACTION, restoreDeletedTasks);
+
 export async function deleteTaskWithUndo(taskId) {
-  const affected = getTaskAndDescendants(taskId, state.tasksCache);
-  const snapshot = affected.map((task) => JSON.parse(JSON.stringify(task)));
-  const tombstones = buildDeletedSnapshots(snapshot);
-  const taskImageSnapshot = (
-    await Promise.all(affected.map((task) => getTaskImagesByTaskId(task.id)))
-  ).flat();
-  await persistGoogleCalendarTaskStateSettings(tombstones);
-  await Promise.all(affected.map((task) => deleteTask(task.id)));
-  await loadTasks();
-  if (!snapshot.length) {return;}
-  showUndoBanner(formatTaskCountLabel(1, "deleted"), async () => {
-    await restoreDeletedTasks(snapshot, taskImageSnapshot);
-  });
+  await deleteTasksWithUndo([taskId]);
 }
 
 export async function deleteTasksWithUndo(taskIds = []) {
@@ -55,17 +45,17 @@ export async function deleteTasksWithUndo(taskIds = []) {
       affectedById.set(task.id, task);
     });
   });
-  const snapshot = [...affectedById.values()].map((task) => JSON.parse(JSON.stringify(task)));
-  const tombstones = buildDeletedSnapshots(snapshot);
-  const taskImageSnapshot = (
-    await Promise.all(snapshot.map((task) => getTaskImagesByTaskId(task.id)))
+  const tasks = structuredClone([...affectedById.values()]);
+  if (!tasks.length) {return false;}
+  const rootTasks = rootIds.map((id) => affectedById.get(id)).filter(Boolean);
+  const message = buildTaskListActivityMessage(rootTasks.length ? rootTasks : tasks, "Deleted");
+  const images = (
+    await Promise.all(tasks.map((task) => getTaskImagesByTaskId(task.id)))
   ).flat();
-  if (!snapshot.length) {return false;}
-  await persistGoogleCalendarTaskStateSettings(tombstones);
-  await Promise.all(snapshot.map((task) => deleteTask(task.id)));
+  const activityUndoAction = { type: TASK_DELETE_UNDO_ACTION, tasks, images };
+  await persistGoogleCalendarTaskStateSettings(buildDeletedSnapshots(tasks));
+  await Promise.all(tasks.map((task) => deleteTask(task.id)));
   await loadTasks();
-  showUndoBanner(formatTaskCountLabel(rootIds.length, "deleted"), async () => {
-    await restoreDeletedTasks(snapshot, taskImageSnapshot);
-  });
+  showUndoBanner(message, () => restoreDeletedTasks(activityUndoAction), { activityUndoAction });
   return true;
 }

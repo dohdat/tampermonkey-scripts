@@ -213,6 +213,7 @@ describe("repeat occurrence actions", () => {
           callOrder.push("save");
           savedPayload = payload;
         },
+        readTasks: async () => [savedPayload],
         requestBackgroundReschedule: async () => {
           callOrder.push("reschedule");
         },

@@ -259,13 +259,13 @@ export async function deleteExternalEventFromButton(deleteBtn, options = {}) {
 
 registerNotificationActivityUndoAction("external-calendar-delete", async (action) => {
   const removed = deserializeRemovedExternalEvent(action?.removed);
-  if (!removed || !action?.deleteKey) {return;}
+  if (!removed || !action?.deleteKey) {return false;}
   const options = { renderCalendar: renderCalendarAfterActivityUndo };
   if (action.locallyHidden) {
     await undoLocallyHiddenEvent(action.deleteKey, removed, true, options);
-    return;
+    return true;
   }
-  await undoExternalDelete({
+  return undoExternalDelete({
     deleteKey: action.deleteKey,
     deletedKeys: getExternalDeletedKeySet(),
     onRender: renderCalendarAfterActivityUndo,

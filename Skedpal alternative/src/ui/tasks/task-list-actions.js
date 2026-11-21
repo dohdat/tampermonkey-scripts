@@ -55,7 +55,8 @@ import {
   triggerTaskCompletionFeedback,
   waitForTaskCompletionFeedback
 } from "./task-completion-feedback.js";
-import { buildTaskCompletionActivityMessage } from "./task-completion-activity.js";
+import { buildTaskActivityMessage } from "./task-activity-message.js";
+import { createTaskCompletionUndo } from "./task-completion-undo.js";
 import { handleSubsectionCollapseAction } from "./task-subsection-disclosure.js";
 import { handleSectionSubsectionActions } from "./task-list-section-actions.js";
 export { handleTaskTitleClick, handleTaskTitleDoubleClick } from "./task-inline-edit.js";
@@ -265,18 +266,16 @@ async function handleTaskComplete(completeTaskId, completeBtn = null) {
   await Promise.all(updates.map((t) => saveTask(t)));
   await persistGoogleCalendarTaskStateSettings(updates);
   await loadTasks();
+  const { undo, activityUndoAction } = createTaskCompletionUndo(snapshots, updates, {
+    refreshTasks: loadTasks,
+    syncCalendarState: true
+  });
   showUndoBanner(
     formatTaskCountLabel(1, completed ? "completed" : "reopened"),
-    async () => {
-      await Promise.all(snapshots.map((snap) => saveTask(snap)));
-      await persistGoogleCalendarTaskStateSettings(snapshots);
-      await loadTasks();
-    },
+    undo,
     {
-      activityMessage: buildTaskCompletionActivityMessage(
-        target,
-        completed ? "Completed" : "Reopened"
-      )
+      activityMessage: buildTaskActivityMessage(target, completed ? "Completed" : "Reopened"),
+      activityUndoAction
     }
   );
 }

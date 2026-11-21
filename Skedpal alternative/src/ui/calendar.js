@@ -62,7 +62,8 @@ import {
 import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback, waitForTaskCompletionFeedback } from "./tasks/task-completion-feedback.js";
-import { buildTaskCompletionActivityMessage } from "./tasks/task-completion-activity.js";
+import { buildTaskActivityMessage } from "./tasks/task-activity-message.js";
+import { createTaskCompletionUndo } from "./tasks/task-completion-undo.js";
 import { isTaskChecklistCompletionBlocked } from "./tasks/task-checklist-title.js";
 import {
   cleanupCalendarScrollPerformanceHandlers, ensureCalendarScrollPerformanceHandlers
@@ -130,9 +131,9 @@ export async function completeScheduledTask(eventMeta, options = {}) {
     await saveTask(partialUpdate);
     emitTasksUpdated();
     const remaining = Math.round(Number(partialUpdate.remainingDurationMin) || 0);
-    showUndoBanner(`${Math.round(getScheduledDurationMin(eventMeta))}m completed; ${remaining}m remaining`, async () => {
-      await saveTask(snapshots[0]);
-      emitTasksUpdated();
+    const { undo, activityUndoAction } = createTaskCompletionUndo([task], [partialUpdate]);
+    showUndoBanner(`${Math.round(getScheduledDurationMin(eventMeta))}m completed; ${remaining}m remaining`, undo, {
+      activityUndoAction
     });
     return;
   }
@@ -153,12 +154,10 @@ export async function completeScheduledTask(eventMeta, options = {}) {
   await saveTasks(updates);
   await persistGoogleCalendarTaskCompletionSettings(updates);
   emitTasksUpdated();
-  showUndoBanner(formatTaskCountLabel(1, "completed"), async () => {
-    await saveTasks(snapshots);
-    await persistGoogleCalendarTaskCompletionSettings(snapshots);
-    emitTasksUpdated();
-  }, {
-    activityMessage: buildTaskCompletionActivityMessage(task, "Completed")
+  const { undo, activityUndoAction } = createTaskCompletionUndo(snapshots, updates, { syncCalendarState: true });
+  showUndoBanner(formatTaskCountLabel(1, "completed"), undo, {
+    activityMessage: buildTaskActivityMessage(task, "Completed"),
+    activityUndoAction
   });
 }
 

@@ -1054,6 +1054,74 @@ describe("notifications", () => {
     assert.strictEqual(state.notificationUndoHandler, null);
   });
 
+  it("restores a named deleted task, its child and its image after activity hydration", async () => {
+    const { default: FDBFactory } = await import("fake-indexeddb/lib/FDBFactory.js");
+    const { getAllTasks, getSettings, getTaskImagesByTaskId, saveTasks, saveTaskImage } =
+      await import("../src/data/db.js");
+    const { deleteTaskWithUndo } = await import("../src/ui/tasks/task-delete-actions.js");
+    const previousIndexedDb = globalThis.indexedDB;
+    const previousState = { ...state };
+    globalThis.indexedDB = new FDBFactory();
+    const ids = ["activity-delete-parent", "activity-delete-child"];
+    state.settingsCache = await getSettings();
+    const [section] = state.settingsCache.sections;
+    const parent = { id: ids[0], section: section.id, title: "Pack a bag" };
+    const child = { id: ids[1], section: section.id, title: "Find the charger", subtaskParentId: ids[0] };
+    const image = { id: "activity-delete-image", taskId: child.id, dataUrl: "data:image/png;base64,AA==" };
+    try {
+      await saveTasks([parent, child]);
+      await saveTaskImage(image);
+      state.tasksCache = [parent, child];
+
+      await deleteTaskWithUndo(parent.id);
+      await state.pendingSettingsSave;
+      assert.ok((await getAllTasks()).every((task) => !ids.includes(task.id)));
+      assert.deepStrictEqual(await getTaskImagesByTaskId(child.id), []);
+
+      hydrateNotificationActivities(await getSettings());
+      openNotificationCenter({ tab: "activities" });
+      const content = elements.get("notification-center-content");
+      assert.strictEqual(
+        findByTestId(content, "notification-center-activity-message-0")[0].textContent,
+        'Deleted "Pack a bag".'
+      );
+      const [undoButton] = findByTestId(content, "notification-center-activity-undo-0");
+      assert.ok(undoButton);
+      await undoNotificationActivity(undoButton.dataset.undoActivityId);
+
+      const restored = (await getAllTasks()).filter((task) => ids.includes(task.id));
+      assert.strictEqual(restored.length, 2);
+      assert.strictEqual(restored.find((task) => task.id === child.id).subtaskParentId, parent.id);
+      assert.deepStrictEqual(await getTaskImagesByTaskId(child.id), [image]);
+      hydrateNotificationActivities(await getSettings());
+      assert.strictEqual(state.notificationActivityItems[0].undoHandler, null);
+      assert.strictEqual(state.notificationActivityItems[0].undoAction, undefined);
+    } finally {
+      globalThis.indexedDB = previousIndexedDb;
+      Object.assign(state, previousState);
+    }
+  });
+
+  it("uses one undo for the banner and its activity and reopens the same activity", async () => {
+    let undoCalls = 0;
+    let finishUndo;
+    const activityId = showUndoBanner("Task updated", () => {
+      undoCalls += 1;
+      return new Promise((resolve) => { finishUndo = resolve; });
+    });
+    hideNotificationBanner();
+    openLatestNotification();
+    assert.deepStrictEqual(state.notificationActivityItems.map(({ id }) => id), [activityId]);
+
+    const pendingUndo = elements.get("notification-undo").onclick();
+    assert.strictEqual(await undoNotificationActivity(activityId), false);
+    finishUndo();
+    await pendingUndo;
+    assert.strictEqual(undoCalls, 1);
+    openLatestNotification();
+    assert.strictEqual(elements.get("notification-undo").disabled, true);
+  });
+
   it("renders active banner entries and handles invalid activity timestamps", () => {
     const content = elements.get("notification-center-content");
 

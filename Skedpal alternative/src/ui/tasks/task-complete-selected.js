@@ -10,7 +10,8 @@ import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { persistGoogleCalendarTaskCompletionSettings } from "../google-calendar-task-completion-settings.js";
 import { loadTasks, openRepeatCompleteModal } from "./tasks-actions.js";
 import { getSelectedRootTaskIds, getSelectedTaskCards } from "./task-selection-utils.js";
-import { buildTaskCompletionListActivityMessage } from "./task-completion-activity.js";
+import { buildTaskListActivityMessage } from "./task-activity-message.js";
+import { createTaskCompletionUndo } from "./task-completion-undo.js";
 
 function cloneTask(task) {
   return JSON.parse(JSON.stringify(task));
@@ -73,7 +74,7 @@ function buildCompletionHeadline(plan) {
 function buildCompletionActivityMessage(plan) {
   const byId = new Map((plan.snapshots || []).map((task) => [task.id, task]));
   const rootTasks = plan.eligibleRootIds.map((taskId) => byId.get(taskId)).filter(Boolean);
-  return buildTaskCompletionListActivityMessage(rootTasks, "Completed");
+  return buildTaskListActivityMessage(rootTasks, "Completed");
 }
 
 function buildRepeatSkipMessage(plan) {
@@ -130,12 +131,16 @@ async function applySelectedTaskCompletion(plan, options = {}) {
   await persistCalendarTaskCompletionSettings(plan.updates);
   void playCompletionSound();
   await reloadTasks();
-  undoBanner(buildCompletionHeadline(plan), async () => {
-    await Promise.all(plan.snapshots.map((task) => persistTask(task)));
-    await persistCalendarTaskCompletionSettings(plan.snapshots);
-    await reloadTasks();
-  }, {
-    activityMessage: buildCompletionActivityMessage(plan)
+  const { undo, activityUndoAction } = createTaskCompletionUndo(plan.snapshots, plan.updates, {
+    readTasks: options.getAllTasks,
+    persistTasks: (tasks) => Promise.all(tasks.map((task) => persistTask(task))),
+    refreshTasks: reloadTasks,
+    syncCalendar: persistCalendarTaskCompletionSettings,
+    syncCalendarState: true
+  });
+  undoBanner(buildCompletionHeadline(plan), undo, {
+    activityMessage: buildCompletionActivityMessage(plan),
+    activityUndoAction
   });
 
   const repeatMessage = buildRepeatSkipMessage(plan);

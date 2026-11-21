@@ -430,6 +430,7 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(state.calendarExternalEvents.length, 0);
     assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), true);
     assert.strictEqual(nodes.message.textContent, "Restore failed.");
+    assert.strictEqual(typeof state.notificationActivityItems.find((item) => item.message === "Event deleted:").undoHandler, "function");
   });
 
   it("keeps the event deleted when undo restore is rejected", async () => {

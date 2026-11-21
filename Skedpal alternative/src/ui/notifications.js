@@ -1,7 +1,7 @@
 import { SIX_THOUSAND_FIVE_HUNDRED, NOTIFICATION_TYPE_ACTIVE, NOTIFICATION_TYPE_NEEDS_SCHEDULING, TASK_DEADLINE_NOTIFICATION_SOURCE, checkboxCheckedIconSvg, domRefs } from "./constants.js";
 import { buildRescheduleFallbackNotificationItem } from "./reschedule-fallback-notification.js";
 import { persistSelectedStaleOneOffSnoozes } from "./notification-stale-snooze.js";
-import { appendNotificationActivity, buildNotificationActivityOptions, buildUndoNotificationActivityOptions, clearStoredNotificationActivityUndo } from "./notification-activity.js";
+import { appendNotificationActivity, buildNotificationActivityOptions, buildUndoNotificationActivityOptions, clearStoredNotificationActivityUndo, runNotificationActivityUndo } from "./notification-activity.js";
 import { state } from "./state/page-state.js";
 import { buildNotificationCenterTaskRow, buildNotificationTaskRowContext, getNotificationTaskRows } from "./notification-center-task-rows.js";
 import { getScheduleSummaryCounts } from "./tasks/schedule-summary.js";
@@ -499,11 +499,8 @@ export function clearNotificationActivityUndo(activityId) {
 }
 
 export async function undoNotificationActivity(activityId) {
-  const item = (state.notificationActivityItems || []).find((entry) => entry?.id === activityId);
-  if (typeof item?.undoHandler !== "function") {return false;}
   try {
-    await item.undoHandler();
-    clearNotificationActivityUndo(activityId);
+    if (!await runNotificationActivityUndo(activityId)) {return false;}
   } catch (error) {
     console.error("Undo failed", error);
   }
@@ -511,24 +508,23 @@ export async function undoNotificationActivity(activityId) {
   return true;
 }
 
-export function showUndoBanner(message, undoHandler, options = {}) {
+export function showUndoBanner(message, undoHandler, options = {}, existingActivityId = "") {
   const { banner, message: messageNode, undoButton, closeButton } = getNotificationNodes();
   if (!banner || !messageNode || !undoButton) {return "";}
   hideNotificationBanner();
   setNotificationBannerPosition(banner, options.position);
   messageNode.textContent = String(message || "");
-  let activityId = "";
-  async function handleUndo() {
-    await undoHandler?.();
-    if (activityId) {
-      clearNotificationActivityUndo(activityId);
+  const activityId = existingActivityId || (options.trackActivity === false ? "" : appendNotificationActivity(
+    options.activityMessage || message, "undo", buildUndoNotificationActivityOptions(options, undoHandler)
+  ));
+  state.notificationUndoHandler = activityId ? () => runNotificationActivityUndo(activityId) : undoHandler;
+  state.notificationRestoreHandler = () => {
+    if (activityId && !state.notificationActivityItems?.some((entry) => entry.id === activityId && entry.undoHandler)) {
+      showNotificationBanner(message, { trackActivity: false, position: options.position });
+      return;
     }
-  }
-  if (options.trackActivity !== false) {
-    activityId = appendNotificationActivity(options.activityMessage || message, "undo", buildUndoNotificationActivityOptions(options, handleUndo));
-  }
-  state.notificationUndoHandler = handleUndo;
-  state.notificationRestoreHandler = () => showUndoBanner(message, undoHandler, options);
+    showUndoBanner(message, undoHandler, options, activityId);
+  };
   banner.classList?.remove("hidden");
   undoButton.classList?.remove("hidden");
   undoButton.disabled = false;
@@ -540,12 +536,13 @@ export function showUndoBanner(message, undoHandler, options = {}) {
   }
   undoButton.onclick = async () => {
     undoButton.disabled = true;
+    const handleUndo = state.notificationUndoHandler;
     try {
-      await state.notificationUndoHandler?.();
+      await handleUndo?.();
     } catch (error) {
       console.error("Undo failed", error);
     }
-    hideNotificationBanner();
+    if (state.notificationUndoHandler === handleUndo) {hideNotificationBanner();}
   };
   state.notificationHideTimeout = window.setTimeout(() => {
     hideNotificationBanner();

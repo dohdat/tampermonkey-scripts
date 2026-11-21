@@ -30,6 +30,8 @@ const PRIORITY_COLOR_PRESET_VALUES = Object.freeze("#0494b4,#0883bf,#0c6ac6,#0e4
 export const PRIORITY_COLOR_PRESETS = Object.freeze(PRIORITY_COLOR_PRESET_VALUES.map((value) => ({ id: value.slice(ONE), label: value.toUpperCase(), value })));
 export const PRIORITY_COLOR_PRESET_ROW_LENGTHS = Object.freeze([SEVEN, EIGHT, NINE, TEN, ELEVEN, TWELVE, THIRTEEN, TWELVE, ELEVEN, TEN, NINE, EIGHT, SEVEN]);
 export const NOTIFICATION_ACTIVITY_SETTINGS_KEY = "notificationActivities";
+export const TASK_COMPLETION_UNDO_ACTION = "task-completion";
+export const TASK_DELETE_UNDO_ACTION = "task-delete";
 export const NOTIFICATION_ACTIVITY_RETENTION_MS = TWO * MS_PER_DAY;
 export const NOTIFICATION_ACTIVITY_PAGE_SIZE = TWENTY;
 export const NOTEPAD_AUTO_OPEN_URL_PATTERNS_SETTINGS_KEY = "notepadAutoOpenUrlPatterns";

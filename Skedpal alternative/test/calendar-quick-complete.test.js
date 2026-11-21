@@ -86,7 +86,10 @@ const { DB_NAME, TASK_STATUS_COMPLETED } = await import("../src/constants.js");
 const { TASK_COMPLETE_FEEDBACK_HOLD_MS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { completeScheduledTask } = await import("../src/ui/calendar.js");
-const { getAllTasks } = await import("../src/data/db.js");
+const { getAllTasks, getSettings, saveTask } = await import("../src/data/db.js");
+const { hydrateNotificationActivities } = await import("../src/ui/notification-activity.js");
+const { showUndoBanner, undoNotificationActivity } = await import("../src/ui/notifications.js");
+const { handleRepeatOccurrenceCompleteAction } = await import("../src/ui/tasks/repeat-occurrence-actions.js");
 
 describe("calendar quick complete", () => {
   beforeEach(async () => {
@@ -131,6 +134,63 @@ describe("calendar quick complete", () => {
     assert.strictEqual(savedChild.scheduleStatus, TASK_STATUS_COMPLETED);
     assert.strictEqual(tasksUpdated, true);
     window.removeEventListener("skedpal:tasks-updated", handleTasksUpdated);
+  });
+
+  it("undoes a hydrated completion by task ID while preserving later title edits", async () => {
+    const start = new Date("2026-01-06T12:00:00.000Z");
+    const end = new Date("2026-01-06T13:00:00.000Z");
+    const task = { id: "activity-calendar-complete", title: "Test", completed: false, scheduleStatus: "scheduled" };
+    const namesake = { ...task, id: "activity-calendar-namesake", completed: true };
+    state.tasksCache = [task, namesake];
+    state.settingsCache = await getSettings();
+    state.notificationActivityItems = [];
+    await saveTask(namesake);
+
+    await completeScheduledTask({ taskId: task.id, start, end });
+    await state.pendingSettingsSave;
+    const saved = (await getAllTasks()).find(({ id }) => id === task.id);
+    await saveTask({ ...saved, title: "Edited after completion" });
+
+    hydrateNotificationActivities(await getSettings());
+    const [activity] = state.notificationActivityItems;
+    assert.strictEqual(activity.message, 'Completed "Test".');
+    assert.strictEqual(await undoNotificationActivity(activity.id), true);
+    const tasks = new Map((await getAllTasks()).map((entry) => [entry.id, entry]));
+    assert.deepStrictEqual(tasks.get(task.id), { ...task, title: "Edited after completion" });
+    assert.deepStrictEqual(tasks.get(namesake.id), namesake);
+    hydrateNotificationActivities(await getSettings());
+    assert.strictEqual(state.notificationActivityItems[0].undoHandler, null);
+  });
+
+  it("undoes an older repeat completion without removing a later occurrence", async () => {
+    const task = { id: "activity-repeat-undo", title: "Prep", repeat: { type: "daily" }, notes: "[x] Pack" };
+    const firstDate = "2026-01-06T12:00:00.000Z";
+    const secondDate = "2026-01-07T12:00:00.000Z";
+    state.settingsCache = await getSettings();
+    state.notificationActivityItems = [];
+
+    await handleRepeatOccurrenceCompleteAction({
+      taskId: task.id,
+      occurrenceIso: firstDate,
+      tasksCache: [task],
+      saveTask,
+      loadTasks: async () => {},
+      closeRepeatCompleteModal: () => {},
+      showUndoBanner,
+      now: firstDate
+    });
+    await state.pendingSettingsSave;
+    const saved = (await getAllTasks()).find(({ id }) => id === task.id);
+    const laterCompletion = { occurrenceDate: secondDate, completedAt: secondDate };
+    await saveTask({ ...saved, completedOccurrences: [...saved.completedOccurrences, laterCompletion], notes: "Updated notes" });
+
+    hydrateNotificationActivities(await getSettings());
+    const [activity] = state.notificationActivityItems;
+    assert.strictEqual(activity.message, 'Added completion for "Prep".');
+    assert.strictEqual(await undoNotificationActivity(activity.id), true);
+    const restored = (await getAllTasks()).find(({ id }) => id === task.id);
+    assert.deepStrictEqual(restored.completedOccurrences, [laterCompletion]);
+    assert.strictEqual(restored.notes, "Updated notes");
   });
 
   it("returns early when no matching task exists", async () => {

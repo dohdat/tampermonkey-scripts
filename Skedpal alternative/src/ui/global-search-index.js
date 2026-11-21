@@ -48,10 +48,14 @@ const SEARCH_WEIGHT_PRIMARY_BOOST = 20;
 const SEARCH_WEIGHT_SECONDARY_BOOST = 10;
 
 const SETTINGS_KEYWORDS = Object.freeze({
+  general: "general preferences task behavior side panel codex tools notifications feedback",
+  theme: "theme colors appearance backgrounds styling light dark contrast",
+  reschedule: "reschedule planning horizon scheduler automation one-off stale task alerts",
+  calendar: "google calendar sync calendars outlook integration",
   sections: "sections projects categories organization grouping",
   templates: "templates presets reusable task templates",
   timemaps: "timemaps availability schedule windows calendar blocks",
-  general: "general colors appearance backgrounds styling theme calendar google sync backup export import restore recovery data reschedule horizon scheduler auto reschedule"
+  backup: "backup export import restore recovery data"
 });
 
 export function normalizeGlobalSearchText(value = "") {

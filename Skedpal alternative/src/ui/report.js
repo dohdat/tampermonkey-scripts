@@ -35,7 +35,7 @@ import {
 } from "./report-timemap-render-cache.js";
 import {
   addDays,
-  buildTimeMapAssignedTasksBlock,
+  buildTimeMapUsageRow,
   buildTimeMapUsageSearchInput,
   captureReportTimeMapSearchFocus,
   restoreReportTimeMapSearchFocus,
@@ -325,7 +325,15 @@ function shouldIncludeRepeatScheduleTask(task) {
   return true;
 }
 
-export function getRepeatScheduleRows(tasks = []) {
+function getNextRepeatScheduledStart(task, nowMs) {
+  const instances = Array.isArray(task.scheduledInstances) ? task.scheduledInstances : [];
+  const starts = [task.scheduledStart, ...instances.map((instance) => instance?.start)]
+    .map((start) => Date.parse(start || ""))
+    .filter((start) => start >= nowMs);
+  return starts.length ? new Date(Math.min(...starts)).toISOString() : "";
+}
+
+export function getRepeatScheduleRows(tasks = [], now = new Date()) {
   const rowsBySchedule = new Map();
   (tasks || []).forEach((task) => {
     if (!shouldIncludeRepeatScheduleTask(task)) {return;}
@@ -343,7 +351,8 @@ export function getRepeatScheduleRows(tasks = []) {
       title: getTaskTitle(task),
       priority: Number(task.priority) || 0,
       repeatInterval: Number(task.repeat?.interval) || 1,
-      repeatSummary: buildRepeatSummary(task.repeat, [])
+      repeatSummary: buildRepeatSummary(task.repeat, []),
+      nextScheduledStart: getNextRepeatScheduledStart(task, now.getTime())
     });
     row.taskCount += 1;
   });
@@ -378,39 +387,6 @@ function buildTimeMapUsageSummary(uniqueAvailabilityMinutes, horizonStart, horiz
   return summary;
 }
 
-function buildTimeMapUsageRow(row) {
-  const item = document.createElement("div");
-  item.className =
-    "relative overflow-hidden rounded-xl border-slate-800 bg-slate-950/50 px-3 py-2 text-xs text-slate-200";
-  item.setAttribute("data-test-skedpal", "report-timemap-row");
-  item.setAttribute("data-report-timemap-drop", "true");
-  item.dataset.reportTimemapId = row.id || "";
-  if (row.color) {
-    item.style.borderColor = row.color;
-  }
-  const name = document.createElement("div");
-  name.className = "relative flex items-center gap-2 text-sm font-semibold text-slate-100";
-  name.setAttribute("data-test-skedpal", "report-timemap-name");
-  name.textContent = row.name;
-  if (row.color) {
-    name.style.color = row.color;
-  }
-  item.appendChild(name);
-  if (row.isOverSubscribed) {
-    const meta = document.createElement("div");
-    meta.className = "relative mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400";
-    meta.setAttribute("data-test-skedpal", "report-timemap-meta");
-    const over = document.createElement("span");
-    over.className = "text-orange-400";
-    over.setAttribute("data-test-skedpal", "report-timemap-over");
-    over.textContent = "Over-subscribed";
-    meta.appendChild(over);
-    item.appendChild(meta);
-  }
-  item.appendChild(buildTimeMapAssignedTasksBlock(row));
-  return item;
-}
-
 function buildTimeMapUsageCard(rows, options = {}) {
   const visibleRows = (rows || []).filter((row) => {
     const assignedTaskCount = Number(row?.assignedTaskCount);
@@ -428,7 +404,7 @@ function buildTimeMapUsageCard(rows, options = {}) {
   subtitle.className = "mt-1 text-xs text-slate-400";
   subtitle.setAttribute("data-test-skedpal", "report-timemap-subtitle");
   subtitle.textContent =
-    "Scheduled minutes vs availability, including Google Calendar events in the current horizon.";
+    "Scheduled time includes Google Calendar events. Capacity is the total TimeMap window in this horizon.";
   card.appendChild(header);
   card.appendChild(subtitle);
   card.appendChild(
@@ -455,7 +431,7 @@ function buildTimeMapUsageCard(rows, options = {}) {
   list.className = "mt-3 grid gap-2";
   list.setAttribute("data-test-skedpal", "report-timemap-list");
   visibleRows.forEach((row) => {
-    list.appendChild(buildTimeMapUsageRow(row));
+    list.appendChild(buildTimeMapUsageRow(row, Boolean(options.taskSearchQuery?.trim())));
   });
   card.appendChild(list);
   return card;

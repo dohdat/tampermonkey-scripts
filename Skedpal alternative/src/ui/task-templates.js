@@ -317,7 +317,7 @@ function buildTemplateTitle(template, subtaskCount, { isSubtask = false, showCou
   titleWrap.appendChild(title);
   if (showCount) {
     const count = document.createElement("span");
-    count.className = "pill pill-muted";
+    count.className = "task-template-meta";
     count.textContent = `${subtaskCount} ${subtaskCount === 1 ? "subtask" : "subtasks"}`;
     count.setAttribute("data-test-skedpal", "task-template-subtask-count");
     titleWrap.appendChild(count);
@@ -399,16 +399,16 @@ function buildTemplateCard(template, isExpanded) {
   header.setAttribute("data-test-skedpal", "task-template-header");
 
   const titleWrap = buildTemplateTitle(template, subtaskCount);
-  const durationPill = document.createElement("span");
-  durationPill.className = "pill pill-muted pill--subtask";
-  durationPill.setAttribute("data-test-skedpal", "task-template-duration");
-  durationPill.textContent = formatDurationShort(Number(template.durationMin) || 0);
+  const duration = document.createElement("span");
+  duration.className = "task-template-meta";
+  duration.setAttribute("data-test-skedpal", "task-template-duration");
+  duration.textContent = formatDurationShort(Number(template.durationMin) || 0);
   const titleCluster = document.createElement("div");
   titleCluster.className = "task-title-cluster";
   titleCluster.setAttribute("data-test-skedpal", "task-template-title-cluster");
   const actions = buildTemplateActions(template);
   titleCluster.appendChild(titleWrap);
-  titleCluster.appendChild(durationPill);
+  titleCluster.appendChild(duration);
   titleCluster.appendChild(actions);
   header.appendChild(titleCluster);
   surface.appendChild(header);

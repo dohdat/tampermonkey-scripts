@@ -4,6 +4,7 @@ import {
 } from "./constants.js";
 import { PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
+import { buildReportSchedulePriority, buildReportScheduleTime } from "./report-schedule-row.js";
 
 function buildReminderTaskButton(task) {
   const rawPriority = Number(task.priority) || 0;
@@ -12,24 +13,24 @@ function buildReminderTaskButton(task) {
   const priorityRgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[boundedPriority];
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className =
-    "inline-flex max-w-full items-center rounded px-2 py-1 text-xs text-slate-100 transition-colors hover:brightness-110";
+  btn.className = "report-schedule-task";
   btn.setAttribute("data-test-skedpal", "report-reminder-task");
   btn.setAttribute("data-report-reminder-task", task.id || "");
   btn.setAttribute("data-skedpal-tooltip", reminderSummary);
   btn.dataset.reminderTaskId = task.id || "";
   btn.dataset.priority = String(rawPriority);
+  const time = buildReportScheduleTime("report-reminder-task-next", task.reminder?.remindAt, "No time set");
   btn.setAttribute(
     "aria-label",
-    `${task.title} - ${reminderSummary} - Priority: ${getPriorityLabel(boundedPriority)}`
+    `${task.title} - ${reminderSummary} - ${time.textContent} - Priority: ${getPriorityLabel(boundedPriority)}`
   );
-  btn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
-  btn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
+  btn.appendChild(buildReportSchedulePriority("report-reminder-task-priority", priorityRgbVar));
   const label = document.createElement("span");
   label.className = "truncate";
   label.setAttribute("data-test-skedpal", "report-reminder-task-label");
   label.textContent = task.title;
   btn.appendChild(label);
+  btn.appendChild(time);
   return btn;
 }
 
@@ -61,7 +62,7 @@ function buildReminderMoreList(tasksToGroup) {
     label.setAttribute("data-test-skedpal", "report-reminder-more-group-label");
     label.textContent = group.reminderSummary;
     const tasks = document.createElement("div");
-    tasks.className = "flex flex-wrap items-center gap-2";
+    tasks.className = "grid gap-0.5";
     tasks.setAttribute("data-test-skedpal", "report-reminder-more-group-list");
     group.tasks.forEach((task) => {
       tasks.appendChild(buildReminderTaskButton(task));
@@ -76,7 +77,7 @@ function buildReminderMoreList(tasksToGroup) {
 function buildReminderScheduleRow(row) {
   const isExpanded = Boolean(row.isExpanded);
   const item = document.createElement("div");
-  item.className = "rounded-xl border-slate-800 bg-slate-950/50 p-3";
+  item.className = "report-schedule-group";
   item.setAttribute("data-test-skedpal", "report-reminder-row");
 
   const header = document.createElement("div");
@@ -99,7 +100,7 @@ function buildReminderScheduleRow(row) {
   const previewTasks = row.tasks.slice(0, REPORT_REPEAT_TASK_PREVIEW_COUNT);
   const hiddenTasks = row.tasks.slice(REPORT_REPEAT_TASK_PREVIEW_COUNT);
   const previewList = document.createElement("div");
-  previewList.className = "flex flex-wrap items-center gap-2";
+  previewList.className = "grid gap-0.5";
   previewList.setAttribute("data-test-skedpal", "report-reminder-preview");
   previewTasks.forEach((task) => {
     previewList.appendChild(buildReminderTaskButton(task));

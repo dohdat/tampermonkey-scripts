@@ -70,13 +70,13 @@ export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMA
 export const TASK_SCHEDULE_GROUP_PANEL_OFFSET_PX = SIX;
 export const TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX = TWELVE;
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
-  { id: SETTINGS_SECTION_GENERAL, label: "General" },
-  { id: SETTINGS_SECTION_THEME, label: "Theme" },
+  { id: SETTINGS_SECTION_GENERAL, label: "General" }, { id: SETTINGS_SECTION_THEME, label: "Appearance" },
+  { id: SETTINGS_SECTION_RESCHEDULE, label: "Scheduling" }, { id: SETTINGS_SECTION_CALENDAR, label: "Calendar Sync" },
+  { id: SETTINGS_SECTION_SECTIONS, label: "Sections" },
   { id: SETTINGS_SECTION_TEMPLATES, label: "Templates" },
   { id: SETTINGS_SECTION_TIMEMAPS, label: "TimeMaps" },
   { id: SETTINGS_SECTION_ZONES, label: "Zones" },
-  { id: SETTINGS_SECTION_TASK_BATCHES, label: "Task Batches" },
-  { id: SETTINGS_SECTION_SKILLS, label: "Skills" }
+  { id: SETTINGS_SECTION_TASK_BATCHES, label: "Task Batches" }, { id: SETTINGS_SECTION_SKILLS, label: "Skills" }, { id: SETTINGS_SECTION_BACKUP, label: "Backup" }
 ]);
 export const FAVORITE_DISCLOSURE_ANIMATION_TIMEOUT_MS = 140;
 export const FAVORITE_PREWARM_DELAY_MS = 80;
@@ -207,7 +207,7 @@ export const openInNewTabIconSvg = `<svg aria-hidden="true" viewBox="0 0 16 16" 
 export const dragHandleIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="10" cy="10" r="4.25"></circle></svg>`;
 export const videoMeetingIconSvg = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="1.5" y="1.5" width="21" height="21" rx="5.5" fill="var(--color-blue-400)"></rect><path d="M5.3 8.2c0-1.05.85-1.9 1.9-1.9h7.05c1.2 0 2.2 1 2.2 2.2v1.45l2.75-2.3c.64-.53 1.6-.08 1.6.76v7.18c0 .84-.96 1.29-1.6.76l-2.75-2.3v1.45c0 1.2-1 2.2-2.2 2.2H7.2c-1.05 0-1.9-.85-1.9-1.9V8.2Z" fill="currentColor"></path></svg>`;
 export const grammarSuccessIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.3 3.2 3.2L15.5 5.7"></path></svg>`;
-export const SETTINGS_SECTION_ICON_BY_ID = Object.freeze({ [SETTINGS_SECTION_GENERAL]: homeIconSvg, [SETTINGS_SECTION_THEME]: sparklesIconSvg, [SETTINGS_SECTION_TEMPLATES]: copyIconSvg, [SETTINGS_SECTION_TIMEMAPS]: timeMapIconSvg, [SETTINGS_SECTION_ZONES]: zoneIconSvg, [SETTINGS_SECTION_TASK_BATCHES]: taskBatchIconSvg, [SETTINGS_SECTION_SKILLS]: chatBubbleIconSvg });
+export const SETTINGS_SECTION_ICON_BY_ID = Object.freeze({ [SETTINGS_SECTION_GENERAL]: homeIconSvg, [SETTINGS_SECTION_THEME]: sparklesIconSvg, [SETTINGS_SECTION_RESCHEDULE]: clockIconSvg, [SETTINGS_SECTION_CALENDAR]: calendarIconSvg, [SETTINGS_SECTION_SECTIONS]: sortIconSvg, [SETTINGS_SECTION_TEMPLATES]: copyIconSvg, [SETTINGS_SECTION_TIMEMAPS]: timeMapIconSvg, [SETTINGS_SECTION_ZONES]: zoneIconSvg, [SETTINGS_SECTION_TASK_BATCHES]: taskBatchIconSvg, [SETTINGS_SECTION_SKILLS]: chatBubbleIconSvg, [SETTINGS_SECTION_BACKUP]: downloadIconSvg });
 export const REPORT_SECTION_ICON_BY_ID = Object.freeze({ [REPORT_SECTION_TIMEMAPS]: timeMapIconSvg, [REPORT_SECTION_ZONES]: zoneIconSvg, [REPORT_SECTION_REPEATS]: completionHistoryIconSvg, [REPORT_SECTION_REMINDERS]: reminderIconSvg, [REPORT_SECTION_TASK_BATCHES]: taskBatchIconSvg });
 export const GRAMMAR_FIX_SUCCESS_FEEDBACK_MS = 1200; export const CALENDAR_EVENT_NOTES_COPY_FEEDBACK_MS = GRAMMAR_FIX_SUCCESS_FEEDBACK_MS, CALENDAR_EVENT_NOTES_COPY_ERROR_MS = 2500;
 export const TASK_IMAGE_ATTACHING_LABEL = "Attaching image...";

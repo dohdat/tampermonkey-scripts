@@ -49,8 +49,10 @@ describe("task templates layout", () => {
         '"task-template-subtask-actions task-title-actions title-actions task-title-hover-actions"'
       )
     );
-    assert.ok(source.includes('"pill pill-muted"'));
-    assert.ok(source.includes('"pill pill-muted pill--subtask"'));
+    assert.ok(source.includes('count.className = "task-template-meta"'));
+    assert.ok(source.includes('duration.className = "task-template-meta"'));
+    assert.ok(css.includes('[data-test-skedpal="task-template-title"]{font-size:var(--font-size-tw-sm);font-weight:var(--font-weight-medium)}'));
+    assert.match(css, /\.task-template-meta\{[^}]*color:var\(--color-slate-400\);font-size:var\(--font-size-xs\);font-weight:400/);
     assert.ok(source.includes('"ml-3 hidden space-y-1.5 border-l border-slate-800/60 pl-2"'));
     assert.ok(source.includes('`grid gap-1.5 pt-1${isExpanded ? "" : " hidden"}`'));
     assert.ok(source.includes("state.expandedTaskTemplateIds instanceof Set"));

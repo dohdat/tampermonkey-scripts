@@ -1,8 +1,3 @@
-const SECTION_NAV_BUTTON_ACTIVE_CLASS =
-  "inline-flex w-full items-center gap-2 rounded-xl border border-lime-400/60 bg-lime-400/10 px-3 py-2 text-left text-sm font-semibold text-lime-200";
-const SECTION_NAV_BUTTON_INACTIVE_CLASS =
-  "inline-flex w-full items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100";
-
 function addSectionNavButtonContents(button, { iconSvg, iconTestId, labelTestId }) {
   const doc = button?.ownerDocument || globalThis.document;
   if (
@@ -31,8 +26,6 @@ function addSectionNavButtonContents(button, { iconSvg, iconTestId, labelTestId 
 export function syncSectionNavButton(button, options = {}) {
   if (!button) {return;}
   button.setAttribute("aria-pressed", options.isActive ? "true" : "false");
-  button.className = options.isActive
-    ? SECTION_NAV_BUTTON_ACTIVE_CLASS
-    : SECTION_NAV_BUTTON_INACTIVE_CLASS;
+  button.className = "workspace-section-button";
   addSectionNavButtonContents(button, options);
 }

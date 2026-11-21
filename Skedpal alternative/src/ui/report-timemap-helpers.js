@@ -14,9 +14,11 @@ import {
   REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER,
   TASK_STATUS_COMPLETED,
   TWO,
+  caretRightIconSvg,
   clockIconSvg
 } from "./constants.js";
 import { getExternalEventsForRange } from "./calendar-external.js";
+import { formatDurationLong } from "./duration-utils.js";
 import { normalizeTimeMapOverrides } from "../core/scheduler/availability-utils.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
 
@@ -451,4 +453,72 @@ export function buildTimeMapAssignedTasksBlock(row) {
   }
   wrap.appendChild(list);
   return wrap;
+}
+
+function buildTimeMapUsageMetric(key, label, value) {
+  const metric = document.createElement("span");
+  metric.className = "report-timemap-metric";
+  metric.setAttribute("data-test-skedpal", `report-timemap-${key}`);
+  const caption = document.createElement("span");
+  caption.setAttribute("data-test-skedpal", `report-timemap-${key}-label`);
+  caption.textContent = label;
+  const number = document.createElement("strong");
+  number.setAttribute("data-test-skedpal", `report-timemap-${key}-value`);
+  number.textContent = value;
+  metric.appendChild(caption);
+  metric.appendChild(number);
+  return metric;
+}
+
+function buildTimeMapUsageName(row) {
+  const identity = document.createElement("span");
+  identity.className = "report-timemap-identity";
+  identity.setAttribute("data-test-skedpal", "report-timemap-identity");
+  const dot = document.createElement("span");
+  dot.className = "report-timemap-dot";
+  dot.setAttribute("data-test-skedpal", "report-timemap-color");
+  dot.setAttribute("aria-hidden", "true");
+  if (row.color) {dot.style.backgroundColor = row.color;}
+  const name = document.createElement("span");
+  name.className = "report-timemap-name";
+  name.setAttribute("data-test-skedpal", "report-timemap-name");
+  name.textContent = row.name;
+  identity.appendChild(dot);
+  identity.appendChild(name);
+  if (row.isOverSubscribed) {
+    const meta = document.createElement("span");
+    meta.className = "report-timemap-over";
+    meta.setAttribute("data-test-skedpal", "report-timemap-meta");
+    const over = document.createElement("span");
+    over.setAttribute("data-test-skedpal", "report-timemap-over");
+    over.textContent = "Over capacity";
+    meta.appendChild(over);
+    identity.appendChild(meta);
+  }
+  return identity;
+}
+
+export function buildTimeMapUsageRow(row, open = false) {
+  const item = document.createElement("details");
+  item.className = "report-timemap-usage-row";
+  item.open = open;
+  item.setAttribute("data-test-skedpal", "report-timemap-row");
+  item.setAttribute("data-report-timemap-drop", "true");
+  item.dataset.reportTimemapId = row.id || "";
+  const summary = document.createElement("summary");
+  summary.className = "report-timemap-usage-summary";
+  summary.setAttribute("data-test-skedpal", "report-timemap-row-summary");
+  summary.appendChild(buildTimeMapUsageName(row));
+  summary.appendChild(buildTimeMapUsageMetric("scheduled", "Scheduled", formatDurationLong(row.scheduledMinutes)));
+  summary.appendChild(buildTimeMapUsageMetric("capacity", "Capacity", formatDurationLong(row.capacityMinutes)));
+  summary.appendChild(buildTimeMapUsageMetric("task-count", "Tasks", String(row.assignedTaskCount ?? row.assignedTasks?.length ?? 0)));
+  const caret = document.createElement("span");
+  caret.className = "report-timemap-caret";
+  caret.setAttribute("data-test-skedpal", "report-timemap-caret");
+  caret.setAttribute("aria-hidden", "true");
+  caret.innerHTML = caretRightIconSvg;
+  summary.appendChild(caret);
+  item.appendChild(summary);
+  item.appendChild(buildTimeMapAssignedTasksBlock(row));
+  return item;
 }

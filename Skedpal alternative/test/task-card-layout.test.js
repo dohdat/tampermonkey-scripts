@@ -121,7 +121,7 @@ describe("task card layout styles", () => {
       css.includes(".task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;min-height:var(--size-26px);overflow:hidden}")
     );
     assert.ok(
-      css.includes(".task-title-text{display:flex;align-items:center;flex:1 1 auto;min-width:0;min-height:var(--size-26px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-base)}")
+      css.includes(".task-title-text{display:flex;align-items:center;flex:1 1 auto;min-width:0;min-height:var(--size-26px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-sm-plus);font-weight:var(--font-weight-semibold)}")
     );
     assert.ok(
       css.includes(".task-title-main .task-title-text{transform:translateY(calc(var(--size-1px) * -1))}")
@@ -199,6 +199,23 @@ describe("task card layout styles", () => {
     assert.ok(
       css.includes(".task-card--start-from-not-today .task-details{opacity:.6}")
     );
+  });
+
+  it("keeps section and subsection titles larger than task titles", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(css.includes('[data-test-skedpal="section-title-text"]{font-size:var(--font-size-base-plus)}'));
+    assert.ok(css.includes('[data-test-skedpal="subsection-title-text"]{font-size:var(--font-size-base)}'));
+    assert.ok(!css.includes('[data-test-skedpal="tasks-view"] [data-test-skedpal="section-title-text"]'));
+    assert.ok(!css.includes('[data-test-skedpal="tasks-view"] [data-test-skedpal="subsection-title-text"]'));
+  });
+
+  it("keeps task titles above inline notes in the typography hierarchy", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not(:popover-open)';
+    assert.ok(css.includes(".task-title-text--subtask{font-size:var(--font-size-sm);font-weight:var(--font-weight-medium)}"));
+    assert.ok(!css.includes('[data-test-skedpal="tasks-view"] .task-title-text'));
+    assert.ok(css.includes(`${inlineNotes} :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);line-height:1.5}`));
+    assert.ok(css.includes(`${inlineNotes} :is(h1.ce-header,.task-notes-rich h1){font-size:var(--font-size-sm-plus);font-weight:var(--font-weight-semibold)`));
   });
 
   it("uses themed styles for Editor.js notes and note actions", () => {

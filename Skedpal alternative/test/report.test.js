@@ -683,6 +683,26 @@ describe("report", () => {
     );
   });
 
+  it("uses the earliest future scheduled instance for recurring tasks", () => {
+    const now = new Date("2026-12-01T12:00:00.000Z");
+    const repeat = { type: "custom", unit: "day", interval: 1, dayMode: "completion" };
+    const [row] = getRepeatScheduleRows([
+      {
+        id: "first", title: "First", repeat, scheduledStart: "2026-12-03T08:00:00.000Z",
+        scheduledInstances: [
+          { start: "2026-11-30T08:00:00.000Z" },
+          { start: "2026-12-02T08:00:00.000Z" },
+          { start: "invalid" }
+        ]
+      },
+      { id: "past", title: "Past", repeat, scheduledStart: "2026-11-30T08:00:00.000Z" }
+    ], now);
+
+    const timesByTaskId = new Map(row.tasks.map((task) => [task.id, task.nextScheduledStart]));
+    assert.strictEqual(timesByTaskId.get("first"), "2026-12-02T08:00:00.000Z");
+    assert.ok(!timesByTaskId.get("past"));
+  });
+
   it("supports month, year, and custom repeat labels and sorts matching rows by label", () => {
     const rows = getRepeatScheduleRows([
       {

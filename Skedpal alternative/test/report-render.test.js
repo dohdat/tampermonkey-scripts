@@ -664,8 +664,8 @@ describe("report render", () => {
     );
     assert.deepStrictEqual(weeklyLabels.map((chip) => chip.textContent), ["Weekly cleanup"]);
     assert.strictEqual(previewChips[0].dataset.priority, "5");
-    assert.ok((previewChips[0].style.backgroundColor || "").includes("--color-priority-5-rgb"));
-    assert.ok((previewChips[1].style.backgroundColor || "").includes("--color-priority-4-rgb"));
+    assert.ok((findByTestAttr(previewChips[0], "report-repeat-task-priority").style.backgroundColor || "").includes("--color-priority-5-rgb"));
+    assert.ok((findByTestAttr(previewChips[1], "report-repeat-task-priority").style.backgroundColor || "").includes("--color-priority-4-rgb"));
     assert.strictEqual(previewChips[0].title, undefined);
     assert.strictEqual(
       previewChips[0].attributes["data-skedpal-tooltip"],
@@ -708,7 +708,11 @@ describe("report render", () => {
         scheduleLabel: "From last completed day",
         taskCount: 4,
         tasks: [
-          { id: "repeat-a", title: "Alpha", priority: 5, repeatSummary: "Every 60 days, from last completed day" },
+          {
+            id: "repeat-a", title: "Alpha", priority: 5,
+            repeatSummary: "Every 60 days, from last completed day",
+            nextScheduledStart: "2026-12-01T17:00:00.000Z"
+          },
           { id: "repeat-b", title: "Beta", priority: 4, repeatSummary: "Every 30 days, from last completed day" },
           { id: "repeat-c", title: "Gamma preview", priority: 3, repeatSummary: "Every 14 days, from last completed day" },
           { title: "Gamma" },
@@ -724,8 +728,11 @@ describe("report render", () => {
     assert.strictEqual(chips[gammaIndex].dataset.repeatTaskId, "");
     assert.strictEqual(chips[gammaIndex].dataset.priority, "0");
     assert.strictEqual(chips[gammaIndex].title, undefined);
+    assert.strictEqual(findByTestAttr(chips[gammaIndex], "report-repeat-task-next").textContent, "Unscheduled");
+    const nextTime = findByTestAttr(chips[0], "report-repeat-task-next");
+    assert.strictEqual(nextTime.attributes.datetime, "2026-12-01T17:00:00.000Z");
     assert.strictEqual(chips[gammaIndex].attributes["data-skedpal-tooltip"], "Repeat schedule");
-    assert.ok((chips[gammaIndex].style.backgroundColor || "").includes("--color-priority-1-rgb"));
+    assert.ok((findByTestAttr(chips[gammaIndex], "report-repeat-task-priority").style.backgroundColor || "").includes("--color-priority-1-rgb"));
     assert.deepStrictEqual(
       labels.map((chip) => chip.textContent),
       ["Alpha", "Beta", "Gamma preview", "Alpha", "Beta", "Delta", "Gamma preview", "Gamma"]
@@ -1066,7 +1073,10 @@ describe("report render", () => {
         scheduleLabel: "One-time reminders",
         taskCount: 4,
         tasks: [
-          { id: "reminder-a", title: "Alpha", priority: 5, reminderSummary: "In 1 day" },
+          {
+            id: "reminder-a", title: "Alpha", priority: 5, reminderSummary: "In 1 day",
+            reminder: { remindAt: "2026-12-02T17:00:00.000Z" }
+          },
           { id: "reminder-b", title: "Beta", priority: 4, reminderSummary: "In 2 days" },
           { id: "reminder-c", title: "Gamma", priority: 3, reminderSummary: "In 3 days" },
           { title: "Delta" }
@@ -1083,7 +1093,9 @@ describe("report render", () => {
     assert.strictEqual(chips[deltaIndex].dataset.priority, "0");
     assert.strictEqual(chips[deltaIndex].title, undefined);
     assert.strictEqual(chips[deltaIndex].attributes["data-skedpal-tooltip"], "Reminder");
-    assert.ok((chips[deltaIndex].style.backgroundColor || "").includes("--color-priority-1-rgb"));
+    assert.strictEqual(findByTestAttr(chips[deltaIndex], "report-reminder-task-next").textContent, "No time set");
+    assert.strictEqual(findByTestAttr(chips[0], "report-reminder-task-next").attributes.datetime, "2026-12-02T17:00:00.000Z");
+    assert.ok((findByTestAttr(chips[deltaIndex], "report-reminder-task-priority").style.backgroundColor || "").includes("--color-priority-1-rgb"));
   });
 
   it("falls back to an empty reminder schedule label on toggle metadata", () => {
@@ -1446,9 +1458,10 @@ describe("report render", () => {
         assignedTasks[0].attributes["aria-label"],
         "Beta task - Priority: P2 - high priority - Open task in Tasks view"
       );
-      assert.strictEqual(findByTestAttr(domRefs.reportList, "report-timemap-meter"), null);
-      assert.strictEqual(findByTestAttr(domRefs.reportList, "report-timemap-percent"), null);
-      assert.strictEqual(findByTestAttr(domRefs.reportList, "report-timemap-minutes"), null);
+      assert.strictEqual(row.open, false);
+      assert.strictEqual(findByTestAttr(row, "report-timemap-scheduled-value").textContent, "2h");
+      assert.strictEqual(findByTestAttr(row, "report-timemap-capacity-value").textContent, "1h");
+      assert.strictEqual(findByTestAttr(row, "report-timemap-task-count-value").textContent, "2");
       assert.ok(findByTestAttr(domRefs.reportList, "report-timemap-over"));
     } finally {
       global.Date = OriginalDate;
@@ -1770,6 +1783,7 @@ describe("report render", () => {
     );
     assert.ok(searchInput);
     assert.strictEqual(searchInput.value, "beta");
+    assert.strictEqual(findByTestAttr(domRefs.reportList, "report-timemap-row").open, true);
     assert.strictEqual(assignedLabels.length, 1);
     assert.strictEqual(assignedLabels[0].textContent, "Beta task");
   });

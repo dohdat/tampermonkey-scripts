@@ -19,8 +19,9 @@ function buildReportSectionButton(option, activeSectionId) {
 }
 
 function buildReportSectionNav(activeSectionId) {
-  const nav = document.createElement("div");
-  nav.className = "grid gap-2";
+  const nav = document.createElement("nav");
+  nav.className = "workspace-section-nav";
+  nav.setAttribute("aria-label", "Organization sections");
   nav.setAttribute("data-test-skedpal", "report-section-nav");
   REPORT_SECTION_OPTIONS.forEach((option) => {
     nav.appendChild(buildReportSectionButton(option, activeSectionId));
@@ -30,16 +31,16 @@ function buildReportSectionNav(activeSectionId) {
 
 export function buildReportSectionLayout(activeSectionId, sectionCard) {
   const wrap = document.createElement("div");
-  wrap.className = "grid gap-3 pt-3 md:grid-cols-[160px_1fr] md:items-start";
+  wrap.className = "workspace-section-layout";
   wrap.setAttribute("data-test-skedpal", "report-section-layout");
 
   const sidebar = document.createElement("div");
-  sidebar.className = "rounded-2xl border-slate-800 bg-slate-900/50 p-2";
+  sidebar.className = "workspace-section-sidebar";
   sidebar.setAttribute("data-test-skedpal", "report-section-sidebar");
   sidebar.appendChild(buildReportSectionNav(activeSectionId));
 
   const content = document.createElement("div");
-  content.className = "min-w-0";
+  content.className = "workspace-section-content";
   content.setAttribute("data-test-skedpal", "report-section-content");
   content.appendChild(sectionCard);
 

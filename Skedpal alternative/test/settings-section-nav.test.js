@@ -88,15 +88,15 @@ describe("settings section nav", () => {
   });
 
   it("shows only the active settings panel", () => {
-    state.settingsActiveSection = "backup";
+    state.settingsActiveSection = "sections";
     syncSettingsSectionNav(settingsView);
 
-    assert.strictEqual(buttons[0].attributes["aria-pressed"], "true");
-    assert.ok(buttons[0].className.includes("inline-flex"));
-    assert.strictEqual(buttons[1].attributes["aria-pressed"], "false");
+    assert.strictEqual(buttons[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(buttons[1].className, "workspace-section-button");
+    assert.strictEqual(buttons[1].attributes["aria-pressed"], "true");
     assert.strictEqual(buttons[2].attributes["aria-pressed"], "false");
-    assert.strictEqual(panels[0].hidden, false);
-    assert.strictEqual(panels[1].hidden, true);
+    assert.strictEqual(panels[0].hidden, true);
+    assert.strictEqual(panels[1].hidden, false);
     assert.strictEqual(panels[2].hidden, true);
   });
 
@@ -116,25 +116,25 @@ describe("settings section nav", () => {
     const cleanup = initSettingsSectionNav();
     settingsView.listeners.click({
       target: {
-        closest: (selector) => (selector === "[data-settings-section]" ? buttons[0] : null)
+        closest: (selector) => (selector === "[data-settings-section]" ? buttons[1] : null)
       }
     });
 
-    assert.strictEqual(state.settingsActiveSection, "general");
-    assert.strictEqual(buttons[0].attributes["aria-pressed"], "true");
-    assert.strictEqual(panels[0].hidden, false);
+    assert.strictEqual(state.settingsActiveSection, "sections");
+    assert.strictEqual(buttons[1].attributes["aria-pressed"], "true");
+    assert.strictEqual(panels[1].hidden, false);
 
     cleanup();
     assert.strictEqual(settingsView.listeners.click, undefined);
   });
 
-  it("maps the legacy colors section to theme and other smaller sections to general", () => {
+  it("retains the legacy theme alias and opens the new settings destinations directly", () => {
     assert.strictEqual(setActiveSettingsSection("colors"), true);
     assert.strictEqual(state.settingsActiveSection, "theme");
-    assert.strictEqual(setActiveSettingsSection("calendar"), true);
-    assert.strictEqual(state.settingsActiveSection, "general");
-    assert.strictEqual(setActiveSettingsSection("backup"), false);
-    assert.strictEqual(setActiveSettingsSection("reschedule"), false);
+    for (const section of ["calendar", "backup", "reschedule", "sections"]) {
+      assert.strictEqual(setActiveSettingsSection(section), true);
+      assert.strictEqual(state.settingsActiveSection, section);
+    }
   });
 
   it("treats task batches as a first-class settings section", () => {

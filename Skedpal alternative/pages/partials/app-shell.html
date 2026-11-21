@@ -1085,15 +1085,11 @@
       </div>
 
       <section id="report" class="view hidden space-y-3">
-        <div class="rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow-lg space-y-3" data-test-skedpal="report-shell">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-base font-semibold" data-test-skedpal="report-title">Organization</h3>
-                <p class="text-xs text-slate-400" data-test-skedpal="report-subtitle">
-                  Manage TimeMaps, zones, task batches, repeats, and reminders.
-                </p>
-            </div>
-          </div>
+        <div data-test-skedpal="report-shell">
+          <header class="workspace-page-heading" data-test-skedpal="report-page-heading">
+            <h1 data-test-skedpal="report-title">Organization</h1>
+            <p data-test-skedpal="report-subtitle">Review how your tasks are assigned and scheduled.</p>
+          </header>
           <div id="report-list" class="grid gap-3" data-test-skedpal="report-list"></div>
           <input
             id="report-delay-date"
@@ -1106,88 +1102,89 @@
       </section>
 
       <section id="settings" class="view hidden space-y-3" data-test-skedpal="settings-view">
-        <div class="grid gap-3 md:grid-cols-[180px_1fr] md:items-start" data-test-skedpal="settings-section-layout">
-          <div
-            class="rounded-2xl border-slate-800 bg-slate-900/50 p-2 shadow-lg"
-            data-test-skedpal="settings-section-sidebar"
-          >
-            <div class="grid gap-2" data-test-skedpal="settings-section-nav">
-              <button
-                type="button"
-                class="w-full rounded-xl border border-lime-400/60 bg-lime-400/10 px-3 py-2 text-left text-sm font-semibold text-lime-200"
-                data-test-skedpal="settings-section-button"
-                data-settings-section="general"
-                aria-pressed="true"
-              >
-                General
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
-                data-test-skedpal="settings-section-button"
-                data-settings-section="theme"
-                aria-pressed="false"
-              >
-                Theme
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
-                data-test-skedpal="settings-section-button"
-                data-settings-section="templates"
-                aria-pressed="false"
-              >
-                Templates
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
-                data-test-skedpal="settings-section-button"
-                data-settings-section="timemaps"
-                aria-pressed="false"
-              >
-                TimeMaps
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
-                data-test-skedpal="settings-section-button"
-                data-settings-section="zones"
-                aria-pressed="false"
-              >
-                Zones
-              </button>
-              <button
-                type="button"
-                class="w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
-                data-test-skedpal="settings-section-button"
-                data-settings-section="task-batches"
-                aria-pressed="false"
-              >
-                Task Batches
-              </button>
-              <button
-                type="button"
-                class="hidden w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"
-                data-test-skedpal="settings-section-button"
-                data-settings-section="skills"
-                aria-pressed="false"
-                hidden
-              >
-                Skills
-              </button>
-            </div>
+        <header class="workspace-page-heading" data-test-skedpal="settings-page-heading">
+          <h1 data-test-skedpal="settings-page-title">Settings</h1>
+          <p data-test-skedpal="settings-page-description">Manage your preferences, scheduling, and workspace.</p>
+        </header>
+        <div class="workspace-section-layout" data-test-skedpal="settings-section-layout">
+          <div class="workspace-section-sidebar" data-test-skedpal="settings-section-sidebar">
+            <nav class="workspace-section-nav" aria-label="Settings sections" data-test-skedpal="settings-section-nav">
+              <div class="workspace-section-nav-group" data-test-skedpal="settings-nav-group-preferences" role="group" aria-label="Preferences">
+                <span class="workspace-section-nav-caption" data-test-skedpal="settings-nav-caption-preferences" aria-hidden="true">Preferences</span>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="general" aria-pressed="true">General</button>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="theme" aria-pressed="false">Appearance</button>
+              </div>
+              <div class="workspace-section-nav-group" data-test-skedpal="settings-nav-group-planning" role="group" aria-label="Planning">
+                <span class="workspace-section-nav-caption" data-test-skedpal="settings-nav-caption-planning" aria-hidden="true">Planning</span>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="reschedule" aria-pressed="false">Scheduling</button>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="calendar" aria-pressed="false">Calendar Sync</button>
+              </div>
+              <div class="workspace-section-nav-group" data-test-skedpal="settings-nav-group-workspace" role="group" aria-label="Workspace">
+                <span class="workspace-section-nav-caption" data-test-skedpal="settings-nav-caption-workspace" aria-hidden="true">Workspace</span>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="sections" aria-pressed="false">Sections</button>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="templates" aria-pressed="false">Templates</button>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="timemaps" aria-pressed="false">TimeMaps</button>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="zones" aria-pressed="false">Zones</button>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="task-batches" aria-pressed="false">Task Batches</button>
+                <button type="button" class="workspace-section-button hidden" data-test-skedpal="settings-section-button" data-settings-section="skills" aria-pressed="false" hidden>Skills</button>
+                <button type="button" class="workspace-section-button" data-test-skedpal="settings-section-button" data-settings-section="backup" aria-pressed="false">Backup</button>
+              </div>
+            </nav>
           </div>
-          <div class="rounded-2xl border-slate-800 bg-slate-900/70 shadow-lg" data-test-skedpal="settings-compact-card">
-            <header class="settings-general-intro" data-test-skedpal="settings-general-intro">
-              <p class="settings-general-intro__eyebrow" data-test-skedpal="settings-general-intro-eyebrow">Settings</p>
-              <h2 class="settings-general-intro__title" data-test-skedpal="settings-general-intro-title">General</h2>
-              <p class="settings-general-intro__subtitle" data-test-skedpal="settings-general-intro-subtitle">
-                Configure workspace behavior, notifications, planning, and your connected data.
-              </p>
+          <div class="workspace-section-content" data-test-skedpal="settings-compact-card">
+            <header class="workspace-panel-heading" data-test-skedpal="settings-general-intro">
+              <h2 class="settings-panel-title" data-test-skedpal="settings-general-intro-title">General</h2>
             </header>
-            <div class="divide-y divide-slate-800/70" data-test-skedpal="settings-compact-rows">
-            <div class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="general">
+            <div data-test-skedpal="settings-compact-rows">
+            <div class="hidden settings-general-card" data-test-skedpal="settings-task-organization" data-settings-panel="general">
+              <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="auto-sort-new-tasks-label">
+                <span class="settings-general-field-copy" data-test-skedpal="auto-sort-new-tasks-copy">
+                  <span class="settings-general-field-label" data-test-skedpal="auto-sort-new-tasks-text">Auto-sort new tasks</span>
+                  <span class="settings-general-field-help" data-test-skedpal="auto-sort-new-tasks-help">
+                    Place new tasks in order after they are created
+                  </span>
+                </span>
+                <span class="settings-switch__control shrink-0" data-test-skedpal="auto-sort-new-tasks-control">
+                  <input
+                    id="auto-sort-new-tasks"
+                    type="checkbox"
+                    class="settings-switch__input"
+                    role="switch"
+                    data-test-skedpal="auto-sort-new-tasks-checkbox"
+                    aria-label="Automatically sort new tasks"
+                  />
+                  <span class="settings-switch__track" data-test-skedpal="auto-sort-new-tasks-track">
+                    <span class="settings-switch__thumb" data-test-skedpal="auto-sort-new-tasks-thumb"></span>
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div class="hidden settings-general-card" data-test-skedpal="settings-side-panel" data-settings-panel="general">
+              <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="sidebar-always-open-label">
+                <span class="settings-general-field-copy" data-test-skedpal="sidebar-always-open-copy">
+                  <span class="settings-general-field-label" data-test-skedpal="sidebar-always-open-text">Always keep side panel open</span>
+                  <span class="settings-general-field-help" data-test-skedpal="sidebar-always-open-help">
+                    Keep navigation visible beside the current view
+                  </span>
+                </span>
+                <span class="settings-switch__control shrink-0" data-test-skedpal="sidebar-always-open-control">
+                  <input
+                    id="sidebar-always-open"
+                    type="checkbox"
+                    class="settings-switch__input"
+                    role="switch"
+                    data-test-skedpal="sidebar-always-open-checkbox"
+                    aria-label="Always keep side panel open"
+                  />
+                  <span class="settings-switch__track" data-test-skedpal="sidebar-always-open-track">
+                    <span class="settings-switch__thumb" data-test-skedpal="sidebar-always-open-thumb"></span>
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="sections">
               <div class="settings-general-card__header" data-test-skedpal="settings-sections-header">
                 <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="settings-sections-icon">
                   <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="settings-sections-icon-svg">
@@ -1196,7 +1193,7 @@
                   </svg>
                 </span>
                 <div class="settings-general-card__title-block" data-test-skedpal="sections-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="nav-sections">Sections</h3>
+                  <h2 class="settings-panel-title" data-test-skedpal="nav-sections">Sections</h2>
                   <p class="settings-general-card__subtitle" data-test-skedpal="sections-subtitle">
                     Group tasks into sections and subsections.
                   </p>
@@ -1243,10 +1240,9 @@
             <div id="settings-task-templates" class="hidden px-4 py-2.5" data-test-skedpal="settings-task-templates" data-settings-panel="templates">
               <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="task-templates-grid">
                 <div class="space-y-0.5" data-test-skedpal="task-templates-title-block">
-                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-templates-eyebrow">Task Templates</p>
-                  <h3 class="text-sm font-semibold" data-test-skedpal="task-templates-title">Reusable presets</h3>
+                  <h2 class="settings-panel-title" data-test-skedpal="task-templates-title">Templates</h2>
                 </div>
-                <p class="max-w-xl text-xs leading-tight text-slate-400" data-test-skedpal="task-templates-subtitle">
+                <p class="settings-panel-description" data-test-skedpal="task-templates-subtitle">
                   Save common task setups.
                 </p>
                 <div class="flex flex-wrap items-center gap-1.5" data-test-skedpal="task-templates-actions">
@@ -1286,8 +1282,7 @@
             <div id="settings-chat-skills" class="hidden px-4 py-2.5" data-test-skedpal="settings-chat-skills" data-settings-panel="skills">
               <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="chat-skills-grid">
                 <div class="space-y-0.5" data-test-skedpal="chat-skills-title-block">
-                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="chat-skills-eyebrow">Chat Skills</p>
-                  <h3 class="text-sm font-semibold" data-test-skedpal="chat-skills-title">Saved prompts</h3>
+                  <h2 class="settings-panel-title" data-test-skedpal="chat-skills-title">Skills</h2>
                 </div>
                 <button
                   id="chat-skill-add"
@@ -1300,7 +1295,7 @@
                   <span data-test-skedpal="chat-skill-add-label">Add skill</span>
                 </button>
               </div>
-              <p class="mt-1 max-w-xl text-xs leading-tight text-slate-400" data-test-skedpal="chat-skills-subtitle">
+              <p class="settings-panel-description" data-test-skedpal="chat-skills-subtitle">
                 Run repeat chat workflows with triggers like $daily-standup.
               </p>
               <div id="chat-skill-list" class="mt-3 grid gap-2" data-test-skedpal="chat-skill-list"></div>
@@ -1441,36 +1436,6 @@
               </div>
             </div>
 
-            <div class="hidden settings-general-card" data-test-skedpal="settings-task-background" data-settings-panel="general">
-              <div class="settings-general-card__header" data-test-skedpal="task-background-header">
-                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="task-background-icon">
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="task-background-icon-svg">
-                    <rect x="3.5" y="4" width="5" height="12" rx="1.2"></rect>
-                    <rect x="11.5" y="7" width="5" height="9" rx="1.2"></rect>
-                    <path d="M5.2 6.5h1.6M13.2 9.5h1.6M5.2 9h1.6M13.2 12h1.6" stroke-linecap="round"></path>
-                  </svg>
-                </span>
-                <div class="settings-general-card__title-block" data-test-skedpal="task-background-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="task-background-title">Task appearance</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="task-background-subtitle">Choose the color source for task cards and calendar events.</p>
-                </div>
-              </div>
-              <label class="settings-general-field" data-test-skedpal="task-background-label">
-                <span class="sr-only" data-test-skedpal="task-background-label-text">Color source</span>
-                <select
-                  id="task-background-mode"
-                  class="field-input text-sm"
-                  data-test-skedpal="task-background-select"
-                  title="Choose whether cards use priority colors or TimeMap colors"
-                  aria-label="Color source"
-                >
-                  <option value="priority">Priority (default)</option>
-                  <option value="timemap">TimeMap</option>
-                  <option value="none">No background color</option>
-                </select>
-              </label>
-            </div>
-
             <div class="hidden settings-general-card" data-test-skedpal="settings-notepad-auto-open" data-settings-panel="general">
               <div class="settings-general-card__header" data-test-skedpal="notepad-auto-open-header">
                 <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="notepad-auto-open-icon">
@@ -1509,78 +1474,6 @@
                   placeholder="https://onlinenotepad.org/notepad"
                 >
                 <span class="settings-general-field-help" data-test-skedpal="notepad-auto-open-page-url-hint">Paste the URL of the Notepad page you want to open. Leave blank to use the default page.</span>
-              </label>
-            </div>
-
-            <div class="hidden settings-general-card" data-test-skedpal="settings-side-panel" data-settings-panel="general">
-              <div class="settings-general-card__header" data-test-skedpal="side-panel-header">
-                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="side-panel-icon">
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="side-panel-icon-svg">
-                    <rect x="3.5" y="3.5" width="13" height="13" rx="1.5"></rect>
-                    <path d="M8 3.5v13M5.5 6.5h.1M5.5 10h.1M5.5 13.5h.1" stroke-linecap="round"></path>
-                  </svg>
-                </span>
-                <div class="settings-general-card__title-block" data-test-skedpal="side-panel-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="side-panel-title">Navigation</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="side-panel-subtitle">Choose how the side panel behaves.</p>
-                </div>
-              </div>
-              <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="sidebar-always-open-label">
-                <span class="settings-general-field-copy" data-test-skedpal="sidebar-always-open-copy">
-                  <span class="settings-general-field-label" data-test-skedpal="sidebar-always-open-text">Always keep side panel open</span>
-                  <span class="settings-general-field-help" data-test-skedpal="sidebar-always-open-help">
-                    Keep navigation visible beside the current view
-                  </span>
-                </span>
-                <span class="settings-switch__control shrink-0" data-test-skedpal="sidebar-always-open-control">
-                  <input
-                    id="sidebar-always-open"
-                    type="checkbox"
-                    class="settings-switch__input"
-                    role="switch"
-                    data-test-skedpal="sidebar-always-open-checkbox"
-                    aria-label="Always keep side panel open"
-                  />
-                  <span class="settings-switch__track" data-test-skedpal="sidebar-always-open-track">
-                    <span class="settings-switch__thumb" data-test-skedpal="sidebar-always-open-thumb"></span>
-                  </span>
-                </span>
-              </label>
-            </div>
-
-            <div class="hidden settings-general-card" data-test-skedpal="settings-task-organization" data-settings-panel="general">
-              <div class="settings-general-card__header" data-test-skedpal="task-organization-header">
-                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="task-organization-icon">
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="task-organization-icon-svg">
-                    <path d="M5 6h10M5 10h10M5 14h10" stroke-linecap="round"></path>
-                    <path d="M3.5 6h.1M3.5 10h.1M3.5 14h.1" stroke-linecap="round"></path>
-                  </svg>
-                </span>
-                <div class="settings-general-card__title-block" data-test-skedpal="task-organization-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="task-organization-title">Task behavior</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="task-organization-subtitle">Control how newly created tasks are ordered.</p>
-                </div>
-              </div>
-              <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="auto-sort-new-tasks-label">
-                <span class="settings-general-field-copy" data-test-skedpal="auto-sort-new-tasks-copy">
-                  <span class="settings-general-field-label" data-test-skedpal="auto-sort-new-tasks-text">Auto-sort new tasks</span>
-                  <span class="settings-general-field-help" data-test-skedpal="auto-sort-new-tasks-help">
-                    Place new tasks in order after they are created
-                  </span>
-                </span>
-                <span class="settings-switch__control shrink-0" data-test-skedpal="auto-sort-new-tasks-control">
-                  <input
-                    id="auto-sort-new-tasks"
-                    type="checkbox"
-                    class="settings-switch__input"
-                    role="switch"
-                    data-test-skedpal="auto-sort-new-tasks-checkbox"
-                    aria-label="Automatically sort new tasks"
-                  />
-                  <span class="settings-switch__track" data-test-skedpal="auto-sort-new-tasks-track">
-                    <span class="settings-switch__thumb" data-test-skedpal="auto-sort-new-tasks-thumb"></span>
-                  </span>
-                </span>
               </label>
             </div>
 
@@ -1661,8 +1554,11 @@
             </div>
 
             <section class="hidden" data-test-skedpal="settings-theme-panel" data-settings-panel="theme">
+              <header class="workspace-panel-heading" data-test-skedpal="settings-appearance-header">
+                <h2 class="settings-panel-title" data-test-skedpal="settings-appearance-title">Appearance</h2>
+              </header>
               <div class="settings-theme-panel__header" data-test-skedpal="settings-theme-header">
-                <h2 class="settings-theme-panel__title" data-test-skedpal="settings-theme-title">Theme</h2>
+                <h3 class="settings-theme-panel__title" data-test-skedpal="settings-theme-title">Theme</h3>
                 <p class="settings-theme-panel__subtitle" data-test-skedpal="settings-theme-subtitle">Choose a color theme for your workspace.</p>
               </div>
               <div class="settings-theme-mode-tabs" data-test-skedpal="settings-theme-mode-tabs" role="tablist" aria-label="Theme appearance">
@@ -1710,13 +1606,41 @@
                 </div>
               </div>
             </section>
+            <div class="hidden settings-general-card settings-control-row" data-test-skedpal="settings-task-background" data-settings-panel="theme">
+              <div class="settings-general-card__header" data-test-skedpal="task-background-header">
+                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="task-background-icon">
+                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="task-background-icon-svg">
+                    <rect x="3.5" y="4" width="5" height="12" rx="1.2"></rect>
+                    <rect x="11.5" y="7" width="5" height="9" rx="1.2"></rect>
+                    <path d="M5.2 6.5h1.6M13.2 9.5h1.6M5.2 9h1.6M13.2 12h1.6" stroke-linecap="round"></path>
+                  </svg>
+                </span>
+                <div class="settings-general-card__title-block" data-test-skedpal="task-background-title-block">
+                  <h3 class="settings-general-card__title" data-test-skedpal="task-background-title">Task appearance</h3>
+                  <p class="settings-general-card__subtitle" data-test-skedpal="task-background-subtitle">Choose the color source for task cards and calendar events.</p>
+                </div>
+              </div>
+              <label class="settings-general-field" data-test-skedpal="task-background-label">
+                <span class="sr-only" data-test-skedpal="task-background-label-text">Color source</span>
+                <select
+                  id="task-background-mode"
+                  class="field-input text-sm"
+                  data-test-skedpal="task-background-select"
+                  title="Choose whether cards use priority colors or TimeMap colors"
+                  aria-label="Color source"
+                >
+                  <option value="priority">Priority (default)</option>
+                  <option value="timemap">TimeMap</option>
+                  <option value="none">No background color</option>
+                </select>
+              </label>
+            </div>
             <div class="hidden px-4 py-3" data-test-skedpal="settings-timemaps" data-settings-panel="timemaps">
               <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="timemaps-grid">
                 <div data-test-skedpal="timemaps-title-block">
-                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="nav-timemaps">Availability Maps</p>
-                  <h3 class="text-sm font-semibold" data-test-skedpal="timemaps-title">TimeMaps</h3>
+                  <h2 class="settings-panel-title" data-test-skedpal="timemaps-title">TimeMaps</h2>
                 </div>
-                <p class="text-xs text-slate-400" data-test-skedpal="timemaps-subtitle">Define when tasks are allowed to be scheduled.</p>
+                <p class="settings-panel-description" data-test-skedpal="timemaps-subtitle">Define when tasks are allowed to be scheduled.</p>
                 <div class="flex flex-wrap items-center gap-2" data-test-skedpal="timemap-actions">
                   <button
                     id="timemap-toggle"
@@ -1988,7 +1912,7 @@
               </div>
             </div>
 
-            <div class="group hidden settings-general-card" data-test-skedpal="settings-google-calendar" data-settings-panel="general">
+            <div class="group hidden settings-general-card" data-test-skedpal="settings-google-calendar" data-settings-panel="calendar">
               <div class="settings-general-card__header" data-test-skedpal="google-calendar-header">
                 <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="google-calendar-icon">
                   <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="google-calendar-icon-svg">
@@ -1997,7 +1921,7 @@
                   </svg>
                 </span>
                 <div class="settings-general-card__title-block" data-test-skedpal="google-calendar-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="google-calendar-title">Calendar Sync</h3>
+                  <h2 class="settings-panel-title" data-test-skedpal="google-calendar-title">Calendar Sync</h2>
                   <div class="settings-general-card__subtitle" id="google-calendar-status" data-test-skedpal="google-calendar-status" role="status" aria-live="polite">
                     Sign in to load your calendars.
                   </div>
@@ -2075,10 +1999,9 @@
             <div class="hidden px-4 py-3" data-test-skedpal="settings-zones" data-settings-panel="zones">
               <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="task-zones-grid">
                 <div data-test-skedpal="task-zones-title-block">
-                  <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-zones-eyebrow">Scheduling Limits</p>
-                  <h3 class="text-sm font-semibold" data-test-skedpal="task-zones-title">Zones</h3>
+                  <h2 class="settings-panel-title" data-test-skedpal="task-zones-title">Zones</h2>
                 </div>
-                <p class="text-xs text-slate-400" data-test-skedpal="task-zones-subtitle">Cap grouped task time per day or week.</p>
+                <p class="settings-panel-description" data-test-skedpal="task-zones-subtitle">Cap grouped task time per day or week.</p>
                 <div class="flex flex-wrap items-center gap-2" data-test-skedpal="task-zone-actions">
                   <button
                     id="task-zone-new"
@@ -2146,8 +2069,7 @@
               <div data-test-skedpal="task-batches-section">
                 <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="task-batches-grid">
                   <div data-test-skedpal="task-batches-title-block">
-                    <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="task-batches-eyebrow">Scheduling Limits</p>
-                    <h3 class="text-sm font-semibold" data-test-skedpal="task-batches-title">Task Batches</h3>
+                    <h2 class="settings-panel-title" data-test-skedpal="task-batches-title">Task Batches</h2>
                   </div>
                   <div class="flex flex-wrap items-center gap-2" data-test-skedpal="task-batch-actions">
                     <button
@@ -2164,7 +2086,7 @@
                       <span data-test-skedpal="task-batch-new-label">Add Task Batch</span>
                     </button>
                   </div>
-                  <p class="text-xs text-slate-400" data-test-skedpal="task-batches-subtitle">Keep related tasks scheduled together.</p>
+                  <p class="settings-panel-description" data-test-skedpal="task-batches-subtitle">Keep related tasks scheduled together.</p>
                 </div>
                 <div id="task-batch-list" class="mt-3 grid gap-2" data-test-skedpal="task-batch-list"></div>
                 <div
@@ -2204,7 +2126,7 @@
               </div>
             </div>
 
-            <div class="hidden settings-general-card" data-test-skedpal="settings-backup" data-settings-panel="general">
+            <div class="hidden settings-general-card" data-test-skedpal="settings-backup" data-settings-panel="backup">
               <div class="settings-general-card__header" data-test-skedpal="backup-header">
                 <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="backup-icon">
                   <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="backup-icon-svg">
@@ -2214,7 +2136,7 @@
                   </svg>
                 </span>
                 <div class="settings-general-card__title-block" data-test-skedpal="backup-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="backup-title">Quick Backup</h3>
+                  <h2 class="settings-panel-title" data-test-skedpal="backup-title">Quick Backup</h2>
                   <div class="settings-general-card__subtitle" id="backup-status" data-test-skedpal="backup-status" role="status" aria-live="polite">
                     No backups yet.
                   </div>
@@ -2281,7 +2203,7 @@
               />
             </div>
 
-              <div class="hidden settings-general-card" data-test-skedpal="settings-reschedule-panel" data-settings-panel="general">
+              <div class="hidden settings-general-card" data-test-skedpal="settings-reschedule-panel" data-settings-panel="reschedule">
                 <div class="settings-general-card__header" data-test-skedpal="reschedule-header">
                   <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="reschedule-icon">
                     <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="reschedule-icon-svg">
@@ -2290,7 +2212,7 @@
                     </svg>
                   </span>
                   <div class="settings-general-card__title-block" data-test-skedpal="reschedule-title-block">
-                    <h3 class="settings-general-card__title" data-test-skedpal="reschedule-title">Planning & Automation</h3>
+                    <h2 class="settings-panel-title" data-test-skedpal="reschedule-title">Planning & Automation</h2>
                     <p class="settings-general-card__subtitle" data-test-skedpal="reschedule-description">Choose when Skedpal schedules tasks automatically.</p>
                   </div>
                 </div>

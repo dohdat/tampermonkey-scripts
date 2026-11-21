@@ -311,13 +311,24 @@ describe("app shell layout", () => {
 
   it("caps inline task TimeMap selects so long options do not stretch task cards", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
+    const detailRule = css.match(/^\.task-details__value\s*\{([^}]*)\}/m)?.[1];
+    const selectRule = css.match(/^\.task-timemap-select\s*\{([^}]*)\}/m)?.[1];
 
-    assert.ok(
-      css.includes(".task-details__value{min-width:0;max-width:100%;")
-    );
-    assert.ok(
-      css.includes(".task-timemap-select{width:clamp(var(--size-110px),22ch,var(--size-210px));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}")
-    );
+    assert.ok(detailRule, "Missing the task detail value rule");
+    assert.ok(selectRule, "Missing the inline TimeMap select rule");
+    assert.match(detailRule, /(?:^|;)\s*min-width\s*:\s*0\s*(?=;|$)/);
+    assert.match(detailRule, /(?:^|;)\s*max-width\s*:\s*100%\s*(?=;|$)/);
+
+    const selectDeclarations = selectRule.replace(/\s+/g, "").split(";");
+    for (const declaration of [
+      "width:clamp(var(--size-110px),22ch,var(--size-210px))",
+      "max-width:100%",
+      "overflow:hidden",
+      "text-overflow:ellipsis",
+      "white-space:nowrap"
+    ]) {
+      assert.ok(selectDeclarations.includes(declaration), `Missing TimeMap select declaration ${declaration}`);
+    }
   });
 
   it("keeps on-hold task cards neutral inside global search results", () => {
@@ -1074,13 +1085,13 @@ describe("app shell layout", () => {
     assert.ok(!markup.includes('title="Show templates"'));
     assert.ok(markup.includes("Add Template"));
     assert.ok(
-      markup.includes('class="max-w-xl text-xs leading-tight text-slate-400" data-test-skedpal="task-templates-subtitle"')
+      markup.includes('class="settings-panel-description" data-test-skedpal="task-templates-subtitle"')
     );
     assert.ok(markup.includes('id="task-template-list-wrap" class="mt-2"'));
     assert.ok(markup.includes('id="task-template-list" class="grid gap-2"'));
   });
 
-  it("splits settings into a left nav with sections folded into general", () => {
+  it("groups Settings destinations and shares section navigation with Organization", () => {
     const indexMarkup = readProjectFile("pages", "index.html");
     const markup = readProjectFile("pages", "partials", "app-shell.html").replace(/\r\n/g, "\n");
     const styles = readProjectFile("styles", "tailwind.input.css");
@@ -1090,10 +1101,23 @@ describe("app shell layout", () => {
     const sectionNavButtonSource = readProjectFile("src", "ui", "section-nav-button.js");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
-    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=theme-light-settings-v7"'));
+    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=settings-typography-v8"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
-    assert.ok(!markup.includes('data-settings-section="sections"'));
+    for (const html of [indexMarkup, markup]) {
+      for (const group of ["Preferences", "Planning", "Workspace"]) {
+        assert.ok(html.includes('role="group" aria-label="' + group + '"'));
+      }
+      for (const section of ["sections", "reschedule", "calendar", "backup"]) {
+        assert.ok(html.includes('data-settings-section="' + section + '"'));
+        assert.ok(html.includes('data-settings-panel="' + section + '"'));
+      }
+    }
+    assert.ok(markup.includes('class="workspace-section-button hidden" data-test-skedpal="settings-section-button" data-settings-section="skills" aria-pressed="false" hidden'));
+    assert.ok(sectionNavButtonSource.includes('className = "workspace-section-button"'));
+    assert.ok(styles.includes(".workspace-section-layout{grid-template-columns:184px minmax(0,1fr)"));
+    assert.ok(styles.includes('.workspace-section-button[aria-pressed="true"]{background:'));
+    assert.ok(styles.includes(".workspace-section-button:focus-visible{outline:"));
     assert.ok(markup.includes('data-settings-section="templates"'));
     assert.ok(markup.includes('data-settings-section="skills"'));
     assert.ok(markup.includes('data-settings-section="timemaps"'));
@@ -1105,9 +1129,6 @@ describe("app shell layout", () => {
     assert.ok(constantsSource.includes("export const REPORT_SECTION_ICON_BY_ID"));
     assert.ok(navSource.includes('syncSectionNavButton(button'));
     assert.ok(reportLayoutSource.includes("syncSectionNavButton(button"));
-    assert.ok(sectionNavButtonSource.includes("SECTION_NAV_BUTTON_ACTIVE_CLASS"));
-    assert.ok(sectionNavButtonSource.includes("SECTION_NAV_BUTTON_INACTIVE_CLASS"));
-    assert.ok(markup.includes('class="hidden w-full rounded-xl border border-slate-800 bg-slate-950/40 px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:border-lime-400/60 hover:bg-slate-800 hover:text-slate-100"\n                data-test-skedpal="settings-section-button"\n                data-settings-section="skills"\n                aria-pressed="false"\n                hidden'));
     assert.ok(markup.includes('data-settings-panel="templates"'));
     assert.ok(markup.includes('data-settings-panel="skills"'));
     assert.ok(markup.includes('data-settings-panel="timemaps"'));
@@ -1140,7 +1161,6 @@ describe("app shell layout", () => {
     assert.ok(generalIndex < themeIndex);
     assert.ok(themeIndex < templatesIndex);
     assert.ok(themePanelIndex < timeMapsPanelIndex);
-    assert.ok(templatesIndex < timemapsIndex);
     assert.ok(timemapsIndex < zonesIndex);
     assert.ok(zonesIndex < taskBatchesIndex);
     assert.ok(taskBatchesIndex < skillsIndex);
@@ -1155,21 +1175,15 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('class="field-input chat-skill-instructions-input resize-y text-sm leading-snug"'));
     assert.ok(styles.includes(".chat-skill-form{width:min(62rem,calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-1))}"));
     assert.ok(styles.includes(".chat-skill-instructions-input{height:clamp(24rem,calc(100vh - 14rem),34rem);min-height:clamp(20rem,calc(100vh - 16rem),28rem)}"));
-    assert.ok(markup.includes('class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="general"'));
+    assert.ok(markup.includes('class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="sections"'));
     assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));
     assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));
     assert.ok(markup.includes('data-test-skedpal="task-background-title">Task appearance</h3>'));
-    assert.ok(markup.includes('data-test-skedpal="task-organization-title">Task behavior</h3>'));
     assert.ok(markup.includes('data-test-skedpal="codex-features-title">Codex tools</h3>'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-section-sidebar"]{position:sticky;top:var(--space-1);'));
     assert.ok(markup.includes('data-test-skedpal="settings-general-intro"'));
     assert.ok(markup.includes('data-test-skedpal="settings-general-intro-title">General</h2>'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-test-skedpal="settings-general-intro"]{display:grid;gap:var(--space-0-1)}'));
-    assert.ok(styles.includes('@media (min-width:900px){[data-test-skedpal="settings-section-layout"]{grid-template-columns:200px minmax(0,56rem);justify-content:center}[data-test-skedpal="settings-compact-card"]:has([data-settings-panel="general"]:not(.hidden)) [data-test-skedpal="settings-compact-rows"]{grid-template-columns:minmax(0,1fr);align-items:stretch}'));
     assert.ok(styles.includes('[data-test-skedpal="floating-actions"]:is([data-view="settings"],[data-view="report"]) [data-test-skedpal="reschedule-btn"]{display:none}'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"],[data-test-skedpal="report-section-button"]{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-0-75);min-width:0;padding:var(--space-0-75) var(--space-1);border-radius:var(--radius-ui-sm);font-size:var(--font-size-base);'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"].hidden{display:none!important}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"]:not(.hidden){display:grid}'));
     assert.ok(markup.includes('data-test-skedpal="settings-theme-priority-group"'));
     assert.ok(markup.includes('data-priority-color="5"'));
@@ -1188,17 +1202,11 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('.settings-theme-mode-tabs{display:inline-flex;'));
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"] .settings-theme-group.hidden{display:none!important}'));
     assert.ok(!styles.includes('.settings-theme-option:hover{border-color:var(--theme-preview-accent)!important;background:var(--color-slate-900)!important;transform:translateY(-1px)}'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"][aria-pressed="false"]:hover'));
-    assert.ok(styles.includes(':root[data-theme-mode="light"] .settings-general-card{border-color:rgba(var(--color-slate-700-rgb),.38);'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event--external{background:rgba(var(--color-amber-400-rgb),.22);border-color:rgba(var(--color-amber-400-rgb),.76);color:var(--color-amber-900)}'));
     assert.ok(styles.includes('.task-action-menu-item[data-priority-value="4"][aria-pressed="true"]{color:var(--color-priority-4)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event-delete{background:rgba(var(--color-slate-980-rgb),.88);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-red-400-rgb),.18),0 var(--size-3px) var(--size-8px) rgba(var(--color-black-rgb),.12)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event-delete:hover{box-shadow:0 0 0 var(--size-1px) rgba(var(--color-red-400-rgb),.28),0 var(--size-4px) var(--size-10px) rgba(var(--color-black-rgb),.16)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:focus-visible{color:var(--color-slate-100)!important}'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"],[data-test-skedpal="report-section-button"]{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-0-75)'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"][aria-pressed="true"],[data-test-skedpal="report-section-button"][aria-pressed="true"]{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18),0 12px 24px rgba(var(--color-black-rgb),.16)}'));
-    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="settings-section-button"][aria-pressed="false"],:root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-980-rgb),.2);color:var(--color-slate-300)}'));
-    assert.ok(styles.includes('[data-test-skedpal="settings-section-button"][aria-pressed="false"]:hover,[data-test-skedpal="settings-section-button"][aria-pressed="false"]:focus-visible,[data-test-skedpal="report-section-button"][aria-pressed="false"]:hover,[data-test-skedpal="report-section-button"][aria-pressed="false"]:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.13)!important;color:var(--color-lime-200)!important;outline:none}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .task-actions-submenu .task-action-menu-item[aria-pressed="true"]{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.14)!important;color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-reminder-days-wrap"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-custom-wrap"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-repeat-wrap"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-existing"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-980-rgb),.2)!important;color:var(--color-slate-100)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-reminder-day-option"],:root[data-theme-mode="light"] [data-test-skedpal="task-reminder-existing-item"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-980-rgb),.72)!important;color:var(--color-slate-100)!important}'));
@@ -1209,7 +1217,6 @@ describe("app shell layout", () => {
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="timemap-skip-holidays-badge"]{border-color:rgba(var(--color-sky-400-rgb),.72)!important;background-color:rgba(var(--color-sky-400-rgb),.18)!important;color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-set-default-label"],:root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-skip-holidays-label"]{border-color:rgba(var(--color-slate-700-rgb),.4)!important;background-color:rgba(var(--color-slate-980-rgb),.16)!important;color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-set-default-label"]:has(input:checked),:root[data-theme-mode="light"] .timemap-editor-config [data-test-skedpal="timemap-skip-holidays-label"]:has(input:checked){border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.14)!important}'));
-    assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="settings-section-button"][aria-pressed="false"],:root[data-theme-mode="light"] [data-test-skedpal="report-section-button"][aria-pressed="false"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;'));
     assert.ok(styles.includes('.bg-slate-950\\/50{background-color:rgba(var(--color-slate-980-rgb),.5)}'));
     assert.ok(styles.includes('.hover\\:text-slate-100:hover{color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes('.bg-slate-950\\/60{background-color:rgba(var(--color-slate-980-rgb),.6)}'));
@@ -1223,9 +1230,32 @@ describe("app shell layout", () => {
 
     [indexMarkup, markup].forEach((source) => {
       assert.ok(source.includes('data-test-skedpal="nav-report">Organization</span>'));
-      assert.ok(source.includes('data-test-skedpal="report-title">Organization</h3>'));
-      assert.ok(source.includes("Manage TimeMaps, zones, task batches, repeats, and reminders."));
+      assert.ok(source.includes('data-test-skedpal="report-title">Organization</h1>'));
+      assert.ok(source.includes("Review how your tasks are assigned and scheduled."));
     });
+  });
+
+  it("uses a consistent heading hierarchy across Settings destinations", () => {
+    const pages = [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "app-shell.html")];
+    const titles = [
+      "settings-general-intro-title", "settings-appearance-title", "reschedule-title",
+      "google-calendar-title", "nav-sections", "task-templates-title", "timemaps-title",
+      "task-zones-title", "task-batches-title", "chat-skills-title", "backup-title"
+    ];
+    for (const markup of pages) {
+      for (const title of titles) {
+        assert.ok(markup.includes(`<h2 class="settings-panel-title" data-test-skedpal="${title}">`), title);
+      }
+      assert.ok(markup.includes('<h3 class="settings-theme-panel__title" data-test-skedpal="settings-theme-title">Theme</h3>'));
+      assert.ok(markup.includes('data-test-skedpal="task-templates-title">Templates</h2>'));
+      assert.ok(!markup.includes('data-test-skedpal="task-templates-eyebrow"'));
+    }
+
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(css.includes('.settings-panel-title{color:var(--color-slate-100);font-size:var(--font-size-lg)'));
+    assert.ok(css.includes('.settings-theme-group__title{font-size:var(--font-size-tw-base)'));
+    assert.ok(css.includes('.settings-switch__label{font-size:var(--font-size-tw-sm);font-weight:var(--font-weight-medium)'));
+    assert.ok(css.includes('.settings-general-field-help{font-size:var(--font-size-sm);line-height:1.45'));
   });
 
   it("uses compact checkbox controls and holiday fallback options", () => {
@@ -1334,7 +1364,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-last-run-value"'));
     assert.ok(markup.includes('id="stale-one-off-task-days"'));
     assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input"'));
-    assert.ok(markup.includes("Task behavior"));
+    assert.ok(markup.includes("Auto-sort new tasks"));
     assert.ok(markup.includes("Feedback & Notifications"));
     assert.ok(markup.includes("Planning & Automation"));
     assert.ok(markup.includes("Planning window"));

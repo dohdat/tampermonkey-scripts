@@ -4,6 +4,7 @@ import {
 } from "./constants.js";
 import { PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
 import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
+import { buildReportSchedulePriority, buildReportScheduleTime } from "./report-schedule-row.js";
 
 function buildRepeatTaskButton(task) {
   const rawPriority = Number(task.priority) || 0;
@@ -12,8 +13,7 @@ function buildRepeatTaskButton(task) {
   const priorityRgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[boundedPriority];
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className =
-    "inline-flex max-w-full items-center rounded px-2 py-1 text-xs text-slate-100 transition-colors hover:brightness-110";
+  btn.className = "report-schedule-task";
   btn.setAttribute("data-test-skedpal", "report-repeat-task");
   btn.setAttribute("data-report-repeat-task", task.id || "");
   btn.setAttribute("data-report-repeat-drop-task", task.id || "");
@@ -22,14 +22,15 @@ function buildRepeatTaskButton(task) {
   btn.dataset.priority = String(rawPriority);
   btn.dataset.reportRepeatDropTask = task.id || "";
   btn.draggable = Boolean(task.id);
-  btn.setAttribute("aria-label", `${task.title} - ${repeatSummary} - Priority: ${getPriorityLabel(boundedPriority)}`);
-  btn.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
-  btn.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
+  const time = buildReportScheduleTime("report-repeat-task-next", task.nextScheduledStart, "Unscheduled");
+  btn.setAttribute("aria-label", `${task.title} - ${repeatSummary} - ${time.textContent} - Priority: ${getPriorityLabel(boundedPriority)}`);
+  btn.appendChild(buildReportSchedulePriority("report-repeat-task-priority", priorityRgbVar));
   const label = document.createElement("span");
   label.className = "truncate";
   label.setAttribute("data-test-skedpal", "report-repeat-task-label");
   label.textContent = task.title;
   btn.appendChild(label);
+  btn.appendChild(time);
   return btn;
 }
 
@@ -62,7 +63,7 @@ function buildRepeatMoreList(tasksToGroup) {
     label.textContent = group.repeatSummary;
     const tasks = document.createElement("div");
     tasks.className =
-      "flex flex-wrap items-center gap-2 rounded-lg border border-transparent px-2 py-2 transition-colors";
+      "grid gap-0.5 rounded-lg border border-transparent transition-colors";
     tasks.setAttribute("data-test-skedpal", "report-repeat-more-group-list");
     tasks.setAttribute("data-report-repeat-drop-task", group.tasks[0]?.id || "");
     tasks.dataset.reportRepeatDropTask = group.tasks[0]?.id || "";
@@ -79,7 +80,7 @@ function buildRepeatMoreList(tasksToGroup) {
 function buildRepeatScheduleRow(row) {
   const isExpanded = Boolean(row.isExpanded);
   const item = document.createElement("div");
-  item.className = "rounded-xl border-slate-800 bg-slate-950/50 p-3";
+  item.className = "report-schedule-group";
   item.setAttribute("data-test-skedpal", "report-repeat-row");
 
   const header = document.createElement("div");
@@ -102,7 +103,7 @@ function buildRepeatScheduleRow(row) {
   const previewTasks = row.tasks.slice(0, REPORT_REPEAT_TASK_PREVIEW_COUNT);
   const hiddenTasks = row.tasks.slice(REPORT_REPEAT_TASK_PREVIEW_COUNT);
   const previewList = document.createElement("div");
-  previewList.className = "flex flex-wrap items-center gap-2";
+  previewList.className = "grid gap-0.5";
   previewList.setAttribute("data-test-skedpal", "report-repeat-preview");
   previewTasks.forEach((task) => {
     previewList.appendChild(buildRepeatTaskButton(task));

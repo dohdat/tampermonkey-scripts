@@ -1,10 +1,6 @@
 import {
-  SETTINGS_SECTION_BACKUP,
-  SETTINGS_SECTION_CALENDAR,
   SETTINGS_SECTION_COLORS,
   SETTINGS_SECTION_GENERAL,
-  SETTINGS_SECTION_RESCHEDULE,
-  SETTINGS_SECTION_SECTIONS,
   SETTINGS_SECTION_SKILLS,
   SETTINGS_SECTION_THEME,
   SETTINGS_SECTION_ICON_BY_ID,
@@ -15,16 +11,8 @@ import { state } from "./state/page-state.js";
 import { isChatSkillsEnabled } from "./codex-chat-feature.js";
 import { syncSectionNavButton } from "./section-nav-button.js";
 
-const SETTINGS_SECTION_ALIASES = Object.freeze({
-  [SETTINGS_SECTION_COLORS]: SETTINGS_SECTION_THEME,
-  [SETTINGS_SECTION_CALENDAR]: SETTINGS_SECTION_GENERAL,
-  [SETTINGS_SECTION_BACKUP]: SETTINGS_SECTION_GENERAL,
-  [SETTINGS_SECTION_SECTIONS]: SETTINGS_SECTION_GENERAL,
-  [SETTINGS_SECTION_RESCHEDULE]: SETTINGS_SECTION_GENERAL
-});
-
 function normalizeSettingsSectionId(sectionId = "") {
-  return SETTINGS_SECTION_ALIASES[sectionId] || sectionId;
+  return sectionId === SETTINGS_SECTION_COLORS ? SETTINGS_SECTION_THEME : sectionId;
 }
 
 function getValidSettingsSectionIds() {

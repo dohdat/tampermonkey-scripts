@@ -223,7 +223,7 @@ describe("task action menu submenus", () => {
       startPanel.children.map((option) => option.textContent),
       ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week", "Custom...", "", "Clear"]
     );
-    assert.ok(startClearDivider.className.includes("border-t"));
+    assert.strictEqual(startClearDivider.className, "task-action-menu-divider");
     assert.strictEqual(startClear.dataset.setTaskStartFrom, "task-date");
     assert.strictEqual(startClear.dataset.startFromValue, "");
     assert.strictEqual(startClear.attributes["aria-pressed"], undefined);
@@ -232,7 +232,7 @@ describe("task action menu submenus", () => {
       duePanel.children.map((option) => option.textContent),
       ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "", "Clear"]
     );
-    assert.ok(dueClearDivider.className.includes("border-t"));
+    assert.strictEqual(dueClearDivider.className, "task-action-menu-divider");
     assert.strictEqual(dueClear.dataset.setTaskDeadline, "task-date");
     assert.strictEqual(dueClear.dataset.deadlineValue, "");
     assert.strictEqual(dueClear.attributes["aria-pressed"], undefined);

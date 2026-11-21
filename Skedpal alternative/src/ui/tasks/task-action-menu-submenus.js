@@ -60,20 +60,18 @@ function buildTaskActionSubmenuToggle({
   btn.setAttribute("role", "menuitem");
   btn.setAttribute("aria-haspopup", "true");
   btn.setAttribute("aria-expanded", "false");
-  btn.className =
-    "task-action-menu-item flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
+  btn.className = "task-action-menu-item";
   btn.setAttribute("data-test-skedpal", testAttr);
   if (color) {
     btn.style.color = color;
   }
-  btn.innerHTML = `${iconSvg}<span class="flex min-w-0 flex-1 items-center justify-between gap-2"><span>${label}</span><span class="truncate text-[10px] text-slate-400" data-test-skedpal="${testAttr}-summary">${summary}</span></span><span class="shrink-0 text-slate-400" data-test-skedpal="${testAttr}-caret" data-task-menu-panel-caret="true">${caretRightIconSvg}</span>`;
+  btn.innerHTML = `${iconSvg}<span class="flex min-w-0 flex-1 items-center justify-between gap-2" data-test-skedpal="${testAttr}-content"><span data-test-skedpal="${testAttr}-label">${label}</span><span class="task-action-menu-summary truncate" data-test-skedpal="${testAttr}-summary">${summary}</span></span><span class="shrink-0 text-slate-400" data-test-skedpal="${testAttr}-caret" data-task-menu-panel-caret="true">${caretRightIconSvg}</span>`;
   return btn;
 }
 
 function buildTaskActionSubmenuPanel(panelKey, testAttr, options = [], { scrollable = false } = {}) {
   const panel = document.createElement("div");
-  panel.className =
-    "task-actions-submenu hidden absolute z-20 rounded-lg border border-slate-800 bg-slate-900/95 p-1 shadow-2xl";
+  panel.className = "task-actions-submenu hidden absolute z-20";
   panel.dataset.taskMenuPanel = panelKey;
   panel.setAttribute("data-task-menu-panel", panelKey);
   panel.setAttribute("data-test-skedpal", testAttr);
@@ -127,9 +125,8 @@ function buildTaskActionSubmenuSearchInput(testAttr, dataset = {}) {
     input.dataset[key] = value;
     input.setAttribute(getTaskActionDatasetAttrName(key), value);
   });
-  input.className =
-    "mb-1 w-full rounded-lg border border-slate-700 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 outline-none placeholder:text-slate-500 focus:border-lime-400";
-  input.placeholder = "Search...";
+  input.className = "task-action-menu-search";
+  input.placeholder = "Search destinations…";
   input.setAttribute("aria-label", "Search destinations");
   input.setAttribute("data-skedpal-tooltip-ignore", "true");
   input.setAttribute("autocomplete", "off");
@@ -147,7 +144,7 @@ function buildTaskActionSubmenuEmptyState(testAttr, label) {
 
 function buildTaskActionSubmenuDivider(testAttr) {
   const divider = document.createElement("div");
-  divider.className = "task-action-menu-divider my-1 border-t border-slate-700/80";
+  divider.className = "task-action-menu-divider";
   divider.setAttribute("aria-hidden", "true");
   divider.setAttribute("data-test-skedpal", testAttr);
   return divider;
@@ -170,8 +167,7 @@ function buildTaskActionSubmenuOptionButton({
     btn.dataset[key] = value;
     btn.setAttribute(getTaskActionDatasetAttrName(key), value);
   });
-  btn.className =
-    "task-action-menu-item flex w-full items-center rounded-lg border border-transparent px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
+  btn.className = "task-action-menu-item";
   btn.setAttribute("data-test-skedpal", testAttr);
   btn.textContent = label;
   btn.disabled = disabled;

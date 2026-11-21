@@ -1,4 +1,5 @@
 import { addNotesFocusButton } from "../notes-focus-button.js";
+import { TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_EDITOR_SELECTOR } from "../constants.js";
 
 export function setupTaskNotesFocus(body, actions) {
   if (typeof body.showPopover !== "function") {return () => {};}
@@ -17,6 +18,9 @@ export function setupTaskNotesFocus(body, actions) {
 
   function handleEscape(event) {
     if (event.key !== "Escape" || event.defaultPrevented) {return;}
+    if (body.querySelector?.('[data-test-skedpal="task-notes-action-menu"]:popover-open')) {return;}
+    const editor = event.target?.closest?.(TASK_NOTES_EDITOR_SELECTOR);
+    if (editor?.querySelector(`[data-test-skedpal="${TASK_NOTES_CHECKLIST_SELECTION.selectionTestId}"]`)) {return;}
     event.preventDefault();
     event.stopPropagation();
     restoreButton?.click();

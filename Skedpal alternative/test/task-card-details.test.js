@@ -305,7 +305,10 @@ describe("task card details", () => {
     assert.strictEqual(editorHolder.dataset.notesEmpty, "true");
     assert.strictEqual(actions.attributes["data-test-skedpal"], "task-notes-actions");
     assert.strictEqual(actions.children[0].attributes["data-test-skedpal"], "task-notes-copy");
-    assert.strictEqual(actions.children[1].attributes["data-test-skedpal"], "task-notes-clear");
+    assert.strictEqual(actions.children[1].attributes["data-test-skedpal"], "task-notes-more");
+    assert.strictEqual(actions.children[1].popoverTargetElement, actions.children[2]);
+    assert.strictEqual(actions.children[2].attributes.popover, "auto");
+    assert.strictEqual(actions.children[2].children[0].attributes["data-test-skedpal"], "task-notes-clear");
   });
 
   it("copies live notes, clears notes, and cleans up note action listeners", async () => {
@@ -342,7 +345,11 @@ describe("task card details", () => {
       }
     });
     const copyButton = actions.children[0];
-    const clearButton = actions.children[1];
+    const menu = actions.children[1].popoverTargetElement;
+    const clearButton = menu.children[0];
+    let menuOpen = true;
+    menu.matches = (selector) => selector === ":popover-open" && menuOpen;
+    menu.hidePopover = () => { menuOpen = false; };
 
     await copyButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
     assert.deepStrictEqual(copied, ["Live notes"]);
@@ -357,9 +364,15 @@ describe("task card details", () => {
     assert.strictEqual(copyButton.attributes["aria-label"], "Copy notes");
     assert.strictEqual(copyButton.children[0].attributes["data-test-skedpal"], "task-notes-copy-icon");
 
+    actions.dispatchEvent({ type: "keydown", key: "Escape", preventDefault() {}, stopPropagation() {} });
+    assert.strictEqual(menuOpen, false);
+    assert.strictEqual(cleared, false);
+    menuOpen = true;
     await clearButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
     assert.strictEqual(cleared, true);
+    assert.strictEqual(menuOpen, false);
     cleanup();
+    assert.deepStrictEqual(actions.listeners, {});
     assert.deepStrictEqual(copyButton.listeners, {});
     assert.deepStrictEqual(clearButton.listeners, {});
   });

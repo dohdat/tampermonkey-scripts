@@ -4,8 +4,9 @@ import {
   normalizeTaskNotesEditorJsData,
   serializeTaskNotesEditorJsData
 } from "./task-notes-editorjs-data.js";
+import { setupTaskNotesChecklistSelection } from "./task-notes-checklist-selection.js";
 import {
-  checkboxIconSvg,
+  grammarSuccessIconSvg,
   TASK_CHECKLIST_TITLE_CONTROL_LABEL,
   TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR
 } from "../constants.js";
@@ -24,10 +25,10 @@ const TASK_NOTES_HIDDEN_LIST_SETTING_LABELS = new Set([
   "Ordered",
   "Checklist"
 ]);
+// Editor.js ends rectangle selection with a mouseup listener on document.body.
 const TASK_NOTES_CONTAINED_EVENT_TYPES = Object.freeze([
   "pointerdown",
   "mousedown",
-  "mouseup",
   "click",
   "dblclick",
   "keydown"
@@ -176,7 +177,7 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleCh
   function buildChecklistTitleSetting() {
     return {
       label: task?.checklistTitleEnabled ? "Shown in title" : TASK_CHECKLIST_TITLE_CONTROL_LABEL,
-      icon: checkboxIconSvg,
+      icon: grammarSuccessIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-checklist-title-icon" '),
       name: "task-notes-checklist-title",
       isActive: () => Boolean(task?.checklistTitleEnabled),
       toggle: true,
@@ -388,8 +389,15 @@ function buildTaskNotesEditorConfig({
     autofocus: false,
     placeholder: data.blocks.length ? "" : "Add notes...",
     data,
+    i18n: {
+      messages: {
+        ui: { popover: { Filter: "Find an action" } },
+        blockTunes: { delete: { Delete: "Delete block", "Click to delete": "Confirm deletion" } }
+      }
+    },
     inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
     tools: buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange),
+    tunes: ["moveUp", "moveDown", "delete"],
     onReady,
     onChange
   };
@@ -413,6 +421,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
   if (typeof Element === "undefined" || !(holder instanceof Element)) {setHolderState(holder, "ready"); return () => {};}
   let editor = null, saveTimer = null, destroyed = false, clearing = false, renderingNormalizedNotes = false, shouldFlushNextChange = false, notesPreviewVersion = 0;
   const cleanupHolderEvents = setupHolderEventContainment(holder, () => { shouldFlushNextChange = true; });
+  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, () => editor?.toolbar?.close());
   function clearPendingSaveTimer() {
     if (!saveTimer) {return;}
     clearTimeout(saveTimer); saveTimer = null;
@@ -478,6 +487,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
     clearPendingSaveTimer();
     if (hadPendingSave) {void enqueueSave(editor, notesPreviewVersion);}
     destroyed = true;
+    cleanupChecklistSelection();
     cleanupHolderEvents();
     editor?.destroy?.();
     editor = null;

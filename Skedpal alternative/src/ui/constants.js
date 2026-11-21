@@ -86,10 +86,10 @@ export const CALENDAR_VIEW_MODE_ANIMATION_MS = 120, CALENDAR_SCROLL_PERFORMANCE_
 export const TASK_FLOATING_PANEL_ANIMATION_MS = 110;
 export const TASK_VIRTUALIZATION_THRESHOLD = TWELVE;
 export const TASK_VIRTUALIZATION_BUFFER_MULTIPLIER = 0.35;
-export const TASK_TITLE_INLINE_FALLBACK_FONT_SIZE_PX = FOURTEEN;
-export const TASK_TITLE_INLINE_FALLBACK_LINE_HEIGHT_RATIO = 1.25;
+export const TASK_TITLE_INLINE_FALLBACK_FONT_SIZE_PX = FOURTEEN, TASK_TITLE_INLINE_FALLBACK_LINE_HEIGHT_RATIO = 1.25;
 export const TASK_CHILD_SPLIT_INDENT_PX = SIX;
 export const TASK_NOTES_EDITOR_TEST_ATTR = "task-notes-editorjs", TASK_NOTES_EDITOR_SELECTOR = `[data-test-skedpal="${TASK_NOTES_EDITOR_TEST_ATTR}"]`, TASK_NOTES_INTERACTION_SELECTOR = `${TASK_NOTES_EDITOR_SELECTOR},[data-test-skedpal="task-notes-details"],[data-test-skedpal="task-notes-section-body"],[data-test-skedpal="task-notes-actions"],.codex-editor,.ce-toolbar,.ce-popover,.ce-inline-toolbar,.ce-conversion-toolbar,.ce-settings`, TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR = ".cdx-list__checkbox";
+export const TASK_NOTES_CHECKLIST_SELECTION = Object.freeze({ rootSelector: ".cdx-list.cdx-list-checklist", contentSelector: ".cdx-list__item-content", dragExcludedSelector: "button, a, .ce-inline-toolbar, .ce-popover", toolbarSelector: ".ce-toolbar__actions", checkedClass: "cdx-list__checkbox--checked", selectionTestId: "task-notes-checklist-selection", checkboxTestId: "task-notes-checklist-checkbox" });
 export const TASK_CHECKLIST_TITLE_CONTROL_LABEL = "Show in title", TASK_CHECKLIST_TITLE_SEPARATOR = ": ", TASK_CHECKLIST_COMPLETION_BLOCKED_REASON = "Complete every checklist item to mark this task complete.";
 export const TASK_CARD_DEADLINE_REMINDER_DAYS = THREE, TASK_CARD_WARNING_COLOR = themeColors.amber400, TASK_CARD_MISSED_COLOR = themeColors.red400;
 export const TIMEMAP_GROUP_REGULAR_LABEL = "Regular TimeMaps", TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL = "Google Calendar TimeMaps";

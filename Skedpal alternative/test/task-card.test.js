@@ -1284,6 +1284,8 @@ describe("task card", () => {
     assert.strictEqual(attachmentBtn.attributes["data-skedpal-tooltip"], "View 1 attachment");
     assert.strictEqual(menuDeleteBtn.title || "", "");
     assert.strictEqual(menuDeleteBtn.attributes["data-skedpal-tooltip"], "Delete (X)");
+    assert.strictEqual(menuDeleteBtn.attributes["aria-keyshortcuts"], "X");
+    assert.strictEqual(findByTestAttr(menuDeleteBtn, "task-menu-delete-shortcut")?.textContent, "X");
   });
 
   it("shows a repeat streak badge and streak detail for active repeating tasks", () => {
@@ -1790,8 +1792,9 @@ describe("task card", () => {
     assert.strictEqual(favoriteMenuBtn.className.includes("task-action-menu-item"), true);
     assert.strictEqual(holdBtn.className.includes("task-action-menu-item"), true);
     assert.strictEqual(favoriteMenuBtn.innerHTML.includes("Favorite"), true);
-    assert.strictEqual(editMenuBtn.style.borderColor, themeColors.green500);
-    assert.strictEqual(editMenuBtn.style.color, themeColors.green500);
+    assert.strictEqual(editMenuBtn.style.color, undefined);
+    assert.strictEqual(editMenuBtn.attributes["aria-keyshortcuts"], "E");
+    assert.strictEqual(findByTestAttr(editMenuBtn, "task-menu-edit-shortcut")?.textContent, "E");
     assert.deepStrictEqual(
       Array.from(menu.children).map((node) => node.attributes?.["data-test-skedpal"]),
       [

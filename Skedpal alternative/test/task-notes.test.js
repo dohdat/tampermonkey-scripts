@@ -908,6 +908,9 @@ describe("task notes", () => {
 
       assert.strictEqual(holder.dataset.editorState, "ready");
       assert.strictEqual(editorConfig.placeholder, "");
+      assert.strictEqual(editorConfig.i18n.messages.ui.popover.Filter, "Find an action");
+      assert.strictEqual(editorConfig.i18n.messages.blockTunes.delete.Delete, "Delete block");
+      assert.deepEqual(editorConfig.tunes, ["moveUp", "moveDown", "delete"]);
       assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "underline", "strikethrough"]);
       assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
@@ -927,6 +930,8 @@ describe("task notes", () => {
         ["Convert to", "Show in title", "Move up", "Delete", "Move down"]
       );
       assert.strictEqual(checklistSettings[1].name, "task-notes-checklist-title");
+      assert.match(checklistSettings[1].icon, /data-test-skedpal="task-notes-checklist-title-icon"/);
+      assert.doesNotMatch(checklistSettings[1].icon, /<circle/);
       assert.strictEqual(checklistSettings[1].isActive(), false);
       assert.strictEqual(checklistSettings[1].toggle, true);
       await checklistSettings[1].onActivate();
@@ -981,7 +986,7 @@ describe("task notes", () => {
             defaultPrevented = true;
           }
         });
-        assert.strictEqual(propagationStopped, true);
+        assert.strictEqual(propagationStopped, eventInit.type !== "mouseup");
         assert.strictEqual(defaultPrevented, false);
       });
       editorConfig.onChange();

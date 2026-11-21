@@ -4,6 +4,7 @@ import {
   closeIconSvg,
   copyIconSvg,
   grammarSuccessIconSvg,
+  moreHorizontalIconSvg,
   removeAllIconSvg
 } from "../constants.js";
 import { writeTextToClipboard } from "../clipboard.js";
@@ -102,6 +103,7 @@ function buildTaskNotesStaticBody(notesHtml) {
 export function buildTaskNotesEditorHolder({ notesEmpty = false } = {}) {
   const holder = document.createElement("div");
   holder.className = "task-notes-editorjs";
+  holder.tabIndex = -1;
   holder.setAttribute("data-test-skedpal", TASK_NOTES_EDITOR_TEST_ATTR);
   holder.dataset.editorState = "loading";
   holder.dataset.notesEmpty = notesEmpty ? "true" : "false";
@@ -128,6 +130,40 @@ function buildTaskNotesActionButton({ label, iconSvg, testId, iconTestId, varian
   });
 }
 
+function buildTaskNotesClearMenu() {
+  const trigger = buildTaskNotesActionButton({
+    label: "More note actions",
+    iconSvg: moreHorizontalIconSvg,
+    testId: "task-notes-more",
+    iconTestId: "task-notes-more-icon"
+  });
+  const menu = document.createElement("div");
+  menu.className = "task-notes-section__menu";
+  menu.setAttribute("data-test-skedpal", "task-notes-action-menu");
+  menu.setAttribute("popover", "auto");
+  menu.setAttribute("role", "group");
+  menu.setAttribute("aria-label", "Note actions");
+  menu.setAttribute("autofocus", "");
+  menu.tabIndex = -1;
+  trigger.popoverTargetElement = menu;
+
+  const clearButton = document.createElement("button");
+  clearButton.type = "button";
+  clearButton.className = "task-notes-section__menu-action";
+  clearButton.setAttribute("data-test-skedpal", "task-notes-clear");
+  const icon = document.createElement("span");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("data-test-skedpal", "task-notes-clear-icon");
+  icon.innerHTML = removeAllIconSvg;
+  const label = document.createElement("span");
+  label.setAttribute("data-test-skedpal", "task-notes-clear-label");
+  label.textContent = "Clear notes";
+  clearButton.appendChild(icon);
+  clearButton.appendChild(label);
+  menu.appendChild(clearButton);
+  return { trigger, menu, clearButton };
+}
+
 export function buildTaskNotesActions({ task, editorActions }) {
   const actions = document.createElement("div");
   actions.className = "task-notes-section__actions";
@@ -140,13 +176,7 @@ export function buildTaskNotesActions({ task, editorActions }) {
     testId: "task-notes-copy",
     iconTestId: "task-notes-copy-icon"
   });
-  const clearButton = buildTaskNotesActionButton({
-    label: "Clear notes",
-    iconSvg: removeAllIconSvg,
-    testId: "task-notes-clear",
-    iconTestId: "task-notes-clear-icon",
-    variant: "delete"
-  });
+  const { trigger, menu, clearButton } = buildTaskNotesClearMenu();
 
   async function handleCopyNotesClick(event) {
     event.preventDefault();
@@ -178,6 +208,7 @@ export function buildTaskNotesActions({ task, editorActions }) {
   async function handleClearNotesClick(event) {
     event.preventDefault();
     event.stopPropagation();
+    menu.hidePopover?.();
     if (typeof editorActions.clearNotes === "function") {
       await editorActions.clearNotes();
       return;
@@ -185,10 +216,19 @@ export function buildTaskNotesActions({ task, editorActions }) {
     await updateTaskNotesDraft(task, "");
   }
 
+  function handleActionsKeydown(event) {
+    if (event.key !== "Escape" || !menu.matches(":popover-open")) {return;}
+    event.preventDefault();
+    event.stopPropagation();
+    menu.hidePopover();
+  }
+
   copyButton.addEventListener("click", handleCopyNotesClick);
   clearButton.addEventListener("click", handleClearNotesClick);
+  actions.addEventListener("keydown", handleActionsKeydown);
   actions.appendChild(copyButton);
-  actions.appendChild(clearButton);
+  actions.appendChild(trigger);
+  actions.appendChild(menu);
 
   return {
     actions,
@@ -199,6 +239,7 @@ export function buildTaskNotesActions({ task, editorActions }) {
       }
       copyButton.removeEventListener("click", handleCopyNotesClick);
       clearButton.removeEventListener("click", handleClearNotesClick);
+      actions.removeEventListener("keydown", handleActionsKeydown);
     }
   };
 }

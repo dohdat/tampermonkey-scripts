@@ -1,4 +1,5 @@
 import {
+  TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS,
   completionHistoryIconSvg,
   duplicateIconSvg,
   editIconSvg,
@@ -41,26 +42,33 @@ export function buildMenuToggleButton(taskId, menuId) {
 
 function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color }) {
   const btn = document.createElement("button");
+  const shortcut = Object.keys(TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS)
+    .find((key) => TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS[key] === testAttr)?.toUpperCase();
   btn.type = "button";
   Object.entries(dataset || {}).forEach(([key, value]) => {
     btn.dataset[key] = value;
   });
   btn.setAttribute("role", "menuitem");
-  btn.className =
-    "task-action-menu-item flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
-  btn.setAttribute("data-skedpal-tooltip", label);
+  btn.className = "task-action-menu-item";
+  btn.setAttribute("data-skedpal-tooltip", shortcut ? `${label} (${shortcut})` : label);
   btn.setAttribute("data-test-skedpal", testAttr);
-  btn.innerHTML = `${iconSvg}<span>${label}</span>`;
-  if (color) {
-    btn.style.borderColor = color;
-    btn.style.color = color;
+  btn.innerHTML = `${iconSvg}<span data-test-skedpal="${testAttr}-label">${label}</span>`;
+  if (shortcut) {
+    btn.setAttribute("aria-keyshortcuts", shortcut);
+    const key = document.createElement("kbd");
+    key.className = "task-action-menu-shortcut";
+    key.setAttribute("aria-hidden", "true");
+    key.setAttribute("data-test-skedpal", `${testAttr}-shortcut`);
+    key.textContent = shortcut;
+    btn.appendChild(key);
   }
+  if (color) {btn.style.color = color;}
   return btn;
 }
 
 function buildTaskActionMenuDivider() {
   const divider = document.createElement("div");
-  divider.className = "task-action-menu-divider my-1 border-t border-slate-700/80";
+  divider.className = "task-action-menu-divider";
   divider.setAttribute("aria-hidden", "true");
   divider.setAttribute("data-test-skedpal", "task-menu-delete-divider");
   return divider;
@@ -100,14 +108,14 @@ function buildTaskMoreMenuItem(task) {
       }),
       buildTaskActionButton({
         taskId: task.id,
-        label: "Duplicate (D)",
+        label: "Duplicate",
         dataset: { duplicateTask: task.id },
         iconSvg: duplicateIconSvg,
         testAttr: "task-menu-duplicate"
       }),
       buildTaskActionButton({
         taskId: task.id,
-        label: "Remind me (R)",
+        label: "Remind me",
         dataset: { remindTask: task.id },
         iconSvg: reminderIconSvg,
         testAttr: "task-menu-remind"
@@ -118,8 +126,7 @@ function buildTaskMoreMenuItem(task) {
 
 export function buildTaskActionsMenu(task) {
   const menu = document.createElement("div");
-  menu.className =
-    "task-actions-menu absolute left-0 top-full z-20 mt-2 hidden w-56 rounded-xl border-slate-800 bg-slate-950/90 p-2 text-xs text-slate-200 shadow-lg";
+  menu.className = "task-actions-menu absolute left-0 top-full z-20 mt-2 hidden";
   menu.dataset.taskMenu = task.id;
   menu.id = `task-actions-menu-${task.id}`;
   menu.setAttribute("role", "menu");
@@ -127,18 +134,17 @@ export function buildTaskActionsMenu(task) {
   [
     buildTaskActionButton({
       taskId: task.id,
-      label: "Add subtask (A)",
+      label: "Add subtask",
       dataset: { addSubtask: task.id },
       iconSvg: plusIconSvg,
       testAttr: "task-menu-add-subtask"
     }),
     buildTaskActionButton({
       taskId: task.id,
-      label: "Edit (E)",
+      label: "Edit",
       dataset: { edit: task.id },
       iconSvg: editIconSvg,
-      testAttr: "task-menu-edit",
-      color: themeColors.green500
+      testAttr: "task-menu-edit"
     }),
     buildTaskActionButton({
       taskId: task.id,
@@ -158,11 +164,10 @@ export function buildTaskActionsMenu(task) {
     buildTaskActionMenuDivider(),
     buildTaskActionButton({
       taskId: task.id,
-      label: "Delete (X)",
+      label: "Delete",
       dataset: { delete: task.id },
       iconSvg: removeIconSvg,
-      testAttr: "task-menu-delete",
-      color: themeColors.red600
+      testAttr: "task-menu-delete"
     })
   ].forEach((btn) => menu.appendChild(btn));
   return menu;

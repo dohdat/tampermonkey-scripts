@@ -361,7 +361,7 @@ describe("app shell layout", () => {
       !css.includes(".calendar-event-modal__body:has(.calendar-event-modal__notes-editor .ce-popover--opened)")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs{min-height:var(--size-70px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-75))}")
+      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs{min-height:var(--size-70px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-75));border-radius:var(--radius-ui-sm);")
     );
     assert.ok(
       !css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]){padding:')
@@ -1029,18 +1029,18 @@ describe("app shell layout", () => {
   it("styles task action menu rows on hover and open submenu state", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".bg-slate-900\\/95{background-color:rgba(var(--color-slate-800-rgb),.95)}"));
-    assert.ok(css.includes(".bg-slate-950\\/90{background-color:rgba(var(--color-slate-980-rgb),.9)}"));
+    assert.match(css, /\.task-actions-menu,\.task-actions-submenu\{[^}]*background:var\(--color-slate-900\)/);
+    assert.ok(css.includes(".task-action-menu-shortcut{margin-inline-start:auto;flex-shrink:0}"));
     assert.ok(
-      css.includes(".task-action-menu-item:hover,.task-action-menu-item:focus-visible,.task-action-menu-item.task-actions-submenu-toggle-open{border-color:transparent!important;background:rgba(var(--color-lime-400-rgb),.12)!important;outline:none}")
+      css.includes(".task-action-menu-item:hover,.task-action-menu-item:focus-visible,.task-action-menu-item.task-actions-submenu-toggle-open{border-color:transparent!important;background:rgba(var(--color-slate-400-rgb),.13)!important;outline:none}")
     );
     assert.ok(css.includes(':root[data-theme-mode="light"] [data-task-menu-move-search-text][aria-pressed="true"]{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.14)!important;color:var(--color-slate-100)!important}'));
     assert.ok(css.includes(':root[data-theme-mode="light"] [data-task-menu-move-search-text][aria-pressed="true"] [data-test-skedpal$="-check"]{color:var(--color-slate-100)!important}'));
     assert.ok(
-      css.includes(".task-action-menu-item:focus-visible{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.28)}")
+      css.includes(".task-action-menu-item:focus-visible{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-sky-400-rgb),.45)}")
     );
     assert.ok(
-      css.includes(".task-action-menu-item>svg{width:var(--size-16px);height:var(--size-16px);flex:0 0 var(--size-16px)}")
+      css.includes(".task-action-menu-item>svg{width:var(--size-16px);height:var(--size-16px);flex:0 0 var(--size-16px);opacity:.78}")
     );
   });
 

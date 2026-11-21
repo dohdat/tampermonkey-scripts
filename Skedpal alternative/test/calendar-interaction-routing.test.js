@@ -79,7 +79,8 @@ describe("calendar interaction routing", () => {
         },
         {
           eventTitle: "Fallback title",
-          eventLink: "https://example.com"
+          eventLink: "https://example.com",
+          eventAllDay: "true"
         }
       ),
       {
@@ -87,6 +88,7 @@ describe("calendar interaction routing", () => {
         calendarId: "cal-2",
         title: "Fallback title",
         link: "https://example.com",
+        allDay: true,
         start: "start",
         end: "end"
       }
@@ -231,6 +233,7 @@ describe("calendar interaction routing", () => {
       calendarId: "cal-1",
       title: "External meeting",
       link: "https://example.com",
+      allDay: false,
       start: "start",
       end: "end"
     });

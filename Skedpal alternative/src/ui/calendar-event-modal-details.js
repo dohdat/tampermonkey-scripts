@@ -1,12 +1,15 @@
-import { findVideoMeetingUrl, parseExternalEventTitle } from "./calendar-external-title.js";
+import { buildExternalDetailRows } from "./calendar-event-modal-external-rows.js";
 import { buildTaskModifiedTimeMapIndicator } from "./calendar-event-icons.js";
 import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
-import { calendarIconSvg, CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, closeIconSvg, noteIconSvg, subtaskIconSvg, THREE, TWO } from "./constants.js";
+import {
+  CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ICONS,
+  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, closeIconSvg, linkIconSvg, THREE, TWO
+} from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
 import { buildTaskNotesActions, buildTaskNotesEditorHolder } from "./tasks/task-card-details.js";
 import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
-import { extractTaskNotesPlainText, renderTaskNotesHtml } from "./tasks/task-notes.js";
+import { renderTaskNotesHtml } from "./tasks/task-notes.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
 import { setTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
@@ -17,11 +20,6 @@ import { deferCalendarEventChecklistTitle, getDeferredCalendarEventChecklistTitl
 let detailZoomButtons = [], detailZoomHandler = null, detailActionButtons = [], detailActionHandler = null;
 let detailDateClearButtons = [], detailDateClearHandler = null, detailNotesEditorCleanups = [];
 const CALENDAR_EVENT_NOTES_SCROLL_CONTROL_CLASSES = Object.freeze(["ce-toolbar__plus", "ce-toolbar__settings-btn", "ce-popover", "ce-conversion-toolbar", "ce-settings"]);
-
-function pushDetailRow(rows, label, value, extra = {}) {
-  if (!value) {return;}
-  rows.push({ label, value, ...extra });
-}
 
 function truncateMiddle(value, maxLength = CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH) {
   const text = typeof value === "string" ? value.trim() : "";
@@ -62,7 +60,7 @@ function applyLinkValueAttributes(node, row, index) {
   node.rel = "noopener noreferrer";
   node.textContent = getTaskLinkLabel(row, getCompactLinkLabel(row.value));
   node.title = row.value;
-  node.setAttribute("aria-label", `Open ${row.label.toLowerCase()}: ${row.value}`);
+  node.setAttribute("aria-label", row.linkTitle || `Open ${row.label.toLowerCase()}: ${row.value}`);
   node.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
 }
 
@@ -293,67 +291,43 @@ function appendDetailInlineIndicators(value, row) {
   value.appendChild(buildTaskModifiedTimeMapIndicator());
 }
 
-const TASK_DETAIL_SECTION_ICON_BY_TITLE = Object.freeze({
-  Hierarchy: subtaskIconSvg,
-  Constraints: calendarIconSvg,
-  Details: noteIconSvg,
-  Calendar: calendarIconSvg
-});
-
-function createTaskDetailSection(title, testId) {
+function createDetailSection(testId, title = "") {
   const section = document.createElement("section");
-  section.className = "task-modal__section calendar-event-modal__detail-section";
-  section.dataset.collapsed = "false";
-  section.setAttribute("data-collapsed", "false");
+  section.className = "calendar-event-modal__detail-section";
   section.setAttribute("data-test-skedpal", testId);
 
-  const header = document.createElement("div");
-  header.className = "task-modal__section-header calendar-event-modal__detail-section-header";
-  header.setAttribute("data-test-skedpal", `${testId}-header`);
-
-  const icon = document.createElement("div");
-  icon.className = "task-modal__section-icon calendar-event-modal__detail-section-icon";
-  icon.innerHTML = TASK_DETAIL_SECTION_ICON_BY_TITLE[title] || noteIconSvg;
-  icon.setAttribute("data-test-skedpal", `${testId}-icon`);
-
-  const text = document.createElement("div");
-  text.className = "task-modal__section-text";
-  text.setAttribute("data-test-skedpal", `${testId}-text`);
-
-  const heading = document.createElement("h4");
-  heading.className = "task-modal__section-title calendar-event-modal__detail-section-title";
-  heading.textContent = title;
-  heading.setAttribute("data-test-skedpal", `${testId}-title`);
-  text.appendChild(heading);
-  header.appendChild(icon);
-  header.appendChild(text);
+  if (title) {
+    const heading = document.createElement("h4");
+    heading.className = "sr-only";
+    heading.textContent = title;
+    heading.setAttribute("data-test-skedpal", `${testId}-title`);
+    section.appendChild(heading);
+  }
 
   const body = document.createElement("div");
-  body.className = "task-modal__section-content calendar-event-modal__detail-section-body";
+  body.className = "calendar-event-modal__detail-section-body";
   body.setAttribute("data-test-skedpal", `${testId}-body`);
-
-  section.appendChild(header);
   section.appendChild(body);
   return { section, body };
 }
 
-function createExternalDetailSection(testId) {
-  const section = document.createElement("section");
-  section.className =
-    "task-modal__section calendar-event-modal__detail-section calendar-event-modal__detail-section--external";
-  section.dataset.collapsed = "false";
-  section.setAttribute("data-collapsed", "false");
-  section.setAttribute("data-test-skedpal", testId);
-
-  const body = document.createElement("div");
-  body.className = "task-modal__section-content calendar-event-modal__detail-section-body";
-  body.setAttribute("data-test-skedpal", `${testId}-body`);
-
-  section.appendChild(body);
-  return { section, body };
+function appendDetailRowIcon(wrap, row) {
+  const iconSvg = row.isLink ? linkIconSvg : CALENDAR_EVENT_DETAIL_ICONS[row.label];
+  if ((!iconSvg && !row.swatchColor) || row.multiline) {return;}
+  const icon = document.createElement("span");
+  icon.className = "calendar-event-modal__detail-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("data-test-skedpal", "calendar-event-modal-detail-icon");
+  if (row.swatchColor) {
+    icon.classList.add("calendar-event-modal__detail-icon--swatch");
+    icon.style.backgroundColor = row.swatchColor;
+  } else {
+    icon.innerHTML = iconSvg;
+  }
+  wrap.appendChild(icon);
 }
 
-function appendTaskDetailRow(container, row, index, context = {}) {
+function buildDetailRowFrame(row, external) {
   const wrap = document.createElement("div");
   wrap.className = "calendar-event-modal__detail-row";
   wrap.setAttribute("data-test-skedpal", "calendar-event-modal-detail-row");
@@ -362,8 +336,19 @@ function appendTaskDetailRow(container, row, index, context = {}) {
   label.textContent = row.label;
   label.setAttribute("data-test-skedpal", "calendar-event-modal-detail-label");
   if (row.multiline) {
+    wrap.classList.add("calendar-event-modal__detail-row--multiline");
     label.classList.add("calendar-event-modal__detail-label--multiline");
   }
+  if (external && row.isLink) {
+    wrap.classList.add("calendar-event-modal__detail-row--external-link");
+    label.classList.add("sr-only");
+  }
+  wrap.appendChild(label);
+  return wrap;
+}
+
+function appendTaskDetailRow(container, row, index, context = {}) {
+  const wrap = buildDetailRowFrame(row, context.external);
   const value = buildDetailValueNode(row);
   if (row.isLink) {
     applyLinkValueAttributes(value, row, index);
@@ -379,8 +364,8 @@ function appendTaskDetailRow(container, row, index, context = {}) {
   if (row.textColor) {
     value.style.color = row.textColor;
   }
-  wrap.appendChild(label);
   wrap.appendChild(value);
+  appendDetailRowIcon(wrap, row);
   container.appendChild(wrap);
 }
 
@@ -412,48 +397,6 @@ function clearDetailContainer(container) {
   if (Array.isArray(container.children)) {
     container.children.length = 0;
   }
-}
-
-function normalizeComparableUrl(value) {
-  const text = typeof value === "string" ? value.trim() : "";
-  if (!text) {return "";}
-  try {
-    const url = new URL(text);
-    url.hash = "";
-    return url.toString();
-  } catch {
-    return text;
-  }
-}
-
-function pushExternalLinkRows(rows, meetingLink, calendarLink) {
-  const hasDistinctLinks =
-    meetingLink &&
-    calendarLink &&
-    normalizeComparableUrl(meetingLink) !== normalizeComparableUrl(calendarLink);
-  if (hasDistinctLinks) {
-    pushDetailRow(rows, "Meeting", meetingLink, { isLink: true });
-    pushDetailRow(rows, "Calendar Link", calendarLink, { isLink: true });
-    return;
-  }
-  pushDetailRow(rows, "Link", meetingLink || calendarLink, { isLink: true });
-}
-
-function buildExternalDetailRows(event) {
-  const rows = [];
-  const { embeddedUrl } = parseExternalEventTitle(event?.title || "");
-  const meetingLink = findVideoMeetingUrl(event?.description || "", embeddedUrl);
-  const calendarLink = typeof event?.link === "string" ? event.link.trim() : "";
-  const description = extractTaskNotesPlainText(event?.description || "");
-  const guests = (Array.isArray(event?.attendees) ? event.attendees : [])
-    .map((attendee) => attendee?.email || "")
-    .filter(Boolean)
-    .join(", ");
-  pushDetailRow(rows, "Calendar", event.calendarId || "");
-  pushDetailRow(rows, "Guests", guests);
-  pushExternalLinkRows(rows, meetingLink, calendarLink);
-  pushDetailRow(rows, "Description", description, { multiline: true });
-  return rows;
 }
 
 function handleDetailZoomClick(event) {
@@ -588,7 +531,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
       (sectionConfig.labelPrefixes || []).some((prefix) => row.label.startsWith(prefix))
     );
     if (!sectionRows.length) {return;}
-    const { section, body } = createTaskDetailSection(sectionConfig.title, sectionConfig.testId);
+    const { section, body } = createDetailSection(sectionConfig.testId, sectionConfig.title);
     if (typeof sectionConfig.render === "function") {
       sectionConfig.render(body, sectionRows);
     } else {
@@ -609,9 +552,9 @@ export function renderExternalDetailRows(event, container) {
   container.classList?.add("calendar-event-modal__details--external");
   const rows = buildExternalDetailRows(event);
   if (!rows.length) {return;}
-  const { section, body } = createExternalDetailSection("calendar-event-modal-external-section");
+  const { section, body } = createDetailSection("calendar-event-modal-external-section");
   rows.forEach((row, index) => {
-    appendTaskDetailRow(body, row, index);
+    appendTaskDetailRow(body, row, index, { external: true });
   });
   container.appendChild(section);
 }

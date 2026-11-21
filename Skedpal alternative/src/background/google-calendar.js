@@ -95,7 +95,10 @@ export function normalizeGoogleEvent(event, calendarId, options = {}) {
   const cancelled = normalizeCancelledEvent(event, calendarId, options.includeCancelled);
   if (cancelled) {return cancelled;}
   if (event.status === "cancelled") {return null;}
-  return normalizeTimedEvent(event, calendarId);
+  const normalized = normalizeTimedEvent(event, calendarId);
+  if (!normalized) {return null;}
+  const organizer = event.organizer;
+  return { ...normalized, location: event.location || "", organizer: organizer ? { email: organizer.email || "", displayName: organizer.displayName || "" } : null };
 }
 
 export function normalizeBusyBlocks(calendarId, busyRanges = []) {
@@ -149,7 +152,7 @@ function appendExtendedPropertyFilters(params, filters) {
 }
 
 const DEFAULT_EVENTS_FIELDS =
-  "items(id,summary,description,htmlLink,start,end,updated,colorId,status,attendees(email,displayName,responseStatus,self,organizer),extendedProperties,transparency),nextPageToken,nextSyncToken";
+  "items(id,summary,description,htmlLink,start,end,updated,colorId,status,location,organizer(email,displayName),attendees(email,displayName,responseStatus,self,organizer),extendedProperties,transparency),nextPageToken,nextSyncToken";
 const BUSY_EVENTS_FIELDS =
   "items(start,end,status,transparency),nextPageToken";
 

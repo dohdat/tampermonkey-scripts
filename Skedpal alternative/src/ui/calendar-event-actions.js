@@ -65,6 +65,14 @@ function getCalendarEventActionIconMarkup(action, config) {
   return config.iconSvg;
 }
 
+function renderCalendarEventAction(button, iconSvg, label, setTooltip) {
+  button.innerHTML = iconSvg;
+  setTooltip?.(button, label);
+  if (!button.classList?.contains?.("task-action-menu-item")) {return;}
+  button.append(label);
+  button.removeAttribute("data-skedpal-tooltip");
+}
+
 function getCalendarEventCompleteTooltip(checked, disabled) {
   if (checked) {return "Mark incomplete";}
   if (disabled) {return "Complete every checklist item first";}
@@ -89,8 +97,7 @@ export function applyCalendarEventActionIcons(buttons = [], setTooltip) {
     const action = button?.dataset?.calendarEventAction;
     const config = action ? CALENDAR_EVENT_ACTION_ICON_MAP[action] : null;
     if (!button || !config) {return;}
-    button.innerHTML = getCalendarEventActionIconMarkup(action, config);
-    setTooltip?.(button, config.tooltip);
+    renderCalendarEventAction(button, getCalendarEventActionIconMarkup(action, config), config.tooltip, setTooltip);
   });
 }
 
@@ -98,10 +105,10 @@ export function setExternalCalendarEventCollapseButtonState(buttons = [], collap
   const button = buttons.find((item) => item?.dataset?.calendarEventAction === "collapse");
   if (!button) {return;}
   const isCollapsed = Boolean(collapsed);
-  button.innerHTML = isCollapsed ? eyeIconSvg : eyeOffIconSvg;
+  const label = isCollapsed ? "Expand on calendar" : "Collapse on calendar";
+  renderCalendarEventAction(button, isCollapsed ? eyeIconSvg : eyeOffIconSvg, label, setTooltip);
   button.setAttribute?.("aria-pressed", isCollapsed ? "true" : "false");
-  button.setAttribute?.("aria-label", isCollapsed ? "Expand on calendar" : "Collapse on calendar");
-  setTooltip?.(button, isCollapsed ? "Expand on calendar" : "Collapse on calendar");
+  button.setAttribute?.("aria-label", label);
 }
 
 export function setActionButtonVisibility(buttons = [], visibility = {}) {

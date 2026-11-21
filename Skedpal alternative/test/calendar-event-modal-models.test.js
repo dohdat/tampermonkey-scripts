@@ -40,7 +40,7 @@ describe("calendar event modal models", () => {
     );
 
     assert.strictEqual(model.title, "Untitled task");
-    assert.strictEqual(model.timeText, "");
+    assert.strictEqual(model.timing, null);
     assert.strictEqual(model.completeChecked, true);
     assert.strictEqual(model.deferValue, "2026-04-20");
   });
@@ -92,7 +92,29 @@ describe("calendar event modal models", () => {
     });
 
     assert.strictEqual(model.title, "External meeting");
-    assert.ok(model.timeText.includes("|"));
+    assert.match(model.timing.range, /9:00.*10:00/);
+    assert.match(model.timing.date, /20/);
+    assert.strictEqual(model.timing.duration, "1h");
+  });
+
+  it("shows inclusive dates for all-day events", () => {
+    const start = new Date(2026, 10, 20);
+    const end = new Date(2026, 10, 22);
+    const model = buildExternalCalendarEventModalModel({ start, end, allDay: true });
+
+    assert.strictEqual(model.timing.range, "All day");
+    assert.match(model.timing.date, /20.*21/);
+    assert.strictEqual(model.timing.duration, "");
+  });
+
+  it("keeps both dates visible for overnight events", () => {
+    const start = new Date(2026, 10, 20, 23, 30);
+    const end = new Date(2026, 10, 21, 1);
+    const model = buildExternalCalendarEventModalModel({ start, end });
+
+    assert.match(model.timing.range, /20.*21/);
+    assert.strictEqual(model.timing.duration, "1h 30m");
+    assert.strictEqual(model.timing.date, "");
   });
 
   it("resolves the zoom target to a parent task when present", () => {

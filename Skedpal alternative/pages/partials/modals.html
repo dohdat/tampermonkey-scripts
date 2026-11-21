@@ -1718,144 +1718,59 @@
   aria-labelledby="calendar-event-modal-title"
   aria-describedby="calendar-event-modal-time"
 >
-  <div class="task-modal__panel task-modal__panel--surface task-modal__panel--task calendar-event-modal__panel">
-      <div class="task-modal__header task-modal__header--task calendar-event-modal__header">
-        <div
-          class="calendar-event-modal__summary"
-          data-test-skedpal="calendar-event-modal-header-main"
-        >
-          <p
-            id="calendar-event-modal-eyebrow"
-            class="task-modal__eyebrow calendar-event-modal__eyebrow"
-            data-test-skedpal="calendar-event-modal-eyebrow"
-          >
-            
-          </p>
-          <div class="calendar-event-modal__title-row" data-test-skedpal="calendar-event-modal-title-row">
-            <button
-              type="button"
-              class="calendar-event-modal__icon-btn"
-              data-calendar-event-action="complete"
-              data-test-skedpal="calendar-event-modal-complete-btn"
-              aria-label="Mark task complete"
-            ></button>
-            <h3
-              id="calendar-event-modal-title"
-              class="task-modal__title"
-              data-test-skedpal="calendar-event-modal-title"
-            ></h3>
-            <span
-              id="calendar-event-modal-priority"
-              class="calendar-event-modal__priority hidden"
-              data-test-skedpal="calendar-event-modal-priority"
-              hidden
-            ></span>
-          </div>
-          <p
-            id="calendar-event-modal-time"
-            class="task-modal__subtitle calendar-event-modal__time"
-            data-test-skedpal="calendar-event-modal-time"
-          ></p>
-        </div>
+  <div class="task-modal__panel task-modal__panel--surface task-modal__panel--task calendar-event-modal__panel" data-test-skedpal="calendar-event-modal-panel">
+    <div class="task-modal__header calendar-event-modal__header" data-test-skedpal="calendar-event-modal-header-main">
       <div class="calendar-event-modal__actions" data-test-skedpal="calendar-event-modal-actions">
-        <div
-          id="calendar-event-modal-toolbar"
-          class="calendar-event-modal__toolbar"
-          data-test-skedpal="calendar-event-modal-toolbar"
-        >
-          <button
-            type="button"
-            class="calendar-event-modal__icon-btn"
-            data-calendar-event-action="zoom"
-            data-test-skedpal="calendar-event-modal-zoom"
-            aria-label="Zoom to task"
-          ></button>
-          <button
-            type="button"
-            class="calendar-event-modal__icon-btn"
-            data-calendar-event-action="defer"
-            data-test-skedpal="calendar-event-modal-defer"
-            aria-label="Defer task"
-          ></button>
-          <button
-            type="button"
-            class="calendar-event-modal__icon-btn"
-            data-calendar-event-action="history"
-            data-test-skedpal="calendar-event-modal-history"
-            aria-label="Open completion history"
-          ></button>
+        <span id="calendar-event-modal-priority" class="calendar-event-modal__priority hidden" data-test-skedpal="calendar-event-modal-priority" hidden></span>
+        <div id="calendar-event-modal-toolbar" class="calendar-event-modal__toolbar" data-test-skedpal="calendar-event-modal-toolbar">
           <button
             type="button"
             class="calendar-event-modal__icon-btn"
             data-calendar-event-action="edit"
             data-test-skedpal="calendar-event-modal-edit"
-            aria-label="Edit task"
+            aria-label="Edit"
           ></button>
-          <button
-            type="button"
-            class="calendar-event-modal__icon-btn"
-            data-calendar-event-action="duplicate"
-            data-test-skedpal="calendar-event-modal-duplicate"
-            aria-label="Duplicate calendar event"
-          ></button>
-          <button
-            type="button"
-            class="calendar-event-modal__icon-btn"
-            data-calendar-event-action="collapse"
-            data-test-skedpal="calendar-event-modal-collapse"
-            aria-label="Collapse on calendar"
-          ></button>
-          <button
-            type="button"
-            class="calendar-event-modal__icon-btn"
-            data-calendar-event-action="delete"
-            data-test-skedpal="calendar-event-modal-delete"
-            aria-label="Delete task"
-          ></button>
-            <input
-              id="calendar-event-modal-defer-date"
-              type="text"
-              class="calendar-event-modal__defer-input"
-              data-date-picker="true"
-              data-date-picker-hours="true"
-              data-date-picker-manual="true"
-              data-date-picker-default-next-day-when-today="true"
-              data-date-picker-skip-open-animation="true"
-              data-test-skedpal="calendar-event-modal-defer-date"
-            />
+          <span data-test-skedpal="calendar-event-modal-more-control"></span>
         </div>
-        <button
-          type="button"
-          class="modal-close-btn"
-          data-calendar-event-close
-          aria-label="Close task preview"
-          data-test-skedpal="calendar-event-modal-close"
-        >
-          <svg
-            class="modal-close-icon"
-            aria-hidden="true"
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            data-test-skedpal="modal-close-icon"
-          >
-            <path
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M6 18 17.94 6M18 18 6.06 6"
-            ></path>
+        <button type="button" class="modal-close-btn" data-calendar-event-close aria-label="Close preview" data-test-skedpal="calendar-event-modal-close">
+          <svg class="modal-close-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-test-skedpal="modal-close-icon">
+            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 17.94 6M18 18 6.06 6"></path>
           </svg>
-          <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
         </button>
       </div>
+      <div class="calendar-event-modal__title-row" data-test-skedpal="calendar-event-modal-title-row">
+        <button
+          type="button"
+          class="calendar-event-modal__icon-btn"
+          data-calendar-event-action="complete"
+          data-test-skedpal="calendar-event-modal-complete-btn"
+          aria-label="Mark task complete"
+        ></button>
+        <h3 id="calendar-event-modal-title" class="task-modal__title" data-test-skedpal="calendar-event-modal-title"></h3>
+      </div>
+      <div id="calendar-event-modal-menu" class="task-actions-submenu calendar-event-modal__menu" popover="auto" role="group" aria-label="More actions" data-test-skedpal="calendar-event-modal-menu">
+        <button type="button" class="task-action-menu-item" data-calendar-event-action="zoom" data-test-skedpal="calendar-event-modal-zoom" aria-label="Zoom in"></button>
+        <button type="button" class="task-action-menu-item" data-calendar-event-action="defer" data-test-skedpal="calendar-event-modal-defer" aria-label="Defer"></button>
+        <button type="button" class="task-action-menu-item" data-calendar-event-action="history" data-test-skedpal="calendar-event-modal-history" aria-label="Completion history"></button>
+        <button type="button" class="task-action-menu-item" data-calendar-event-action="duplicate" data-test-skedpal="calendar-event-modal-duplicate" aria-label="Duplicate"></button>
+        <button type="button" class="task-action-menu-item" data-calendar-event-action="collapse" data-test-skedpal="calendar-event-modal-collapse" aria-label="Collapse on calendar"></button>
+        <button type="button" class="task-action-menu-item" data-calendar-event-action="delete" data-test-skedpal="calendar-event-modal-delete" aria-label="Delete"></button>
+      </div>
+      <input
+        id="calendar-event-modal-defer-date"
+        type="text"
+        class="calendar-event-modal__defer-input"
+        data-date-picker="true"
+        data-date-picker-hours="true"
+        data-date-picker-manual="true"
+        data-date-picker-default-next-day-when-today="true"
+        data-date-picker-skip-open-animation="true"
+        data-test-skedpal="calendar-event-modal-defer-date"
+      />
     </div>
-    <div class="task-modal__form task-modal__form--task calendar-event-modal__body">
-      <div
-        id="calendar-event-modal-details"
-        class="calendar-event-modal__details"
-        data-test-skedpal="calendar-event-modal-details"
-      ></div>
+    <div class="task-modal__form task-modal__form--task calendar-event-modal__body" data-test-skedpal="calendar-event-modal-body">
+      <div id="calendar-event-modal-time" class="calendar-event-modal__timing" data-test-skedpal="calendar-event-modal-time"></div>
+      <div id="calendar-event-modal-details" class="calendar-event-modal__details" data-test-skedpal="calendar-event-modal-details"></div>
     </div>
   </div>
 </div>

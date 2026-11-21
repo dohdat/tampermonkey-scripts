@@ -50,15 +50,9 @@ describe("animation styles", () => {
     assert.ok(!css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="calendar-view"]:not(.hidden){animation:none}'));
     assert.ok(css.includes(".notification-center{"));
     assert.ok(css.includes(".sidebar-fav-group-list,.sidebar-fav-sub-list{"));
-    assert.ok(css.includes("transition:max-height var(--motion-fast) ease,opacity var(--motion-fast) ease,transform var(--motion-fast) ease"));
-    assert.ok(css.includes(".sidebar-fav-group-list[data-collapsed=\"true\"],.sidebar-fav-sub-list[data-collapsed=\"true\"]{opacity:0;transform:translateY(-4px)}"));
-    assert.ok(css.includes(".sidebar-fav-group-chevron{display:flex;align-items:center;justify-content:center;flex:0 0 var(--size-20px);width:var(--size-20px);height:var(--size-20px);color:var(--color-slate-300);opacity:0;transition:transform var(--motion-fast) ease,opacity var(--motion-fast) ease,color var(--motion-fast) ease}"));
-    assert.ok(css.includes(".sidebar-fav-group-header:hover .sidebar-fav-group-chevron,.sidebar-fav-group-header:focus-visible .sidebar-fav-group-chevron{color:var(--color-slate-100);opacity:1}"));
-    assert.ok(css.includes(".sidebar-fav-item{display:flex;box-sizing:border-box;align-items:center;gap:var(--space-0-4);width:100%;max-width:100%;min-width:0;min-height:var(--size-35px);overflow:hidden;"));
-    assert.ok(css.includes(".sidebar-fav-count{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--size-20px);height:var(--size-18px);"));
-    assert.ok(css.includes(".sidebar-fav-item.is-active,.sidebar-fav-group-header.is-active{background:rgba(var(--color-slate-600-rgb), .58);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb), .03),0 10px 20px rgba(var(--color-black-rgb), .16)}"));
-    assert.ok(css.includes(".sidebar-fav-sub-toggle{display:flex;align-items:center;justify-content:center;flex:0 0 var(--size-20px);width:var(--size-20px);height:var(--size-20px);color:var(--color-slate-300);opacity:0;transition:opacity var(--motion-fast) ease,color var(--motion-fast) ease}"));
-    assert.ok(css.includes(".sidebar-fav-item:hover .sidebar-fav-sub-toggle,.sidebar-fav-item:focus-visible .sidebar-fav-sub-toggle{color:var(--color-slate-100);opacity:1}"));
+    assert.ok(css.includes(".sidebar-fav-group-chevron{transition:opacity var(--motion-fast) ease,transform var(--motion-slow) ease-in-out}"));
+    assert.match(css, /\.sidebar-fav-sub-chevron\{[^}]*transition:transform var\(--motion-slow\) ease-in-out/);
+    assert.ok(css.includes(".sidebar-fav-group-header:is(:hover,:focus-visible,.is-collapsed) .sidebar-fav-group-chevron,.sidebar-fav-item:is(:hover,:focus-visible,.is-collapsed) .sidebar-fav-sub-toggle{opacity:1}"));
   });
 
   it("disables the added UI animations when reduced motion is requested", () => {
@@ -187,7 +181,7 @@ describe("animation styles", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--space-0-35) var(--size-8px);border-radius:var(--radius-ui-sm)}'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-complete{top:calc(var(--space-0-15) + var(--size-1px))}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task:not(.calendar-event--inline-task) .calendar-event-complete{top:calc(var(--space-0-15) + var(--size-1px))}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-4px) var(--size-6px) var(--size-4px) var(--size-8px);border-radius:var(--radius-ui-sm);box-shadow:0 8px 18px rgba(var(--color-black-rgb),.14)}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-title,'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-time{padding-left:calc(var(--size-20px) + var(--space-0-45));padding-right:0}'));
@@ -195,8 +189,8 @@ describe("animation styles", () => {
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:calc(var(--size-10px) + var(--size-4px));padding-right:0}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="day"] .calendar-event--external .calendar-event-title,'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"] .calendar-event--external .calendar-event-title{padding-left:calc(var(--size-20px) + var(--space-0-15) - var(--size-12px) - var(--space-0-35))}'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="day"] .calendar-event--task .calendar-event-complete,'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"] .calendar-event--task .calendar-event-complete{top:calc(var(--space-0-35) - var(--size-2px))}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="day"] .calendar-event--task:not(.calendar-event--inline-task) .calendar-event-complete,'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"] .calendar-event--task:not(.calendar-event--inline-task) .calendar-event-complete{top:calc(var(--space-0-35) - var(--size-2px))}'));
     assert.ok(css.includes('.calendar-event{position:absolute;z-index:1;'));
     assert.ok(css.includes(".calendar-event-complete__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease}"));
     assert.ok(!css.includes(".calendar-event-complete__icon--hover{position:absolute;inset:0;opacity:0;transform:scale(.72)}"));

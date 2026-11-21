@@ -30,6 +30,7 @@ export function buildExternalFallbackEvent(eventMeta, dataset = {}) {
     calendarId: eventMeta.calendarId,
     title: dataset.eventTitle || "Calendar event",
     link: dataset.eventLink || "",
+    allDay: dataset.eventAllDay === "true",
     start: eventMeta.start,
     end: eventMeta.end
   };

@@ -24,6 +24,7 @@ export function applyCalendarEventAccessibility(block, item, options = {}) {
   block.tabIndex = 0;
   block.setAttribute("tabindex", "0");
   block.setAttribute("role", "button");
+  block.setAttribute("aria-haspopup", "dialog");
   block.setAttribute(
     "aria-label",
     buildCalendarEventAriaLabel(item, Boolean(options.allDay))

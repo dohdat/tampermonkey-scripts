@@ -204,8 +204,9 @@ describe("app shell layout", () => {
     assert.ok(normalizedIndexMarkup.includes('id="task-guests-entry"'));
     assert.ok(normalizedIndexMarkup.includes('placeholder="Add guest email"'));
     assert.ok(normalizedIndexMarkup.includes('id="task-guests"'));
-    assert.ok(normalizedModals.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-default-next-day-when-today="true"\n              data-date-picker-skip-open-animation="true"'));
-    assert.ok(normalizedIndexMarkup.includes('id="calendar-event-modal-defer-date"\n              type="text"\n              class="calendar-event-modal__defer-input"\n              data-date-picker="true"\n              data-date-picker-hours="true"\n              data-date-picker-manual="true"\n              data-date-picker-default-next-day-when-today="true"\n              data-date-picker-skip-open-animation="true"'));
+    const deferInput = /id="calendar-event-modal-defer-date"\s+type="text"\s+class="calendar-event-modal__defer-input"\s+data-date-picker="true"\s+data-date-picker-hours="true"\s+data-date-picker-manual="true"\s+data-date-picker-default-next-day-when-today="true"\s+data-date-picker-skip-open-animation="true"/;
+    assert.match(normalizedModals, deferInput);
+    assert.match(normalizedIndexMarkup, deferInput);
     assert.ok(!normalizedModals.includes('data-test-skedpal="calendar-event-modal-pin"'));
     assert.ok(!normalizedIndexMarkup.includes('data-test-skedpal="calendar-event-modal-pin"'));
     assert.ok(normalizedModals.includes('data-test-skedpal="calendar-event-modal-collapse"'));
@@ -346,10 +347,14 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const modals = readProjectFile("pages", "partials", "modals.html");
 
-    assert.match(
-      modals,
-      /<div class="calendar-event-modal__title-row" data-test-skedpal="calendar-event-modal-title-row">[\s\S]*id="calendar-event-modal-title"[\s\S]*<\/div>\s*<p\s+id="calendar-event-modal-time"/
-    );
+    for (const markup of [modals, readProjectFile("pages", "index.html")]) {
+      assert.match(markup, /data-test-skedpal="calendar-event-modal-actions">\s*<span id="calendar-event-modal-priority"/);
+      assert.match(
+        markup,
+        /data-test-skedpal="calendar-event-modal-close"[\s\S]*data-test-skedpal="calendar-event-modal-title-row"[\s\S]*id="calendar-event-modal-title"[\s\S]*data-test-skedpal="calendar-event-modal-body">\s*<div id="calendar-event-modal-time"/
+      );
+    }
+    assert.match(modals, /id="calendar-event-modal-menu"[^>]+popover="auto"[\s\S]*data-calendar-event-action="duplicate"[\s\S]*data-calendar-event-action="delete"/);
     assert.ok(
       css.includes(".calendar-event-modal__detail-link{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;max-width:100%;padding:0;border:0;background:none;color:var(--color-blue-400);text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px);cursor:pointer;transition:color var(--motion-base) ease,text-decoration-color var(--motion-base) ease}")
     );
@@ -371,8 +376,9 @@ describe("app shell layout", () => {
     assert.ok(
       !css.includes(".calendar-event-modal__body:has(.calendar-event-modal__notes-editor .ce-popover--opened)")
     );
-    assert.ok(
-      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs{min-height:var(--size-70px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-75));border-radius:var(--radius-ui-sm);")
+    assert.match(
+      css,
+      /\.calendar-event-modal__notes-editor\.task-notes-editorjs\{[^}]*padding-top:var\(--size-4px\);padding-left:calc\(var\(--calendar-event-notes-toolbar-gutter\) \+ var\(--size-6px\)\)/
     );
     assert.ok(
       !css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]){padding:')
@@ -405,7 +411,7 @@ describe("app shell layout", () => {
       !css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar{transform:")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar__actions{right:auto!important;left:calc(((var(--size-24px) * 2) + var(--space-0-75)) * -1)!important}")
+      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar__actions{right:auto!important;left:calc(var(--calendar-event-notes-toolbar-gutter) * -1)!important}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs .ce-popover,.calendar-event-modal__notes-editor.task-notes-editorjs .ce-conversion-toolbar,.calendar-event-modal__notes-editor.task-notes-editorjs .ce-settings{z-index:calc(var(--z-modal) + 2)!important}")
@@ -413,51 +419,16 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs .ce-popover:not(.ce-popover--inline) > .ce-popover__container{--popover-top:calc(-1 * (var(--offset-from-target) + var(--popover-height,var(--max-height))))}")
     );
-    assert.ok(
-      css.includes(".calendar-event-modal__title-row{display:flex;align-items:center;gap:var(--space-0-45);min-width:0}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__title-row .task-modal__title{min-width:0;flex:1 1 auto;line-height:var(--line-height-snug);overflow-wrap:anywhere}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__time{align-self:flex-start;margin-top:calc(var(--space-0-35) * -1);font-size:var(--font-size-xs);color:var(--color-slate-400);text-align:left;white-space:nowrap}")
-    );
-    assert.ok(
-      css.includes('.calendar-event-modal__summary:has([data-test-skedpal="calendar-event-modal-complete-btn"]:not([hidden])) .calendar-event-modal__time{margin-left:calc(var(--size-26px) + var(--space-0-45))}')
-    );
-    assert.ok(
-      css.includes("@media (max-width:640px){.calendar-event-modal__time{margin-top:0;white-space:normal}}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__header{position:relative;display:block;padding:calc(var(--space-0-45) + var(--size-35px) + var(--space-0-35) + var(--space-0-85)) var(--space-0-75) var(--space-0-35)}")
-    );
-    assert.ok(
-      css.includes('.calendar-event-modal__header::before{content:"";position:absolute;left:0;right:0;top:calc(var(--space-0-75) + var(--size-35px) + var(--space-0-35));height:var(--size-1px);background:rgba(var(--color-lime-400-rgb),.18);pointer-events:none}')
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__panel{display:flex;flex-direction:column;width:min(var(--size-520px),calc(100vw - var(--space-2)));max-width:var(--size-520px);max-height:calc(100vh - var(--space-1));overflow:hidden}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:var(--space-0-45) var(--space-0-75) var(--space-0-75);gap:var(--space-0-5)}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__summary{display:flex;flex-direction:column;gap:var(--space-0-35);min-width:0;width:100%}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__actions{position:absolute;top:var(--space-0-75);right:var(--space-0-75);display:flex;align-items:center;gap:var(--space-0-35);margin-top:0}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__toolbar{display:flex;align-items:center;gap:var(--space-0-35);padding:0;border-radius:var(--radius-ui-sm);border:0;background:transparent}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__actions .calendar-event-modal__icon-btn,.calendar-event-modal__actions .modal-close-btn{width:var(--size-35px);height:var(--size-35px)}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__actions .calendar-event-modal__icon-btn svg,.calendar-event-modal__actions .modal-close-icon{width:var(--size-18px);height:var(--size-18px)}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__actions .modal-close-btn{border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.7);background:rgba(var(--color-slate-900-rgb),.45)}")
-    );
+    assert.match(css, /\.calendar-event-modal__panel\{[^}]*max-width:var\(--size-360px\)/);
+    assert.match(css, /\.calendar-event-modal__header\{[^}]*display:flex;flex-direction:column/);
+    assert.match(css, /\.calendar-event-modal__actions,\.calendar-event-modal__toolbar\{[^}]*align-items:center/);
+    assert.ok(css.includes(".calendar-event-modal__actions :is(.calendar-event-modal__priority,.calendar-event-modal__icon-btn,.modal-close-btn){width:var(--size-28px);height:var(--size-28px)}"));
+    assert.match(css, /\.calendar-event-modal__title-row \.task-modal__title\{[^}]*overflow-wrap:anywhere/);
+    assert.match(css, /\.calendar-event-modal__timing\{[^}]*display:grid/);
+    assert.match(css, /\.calendar-event-modal__body\{[^}]*overflow-y:auto/);
+    assert.match(css, /\.calendar-event-modal__detail-row--multiline>\.calendar-event-modal__detail-value\{grid-column:1\/-1/);
+    assert.match(css, /\.calendar-event-modal__menu\{[^}]*position-try-fallbacks:flip-block/);
+    assert.match(css, /\.calendar-event-modal__menu \.task-drag-handle__dot\{[^}]*margin-inline:calc\(\(var\(--size-16px\) - var\(--size-6px\)\) \/ 2\)/);
     assert.ok(
       css.includes(".calendar-event-modal__icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:0;background:transparent;color:var(--color-slate-300);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}")
     );
@@ -787,11 +758,12 @@ describe("app shell layout", () => {
 
     assert.ok(markup.includes('id="global-search-trigger"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-trigger"'));
-    assert.ok(markup.includes('data-test-skedpal="global-search-trigger-shortcut"'));
-    assert.ok(markup.includes('class="global-search-trigger-shortcut ml-auto" data-test-skedpal="global-search-trigger-shortcut" aria-hidden="true">Ctrl K</span>'));
-    assert.ok(indexMarkup.includes('data-test-skedpal="global-search-trigger-shortcut"'));
+    for (const html of [markup, indexMarkup]) {
+      assert.ok(html.includes('class="sidebar-search-trigger"'));
+      assert.ok(html.includes('aria-keyshortcuts="Control+K Meta+K"'));
+      assert.ok(html.includes('<kbd class="global-search-trigger-shortcut" data-test-skedpal="global-search-trigger-shortcut" aria-hidden="true">Ctrl+K</kbd>'));
+    }
     assert.ok(!markup.includes('data-test-skedpal="global-search-modal-shortcut"'));
-    assert.ok(markup.includes('class="nav-btn sidebar-link sidebar-search-trigger"'));
     assert.ok(markup.includes('id="global-search-modal"'));
     assert.ok(markup.includes('data-test-skedpal="global-search-modal"'));
     assert.ok(markup.includes('id="global-search-input"'));
@@ -866,10 +838,9 @@ describe("app shell layout", () => {
   it("uses a compact sidebar search trigger style", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(
-      css.includes('.sidebar-search-trigger{gap:var(--space-0-6);padding:var(--space-0-55) var(--space-0-75);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb), .18);font-size:var(--font-size-sm)}')
-    );
-    assert.ok(css.includes(".global-search-trigger-shortcut{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-26px);padding:0 var(--space-0-5);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.26);color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);line-height:1;white-space:nowrap}"));
+    assert.match(css, /\.sidebar-search-trigger\{[^}]*min-height:var\(--size-35px\);[^}]*box-shadow:inset 0 0 0 var\(--size-1px\)/);
+    assert.match(css, /\.sidebar-search-trigger:focus-visible\{outline:var\(--size-2px\) solid/);
+    assert.match(css, /\.global-search-trigger-shortcut\{[^}]*flex-shrink:0;[^}]*min-height:var\(--size-18px\)/);
     assert.ok(!css.includes(".global-search-shortcut"));
     assert.ok(
       css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none;overscroll-behavior:contain}")
@@ -1001,17 +972,27 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes(".sidebar-fav-group-list,.sidebar-fav-sub-list{display:grid;box-sizing:border-box;min-width:0;max-width:100%;margin:0;list-style:none;gap:var(--space-0-25);overflow:hidden;")
-    );
-    assert.ok(
-      css.includes(".sidebar-fav-item{display:flex;box-sizing:border-box;align-items:center;gap:var(--space-0-4);width:100%;max-width:100%;min-width:0;min-height:var(--size-35px);overflow:hidden;")
+      css.includes(".sidebar-fav-group-list,.sidebar-fav-sub-list{display:grid;box-sizing:border-box;min-width:0;max-width:100%;margin:0;list-style:none;overflow:hidden}")
     );
     assert.ok(
       css.includes(".sidebar-fav-text{display:flex;flex:1 1 0;min-width:0;width:100%;flex-direction:column;align-items:flex-start;gap:var(--space-0-1);overflow:hidden}")
     );
     assert.ok(
-      css.includes(".sidebar-fav-label{display:block;min-width:0;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:var(--line-height-tight)}")
+      css.includes(".sidebar-fav-label{display:block;min-width:0;width:100%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:var(--line-height-base)}")
     );
+  });
+
+  it("uses flat favorite rows with a shared trailing column for task counts", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".sidebar-fav-group{display:grid;min-width:0}"));
+    assert.match(css, /\.sidebar-fav-group-header,\.sidebar-fav-item\{[^}]*background:transparent/);
+    assert.match(css, /\.sidebar-fav-item\{display:grid;grid-template-columns:var\(--size-8px\) minmax\(0,1fr\) max-content var\(--size-20px\);[^}]*min-height:var\(--size-30px\)/);
+    assert.match(css, /\.sidebar-fav-count\{[^}]*text-align:right;[^}]*font-variant-numeric:tabular-nums/);
+    assert.ok(
+      css.includes(":is(.sidebar-fav-item,.sidebar-fav-group-header).is-active{background:color-mix(in srgb,var(--color-slate-100) 12%,transparent)}")
+    );
+    assert.match(css, /:is\(\.sidebar-fav-item,\.sidebar-fav-group-header\):focus-visible\{outline:var\(--size-2px\) solid/);
   });
 
   it("uses a subtle favorite hover state in the light theme", () => {
@@ -1024,10 +1005,10 @@ describe("app shell layout", () => {
       css.includes(':root[data-theme-mode="light"] .sidebar-link:not(.sidebar-search-trigger).is-active{border-color:rgba(var(--color-lime-400-rgb),.44);background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.14),0 var(--size-1px) var(--size-2px) rgba(var(--color-black-rgb),.04)}')
     );
     assert.ok(
-      css.includes(':root[data-theme-mode="light"] .sidebar-fav-item:hover,:root[data-theme-mode="light"] .sidebar-fav-item:focus-visible{background:rgba(var(--color-lime-400-rgb),.08);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.22);outline:none}')
+      css.includes(':root[data-theme-mode="light"] :is(.sidebar-fav-item,.sidebar-fav-group-header):not(.is-active):hover{background:rgba(var(--color-lime-400-rgb),.08);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.22)}')
     );
     assert.ok(
-      css.includes(':root[data-theme-mode="light"] .sidebar-fav-item.is-active,:root[data-theme-mode="light"] .sidebar-fav-group-header.is-active{background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.34)}')
+      css.includes(':root[data-theme-mode="light"] :is(.sidebar-fav-item,.sidebar-fav-group-header).is-active{background:rgba(var(--color-lime-400-rgb),.14);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.34)}')
     );
   });
 
@@ -1519,8 +1500,13 @@ describe("app shell layout", () => {
       css.includes(".calendar-schedule-group-outline{position:absolute;z-index:2;box-sizing:border-box;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.68);border-radius:var(--radius-ui-sm);pointer-events:none}")
     );
     assert.ok(
-      css.includes(".calendar-event-task-row{display:flex;align-items:baseline;gap:var(--space-0-35);min-width:0;padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}")
+      css.includes(".calendar-event-task-row{display:flex;align-items:center;gap:var(--space-0-35);width:100%;min-width:0;padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}")
     );
+    assert.ok(css.includes(".calendar-event--inline-task{display:flex;align-items:center;padding-block:0}"));
+    assert.ok(css.includes(".calendar-event--inline-task>:is(.calendar-event-complete,.calendar-event-pin-ribbon,.calendar-event-status-wrap){top:50%;translate:0 -50%}"));
+    assert.ok(css.includes(".calendar-event-task-row .calendar-event-title .calendar-event-title-main{display:flex;align-items:center}"));
+    assert.ok(css.includes(".calendar-event-task-row .calendar-event-title-main>:is(.calendar-event-title-text,.calendar-event-title-link-text){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:inherit}"));
+    assert.ok(css.includes(".calendar-event-task-row .calendar-event-title-main>.calendar-event-title-link-text{padding-block:var(--size-2px)}"));
     assert.ok(
       css.includes(".calendar-event--task .calendar-event-task-row .calendar-event-title{display:block;flex:0 1 auto;min-width:0;padding:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;word-break:normal;-webkit-line-clamp:1}")
     );

@@ -1956,7 +1956,7 @@ describe("sections ui", () => {
     assert.ok(subsectionToggle.innerHTML.includes('height="16"'));
   });
 
-  it("animates favorite disclosure when measurable content heights are available", async () => {
+  it("reverses favorite disclosure from the rendered height and opacity", async () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
     ];
@@ -1980,52 +1980,69 @@ describe("sections ui", () => {
     const groupList = findByDataset(sidebar, "favGroupList", "s1");
     const subsectionToggle = findByDataset(sidebar, "subsectionId", "sub1");
     const subsectionList = findByDataset(sidebar, "favSubList", "sub1");
-    groupList.scrollHeight = 120;
-    subsectionList.scrollHeight = 80;
-
-    const originalSetTimeout = global.setTimeout;
-    const originalClearTimeout = global.clearTimeout;
-    const scheduled = [];
-    global.setTimeout = (callback) => {
-      const timer = { callback, cancelled: false };
-      scheduled.push(timer);
-      return timer;
-    };
-    global.clearTimeout = (timer) => {
-      if (timer) {
-        timer.cancelled = true;
-      }
-    };
+    const animations = [];
+    function animate(keyframes, options) {
+      const { promise, resolve } = Promise.withResolvers();
+      const animation = {
+        keyframes,
+        options,
+        finished: promise,
+        finish: resolve,
+        cancel() { this.cancelled = true; }
+      };
+      animations.push(animation);
+      return animation;
+    }
+    groupList.animate = animate;
+    subsectionList.animate = animate;
+    const firstHeight = 120;
+    let groupHeight = firstHeight;
+    let groupOpacity = "1";
+    groupList.getBoundingClientRect = () => ({ height: groupHeight });
+    subsectionList.getBoundingClientRect = () => ({ height: subsectionList.hidden ? 0 : 80 });
+    const originalGetComputedStyle = global.getComputedStyle;
+    global.getComputedStyle = () => ({ opacity: groupOpacity });
 
     try {
       await favoritesModule.toggleFavoriteGroup("s1");
 
       assert.strictEqual(groupToggle.attributes["aria-expanded"], "false");
       assert.strictEqual(groupList.dataset.collapsed, "true");
-      assert.strictEqual(groupList.style.maxHeight, "0px");
-      assert.ok(groupList._handlers.transitionend);
+      assert.strictEqual(groupList.hidden, false);
+      assert.deepStrictEqual(animations[0].keyframes, [
+        { maxHeight: "120px", opacity: 1 }, { maxHeight: "0px", opacity: 0 }
+      ]);
+      assert.strictEqual(animations[0].options.duration, 180);
 
-      groupList._handlers.transitionend({ target: {} });
-      assert.strictEqual(groupList.classList.contains("hidden"), false);
-
-      groupList._handlers.transitionend({ target: groupList });
-      assert.strictEqual(groupList.classList.contains("hidden"), true);
-      assert.strictEqual(groupList._handlers.transitionend, undefined);
+      groupHeight = 40;
+      groupOpacity = "0.33";
+      const cancelGroupCollapse = animations[0].cancel.bind(animations[0]);
+      animations[0].cancel = () => {
+        groupHeight = firstHeight;
+        cancelGroupCollapse();
+      };
+      await favoritesModule.toggleFavoriteGroup("s1");
+      assert.ok(animations[0].cancelled);
+      assert.deepStrictEqual(animations[1].keyframes, [
+        { maxHeight: "40px", opacity: 0.33 }, { maxHeight: "120px", opacity: 1 }
+      ]);
+      animations[0].finish();
+      animations[1].finish();
+      await animations[1].finished;
+      assert.strictEqual(groupToggle.attributes["aria-expanded"], "true");
+      assert.strictEqual(groupList.hidden, false);
+      assert.ok(animations[1].cancelled);
 
       await favoritesModule.toggleFavoriteSubsection("sub1");
 
       assert.strictEqual(subsectionToggle.attributes["aria-expanded"], "true");
-      assert.strictEqual(subsectionList.dataset.collapsed, "false");
-      assert.strictEqual(subsectionList.style.maxHeight, "80px");
-      assert.ok(subsectionList._handlers.transitionend);
-
-      subsectionList._handlers.transitionend({ target: subsectionList });
-      assert.strictEqual(subsectionList.classList.contains("hidden"), false);
-      assert.strictEqual(subsectionList._handlers.transitionend, undefined);
-      assert.ok(scheduled.some((timer) => timer.cancelled));
+      assert.deepStrictEqual(animations[2].keyframes, [
+        { maxHeight: "0px", opacity: 0 }, { maxHeight: "80px", opacity: 1 }
+      ]);
+      favoritesModule.renderFavoriteShortcuts();
+      assert.ok(animations[2].cancelled);
     } finally {
-      global.setTimeout = originalSetTimeout;
-      global.clearTimeout = originalClearTimeout;
+      global.getComputedStyle = originalGetComputedStyle;
     }
   });
 
@@ -2062,8 +2079,7 @@ describe("sections ui", () => {
       const groupList = findByDataset(sidebar, "favGroupList", "s1");
       const subsectionToggle = findByDataset(sidebar, "subsectionId", "sub1");
       const subsectionList = findByDataset(sidebar, "favSubList", "sub1");
-      groupList.scrollHeight = 120;
-      subsectionList.scrollHeight = 80;
+      groupList.animate = subsectionList.animate = () => assert.fail("Unexpected animation");
 
       await favoritesModule.toggleFavoriteGroup("s1");
       await favoritesModule.toggleFavoriteSubsection("sub1");
@@ -2071,19 +2087,15 @@ describe("sections ui", () => {
       assert.strictEqual(groupToggle.attributes["aria-expanded"], "false");
       assert.strictEqual(groupList.dataset.collapsed, "true");
       assert.strictEqual(groupList.classList.contains("hidden"), true);
-      assert.strictEqual(groupList.style.maxHeight, "");
-      assert.strictEqual(groupList._handlers.transitionend, undefined);
       assert.strictEqual(subsectionToggle.attributes["aria-expanded"], "true");
       assert.strictEqual(subsectionList.dataset.collapsed, "false");
       assert.strictEqual(subsectionList.classList.contains("hidden"), false);
-      assert.strictEqual(subsectionList.style.maxHeight, "");
-      assert.strictEqual(subsectionList._handlers.transitionend, undefined);
     } finally {
       global.document = originalDocument;
     }
   });
 
-  it("animates favorite expansion after measuring a hidden list", async () => {
+  it("toggles favorite disclosure immediately when the system requests reduced motion", async () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }
     ];
@@ -2099,43 +2111,17 @@ describe("sections ui", () => {
     const groupToggle = findByTestAttr(sidebar, "sidebar-fav-group-toggle");
     const groupList = findByDataset(sidebar, "favGroupList", "s1");
 
-    Object.defineProperty(groupList, "scrollHeight", {
-      configurable: true,
-      get() {
-        return this.classList.contains("hidden") ? 0 : 96;
-      }
-    });
-
-    const originalSetTimeout = global.setTimeout;
-    const originalClearTimeout = global.clearTimeout;
-    const scheduled = [];
-    global.setTimeout = (callback) => {
-      const timer = { callback, cancelled: false };
-      scheduled.push(timer);
-      return timer;
-    };
-    global.clearTimeout = (timer) => {
-      if (timer) {
-        timer.cancelled = true;
-      }
-    };
+    const originalMatchMedia = global.matchMedia;
+    global.matchMedia = (query) => ({ matches: query === "(prefers-reduced-motion: reduce)" });
+    groupList.animate = () => assert.fail("Unexpected animation");
 
     try {
       await favoritesModule.toggleFavoriteGroup("s1");
 
       assert.strictEqual(groupToggle.attributes["aria-expanded"], "true");
       assert.strictEqual(groupList.classList.contains("hidden"), false);
-      assert.strictEqual(groupList.style.maxHeight, "96px");
-      assert.ok(groupList._handlers.transitionend);
-
-      groupList._handlers.transitionend({ target: groupList });
-      assert.strictEqual(groupList.style.maxHeight, "");
-      assert.strictEqual(groupList._handlers.transitionend, undefined);
-      assert.ok(scheduled.some((timer) => timer.cancelled));
     } finally {
-      global.setTimeout = originalSetTimeout;
-      global.clearTimeout = originalClearTimeout;
-      delete groupList.scrollHeight;
+      global.matchMedia = originalMatchMedia;
     }
   });
 

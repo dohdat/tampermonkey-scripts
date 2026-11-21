@@ -1004,7 +1004,7 @@ describe("calendar event modal details", () => {
     assert.ok(linkValue);
     assert.strictEqual(linkValue.tagName, "A");
     assert.strictEqual(linkValue.href, fullLink);
-    assert.strictEqual(linkValue.textContent, "google.com/calendar/event");
+    assert.strictEqual(linkValue.textContent, "Open in Google Calendar");
     assert.strictEqual(linkValue.title, fullLink);
   });
 
@@ -1032,7 +1032,38 @@ describe("calendar event modal details", () => {
     assert.strictEqual(meetingRow.children?.[1]?.href, meetingLink);
     assert.strictEqual(meetingRow.children?.[1]?.textContent, "cisco.webex.com/cisco/j.php");
     assert.strictEqual(calendarRow.children?.[1]?.href, calendarLink);
-    assert.strictEqual(calendarRow.children?.[1]?.textContent, "calendar.google.com/calendar/event");
+    assert.strictEqual(calendarRow.children?.[1]?.textContent, "Open in Google Calendar");
+  });
+
+  it("shows source details and promotes Gmail and Calendar links out of the description", () => {
+    const container = new FakeElement("div");
+    const calendarLink = "https://calendar.google.com/calendar/event?eid=flight";
+    const gmailLink = "https://mail.google.com/mail?extsrc=cal&plid=123";
+    renderExternalDetailRows({
+      calendarId: "personal",
+      colorHex: "#88dd44",
+      location: "San Jose SJC",
+      organizer: { displayName: "Trip planner", email: "planner@example.com" },
+      attendees: [
+        { email: "planner@example.com", organizer: true },
+        { displayName: "Traveler", email: "traveler@example.com" }
+      ],
+      link: calendarLink,
+      description: "Flight details https://g.co/calendar\n\nCreated from Gmail.\n" + gmailLink
+    }, container);
+
+    assert.strictEqual(findRowByLabel(container, "Location").children[1].textContent, "San Jose SJC");
+    assert.strictEqual(findRowByLabel(container, "Organizer").children[1].textContent, "Trip planner");
+    assert.strictEqual(findRowByLabel(container, "Guests").children[1].textContent, "Traveler");
+    assert.match(findRowByLabel(container, "Description").children[1].textContent, /^Flight details\n+Created from Gmail\.$/);
+    const rows = container.children[0].children[0].children;
+    const links = rows.map((row) => row.children[1]).filter((value) => value.tagName === "A");
+    assert.deepStrictEqual(links.map((link) => [link.textContent, link.href]), [
+      ["Open in Google Calendar", calendarLink],
+      ["Open in Gmail", gmailLink]
+    ]);
+    assert.strictEqual(rows.at(-1).children[0].textContent, "Calendar");
+    assert.strictEqual(rows.at(-1).children[2].style.backgroundColor, "#88dd44");
   });
 
   it("renders meeting links from external event descriptions", () => {

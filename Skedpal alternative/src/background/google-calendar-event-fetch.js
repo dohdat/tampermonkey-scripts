@@ -2,7 +2,7 @@ import { GOOGLE_API_BASE, HTTP_STATUS_GONE, HTTP_STATUS_NOT_FOUND } from "../con
 import { fetchWithAuth, normalizeGoogleEvent } from "./google-calendar.js";
 
 const SINGLE_EVENT_FIELDS =
-  "id,status,summary,description,htmlLink,start,end,colorId,created,attendees(email,displayName,responseStatus,self,organizer),extendedProperties,transparency";
+  "id,status,summary,description,htmlLink,start,end,colorId,created,location,organizer(email,displayName),attendees(email,displayName,responseStatus,self,organizer),extendedProperties,transparency";
 
 export async function fetchCalendarEvent(calendarId, eventId) {
   if (!calendarId || !eventId) {

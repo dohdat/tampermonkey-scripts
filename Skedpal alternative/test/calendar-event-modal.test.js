@@ -121,7 +121,6 @@ function buildDomRefs() {
   repeatCompleteModal.className = "hidden";
   return {
     modal,
-    eyebrow: new FakeElement("p"),
     title: new FakeElement("h3"),
     priority: new FakeElement("span"),
     time: new FakeElement("p"),
@@ -283,7 +282,6 @@ describe("calendar event modal", () => {
     delete window.__skedpalOpenTaskTimeMapOverrideFromModal;
 
     domRefs.calendarEventModal = refs.modal;
-    domRefs.calendarEventModalEyebrow = refs.eyebrow;
     domRefs.calendarEventModalTitle = refs.title;
     domRefs.calendarEventModalPriority = refs.priority;
     domRefs.calendarEventModalTime = refs.time;
@@ -379,8 +377,6 @@ describe("calendar event modal", () => {
     openCalendarEventModal(eventMeta);
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
-    assert.strictEqual(refs.eyebrow.className.includes("hidden"), true);
-    assert.strictEqual(refs.eyebrow.hidden, true);
     assert.strictEqual(refs.title.textContent, "Prep for interview");
     const notesRow = findDetailRow(refs.details, "Notes");
     assert.strictEqual(findByTestId(notesRow, "task-checklist-title-control").length, 0);
@@ -539,16 +535,19 @@ describe("calendar event modal", () => {
 
     assert.strictEqual(firstAnchor.classList.contains("calendar-event--selected"), true);
     assert.strictEqual(firstAnchor.attributes["aria-selected"], "true");
+    assert.strictEqual(firstAnchor.attributes["aria-expanded"], "true");
 
     openCalendarEventModal(eventMeta, secondAnchor);
 
     assert.strictEqual(firstAnchor.classList.contains("calendar-event--selected"), false);
     assert.strictEqual(firstAnchor.attributes["aria-selected"], undefined);
+    assert.strictEqual(firstAnchor.attributes["aria-expanded"], undefined);
     assert.strictEqual(secondAnchor.classList.contains("calendar-event--selected"), true);
 
     closeCalendarEventModal();
 
     assert.strictEqual(secondAnchor.classList.contains("calendar-event--selected"), false);
+    assert.strictEqual(secondAnchor.attributes["aria-expanded"], undefined);
   });
 
   it("shows all task actions and the defer input in task mode", () => {
@@ -1268,9 +1267,6 @@ describe("calendar event modal", () => {
 
     openExternalEventModal(externalEvent);
 
-    assert.strictEqual(refs.eyebrow.textContent, "");
-    assert.strictEqual(refs.eyebrow.className.includes("hidden"), true);
-    assert.strictEqual(refs.eyebrow.hidden, true);
     assert.strictEqual(refs.toolbar.className.includes("hidden"), false);
     assert.strictEqual(refs.toolbar.hidden, false);
     ["complete", "zoom", "defer", "history"].forEach((action) => {

@@ -5,7 +5,7 @@ import {
   END_OF_DAY_SECOND,
   TASK_REPEAT_NONE,
 } from "./constants.js";
-import { formatCalendarEventWindow } from "./calendar-event-formatting.js";
+import { formatCalendarEventTiming } from "./calendar-event-formatting.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { getLocalDateKey } from "./utils.js";
 import { getTaskChecklistTitleText } from "./tasks/task-checklist-title.js";
@@ -22,10 +22,7 @@ export function buildTaskCalendarEventModalModel(task, eventMeta, now = new Date
   const deferValue = resolveTaskDeferValue(task, now);
   return {
     title: getTaskChecklistTitleText(task),
-    timeText:
-      eventMeta?.start && eventMeta?.end
-        ? formatCalendarEventWindow(eventMeta.start, eventMeta.end)
-        : "",
+    timing: formatCalendarEventTiming(eventMeta?.start, eventMeta?.end),
     completeChecked: Boolean(task?.completed),
     deferValue,
     deferPickerContextValue: getLocalDateKey(eventMeta?.start) || deferValue
@@ -36,10 +33,7 @@ export function buildExternalCalendarEventModalModel(event) {
   const { displayTitle } = parseExternalEventTitle(event?.title || "");
   return {
     title: displayTitle || "Calendar event",
-    timeText:
-      event?.start && event?.end
-        ? formatCalendarEventWindow(event.start, event.end)
-        : ""
+    timing: formatCalendarEventTiming(event?.start, event?.end, event?.allDay)
   };
 }
 

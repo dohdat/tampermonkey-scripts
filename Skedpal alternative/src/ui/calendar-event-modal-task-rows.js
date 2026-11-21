@@ -140,6 +140,11 @@ export function buildTaskDetailRows(task, eventMeta) {
     modifiedTimeMap: hasTaskTimeMapOverride(task?.timeMapOverrides, eventMeta?.timeMapId),
     textColor: getTimeMapColor(eventMeta?.timeMapId)
   });
+  pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline), {
+    clearDateField: "deadline",
+    clearDateLabel: "Clear due date",
+    taskId: task?.id || ""
+  });
   pushDetailRow(rows, "Section", getSectionLabel(task.section), {
     zoomType: "section",
     sectionId: task.section || "",
@@ -156,11 +161,6 @@ export function buildTaskDetailRows(task, eventMeta) {
     actionType: CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
     scheduleGroupId: task?.scheduleGroupId || eventMeta?.scheduleGroupId || "",
     title: "Open Task Batches report"
-  });
-  pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline), {
-    clearDateField: "deadline",
-    clearDateLabel: "Clear due date",
-    taskId: task?.id || ""
   });
   pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom), {
     clearDateField: "startFrom",

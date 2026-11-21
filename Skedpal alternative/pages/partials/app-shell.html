@@ -56,23 +56,24 @@
     <div class="sidebar-nav" role="navigation" aria-label="Main">
       <button
         id="global-search-trigger"
-        class="nav-btn sidebar-link sidebar-search-trigger"
+        class="sidebar-search-trigger"
         type="button"
         data-test-skedpal="global-search-trigger"
         aria-haspopup="dialog"
         aria-controls="global-search-modal"
         aria-expanded="false"
         aria-label="Open search"
+        aria-keyshortcuts="Control+K Meta+K"
       >
-        <span class="sidebar-icon" aria-hidden="true">
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <span class="sidebar-icon" aria-hidden="true" data-test-skedpal="global-search-trigger-icon">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" data-test-skedpal="global-search-trigger-glyph">
             <circle cx="8.5" cy="8.5" r="4.75"></circle>
             <path d="m12 12 4 4"></path>
           </svg>
         </span>
         <span class="flex min-w-0 flex-1 items-center gap-2" data-test-skedpal="global-search-trigger-content">
-          <span class="sidebar-label" data-test-skedpal="global-search-trigger-label">Search</span>
-          <span class="global-search-trigger-shortcut ml-auto" data-test-skedpal="global-search-trigger-shortcut" aria-hidden="true">Ctrl K</span>
+          <span class="min-w-0 flex-1 truncate" data-test-skedpal="global-search-trigger-label">Search</span>
+          <kbd class="global-search-trigger-shortcut" data-test-skedpal="global-search-trigger-shortcut" aria-hidden="true">Ctrl+K</kbd>
         </span>
       </button>
       <div class="sidebar-favorites">

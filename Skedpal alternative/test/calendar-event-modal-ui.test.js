@@ -1,15 +1,5 @@
 import assert from "assert";
-import { describe, it } from "mocha";
-
-import {
-  resolveCalendarModalRef,
-  setCalendarActionInputVisibility,
-  setCalendarModalChecked,
-  setCalendarModalEyebrow,
-  setCalendarModalText,
-  setCalendarModalToolbarVisibility,
-  setCalendarModalValue
-} from "../src/ui/calendar-event-modal-ui.js";
+import { beforeEach, describe, it } from "mocha";
 
 class FakeElement {
   constructor() {
@@ -17,6 +7,7 @@ class FakeElement {
     this.value = "";
     this.checked = false;
     this.hidden = false;
+    this.children = [];
     this.className = "";
     this.attributes = {};
     this.classList = {
@@ -47,13 +38,23 @@ class FakeElement {
   setAttribute(name, value) {
     this.attributes[name] = value;
   }
+
+  appendChild(child) {
+    this.children.push(child);
+    child.remove = () => {this.children = this.children.filter((entry) => entry !== child);};
+  }
 }
 
 describe("calendar event modal ui", () => {
+  let ui;
+  beforeEach(async () => {
+    global.document = { getElementById: () => null, querySelectorAll: () => [] };
+    ui = await import("../src/ui/calendar-event-modal-ui.js");
+  });
   it("prefers the provided ref when present", () => {
     const element = new FakeElement();
 
-    assert.strictEqual(resolveCalendarModalRef(element, "missing"), element);
+    assert.strictEqual(ui.resolveCalendarModalRef(element, "missing"), element);
   });
 
   it("falls back to document lookups when refs are missing", () => {
@@ -62,7 +63,7 @@ describe("calendar event modal ui", () => {
       getElementById: (id) => (id === "calendar-modal" ? element : null)
     };
 
-    assert.strictEqual(resolveCalendarModalRef(null, "calendar-modal"), element);
+    assert.strictEqual(ui.resolveCalendarModalRef(null, "calendar-modal"), element);
   });
 
   it("updates text, value, and checked state through fallback refs", () => {
@@ -78,46 +79,62 @@ describe("calendar event modal ui", () => {
       }
     };
 
-    setCalendarModalText(null, "text", "Pinned");
-    setCalendarModalValue(null, "input", "2026-04-20");
-    setCalendarModalChecked(null, "checkbox", true);
+    ui.setCalendarModalText(null, "text", "Pinned");
+    ui.setCalendarModalValue(null, "input", "2026-04-20");
+    ui.setCalendarModalChecked(null, "checkbox", true);
 
     assert.strictEqual(text.textContent, "Pinned");
     assert.strictEqual(input.value, "2026-04-20");
     assert.strictEqual(checkbox.checked, true);
   });
 
-  it("toggles eyebrow, toolbar, and action input visibility", () => {
-    const eyebrow = new FakeElement();
+  it("hides the toolbar and action input", () => {
     const toolbar = new FakeElement();
     const input = new FakeElement();
 
-    setCalendarModalEyebrow(eyebrow, "Google Calendar");
-    setCalendarModalToolbarVisibility(toolbar, false);
-    setCalendarActionInputVisibility(input, "unused", false);
+    ui.setCalendarModalToolbarVisibility(toolbar, false);
+    ui.setCalendarActionInputVisibility(input, "unused", false);
 
-    assert.strictEqual(eyebrow.textContent, "Google Calendar");
-    assert.strictEqual(eyebrow.hidden, false);
     assert.strictEqual(toolbar.hidden, true);
     assert.ok(toolbar.className.includes("hidden"));
     assert.strictEqual(input.hidden, true);
     assert.ok(input.className.includes("hidden"));
   });
 
-  it("hides the eyebrow when no text is provided and shows visible controls", () => {
-    const eyebrow = new FakeElement();
+  it("shows the toolbar and action input", () => {
     const toolbar = new FakeElement();
     const input = new FakeElement();
 
-    setCalendarModalEyebrow(eyebrow, "");
-    setCalendarModalToolbarVisibility(toolbar, true);
-    setCalendarActionInputVisibility(input, "unused", true);
+    ui.setCalendarModalToolbarVisibility(toolbar, true);
+    ui.setCalendarActionInputVisibility(input, "unused", true);
 
-    assert.strictEqual(eyebrow.hidden, true);
-    assert.ok(eyebrow.className.includes("hidden"));
     assert.strictEqual(toolbar.hidden, false);
     assert.strictEqual(toolbar.className.includes("hidden"), false);
     assert.strictEqual(input.hidden, false);
     assert.strictEqual(input.className.includes("hidden"), false);
+  });
+
+  it("mounts the More button and closes or removes its popover controls", () => {
+    const slot = new FakeElement();
+    let open = true;
+    const menu = { matches: () => open, hidePopover: () => {open = false;} };
+    global.document = { createElement: () => new FakeElement(), getElementById: () => menu };
+    const cleanup = ui.mountCalendarEventMoreButton({ querySelector: () => slot });
+
+    assert.strictEqual(slot.children[0].attributes.popovertarget, "calendar-event-modal-menu");
+    assert.strictEqual(ui.closeCalendarEventActionMenu(), true);
+    assert.strictEqual(ui.closeCalendarEventActionMenu(), false);
+    cleanup();
+    assert.strictEqual(slot.children.length, 0);
+  });
+
+  it("renders the time range, duration and date separately", () => {
+    const row = new FakeElement();
+    global.document = { createElement: () => new FakeElement() };
+    ui.renderCalendarEventTiming(row, { range: "9:00–10:30 AM", duration: "1h 30m", date: "Fri, Nov 20" });
+    assert.deepStrictEqual(row.children[1].children.map((part) => part.textContent), ["9:00–10:30 AM", "1h 30m"]);
+    assert.strictEqual(row.children[2].textContent, "Fri, Nov 20");
+    ui.renderCalendarEventTiming(row, null);
+    assert.strictEqual(row.hidden, true);
   });
 });

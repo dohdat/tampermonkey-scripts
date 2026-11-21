@@ -93,6 +93,8 @@ describe("google calendar helpers", () => {
         id: "evt-1",
         summary: "Focus block",
         description: "Notes here",
+        location: "Room 2",
+        organizer: { email: "owner@example.com", displayName: "Calendar owner" },
         created: "2026-01-06T12:34:56.000Z",
         htmlLink: "https://calendar.google.com/event?id=evt-1",
         colorId: "2",
@@ -106,6 +108,8 @@ describe("google calendar helpers", () => {
     assert.strictEqual(valid.colorId, "2");
     assert.strictEqual(valid.title, "Focus block");
     assert.strictEqual(valid.description, "Notes here");
+    assert.strictEqual(valid.location, "Room 2");
+    assert.deepStrictEqual(valid.organizer, { email: "owner@example.com", displayName: "Calendar owner" });
     assert.strictEqual(valid.createdAt, "2026-01-06T12:34:56.000Z");
     const cancelled = normalizeGoogleEvent(
       { status: "cancelled", start: { dateTime: "2026-01-07T15:00:00Z" } },

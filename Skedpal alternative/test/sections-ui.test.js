@@ -1482,6 +1482,37 @@ describe("sections ui", () => {
     });
   });
 
+  it("opens legacy reference links one per line and saves added patterns in the same format", async () => {
+    const links = [
+      "https://reviews.example.com/*/merge_requests/*",
+      "https://example.com/team",
+      "https://example.com/issues",
+      "https://example.com/docs",
+      "https://example.com/alerts"
+    ];
+    const extraLink = "https://example.com/releases/*";
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [{
+        id: "sub1",
+        name: "Review",
+        template: { timeMapIds: ["tm-work"], link: links.join(", ") }
+      }]
+    };
+
+    sectionsModule.openSubsectionModal("s1", "", "sub1");
+    assert.strictEqual(domRefs.subsectionTaskLinkInput.value, links.join("\n"));
+    domRefs.subsectionTaskLinkInput.value += `\n\n  ${extraLink}  `;
+    await sectionsModule.handleSubsectionFormSubmit();
+
+    assert.strictEqual(sectionsModule.getSubsectionTemplate("s1", "sub1").link, [...links, extraLink].join(", "));
+    assert.deepStrictEqual(
+      sectionsModule.findSubsectionMatchByReferenceLink("https://example.com/releases/v1"),
+      { sectionId: "s1", subsectionId: "sub1" }
+    );
+  });
+
   it("creates a stable task batch id when saving a new subsection batch name", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.tasksTimeMapsCache = [{ id: "tm-work", name: "Work" }];
@@ -2517,7 +2548,8 @@ describe("sections ui", () => {
 
     openNewTaskWithDefaults({
       title: "Review PR comments",
-      link: "https://example.com/pr/123"
+      link: "https://example.com/pr/123",
+      propertyLayout: true
     });
 
     assert.strictEqual(elementMap.get("task-section").value, "s1");

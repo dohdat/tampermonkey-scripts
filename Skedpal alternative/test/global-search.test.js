@@ -281,7 +281,7 @@ function createFakeDatePickerModal() {
     nextBtn: new FakeElement("button"),
     jumpBtn: new FakeElement("button"),
     timeSection: new FakeElement("div"),
-    timeToggle: new FakeElement("button"),
+    timeToggle: new FakeElement("input"),
     timeCaption: new FakeElement("div"),
     timeQuick: new FakeElement("div"),
     timeSpinner: new FakeElement("div"),

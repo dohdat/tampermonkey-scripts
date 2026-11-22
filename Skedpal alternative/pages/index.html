@@ -1824,12 +1824,18 @@
                             class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"
                             data-test-skedpal="timemap-set-default-label"
                           >
-                            <input
-                              id="timemap-set-default"
-                              type="checkbox"
-                              class="h-3.5 w-3.5 rounded border-slate-600 bg-black accent-lime-400"
-                              data-test-skedpal="timemap-set-default"
-                            />
+                            <span class="settings-switch__control" data-test-skedpal="timemap-set-default-control">
+                              <input
+                                type="checkbox"
+                                class="settings-switch__input"
+                                role="switch"
+                                id="timemap-set-default"
+                                data-test-skedpal="timemap-set-default"
+                              />
+                              <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="timemap-set-default-track">
+                                <span class="settings-switch__thumb" data-test-skedpal="timemap-set-default-thumb"></span>
+                              </span>
+                            </span>
                             <span class="whitespace-nowrap" data-test-skedpal="timemap-set-default-text">Set as default</span>
                           </label>
                           <div class="timemap-editor-skip-holidays-wrap" data-test-skedpal="timemap-skip-holidays-wrap">
@@ -1839,12 +1845,18 @@
                               data-timemap-holiday-fallback-trigger="true"
                               data-test-skedpal="timemap-skip-holidays-label"
                             >
-                              <input
-                                id="timemap-skip-holidays"
-                                type="checkbox"
-                                class="h-3.5 w-3.5 rounded border-slate-600 bg-black accent-lime-400"
-                                data-test-skedpal="timemap-skip-holidays"
-                              />
+                              <span class="settings-switch__control" data-test-skedpal="timemap-skip-holidays-control">
+                                <input
+                                  type="checkbox"
+                                  class="settings-switch__input"
+                                  role="switch"
+                                  id="timemap-skip-holidays"
+                                  data-test-skedpal="timemap-skip-holidays"
+                                />
+                                <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="timemap-skip-holidays-track">
+                                  <span class="settings-switch__thumb" data-test-skedpal="timemap-skip-holidays-thumb"></span>
+                                </span>
+                              </span>
                               <span class="whitespace-nowrap" data-test-skedpal="timemap-skip-holidays-text">Skip holidays</span>
                             </label>
                             <div
@@ -2508,6 +2520,25 @@
             </div>
           </div>
         </div>
+        <div class="task-form-properties" data-test-skedpal="task-form-properties" hidden>
+          <section
+            class="task-form-property-group"
+            aria-labelledby="task-form-scheduling-title"
+            data-task-property-fields="task-duration-field task-min-block-field task-priority-field task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"
+            data-test-skedpal="task-form-scheduling"
+          >
+            <h4 id="task-form-scheduling-title" class="task-form-property-group__title" data-test-skedpal="task-form-scheduling-title">Scheduling</h4>
+          </section>
+          <section
+            class="task-form-property-group"
+            aria-labelledby="task-form-organization-title"
+            data-task-property-fields="task-section-field task-subsection-field task-schedule-group-wrap task-template-field task-zone-field task-subtask-schedule-wrap task-guests-field"
+            data-test-skedpal="task-form-organization"
+          >
+            <h4 id="task-form-organization-title" class="task-form-property-group__title" data-test-skedpal="task-form-organization-title">Organization</h4>
+          </section>
+        </div>
+        <div class="task-form-related" data-test-skedpal="task-form-related" hidden></div>
         <section
           class="task-modal__section task-form-attachments hidden"
           data-test-skedpal="task-form-attachments"
@@ -2520,7 +2551,7 @@
               </svg>
             </span>
             <div class="task-form-attachments__title" data-test-skedpal="task-form-attachments-title">
-              <span class="sr-only task-form-attachments__heading" data-test-skedpal="task-form-attachments-heading">Images</span>
+              <span class="sr-only task-form-attachments__heading" data-test-skedpal="task-form-attachments-heading">Attachments</span>
               <span class="task-form-attachments__count" data-test-skedpal="task-form-attachments-count">0</span>
             </div>
             <input
@@ -2594,7 +2625,7 @@
               class="task-modal__section-grid task-modal__section-grid--three"
               data-test-skedpal="task-modal-section-time-grid"
             >
-              <label class="field">
+              <label class="field" data-test-skedpal="task-duration-field">
                 <span class="field-label">Duration</span>
                 <div class="field-input-wrap" data-test-skedpal="task-duration-wrap">
                   <input
@@ -2638,7 +2669,7 @@
                 </button>
               </div>
               <div class="field" data-test-skedpal="task-min-block-field">
-                <span class="field-label" data-test-skedpal="task-min-block-label">Min block length</span>
+                <label for="task-min-block" class="field-label" data-test-skedpal="task-min-block-label">Min block length</label>
                 <div class="field-input-wrap" data-test-skedpal="task-min-block-wrap">
                   <input
                     id="task-min-block"
@@ -3000,6 +3031,7 @@
                           data-date-picker-hours="true"
                           data-date-picker-manual="true"
                           data-test-skedpal="task-start-from-input"
+                          placeholder="Set date"
                         />
                         <span
                           class="field-date-icon"
@@ -3053,6 +3085,7 @@
                           data-date-picker-hours="true"
                           data-date-picker-manual="true"
                           data-test-skedpal="task-deadline-input"
+                          placeholder="Set date"
                         />
                         <span
                           class="field-date-icon"
@@ -3451,6 +3484,8 @@
                 <textarea
                   id="task-link"
                   rows="2"
+                  tabindex="-1"
+                  aria-hidden="true"
                   placeholder="Paste links or [Title](https://...)"
                   class="task-link-source"
                   data-test-skedpal="task-link-input"
@@ -4337,16 +4372,18 @@
               <span class="date-picker-card-label" data-test-skedpal="date-picker-time-label">Time</span>
               <span class="date-picker-time-optional" data-test-skedpal="date-picker-time-optional">optional</span>
             </span>
-            <button
-              type="button"
-              class="date-picker-time-toggle"
-              role="switch"
-              aria-checked="true"
-              aria-label="Include time"
-              data-test-skedpal="date-picker-time-toggle"
-            >
-              <span class="date-picker-time-toggle__thumb" data-test-skedpal="date-picker-time-toggle-thumb"></span>
-            </button>
+            <span class="settings-switch__control" data-test-skedpal="date-picker-time-toggle-control">
+              <input
+                type="checkbox"
+                class="settings-switch__input"
+                role="switch"
+                aria-label="Include time"
+                data-test-skedpal="date-picker-time-toggle"
+              />
+              <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="date-picker-time-toggle-track">
+                <span class="settings-switch__thumb" data-test-skedpal="date-picker-time-toggle-thumb"></span>
+              </span>
+            </span>
           </div>
           <div class="date-picker-time-caption" data-test-skedpal="date-picker-time-caption">From now</div>
           <div
@@ -4482,20 +4519,20 @@
   aria-labelledby="subsection-modal-title"
   aria-describedby="subsection-modal-subtitle"
   data-test-skedpal="subsection-form-wrap"
+  data-task-property-layout="true"
 >
   <div class="task-modal__panel task-modal__panel--surface" data-test-skedpal="subsection-modal-panel">
     <div class="task-modal__header" data-test-skedpal="subsection-modal-header">
       <div>
-        <p class="task-modal__eyebrow" data-test-skedpal="subsection-modal-eyebrow">Subsection</p>
         <h3 class="task-modal__title" id="subsection-modal-title" data-test-skedpal="subsection-modal-title">
           Add subsection
         </h3>
         <p
-          class="task-modal__subtitle"
+          class="sr-only"
           id="subsection-modal-subtitle"
           data-test-skedpal="subsection-modal-subtitle"
         >
-          Define a subsection and default task settings it should inherit.
+          Defaults apply to new tasks in this subsection.
         </p>
       </div>
       <button
@@ -4524,370 +4561,443 @@
       </button>
     </div>
     <form id="subsection-form" class="task-modal__form subsection-modal__form" data-test-skedpal="subsection-form">
-      <input type="hidden" id="subsection-section-id" />
-      <input type="hidden" id="subsection-parent-id" />
-      <div class="subsection-modal__layout" data-test-skedpal="subsection-modal-layout">
-        <div class="subsection-modal__grid subsection-modal__grid--top" data-test-skedpal="subsection-modal-top-grid">
-          <label class="field" data-test-skedpal="subsection-modal-name-field">
-            <span class="field-label">Subsection name</span>
-            <input
-              id="subsection-name"
-              required
-              placeholder="Name this subsection"
-              class="field-input"
-              data-test-skedpal="subsection-name-input"
-            />
-          </label>
-          <label class="field" data-test-skedpal="subsection-modal-title-field">
-            <span class="field-label">Default task title</span>
-            <input
-              id="subsection-task-title"
-              placeholder="Optional task title prefix"
-              class="field-input"
-              data-test-skedpal="subsection-task-title-input"
-            />
-          </label>
-          <label class="field" data-test-skedpal="subsection-modal-link-field">
-            <span class="field-label">Reference links</span>
-            <input
-              id="subsection-task-link"
-              placeholder="https://..., https://..."
-              class="field-input"
-              data-test-skedpal="subsection-task-link-input"
-            />
-          </label>
-        </div>
-
-        <div class="subsection-modal__divider" data-test-skedpal="subsection-modal-divider">
-          <span data-test-skedpal="subsection-modal-divider-label">Temporal constraints</span>
-        </div>
-
-        <div
-          class="subsection-modal__grid subsection-modal__grid--temporal"
-          data-test-skedpal="subsection-modal-temporal-grid"
-        >
-          <label class="field" data-test-skedpal="subsection-modal-duration-field">
-            <span class="field-label">Duration</span>
-            <div class="field-input-wrap" data-test-skedpal="subsection-task-duration-wrap">
-              <input
-                id="subsection-task-duration"
-                type="text"
-                inputmode="numeric"
-                value="30m"
-                class="field-input field-input--stepped"
-                data-test-skedpal="subsection-task-duration-input"
-              />
-              <div class="field-stepper" data-test-skedpal="subsection-task-duration-stepper">
-                <button
-                  type="button"
-                  class="field-stepper-btn field-stepper-btn--up"
-                  aria-label="Increase duration"
-                  data-test-skedpal="subsection-task-duration-increase"
-                ></button>
-                <button
-                  type="button"
-                  class="field-stepper-btn field-stepper-btn--down"
-                  aria-label="Decrease duration"
-                  data-test-skedpal="subsection-task-duration-decrease"
-                ></button>
-              </div>
-            </div>
-          </label>
-          <div class="task-duration-sync-slot subsection-duration-sync-slot" data-test-skedpal="subsection-duration-sync-slot">
-            <button
-              id="subsection-task-duration-sync"
-              type="button"
-              class="title-icon-btn task-duration-sync-btn"
-              aria-label="Connect duration and minimum block length"
-              aria-pressed="false"
-              data-skedpal-tooltip="Unlinked"
-              data-test-skedpal="subsection-duration-sync-btn"
-            >
-              <span class="pointer-events-none" data-test-skedpal="task-duration-sync-icon"></span>
-              <span class="sr-only" data-test-skedpal="subsection-duration-sync-label">Connect duration and minimum block length</span>
-            </button>
-          </div>
-          <label class="field" data-test-skedpal="subsection-modal-min-block-field">
-            <span class="field-label">Min block</span>
-            <div class="field-input-wrap" data-test-skedpal="subsection-task-min-block-wrap">
-              <input
-                id="subsection-task-min-block"
-                type="text"
-                inputmode="numeric"
-                value="30m"
-                class="field-input field-input--stepped"
-                data-test-skedpal="subsection-task-min-block-input"
-              />
-              <div class="field-stepper" data-test-skedpal="subsection-task-min-block-stepper">
-                <button
-                  type="button"
-                  class="field-stepper-btn field-stepper-btn--up"
-                  aria-label="Increase minimum block length"
-                  data-test-skedpal="subsection-task-min-block-increase"
-                ></button>
-                <button
-                  type="button"
-                  class="field-stepper-btn field-stepper-btn--down"
-                  aria-label="Decrease minimum block length"
-                  data-test-skedpal="subsection-task-min-block-decrease"
-                ></button>
-              </div>
-            </div>
-          </label>
-          <label class="field" data-test-skedpal="subsection-modal-priority-field">
-            <span class="field-label">Priority (1-5)</span>
-            <div class="priority-dropdown priority-dropdown--compact" data-test-skedpal="subsection-task-priority-dropdown">
-              <button
-                type="button"
-                class="priority-dropdown__trigger"
-                data-test-skedpal="subsection-task-priority-trigger"
-                aria-haspopup="listbox"
-                aria-expanded="false"
-                aria-controls="subsection-task-priority-menu"
-                aria-label="Priority"
-              >
-                <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-trigger-icon"></span>
-                  <span class="priority-dropdown__text" data-test-skedpal="subsection-task-priority-trigger-text">
-                    <span class="priority-dropdown__label" data-test-skedpal="subsection-task-priority-trigger-label">
-                      P3
-                    </span>
-                  </span>
-                  <span class="priority-dropdown__value" data-test-skedpal="subsection-task-priority-trigger-value">
-                    
-                  </span>
-                <span class="priority-dropdown__caret" data-test-skedpal="subsection-task-priority-trigger-caret">
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path
-                      d="m5 7 5 5 5-5"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    ></path>
-                  </svg>
-                </span>
-              </button>
-              <div
-                id="subsection-task-priority-menu"
-                class="priority-dropdown__menu hidden"
-                role="listbox"
-                data-test-skedpal="subsection-task-priority-menu"
-              >
-                <button
-                  type="button"
-                  class="priority-dropdown__option"
-                  role="option"
-                  data-value="5"
-                  data-priority="5"
-                  data-test-skedpal="subsection-task-priority-option-5"
-                >
-                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-5">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        d="M7 4v16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                      <path
-                        d="M8 5.5h8l-1.5 3L16 11.5H8"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                    </svg>
-                  </span>
-                  <span class="priority-dropdown__text">
-                    <span class="priority-dropdown__label">P1</span>
-                  </span>
-                  <span class="priority-dropdown__value"></span>
-                </button>
-                <button
-                  type="button"
-                  class="priority-dropdown__option"
-                  role="option"
-                  data-value="4"
-                  data-priority="4"
-                  data-test-skedpal="subsection-task-priority-option-4"
-                >
-                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-4">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        d="M7 4v16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                      <path
-                        d="M8 5.5h8l-1.5 3L16 11.5H8"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                    </svg>
-                  </span>
-                  <span class="priority-dropdown__text">
-                    <span class="priority-dropdown__label">P2</span>
-                  </span>
-                  <span class="priority-dropdown__value"></span>
-                </button>
-                <button
-                  type="button"
-                  class="priority-dropdown__option"
-                  role="option"
-                  data-value="3"
-                  data-priority="3"
-                  data-test-skedpal="subsection-task-priority-option-3"
-                >
-                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-3">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        d="M7 4v16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                      <path
-                        d="M8 5.5h8l-1.5 3L16 11.5H8"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                    </svg>
-                  </span>
-                  <span class="priority-dropdown__text">
-                    <span class="priority-dropdown__label">P3</span>
-                  </span>
-                  <span class="priority-dropdown__value"></span>
-                </button>
-                <button
-                  type="button"
-                  class="priority-dropdown__option"
-                  role="option"
-                  data-value="2"
-                  data-priority="2"
-                  data-test-skedpal="subsection-task-priority-option-2"
-                >
-                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-2">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        d="M7 4v16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                      <path
-                        d="M8 5.5h8l-1.5 3L16 11.5H8"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                    </svg>
-                  </span>
-                  <span class="priority-dropdown__text">
-                    <span class="priority-dropdown__label">P4</span>
-                  </span>
-                  <span class="priority-dropdown__value"></span>
-                </button>
-                <button
-                  type="button"
-                  class="priority-dropdown__option"
-                  role="option"
-                  data-value="1"
-                  data-priority="1"
-                  data-test-skedpal="subsection-task-priority-option-1"
-                >
-                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-1">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        d="M7 4v16"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                      <path
-                        d="M8 5.5h8l-1.5 3L16 11.5H8"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      ></path>
-                    </svg>
-                  </span>
-                  <span class="priority-dropdown__text">
-                    <span class="priority-dropdown__label">P5</span>
-                  </span>
-                  <span class="priority-dropdown__value"></span>
-                </button>
-                <div class="priority-dropdown__hint" data-test-skedpal="subsection-task-priority-hint">
-                  Higher priority tasks are scheduled first.
+      <input type="hidden" id="subsection-section-id" data-test-skedpal="subsection-section-id" />
+      <input type="hidden" id="subsection-parent-id" data-test-skedpal="subsection-parent-id" />
+      <input type="hidden" id="subsection-task-schedule-group-id" data-test-skedpal="subsection-task-schedule-group-id" />
+      <input
+        id="subsection-timemap-overrides"
+        type="hidden"
+        value="{}"
+        data-test-skedpal="subsection-timemap-overrides"
+      />
+      <label class="field" data-test-skedpal="subsection-modal-name-field">
+        <span class="sr-only" data-test-skedpal="subsection-name-label">Subsection name</span>
+        <input
+          id="subsection-name"
+          required
+          placeholder="Subsection name"
+          class="field-input"
+          data-test-skedpal="subsection-name-input"
+        />
+      </label>
+      <div class="task-form-properties" data-test-skedpal="subsection-modal-layout">
+        <div class="min-w-0" data-test-skedpal="subsection-scheduling-column">
+          <section class="task-form-property-group" aria-labelledby="subsection-scheduling-title" data-test-skedpal="subsection-scheduling">
+            <h4 class="task-form-property-group__title" id="subsection-scheduling-title" data-test-skedpal="subsection-scheduling-title">Scheduling</h4>
+            <label class="field" data-test-skedpal="subsection-modal-duration-field">
+              <span class="field-label">Duration</span>
+              <div class="field-input-wrap" data-test-skedpal="subsection-task-duration-wrap">
+                <input
+                  id="subsection-task-duration"
+                  type="text"
+                  inputmode="numeric"
+                  value="30m"
+                  class="field-input field-input--stepped"
+                  data-test-skedpal="subsection-task-duration-input"
+                />
+                <div class="field-stepper" data-test-skedpal="subsection-task-duration-stepper">
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--up"
+                    aria-label="Increase duration"
+                    data-test-skedpal="subsection-task-duration-increase"
+                  ></button>
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--down"
+                    aria-label="Decrease duration"
+                    data-test-skedpal="subsection-task-duration-decrease"
+                  ></button>
                 </div>
               </div>
-              <select
-                id="subsection-task-priority"
-                class="field-input priority-select sr-only"
-                data-test-skedpal="subsection-task-priority-select"
-              >
-                <option value="5">P1</option>
-                <option value="4">P2</option>
-                <option value="3" selected>P3</option>
-                <option value="2">P4</option>
-                <option value="1">P5</option>
-              </select>
-            </div>
-          </label>
-          <div class="field" data-test-skedpal="subsection-modal-deadline-field">
-            <div class="subsection-deadline-label" data-test-skedpal="subsection-task-deadline-label-row">
-              <span class="field-label" data-test-skedpal="subsection-task-deadline-label">Deadline</span>
-              <label class="settings-switch__control subsection-deadline-mode-control" data-test-skedpal="subsection-task-deadline-mode-control">
+            </label>
+            <div class="field" data-test-skedpal="subsection-modal-min-block-field">
+              <label for="subsection-task-min-block" class="field-label" data-test-skedpal="subsection-task-min-block-label">Min block length</label>
+              <div class="field-input-wrap" data-test-skedpal="subsection-task-min-block-wrap">
                 <input
-                  id="subsection-task-deadline-mode"
-                  type="checkbox"
-                  class="settings-switch__input"
-                  role="switch"
-                  aria-checked="false"
-                  aria-label="Use a days-based deadline"
-                  title="Switch to days deadline"
-                  data-test-skedpal="subsection-task-deadline-mode"
+                  id="subsection-task-min-block"
+                  type="text"
+                  inputmode="numeric"
+                  value="30m"
+                  class="field-input field-input--stepped"
+                  data-test-skedpal="subsection-task-min-block-input"
                 />
-                <span class="settings-switch__track" data-test-skedpal="subsection-task-deadline-mode-track">
-                  <span class="settings-switch__thumb" data-test-skedpal="subsection-task-deadline-mode-thumb"></span>
-                </span>
-              </label>
+                <div class="field-stepper" data-test-skedpal="subsection-task-min-block-stepper">
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--up"
+                    aria-label="Increase minimum block length"
+                    data-test-skedpal="subsection-task-min-block-increase"
+                  ></button>
+                  <button
+                    type="button"
+                    class="field-stepper-btn field-stepper-btn--down"
+                    aria-label="Decrease minimum block length"
+                    data-test-skedpal="subsection-task-min-block-decrease"
+                  ></button>
+                </div>
+                <div class="task-duration-sync-slot" data-test-skedpal="subsection-duration-sync-slot">
+                  <button
+                    id="subsection-task-duration-sync"
+                    type="button"
+                    class="title-icon-btn task-duration-sync-btn"
+                    aria-label="Connect duration and minimum block length"
+                    aria-pressed="false"
+                    data-skedpal-tooltip="Unlinked"
+                    data-test-skedpal="subsection-duration-sync-btn"
+                  >
+                    <span class="pointer-events-none" data-test-skedpal="task-duration-sync-icon"></span>
+                    <span class="sr-only" data-test-skedpal="subsection-duration-sync-label">Connect duration and minimum block length</span>
+                  </button>
+                </div>
+              </div>
             </div>
-            <div class="subsection-deadline-input" data-test-skedpal="subsection-task-deadline-input-row">
-              <div class="field-input-wrap" data-test-skedpal="subsection-task-deadline-wrap">
+            <label class="field" data-test-skedpal="subsection-modal-priority-field">
+              <span class="field-label">Priority (1-5)</span>
+              <div class="priority-dropdown priority-dropdown--compact" data-test-skedpal="subsection-task-priority-dropdown">
+                <button
+                  type="button"
+                  class="priority-dropdown__trigger"
+                  data-test-skedpal="subsection-task-priority-trigger"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="subsection-task-priority-menu"
+                  aria-label="Priority"
+                >
+                  <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-trigger-icon"></span>
+                    <span class="priority-dropdown__text" data-test-skedpal="subsection-task-priority-trigger-text">
+                      <span class="priority-dropdown__label" data-test-skedpal="subsection-task-priority-trigger-label">
+                        P3
+                      </span>
+                    </span>
+                    <span class="priority-dropdown__value" data-test-skedpal="subsection-task-priority-trigger-value">
+
+                    </span>
+                  <span class="priority-dropdown__caret" data-test-skedpal="subsection-task-priority-trigger-caret">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path
+                        d="m5 7 5 5 5-5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                </button>
+                <div
+                  id="subsection-task-priority-menu"
+                  class="priority-dropdown__menu hidden"
+                  role="listbox"
+                  data-test-skedpal="subsection-task-priority-menu"
+                >
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="5"
+                    data-priority="5"
+                    data-test-skedpal="subsection-task-priority-option-5"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-5">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">P1</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="4"
+                    data-priority="4"
+                    data-test-skedpal="subsection-task-priority-option-4"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-4">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">P2</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="3"
+                    data-priority="3"
+                    data-test-skedpal="subsection-task-priority-option-3"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-3">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">P3</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="2"
+                    data-priority="2"
+                    data-test-skedpal="subsection-task-priority-option-2"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-2">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">P4</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="priority-dropdown__option"
+                    role="option"
+                    data-value="1"
+                    data-priority="1"
+                    data-test-skedpal="subsection-task-priority-option-1"
+                  >
+                    <span class="priority-dropdown__icon" data-test-skedpal="subsection-task-priority-icon-1">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          d="M7 4v16"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                        <path
+                          d="M8 5.5h8l-1.5 3L16 11.5H8"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    </span>
+                    <span class="priority-dropdown__text">
+                      <span class="priority-dropdown__label">P5</span>
+                    </span>
+                    <span class="priority-dropdown__value"></span>
+                  </button>
+                  <div class="priority-dropdown__hint" data-test-skedpal="subsection-task-priority-hint">
+                    Higher priority tasks are scheduled first.
+                  </div>
+                </div>
+                <select
+                  id="subsection-task-priority"
+                  class="field-input priority-select sr-only"
+                  data-test-skedpal="subsection-task-priority-select"
+                >
+                  <option value="5">P1</option>
+                  <option value="4">P2</option>
+                  <option value="3" selected>P3</option>
+                  <option value="2">P4</option>
+                  <option value="1">P5</option>
+                </select>
+              </div>
+            </label>
+            <div class="field" data-test-skedpal="subsection-modal-deadline-field">
+              <div class="subsection-deadline-label" data-test-skedpal="subsection-task-deadline-label-row">
+                <span class="field-label" id="subsection-task-deadline-label" data-test-skedpal="subsection-task-deadline-label">Deadline</span>
+                <label class="settings-switch__control" data-test-skedpal="subsection-task-deadline-mode-control">
+                  <input
+                    id="subsection-task-deadline-mode"
+                    type="checkbox"
+                    class="settings-switch__input"
+                    role="switch"
+                    aria-checked="false"
+                    aria-label="Use a days-based deadline"
+                    title="Switch to days deadline"
+                    data-test-skedpal="subsection-task-deadline-mode"
+                  />
+                  <span class="settings-switch__track" data-test-skedpal="subsection-task-deadline-mode-track">
+                    <span class="settings-switch__thumb" data-test-skedpal="subsection-task-deadline-mode-thumb"></span>
+                  </span>
+                </label>
+              </div>
+              <div class="subsection-deadline-input" data-test-skedpal="subsection-task-deadline-input-row">
+                <div class="field-input-wrap" data-test-skedpal="subsection-task-deadline-wrap">
+                  <input
+                    id="subsection-task-deadline"
+                    type="text"
+                    class="field-input field-input--clearable"
+                    data-date-picker="true"
+                    data-test-skedpal="subsection-task-deadline-input"
+                    aria-labelledby="subsection-task-deadline-label"
+                    placeholder="Set date"
+                  />
+                  <span
+                    class="field-date-icon"
+                    aria-hidden="true"
+                    data-test-skedpal="subsection-task-deadline-date-icon"
+                  >
+                    <svg
+                      viewBox="0 0 20 20"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      data-test-skedpal="field-date-icon-svg"
+                    >
+                      <rect x="3" y="4" width="14" height="13" rx="2"></rect>
+                      <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
+                    </svg>
+                  </span>
+                  <button
+                    type="button"
+                    class="modal-close-btn field-clear-btn hidden"
+                    aria-label="Clear deadline date"
+                    data-test-skedpal="subsection-task-deadline-clear"
+                  >
+                    <svg
+                      class="modal-close-icon"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      data-test-skedpal="modal-close-icon"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M6 18 17.94 6M18 18 6.06 6"
+                      ></path>
+                    </svg>
+                    <span class="sr-only" data-test-skedpal="modal-close-label">Clear deadline</span>
+                  </button>
+                </div>
+                <div class="field-input-wrap hidden" aria-hidden="true" data-test-skedpal="subsection-task-deadline-days-wrap">
+                  <input
+                    id="subsection-task-deadline-days"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="e.g. 14"
+                    class="field-input field-input--with-helper field-input--clearable"
+                    aria-label="Deadline days from task creation"
+                    data-test-skedpal="subsection-task-deadline-days-input"
+                  />
+                  <span class="field-input-helper" aria-hidden="true" data-test-skedpal="subsection-task-deadline-days-label">days</span>
+                  <button
+                    type="button"
+                    class="modal-close-btn field-clear-btn hidden"
+                    aria-label="Clear deadline days"
+                    data-test-skedpal="subsection-task-deadline-days-clear"
+                  >
+                    <svg
+                      class="modal-close-icon"
+                      aria-hidden="true"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      data-test-skedpal="modal-close-icon"
+                    >
+                      <path
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M6 18 17.94 6M18 18 6.06 6"
+                      ></path>
+                    </svg>
+                    <span class="sr-only" data-test-skedpal="modal-close-label">Clear deadline days</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <label class="field" data-test-skedpal="subsection-modal-start-from-field">
+              <span class="field-label">Start from</span>
+              <div class="field-input-wrap" data-test-skedpal="subsection-task-start-from-wrap">
                 <input
-                  id="subsection-task-deadline"
+                  id="subsection-task-start-from"
                   type="text"
                   class="field-input field-input--clearable"
                   data-date-picker="true"
-                  data-test-skedpal="subsection-task-deadline-input"
+                  data-test-skedpal="subsection-task-start-from-input"
+                  placeholder="Set date"
                 />
                 <span
                   class="field-date-icon"
                   aria-hidden="true"
-                  data-test-skedpal="subsection-task-deadline-date-icon"
+                  data-test-skedpal="subsection-task-start-from-date-icon"
                 >
                   <svg
                     viewBox="0 0 20 20"
@@ -4903,8 +5013,8 @@
                 <button
                   type="button"
                   class="modal-close-btn field-clear-btn hidden"
-                  aria-label="Clear deadline date"
-                  data-test-skedpal="subsection-task-deadline-clear"
+                  aria-label="Clear start from date"
+                  data-test-skedpal="subsection-task-start-from-clear"
                 >
                   <svg
                     class="modal-close-icon"
@@ -4921,86 +5031,173 @@
                       d="M6 18 17.94 6M18 18 6.06 6"
                     ></path>
                   </svg>
-                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear deadline</span>
+                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear start from</span>
                 </button>
               </div>
-              <div class="field-input-wrap hidden" aria-hidden="true" data-test-skedpal="subsection-task-deadline-days-wrap">
-                <input
-                  id="subsection-task-deadline-days"
-                  type="number"
-                  min="0"
-                  step="1"
-                  inputmode="numeric"
-                  placeholder="e.g. 14"
-                  class="field-input field-input--with-helper field-input--clearable"
-                  aria-label="Deadline days from task creation"
-                  data-test-skedpal="subsection-task-deadline-days-input"
-                />
-                <span class="field-input-helper" aria-hidden="true" data-test-skedpal="subsection-task-deadline-days-label">days</span>
-                <button
-                  type="button"
-                  class="modal-close-btn field-clear-btn hidden"
-                  aria-label="Clear deadline days"
-                  data-test-skedpal="subsection-task-deadline-days-clear"
-                >
-                  <svg
-                    class="modal-close-icon"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    data-test-skedpal="modal-close-icon"
-                  >
-                    <path
-                      stroke="currentColor"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M6 18 17.94 6M18 18 6.06 6"
-                    ></path>
-                  </svg>
-                  <span class="sr-only" data-test-skedpal="modal-close-label">Clear deadline days</span>
-                </button>
-              </div>
-            </div>
-          </div>
-          <label class="field" data-test-skedpal="subsection-modal-start-from-field">
-            <span class="field-label">Start from</span>
-            <div class="field-input-wrap" data-test-skedpal="subsection-task-start-from-wrap">
+            </label>
+            <label class="field" data-test-skedpal="subsection-modal-reminder-field">
+              <span class="field-label">Reminder (days)</span>
               <input
-                id="subsection-task-start-from"
+                id="subsection-task-reminder-days"
                 type="text"
-                class="field-input field-input--clearable"
-                data-date-picker="true"
-                data-test-skedpal="subsection-task-start-from-input"
+                inputmode="numeric"
+                placeholder="None"
+                class="field-input"
+                data-test-skedpal="subsection-task-reminder-days-input"
               />
-              <span
-                class="field-date-icon"
-                aria-hidden="true"
-                data-test-skedpal="subsection-task-start-from-date-icon"
+            </label>
+            <label class="field" data-test-skedpal="subsection-modal-repeat-field">
+              <span class="field-label">Repeat</span>
+              <select
+                id="subsection-task-repeat"
+                class="field-input"
+                data-test-skedpal="subsection-task-repeat-select"
               >
-                <svg
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  data-test-skedpal="field-date-icon-svg"
-                >
-                  <rect x="3" y="4" width="14" height="13" rx="2"></rect>
-                  <path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path>
-                </svg>
+                <option value="none" selected>Does not repeat</option>
+                <option value="custom">Saved pattern</option>
+                <option value="custom-new">Custom...</option>
+              </select>
+            </label>
+            <label
+              class="field"
+              id="subsection-task-subtask-schedule-wrap"
+              data-test-skedpal="subsection-subtask-schedule-wrap"
+            >
+              <span class="field-label">Task sequencing</span>
+              <select
+                id="subsection-task-subtask-schedule"
+                class="field-input"
+                data-test-skedpal="subsection-subtask-schedule"
+              >
+                <option value="parallel">Parallel</option>
+                <option value="sequential">Sequential</option>
+                <option value="sequential-single">Sequential (One at a time)</option>
+              </select>
+            </label>
+          </section>
+          <div class="task-form-property-group mt-1" role="group" aria-label="Subsection options" data-test-skedpal="subsection-options">
+            <label
+              class="field subsection-switch-row"
+              data-test-skedpal="subsection-scheduling-disabled-field"
+            >
+              <span class="field-label" data-test-skedpal="subsection-task-scheduling-disabled-label">Exclude from scheduling</span>
+              <span class="settings-switch__control" data-test-skedpal="subsection-task-scheduling-disabled-control">
+                <input
+                  type="checkbox"
+                  class="settings-switch__input"
+                  role="switch"
+                  id="subsection-task-scheduling-disabled"
+                  data-test-skedpal="subsection-task-scheduling-disabled"
+                />
+                <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="subsection-task-scheduling-disabled-track">
+                  <span class="settings-switch__thumb" data-test-skedpal="subsection-task-scheduling-disabled-thumb"></span>
+                </span>
               </span>
+            </label>
+            <label
+              class="field subsection-switch-row"
+              data-test-skedpal="subsection-show-empty-favorite-field"
+            >
+              <span class="field-label" data-test-skedpal="subsection-show-empty-favorite-label">Show empty in Favorites</span>
+              <span class="settings-switch__control" data-test-skedpal="subsection-show-empty-favorite-control">
+                <input
+                  type="checkbox"
+                  class="settings-switch__input"
+                  role="switch"
+                  id="subsection-show-empty-favorite"
+                  data-test-skedpal="subsection-show-empty-favorite"
+                />
+                <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="subsection-show-empty-favorite-track">
+                  <span class="settings-switch__thumb" data-test-skedpal="subsection-show-empty-favorite-thumb"></span>
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
+        <section class="task-form-property-group" aria-labelledby="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults">
+          <h4 class="task-form-property-group__title" id="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults-title">Task defaults</h4>
+          <label class="field" data-test-skedpal="subsection-modal-title-field">
+            <span class="field-label">Default task title</span>
+            <input
+              id="subsection-task-title"
+              placeholder="Optional task title prefix"
+              class="field-input"
+              data-test-skedpal="subsection-task-title-input"
+            />
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-template-field">
+            <span class="field-label">Default template</span>
+            <select
+              id="subsection-task-template"
+              class="field-input"
+              data-test-skedpal="subsection-task-template-select"
+            ></select>
+          </label>
+          <label class="field" data-test-skedpal="subsection-modal-zone-field">
+            <span class="field-label">Default zone</span>
+            <select
+              id="subsection-task-zone"
+              class="field-input"
+              data-test-skedpal="subsection-task-zone-select"
+            >
+              <option value="" selected data-test-skedpal="subsection-task-zone-option-none">
+                No zone
+              </option>
+            </select>
+          </label>
+          <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">
+            <span class="field-label" data-test-skedpal="subsection-task-schedule-group-label">Task batch</span>
+            <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="subsection-task-schedule-group-input-wrap">
+              <input
+                id="subsection-task-schedule-group-name"
+                type="hidden"
+                autocomplete="off"
+                data-test-skedpal="subsection-task-schedule-group-name"
+              />
               <button
+                id="subsection-task-schedule-group-trigger"
+                type="button"
+                class="field-input flex w-full items-center justify-between gap-2 text-left"
+                aria-controls="subsection-task-schedule-group-panel"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                data-test-skedpal="subsection-task-schedule-group-trigger"
+              >
+                <span
+                  id="subsection-task-schedule-group-summary"
+                  class="truncate"
+                  data-test-skedpal="subsection-task-schedule-group-summary"
+                >No task batch</span>
+                <span
+                  class="priority-dropdown__caret task-schedule-group-caret"
+                  aria-hidden="true"
+                  data-test-skedpal="subsection-task-schedule-group-caret"
+                >
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path
+                      d="m5 7 5 5 5-5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    ></path>
+                  </svg>
+                </span>
+              </button>
+              <button
+                id="subsection-task-schedule-group-clear"
                 type="button"
                 class="modal-close-btn field-clear-btn hidden"
-                aria-label="Clear start from date"
-                data-test-skedpal="subsection-task-start-from-clear"
+                aria-label="Clear task batch"
+                data-test-skedpal="subsection-task-schedule-group-clear"
               >
                 <svg
                   class="modal-close-icon"
                   aria-hidden="true"
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
-                  data-test-skedpal="modal-close-icon"
+                  data-test-skedpal="subsection-task-schedule-group-clear-icon"
                 >
                   <path
                     stroke="currentColor"
@@ -5010,35 +5207,50 @@
                     d="M6 18 17.94 6M18 18 6.06 6"
                   ></path>
                 </svg>
-                <span class="sr-only" data-test-skedpal="modal-close-label">Clear start from</span>
+                <span class="sr-only" data-test-skedpal="subsection-task-schedule-group-clear-label">Clear task batch</span>
               </button>
+              <div
+                id="subsection-task-schedule-group-panel"
+                class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
+                data-test-skedpal="subsection-task-schedule-group-panel"
+                role="listbox"
+              >
+                <div class="task-subsection-search-input-wrap" data-test-skedpal="subsection-task-schedule-group-search-input-wrap">
+                  <input
+                    id="subsection-task-schedule-group-search"
+                    type="text"
+                    class="field-input rounded-none border-0 border-b border-slate-700 pr-10"
+                    placeholder="Search..."
+                    autocomplete="off"
+                    data-skedpal-tooltip-ignore="true"
+                    data-test-skedpal="subsection-task-schedule-group-search"
+                    aria-label="Search task batches"
+                  />
+                  <button
+                    id="subsection-task-schedule-group-search-clear"
+                    type="button"
+                    class="task-subsection-search-clear hidden"
+                    aria-label="Clear task batch search"
+                    data-test-skedpal="subsection-task-schedule-group-search-clear"
+                  >x</button>
+                </div>
+                <div
+                  id="subsection-task-schedule-group-options"
+                  class="max-h-[260px] overflow-y-auto"
+                  data-test-skedpal="subsection-task-schedule-group-options"
+                ></div>
+                <div
+                  id="subsection-task-schedule-group-empty"
+                  class="hidden px-3 py-2 text-sm text-slate-400"
+                  data-test-skedpal="subsection-task-schedule-group-empty"
+                >
+                  No matching task batches.
+                </div>
+              </div>
             </div>
-          </label>
-          <label class="field" data-test-skedpal="subsection-modal-reminder-field">
-            <span class="field-label">Reminder</span>
-            <input
-              id="subsection-task-reminder-days"
-              type="text"
-              inputmode="numeric"
-              placeholder="Leave blank to use no default"
-              class="field-input"
-              data-test-skedpal="subsection-task-reminder-days-input"
-            />
-          </label>
-          <label class="field" data-test-skedpal="subsection-modal-repeat-field">
-            <span class="field-label">Repeat</span>
-            <select
-              id="subsection-task-repeat"
-              class="field-input"
-              data-test-skedpal="subsection-task-repeat-select"
-            >
-              <option value="none" selected>Does not repeat</option>
-              <option value="custom">Saved pattern</option>
-              <option value="custom-new">Custom...</option>
-            </select>
-          </label>
+          </div>
           <label class="field" data-test-skedpal="subsection-task-guests-field">
-            <span class="field-label" data-test-skedpal="subsection-task-guests-label">Add guests</span>
+            <span class="field-label" data-test-skedpal="subsection-task-guests-label">Guests</span>
             <div class="calendar-guest-picker task-guest-picker" data-test-skedpal="subsection-task-guests-picker">
               <input type="hidden" id="subsection-task-guests" data-test-skedpal="subsection-task-guests" />
               <div
@@ -5065,238 +5277,37 @@
               ></div>
             </div>
           </label>
-        </div>
-
-        <div class="subsection-modal__split" data-test-skedpal="subsection-modal-bottom-grid">
-          <div class="subsection-modal__column" data-test-skedpal="subsection-modal-scheduling-column">
-            <section class="subsection-modal__card" data-test-skedpal="subsection-modal-scheduling-card">
-              <div class="subsection-modal__card-header" data-test-skedpal="subsection-modal-scheduling-header">
-                <p class="subsection-modal__card-title" data-test-skedpal="subsection-modal-scheduling-title">
-                  Scheduling logic
-                </p>
-                <p class="subsection-modal__card-copy" data-test-skedpal="subsection-modal-scheduling-copy">
-                  Choose the defaults that new tasks in this subsection should inherit.
-                </p>
-              </div>
-              <div class="subsection-modal__card-body" data-test-skedpal="subsection-modal-scheduling-body">
-                <label
-                  class="field"
-                  id="subsection-task-subtask-schedule-wrap"
-                  data-test-skedpal="subsection-subtask-schedule-wrap"
-                >
-                  <span class="field-label">Task sequencing mode</span>
-                  <select
-                    id="subsection-task-subtask-schedule"
-                    class="field-input"
-                    data-test-skedpal="subsection-subtask-schedule"
-                  >
-                    <option value="parallel">Parallel</option>
-                    <option value="sequential">Sequential</option>
-                    <option value="sequential-single">Sequential (One at a time)</option>
-                  </select>
-                </label>
-                <label class="field" data-test-skedpal="subsection-modal-template-field">
-                  <span class="field-label">Default template</span>
-                  <select
-                    id="subsection-task-template"
-                    class="field-input"
-                    data-test-skedpal="subsection-task-template-select"
-                  ></select>
-                </label>
-                <label class="field" data-test-skedpal="subsection-modal-zone-field">
-                  <span class="field-label">Default zone</span>
-                  <select
-                    id="subsection-task-zone"
-                    class="field-input"
-                    data-test-skedpal="subsection-task-zone-select"
-                  >
-                    <option value="" selected data-test-skedpal="subsection-task-zone-option-none">
-                      No zone
-                    </option>
-                  </select>
-                </label>
-                <input type="hidden" id="subsection-task-schedule-group-id" data-test-skedpal="subsection-task-schedule-group-id" />
-                <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">
-                  <span class="field-label" data-test-skedpal="subsection-task-schedule-group-label">Task batch</span>
-                  <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="subsection-task-schedule-group-input-wrap">
-                    <input
-                      id="subsection-task-schedule-group-name"
-                      type="hidden"
-                      autocomplete="off"
-                      data-test-skedpal="subsection-task-schedule-group-name"
-                    />
-                    <button
-                      id="subsection-task-schedule-group-trigger"
-                      type="button"
-                      class="field-input flex w-full items-center justify-between gap-2 text-left"
-                      aria-controls="subsection-task-schedule-group-panel"
-                      aria-haspopup="listbox"
-                      aria-expanded="false"
-                      data-test-skedpal="subsection-task-schedule-group-trigger"
-                    >
-                      <span
-                        id="subsection-task-schedule-group-summary"
-                        class="truncate"
-                        data-test-skedpal="subsection-task-schedule-group-summary"
-                      >No task batch</span>
-                      <span
-                        class="priority-dropdown__caret task-schedule-group-caret"
-                        aria-hidden="true"
-                        data-test-skedpal="subsection-task-schedule-group-caret"
-                      >
-                        <svg viewBox="0 0 20 20" aria-hidden="true">
-                          <path
-                            d="m5 7 5 5 5-5"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.6"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          ></path>
-                        </svg>
-                      </span>
-                    </button>
-                    <button
-                      id="subsection-task-schedule-group-clear"
-                      type="button"
-                      class="modal-close-btn field-clear-btn hidden"
-                      aria-label="Clear task batch"
-                      data-test-skedpal="subsection-task-schedule-group-clear"
-                    >
-                      <svg
-                        class="modal-close-icon"
-                        aria-hidden="true"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        data-test-skedpal="subsection-task-schedule-group-clear-icon"
-                      >
-                        <path
-                          stroke="currentColor"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M6 18 17.94 6M18 18 6.06 6"
-                        ></path>
-                      </svg>
-                      <span class="sr-only" data-test-skedpal="subsection-task-schedule-group-clear-label">Clear task batch</span>
-                    </button>
-                    <div
-                      id="subsection-task-schedule-group-panel"
-                      class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
-                      data-test-skedpal="subsection-task-schedule-group-panel"
-                      role="listbox"
-                    >
-                      <div class="task-subsection-search-input-wrap" data-test-skedpal="subsection-task-schedule-group-search-input-wrap">
-                        <input
-                          id="subsection-task-schedule-group-search"
-                          type="text"
-                          class="field-input rounded-none border-0 border-b border-slate-700 pr-10"
-                          placeholder="Search..."
-                          autocomplete="off"
-                          data-skedpal-tooltip-ignore="true"
-                          data-test-skedpal="subsection-task-schedule-group-search"
-                          aria-label="Search task batches"
-                        />
-                        <button
-                          id="subsection-task-schedule-group-search-clear"
-                          type="button"
-                          class="task-subsection-search-clear hidden"
-                          aria-label="Clear task batch search"
-                          data-test-skedpal="subsection-task-schedule-group-search-clear"
-                        >x</button>
-                      </div>
-                      <div
-                        id="subsection-task-schedule-group-options"
-                        class="max-h-[260px] overflow-y-auto"
-                        data-test-skedpal="subsection-task-schedule-group-options"
-                      ></div>
-                      <div
-                        id="subsection-task-schedule-group-empty"
-                        class="hidden px-3 py-2 text-sm text-slate-400"
-                        data-test-skedpal="subsection-task-schedule-group-empty"
-                      >
-                        No matching task batches.
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="subsection-modal__option-group" data-test-skedpal="subsection-scheduling-options">
-                  <label
-                    class="subsection-modal__checkbox-row"
-                    data-test-skedpal="subsection-scheduling-disabled-field"
-                  >
-                    <input
-                      id="subsection-task-scheduling-disabled"
-                      type="checkbox"
-                      class="subsection-modal__checkbox"
-                      data-test-skedpal="subsection-task-scheduling-disabled"
-                    />
-                    <span data-test-skedpal="subsection-task-scheduling-disabled-label">
-                      Exclude tasks in this subsection from scheduling
-                    </span>
-                  </label>
-                </div>
-              </div>
-            </section>
-            <section
-              class="subsection-modal__card subsection-modal__card--compact"
-              data-test-skedpal="subsection-modal-favorites-card"
-            >
-              <div class="subsection-modal__card-header" data-test-skedpal="subsection-modal-favorites-header">
-                <p class="subsection-modal__card-title" data-test-skedpal="subsection-modal-favorites-title">
-                  Favorites
-                </p>
-              </div>
-              <div class="subsection-modal__card-body" data-test-skedpal="subsection-modal-favorites-body">
-                <label
-                  class="subsection-modal__checkbox-row"
-                  data-test-skedpal="subsection-show-empty-favorite-field"
-                >
-                  <input
-                    id="subsection-show-empty-favorite"
-                    type="checkbox"
-                    class="subsection-modal__checkbox"
-                    data-test-skedpal="subsection-show-empty-favorite"
-                  />
-                  <span data-test-skedpal="subsection-show-empty-favorite-label">
-                    Keep visible in Favorites when empty
-                  </span>
-                </label>
-              </div>
-            </section>
-          </div>
-
-          <section
-            class="subsection-modal__card subsection-modal__card--timemaps"
-            data-test-skedpal="subsection-modal-timemaps-card"
-          >
-            <div class="subsection-modal__card-header" data-test-skedpal="subsection-modal-timemaps-header">
-              <p class="subsection-modal__card-title" data-test-skedpal="subsection-modal-timemaps-title">
-                Allowed TimeMaps
-              </p>
-              <p class="subsection-modal__card-copy" data-test-skedpal="subsection-modal-timemaps-copy">
-                Limit tasks created here to the schedules you want them to use.
-              </p>
-            </div>
+          <div class="field" data-test-skedpal="subsection-allowed-timemaps">
+            <span class="field-label" id="subsection-allowed-timemaps-label" data-test-skedpal="subsection-allowed-timemaps-label">Allowed TimeMaps</span>
             <div
               id="subsection-timemap-options"
-              class="timemap-pills timemap-pills--compact subsection-modal__timemap-pills"
+              class="timemap-pills timemap-pills--compact"
               data-test-skedpal="subsection-timemap-options"
+              role="group"
+              aria-labelledby="subsection-allowed-timemaps-label"
             ></div>
-            <input
-              id="subsection-timemap-overrides"
-              type="hidden"
-              value="{}"
-              data-test-skedpal="subsection-timemap-overrides"
-            />
-          </section>
-        </div>
+          </div>
+        </section>
       </div>
-      <div class="task-modal__actions subsection-modal__actions" data-test-skedpal="subsection-modal-actions">
-        <button type="button" class="btn muted" data-subsection-modal-close>Cancel</button>
-        <button type="submit" class="btn primary">Save Subsection</button>
+      <div class="task-form-related task-form-property-group" data-test-skedpal="subsection-modal-link-field">
+        <div class="flex flex-wrap items-baseline gap-x-3" data-test-skedpal="subsection-reference-links-heading">
+          <label for="subsection-task-link" class="text-sm font-semibold text-slate-100" data-test-skedpal="subsection-reference-links-label">Reference links</label>
+          <span id="subsection-reference-links-hint" class="text-xs text-slate-400" data-test-skedpal="subsection-reference-links-hint">One URL or wildcard pattern per line</span>
+        </div>
+        <textarea
+          id="subsection-task-link"
+          class="field-input subsection-reference-links"
+          rows="3"
+          spellcheck="false"
+          aria-describedby="subsection-reference-links-hint"
+          data-test-skedpal="subsection-task-link-input"
+        ></textarea>
       </div>
     </form>
+    <div class="task-modal__actions" data-test-skedpal="subsection-modal-actions">
+      <button type="button" class="btn muted" data-subsection-modal-close data-test-skedpal="subsection-modal-cancel">Cancel</button>
+      <button type="submit" form="subsection-form" class="btn primary" data-test-skedpal="subsection-modal-submit">Save Subsection</button>
+    </div>
   </div>
 </div>
 <div
@@ -5578,14 +5589,17 @@
           data-test-skedpal="task-repeat-ordered-field"
         >
           <span class="task-repeat-option-row task-repeat-ordered-row" data-test-skedpal="task-repeat-ordered-row">
-            <span class="task-repeat-option-control" data-test-skedpal="task-repeat-option-control">
+            <span class="settings-switch__control" data-test-skedpal="task-repeat-subtasks-in-order-input-control">
               <input
-                id="task-repeat-subtasks-in-order"
                 type="checkbox"
-                class="task-repeat-option-input"
+                class="settings-switch__input"
+                role="switch"
+                id="task-repeat-subtasks-in-order"
                 data-test-skedpal="task-repeat-subtasks-in-order-input"
               />
-              <span class="task-repeat-option-check" aria-hidden="true" data-test-skedpal="task-repeat-option-check"></span>
+              <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="task-repeat-subtasks-in-order-input-track">
+                <span class="settings-switch__thumb" data-test-skedpal="task-repeat-subtasks-in-order-input-thumb"></span>
+              </span>
             </span>
             <span data-test-skedpal="task-repeat-subtasks-in-order-copy">
               Repeat subtasks in order
@@ -5600,14 +5614,17 @@
             class="task-repeat-option-row task-repeat-alert-row"
             data-test-skedpal="task-suppress-missed-repeat-notifications-row"
           >
-            <span class="task-repeat-option-control" data-test-skedpal="task-repeat-option-control">
+            <span class="settings-switch__control" data-test-skedpal="task-suppress-missed-repeat-notifications-input-control">
               <input
-                id="task-suppress-missed-repeat-notifications"
                 type="checkbox"
-                class="task-repeat-option-input"
+                class="settings-switch__input"
+                role="switch"
+                id="task-suppress-missed-repeat-notifications"
                 data-test-skedpal="task-suppress-missed-repeat-notifications-input"
               />
-              <span class="task-repeat-option-check" aria-hidden="true" data-test-skedpal="task-repeat-option-check"></span>
+              <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="task-suppress-missed-repeat-notifications-input-track">
+                <span class="settings-switch__thumb" data-test-skedpal="task-suppress-missed-repeat-notifications-input-thumb"></span>
+              </span>
             </span>
             <span data-test-skedpal="task-suppress-missed-repeat-notifications-copy">
               Skip missed repeat alerts

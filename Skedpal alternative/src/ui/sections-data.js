@@ -9,6 +9,7 @@ import { normalizeSubtaskScheduleMode } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { normalizeGuestEmails } from "./calendar-create-guests.js";
 import { SUBSECTION_DEADLINE_MODE_DATE } from "../core/constants.js";
+import { getSubsectionReferenceLinks } from "../core/subsection-reference-links.js";
 
 export function getSectionById(id) {
   return (state.settingsCache.sections || []).find((s) => s.id === id);
@@ -112,13 +113,6 @@ function parseReferenceLink(rawValue) {
   return normalizeReferenceHost(value).replace(/\/+$/u, "").toLowerCase();
 }
 
-function getReferenceLinks(rawValue) {
-  return String(rawValue || "")
-    .split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-}
-
 function hasReferenceMatch(targetValue, referenceValue) {
   if (!targetValue || !referenceValue) {return false;}
   if (targetValue === referenceValue) {return true;}
@@ -141,7 +135,7 @@ function getWildcardReferenceMatchScore(targetValue, referenceValue) {
 
 function getReferenceMatchScore(referenceLink, targetLink) {
   const targetValue = parseReferenceLink(targetLink);
-  return getReferenceLinks(referenceLink).reduce((bestScore, referenceLinkValue) => {
+  return getSubsectionReferenceLinks(referenceLink).reduce((bestScore, referenceLinkValue) => {
     const referenceValue = parseReferenceLink(referenceLinkValue);
     const wildcardScore = getWildcardReferenceMatchScore(targetValue, referenceValue);
     if (wildcardScore) {return Math.max(bestScore, wildcardScore);}

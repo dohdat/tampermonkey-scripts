@@ -184,6 +184,25 @@ describe("task modal sections", () => {
     assert.strictEqual(sectionC.section.dataset.collapsed, "true");
   });
 
+  it("keeps all task properties visible when opening or focusing a section in the shared layout", () => {
+    form.dataset.taskPropertyLayout = "true";
+    const cleanup = initTaskModalSections();
+
+    try {
+      resetTaskModalSections();
+      assert.strictEqual(expandTaskModalNotesSection(), sectionB.section);
+      sectionB.toggle._handlers.click({ currentTarget: sectionB.toggle });
+      sectionA.header._handlers.click({ currentTarget: sectionA.header, target: sectionA.header });
+
+      for (const { section, content } of [sectionA, sectionB, sectionC]) {
+        assert.strictEqual(section.dataset.collapsed, "false");
+        assert.strictEqual(content.attributes["aria-hidden"], "false");
+      }
+    } finally {
+      cleanup();
+    }
+  });
+
   it("closes the nested more options disclosure when modal sections reset", () => {
     const moreOptions = new FakeElement("details");
     moreOptions.setAttribute("data-test-skedpal", "task-organization-more");

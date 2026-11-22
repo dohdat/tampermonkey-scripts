@@ -5,7 +5,7 @@ import { saveCalendarListCache } from "./calendar-list-cache.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { normalizeHorizonDays } from "./utils.js";
 import { refreshOpenTimeMapOptionUIs } from "./time-maps.js";
-import { buildCalendarListHeader, buildCalendarAdvancedToggle, buildCalendarRemoveButton, setCalendarAdvancedExpanded } from "./settings-google-calendar-layout.js";
+import { buildCalendarListHeader, buildCalendarAdvancedToggle, buildCalendarOptionSwitch, buildCalendarRemoveButton, setCalendarAdvancedExpanded } from "./settings-google-calendar-layout.js";
 import { buildHiddenGoogleCalendarSettingsPatch, buildSkedpalSetupCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskSetting, resolveSkedpalSetupCalendarNeeds } from "./settings-google-calendar-task-settings.js";
 import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange as handleCalendarSyncSettingToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
 import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
@@ -142,50 +142,26 @@ function buildCalendarMetaDetails(entry) {
 }
 function buildCalendarTaskToggle(entry, calendarTaskSettings) {
   const calendarName = entry?.summary || entry?.id || "calendar";
-  const taskToggleLabel = document.createElement("label");
-  taskToggleLabel.className = "flex items-center justify-center text-xs text-slate-300";
-  taskToggleLabel.setAttribute("data-test-skedpal", "google-calendar-task-toggle-label");
-  taskToggleLabel.title = `Treat events from ${calendarName} as tasks`;
-  const taskToggle = document.createElement("input");
-  taskToggle.type = "checkbox";
-  taskToggle.className = "h-3.5 w-3.5 accent-lime-400";
-  taskToggle.dataset.calendarTaskToggle = "true";
-  taskToggle.dataset.calendarId = entry.id || "";
-  taskToggle.checked = Boolean(calendarTaskSettings.treatAsTasks);
-  taskToggle.setAttribute("data-test-skedpal", "google-calendar-task-toggle");
-  taskToggle.title = `Treat events from ${calendarName} as tasks`;
-  taskToggle.setAttribute("aria-label", `Treat events from ${calendarName} as tasks`);
-  const taskToggleText = document.createElement("span");
-  taskToggleText.textContent = "Tasks";
-  taskToggleText.className = "sr-only";
-  taskToggleText.setAttribute("data-test-skedpal", "google-calendar-task-toggle-text");
-  taskToggleLabel.appendChild(taskToggle);
-  taskToggleLabel.appendChild(taskToggleText);
-  return taskToggleLabel;
+  return buildCalendarOptionSwitch({
+    testId: "google-calendar-task-toggle",
+    calendarId: entry.id,
+    datasetKey: "calendarTaskToggle",
+    label: `Treat events from ${calendarName} as tasks`,
+    checked: Boolean(calendarTaskSettings.treatAsTasks)
+  });
 }
+
 function buildCalendarTimeMapToggle(entry, calendarTaskSettings) {
   const calendarName = entry?.summary || entry?.id || "calendar";
-  const timeMapToggleLabel = document.createElement("label");
-  timeMapToggleLabel.className = "flex items-center justify-center text-xs text-slate-300";
-  timeMapToggleLabel.setAttribute("data-test-skedpal", "google-calendar-timemap-toggle-label");
-  timeMapToggleLabel.title = `Show ${calendarName} in allowed timemaps`;
-  const timeMapToggle = document.createElement("input");
-  timeMapToggle.type = "checkbox";
-  timeMapToggle.className = "h-3.5 w-3.5 accent-lime-400";
-  timeMapToggle.dataset.calendarTimemapToggle = "true";
-  timeMapToggle.dataset.calendarId = entry.id || "";
-  timeMapToggle.checked = calendarTaskSettings.showInAllowedTimeMaps !== false;
-  timeMapToggle.setAttribute("data-test-skedpal", "google-calendar-timemap-toggle");
-  timeMapToggle.title = `Show ${calendarName} in allowed timemaps`;
-  timeMapToggle.setAttribute("aria-label", `Show ${calendarName} in allowed timemaps`);
-  const timeMapToggleText = document.createElement("span");
-  timeMapToggleText.textContent = "TimeMaps";
-  timeMapToggleText.className = "sr-only";
-  timeMapToggleText.setAttribute("data-test-skedpal", "google-calendar-timemap-toggle-text");
-  timeMapToggleLabel.appendChild(timeMapToggle);
-  timeMapToggleLabel.appendChild(timeMapToggleText);
-  return timeMapToggleLabel;
+  return buildCalendarOptionSwitch({
+    testId: "google-calendar-timemap-toggle",
+    calendarId: entry.id,
+    datasetKey: "calendarTimemapToggle",
+    label: `Show ${calendarName} in allowed timemaps`,
+    checked: calendarTaskSettings.showInAllowedTimeMaps !== false
+  });
 }
+
 function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
   const selectRow = document.createElement("div");
   selectRow.className = "grid gap-3 xl:grid-cols-2";

@@ -239,7 +239,7 @@ describe("task form attachments", () => {
     const cleanup = setupTaskFormAttachments();
 
     renderTaskFormAttachments(task);
-    assert.strictEqual(elementByTestId.get("task-form-attachments").classList.contains("hidden"), true);
+    assert.strictEqual(elementByTestId.get("task-form-attachments").classList.contains("hidden"), false);
     assert.strictEqual(elementByTestId.get("task-form-attach-image").classList.contains("hidden"), false);
     assert.strictEqual(elementByTestId.get("task-form-attach-image").disabled, false);
     assert.strictEqual(elementByTestId.get("task-form-attachments-count").textContent, "0");

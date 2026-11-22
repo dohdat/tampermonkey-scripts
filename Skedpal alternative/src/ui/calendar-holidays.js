@@ -8,6 +8,7 @@ import {
 } from "./constants.js";
 import { addCalendarDays, getDateFromDayKey, getDayKey } from "./calendar-utils.js";
 import { buildIconButton } from "./icon-button.js";
+import { buildSwitchControl } from "./switch-control.js";
 import { openDatePickerForInput } from "./date-picker.js";
 
 let holidayRangeSelectionStartDate = "";
@@ -211,12 +212,8 @@ function createHolidayRangeWeekdaysOption(checked = true) {
   const label = document.createElement("label");
   label.className = "settings-switch settings-switch--compact calendar-holiday-range-popover__checkbox";
   label.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-label");
-  const input = document.createElement("input");
-  input.type = "checkbox";
-  input.checked = Boolean(checked);
-  input.className = "settings-switch__input";
+  const { control, input } = buildSwitchControl("calendar-holiday-range-weekdays", Boolean(checked));
   input.setAttribute("data-holiday-range-input", "weekdaysOnly");
-  input.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays");
   const textWrap = document.createElement("span");
   textWrap.className = "settings-switch__text-wrap calendar-holiday-range-popover__checkbox-copy";
   textWrap.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-copy");
@@ -230,20 +227,8 @@ function createHolidayRangeWeekdaysOption(checked = true) {
   subtitle.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-subtitle");
   textWrap.appendChild(title);
   textWrap.appendChild(subtitle);
-  const switchControl = document.createElement("span");
-  switchControl.className = "settings-switch__control calendar-holiday-range-popover__switch-control";
-  switchControl.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-control");
-  const switchTrack = document.createElement("span");
-  switchTrack.className = "settings-switch__track calendar-holiday-range-popover__switch";
-  switchTrack.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-switch");
-  const switchThumb = document.createElement("span");
-  switchThumb.className = "settings-switch__thumb calendar-holiday-range-popover__switch-thumb";
-  switchThumb.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-switch-thumb");
-  switchTrack.appendChild(switchThumb);
-  switchControl.appendChild(input);
-  switchControl.appendChild(switchTrack);
   label.appendChild(textWrap);
-  label.appendChild(switchControl);
+  label.appendChild(control);
   return label;
 }
 

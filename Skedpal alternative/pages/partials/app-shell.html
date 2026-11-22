@@ -1776,12 +1776,18 @@
                             class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"
                             data-test-skedpal="timemap-set-default-label"
                           >
-                            <input
-                              id="timemap-set-default"
-                              type="checkbox"
-                              class="h-3.5 w-3.5 rounded border-slate-600 bg-black accent-lime-400"
-                              data-test-skedpal="timemap-set-default"
-                            />
+                            <span class="settings-switch__control" data-test-skedpal="timemap-set-default-control">
+                              <input
+                                type="checkbox"
+                                class="settings-switch__input"
+                                role="switch"
+                                id="timemap-set-default"
+                                data-test-skedpal="timemap-set-default"
+                              />
+                              <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="timemap-set-default-track">
+                                <span class="settings-switch__thumb" data-test-skedpal="timemap-set-default-thumb"></span>
+                              </span>
+                            </span>
                             <span class="whitespace-nowrap" data-test-skedpal="timemap-set-default-text">Set as default</span>
                           </label>
                           <div class="timemap-editor-skip-holidays-wrap" data-test-skedpal="timemap-skip-holidays-wrap">
@@ -1791,12 +1797,18 @@
                               data-timemap-holiday-fallback-trigger="true"
                               data-test-skedpal="timemap-skip-holidays-label"
                             >
-                              <input
-                                id="timemap-skip-holidays"
-                                type="checkbox"
-                                class="h-3.5 w-3.5 rounded border-slate-600 bg-black accent-lime-400"
-                                data-test-skedpal="timemap-skip-holidays"
-                              />
+                              <span class="settings-switch__control" data-test-skedpal="timemap-skip-holidays-control">
+                                <input
+                                  type="checkbox"
+                                  class="settings-switch__input"
+                                  role="switch"
+                                  id="timemap-skip-holidays"
+                                  data-test-skedpal="timemap-skip-holidays"
+                                />
+                                <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="timemap-skip-holidays-track">
+                                  <span class="settings-switch__thumb" data-test-skedpal="timemap-skip-holidays-thumb"></span>
+                                </span>
+                              </span>
                               <span class="whitespace-nowrap" data-test-skedpal="timemap-skip-holidays-text">Skip holidays</span>
                             </label>
                             <div

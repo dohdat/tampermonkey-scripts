@@ -435,13 +435,13 @@ export function startTaskInSection(sectionId = "", subsectionId = "") {
 
 export function openNewTaskWithDefaults(options = {}) {
   resetTaskFormMode();
-  const { title = "", link = "" } = options;
+  const { title = "", link = "", propertyLayout = false } = options;
   resetTaskForm(false);
   setTaskFormBasics({ title, link });
   applyAutoDetectedSubsectionForLink(link);
   state.taskTitleNeedsSubsectionPrefix = Boolean(title.trim());
   syncTaskFormWithSelectedSubsection();
-  openTaskForm();
+  openTaskForm({ propertyLayout });
   switchView("tasks");
 }
 
@@ -519,6 +519,7 @@ export function openTaskEdit(task, options = {}) {
   syncTaskEditScheduling(task, isParentTask);
   syncTaskCustomSelects();
   openTaskForm({
+    propertyLayout: true,
     focusTarget: focusNotes ? "notes" : focusTarget,
     skipOpenAnimation,
     skipBodyScrollLock,

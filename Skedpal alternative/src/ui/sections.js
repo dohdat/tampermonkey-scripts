@@ -1,4 +1,5 @@
 import { getAllTasks, saveSettings, saveTask } from "../data/db.js";
+import { getSubsectionReferenceLinks } from "../core/subsection-reference-links.js";
 import {
   DEFAULT_TASK_DURATION_MIN,
   DEFAULT_TASK_MIN_BLOCK_MIN,
@@ -190,7 +191,7 @@ function buildSubsectionTemplateFromInputs() {
   const timeMapIds = collectRequiredSubsectionTimeMapIds(subsectionTimeMapOptions, state.settingsCache);
   return {
     title: getInputValue(subsectionTaskTitleInput, ""),
-    link: getInputValue(subsectionTaskLinkInput, ""),
+    link: getSubsectionReferenceLinks(getInputValue(subsectionTaskLinkInput, "")).join(", "),
     taskTemplateId: getInputValue(subsectionTaskTemplateSelect, ""),
     zoneId: getInputValue(subsectionTaskZoneSelect, ""),
     durationMin: getMinutesInputValue(subsectionTaskDurationInput, DEFAULT_TASK_DURATION_MIN),
@@ -283,7 +284,7 @@ function setupSubsectionMinuteHelperListeners() {
 
 function applySubsectionTemplateFields(template, existing = null) {
   setInputValue(subsectionTaskTitleInput, template.title || "");
-  setInputValue(subsectionTaskLinkInput, template.link || "");
+  setInputValue(subsectionTaskLinkInput, getSubsectionReferenceLinks(template.link).join("\n"));
   renderSubsectionTaskTemplateOptions(subsectionTaskTemplateSelect, template.taskTemplateId || "");
   renderZoneOptions(subsectionTaskZoneSelect, template.zoneId || "");
   setMinutesInputValue(subsectionTaskDurationInput, template.durationMin || DEFAULT_TASK_DURATION_MIN);

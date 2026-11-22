@@ -66,7 +66,7 @@ describe("index bootstrap", () => {
     assert.ok(pageScript.includes("applyTheme(document.documentElement, document.documentElement.dataset.themeId);"));
   });
 
-  it("opens right-click create-task intents before slow calendar hydration work", () => {
+  it("opens right-click create-task intents in the property layout before slow calendar hydration work", () => {
     const pageScript = readProjectFile("src", "ui", "page.js");
     const loadTemplatesIndex = pageScript.indexOf("await loadTaskTemplates();");
     const intentIndex = pageScript.indexOf("handleNewTaskIntentFromUrl();");
@@ -77,6 +77,7 @@ describe("index bootstrap", () => {
     assert.ok(calendarRefreshIndex !== -1);
     assert.ok(loadTemplatesIndex < intentIndex);
     assert.ok(intentIndex < calendarRefreshIndex);
+    assert.ok(pageScript.includes("openNewTaskWithDefaults({ ...payload, propertyLayout: true });"));
     assert.ok(pageScript.includes("finishPageBoot();"));
     assert.ok(pageScript.includes("if (newTaskIntentHandled) {return false;}"));
   });

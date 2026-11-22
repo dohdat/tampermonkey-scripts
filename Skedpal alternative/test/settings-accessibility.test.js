@@ -115,9 +115,11 @@ describe("settings accessibility", () => {
     const taskLinkEditorSource = readProjectFile("src", "ui", "tasks", "task-link-editor.js");
 
     assert.ok(googleCalendarSource.includes('checkbox.title = `Select ${calendarName}`;'));
-    assert.ok(googleCalendarSource.includes('taskToggle.title = `Treat events from ${calendarName} as tasks`;'));
-    assert.ok(googleCalendarSource.includes('timeMapToggle.title = `Show ${calendarName} in allowed timemaps`;'));
-    assert.ok(googleCalendarSource.includes('timeMapToggle.dataset.calendarTimemapToggle = "true";'));
+    assert.ok(googleCalendarSource.includes('label: `Treat events from ${calendarName} as tasks`'));
+    assert.ok(googleCalendarSource.includes('label: `Show ${calendarName} in allowed timemaps`'));
+    assert.ok(googleCalendarSource.includes('datasetKey: "calendarTimemapToggle"'));
+    assert.ok(googleCalendarLayoutSource.includes('input.setAttribute("aria-label", label);'));
+    assert.ok(googleCalendarLayoutSource.includes('field.title = label;'));
     assert.ok(googleCalendarSource.includes("const expanded = false;"));
     assert.ok(!googleCalendarSource.includes("persistSettingsSafely(\n      { googleCalendarTaskSettings: settingsMap },\n      \"Failed to save calendar task settings.\"\n    );\n    renderCalendarList("));
     assert.ok(googleCalendarToggleSource.includes('expandedLabel: "Collapse Google Calendar"'));
@@ -128,7 +130,7 @@ describe("settings accessibility", () => {
     assert.ok(googleCalendarLayoutSource.includes('Expand advanced calendar settings'));
     assert.ok(googleCalendarLayoutSource.includes("Remove ${calendarName} from this app"));
     assert.ok(googleCalendarDefaultSource.includes('toggle.title = `Set ${calendarName} as the default calendar`;'));
-    assert.ok(googleCalendarSyncSource.includes('syncToggle.title = `Sync scheduled events from ${calendarName}`;'));
+    assert.ok(googleCalendarSyncSource.includes('label: `Sync scheduled events from ${calendarName}`'));
     assert.ok(googleCalendarSyncSource.includes('daysInput.title = `Number of days to sync from ${calendarName}`;'));
     assert.ok(templateSource.includes('dragHandle.setAttribute("data-skedpal-tooltip", "Drag to move");'));
     assert.ok(templateSource.includes('dragHandle.setAttribute("aria-label", "Drag to move");'));

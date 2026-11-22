@@ -5,6 +5,7 @@ import {
 import { normalizeHorizonDays } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { invalidateExternalEventsCache } from "./calendar-external.js";
+import { buildCalendarOptionSwitch } from "./settings-google-calendar-layout.js";
 
 function getMaxSyncDays() {
   const horizon = Number(state.settingsCache?.schedulingHorizonDays);
@@ -23,29 +24,13 @@ function normalizeSyncDays(value) {
 
 function buildCalendarSyncToggle(entry, calendarTaskSettings) {
   const calendarName = entry?.summary || entry?.id || "calendar";
-  const syncToggleLabel = document.createElement("label");
-  syncToggleLabel.className = "flex items-center justify-center text-xs text-slate-300";
-  syncToggleLabel.setAttribute("data-test-skedpal", "google-calendar-sync-toggle-label");
-  syncToggleLabel.title = `Sync scheduled events from ${calendarName}`;
-
-  const syncToggle = document.createElement("input");
-  syncToggle.type = "checkbox";
-  syncToggle.className = "h-3.5 w-3.5 accent-lime-400";
-  syncToggle.dataset.calendarSyncToggle = "true";
-  syncToggle.dataset.calendarId = entry.id || "";
-  syncToggle.checked = Boolean(calendarTaskSettings.syncScheduledEvents);
-  syncToggle.setAttribute("data-test-skedpal", "google-calendar-sync-toggle");
-  syncToggle.title = `Sync scheduled events from ${calendarName}`;
-  syncToggle.setAttribute("aria-label", `Sync scheduled events from ${calendarName}`);
-
-  const syncToggleText = document.createElement("span");
-  syncToggleText.textContent = "Sync";
-  syncToggleText.className = "sr-only";
-  syncToggleText.setAttribute("data-test-skedpal", "google-calendar-sync-toggle-text");
-
-  syncToggleLabel.appendChild(syncToggle);
-  syncToggleLabel.appendChild(syncToggleText);
-  return syncToggleLabel;
+  return buildCalendarOptionSwitch({
+    testId: "google-calendar-sync-toggle",
+    calendarId: entry.id,
+    datasetKey: "calendarSyncToggle",
+    label: `Sync scheduled events from ${calendarName}`,
+    checked: Boolean(calendarTaskSettings.syncScheduledEvents)
+  });
 }
 
 function buildCalendarSyncDaysField(entry, calendarTaskSettings) {

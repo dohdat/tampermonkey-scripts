@@ -715,7 +715,7 @@ describe("time map timeline helpers", () => {
     const titleInput = titleField.children[1].children[0];
     const titleClear = titleField.children[1].children[1];
     const fallbackField = actions.children[0];
-    const fallbackInput = fallbackField.children[0];
+    const fallbackInput = fallbackField.children[0].children[0];
     const doneButton = actions.children[1];
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(startInput.value, "16:30");

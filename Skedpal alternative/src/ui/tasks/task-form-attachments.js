@@ -82,7 +82,7 @@ export function renderTaskFormAttachments(task = getTaskFormAttachmentTask()) {
   if (!section) {return;}
   const hasTask = Boolean(task?.id);
   const count = getTaskFormAttachmentCount(task);
-  section.classList.add("hidden");
+  section.classList.toggle("hidden", !hasTask);
   syncTaskFormAttachmentCounts(count);
   syncTaskFormAttachmentTaskControls(task, hasTask);
   if (!hasTask) {

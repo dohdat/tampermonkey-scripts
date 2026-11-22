@@ -1,5 +1,6 @@
 import { HOURS_PER_DAY, MINUTES_PER_HOUR, ZERO } from "../constants.js";
 import { buildIconButton } from "./icon-button.js";
+import { buildSwitchControl } from "./switch-control.js";
 import { TIME_MAP_MINUTE_STEP, closeIconSvg } from "./constants.js";
 import { syncTimeBlockTitleOverrideIndicator } from "./time-map-timeline.js";
 
@@ -113,16 +114,13 @@ function createFallbackControl() {
   field.className = "timemap-block-time-editor__fallback-field";
   field.setAttribute("data-test-skedpal", "timemap-block-time-editor-fallback-field");
 
-  const input = document.createElement("input");
-  input.type = "checkbox";
-  input.className = "timemap-block-time-editor__fallback-input";
-  input.setAttribute("data-test-skedpal", "timemap-block-time-editor-fallback");
+  const { control, input } = buildSwitchControl("timemap-block-time-editor-fallback");
 
   const text = document.createElement("span");
   text.textContent = "Use as fallback";
   text.setAttribute("data-test-skedpal", "timemap-block-time-editor-fallback-label");
 
-  field.appendChild(input);
+  field.appendChild(control);
   field.appendChild(text);
   return { field, input };
 }

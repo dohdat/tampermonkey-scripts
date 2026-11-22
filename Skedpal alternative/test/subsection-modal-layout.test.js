@@ -1,160 +1,89 @@
-import assert from "assert";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-import { describe, it } from "mocha";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const projectRoot = path.resolve(__dirname, "..");
-
-function readProjectFile(...segments) {
-  return fs.readFileSync(path.join(projectRoot, ...segments), "utf8");
+function readSubsectionModal(page) {
+  const markup = readFileSync(new URL(`../pages/${page}`, import.meta.url), "utf8");
+  return markup.match(/<div\s+id="subsection-form-wrap"[\s\S]+?(?=<div\s+id="repeat-modal")/)?.[0];
 }
 
 describe("subsection modal layout", () => {
-  it("groups subsection fields into the redesigned layout sections", () => {
-    const markup = readProjectFile("pages", "partials", "modals.html");
-    const topGridIndex = markup.indexOf('data-test-skedpal="subsection-modal-top-grid"');
-    const dividerIndex = markup.indexOf('data-test-skedpal="subsection-modal-divider"');
-    const temporalGridIndex = markup.indexOf('data-test-skedpal="subsection-modal-temporal-grid"');
-    const repeatFieldIndex = markup.indexOf('data-test-skedpal="subsection-modal-repeat-field"');
-    const guestsFieldIndex = markup.indexOf('data-test-skedpal="subsection-task-guests-field"');
-    const bottomGridIndex = markup.indexOf('data-test-skedpal="subsection-modal-bottom-grid"');
-
-    assert.ok(topGridIndex > -1, "expected a top grid for name, title, and reference link");
-    assert.ok(dividerIndex > topGridIndex, "expected the temporal divider after the top grid");
-    assert.ok(temporalGridIndex > dividerIndex, "expected a temporal grid after the divider");
-    assert.ok(guestsFieldIndex > repeatFieldIndex, "expected Add guests after Repeat");
-    assert.ok(bottomGridIndex > guestsFieldIndex, "expected Add guests before the bottom layout");
-    assert.ok(bottomGridIndex > temporalGridIndex, "expected scheduling and timemap cards below");
-    assert.ok(markup.includes('data-test-skedpal="subsection-modal-scheduling-card"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-modal-scheduling-column"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-modal-timemaps-card"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-modal-favorites-card"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-modal-favorites-title"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-template-select"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-id"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-wrap"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-name"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-trigger"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-summary"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-search"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-search-clear"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-search-input-wrap"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-options"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-schedule-group-clear"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-field"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-picker"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-entry"'));
-    assert.ok(markup.includes('placeholder="Add guest email"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-guests-menu"'));
-    const indexMarkup = readProjectFile("pages", "index.html");
-    const indexRepeatFieldIndex = indexMarkup.indexOf('data-test-skedpal="subsection-modal-repeat-field"');
-    const indexGuestsFieldIndex = indexMarkup.indexOf('data-test-skedpal="subsection-task-guests-field"');
-    const indexBottomGridIndex = indexMarkup.indexOf('data-test-skedpal="subsection-modal-bottom-grid"');
-    assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-schedule-group-name"'));
-    assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-schedule-group-trigger"'));
-    assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-schedule-group-search"'));
-    assert.ok(indexMarkup.includes('data-test-skedpal="subsection-task-guests-entry"'));
-    assert.ok(indexMarkup.includes('placeholder="Add guest email"'));
-    assert.ok(indexGuestsFieldIndex > indexRepeatFieldIndex);
-    assert.ok(indexBottomGridIndex > indexGuestsFieldIndex);
-    assert.ok(markup.includes('data-test-skedpal="subsection-scheduling-disabled-field"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-scheduling-disabled"'));
-    assert.ok(markup.includes("Exclude tasks in this subsection from scheduling"));
-    assert.ok(markup.includes('data-test-skedpal="subsection-show-empty-favorite-field"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-show-empty-favorite"'));
-    assert.ok(markup.includes("Keep visible in Favorites when empty"));
-    assert.ok(readProjectFile("pages", "index.html").includes('data-test-skedpal="subsection-show-empty-favorite"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-timemap-options"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-timemap-overrides"'));
-    assert.ok(readProjectFile("pages", "index.html").includes('data-test-skedpal="subsection-timemap-overrides"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-clear"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-days-clear"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-mode"'));
-    assert.ok(markup.includes('role="switch"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-mode-track"'));
-    assert.ok(markup.includes('<label class="settings-switch__control subsection-deadline-mode-control"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-label"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-input-row"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-days-input"'));
-    assert.ok(markup.includes('<div class="field" data-test-skedpal="subsection-modal-deadline-field">'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-start-from-clear"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-deadline-date-icon"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-start-from-date-icon"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-duration-input"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-duration-sync-btn"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-min-block-input"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-duration-increase"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-duration-decrease"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-min-block-increase"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-min-block-decrease"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-dropdown"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-trigger"'));
-    assert.ok(markup.includes('data-test-skedpal="subsection-task-priority-menu"'));
-    assert.ok(markup.includes('type="text"'));
-    assert.ok(markup.includes('inputmode="numeric"'));
-    assert.ok(markup.includes('<option value="5">P1</option>'));
-    assert.ok(markup.includes('<option value="4">P2</option>'));
-    assert.ok(markup.includes('<option value="3" selected>P3</option>'));
+  it("uses the same property layout in both copies of the add and edit form", () => {
+    const markup = readSubsectionModal("partials/modals.html");
+    assert.ok(markup);
+    assert.equal(readSubsectionModal("index.html"), markup);
+    assert.match(markup, /data-task-property-layout="true"/);
+    assert.match(markup, /id="subsection-name"\s+required\s+placeholder="Subsection name"/);
+    assert.match(markup, /class="sr-only" data-test-skedpal="subsection-name-label">Subsection name/);
+    assert.match(markup, /<\/form>\s*<div class="task-modal__actions" data-test-skedpal="subsection-modal-actions">/);
+    assert.match(markup, /type="submit" form="subsection-form"[^>]+>Save Subsection/);
+    assert.doesNotMatch(markup, /<details\b|data-collapsible=/);
   });
 
-  it("defines subsection-specific layout styles for the redesigned modal", () => {
-    const styles = readProjectFile("styles", "tailwind.input.css");
+  it("keeps each scheduling and task default available in its property group", () => {
+    const markup = readSubsectionModal("index.html");
+    const groups = [...markup.matchAll(/<section class="task-form-property-group" aria-labelledby="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+    const expected = [
+      ["subsection-scheduling-title", [
+        "subsection-task-duration", "subsection-task-min-block", "subsection-task-duration-sync",
+        "subsection-task-priority", "subsection-task-deadline-mode", "subsection-task-deadline",
+        "subsection-task-deadline-days", "subsection-task-start-from", "subsection-task-reminder-days",
+        "subsection-task-repeat", "subsection-task-subtask-schedule"
+      ]],
+      ["subsection-task-defaults-title", [
+        "subsection-task-title", "subsection-task-template", "subsection-task-zone",
+        "subsection-task-schedule-group-trigger", "subsection-task-schedule-group-search",
+        "subsection-task-guests-entry", "subsection-timemap-options"
+      ]]
+    ];
 
-    assert.ok(styles.includes('[data-test-skedpal="subsection-modal-panel"]{position:relative}'));
-    assert.ok(styles.includes(".subsection-modal__form{padding:var(--space-0-85) var(--space-1-25) var(--space-5);gap:var(--space-0-85);scroll-padding-bottom:var(--space-5)}"));
-    assert.ok(styles.includes(".subsection-modal__layout{display:flex;flex-direction:column;gap:var(--space-1);padding-bottom:var(--space-1)}"));
-    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions.subsection-modal__actions{position:absolute;right:0;bottom:0;left:0;z-index:3;margin:0;padding:var(--space-0-75) var(--space-1-25) var(--space-0-85);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 calc(var(--size-1px) * -1) 0 rgba(var(--color-slate-700-rgb),.72),0 -18px 28px rgba(var(--color-slate-900-rgb),.88)}"));
-    assert.ok(styles.includes(".subsection-modal__grid--top{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}"));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;column-gap:var(--space-0-65);row-gap:var(--space-0-65)}"));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-duration-field\"]{grid-column:1;grid-row:1;min-width:0}"));
-    assert.ok(styles.includes(".subsection-duration-sync-slot{grid-column:1/3;grid-row:1}"));
-    assert.ok(styles.includes(".subsection-duration-sync-slot + [data-test-skedpal=\"subsection-modal-min-block-field\"]{grid-column:2;grid-row:1;min-width:0}"));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-priority-field\"]{grid-column:3;grid-row:1;min-width:0}"));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-task-guests-field\"]{min-width:0}"));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal [data-test-skedpal=\"subsection-task-guests-picker\"]{flex-wrap:nowrap}"));
-    assert.ok(styles.includes(".calendar-guest-picker__chip{display:inline-flex;align-items:center;gap:var(--space-0-25);max-width:100%;border-radius:var(--radius-ui-sm);"));
-    assert.ok(styles.includes(".calendar-guest-picker__chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"));
-    assert.ok(styles.includes(".calendar-guest-picker__remove{display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;width:var(--size-16px);min-width:var(--size-16px);max-width:var(--size-16px);height:var(--size-16px);padding:0!important;overflow:hidden;border:0!important;border-radius:var(--size-999px);background:transparent;color:var(--color-slate-300);"));
-    assert.ok(styles.includes(".calendar-guest-picker__remove:hover{background:transparent;color:var(--color-red-200)}"));
-    assert.ok(styles.includes(".task-guest-picker .calendar-guest-picker__remove{flex:0 0 var(--size-16px)}"));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal [data-test-skedpal=\"subsection-task-guests-picker\"]:has(.calendar-guest-picker__chip) .calendar-guest-picker__chips{flex:1 1 auto;max-width:calc(100% - (var(--space-4) * 2));min-width:0}"));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal [data-test-skedpal=\"subsection-task-guests-picker\"]:has(.calendar-guest-picker__chip) .calendar-guest-picker__input{flex:0 0 calc(var(--space-4) * 2);min-width:0}"));
-    assert.ok(styles.includes(".subsection-deadline-label{display:flex;align-items:center;gap:var(--space-0-45);min-height:var(--size-18px)}"));
-    assert.ok(styles.includes(".subsection-deadline-label .subsection-deadline-mode-control{flex:0 0 auto;width:var(--size-28px);height:var(--size-16px)}"));
-    assert.ok(styles.includes(".subsection-deadline-input{display:block;min-width:0}"));
-    assert.ok(styles.includes(".subsection-deadline-input [data-test-skedpal=\"subsection-task-deadline-days-clear\"]{margin-left:0;width:var(--size-35px);height:var(--size-35px);right:calc(var(--space-0-85) + var(--size-18px) + var(--space-0-45))}"));
+    assert.equal(groups.length, expected.length);
+    expected.forEach(([title, fields], index) => {
+      const [, labelledBy, content] = groups[index];
+      assert.equal(labelledBy, title);
+      const ids = [...content.matchAll(/\s+id="([^"]+)"/g)].map(([, id]) => id);
+      assert.deepEqual(ids.filter((id) => fields.includes(id)), fields);
+    });
+    assert.match(markup, /id="subsection-task-schedule-group-id" data-test-skedpal="subsection-task-schedule-group-id"/);
+    assert.match(markup, /id="subsection-timemap-overrides"\s+type="hidden"/);
+    assert.match(markup, /subsection-task-min-block-wrap"[\s\S]+?task-duration-sync-slot"[\s\S]+?subsection-duration-sync-btn/);
+    assert.match(markup, /id="subsection-task-deadline"[^>]+aria-labelledby="subsection-task-deadline-label"/);
+    assert.match(markup, /id="subsection-timemap-options"[^>]+role="group"[^>]+aria-labelledby="subsection-allowed-timemaps-label"/);
+  });
+
+  it("places a labelled multiline reference link editor beneath both property groups", () => {
+    const markup = readSubsectionModal("index.html");
+    const taskDefaults = markup.indexOf('data-test-skedpal="subsection-task-defaults"');
+    const referenceLinks = markup.indexOf('data-test-skedpal="subsection-modal-link-field"');
+    assert.ok(referenceLinks > taskDefaults);
+    assert.match(markup.slice(referenceLinks), /<label for="subsection-task-link"[^>]*>Reference links<\/label>/);
+    assert.match(markup.slice(referenceLinks), /<textarea\s+id="subsection-task-link"[^>]+aria-describedby="subsection-reference-links-hint"/);
+    assert.match(markup.slice(referenceLinks), /One URL or wildcard pattern per line/);
+  });
+
+  it("places both subsection switches together beneath the scheduling fields", () => {
+    const markup = readSubsectionModal("index.html");
+    assert.match(markup, /<\/section>\s*<div[^>]+data-test-skedpal="subsection-options"/);
+    const options = markup.match(/<div[^>]+data-test-skedpal="subsection-options"[^>]*>([\s\S]+?)<\/div>/)?.[1];
+    assert.ok(options);
+    assert.deepEqual(
+      [...options.matchAll(/role="switch"\s+id="([^"]+)"/g)].map(([, id]) => id),
+      ["subsection-task-scheduling-disabled", "subsection-show-empty-favorite"]
+    );
+  });
+
+  it("reuses the responsive property styles and preserves inline control affordances", () => {
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+
+    assert.match(styles, /\.task-form-properties:not\(\[hidden\]\)\s*\{\s*display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+    assert.match(styles, /@media \(max-width:767px\)\s*\{[^@]+\.task-form-properties:not\(\[hidden\]\)\s*\{grid-template-columns:minmax\(0,1fr\)/);
+    assert.match(styles, /:is\(#task-title,#subsection-name\)\s*\{[^}]+font-size:var\(--font-size-tw-2xl\)/);
+    assert.match(styles, /\[data-task-property-layout="true"\]>\.task-modal__panel:has\(>\.task-modal__header\)>\.task-modal__actions\s*\{[^}]+flex:0 0 auto/);
     assert.ok(styles.includes(".subsection-deadline-input>.field-input-wrap.hidden{display:none!important}"));
-    assert.ok(styles.includes("@media (max-width:767px){.subsection-modal__grid--temporal{grid-template-columns:repeat(2,minmax(0,1fr))}.subsection-modal__grid--temporal>[data-test-skedpal=\"subsection-modal-priority-field\"]{grid-column:1/-1;grid-row:2}}"));
-    assert.ok(styles.includes(".subsection-modal__divider::before,.subsection-modal__divider::after{content:\"\";"));
-    assert.ok(styles.includes(".subsection-modal__split{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));"));
-    assert.ok(styles.includes(".subsection-modal__column{display:flex;flex-direction:column;gap:var(--space-0-85);min-height:100%}"));
-    assert.ok(styles.includes(".subsection-modal__column .subsection-modal__card,.subsection-modal__card--compact{min-height:0}"));
-    assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"]{gap:var(--space-0-55);padding:var(--space-0-65)}'));
-    assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"] .subsection-modal__card-body{gap:var(--space-0-45)}'));
-    assert.ok(styles.includes('[data-test-skedpal="subsection-modal-scheduling-card"] .field-input,[data-test-skedpal="subsection-modal-scheduling-card"] .priority-dropdown__trigger{min-height:var(--space-2-25);padding-top:var(--space-0-35);padding-bottom:var(--space-0-35)}'));
-    assert.ok(styles.includes(".subsection-modal__grid--temporal:has(.task-guest-picker .calendar-guest-picker__input[aria-expanded=\"true\"]){position:relative;z-index:calc(var(--z-modal) + 2)}"));
-    assert.ok(styles.includes(".timemap-pills label{opacity:.58;filter:grayscale(1) saturate(.2);"));
+    assert.ok(styles.includes('[data-test-skedpal="subsection-task-guests-picker"]:has(.calendar-guest-picker__input[aria-expanded="true"]){z-index:calc(var(--z-modal) + 2)}'));
+    assert.ok(styles.includes(".calendar-guest-picker__chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"));
+    assert.ok(styles.includes(".task-guest-picker .calendar-guest-picker__remove{flex:0 0 var(--size-16px)}"));
+    assert.ok(styles.includes('#subsection-timemap-options [data-test-skedpal="timemap-regular-heading"]{margin-block-start:var(--size-4px)}'));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
-    assert.ok(styles.includes(".subsection-modal__form select.field-input{color-scheme:dark}"));
-    assert.ok(styles.includes(".subsection-modal__form select.field-input,.subsection-modal__form button.field-input{cursor:pointer}"));
-    assert.ok(styles.includes(".subsection-modal__form .field-input:hover,.subsection-modal__form .priority-dropdown__trigger:hover{border-color:rgba(var(--color-lime-400-rgb),.58)!important;box-shadow:var(--shadow-input),0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}"));
-    assert.ok(styles.includes(".subsection-modal__option-group{display:flex;flex-direction:column;gap:var(--space-0-25)}"));
-    assert.ok(styles.includes(".subsection-modal__checkbox-row{display:flex;align-items:center;"));
-    assert.ok(styles.includes("min-height:var(--size-24px);padding:0;border:0;background:transparent;font-size:var(--font-size-sm)"));
-    assert.ok(styles.includes("color:var(--color-slate-200);cursor:pointer;user-select:none}"));
-    assert.ok(styles.includes(".subsection-modal__checkbox{width:var(--space-0-95);height:var(--space-0-95);accent-color:var(--color-lime-400);cursor:pointer}"));
-    assert.ok(styles.includes(".subsection-modal__form .priority-dropdown__trigger{min-height:calc(var(--space-2-5) + var(--size-4px));padding-top:var(--space-0-45);padding-bottom:var(--space-0-45);font-size:var(--font-size-sm);line-height:var(--line-height-tight);border-color:rgba(var(--color-slate-700-rgb),.85)!important;background:rgba(var(--color-slate-900-rgb),.92)}"));
-    assert.ok(styles.includes(".subsection-modal__form select.field-input option,.subsection-modal__form select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
-    assert.ok(styles.includes(".priority-dropdown__trigger{width:100%;display:flex;align-items:center;gap:var(--space-0-75);border:var(--size-1px) solid var(--color-slate-700)!important;"));
-    assert.ok(styles.includes(".priority-dropdown__option--active{border-color:var(--color-lime-400)!important;background:rgba(var(--color-slate-800-rgb),.9)}"));
     assert.ok(styles.includes(".field-clear-btn.hidden{display:none!important}"));
-    assert.ok(styles.includes(".field-input--stepped{padding-right:34px}"));
-    assert.ok(styles.includes(".field-stepper{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}"));
-    assert.ok(styles.includes(".field-stepper-btn--up::before{border-bottom:5px solid currentColor}"));
-    assert.ok(styles.includes(".field-stepper-btn--down::before{border-top:5px solid currentColor}"));
-    assert.ok(styles.includes("@media (max-width:767px){.subsection-modal__field--span-2{grid-column:auto}}"));
   });
 });

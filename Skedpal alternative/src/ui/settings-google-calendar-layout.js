@@ -1,4 +1,19 @@
 import { buildIconButton } from "./icon-button.js";
+import { buildSwitchControl } from "./switch-control.js";
+
+export function buildCalendarOptionSwitch({ testId, calendarId, datasetKey, label, checked }) {
+  const field = document.createElement("label");
+  field.className = "flex items-center justify-center";
+  field.setAttribute("data-test-skedpal", `${testId}-label`);
+  field.title = label;
+
+  const { control, input } = buildSwitchControl(testId, checked);
+  input.dataset[datasetKey] = "true";
+  input.dataset.calendarId = calendarId || "";
+  input.setAttribute("aria-label", label);
+  field.appendChild(control);
+  return field;
+}
 
 function buildCalendarColumnHeader(label, testId) {
   const header = document.createElement("span");

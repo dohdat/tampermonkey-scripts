@@ -1844,14 +1844,14 @@ describe("app shell layout", () => {
     assert.ok(css.includes('[data-test-skedpal="settings-theme-panel"]{grid-template-columns:minmax(0,1fr);padding-block:var(--space-1);'));
   });
 
-  it("keeps Settings switch tracks compact within the existing click area", () => {
+  it("shares the compact Settings switch and its full click area", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.match(css, /\.settings-switch__control\{[^}]*width:var\(--size-38px\);height:var\(--size-24px\)/);
-    assert.match(css, /\.workspace-section-content \.settings-switch__control\{justify-content:flex-end\}/);
-    assert.match(css, /\.workspace-section-content \.settings-switch__track\{width:var\(--size-30px\);height:var\(--size-16px\)/);
-    assert.match(css, /\.workspace-section-content \.settings-switch__thumb\{width:var\(--size-12px\);height:var\(--size-12px\)/);
-    assert.match(css, /\.workspace-section-content \.settings-switch__input:focus-visible\+\.settings-switch__track\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
+    assert.match(css, /\.settings-switch__input\{[^}]*width:100%;height:100%/);
+    assert.match(css, /\.settings-switch__track\{[^}]*width:var\(--size-30px\);height:var\(--size-16px\)/);
+    assert.match(css, /\.settings-switch__thumb\{[^}]*width:var\(--size-12px\);height:var\(--size-12px\)/);
+    assert.match(css, /\.settings-switch__input:focus-visible\+\.settings-switch__track\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
   });
 
   it("groups feedback controls with one-off notifications", () => {
@@ -1873,12 +1873,12 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".settings-switch--compact{min-height:var(--space-2-25);padding:var(--space-0-45) var(--space-0-65);gap:var(--space-0-75);border-color:rgba(var(--color-slate-700-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.72);box-shadow:none}"));
     assert.ok(
       css.includes(
-        ".settings-switch__input:checked+.settings-switch__track{background:rgba(var(--color-lime-400-rgb),.22);border-color:rgba(var(--color-lime-400-rgb),.72);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.18)}"
+        ".settings-switch__input:checked+.settings-switch__track{background:rgba(var(--color-lime-400-rgb),.34)}"
       )
     );
     assert.ok(
       css.includes(
-        ".settings-switch__input:checked+.settings-switch__track .settings-switch__thumb{transform:translateX(var(--size-14px));background:linear-gradient(180deg,var(--color-lime-200),var(--color-lime-400))}"
+        ".settings-switch__input:checked+.settings-switch__track .settings-switch__thumb{transform:translateX(var(--size-14px));background:var(--color-lime-400)}"
       )
     );
   });

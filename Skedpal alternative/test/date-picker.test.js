@@ -450,7 +450,8 @@ describe("date picker suggested quick picks", () => {
     const quickMonth = new FakeElement("div");
     const quickLater = new FakeElement("div");
     const timeSection = new FakeElement("div");
-    const timeToggle = new FakeElement("button");
+    const timeToggle = new FakeElement("input");
+    timeToggle.type = "checkbox";
     const timeCaption = new FakeElement("div");
     const timeQuick = new FakeElement("div");
     const timeSpinner = new FakeElement("div");
@@ -538,7 +539,7 @@ describe("date picker suggested quick picks", () => {
     assert.ok(quickSoon.children.some((child) => child.children[0]?.textContent === "Today"));
     assert.strictEqual(quickSoon.children[0].children[0].textContent, "Today");
     assert.strictEqual(timeSection.classList.contains("hidden"), false);
-    assert.strictEqual(timeToggle.attributes["aria-checked"], "false");
+    assert.strictEqual(timeToggle.checked, false);
     assert.strictEqual(timeSpinner.hidden, true);
     assert.strictEqual(timeHour.textContent, "03");
     assert.strictEqual(timeMinute.textContent, "37");
@@ -546,8 +547,8 @@ describe("date picker suggested quick picks", () => {
     assert.deepStrictEqual(timeQuick.children.map((child) => child.children[0]?.textContent), []);
     assert.ok(quickLater.children.some((child) => child.children[0]?.textContent === "Until release"));
 
-    timeToggle.dispatchEvent({ type: "click", currentTarget: timeToggle });
-    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    timeToggle.checked = true;
+    timeToggle.dispatchEvent({ type: "change", currentTarget: timeToggle });
     assert.strictEqual(timeQuick.hidden, true);
     assert.strictEqual(timeCaption.hidden, true);
     assert.strictEqual(timeSpinner.hidden, false);
@@ -565,16 +566,16 @@ describe("date picker suggested quick picks", () => {
       ["+1h", "+2h", "+4h", "+6h"]
     );
 
-    timeToggle.dispatchEvent({ type: "click", currentTarget: timeToggle });
-    assert.strictEqual(timeToggle.attributes["aria-checked"], "false");
+    timeToggle.checked = false;
+    timeToggle.dispatchEvent({ type: "change", currentTarget: timeToggle });
     assert.strictEqual(timeQuick.children.length, 0);
     assert.strictEqual(timeQuick.hidden, true);
     assert.strictEqual(timeCaption.hidden, true);
     assert.strictEqual(timeSpinner.hidden, true);
     assert.ok(!summaryValue.textContent.includes("12:00 PM"));
 
-    timeToggle.dispatchEvent({ type: "click", currentTarget: timeToggle });
-    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    timeToggle.checked = true;
+    timeToggle.dispatchEvent({ type: "change", currentTarget: timeToggle });
     assert.strictEqual(timeQuick.hidden, false);
     assert.strictEqual(timeCaption.hidden, false);
     assert.strictEqual(timeSpinner.hidden, false);
@@ -608,16 +609,16 @@ describe("date picker suggested quick picks", () => {
     delete input.dataset.datePickerSkipOpenAnimation;
 
     assert.strictEqual(openDatePickerForInput(input), true);
-    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    assert.strictEqual(timeToggle.checked, true);
     input.value = new originalDate(2026, 6, 25, 17, 0, 0).toISOString();
     assert.strictEqual(openDatePickerForInput(input), true);
-    assert.strictEqual(timeToggle.attributes["aria-checked"], "true");
+    assert.strictEqual(timeToggle.checked, true);
     assert.strictEqual(timeHour.textContent, "05");
     assert.strictEqual(timeMinute.textContent, "00");
     assert.strictEqual(timeMeridiem.textContent, "PM");
     input.dataset.datePickerTimeEnabled = "false";
     assert.strictEqual(openDatePickerForInput(input), true);
-    assert.strictEqual(timeToggle.attributes["aria-checked"], "false");
+    assert.strictEqual(timeToggle.checked, false);
     delete input.dataset.datePickerTimeEnabled;
     const indefiniteQuick = quickLater.children.find(
       (child) => child.dataset.datePickerQuick === SUBSECTION_HOLD_UNTIL_RELEASE

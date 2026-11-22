@@ -50,9 +50,25 @@ class FakeElement {
   }
 
   appendChild(child) {
+    const siblings = child.parentElement?.children;
+    const oldIndex = siblings?.indexOf(child) ?? -1;
+    if (oldIndex >= 0) {siblings.splice(oldIndex, 1);}
     child.parentElement = this;
     this.children.push(child);
     return child;
+  }
+
+  before(node) {
+    const parent = this.parentElement;
+    parent.children.splice(parent.children.indexOf(this), 0, node);
+    node.parentElement = parent;
+  }
+
+  replaceWith(node) {
+    const parent = this.parentElement;
+    parent.appendChild(node);
+    parent.children.pop();
+    parent.children.splice(parent.children.indexOf(this), 1, node);
   }
 
   setAttribute(name, value) {
@@ -78,6 +94,7 @@ class FakeElement {
     if (selector === "form" && this.tagName === "FORM") {return this;}
     if (selector === "form") {return this.parentElement?.closest?.(selector) || null;}
     if (selector === '[data-collapsible="true"]' && this.dataset.collapsible === "true") {return this;}
+    if (selector === '[data-task-property-layout="true"]' && this.dataset.taskPropertyLayout === "true") {return this;}
     return this.parentElement?.closest?.(selector) || null;
   }
 
@@ -90,6 +107,7 @@ class FakeElement {
     const isMatch = (node) => {
       const testMatch = selector.match(/^\[data-test-skedpal="([^"]+)"\]$/);
       if (testMatch) {return node.dataset.testSkedpal === testMatch[1];}
+      if (selector === "[data-task-property-fields]") {return Boolean(node.dataset.taskPropertyFields);}
       if (selector === '[data-collapsible="true"]') {return node.dataset.collapsible === "true";}
       if (selector === ".task-modal__section-toggle") {return node._classSet.has("task-modal__section-toggle");}
       if (selector === ".task-modal__section-content") {return node._classSet.has("task-modal__section-content");}
@@ -296,6 +314,61 @@ describe("task form ui", () => {
 
     assert.strictEqual(wrap.dataset.taskFormSkipBodyScrollLock, undefined);
     assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
+  });
+
+  it("moves the existing task fields into visible groups and restores their original order", () => {
+    const wrap = elementMap.get("task-form-wrap");
+    const form = elementMap.get("task-form");
+    const ownerDocument = { createComment: () => new FakeElement() };
+    function add(parent, testId) {
+      const node = new FakeElement();
+      node.dataset.testSkedpal = testId;
+      node.ownerDocument = ownerDocument;
+      return parent.appendChild(node);
+    }
+
+    wrap.appendChild(form);
+    const properties = add(form, "task-form-properties");
+    const scheduling = add(properties, "task-form-scheduling");
+    const organization = add(properties, "task-form-organization");
+    const related = add(form, "task-form-related");
+    const titleSection = add(form, "task-modal-section-title");
+    const title = add(titleSection, "task-title-field");
+    const titleHeader = add(title, "task-title-header");
+    const attach = add(titleHeader, "task-form-attach-image");
+    const created = add(form, "task-created-helper");
+    const fields = add(form, "task-modal-section-time");
+    scheduling.dataset.taskPropertyFields = "task-duration-field task-min-block-field task-modal-section-timemaps";
+    organization.dataset.taskPropertyFields = "task-section-field task-subsection-field";
+    const schedulingFields = scheduling.dataset.taskPropertyFields.split(" ").map((testId) => add(fields, testId));
+    const organizationFields = organization.dataset.taskPropertyFields.split(" ").map((testId) => add(fields, testId));
+    const minBlock = add(schedulingFields[1], "task-min-block-wrap");
+    const durationSync = add(fields, "task-duration-sync-slot");
+    const notes = add(form, "task-modal-section-notes");
+    const attachments = add(form, "task-form-attachments");
+    const attachmentHeader = add(attachments, "task-form-attachments-header");
+    const originalFields = [...fields.children];
+    const originalForm = [...form.children];
+
+    openTaskForm({ propertyLayout: true });
+    assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
+    assert.strictEqual(properties.hidden, false);
+    assert.strictEqual(related.hidden, false);
+    assert.deepStrictEqual(scheduling.children, schedulingFields);
+    assert.deepStrictEqual(organization.children, organizationFields);
+    assert.deepStrictEqual(related.children, [notes, attachments]);
+    assert.strictEqual(attach.parentElement, attachmentHeader);
+    assert.strictEqual(created.parentElement, titleSection);
+    assert.strictEqual(durationSync.parentElement, minBlock);
+
+    openTaskForm({ propertyLayout: true });
+    closeTaskForm();
+    assert.strictEqual(wrap.dataset.taskPropertyLayout, undefined);
+    assert.strictEqual(properties.hidden, true);
+    assert.strictEqual(related.hidden, true);
+    assert.deepStrictEqual(form.children, originalForm);
+    assert.deepStrictEqual(fields.children, originalFields);
+    assert.strictEqual(attach.parentElement, titleHeader);
   });
 
   it("no-ops when task form wrap is missing", () => {

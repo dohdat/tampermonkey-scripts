@@ -111,7 +111,7 @@ export function renderTimeControls(state, nodes) {
   const showFromNowOptions = shouldShowFromNowOptions(state);
   nodes.timeSection.classList.toggle("hidden", !state.supportsTime);
   nodes.timeSection.hidden = !state.supportsTime;
-  nodes.timeToggle?.setAttribute("aria-checked", state.timeEnabled ? "true" : "false");
+  if (nodes.timeToggle) {nodes.timeToggle.checked = state.timeEnabled;}
   nodes.timeCaption?.classList.toggle("hidden", !showFromNowOptions);
   nodes.timeCaption.hidden = !showFromNowOptions;
   nodes.timeQuick.classList.toggle("hidden", !showFromNowOptions);

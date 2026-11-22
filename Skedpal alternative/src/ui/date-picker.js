@@ -455,10 +455,10 @@ function createTimeQuickHandler(state, nodes) {
 }
 
 function createTimeToggleHandler(state, nodes) {
-  function onTimeToggleClick() {
-    setTimeEnabled(state, nodes, !state.timeEnabled);
+  function onTimeToggleChange(event) {
+    setTimeEnabled(state, nodes, event.currentTarget.checked);
   }
-  return onTimeToggleClick;
+  return onTimeToggleChange;
 }
 
 function createTimeSpinnerStepHandler(state, nodes) {
@@ -508,7 +508,7 @@ function bindCalendarListeners(nodes, handlers, cleanupFns) {
     onTimeQuickClick,
     onTimeSpinnerStep,
     onTimeSpinnerInput,
-    onTimeToggleClick
+    onTimeToggleChange
   } = handlers;
   nodes.grid?.addEventListener("click", onDayGridClick);
   cleanupFns.push(() => nodes.grid?.removeEventListener("click", onDayGridClick));
@@ -532,8 +532,8 @@ function bindCalendarListeners(nodes, handlers, cleanupFns) {
     onChange: onTimeSpinnerInput
   }));
 
-  nodes.timeToggle?.addEventListener("click", onTimeToggleClick);
-  cleanupFns.push(() => nodes.timeToggle?.removeEventListener("click", onTimeToggleClick));
+  nodes.timeToggle?.addEventListener("change", onTimeToggleChange);
+  cleanupFns.push(() => nodes.timeToggle?.removeEventListener("change", onTimeToggleChange));
 }
 
 function bindModalListeners(nodes, handlers, cleanupFns) {
@@ -583,7 +583,7 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
   const onTimeQuickClick = createTimeQuickHandler(state, nodes);
   const onTimeSpinnerStep = createTimeSpinnerStepHandler(state, nodes);
   const onTimeSpinnerInput = createTimeSpinnerInputHandler(state, nodes);
-  const onTimeToggleClick = createTimeToggleHandler(state, nodes);
+  const onTimeToggleChange = createTimeToggleHandler(state, nodes);
 
   function onPrevClick() {
     state.viewDate = addMonths(state.viewDate, PREV_MONTH_OFFSET);
@@ -621,7 +621,7 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
     onTimeQuickClick,
     onTimeSpinnerStep,
     onTimeSpinnerInput,
-    onTimeToggleClick,
+    onTimeToggleChange,
     onPrevClick,
     onNextClick,
     onJumpClick,

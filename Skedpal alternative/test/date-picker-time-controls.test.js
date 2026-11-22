@@ -97,7 +97,7 @@ describe("date picker time controls", () => {
     };
     const nodes = {
       timeSection: new FakeElement(),
-      timeToggle: new FakeElement("button"),
+      timeToggle: new FakeElement("input"),
       timeCaption: new FakeElement(),
       timeQuick: new FakeElement(),
       timeSpinner: new FakeElement(),

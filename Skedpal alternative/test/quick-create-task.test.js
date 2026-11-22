@@ -108,7 +108,7 @@ describe("quick create task", () => {
     assert.strictEqual(task.reminders[0].repeatMode, "last-reminded");
   });
 
-  it("matches any comma-separated subsection reference link", () => {
+  it("matches subsection reference links separated by commas or newlines", () => {
     const task = buildQuickCreateTask({
       title: "Review alert",
       link: "https://observability.example.com/alerts/123",
@@ -121,7 +121,7 @@ describe("quick create task", () => {
             name: "Observability",
             template: {
               title: "Observe",
-              link: "https://observability.example.com/dashboards, https://observability.example.com/alerts"
+              link: "https://observability.example.com/dashboards, https://example.com/docs\nhttps://observability.example.com/alerts"
             }
           }, {
             id: "no-reference",

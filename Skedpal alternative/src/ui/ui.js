@@ -1,5 +1,6 @@
 import { FIFTY, domRefs } from "./constants.js";
 import { expandTaskModalNotesSection, expandTaskModalSection, resetTaskModalSections } from "./task-modal-sections.js";
+import { setTaskFormPropertyLayout } from "./task-form-property-layout.js";
 import { focusTaskNotesEditor } from "./tasks/task-notes.js";
 
 function getTaskFormRefs() {
@@ -86,13 +87,14 @@ function focusTaskFormTarget(focusTarget) {
   if (focusNodeForTaskForm(focusTargetNode)) {
     return;
   }
-  document.getElementById("task-title")?.focus({ preventScroll: true });
+  document.getElementById("task-title")?.focus?.({ preventScroll: true });
 }
 
 export function openTaskForm(options = {}) {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
-  const { focusTarget = "title" } = options;
+  const { focusTarget = "title", propertyLayout = false } = options;
+  setTaskFormPropertyLayout(taskFormWrap, propertyLayout);
   setTaskFormOpenAnimationState(taskFormWrap, options);
   taskFormWrap.classList.remove("hidden");
   resetTaskModalSections();
@@ -104,7 +106,11 @@ export function openTaskForm(options = {}) {
     focusTaskFormTarget(focusTarget);
     return;
   }
-  setTimeout(() => focusTaskFormTarget(focusTarget), FIFTY);
+  setTimeout(() => {
+    if (!taskFormWrap.classList.contains("hidden")) {
+      focusTaskFormTarget(focusTarget);
+    }
+  }, FIFTY);
 }
 
 export function closeTaskForm() {
@@ -112,6 +118,7 @@ export function closeTaskForm() {
   if (!taskFormWrap) {return;}
   const skippedBodyLock = taskFormWrap.dataset.taskFormSkipBodyScrollLock === "true";
   taskFormWrap.classList.add("hidden");
+  setTaskFormPropertyLayout(taskFormWrap, false);
   delete taskFormWrap.dataset.taskFormSkipOpenAnimation;
   delete taskFormWrap.dataset.taskFormSkipBodyScrollLock;
   if (taskToggle) {

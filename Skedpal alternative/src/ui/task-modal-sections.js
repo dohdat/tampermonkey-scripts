@@ -45,7 +45,7 @@ function shouldExpandSectionByDefault(section) {
 }
 
 function toggleSectionCollapsed(section) {
-  if (!section) {return;}
+  if (!section || section.closest?.('[data-task-property-layout="true"]')) {return;}
   const collapsed = section.dataset.collapsed === "true";
   const siblings = getSectionSiblings(section);
   if (collapsed) {
@@ -96,9 +96,10 @@ export function resetTaskModalSections() {
   const form = resolveTaskModalForm();
   if (!form) {return;}
   resetTaskOrganizationMoreOptions(form);
+  const propertyLayout = Boolean(form.closest?.('[data-task-property-layout="true"]'));
   const sections = [...form.querySelectorAll('[data-collapsible="true"]')];
   sections.forEach((section) => {
-    setSectionCollapsed(section, !shouldExpandSectionByDefault(section));
+    setSectionCollapsed(section, !propertyLayout && !shouldExpandSectionByDefault(section));
   });
 }
 
@@ -108,6 +109,7 @@ export function expandTaskModalSection(testId) {
   if (!form) {return null;}
   const section = form.querySelector(`[data-test-skedpal="${testId}"]`);
   if (!section) {return null;}
+  if (form.closest?.('[data-task-property-layout="true"]')) {return section;}
   getSectionSiblings(section).forEach((candidate) => {
     setSectionCollapsed(candidate, candidate !== section);
   });

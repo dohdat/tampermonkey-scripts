@@ -82,7 +82,7 @@ function handleNewTaskIntentFromUrl() {
   const payload = parseNewTaskFromUrl();
   if (!payload) {return false;}
   newTaskIntentHandled = true;
-  openNewTaskWithDefaults(payload);
+  openNewTaskWithDefaults({ ...payload, propertyLayout: true });
   clearNewTaskParams();
   finishPageBoot();
   return true;

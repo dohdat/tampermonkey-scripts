@@ -345,6 +345,10 @@ describe("task bulk edit popovers", () => {
 
   it("wraps bulk edit fields in pill popovers and syncs labels", () => {
     const nodes = buildNodes();
+    nodes.zoneInput = new FakeElement("select");
+    nodes.taskBatchInput = new FakeElement("select");
+    appendField(nodes.banner, "task-bulk-edit-zone-field", nodes.zoneInput);
+    appendField(nodes.banner, "task-bulk-edit-task-batch-field", nodes.taskBatchInput);
 
     ensureBulkEditPopoverUi(nodes);
     syncBulkEditFieldPills(nodes);
@@ -378,6 +382,11 @@ describe("task bulk edit popovers", () => {
     assert.ok(priorityOptions[0].classList.contains("priority-dropdown__option"));
     assert.strictEqual(priorityOptions[0].getAttribute("data-priority"), "5");
     assert.ok(priorityOptions[0].querySelector('[data-test-skedpal="task-bulk-edit-priority-options-option-icon"]'));
+    for (const field of ["timemap", "zone", "task-batch"]) {
+      const caret = nodes.banner.querySelector(`[data-test-skedpal="task-bulk-edit-${field}-trigger-caret"]`);
+      assert.strictEqual(caret.getAttribute("aria-hidden"), "true");
+      assert.match(caret.innerHTML, /<svg\b/);
+    }
     assert.strictEqual(
       nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-timemap-mode-options"]'),
       null

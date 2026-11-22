@@ -1,5 +1,6 @@
 import {
   calendarIconSvg,
+  caretRightIconSvg,
   clockIconSvg,
   holdIconSvg,
   linkIconSvg,
@@ -205,6 +206,14 @@ function createPillTrigger(def) {
   label.textContent = def.label;
   label.setAttribute("data-test-skedpal", `${def.triggerTestId}-label`);
   button.appendChild(label);
+  if (MORE_FIELD_KEYS.has(def.key)) {
+    const caret = document.createElement("span");
+    caret.className = "task-bulk-edit-field-caret";
+    caret.setAttribute("aria-hidden", "true");
+    caret.setAttribute("data-test-skedpal", `${def.triggerTestId}-caret`);
+    caret.innerHTML = caretRightIconSvg;
+    button.appendChild(caret);
+  }
   return button;
 }
 

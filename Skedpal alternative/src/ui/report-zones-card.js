@@ -1,7 +1,5 @@
-import { PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
-import { REPORT_PRIORITY_RGB_VAR_BY_VALUE, REPORT_ZONE_TASK_PREVIEW_COUNT } from "./constants.js";
-import { formatDurationLong } from "./duration-utils.js";
-import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
+import { REPORT_ZONE_TASK_PREVIEW_COUNT } from "./constants.js";
+import { buildReportAssignmentMeta, buildReportAssignmentPanel, buildReportAssignmentTask } from "./report-assignment-list.js";
 
 const NO_ZONE_ID = "";
 const NO_ZONE_LABEL = "No zone";
@@ -96,43 +94,22 @@ export function getZoneReportRows(tasks = [], settings = {}) {
 }
 
 function buildZoneTaskChip(task) {
-  const rawPriority = Number(task.priority) || 0;
-  const boundedPriority = Math.min(PRIORITY_MAX, Math.max(PRIORITY_MIN, rawPriority));
-  const priorityRgbVar =
-    REPORT_PRIORITY_RGB_VAR_BY_VALUE[boundedPriority] || "--color-slate-400-rgb";
-  const chip = document.createElement("button");
-  chip.type = "button";
+  const chip = buildReportAssignmentTask(task, "report-zone-task");
   chip.draggable = Boolean(task.id);
-  chip.className =
-    "inline-flex max-w-full cursor-grab items-center rounded px-2 py-1 text-xs text-slate-100 transition-colors hover:brightness-110 active:cursor-grabbing";
-  chip.setAttribute("data-test-skedpal", "report-zone-task");
   chip.setAttribute("data-report-zone-task", task.id || "");
   chip.dataset.zoneTaskId = task.id || "";
-  chip.dataset.priority = String(rawPriority);
-  chip.setAttribute(
-    "aria-label",
-    `${task.title} - Priority: ${getPriorityLabel(boundedPriority)} - Open task in Tasks view`
-  );
-  chip.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
-  chip.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
-
-  const label = document.createElement("span");
-  label.className = "truncate";
-  label.setAttribute("data-test-skedpal", "report-zone-task-label");
-  label.textContent = task.title;
-  chip.appendChild(label);
   return chip;
 }
 
 function buildZoneRow(row) {
-  const item = document.createElement("div");
-  item.className = "rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-3";
+  const item = document.createElement("li");
+  item.className = "report-assignment-row";
   item.setAttribute("data-test-skedpal", "report-zone-row");
   item.setAttribute("data-report-zone-drop", "true");
   item.dataset.reportZoneId = row.zoneId;
 
   const header = document.createElement("div");
-  header.className = "flex flex-wrap items-center justify-between gap-2";
+  header.className = "report-assignment-summary";
   header.setAttribute("data-test-skedpal", "report-zone-header");
 
   const copy = document.createElement("div");
@@ -140,44 +117,28 @@ function buildZoneRow(row) {
   copy.setAttribute("data-test-skedpal", "report-zone-copy");
 
   const name = document.createElement("div");
-  name.className = "truncate text-sm font-semibold text-lime-200";
+  name.className = "settings-list-name";
   name.setAttribute("data-test-skedpal", "report-zone-name");
   name.textContent = row.zoneName;
 
   const caps = document.createElement("div");
-  caps.className = "mt-0.5 text-xs text-slate-400";
+  caps.className = "settings-list-meta report-assignment-caps";
   caps.setAttribute("data-test-skedpal", "report-zone-caps");
   caps.textContent = row.capLabel;
 
   copy.appendChild(name);
   copy.appendChild(caps);
 
-  const meta = document.createElement("div");
-  meta.className = "flex shrink-0 items-center gap-1.5";
-  meta.setAttribute("data-test-skedpal", "report-zone-meta");
-
-  const count = document.createElement("div");
-  count.className = "text-xs text-slate-400";
-  count.setAttribute("data-test-skedpal", "report-zone-count");
-  count.textContent = `${row.taskCount} ${row.taskCount === 1 ? "task" : "tasks"}`;
-
-  const duration = document.createElement("div");
-  duration.className = "text-xs font-semibold text-slate-300";
-  duration.setAttribute("data-test-skedpal", "report-zone-duration");
-  duration.textContent = formatDurationLong(row.totalDurationMin || 0);
-
-  meta.appendChild(count);
-  meta.appendChild(duration);
   header.appendChild(copy);
-  header.appendChild(meta);
+  header.appendChild(buildReportAssignmentMeta(row, "report-zone"));
   item.appendChild(header);
 
   const tasks = document.createElement("div");
-  tasks.className = "mt-2 rounded-lg border border-dashed border-transparent px-1 py-1";
+  tasks.className = "report-assignment-tasks";
   tasks.setAttribute("data-test-skedpal", "report-zone-tasks");
 
   const previewList = document.createElement("div");
-  previewList.className = "flex min-h-8 flex-wrap gap-1.5";
+  previewList.className = "report-assignment-task-fragment";
   previewList.setAttribute("data-test-skedpal", "report-zone-preview");
   const previewTasks = row.tasks.slice(0, REPORT_ZONE_TASK_PREVIEW_COUNT);
   const hiddenTasks = row.tasks.slice(REPORT_ZONE_TASK_PREVIEW_COUNT);
@@ -188,11 +149,11 @@ function buildZoneRow(row) {
 
   if (hiddenTasks.length) {
     const moreWrap = document.createElement("div");
-    moreWrap.className = "mt-1 grid gap-1";
+    moreWrap.className = "report-assignment-task-fragment";
     moreWrap.setAttribute("data-test-skedpal", "report-zone-more");
 
     const moreList = document.createElement("div");
-    moreList.className = "hidden flex min-h-8 flex-wrap gap-1.5";
+    moreList.className = "report-assignment-task-fragment hidden";
     moreList.setAttribute("data-test-skedpal", "report-zone-more-list");
     hiddenTasks.forEach((task) => {
       moreList.appendChild(buildZoneTaskChip(task));
@@ -200,8 +161,7 @@ function buildZoneRow(row) {
 
     const toggleBtn = document.createElement("button");
     toggleBtn.type = "button";
-    toggleBtn.className =
-      "justify-self-start rounded border-slate-700 bg-slate-900/50 px-1.5 py-0.5 text-xs text-slate-300 hover:border-lime-400/70";
+    toggleBtn.className = "report-assignment-more";
     toggleBtn.setAttribute("data-test-skedpal", "report-zone-more-toggle");
     toggleBtn.setAttribute("data-report-zone-more-toggle", "true");
     toggleBtn.setAttribute("aria-expanded", "false");
@@ -217,25 +177,12 @@ function buildZoneRow(row) {
 }
 
 export function buildZonesReportCard(rows = []) {
-  const card = document.createElement("div");
-  card.className = "rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow";
-  card.setAttribute("data-test-skedpal", "report-zones-card");
+  const card = buildReportAssignmentPanel(
+    "report-zones", "Zones", "Drag tasks between zones to change which scheduling caps apply."
+  );
 
-  const header = document.createElement("div");
-  header.className = "text-base font-semibold text-slate-100";
-  header.setAttribute("data-test-skedpal", "report-zones-title");
-  header.textContent = "Zones";
-
-  const subtitle = document.createElement("div");
-  subtitle.className = "mt-1 text-xs text-slate-400";
-  subtitle.setAttribute("data-test-skedpal", "report-zones-subtitle");
-  subtitle.textContent = "Drag tasks between zones to change their scheduling cap group.";
-
-  card.appendChild(header);
-  card.appendChild(subtitle);
-
-  const list = document.createElement("div");
-  list.className = "mt-3 grid gap-2";
+  const list = document.createElement("ul");
+  list.className = "settings-list";
   list.setAttribute("data-test-skedpal", "report-zones-list");
   (rows || []).forEach((row) => {
     list.appendChild(buildZoneRow(row));

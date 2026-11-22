@@ -306,6 +306,66 @@ describe("calendar view", () => {
     cleanupCalendarView();
   });
 
+  it("tracks the full-calendar toolbar height through wrapping and layout changes", () => {
+    const previousResizeObserver = globalThis.ResizeObserver;
+    const previousToolbar = domRefs.calendarToolbar;
+    const grid = domRefs.calendarGrid;
+    const previousStyle = grid.style;
+    const toolbar = new FakeElement("div");
+    const styles = new Map();
+    const property = "--calendar-toolbar-height";
+    const callbacks = [];
+    let disconnects = 0;
+    toolbar._rectHeight = 56;
+    domRefs.calendarToolbar = toolbar;
+    grid.style = { setProperty: styles.set.bind(styles), removeProperty: styles.delete.bind(styles) };
+    globalThis.ResizeObserver = class {
+      constructor(callback) { this.callback = callback; }
+      observe(target, options) {
+        assert.strictEqual(target, toolbar);
+        assert.deepStrictEqual(options, { box: "border-box" });
+        callbacks.push(this.callback);
+      }
+      disconnect() { disconnects += 1; }
+    };
+
+    try {
+      withCalendarTimerStubs(() => {
+        domRefs.appShell.dataset.activeView = "calendar";
+        initCalendarView();
+        syncCalendarViewRuntime();
+        assert.strictEqual(callbacks.length, 1);
+        assert.strictEqual(styles.get(property), "56px");
+
+        toolbar._rectHeight = 100.375;
+        callbacks[0]();
+        assert.strictEqual(styles.get(property), "100.375px");
+        toolbar._rectHeight = 0;
+        callbacks[0]();
+        assert.strictEqual(styles.get(property), "100.375px");
+
+        domRefs.appShell.dataset.activeView = "tasks";
+        domRefs.tasksCalendarSplitWrap.dataset.split = "true";
+        syncCalendarViewRuntime();
+        assert.strictEqual(disconnects, 1);
+        assert.strictEqual(styles.has(property), false);
+
+        domRefs.appShell.dataset.activeView = "calendar";
+        domRefs.tasksCalendarSplitWrap.dataset.split = "false";
+        toolbar._rectHeight = 56;
+        syncCalendarViewRuntime();
+        assert.strictEqual(callbacks.length, 2);
+        assert.strictEqual(styles.get(property), "56px");
+      });
+      assert.strictEqual(disconnects, 2);
+      assert.strictEqual(styles.has(property), false);
+    } finally {
+      globalThis.ResizeObserver = previousResizeObserver;
+      domRefs.calendarToolbar = previousToolbar;
+      grid.style = previousStyle;
+    }
+  });
+
   it("returns false when no grid is available for focus", () => {
     domRefs.calendarGrid = null;
     assert.strictEqual(focusCalendarNow(), false);
@@ -457,7 +517,7 @@ describe("calendar view", () => {
     assert.strictEqual(buildCalendarRenderSignature("", null, false), "week::full");
   });
 
-  it("keeps the now indicator in timed day columns when all-day events exist", async () => {
+  it("shows the current time in the hour gutter while keeping the line in today's timed column", async () => {
     state.calendarViewMode = "day";
     state.calendarAnchorDate = new Date();
     const dayStart = new Date(state.calendarAnchorDate);
@@ -483,6 +543,20 @@ describe("calendar view", () => {
     );
     assert.ok(indicator);
     assert.strictEqual(indicator.parentElement?.className, "calendar-day-col");
+
+    const [badge] = domRefs.calendarGrid.querySelectorAll('[data-test-skedpal="calendar-now-time"]');
+    assert.strictEqual(badge.tagName, "TIME");
+    assert.strictEqual(badge.parentElement?.className, "calendar-time-col");
+    const time = new Date(badge.attributes.datetime).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    assert.strictEqual(badge.textContent, time);
+    assert.strictEqual(badge.attributes["aria-label"], `Current time ${time}`);
+
+    await renderCalendar([]);
+    assert.strictEqual(domRefs.calendarGrid.querySelectorAll('[data-test-skedpal="calendar-now-time"]').length, 1);
+    state.calendarAnchorDate = dayEnd;
+    await renderCalendar([]);
+    assert.strictEqual(domRefs.calendarGrid.querySelector('[data-test-skedpal="calendar-now-time"]'), null);
+    assert.strictEqual(domRefs.calendarGrid.querySelector('[data-test-skedpal="calendar-now-indicator"]'), null);
   });
 
   it("updates stale past event classes without rerendering the calendar", () => {

@@ -21,7 +21,7 @@ export const TASK_AVAILABILITY_DEFAULT_START = "09:00", TASK_AVAILABILITY_DEFAUL
 export const TIME_MAP_LABEL_HOURS = [ZERO, THREE, SIX, NINE, TWELVE, FIFTEEN, EIGHTEEN, TWENTY_ONE, TWENTY_FOUR];
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
 export const CALENDAR_ALL_DAY_LABEL = "All day", CALENDAR_ALL_DAY_VISIBLE_LIMIT = TWO, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE, CALENDAR_MONTH_EVENT_VISIBLE_LIMIT = THREE;
-export const CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES = TWENTY_NINE;
+export const CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES = TWENTY_NINE, CALENDAR_TOOLBAR_HEIGHT_PROPERTY = "--calendar-toolbar-height";
 export const CALENDAR_HOLIDAY_RANGE_MAX_DAYS = 366;
 export const CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX = "Video link:";
 export const CALENDAR_TASK_BATCH_DRAG_TOOLTIP_PREFIX = "Task Batch: ", CALENDAR_TASK_BATCH_DRAG_TOOLTIP_SUFFIX = ". Drag any linked task to move the batch. Shift-drag to move only this task.";
@@ -568,7 +568,7 @@ export const domRefs = {
   calendarView: document.getElementById("calendar"),
   calendarGrid: document.getElementById("calendar-grid"), calendarRescheduleLoading: queryByTestId("calendar-reschedule-loading"), calendarRescheduleVeil: queryByTestId("calendar-reschedule-veil"),
   calendarTitle: document.getElementById("calendar-title"),
-  calendarToolbarTitleWrap: queryByTestId("calendar-toolbar-title-wrap"), calendarSplitHolidayToggle: null,
+  calendarToolbar: queryByTestId("calendar-toolbar"), calendarToolbarTitleWrap: queryByTestId("calendar-toolbar-title-wrap"), calendarSplitHolidayToggle: null,
   calendarPrevBtn: document.getElementById("calendar-prev"),
   calendarNextBtn: document.getElementById("calendar-next"),
   calendarTodayBtn: document.getElementById("calendar-today"),

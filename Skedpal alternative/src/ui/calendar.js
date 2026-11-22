@@ -33,7 +33,8 @@ import {
   isCalendarVisible as isCalendarVisibleState, resolveCalendarNavigationUpdate,
   resolveCalendarTodayUpdate, resolveCalendarViewModeUpdate, resolveInitialCalendarViewMode
 } from "./calendar-view-state.js";
-import { buildNowIndicator, positionNowIndicator } from "./calendar-now-indicator.js";
+import { renderNowIndicator } from "./calendar-now-indicator.js";
+import { formatEventStartTime } from "./calendar-event-formatting.js";
 import { getSplitViewFocusOffsetPx, scrollCalendarGridToIndicator } from "./calendar-focus-helpers.js";
 import {
   cleanupCalendarEventModal, initCalendarEventModal, openCalendarEventModal, openExternalEventModal
@@ -69,9 +70,11 @@ import { isTaskChecklistCompletionBlocked } from "./tasks/task-checklist-title.j
 import {
   cleanupCalendarScrollPerformanceHandlers, ensureCalendarScrollPerformanceHandlers
 } from "./calendar-scroll-performance.js";
+import { setupCalendarToolbarHeight } from "./calendar-toolbar-height.js";
 import { focusCalendarNowAfterRender } from "./navigation-calendar-scroll.js";
 let nowIndicatorTimer = null, calendarViewInitialized = false;
 let calendarRenderVersion = 0, lastCalendarFrameSignature = "";
+let cleanupToolbarHeight = null;
 const CALENDAR_UI_EXTERNAL_FETCH_OPTIONS = Object.freeze({ calendarUi: true });
 
 function getBlockEventMeta(block) {
@@ -228,22 +231,13 @@ function updateNowIndicator() {
   updateCalendarPastEventStates(now, calendarGrid);
   const viewMode = state.calendarViewMode || "week";
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);
-  calendarGrid
-    .querySelectorAll('[data-test-skedpal="calendar-now-indicator"]')
-    .forEach((node) => node.remove());
-  if (now < range.start || now >= range.end) {return;}
-  const todayKey = getDayKey(now);
-  const todayCol =
-    [...calendarGrid.querySelectorAll('[data-test-skedpal="calendar-day-col"]')].find(
-      (col) => col?.dataset?.day === todayKey
-    ) || null;
-  if (!todayCol) {return;}
-  const indicator = buildNowIndicator();
-  positionNowIndicator(indicator, now, {
+  const inRange = now >= range.start && now < range.end;
+  renderNowIndicator(calendarGrid, now, {
+    dayKey: inRange ? getDayKey(now) : "",
+    timeLabel: inRange ? formatEventStartTime(now) : "",
     minutesPerHour: MINUTES_PER_HOUR,
     hourHeight: HOUR_HEIGHT
   });
-  todayCol.appendChild(indicator);
 }
 
 function stopNowIndicatorTimer() {
@@ -277,9 +271,20 @@ function getCurrentCalendarRenderSignature() {
   return buildCalendarRenderSignature(viewMode, range, splitVisible);
 }
 
+function stopCalendarToolbarHeightTracking() {
+  cleanupToolbarHeight?.();
+  cleanupToolbarHeight = null;
+}
+
 export function syncCalendarViewRuntime() {
   if (!calendarViewInitialized) {return;}
-  if (isCalendarVisible()) {
+  const visible = isCalendarVisible();
+  if (visible && !isCalendarSplitVisible()) {
+    cleanupToolbarHeight ??= setupCalendarToolbarHeight(domRefs.calendarToolbar, domRefs.calendarGrid);
+  } else {
+    stopCalendarToolbarHeightTracking();
+  }
+  if (visible) {
     ensureNowIndicatorTimer();
     ensureCalendarDragHandlers({
       onRender: renderCalendar,
@@ -539,6 +544,7 @@ export function cleanupCalendarView() {
   clearCalendarViewModeAnimation();
   cleanupCalendarDragHandlers();
   cleanupCalendarScrollPerformanceHandlers();
+  stopCalendarToolbarHeightTracking();
   cleanupCalendarCreateModal();
   cleanupCalendarEventModal();
   lastCalendarFrameSignature = "";

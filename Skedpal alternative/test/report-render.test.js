@@ -286,6 +286,9 @@ describe("report render", () => {
     const labels = findAllByTestAttr(domRefs.reportList, "report-zone-task-label");
 
     assert.ok(zoneCard);
+    assert.strictEqual(zoneCard.tagName, "SECTION");
+    assert.strictEqual(findByTestAttr(zoneCard, "report-zones-list").tagName, "UL");
+    assert.ok(rows.every((row) => row.className === "report-assignment-row"));
     assert.deepStrictEqual(names.map((name) => name.textContent), ["Admin", "Deep Work", "No zone"]);
     assert.deepStrictEqual(caps.map((cap) => cap.textContent), [
       "1h/day / No week cap",
@@ -404,6 +407,8 @@ describe("report render", () => {
     const labels = findAllByTestAttr(domRefs.reportList, "report-task-batch-task-label");
     const sectionButtons = findAllByTestAttr(domRefs.reportList, "report-section-button");
     assert.ok(batchCard);
+    assert.strictEqual(batchCard.tagName, "SECTION");
+    assert.strictEqual(rows[0].className, "report-assignment-row");
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(name.textContent, "Parents errands");
     assert.strictEqual(name.attributes["data-report-task-batch-name-input"], undefined);
@@ -423,8 +428,10 @@ describe("report render", () => {
       ["pay-parents", "haircut"]
     );
     assert.deepStrictEqual(chips.map((chip) => chip.dataset.priority), ["5", "2"]);
-    assert.ok((chips[0].style.backgroundColor || "").includes("--color-priority-5-rgb"));
-    assert.ok((chips[1].style.backgroundColor || "").includes("--color-priority-2-rgb"));
+    const priorityDots = chips.map((chip) => findByTestAttr(chip, "report-task-batch-task-priority"));
+    assert.deepStrictEqual(priorityDots.map((dot) => dot.style.backgroundColor), [
+      "rgb(var(--color-priority-5-rgb))", "rgb(var(--color-priority-2-rgb))"
+    ]);
     assert.strictEqual(
       chips[0].attributes["aria-label"],
       "Pay parents for childcare - Priority: P1 - highest priority - Open task in Tasks view"

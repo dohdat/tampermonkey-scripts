@@ -33,12 +33,19 @@ export function filterVisibleGoogleCalendars(settings, calendars = []) {
   return list.filter((entry) => entry?.id && !hiddenIds.has(entry.id));
 }
 
+function formatCalendarCount(count) {
+  return `${count} calendar${count === 1 ? "" : "s"}`;
+}
+
+export function formatSelectedCalendarStatus(count) {
+  return count ? `${formatCalendarCount(count)} selected.` : "No calendars selected.";
+}
+
 export function formatLoadedCalendarStatus(calendars, selectedIds) {
   const loadedCount = Array.isArray(calendars) ? calendars.length : 0;
   const selectedCount = Array.isArray(selectedIds) ? selectedIds.length : 0;
   if (!loadedCount) {return "No calendars available.";}
-  if (!selectedCount) {return `Loaded ${loadedCount} calendar(s).`;}
-  return `Loaded ${loadedCount} calendar(s). Selected ${selectedCount}.`;
+  return `${formatCalendarCount(loadedCount)} available. ${formatSelectedCalendarStatus(selectedCount)}`;
 }
 
 export function buildHiddenGoogleCalendarSettingsPatch(settings, calendarId) {

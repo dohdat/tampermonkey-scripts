@@ -92,9 +92,11 @@ function buildTemplateActionButton({ label, iconSvg, dataset, testId }) {
   return buildIconButton({
     label,
     iconSvg,
-    className: "title-icon-btn",
+    className: "settings-list-action",
     dataset,
-    testId
+    testId,
+    iconTestId: `${testId}-icon`,
+    labelTestId: `${testId}-label`
   });
 }
 

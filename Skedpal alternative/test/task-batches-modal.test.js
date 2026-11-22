@@ -248,10 +248,16 @@ describe("task batch settings modal", () => {
     windowListeners[TASK_CACHE_UPDATED_EVENT]();
 
     assert.strictEqual(list.children.length, 1);
-    assert.strictEqual(list.children[0].dataset.testSkedpal, "task-batch-card");
-    assert.strictEqual(list.children[0].children[0].children[0].textContent, "Kitchen");
-    assert.strictEqual(list.children[0].children[1].dataset.batchEdit, "batch-kitchen");
-    assert.strictEqual(list.children[0].children[2].dataset.batchDelete, "batch-kitchen");
+    const [row] = list.children;
+    assert.strictEqual(row.tagName, "LI");
+    assert.strictEqual(row.dataset.testSkedpal, "task-batch-card");
+    const [name, count, edit, remove] = row.children;
+    assert.strictEqual(name.textContent, "Kitchen");
+    assert.strictEqual(count.textContent, "1 task");
+    assert.strictEqual(edit.dataset.batchEdit, "batch-kitchen");
+    assert.strictEqual(edit.attributes["aria-label"], "Edit batch Kitchen");
+    assert.strictEqual(remove.dataset.batchDelete, "batch-kitchen");
+    assert.strictEqual(remove.attributes["aria-label"], "Delete batch Kitchen");
 
     cleanup();
     assert.strictEqual(windowListeners[TASK_CACHE_UPDATED_EVENT], undefined);
@@ -272,6 +278,7 @@ describe("task batch settings modal", () => {
     assert.strictEqual(root.getElementById("task-batch-modal").classList.contains("hidden"), false);
     assert.strictEqual(root.getElementById("task-batch-modal").attributes["aria-hidden"], "false");
     assert.strictEqual(root.getElementById("task-batch-modal-title").textContent, "Add task batch");
+    assert.strictEqual(root.getElementById("task-batch-save").textContent, "Create batch");
     assert.strictEqual(root.getElementById("task-batch-name").focused, true);
     assert.strictEqual(root.body.classList.contains("modal-open"), true);
 
@@ -283,6 +290,7 @@ describe("task batch settings modal", () => {
     assert.strictEqual(savedPartials[0].taskBatches[0].name, "Errands");
     assert.ok(savedPartials[0].taskBatches[0].id.startsWith("schedule-group-"));
     assert.strictEqual(root.getElementById("task-batch-modal").classList.contains("hidden"), true);
+    assert.strictEqual(root.getElementById("task-batch-list").children[0].children[1].textContent, "0 tasks");
 
     cleanup();
     assert.strictEqual(root.getElementById("task-batch-form").listeners.submit, undefined);
@@ -350,6 +358,7 @@ describe("task batch settings modal", () => {
       target: { closest: () => ({ dataset: { batchEdit: "batch-house" } }) }
     });
     assert.strictEqual(root.getElementById("task-batch-modal-title").textContent, "Edit task batch");
+    assert.strictEqual(root.getElementById("task-batch-save").textContent, "Save changes");
     assert.strictEqual(root.getElementById("task-batch-id").value, "batch-house");
     assert.strictEqual(root.getElementById("task-batch-name").value, "House work");
 

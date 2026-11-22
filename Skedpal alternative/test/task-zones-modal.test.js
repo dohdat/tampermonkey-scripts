@@ -1,6 +1,6 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
-import { initTaskZonesSettings } from "../src/ui/task-zones.js";
+import { initTaskZonesSettings, renderTaskZones } from "../src/ui/task-zones.js";
 import { state } from "../src/ui/state/page-state.js";
 
 class FakeClassList {
@@ -142,6 +142,25 @@ describe("task zone modal", () => {
   afterEach(() => {
     global.document = originalDocument;
     state.settingsCache = originalSettings;
+  });
+
+  it("shows daily and weekly limits separately with named row actions", () => {
+    state.settingsCache = { zones: [
+      { id: "house", name: "House work", maxHoursPerDay: 2.5 },
+      { id: "office", name: "Office", maxHoursPerWeek: 15 }
+    ] };
+    renderTaskZones();
+
+    const [house, office] = global.document.getElementById("task-zone-list").children;
+    assert.strictEqual(house.tagName, "LI");
+    const [name, limits, edit, remove] = house.children;
+    assert.strictEqual(name.textContent, "House work");
+    assert.deepStrictEqual(limits.children.map((limit) => limit.textContent), ["2.5 h/day", "No week cap"]);
+    assert.deepStrictEqual(office.children[1].children.map((limit) => limit.textContent), ["No day cap", "15 h/week"]);
+    assert.strictEqual(edit.dataset.zoneEdit, "house");
+    assert.strictEqual(edit.attributes["aria-label"], "Edit zone House work");
+    assert.strictEqual(remove.dataset.zoneDelete, "house");
+    assert.strictEqual(remove.attributes["aria-label"], "Delete zone House work");
   });
 
   it("opens add and edit flows in a modal", () => {

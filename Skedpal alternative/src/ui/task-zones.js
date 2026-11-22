@@ -1,5 +1,6 @@
 import { saveSettings } from "../data/db.js";
 import { ONE_HUNDRED, editIconSvg, removeIconSvg } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 import { state } from "./state/page-state.js";
 import { uuid } from "./utils.js";
@@ -79,26 +80,53 @@ function setZoneFormValues(nodes, zone) {
 }
 
 function formatZoneCap(value, unit) {
-  const numberValue = Number(value);
-  return Number.isFinite(numberValue) && numberValue > 0 ? `${numberValue}h/${unit}` : `No ${unit} cap`;
+  return value ? `${value} h/${unit}` : `No ${unit} cap`;
 }
 
-function buildZoneCard(zone) {
-  const card = document.createElement("div");
-  card.className = "flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2";
-  card.setAttribute("data-test-skedpal", "task-zone-card");
-  card.innerHTML = `
-    <div class="min-w-0 flex-1" data-test-skedpal="task-zone-card-copy">
-      <p class="truncate text-sm font-semibold text-slate-100" data-test-skedpal="task-zone-card-name"></p>
-      <p class="text-xs text-slate-400" data-test-skedpal="task-zone-card-limits"></p>
-    </div>
-    <button type="button" class="title-icon-btn" data-zone-edit="${zone.id}" data-test-skedpal="task-zone-edit" aria-label="Edit zone">${editIconSvg}</button>
-    <button type="button" class="title-icon-btn title-icon-btn--delete" data-zone-delete="${zone.id}" data-test-skedpal="task-zone-delete" aria-label="Delete zone">${removeIconSvg}</button>
-  `;
-  card.querySelector("[data-test-skedpal='task-zone-card-name']").textContent = zone.name;
-  card.querySelector("[data-test-skedpal='task-zone-card-limits']").textContent =
-    `${formatZoneCap(zone.maxHoursPerDay, "day")} / ${formatZoneCap(zone.maxHoursPerWeek, "week")}`;
-  return card;
+function buildZoneLimits(zone) {
+  const limits = document.createElement("div");
+  limits.className = "settings-list-meta task-zone-limits";
+  limits.setAttribute("data-test-skedpal", "task-zone-card-limits");
+  const daily = document.createElement("span");
+  daily.setAttribute("data-test-skedpal", "task-zone-daily-limit");
+  daily.textContent = formatZoneCap(zone.maxHoursPerDay, "day");
+  limits.appendChild(daily);
+  const weekly = document.createElement("span");
+  weekly.setAttribute("data-test-skedpal", "task-zone-weekly-limit");
+  weekly.textContent = formatZoneCap(zone.maxHoursPerWeek, "week");
+  limits.appendChild(weekly);
+  return limits;
+}
+
+function buildZoneRow(zone) {
+  const row = document.createElement("li");
+  row.className = "settings-list-row task-zone-row";
+  row.setAttribute("data-test-skedpal", "task-zone-card");
+  const name = document.createElement("span");
+  name.className = "settings-list-name";
+  name.setAttribute("data-test-skedpal", "task-zone-card-name");
+  name.textContent = zone.name;
+  row.appendChild(name);
+  row.appendChild(buildZoneLimits(zone));
+  row.appendChild(buildIconButton({
+    className: "settings-list-action",
+    iconSvg: editIconSvg,
+    dataset: { zoneEdit: zone.id },
+    testId: "task-zone-edit",
+    iconTestId: "task-zone-edit-icon",
+    labelTestId: "task-zone-edit-label",
+    label: `Edit zone ${zone.name}`
+  }));
+  row.appendChild(buildIconButton({
+    className: "settings-list-action settings-list-action--danger",
+    iconSvg: removeIconSvg,
+    dataset: { zoneDelete: zone.id },
+    testId: "task-zone-delete",
+    iconTestId: "task-zone-delete-icon",
+    labelTestId: "task-zone-delete-label",
+    label: `Delete zone ${zone.name}`
+  }));
+  return row;
 }
 
 export function renderTaskZones() {
@@ -107,14 +135,14 @@ export function renderTaskZones() {
   const zones = getTaskZones();
   list.innerHTML = "";
   if (!zones.length) {
-    const empty = document.createElement("div");
-    empty.className = "rounded-lg border border-dashed border-slate-700 bg-slate-950/40 px-3 py-3 text-sm text-slate-400";
+    const empty = document.createElement("li");
+    empty.className = "settings-list-empty";
     empty.setAttribute("data-test-skedpal", "task-zone-empty");
     empty.textContent = "No zones yet.";
     list.appendChild(empty);
     return;
   }
-  zones.forEach((zone) => list.appendChild(buildZoneCard(zone)));
+  zones.forEach((zone) => list.appendChild(buildZoneRow(zone)));
 }
 
 export function renderZoneOptions(select, selectedZoneId = "") {

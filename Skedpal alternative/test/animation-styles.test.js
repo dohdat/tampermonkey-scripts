@@ -79,20 +79,26 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:1;pointer-events:auto}"));
   });
 
-  it("keeps selected calendar events marked with a left accent", () => {
+  it("keeps selected calendar events outlined and pinned events marked at the top", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const selectedRule = css.match(/\.calendar-event--selected\{[^}]+\}/)?.[0] || "";
 
     assert.ok(css.includes(".calendar-event--selected{"));
     assert.ok(selectedRule.includes("border-color:var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.72))!important"));
-    assert.ok(selectedRule.includes("box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9))"));
+    assert.ok(selectedRule.includes("box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)"));
     assert.ok(selectedRule.includes("transform:translate3d(0,0,0)"));
     assert.ok(!selectedRule.includes("calc(var(--size-1px) * -1)"));
     assert.ok(!css.includes(".calendar-event--selected::before"));
-    assert.ok(css.includes(".calendar-event--selected.calendar-event--pinned,.calendar-event--selected[data-event-pinned=\"true\"]{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)"));
-    assert.ok(css.includes(".calendar-event--selected.calendar-event--grouped{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}"));
+    assert.match(css, /\.calendar-event--pinned,\[data-event-pinned="true"\]\{[^}]*background-size:100% var\(--size-4px\)/);
     assert.ok(!selectedRule.includes("border-color:rgba(var(--color-amber-400-rgb),.92)!important"));
     assert.ok(!selectedRule.includes("border-color:rgba(var(--color-white-rgb),.72)!important"));
+  });
+
+  it("omits the left accent stripe from calendar event cards", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.doesNotMatch(css, /\.calendar-event[^{}]*\{[^}]*background-size:\s*var\(--size-3px\)\s+100%/);
+    assert.doesNotMatch(css, /\.calendar-event[^{}]*\{[^}]*inset\s+var\(--size-3px\)\s+0\s+0/);
   });
 
   it("keeps calendar event cursors clear for click and drag states", () => {
@@ -111,6 +117,8 @@ describe("animation styles", () => {
     assert.match(css, /\.calendar-event--external\{[^}]*background-color:var\(--color-slate-800\)/);
     assert.match(css, /\.calendar-event--draft\{[^}]*background-color:var\(--color-slate-800\)/);
     assert.ok(css.includes(".calendar-now-indicator{position:absolute;z-index:2;"));
+    assert.match(css, /\.calendar-time-col\{position:relative;/);
+    assert.match(css, /\.calendar-now-time\{[^}]*top:clamp\([^}]*var\(--calendar-now-offset\)[^}]*transform:translateY\(-50%\)/);
     assert.ok(css.includes(".calendar-event--past,.calendar-event--future-start{filter:saturate(.72) brightness(.78)}"));
     assert.ok(!css.includes(".calendar-event--past{opacity:"));
     assert.ok(!css.includes(".calendar-event--future-start{opacity:"));

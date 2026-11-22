@@ -47,7 +47,7 @@ export function buildCalendarAdvancedToggle() {
   return buildIconButton({
     label: "Expand advanced calendar settings",
     iconSvg: caretDownIconSvg,
-    className: "calendar-sync-icon-button",
+    className: "settings-list-action",
     dataset: { calendarAdvancedToggle: "true" },
     testId: "google-calendar-advanced-toggle",
     iconTestId: "google-calendar-advanced-toggle-icon",
@@ -59,7 +59,7 @@ export function buildCalendarRemoveButton(calendarName) {
   return buildIconButton({
     label: `Remove ${calendarName} from this app`,
     iconSvg: removeIconSvg,
-    className: "calendar-sync-icon-button calendar-sync-action--danger calendar-sync-remove",
+    className: "settings-list-action settings-list-action--danger calendar-sync-remove",
     dataset: { calendarRemoveButton: "true" },
     testId: "google-calendar-remove-button",
     iconTestId: "google-calendar-remove-icon",

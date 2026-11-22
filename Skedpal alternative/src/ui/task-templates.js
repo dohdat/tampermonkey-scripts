@@ -4,6 +4,7 @@ import {
   deleteTaskTemplate
 } from "../data/db.js";
 import {
+  ICON_BUTTON_VARIANT_DEFAULT,
   SORT_AFTER,
   caretDownIconSvg,
   caretRightIconSvg,
@@ -50,21 +51,20 @@ function buildTemplateTaskShell(template, { dataTest, depth = 0, hasChildren = f
 
 function buildTemplateActionButton({
   label,
-  iconSvg,
-  preset = "",
-  dataset = {},
+  preset,
+  dataset,
   testId,
-  className = "title-icon-btn",
-  color = ""
+  className = "settings-list-action"
 }) {
   return buildIconButton({
     label,
-    iconSvg,
     preset,
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
     className,
     dataset,
     testId,
-    color
+    iconTestId: `${testId}-icon`,
+    labelTestId: `${testId}-label`
   });
 }
 
@@ -155,8 +155,7 @@ function sortTemplates(list) {
 
 function renderEmptyTemplateList(container) {
   const empty = document.createElement("div");
-  empty.className =
-    "flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-3 text-sm text-slate-400";
+  empty.className = "settings-list-empty";
   empty.textContent = "No task templates yet.";
   empty.setAttribute("data-test-skedpal", "task-template-empty");
   container.appendChild(empty);
@@ -198,8 +197,7 @@ function buildSubtaskRow(subtask, templateId, hasChildren = false) {
     label: "Add subtask",
     preset: "add",
     dataset: { templateAddChildSubtask: subtask.id || "", templateId },
-    testId: "task-template-subtask-add-child",
-    className: "title-icon-btn title-icon-btn--add"
+    testId: "task-template-subtask-add-child"
   });
 
   const editBtn = buildTemplateActionButton({
@@ -214,7 +212,7 @@ function buildSubtaskRow(subtask, templateId, hasChildren = false) {
     preset: "delete",
     dataset: { templateSubtaskDelete: subtask.id || "", templateId },
     testId: "task-template-subtask-delete",
-    className: "title-icon-btn border-slate-700 bg-slate-800 text-slate-300"
+    className: "settings-list-action settings-list-action--danger"
   });
   const attachmentCountBtn = buildTemplateAttachmentCountButton({
     templateId,
@@ -279,7 +277,6 @@ function renderSubtaskTree(container, templateId, subtasks) {
     if (subtask.id && visited.has(subtask.id)) {return;}
     if (subtask.id) {visited.add(subtask.id);}
     const node = document.createElement("div");
-    node.className = "space-y-2";
     node.dataset.subtaskId = subtask.id || "";
     node.setAttribute("data-template-subtask-node", "true");
     node.setAttribute("data-test-skedpal", "task-template-subtask-node");
@@ -287,7 +284,7 @@ function renderSubtaskTree(container, templateId, subtasks) {
     node.appendChild(buildSubtaskRow(subtask, templateId, children.length > 0));
     if (children.length) {
       const childWrap = document.createElement("div");
-      childWrap.className = "ml-3 hidden space-y-1.5 border-l border-slate-800/60 pl-2";
+      childWrap.className = "task-template-branch hidden";
       childWrap.setAttribute("data-test-skedpal", "task-template-subtask-children");
       childWrap.setAttribute("data-template-subtask-container", "true");
       childWrap.dataset.parentSubtaskId = subtask.id || "";
@@ -317,7 +314,7 @@ function buildTemplateTitle(template, subtaskCount, { isSubtask = false, showCou
   titleWrap.appendChild(title);
   if (showCount) {
     const count = document.createElement("span");
-    count.className = "task-template-meta";
+    count.className = "settings-list-meta task-template-meta";
     count.textContent = `${subtaskCount} ${subtaskCount === 1 ? "subtask" : "subtasks"}`;
     count.setAttribute("data-test-skedpal", "task-template-subtask-count");
     titleWrap.appendChild(count);
@@ -333,8 +330,7 @@ function buildTemplateActions(template) {
     label: "Add subtask",
     preset: "add",
     dataset: { templateAddSubtask: template.id || "" },
-    testId: "task-template-add-subtask",
-    className: "title-icon-btn title-icon-btn--add"
+    testId: "task-template-add-subtask"
   });
 
   const editBtn = buildTemplateActionButton({
@@ -349,7 +345,7 @@ function buildTemplateActions(template) {
     preset: "delete",
     dataset: { templateDelete: template.id || "" },
     testId: "task-template-delete",
-    className: "title-icon-btn border-slate-700 bg-slate-800 text-slate-300"
+    className: "settings-list-action settings-list-action--danger"
   });
   const attachmentCountBtn = buildTemplateAttachmentCountButton({
     templateId: template.id || "",
@@ -370,7 +366,7 @@ function buildTemplateActions(template) {
 function buildTemplateSubtaskList(template, isExpanded) {
   if (!Array.isArray(template.subtasks) || template.subtasks.length === 0) {return null;}
   const subtaskList = document.createElement("div");
-  subtaskList.className = `grid gap-1.5 pt-1${isExpanded ? "" : " hidden"}`;
+  subtaskList.className = `task-template-branch${isExpanded ? "" : " hidden"}`;
   subtaskList.dataset.templateSubtaskList = template.id || "";
   subtaskList.dataset.templateId = template.id || "";
   subtaskList.dataset.parentSubtaskId = "";
@@ -400,7 +396,7 @@ function buildTemplateCard(template, isExpanded) {
 
   const titleWrap = buildTemplateTitle(template, subtaskCount);
   const duration = document.createElement("span");
-  duration.className = "task-template-meta";
+  duration.className = "settings-list-meta task-template-meta";
   duration.setAttribute("data-test-skedpal", "task-template-duration");
   duration.textContent = formatDurationShort(Number(template.durationMin) || 0);
   const titleCluster = document.createElement("div");

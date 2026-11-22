@@ -1,7 +1,4 @@
-import { PRIORITY_MAX, PRIORITY_MIN } from "../constants.js";
-import { REPORT_PRIORITY_RGB_VAR_BY_VALUE } from "./constants.js";
-import { formatDurationLong } from "./duration-utils.js";
-import { getPriorityLabel } from "./tasks/task-priority-dropdown.js";
+import { buildReportAssignmentMeta, buildReportAssignmentPanel, buildReportAssignmentTask } from "./report-assignment-list.js";
 
 function getScheduleGroupId(task) {
   return String(task?.scheduleGroupId || "").trim();
@@ -62,83 +59,38 @@ export function getTaskBatchRows(tasks = []) {
 }
 
 function buildTaskBatchTaskChip(task) {
-  const rawPriority = Number(task.priority) || 0;
-  const boundedPriority = Math.min(PRIORITY_MAX, Math.max(PRIORITY_MIN, rawPriority));
-  const priorityRgbVar =
-    REPORT_PRIORITY_RGB_VAR_BY_VALUE[boundedPriority] || "--color-slate-400-rgb";
-  const chip = document.createElement("button");
-  chip.type = "button";
+  const chip = buildReportAssignmentTask(task, "report-task-batch-task");
   chip.draggable = true;
-  chip.className =
-    "inline-flex max-w-full cursor-grab items-center rounded px-2 py-1 text-xs text-slate-100 transition-colors hover:brightness-110 active:cursor-grabbing";
-  chip.setAttribute("data-test-skedpal", "report-task-batch-task");
   chip.setAttribute("data-report-task-batch-task", task.id || "");
   chip.dataset.taskBatchTaskId = task.id || "";
-  chip.dataset.priority = String(rawPriority);
-  chip.setAttribute(
-    "aria-label",
-    `${task.title} - Priority: ${getPriorityLabel(boundedPriority)} - Open task in Tasks view`
-  );
-  chip.style.backgroundColor = `rgba(var(${priorityRgbVar}), .30)`;
-  chip.style.border = `1px solid rgba(var(${priorityRgbVar}), .78)`;
-
-  const label = document.createElement("span");
-  label.className = "truncate";
-  label.setAttribute("data-test-skedpal", "report-task-batch-task-label");
-  label.textContent = task.title;
-  chip.appendChild(label);
   return chip;
 }
 
 function buildTaskBatchRow(row) {
-  const item = document.createElement("div");
-  item.className = "rounded-xl border border-slate-800 bg-slate-950/50 px-3 py-3";
+  const item = document.createElement("li");
+  item.className = "report-assignment-row";
   item.setAttribute("data-test-skedpal", "report-task-batch-row");
   item.setAttribute("data-report-task-batch-group", row.groupId);
   item.dataset.scheduleGroupId = row.groupId;
   item.dataset.scheduleGroupName = row.groupName;
 
   const header = document.createElement("div");
-  header.className = "flex flex-wrap items-center justify-between gap-2";
+  header.className = "report-assignment-summary";
   header.setAttribute("data-test-skedpal", "report-task-batch-header");
 
   const name = document.createElement("div");
-  name.className =
-    "min-w-0 flex-1 truncate px-1 py-0.5 text-sm font-semibold text-lime-200";
+  name.className = "settings-list-name";
   name.setAttribute("data-test-skedpal", "report-task-batch-name");
   name.dataset.scheduleGroupId = row.groupId;
   name.dataset.scheduleGroupName = row.groupName;
   name.textContent = row.groupName;
 
-  const count = document.createElement("div");
-  count.className = "text-xs text-slate-400";
-  count.setAttribute("data-test-skedpal", "report-task-batch-count");
-  count.textContent = `${row.taskCount} ${row.taskCount === 1 ? "task" : "tasks"}`;
-
-  const duration = document.createElement("div");
-  duration.className = "text-xs font-semibold text-slate-300";
-  duration.setAttribute("data-test-skedpal", "report-task-batch-duration");
-  duration.textContent = formatDurationLong(row.totalDurationMin || 0);
-
-  const separator = document.createElement("span");
-  separator.className = "text-xs text-slate-600";
-  separator.setAttribute("aria-hidden", "true");
-  separator.setAttribute("data-test-skedpal", "report-task-batch-meta-separator");
-  separator.textContent = "·";
-
-  const meta = document.createElement("div");
-  meta.className = "flex shrink-0 items-center gap-1.5";
-  meta.setAttribute("data-test-skedpal", "report-task-batch-meta");
-  meta.appendChild(count);
-  meta.appendChild(separator);
-  meta.appendChild(duration);
-
   header.appendChild(name);
-  header.appendChild(meta);
+  header.appendChild(buildReportAssignmentMeta(row, "report-task-batch"));
   item.appendChild(header);
 
   const tasks = document.createElement("div");
-  tasks.className = "mt-2 flex flex-wrap gap-1.5";
+  tasks.className = "report-assignment-tasks";
   tasks.setAttribute("data-test-skedpal", "report-task-batch-tasks");
   row.tasks.forEach((task) => {
     tasks.appendChild(buildTaskBatchTaskChip(task));
@@ -148,34 +100,21 @@ function buildTaskBatchRow(row) {
 }
 
 export function buildTaskBatchesCard(rows = []) {
-  const card = document.createElement("div");
-  card.className = "rounded-2xl border-slate-800 bg-slate-900/70 p-4 shadow";
-  card.setAttribute("data-test-skedpal", "report-task-batches-card");
-
-  const header = document.createElement("div");
-  header.className = "text-base font-semibold text-slate-100";
-  header.setAttribute("data-test-skedpal", "report-task-batches-title");
-  header.textContent = "Task Batches";
-
-  const subtitle = document.createElement("div");
-  subtitle.className = "mt-1 text-xs text-slate-400";
-  subtitle.setAttribute("data-test-skedpal", "report-task-batches-subtitle");
-  subtitle.textContent = "Tasks that share a schedule group and may be scheduled together when they land in the group window.";
-
-  card.appendChild(header);
-  card.appendChild(subtitle);
+  const card = buildReportAssignmentPanel(
+    "report-task-batches", "Task Batches", "Tasks in a batch can be scheduled together within the group window."
+  );
 
   if (!rows.length) {
     const empty = document.createElement("div");
-    empty.className = "mt-3 text-sm text-slate-400";
+    empty.className = "settings-list-empty";
     empty.setAttribute("data-test-skedpal", "report-task-batches-empty");
     empty.textContent = "No task batches.";
     card.appendChild(empty);
     return card;
   }
 
-  const list = document.createElement("div");
-  list.className = "mt-3 grid gap-2";
+  const list = document.createElement("ul");
+  list.className = "settings-list";
   list.setAttribute("data-test-skedpal", "report-task-batches-list");
   rows.forEach((row) => {
     list.appendChild(buildTaskBatchRow(row));

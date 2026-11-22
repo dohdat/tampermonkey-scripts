@@ -6,6 +6,7 @@ import {
   getCalendarTaskSettingsById,
   filterVisibleGoogleCalendars,
   formatLoadedCalendarStatus,
+  formatSelectedCalendarStatus,
   getHiddenGoogleCalendarIds,
   isGoogleCalendarHidden,
   normalizeCalendarTaskSetting,
@@ -101,12 +102,13 @@ describe("settings google calendar task settings", () => {
     assert.strictEqual(formatLoadedCalendarStatus([], []), "No calendars available.");
     assert.strictEqual(
       formatLoadedCalendarStatus([{ id: "cal-1" }, { id: "cal-2" }], []),
-      "Loaded 2 calendar(s)."
+      "2 calendars available. No calendars selected."
     );
     assert.strictEqual(
       formatLoadedCalendarStatus([{ id: "cal-1" }, { id: "cal-2" }], ["cal-1"]),
-      "Loaded 2 calendar(s). Selected 1."
+      "2 calendars available. 1 calendar selected."
     );
+    assert.strictEqual(formatSelectedCalendarStatus(2), "2 calendars selected.");
   });
 
   it("normalizes calendar task settings and resolves per-calendar values", () => {

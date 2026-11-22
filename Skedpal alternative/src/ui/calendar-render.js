@@ -5,9 +5,6 @@ import {
   getEventsOverlappingCalendarDay
 } from "./calendar-layout.js";
 import {
-  CALENDAR_ALL_DAY_LABEL,
-  CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT,
-  CALENDAR_ALL_DAY_VISIBLE_LIMIT,
   CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES,
   HOURS_PER_DAY,
   REPORT_PRIORITY_RGB_VAR_BY_VALUE,
@@ -15,8 +12,6 @@ import {
   ONE_TWENTY,
   TWENTY,
   TWELVE,
-  TWO,
-  caretDownIconSvg,
   removeIconSvg,
   pinActiveIconSvg,
   pinIconSvg,
@@ -49,7 +44,7 @@ import {
   appendCalendarScheduleGroupRails,
   applyCalendarScheduleGroupBorderMerging
 } from "./calendar-schedule-group-rails.js";
-import { splitEventsForCalendar, layoutCalendarAllDayEvents } from "./calendar-all-day-events.js";
+import { buildAllDayRow, splitEventsForCalendar } from "./calendar-all-day-events.js";
 import { appendCollapsedExternalEventChip } from "./calendar-collapsed-event-chip.js";
 import { setupAllDayOverflowDismissal } from "./calendar-all-day-overflow-dismissal.js";
 export const HOUR_HEIGHT = ONE_TWENTY;
@@ -469,81 +464,6 @@ export function buildAllDayEventBlock(event, timeMapColorById) {
   return block;
 }
 
-function getAllDayVisibleLimit(options = {}) {
-  return options.splitView ? CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT : CALENDAR_ALL_DAY_VISIBLE_LIMIT;
-}
-
-function buildAllDayOverflow(hiddenEvents, timeMapColorById) {
-  const hiddenCount = hiddenEvents.length;
-  if (hiddenCount <= 0) {return null;}
-  const details = document.createElement("details");
-  details.className = "calendar-all-day-overflow";
-  details.setAttribute("data-test-skedpal", "calendar-all-day-overflow");
-  const summary = document.createElement("summary");
-  summary.className = "calendar-all-day-overflow-trigger";
-  summary.textContent = `+${hiddenCount} more`;
-  summary.setAttribute("aria-label", `Show ${hiddenCount} more all-day events`);
-  summary.setAttribute("data-test-skedpal", "calendar-all-day-overflow-trigger");
-  details.appendChild(summary);
-  const popover = document.createElement("div");
-  popover.className = "calendar-all-day-overflow-popover";
-  popover.setAttribute("data-test-skedpal", "calendar-all-day-overflow-popover");
-  hiddenEvents.forEach((event) => {
-    const block = buildAllDayEventBlock(event, timeMapColorById);
-    block.classList.add("calendar-event--all-day-overflow-item");
-    popover.appendChild(block);
-  });
-  details.appendChild(popover);
-  return details;
-}
-
-function buildAllDayRow(range, allDayEvents, timeMapColorById, options) {
-  if (!Array.isArray(allDayEvents) || !allDayEvents.length) {return null;}
-  const visibleLimit = getAllDayVisibleLimit(options);
-  const { visible, hiddenByDay, visibleRows } = layoutCalendarAllDayEvents(range, allDayEvents, visibleLimit);
-  if (!visible.length) {return null;}
-  const row = document.createElement("div");
-  row.className = "calendar-all-day-row";
-  row.setAttribute("data-test-skedpal", "calendar-all-day-row");
-  row.dataset.visibleLimit = String(visibleLimit);
-  row.dataset.allDayCollapsed = String(options.allDayCollapsed);
-  row.style.gridTemplateColumns = `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
-  const label = document.createElement("button");
-  label.type = "button";
-  label.className = "calendar-all-day-label";
-  label.dataset.calendarAllDayToggle = "true";
-  label.setAttribute("aria-expanded", String(!options.allDayCollapsed));
-  label.setAttribute("data-test-skedpal", "calendar-all-day-label");
-  label.innerHTML = caretDownIconSvg;
-  const labelText = document.createElement("span");
-  labelText.textContent = CALENDAR_ALL_DAY_LABEL;
-  labelText.setAttribute("data-test-skedpal", "calendar-all-day-label-text");
-  label.appendChild(labelText);
-  row.appendChild(label);
-
-  visible.forEach(({ event, start, end, lane }) => {
-    const block = buildAllDayEventBlock(event, timeMapColorById);
-    block.classList.add("calendar-all-day-span");
-    block.style.gridColumn = `${start + TWO} / ${end + TWO}`;
-    block.style.gridRow = String(lane + 1);
-    row.appendChild(block);
-  });
-  hiddenByDay.forEach((hiddenEvents, index) => {
-    const overflow = buildAllDayOverflow(hiddenEvents, timeMapColorById);
-    if (!overflow) {return;}
-    const col = document.createElement("div");
-    col.className = "calendar-all-day-col";
-    col.dataset.day = getDayKey(addCalendarDays(range.start, index));
-    col.setAttribute("data-test-skedpal", "calendar-all-day-col");
-    col.dataset.alignEnd = String(range.days > 1 && index === range.days - 1);
-    col.style.gridColumn = String(index + TWO);
-    col.style.gridRow = String(visibleRows + 1);
-    col.appendChild(overflow);
-    row.appendChild(col);
-  });
-  return row;
-}
-
 function buildCalendarDays(range, events, timeMapColorById) {
   const daysWrap = document.createElement("div");
   daysWrap.className = "calendar-days";
@@ -593,10 +513,12 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
   const header = options.splitView
     ? null
     : buildCalendarHeader(range, options);
-  const allDayRow = buildAllDayRow(range, allDayEvents, timeMapColorById, {
-    ...options,
-    allDayCollapsed: calendarGrid.dataset.allDayCollapsed === "true"
-  });
+  const allDayRow = buildAllDayRow(
+    range,
+    allDayEvents,
+    { ...options, allDayCollapsed: calendarGrid.dataset.allDayCollapsed === "true" },
+    (event) => buildAllDayEventBlock(event, timeMapColorById)
+  );
   const body = document.createElement("div");
   body.className = "calendar-grid-body";
   body.setAttribute("data-test-skedpal", "calendar-grid-body");

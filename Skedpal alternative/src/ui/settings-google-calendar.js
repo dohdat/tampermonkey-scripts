@@ -6,7 +6,7 @@ import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { normalizeHorizonDays } from "./utils.js";
 import { refreshOpenTimeMapOptionUIs } from "./time-maps.js";
 import { buildCalendarListHeader, buildCalendarAdvancedToggle, buildCalendarOptionSwitch, buildCalendarRemoveButton, setCalendarAdvancedExpanded } from "./settings-google-calendar-layout.js";
-import { buildHiddenGoogleCalendarSettingsPatch, buildSkedpalSetupCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskSetting, resolveSkedpalSetupCalendarNeeds } from "./settings-google-calendar-task-settings.js";
+import { buildHiddenGoogleCalendarSettingsPatch, buildSkedpalSetupCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, formatSelectedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskSetting, resolveSkedpalSetupCalendarNeeds } from "./settings-google-calendar-task-settings.js";
 import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange as handleCalendarSyncSettingToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
 import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
 import { initCalendarEventReminderSetting, syncBackgroundCalendarEventReminders } from "./settings-google-calendar-reminders.js";
@@ -18,7 +18,7 @@ function syncCalendarConnectButton(isConnected = false) { applyCalendarConnectBu
 export function updateCalendarStatusFromSettings() {
   const ids = Array.isArray(state.settingsCache.googleCalendarIds) ? state.settingsCache.googleCalendarIds : [];
   syncCalendarConnectButton(hasCalendarConnectionIndicators(ids));
-  setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "Sign in to load your calendars.");
+  setCalendarStatus(ids.length ? formatSelectedCalendarStatus(ids.length) : "Sign in to load your calendars.");
 }
 function createSectionOption(value, label, selected, testId) {
   const option = document.createElement("option");
@@ -132,7 +132,7 @@ function buildCalendarMetaDetails(entry) {
   details.className = "min-w-0";
   details.setAttribute("data-test-skedpal", "google-calendar-details");
   const name = document.createElement("span");
-  name.className = "calendar-sync-name";
+  name.className = "settings-list-name calendar-sync-name";
   name.textContent = entry.summary || entry.id || "Untitled calendar";
   name.setAttribute("data-test-skedpal", "google-calendar-name");
   name.title = name.textContent;
@@ -301,7 +301,7 @@ function applyInitialCalendarStatus() {
     ? state.settingsCache.googleCalendarIds
     : [];
   syncCalendarConnectButton(hasCalendarConnectionIndicators(initialSelectedIds));
-  if (googleCalendarStatus && initialSelectedIds.length) {setCalendarStatus(`Selected ${initialSelectedIds.length} calendar(s).`);}
+  if (googleCalendarStatus && initialSelectedIds.length) {setCalendarStatus(formatSelectedCalendarStatus(initialSelectedIds.length));}
 }
 function createCalendarTaskSettingsUpdater(persistSettingsSafely) {
   return (calendarId, updates) => {
@@ -359,7 +359,7 @@ function handleCalendarSelectionChange(persistSettingsSafely) {
   updateDefaultCalendarToggles(ids, defaultGoogleCalendarId);
   invalidateExternalEventsCache();
   refreshOpenTimeMapOptionUIs();
-  setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "No calendars selected.");
+  setCalendarStatus(formatSelectedCalendarStatus(ids.length));
 }
 function handleCalendarTaskToggleChange(target, updateCalendarTaskSettings) {
   const calendarId = target?.dataset?.calendarId || "";

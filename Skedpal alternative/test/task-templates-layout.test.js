@@ -49,43 +49,18 @@ describe("task templates layout", () => {
         '"task-template-subtask-actions task-title-actions title-actions task-title-hover-actions"'
       )
     );
-    assert.ok(source.includes('count.className = "task-template-meta"'));
-    assert.ok(source.includes('duration.className = "task-template-meta"'));
-    assert.ok(css.includes('[data-test-skedpal="task-template-title"]{font-size:var(--font-size-tw-sm);font-weight:var(--font-weight-medium)}'));
-    assert.match(css, /\.task-template-meta\{[^}]*color:var\(--color-slate-400\);font-size:var\(--font-size-xs\);font-weight:400/);
-    assert.ok(source.includes('"ml-3 hidden space-y-1.5 border-l border-slate-800/60 pl-2"'));
-    assert.ok(source.includes('`grid gap-1.5 pt-1${isExpanded ? "" : " hidden"}`'));
+    assert.ok(source.includes('count.className = "settings-list-meta task-template-meta"'));
+    assert.ok(source.includes('duration.className = "settings-list-meta task-template-meta"'));
+    assert.ok(source.includes('"task-template-branch hidden"'));
+    assert.ok(source.includes('`task-template-branch${isExpanded ? "" : " hidden"}`'));
     assert.ok(source.includes("state.expandedTaskTemplateIds instanceof Set"));
-    assert.ok(css.includes('[data-test-skedpal="task-template-card"],[data-test-skedpal="task-template-subtask-row"]'));
-    assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"]>[data-test-skedpal="task-card-surface"],[data-test-skedpal="task-template-subtask-row"]>[data-test-skedpal="task-card-surface"]{padding:var(--size-2px) var(--space-0-35)!important;border-color:rgba(var(--color-slate-600-rgb),.42);background:rgba(var(--color-slate-700-rgb),.28)')
-    );
-    assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"]>[data-template-drag-handle].task-drag-handle{top:calc(var(--size-2px) + (var(--size-26px) / 2));opacity:0;pointer-events:auto}')
-    );
-    assert.ok(
-      css.includes('[data-test-skedpal="task-template-subtask-row"]>[data-template-subtask-drag-handle].task-drag-handle{top:calc(var(--size-2px) + (var(--size-26px) / 2));opacity:0;pointer-events:none}')
-    );
-    assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"]>[data-test-skedpal="task-template-collapse-btn"],[data-test-skedpal="task-template-subtask-row"]>[data-test-skedpal="task-template-subtask-collapse-btn"]{top:calc(var(--size-2px) + (var(--size-26px) / 2))}')
-    );
-    assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"] [data-template-subtask-drag-handle].task-drag-handle{opacity:0;pointer-events:none}')
-    );
-    assert.ok(!css.includes('[data-test-skedpal="task-template-card"]:hover>[data-template-drag-handle].task-drag-handle'));
-    assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"]:has(>[data-test-skedpal="task-card-surface"]>[data-test-skedpal="task-template-header"]:hover)>[data-template-drag-handle].task-drag-handle')
-    );
-    assert.ok(!css.includes('[data-test-skedpal="task-template-card"]:focus-within .task-template-actions'));
-    assert.ok(!css.includes('[data-test-skedpal="task-template-subtask-row"]:focus-within .task-template-subtask-actions'));
-    assert.ok(!css.includes('[data-test-skedpal="task-template-card"]:hover .task-template-actions'));
-    assert.ok(
-      css.includes('[data-test-skedpal="task-template-card"]:has(>[data-test-skedpal="task-card-surface"]>[data-test-skedpal="task-template-header"]:hover)>[data-test-skedpal="task-card-surface"]>[data-test-skedpal="task-template-header"] .task-template-actions')
-    );
-    assert.ok(!css.includes('[data-test-skedpal="task-template-subtask-row"]:focus-within>[data-template-subtask-drag-handle].task-drag-handle'));
-    assert.ok(
-      css.includes('[data-test-skedpal="task-template-subtask-row"]:hover>[data-template-subtask-drag-handle].task-drag-handle')
-    );
+    assert.match(css, /\.task-template-list \.task-card-surface\{[^}]*background:transparent!important;box-shadow:none/);
+    assert.match(css, /\.task-template-branch\{margin-inline-start:var\(--template-branch-start\);[^}]*border-inline-start:/);
+    assert.match(css, /\.task-template-branch\[data-template-subtask-list\]\{margin-inline-start:calc\(var\(--template-branch-start\) - var\(--template-row-gutter\)\)/);
+    assert.match(css, /\.task-template-list \.task-title-row:is\(:hover,:focus-within\) \.task-title-actions\{opacity:1;pointer-events:auto}/);
+    assert.match(css, /@container \(max-width:420px\)\{\.task-template-list \.task-title-actions\{opacity:1;pointer-events:auto}/);
+    assert.match(css, /\.task-template-list :is\(\.task-collapse-btn,\.task-drag-handle\)\{top:calc\(var\(--size-38px\) \/ 2\)/);
+    assert.ok(css.includes('[data-template-subtask-row]:hover>.task-drag-handle'));
   });
 
   it("uses shared icon presets for template edit actions", () => {

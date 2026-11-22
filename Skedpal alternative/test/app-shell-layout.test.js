@@ -32,6 +32,14 @@ describe("app shell layout", () => {
     );
   });
 
+  it("shows per-day event counts in place of cards when the all-day row is collapsed", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".calendar-all-day-count{display:none;grid-row:1;"));
+    assert.ok(css.includes('.calendar-all-day-row[data-all-day-collapsed="true"]>.calendar-all-day-count{display:block}'));
+    assert.ok(css.includes('.calendar-all-day-row[data-all-day-collapsed="true"]>:is(.calendar-all-day-span,.calendar-all-day-col){display:none}'));
+  });
+
   it("vertically aligns collapsed calendar-chip title icons", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
@@ -963,24 +971,23 @@ describe("app shell layout", () => {
   it("keeps the task templates settings area compact", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
-    assert.ok(markup.includes('id="settings-task-templates" class="hidden px-4 py-2.5"'));
+    assert.ok(markup.includes('id="settings-task-templates" class="hidden settings-list-panel"'));
     assert.ok(
       markup.includes(
-        'class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="task-templates-grid"'
+        'class="workspace-panel-heading settings-list-heading" data-test-skedpal="task-templates-grid"'
       )
     );
     assert.ok(markup.includes('data-test-skedpal="task-template-new-label"'));
-    assert.ok(markup.includes('data-skedpal-tooltip="Create template"'));
-    assert.ok(!markup.includes('title="Create template"'));
+    assert.ok(markup.includes('class="settings-list-add"\n                    data-test-skedpal="task-template-new"'));
     assert.ok(markup.includes('data-test-skedpal="task-template-toggle"'));
     assert.ok(markup.includes('data-skedpal-tooltip="Show templates"'));
     assert.ok(!markup.includes('title="Show templates"'));
-    assert.ok(markup.includes("Add Template"));
+    assert.ok(markup.includes('data-test-skedpal="task-template-new-label">Add template</span>'));
     assert.ok(
       markup.includes('class="settings-panel-description" data-test-skedpal="task-templates-subtitle"')
     );
-    assert.ok(markup.includes('id="task-template-list-wrap" class="mt-2"'));
-    assert.ok(markup.includes('id="task-template-list" class="grid gap-2"'));
+    assert.ok(markup.includes('id="task-template-list-wrap" data-test-skedpal="task-template-list-wrap"'));
+    assert.ok(markup.includes('id="task-template-list" class="task-template-list"'));
   });
 
   it("groups Settings destinations and shares section navigation with Organization", () => {
@@ -993,7 +1000,7 @@ describe("app shell layout", () => {
     const sectionNavButtonSource = readProjectFile("src", "ui", "section-nav-button.js");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
-    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=dropdowns-v1"'));
+    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=template-subtask-indent-v1"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
     for (const html of [indexMarkup, markup]) {
@@ -1129,7 +1136,8 @@ describe("app shell layout", () => {
     ];
     for (const markup of pages) {
       for (const title of titles) {
-        assert.ok(markup.includes(`<h2 class="settings-panel-title" data-test-skedpal="${title}">`), title);
+        const heading = markup.match(new RegExp(`<h2\\b[^>]*data-test-skedpal="${title}"[^>]*>`))?.[0];
+        assert.ok(heading?.includes('class="settings-panel-title"'), title);
       }
       assert.ok(markup.includes('<h3 class="settings-theme-panel__title" data-test-skedpal="settings-theme-title">Workspace theme</h3>'));
       assert.ok(markup.includes('data-test-skedpal="task-templates-title">Templates</h2>'));
@@ -1192,7 +1200,7 @@ describe("app shell layout", () => {
   it("defaults templates and timemaps open in settings panels", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
-    assert.ok(markup.includes('id="task-template-list-wrap" class="mt-2"'));
+    assert.ok(markup.includes('id="task-template-list-wrap" data-test-skedpal="task-template-list-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="timemaps-grid"'));
     assert.ok(markup.includes("md:grid-cols-[minmax(0,1fr)_auto]"));
     assert.ok(markup.includes('data-test-skedpal="timemap-toggle-label"'));
@@ -1371,7 +1379,7 @@ describe("app shell layout", () => {
       css.includes(".calendar-schedule-group-rail__number{color:var(--color-slate-200);font-size:calc(var(--font-size-tw-10px) - var(--size-1px));font-weight:var(--font-weight-normal);line-height:1;pointer-events:none}")
     );
     assert.ok(
-      css.includes(".calendar-event--grouped-joined{border-color:transparent!important;box-shadow:none!important}")
+      css.includes(".calendar-event--grouped-joined{box-shadow:none!important}")
     );
     assert.ok(
       css.includes(".calendar-event--grouped-joined-middle{border-radius:0}")
@@ -1380,7 +1388,7 @@ describe("app shell layout", () => {
       css.includes(".calendar-event--grouped-joined-middle::before,.calendar-event--grouped-joined-bottom::before{content:\"\";position:absolute;top:0;left:var(--size-12px);right:var(--size-12px);height:0;border-top:var(--size-1px) dashed rgba(var(--color-slate-400-rgb),.22);pointer-events:none}")
     );
     assert.ok(
-      css.includes(".calendar-event--grouped-joined.calendar-event--selected{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9))!important}")
+      css.includes(".calendar-event--grouped-joined:not(.calendar-event--selected){border-color:transparent!important}")
     );
     assert.ok(
       css.includes(".calendar-schedule-group-outline{position:absolute;z-index:2;box-sizing:border-box;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.68);border-radius:var(--radius-ui-sm);pointer-events:none}")
@@ -1421,9 +1429,6 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] [data-event-pinned="true"]{box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--selected[data-event-pinned="true"]{box-shadow:inset var(--size-3px) 0 0 var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.9)),inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)}')
-    );
-    assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .open-in-new-tab-icon{opacity:0!important;transform:none!important;transition:none!important}')
     );
   });
@@ -1432,7 +1437,7 @@ describe("app shell layout", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(markup.includes('data-test-skedpal="settings-zones" data-settings-panel="zones"'));
-    assert.ok(markup.includes('data-test-skedpal="task-zones-grid"'));
+    assert.ok(markup.includes('class="workspace-panel-heading settings-list-heading" data-test-skedpal="task-zones-grid"'));
     assert.ok(markup.includes('data-test-skedpal="task-zone-actions"'));
     assert.ok(markup.includes('data-test-skedpal="task-zone-new"'));
     assert.ok(markup.includes('id="task-zone-modal"'));
@@ -1442,7 +1447,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('id="task-zone-name"'));
     assert.ok(markup.includes('id="task-zone-max-day"'));
     assert.ok(markup.includes('id="task-zone-max-week"'));
-    assert.ok(markup.includes('id="task-zone-list"'));
+    assert.ok(markup.includes('<ul id="task-zone-list" class="settings-list task-zone-list"'));
   });
 
   it("uses the shared property layout for adding and editing zones", () => {
@@ -1470,17 +1475,19 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-batches-grid"'));
     assert.ok(markup.includes('data-test-skedpal="task-batch-actions"'));
     assert.ok(markup.includes('data-test-skedpal="task-batch-new"'));
-    assert.ok(markup.includes("Add Task Batch"));
+    assert.ok(markup.includes('data-test-skedpal="task-batch-new-label">Add batch</span>'));
     const taskBatchesGridIndex = markup.indexOf('data-test-skedpal="task-batches-grid"');
     const taskBatchesActionsIndex = markup.indexOf('data-test-skedpal="task-batch-actions"', taskBatchesGridIndex);
     const taskBatchesSubtitleIndex = markup.indexOf('data-test-skedpal="task-batches-subtitle"', taskBatchesGridIndex);
     assert.ok(taskBatchesGridIndex !== -1 && taskBatchesActionsIndex !== -1 && taskBatchesSubtitleIndex !== -1);
-    assert.ok(taskBatchesActionsIndex < taskBatchesSubtitleIndex);
+    assert.ok(taskBatchesSubtitleIndex < taskBatchesActionsIndex);
     assert.ok(markup.includes('id="task-batch-modal"'));
     assert.ok(markup.includes('data-test-skedpal="task-batch-modal"'));
     assert.ok(markup.includes('id="task-batch-form"'));
     assert.ok(markup.includes('id="task-batch-name"'));
-    assert.ok(markup.includes('id="task-batch-list"'));
+    assert.ok(markup.includes('<ul id="task-batch-list" class="settings-list"'));
+    assert.ok(markup.includes('class="task-modal__panel task-modal__panel--surface task-batch-dialog"'));
+    assert.ok(markup.includes('class="task-modal__actions" data-test-skedpal="task-batch-form-actions"'));
     assert.ok(markup.indexOf('data-settings-panel="zones"') < markup.indexOf('data-settings-panel="task-batches"'));
   });
 
@@ -1727,6 +1734,8 @@ describe("app shell layout", () => {
       const panel = markup.match(/<section [^>]*data-settings-panel="calendar">[\s\S]*?<\/section>/)?.[0];
       assert.ok(panel);
       assert.match(panel, /<header [^>]*>[\s\S]*data-test-skedpal="google-calendar-actions"[\s\S]*<\/header>/);
+      assert.ok(panel.includes('class="workspace-panel-heading settings-list-heading"'));
+      assert.ok(panel.includes('class="settings-list-add"\n                    data-test-skedpal="google-calendar-connect"'));
       assert.ok(panel.includes('aria-controls="google-calendar-section-content"'));
       assert.ok(panel.includes('class="settings-property-row calendar-sync-reminder"'));
       assert.ok(panel.includes('class="calendar-sync-list"'));
@@ -1734,6 +1743,8 @@ describe("app shell layout", () => {
 
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.match(css, /\.calendar-sync-columns\s*\{[^}]*grid-template-columns/);
+    assert.match(css, /\.calendar-sync-reminder select\.field-input\{min-inline-size:min\(11rem,100%\)/);
+    assert.ok(css.includes('.calendar-sync-row-actions .hidden{display:none}'));
     assert.match(css, /@container \(max-width:30rem\)\s*\{\s*\.calendar-sync-columns--heading\{display:none\}/);
     assert.ok(css.includes(".calendar-sync-setting-caption{display:block;"));
   });

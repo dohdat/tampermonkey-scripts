@@ -1264,16 +1264,22 @@ describe("calendar render", () => {
     assert.strictEqual(domRefs.calendarGrid.children[1], bodies[0]);
   });
 
-  it("lays out all-day spans across the visible dates and keeps the shelf collapsed after rerender", async () => {
+  it("keeps all-day spans and counts aligned across the visible dates when toggling the shelf", async () => {
     const { renderCalendarGrid } = await import("../src/ui/calendar-render.js");
     const { handleCalendarAllDayToggle } = await import("../src/ui/calendar-all-day-events.js");
     const { calendarGrid } = testRefs.domRefs;
-    const range = { start: new Date(2026, 0, 6), days: 3 };
+    const range = { start: new Date(2026, 0, 6), days: 5 };
     const event = (id, start, end) => ({
       id, title: id, calendarId: "cal", allDay: true, source: "external",
       start: new Date(2026, 0, start), end: new Date(2026, 0, end)
     });
-    const events = [event("A", 4, 8), event("B", 7, 10), event("C", 7, 8)];
+    const timed = {
+      ...event("Timed", 10, 11),
+      allDay: false,
+      start: new Date(2026, 0, 10, 10),
+      end: new Date(2026, 0, 10, 11)
+    };
+    const events = [event("A", 4, 8), event("B", 7, 10), event("C", 7, 8), timed];
     renderCalendarGrid(range, events, new Map(), calendarGrid);
 
     const [shelf] = findByTestId(calendarGrid, "calendar-all-day-row");
@@ -1283,11 +1289,14 @@ describe("calendar render", () => {
     assert.strictEqual(first.style.gridColumn, "2 / 4");
     assert.strictEqual(first.style.gridRow, "1");
     assert.strictEqual(second.dataset.eventExternalId, "B");
-    assert.strictEqual(second.style.gridColumn, "3 / 5");
+    assert.strictEqual(second.style.gridColumn, "3 / 6");
     assert.strictEqual(second.style.gridRow, "2");
     assert.strictEqual(overflow.dataset.eventExternalId, "C");
     assert.strictEqual(findByTestId(shelf, "calendar-all-day-col")[0].dataset.day, "2026-01-07");
     assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(toggle.attributes["aria-label"], "All day");
+    assert.strictEqual(findByTestId(toggle, "calendar-all-day-toggle-icon").length, 1);
+    assert.strictEqual(findByTestId(toggle, "calendar-all-day-label-text")[0].className, "sr-only");
 
     toggle.closest = () => shelf;
     const click = { target: { closest: () => toggle }, type: "click" };
@@ -1295,8 +1304,21 @@ describe("calendar render", () => {
     assert.strictEqual(handleCalendarAllDayToggle(click, calendarGrid), true);
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(shelf.dataset.allDayCollapsed, "true");
+    const counts = findByTestId(shelf, "calendar-all-day-count");
+    assert.deepStrictEqual(counts.map(({ dataset, style, textContent }) => [dataset.day, style.gridColumn, textContent]), [
+      ["2026-01-06", "2", "1 event"],
+      ["2026-01-07", "3", "3 events"],
+      ["2026-01-08", "4", "1 event"],
+      ["2026-01-09", "5", "1 event"]
+    ]);
     renderCalendarGrid(range, events, new Map(), calendarGrid);
-    assert.strictEqual(findByTestId(calendarGrid, "calendar-all-day-label")[0].attributes["aria-expanded"], "false");
+    const [nextShelf] = findByTestId(calendarGrid, "calendar-all-day-row");
+    const [nextToggle] = findByTestId(nextShelf, "calendar-all-day-label");
+    assert.strictEqual(nextToggle.attributes["aria-expanded"], "false");
+    nextToggle.closest = () => nextShelf;
+    assert.strictEqual(handleCalendarAllDayToggle({ ...click, target: { closest: () => nextToggle } }, calendarGrid), true);
+    assert.strictEqual(nextToggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(nextShelf.dataset.allDayCollapsed, "false");
   });
 
   it("caps all-day events and exposes overflow in the sticky row", async () => {

@@ -5,6 +5,7 @@ import {
   editIconSvg,
   removeIconSvg
 } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 import { state } from "./state/page-state.js";
 import { uuid } from "./utils.js";
@@ -65,14 +66,14 @@ export function collectTaskBatches(tasks = state.tasksCache, settings = state.se
   return [...batchesById.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function setTaskBatchModalTitle(nodes, mode) {
-  if (nodes.modalTitle) {
-    nodes.modalTitle.textContent = mode === "edit" ? "Edit task batch" : "Add task batch";
-  }
-}
-
 function openTaskBatchModal(nodes, mode = "add") {
-  setTaskBatchModalTitle(nodes, mode);
+  const editing = mode === "edit";
+  if (nodes.modalTitle) {
+    nodes.modalTitle.textContent = editing ? "Edit task batch" : "Add task batch";
+  }
+  if (nodes.saveBtn) {
+    nodes.saveBtn.textContent = editing ? "Save changes" : "Create batch";
+  }
   nodes.modal?.classList.remove("hidden");
   nodes.modal?.removeAttribute("hidden");
   nodes.modal?.setAttribute("aria-hidden", "false");
@@ -96,66 +97,40 @@ function setTaskBatchFormValues(nodes, batch) {
   if (nodes.nameInput) {nodes.nameInput.value = batch?.name || "";}
 }
 
-function formatTaskBatchUsage(batch) {
-  const count = Number(batch?.taskCount) || 0;
-  if (count > 0) {
-    return `${count} task${count === 1 ? "" : "s"}`;
-  }
-  return "Ready to assign";
-}
-
-function appendTaskBatchCardCopy(card, batch) {
-  const copy = document.createElement("div");
-  copy.className = "min-w-0 flex-1";
-  copy.setAttribute("data-test-skedpal", "task-batch-card-copy");
-
-  const name = document.createElement("p");
-  name.className = "truncate text-sm font-semibold text-slate-100";
+function buildTaskBatchRow(batch) {
+  const row = document.createElement("li");
+  row.className = "settings-list-row";
+  row.setAttribute("data-test-skedpal", "task-batch-card");
+  const name = document.createElement("span");
+  name.className = "settings-list-name";
   name.setAttribute("data-test-skedpal", "task-batch-card-name");
   name.textContent = batch.name;
+  row.appendChild(name);
 
-  const usage = document.createElement("p");
-  usage.className = "text-xs text-slate-400";
+  const usage = document.createElement("span");
+  usage.className = "settings-list-meta";
   usage.setAttribute("data-test-skedpal", "task-batch-card-usage");
-  usage.textContent = formatTaskBatchUsage(batch);
-
-  copy.appendChild(name);
-  copy.appendChild(usage);
-  card.appendChild(copy);
-}
-
-function buildTaskBatchCardButton({ batch, action, testId, label, icon, className = "title-icon-btn" }) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = className;
-  button.dataset[action] = batch.id;
-  button.setAttribute("data-test-skedpal", testId);
-  button.setAttribute("aria-label", label);
-  button.innerHTML = icon;
-  return button;
-}
-
-function buildTaskBatchCard(batch) {
-  const card = document.createElement("div");
-  card.className = "flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2";
-  card.setAttribute("data-test-skedpal", "task-batch-card");
-  appendTaskBatchCardCopy(card, batch);
-  card.appendChild(buildTaskBatchCardButton({
-    batch,
-    action: "batchEdit",
+  usage.textContent = `${batch.taskCount} ${batch.taskCount === 1 ? "task" : "tasks"}`;
+  row.appendChild(usage);
+  row.appendChild(buildIconButton({
+    className: "settings-list-action",
+    iconSvg: editIconSvg,
+    dataset: { batchEdit: batch.id },
     testId: "task-batch-edit",
-    label: "Edit task batch",
-    icon: editIconSvg
+    iconTestId: "task-batch-edit-icon",
+    labelTestId: "task-batch-edit-label",
+    label: `Edit batch ${batch.name}`
   }));
-  card.appendChild(buildTaskBatchCardButton({
-    batch,
-    action: "batchDelete",
+  row.appendChild(buildIconButton({
+    className: "settings-list-action settings-list-action--danger",
+    iconSvg: removeIconSvg,
+    dataset: { batchDelete: batch.id },
     testId: "task-batch-delete",
-    label: "Delete task batch",
-    icon: removeIconSvg,
-    className: "title-icon-btn title-icon-btn--delete"
+    iconTestId: "task-batch-delete-icon",
+    labelTestId: "task-batch-delete-label",
+    label: `Delete batch ${batch.name}`
   }));
-  return card;
+  return row;
 }
 
 export function renderTaskBatches() {
@@ -164,14 +139,14 @@ export function renderTaskBatches() {
   const batches = collectTaskBatches();
   list.innerHTML = "";
   if (!batches.length) {
-    const empty = document.createElement("div");
-    empty.className = "rounded-lg border border-dashed border-slate-700 bg-slate-950/40 px-3 py-3 text-sm text-slate-400";
+    const empty = document.createElement("li");
+    empty.className = "settings-list-empty";
     empty.setAttribute("data-test-skedpal", "task-batch-empty");
     empty.textContent = "No task batches yet.";
     list.appendChild(empty);
     return;
   }
-  batches.forEach((batch) => list.appendChild(buildTaskBatchCard(batch)));
+  batches.forEach((batch) => list.appendChild(buildTaskBatchRow(batch)));
 }
 
 export function updateTaskBatchesSettingsUi() {

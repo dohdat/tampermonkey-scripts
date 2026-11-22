@@ -176,16 +176,14 @@ function buildTaskCompleteButton(task) {
 
 function buildTitleWrap(task, options) {
   const {
-    hasChildren,
     isSubtask,
     titleMarkup,
     detailsOpen,
     displayDurationMin
   } = options;
   const titleWrap = document.createElement("h3");
-  const titleWeightClass = hasChildren ? "font-semibold" : "font-normal";
   const titleSizeClass = isSubtask ? "text-sm" : "text-base";
-  titleWrap.className = `task-title-main ${titleSizeClass} ${titleWeightClass}`;
+  titleWrap.className = `task-title-main ${titleSizeClass} font-normal`;
   titleWrap.setAttribute("data-test-skedpal", "task-title-wrap");
   titleWrap.appendChild(buildTaskCompleteButton(task));
   titleWrap.appendChild(buildTaskTitleText(task, titleMarkup, isSubtask));
@@ -437,7 +435,6 @@ export function renderTaskCard(task, context) {
   const onHoldLabel = formatTaskOnHoldLabel(onHoldInfo?.holdUntil || "");
   const onHoldReleaseOptions = getTaskOnHoldReleaseOptions(onHoldInfo);
   const header = buildTaskHeader(task, {
-    hasChildren,
     isCollapsed,
     isSubtask: depth > 0,
     titleMarkup,

@@ -55,9 +55,8 @@ describe("calendar shell helpers", () => {
     const indicator = buildNowIndicator(documentRef);
 
     assert.strictEqual(indicator.attributes["data-test-skedpal"], "calendar-now-indicator");
-    assert.strictEqual(indicator.children.length, 2);
-    assert.strictEqual(indicator.children[0].attributes["data-test-skedpal"], "calendar-now-dot");
-    assert.strictEqual(indicator.children[1].attributes["data-test-skedpal"], "calendar-now-line");
+    assert.strictEqual(indicator.children.length, 1);
+    assert.strictEqual(indicator.children[0].attributes["data-test-skedpal"], "calendar-now-line");
 
     positionNowIndicator(indicator, new Date(2026, 0, 8, 1, 30, 30), {
       minutesPerHour: 60,

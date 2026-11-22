@@ -429,11 +429,8 @@ export function syncNotificationToggleState(options = {}) {
     setNodeAttribute(button, "aria-pressed", state.notificationCenterOpen ? "true" : "false");
     const buttonLabel = buildNotificationToggleLabel(issueCount);
     setNodeAttribute(button, "aria-label", buttonLabel);
-    setNodeAttribute(button, "title", buttonLabel);
-    toggleNodeClass(button, "border-lime-400", hasActiveAlert);
-    toggleNodeClass(button, "bg-lime-400/10", state.notificationCenterOpen && hasActiveAlert);
-    toggleNodeClass(button, "text-lime-300", hasActiveAlert);
-    toggleNodeClass(button, "notification-toggle--empty", !hasActiveAlert);
+    setNodeAttribute(button, "data-skedpal-tooltip", buttonLabel);
+    toggleNodeClass(button, "notification-toggle--alert", hasActiveAlert);
   });
   badges.forEach((badge) => {
     const showCount = issueCount > 0;

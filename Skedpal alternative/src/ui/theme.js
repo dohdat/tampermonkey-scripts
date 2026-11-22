@@ -1,4 +1,4 @@
-import { TASK_PRIORITY_COLOR_HEX } from "../core/constants.js";
+import { DARK_CALENDAR_PRIORITY_FILLS, TASK_PRIORITY_COLOR_HEX } from "../core/constants.js";
 
 export const themeColors = {
   slate100: "#f5f5f5",
@@ -262,8 +262,6 @@ export const themeVars = {
   "--shadow-sidebar-active": "inset 0 1px 0 rgba(var(--color-white-rgb), .02),0 16px 30px rgba(var(--color-black-rgb), .4)",
   "--shadow-complete-outline": "0 0 0 1px rgba(var(--color-green-400-rgb), .18)",
   "--shadow-task-complete": "0 10px 24px rgba(var(--color-black-rgb), .28),0 0 0 1px rgba(var(--color-green-300-rgb), .35)",
-  "--shadow-now-line": "0 0 8px rgba(var(--color-red-400-rgb), .45)",
-  "--shadow-now-dot": "0 0 10px rgba(var(--color-red-400-rgb), .6)",
   "--shadow-float": "0 6px 12px rgba(var(--color-slate-800-rgb), .45)",
   "--shadow-float-lg": "0 16px 24px rgba(var(--color-slate-800-rgb), .6)",
   "--shadow-tooltip": "0 18px 30px rgba(var(--color-black-rgb), .38),0 0 0 1px rgba(var(--color-slate-400-rgb), .08)",
@@ -377,6 +375,14 @@ function buildPriorityThemeVars(colors) {
   }));
 }
 
+function buildCalendarPriorityFillVars(colors, mode) {
+  if (mode !== "dark") {return {};}
+  return Object.fromEntries(Object.entries(normalizePriorityColors(colors)).flatMap(([priority, color]) => {
+    const fill = DARK_CALENDAR_PRIORITY_FILLS[color];
+    return fill ? [[`--calendar-priority-${priority}-fill`, fill]] : [];
+  }));
+}
+
 export function areAnimationsEnabled(
   target = typeof document !== "undefined" ? document.documentElement : null
 ) {
@@ -405,7 +411,12 @@ export function applyTheme(
     style.id = "skedpal-theme";
     doc.head?.appendChild(style);
   }
-  const vars = Object.entries({ ...themeVars, ...theme.vars, ...buildPriorityThemeVars(priorityColors) })
+  const vars = Object.entries({
+    ...themeVars,
+    ...theme.vars,
+    ...buildPriorityThemeVars(priorityColors),
+    ...buildCalendarPriorityFillVars(priorityColors, theme.mode)
+  })
     .map(([key, value]) => `${key}:${value};`)
     .join("");
   target.dataset.themeId = theme.id;

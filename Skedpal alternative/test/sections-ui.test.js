@@ -601,8 +601,13 @@ describe("sections ui", () => {
     assert.strictEqual(sectionList.children.length, 2);
     const defaultRemove = findByTestAttr(sectionList.children[0], "section-remove-btn");
     const customRemove = findByTestAttr(sectionList.children[1], "section-remove-btn");
-    assert.ok(defaultRemove.classList.contains("hidden"));
-    assert.strictEqual(customRemove.classList.contains("hidden"), false);
+    assert.strictEqual(sectionList.children[0].tagName, "LI");
+    assert.strictEqual(sectionList.children[1].className, "settings-list-row settings-section-row");
+    assert.strictEqual(defaultRemove, null);
+    assert.strictEqual(customRemove.dataset.removeSection, state.settingsCache.sections[1].id);
+    const swatch = findByTestAttr(sectionList.children[1], "settings-section-swatch");
+    assert.strictEqual(swatch.attributes["aria-hidden"], "true");
+    assert.match(swatch.style.backgroundColor, /^hsl\(/);
     assert.strictEqual(customRemove.attributes["data-skedpal-tooltip"], "Delete section");
     assert.ok(customRemove.children[0].innerHTML.includes("<svg"));
   });
@@ -613,18 +618,24 @@ describe("sections ui", () => {
     const input = elementMap.get("section-new-name");
     formRow.classList.add("hidden");
     input.value = "New section";
+    const icon = new FakeElement("span");
+    icon.setAttribute("data-test-skedpal", "section-form-toggle-icon");
+    toggle.appendChild(icon);
+    const label = new FakeElement("span");
+    label.setAttribute("data-test-skedpal", "section-form-toggle-label");
+    toggle.appendChild(label);
 
     sectionsModule.openSectionForm();
     assert.strictEqual(formRow.classList.contains("hidden"), false);
-    assert.strictEqual(toggle.innerHTML, closeIconSvg);
-    assert.strictEqual(toggle.title, "Hide section form");
-    assert.strictEqual(toggle.attributes["aria-label"], "Hide section form");
+    assert.strictEqual(icon.innerHTML, closeIconSvg);
+    assert.strictEqual(label.textContent, "Cancel");
+    assert.strictEqual(toggle.attributes["aria-expanded"], "true");
 
     sectionsModule.closeSectionForm();
     assert.strictEqual(formRow.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.innerHTML, plusIconSvg);
-    assert.strictEqual(toggle.title, "Add a new section");
-    assert.strictEqual(toggle.attributes["aria-label"], "Add a new section");
+    assert.strictEqual(icon.innerHTML, plusIconSvg);
+    assert.strictEqual(label.textContent, "Add section");
+    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(input.value, "");
   });
 
@@ -3365,7 +3376,7 @@ describe("sections ui", () => {
     ];
     sectionsModule.renderSections();
     const sectionList = elementMap.get("section-list");
-    const label = findByTestAttr(sectionList.children[0], "section-chip-name");
+    const label = findByTestAttr(sectionList.children[0], "settings-section-name");
     assert.strictEqual(label.textContent, "Work");
   });
 

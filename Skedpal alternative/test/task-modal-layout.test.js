@@ -129,6 +129,10 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch"'));
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch search"'));
       assert.ok(sourceMarkup.includes('class="modal-close-btn field-clear-btn hidden"'));
+      assert.deepStrictEqual(
+        [...sourceMarkup.matchAll(/class="modal-close-btn field-clear-btn field-clear-btn--compact hidden"\s+aria-label="[^"]+"\s+data-test-skedpal="([^"]+)"/g)].map(([, id]) => id),
+        ["task-start-from-clear", "task-deadline-clear", "subsection-task-deadline-clear", "subsection-task-deadline-days-clear", "subsection-task-start-from-clear"]
+      );
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));
       assert.ok(sourceMarkup.includes('Dates, task batch, template, zone'));
@@ -306,10 +310,19 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-repeat-weekly-count-wrap{width:var(--size-60px)}"));
     assert.ok(styles.includes(".task-repeat-weekly-count-wrap:has(.task-repeat-weekly-gap-input){width:var(--size-70px)}"));
     assert.ok(styles.includes("select.field-input option,select.field-input optgroup{background:var(--color-slate-900);color:var(--color-slate-200)}"));
+    assert.match(styles, /\.task-form-property-group \.priority-dropdown__caret::before,\s*select::picker-icon\s*\{[^}]*mask:var\(--dropdown-chevron\)/);
+    assert.match(styles, /select:is\(\.field-input,\.task-detail-select\)[^{]*\{background-image:var\(--dropdown-chevron\)/);
+    assert.match(styles, /\.task-form-property-group \.field-date-icon\{right:calc\(var\(--task-form-icon-center\) - var\(--size-16px\) \/ 2\)\}/);
+    assert.match(styles, /\.task-form-property-group \.task-schedule-group-caret\{position:static;transform:none\}/);
+    assert.match(styles, /\.task-form-property-group \.task-duration-sync-slot\{[^}]*right:calc\(var\(--task-form-icon-center\) - var\(--size-24px\) \/ 2\)[^}]*width:var\(--size-24px\)/);
+    assert.match(styles, /select\.field-input:not\(\.sr-only,\[multiple\],\[size\]\)\{padding-inline-end:var\(--task-form-icon-inset,var\(--space-0-75\)\)/);
     assert.ok(styles.includes(".task-subsection-search-clear{position:absolute;right:var(--space-0-55);top:calc((100% - var(--space-0-35)) / 2);"));
     assert.ok(styles.includes(".task-subsection-search-clear::before{content:\"x\";display:block;font-size:var(--font-size-xs);line-height:1;transform:translateY(calc(var(--size-1px) * -1))}"));
     assert.ok(styles.includes("--dropdown-list-height:min(16rem,calc(100dvh - var(--space-2)))"));
     assert.ok(styles.includes("selector(select::picker(select))"));
+    assert.match(styles, /\.cdx-list__checkbox-check::after,\s*:is\([^{}]*\[data-task-subsection-option\][^{}]*select:not\(\.sr-only,\[multiple\],\[size\]\) option\)::after\s*\{[^{}]*mask-image:url\("\.\.\/icons\/selection-checkmark\.svg"\)/);
+    assert.match(styles, /:is\(\[aria-selected="true"\],:checked\)::after\{visibility:visible\}/);
+    assert.ok(styles.includes("select:not(.sr-only,[multiple],[size]) option::checkmark{display:none}"));
     assert.ok(styles.includes("position-try-order:most-height;"));
     assert.ok(styles.includes(".task-subsection-search-option.hidden,.task-subsection-search-option[hidden]{display:none}"));
     assert.ok(styles.includes(".task-subsection-search-panel--floating{position:fixed!important;right:auto!important;z-index:calc(var(--z-modal) + 6);display:flex;flex-direction:column;overflow:hidden}"));

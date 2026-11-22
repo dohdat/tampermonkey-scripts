@@ -43,6 +43,10 @@ export function applyCalendarEventStyles(block, styles) {
   block.style.backgroundColor = styles.backgroundColor;
   block.style.setProperty?.("--calendar-event-accent-color", styles.borderColor);
   block.style["--calendar-event-accent-color"] = styles.borderColor;
+  if (styles.foregroundColor) {
+    block.classList.add("calendar-event--google-color");
+    block.style.setProperty?.("--calendar-event-foreground", styles.foregroundColor);
+  }
 }
 
 export function setCalendarControlTooltip(control, text) {

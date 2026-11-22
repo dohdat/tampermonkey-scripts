@@ -1,5 +1,7 @@
 import {
   dayOptions,
+  editIconSvg,
+  removeIconSvg,
   TIME_MAP_RULE_FALLBACK_SUFFIX
 } from "./constants.js";
 import { TIME_MAP_RULE_MODE_FALLBACK } from "../constants.js";
@@ -14,26 +16,33 @@ function buildRulesText(timeMap) {
     .join("; ") || "";
 }
 
-function buildTimeMapTitleBlock(timeMap, taskCount, isDefault) {
+function buildTimeMapTitleBlock(timeMap, isDefault) {
   const titleBlock = document.createElement("div");
-  titleBlock.className = "min-w-0";
+  titleBlock.className = "timemap-row__details";
   titleBlock.setAttribute("data-test-skedpal", "timemap-title-block");
 
+  const swatch = document.createElement("span");
+  swatch.className = "timemap-row__swatch";
+  swatch.style.backgroundColor = timeMap.color || "";
+  swatch.setAttribute("aria-hidden", "true");
+  swatch.setAttribute("data-test-skedpal", "timemap-row-swatch");
+  titleBlock.appendChild(swatch);
+
   const titleRow = document.createElement("div");
-  titleRow.className = "flex flex-wrap items-center gap-1.5";
+  titleRow.className = "timemap-row__title";
   titleRow.setAttribute("data-test-skedpal", "timemap-title-row");
 
   const name = document.createElement("span");
-  name.className = "truncate text-sm font-semibold text-slate-100";
-  name.textContent = timeMap.name;
+  name.className = "settings-list-name truncate";
+  name.textContent = timeMap.name || "Untitled TimeMap";
   name.setAttribute("data-test-skedpal", "timemap-name");
-  name.title = timeMap.name || "Untitled TimeMap";
+  name.setAttribute("data-skedpal-tooltip", name.textContent);
+  name.setAttribute("data-skedpal-tooltip-overflow-target", "self");
   titleRow.appendChild(name);
 
   if (isDefault) {
     const defaultBadge = document.createElement("span");
-    defaultBadge.className =
-      "rounded-full border-lime-400/60 bg-lime-400/10 px-2 py-0.5 text-[10px] font-semibold text-lime-300";
+    defaultBadge.className = "settings-list-meta";
     defaultBadge.textContent = "Default";
     defaultBadge.setAttribute("data-test-skedpal", "timemap-default");
     titleRow.appendChild(defaultBadge);
@@ -41,33 +50,30 @@ function buildTimeMapTitleBlock(timeMap, taskCount, isDefault) {
 
   if (timeMap.skipHolidays) {
     const holidayBadge = document.createElement("span");
-    holidayBadge.className =
-      "rounded-full border-sky-400/60 bg-sky-400/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200";
+    holidayBadge.className = "settings-list-meta";
     holidayBadge.textContent = "Skips holidays";
     holidayBadge.setAttribute("data-test-skedpal", "timemap-skip-holidays-badge");
     titleRow.appendChild(holidayBadge);
   }
 
-  const taskCountBadge = document.createElement("span");
-  taskCountBadge.className =
-    "rounded-full border-slate-700 bg-slate-800/70 px-2 py-0.5 text-[10px] font-semibold text-slate-200";
-  taskCountBadge.textContent = String(taskCount);
-  taskCountBadge.setAttribute("data-test-skedpal", "timemap-task-count");
-  titleRow.appendChild(taskCountBadge);
-
   titleBlock.appendChild(titleRow);
+
+  const rules = document.createElement("div");
+  rules.className = "settings-list-meta timemap-row__rules truncate";
+  rules.textContent = buildRulesText(timeMap) || "No time ranges yet.";
+  rules.setAttribute("data-test-skedpal", "timemap-rules");
+  rules.setAttribute("data-skedpal-tooltip", rules.textContent);
+  rules.setAttribute("data-skedpal-tooltip-overflow-target", "self");
+  titleBlock.appendChild(rules);
   return titleBlock;
 }
 
-function buildTimeMapActions(timeMap) {
-  const actions = document.createElement("div");
-  actions.className = "flex shrink-0 items-center gap-1";
-  actions.setAttribute("data-test-skedpal", "timemap-actions");
+function appendTimeMapActions(row, timeMap) {
 
   const editBtn = buildIconButton({
     label: "Edit TimeMap",
-    preset: "edit",
-    className: "title-icon-btn timemap-edit-btn",
+    iconSvg: editIconSvg,
+    className: "settings-list-action",
     dataset: { edit: timeMap.id },
     testId: "timemap-edit",
     iconTestId: "timemap-edit-icon",
@@ -76,40 +82,30 @@ function buildTimeMapActions(timeMap) {
 
   const deleteBtn = buildIconButton({
     label: "Delete TimeMap",
-    preset: "delete",
+    iconSvg: removeIconSvg,
+    className: "settings-list-action settings-list-action--danger",
     dataset: { delete: timeMap.id },
     testId: "timemap-delete",
     iconTestId: "timemap-delete-icon",
     labelTestId: "timemap-delete-label"
   });
 
-  actions.appendChild(editBtn);
-  actions.appendChild(deleteBtn);
-  return actions;
+  row.appendChild(editBtn);
+  row.appendChild(deleteBtn);
 }
 
 export function buildTimeMapCard(timeMap, { taskCount = 0, isDefault = false } = {}) {
-  const card = document.createElement("div");
-  card.className = "rounded-xl border-slate-800 bg-slate-900/60 px-3 py-2 shadow";
-  card.setAttribute("data-test-skedpal", "timemap-card");
-  if (timeMap.color) {
-    card.style.borderColor = timeMap.color;
-    card.style.backgroundColor = `${timeMap.color}1a`;
-  }
+  const row = document.createElement("li");
+  row.className = "settings-list-row timemap-row";
+  row.setAttribute("data-test-skedpal", "timemap-card");
+  row.appendChild(buildTimeMapTitleBlock(timeMap, isDefault));
 
-  const header = document.createElement("div");
-  header.className = "flex items-start justify-between gap-3";
-  header.setAttribute("data-test-skedpal", "timemap-card-header");
-  header.appendChild(buildTimeMapTitleBlock(timeMap, taskCount, isDefault));
-  header.appendChild(buildTimeMapActions(timeMap));
-  card.appendChild(header);
+  const count = document.createElement("span");
+  count.className = "settings-list-meta whitespace-nowrap";
+  count.textContent = `${taskCount} task${taskCount === 1 ? "" : "s"}`;
+  count.setAttribute("data-test-skedpal", "timemap-task-count");
+  row.appendChild(count);
 
-  const rules = document.createElement("div");
-  rules.className = "mt-1 truncate text-[11px] text-slate-400";
-  rules.textContent = buildRulesText(timeMap) || "No time ranges yet.";
-  rules.setAttribute("data-test-skedpal", "timemap-rules");
-  rules.title = rules.textContent;
-  card.appendChild(rules);
-
-  return card;
+  appendTimeMapActions(row, timeMap);
+  return row;
 }

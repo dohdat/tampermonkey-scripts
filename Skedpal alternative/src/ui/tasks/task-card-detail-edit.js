@@ -11,6 +11,7 @@ import {
 } from "../constants.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
+import { buildTaskDetailSelect } from "./task-card-detail-select.js";
 import {
   buildDurationUpdatePayload,
   buildMinBlockUpdatePayload,
@@ -145,9 +146,7 @@ export function buildPriorityDetailItem({
     iconSvg,
     valueTestId: "task-priority"
   });
-  const select = document.createElement("select");
-  select.className = "task-detail-select priority-select";
-  select.setAttribute("data-test-skedpal", "task-detail-priority-select");
+  const select = buildTaskDetailSelect("priority-select", "task-detail-priority-select");
   for (let priority = PRIORITY_MAX; priority >= PRIORITY_MIN; priority -= 1) {
     const option = document.createElement("option");
     option.value = String(priority);
@@ -207,9 +206,7 @@ export function buildDurationDetailItem({
     iconSvg,
     valueTestId: "task-duration-detail"
   });
-  const select = document.createElement("select");
-  select.className = "task-detail-select task-duration-select";
-  select.setAttribute("data-test-skedpal", "task-detail-duration-select");
+  const select = buildTaskDetailSelect("task-duration-select", "task-detail-duration-select");
   const currentDuration = Number(task.durationMin) || 0;
   appendDurationPresetOptions(select, "task-detail-duration");
   select.value = getDurationSelectValue(currentDuration);
@@ -323,9 +320,7 @@ export function buildMinBlockDetailItem({
     iconSvg,
     valueTestId: "task-min-block"
   });
-  const select = document.createElement("select");
-  select.className = "task-detail-select task-min-block-select";
-  select.setAttribute("data-test-skedpal", "task-detail-min-block-select");
+  const select = buildTaskDetailSelect("task-min-block-select", "task-detail-min-block-select");
   const currentMinBlock = getCurrentMinBlock(task);
   appendDurationPresetOptions(select, "task-detail-min-block");
   select.value = getDurationSelectValue(currentMinBlock);
@@ -379,9 +374,7 @@ export function buildTimeMapDetailItem({
     iconSvg,
     valueTestId: "task-timemaps"
   });
-  const select = document.createElement("select");
-  select.className = "task-detail-select task-timemap-select";
-  select.setAttribute("data-test-skedpal", "task-detail-timemap-select");
+  const select = buildTaskDetailSelect("task-timemap-select", "task-detail-timemap-select");
 
   appendTimeMapDetailOptions(select, timeMapOptions, task);
 
@@ -435,9 +428,7 @@ export function buildSubtaskScheduleDetailItem({
     iconSvg,
     valueTestId: "task-subtask-schedule-detail"
   });
-  const select = document.createElement("select");
-  select.className = "task-detail-select task-subtask-schedule-select";
-  select.setAttribute("data-test-skedpal", "task-detail-subtask-schedule-select");
+  const select = buildTaskDetailSelect("task-subtask-schedule-select", "task-detail-subtask-schedule-select");
   TASK_DETAIL_SUBTASK_SCHEDULE_OPTIONS.forEach((scheduleMode) => {
     const option = document.createElement("option");
     option.value = scheduleMode.value;

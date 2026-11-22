@@ -18,7 +18,8 @@ describe("settings accessibility", () => {
     const modalsMarkup = readProjectFile("pages", "partials", "modals.html");
 
     assert.ok(markup.includes('data-test-skedpal="section-form-toggle"'));
-    assert.ok(markup.includes('title="Add a new section"'));
+    assert.ok(markup.includes('data-test-skedpal="section-form-toggle-label">Add section</span>'));
+    assert.ok(markup.includes('aria-expanded="false" aria-controls="section-form-row"'));
     assert.ok(markup.includes('data-test-skedpal="task-background-select"'));
     assert.ok(markup.includes('aria-labelledby="appearance-task-colors-title"'));
     assert.ok(markup.includes('data-test-skedpal="google-calendar-connect"'));

@@ -40,6 +40,15 @@ describe("app shell layout", () => {
     assert.ok(css.includes('.calendar-all-day-row[data-all-day-collapsed="true"]>:is(.calendar-all-day-span,.calendar-all-day-col){display:none}'));
   });
 
+  it("keeps the all-day strip and its controls compact", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.calendar-all-day-row\{[^}]*row-gap:var\(--size-2px\);padding-block:var\(--size-2px\)/);
+    assert.match(css, /\.calendar-all-day-label\{[^}]*height:var\(--size-20px\)/);
+    assert.ok(css.includes(".calendar-all-day-row>.calendar-event.calendar-all-day-span{min-height:var(--size-20px);padding-block:var(--size-1px)}"));
+    assert.ok(css.includes(".calendar-all-day-span>.calendar-event-delete{top:50%;width:var(--size-16px);height:var(--size-16px);translate:0 -50%}"));
+  });
+
   it("vertically aligns collapsed calendar-chip title icons", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
@@ -370,6 +379,7 @@ describe("app shell layout", () => {
     assert.match(css, /\.calendar-event-modal__title-row \.task-modal__title\{[^}]*overflow-wrap:anywhere/);
     assert.match(css, /\.calendar-event-modal__timing\{[^}]*display:grid/);
     assert.match(css, /\.calendar-event-modal__body\{[^}]*overflow-y:auto/);
+    assert.match(css, /\.calendar-event-modal__detail-row--external-link>\.calendar-event-modal__detail-icon\{line-height:var\(--line-height-base\);block-size:1lh/);
     assert.match(css, /\.calendar-event-modal__detail-row--multiline>\.calendar-event-modal__detail-value\{grid-column:1\/-1/);
     assert.match(css, /\.calendar-event-modal__menu\{[^}]*position-try-fallbacks:flip-block/);
     assert.match(css, /\.calendar-event-modal__menu \.task-drag-handle__dot\{[^}]*margin-inline:calc\(\(var\(--size-16px\) - var\(--size-6px\)\) \/ 2\)/);
@@ -895,29 +905,27 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(css.includes(".sidebar-fav-group{display:grid;min-width:0}"));
-    assert.match(css, /\.sidebar-fav-group-header,\.sidebar-fav-item\{[^}]*background:transparent/);
-    assert.match(css, /\.sidebar-fav-item\{display:grid;grid-template-columns:var\(--size-8px\) minmax\(0,1fr\) max-content var\(--size-20px\);[^}]*min-height:var\(--size-30px\)/);
+    assert.match(css, /\.sidebar-link,\.sidebar-fav-group-header,\.sidebar-fav-item\{[^}]*background:transparent;font-size:var\(--font-size-tw-sm\)/);
+    assert.doesNotMatch(css, /\.sidebar-fav-group-header\{[^}]*font-size:/);
+    assert.match(css, /\.sidebar-fav-item\{display:grid;grid-template-columns:var\(--size-16px\) minmax\(0,1fr\) max-content var\(--size-20px\);[^}]*min-height:var\(--size-28px\)/);
     assert.match(css, /\.sidebar-fav-count\{[^}]*text-align:right;[^}]*font-variant-numeric:tabular-nums/);
     assert.ok(
-      css.includes(":is(.sidebar-fav-item,.sidebar-fav-group-header).is-active{background:color-mix(in srgb,var(--color-slate-100) 12%,transparent)}")
+      css.includes(":is(.sidebar-link,.sidebar-fav-item,.sidebar-fav-group-header).is-active{background:color-mix(in srgb,var(--color-slate-100) 12%,transparent);color:var(--color-slate-100)}")
     );
-    assert.match(css, /:is\(\.sidebar-fav-item,\.sidebar-fav-group-header\):focus-visible\{outline:var\(--size-2px\) solid/);
+    assert.match(css, /:is\(\.sidebar-link,\.sidebar-fav-item,\.sidebar-fav-group-header\):focus-visible\{outline:var\(--size-2px\) solid/);
   });
 
-  it("uses a subtle favorite hover state in the light theme", () => {
+  it("uses a compact sidebar destination group with shared light-theme states", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-
+    const markup = readProjectFile("pages", "partials", "app-shell.html");
+    assert.match(markup, /class="sidebar-destinations" data-test-skedpal="sidebar-destinations"/);
+    assert.match(markup, /class="hidden sidebar-destination-badge" data-test-skedpal="nav-report-badge"/);
+    assert.match(css, /\.sidebar-link\{display:flex;[^}]*min-height:var\(--size-28px\)/);
     assert.ok(
-      css.includes(':root[data-theme-mode="light"] .sidebar-link:not(.sidebar-search-trigger){border-color:rgba(var(--color-slate-700-rgb),.32);background:rgba(var(--color-slate-700-rgb),.22);color:var(--color-slate-300);box-shadow:0 var(--size-1px) var(--size-2px) rgba(var(--color-black-rgb),.04)}')
+      css.includes(':root[data-theme-mode="light"] :is(.sidebar-link,.sidebar-fav-item,.sidebar-fav-group-header):not(.is-active):hover{background:rgba(var(--color-lime-400-rgb),.08);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.22)}')
     );
     assert.ok(
-      css.includes(':root[data-theme-mode="light"] .sidebar-link:not(.sidebar-search-trigger).is-active{border-color:rgba(var(--color-lime-400-rgb),.44);background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-slate-100);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.14),0 var(--size-1px) var(--size-2px) rgba(var(--color-black-rgb),.04)}')
-    );
-    assert.ok(
-      css.includes(':root[data-theme-mode="light"] :is(.sidebar-fav-item,.sidebar-fav-group-header):not(.is-active):hover{background:rgba(var(--color-lime-400-rgb),.08);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.22)}')
-    );
-    assert.ok(
-      css.includes(':root[data-theme-mode="light"] :is(.sidebar-fav-item,.sidebar-fav-group-header).is-active{background:rgba(var(--color-lime-400-rgb),.14);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.34)}')
+      css.includes(':root[data-theme-mode="light"] :is(.sidebar-link,.sidebar-fav-item,.sidebar-fav-group-header).is-active{background:rgba(var(--color-lime-400-rgb),.14);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb),.34)}')
     );
   });
 
@@ -1000,7 +1008,7 @@ describe("app shell layout", () => {
     const sectionNavButtonSource = readProjectFile("src", "ui", "section-nav-button.js");
 
     assert.ok(markup.includes('data-test-skedpal="settings-section-layout"'));
-    assert.ok(indexMarkup.includes('href="../styles/tailwind.css?v=template-subtask-indent-v1"'));
+    assert.match(indexMarkup, /href="\.\.\/styles\/tailwind\.css\?v=[\w-]+"/);
     assert.ok(markup.includes('data-test-skedpal="settings-section-sidebar"'));
     assert.ok(markup.includes('data-test-skedpal="settings-section-nav"'));
     for (const html of [indexMarkup, markup]) {
@@ -1074,9 +1082,10 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('class="field-input chat-skill-instructions-input resize-y text-sm leading-snug"'));
     assert.ok(styles.includes(".chat-skill-form{width:min(62rem,calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-1))}"));
     assert.ok(styles.includes(".chat-skill-instructions-input{height:clamp(24rem,calc(100vh - 14rem),34rem);min-height:clamp(20rem,calc(100vh - 16rem),28rem)}"));
-    assert.ok(markup.includes('class="hidden settings-general-card" data-test-skedpal="settings-sections" data-settings-panel="sections"'));
-    assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="settings-sections-header"'));
-    assert.ok(markup.includes('class="settings-general-section-row" data-test-skedpal="settings-sections-grid"'));
+    assert.ok(markup.includes('class="hidden settings-list-panel" aria-labelledby="settings-sections-title" data-test-skedpal="settings-sections" data-settings-panel="sections"'));
+    assert.ok(markup.includes('class="workspace-panel-heading settings-list-heading" data-test-skedpal="settings-sections-header"'));
+    assert.ok(markup.includes('<ul id="section-list" class="settings-list" data-test-skedpal="section-list">'));
+    assert.ok(markup.includes('class="settings-list-add" data-test-skedpal="section-form-toggle" aria-expanded="false" aria-controls="section-form-row"'));
     assert.ok(markup.includes('data-test-skedpal="task-background-title">Task colors</h3>'));
     assert.ok(markup.includes('data-test-skedpal="codex-features-title">Codex tools</h3>'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
@@ -1099,7 +1108,7 @@ describe("app shell layout", () => {
     assert.match(styles, /\.settings-theme-mode-tabs\s*\{\s*display:inline-flex/);
     assert.ok(styles.includes('.settings-theme-option[aria-pressed="true"]::after{visibility:visible}'));
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"] .settings-theme-group.hidden{display:none!important}'));
-    assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event--external{background-color:color-mix(in srgb,var(--color-slate-800) 78%,var(--color-amber-400));color:var(--color-amber-900)}'));
+    assert.ok(styles.includes(':where(:root[data-theme-mode="light"]) .calendar-event--external{background-color:color-mix(in srgb,var(--color-slate-800) 78%,var(--color-amber-400));color:var(--calendar-event-foreground,var(--color-amber-900))}'));
     assert.ok(styles.includes('.task-action-menu-item[data-priority-value="4"][aria-pressed="true"]{color:var(--color-priority-4)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event-delete{background:rgba(var(--color-slate-980-rgb),.88);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-red-400-rgb),.18),0 var(--size-3px) var(--size-8px) rgba(var(--color-black-rgb),.12)}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event-delete:hover{box-shadow:0 0 0 var(--size-1px) rgba(var(--color-red-400-rgb),.28),0 var(--size-4px) var(--size-10px) rgba(var(--color-black-rgb),.16)}'));
@@ -1112,8 +1121,8 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('.bg-slate-950\\/50{background-color:rgba(var(--color-slate-980-rgb),.5)}'));
     assert.ok(styles.includes('.hover\\:text-slate-100:hover{color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes('.bg-slate-950\\/60{background-color:rgba(var(--color-slate-980-rgb),.6)}'));
-    assert.ok(styles.includes('[data-test-skedpal="section-chip"],'));
-    assert.ok(styles.includes('[data-test-skedpal="section-new-name"]{border-radius:var(--radius-ui-sm)!important}'));
+    assert.match(styles, /\.settings-section-row\{grid-template-columns:auto minmax\(0,1fr\) auto\}/);
+    assert.match(styles, /\.settings-section-form:not\(\.hidden\)\{display:flex;flex-wrap:wrap/);
   });
 
   it("labels the organizational report workspace consistently", () => {
@@ -1199,10 +1208,13 @@ describe("app shell layout", () => {
 
   it("defaults templates and timemaps open in settings panels", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
+    const styles = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(markup.includes('id="task-template-list-wrap" data-test-skedpal="task-template-list-wrap"'));
-    assert.ok(markup.includes('data-test-skedpal="timemaps-grid"'));
-    assert.ok(markup.includes("md:grid-cols-[minmax(0,1fr)_auto]"));
+    assert.ok(markup.includes('class="workspace-panel-heading settings-list-heading" data-test-skedpal="timemaps-grid"'));
+    assert.ok(markup.includes('<ul id="timemap-list" class="settings-list timemap-settings-list" data-test-skedpal="timemap-list">'));
+    assert.match(styles, /\.timemap-row\{[^}]*align-items:start/);
+    assert.match(styles, /\.timemap-row>\.settings-list-action\{margin-block-start:calc\(\(var\(--timemap-heading-line-height\) - var\(--size-28px\)\) \/ 2\)/);
     assert.ok(markup.includes('data-test-skedpal="timemap-toggle-label"'));
     assert.ok(markup.includes('data-skedpal-tooltip="Create TimeMap"'));
     assert.ok(!markup.includes('title="Create TimeMap"'));
@@ -1212,7 +1224,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes("Add TimeMap"));
     assert.ok(
       markup.includes(
-        'id="timemap-section-content" class="mt-3 space-y-3" data-test-skedpal="timemap-section-content"'
+        'id="timemap-section-content" data-test-skedpal="timemap-section-content"'
       )
     );
   });
@@ -1343,6 +1355,9 @@ describe("app shell layout", () => {
     assert.ok(css.includes('.calendar-toolbar-title-wrap:focus-within .calendar-split-holiday-toggle{opacity:1;pointer-events:auto}'));
     assert.ok(css.includes('.calendar-toolbar-actions [data-test-skedpal="calendar-view-day-only"],.calendar-toolbar-actions [data-test-skedpal="reschedule-btn"]{border-radius:var(--radius-ui-sm)}'));
     assert.ok(css.includes("select.calendar-range-picker.field-input{min-height:var(--size-35px);"));
+    assert.match(css, /select:not\(\.sr-only,\[multiple\],\[size\]\)\s*\{\s*align-items:center;/);
+    assert.match(css, /select::picker-icon\s*\{\s*content:"";[^}]*mask:var\(--dropdown-chevron\)/);
+    assert.match(css, /select:open::picker-icon\{rotate:180deg\}/);
     assert.ok(css.includes(".calendar-reschedule-loading{position:fixed;inset:0;z-index:var(--z-tooltip);"));
     assert.ok(css.includes(".calendar-reschedule-veil{position:absolute;inset:0;z-index:var(--z-banner);"));
     assert.ok(css.includes('.calendar-reschedule-loading[data-loading="true"]{pointer-events:auto;touch-action:none}'));
@@ -1379,25 +1394,22 @@ describe("app shell layout", () => {
       css.includes(".calendar-schedule-group-rail__number{color:var(--color-slate-200);font-size:calc(var(--font-size-tw-10px) - var(--size-1px));font-weight:var(--font-weight-normal);line-height:1;pointer-events:none}")
     );
     assert.ok(
-      css.includes(".calendar-event--grouped-joined{box-shadow:none!important}")
+      css.includes(".calendar-event--grouped-joined{box-shadow:none!important;border-color:transparent!important}")
     );
     assert.ok(
       css.includes(".calendar-event--grouped-joined-middle{border-radius:0}")
     );
+    assert.ok(!css.includes(".calendar-event--grouped-joined-bottom::before"));
     assert.ok(
-      css.includes(".calendar-event--grouped-joined-middle::before,.calendar-event--grouped-joined-bottom::before{content:\"\";position:absolute;top:0;left:var(--size-12px);right:var(--size-12px);height:0;border-top:var(--size-1px) dashed rgba(var(--color-slate-400-rgb),.22);pointer-events:none}")
+      css.includes(".calendar-schedule-group-outline{position:absolute;z-index:2;pointer-events:none}")
     );
+    assert.ok(css.includes('.calendar-schedule-group-outline::before{content:"";position:absolute;inset:var(--size-2px) 0;border:var(--size-1px) solid'));
     assert.ok(
-      css.includes(".calendar-event--grouped-joined:not(.calendar-event--selected){border-color:transparent!important}")
+      css.includes(".calendar-event-task-row{display:flex;align-items:baseline;gap:var(--space-0-35);width:100%;min-width:0;padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}")
     );
-    assert.ok(
-      css.includes(".calendar-schedule-group-outline{position:absolute;z-index:2;box-sizing:border-box;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.68);border-radius:var(--radius-ui-sm);pointer-events:none}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-task-row{display:flex;align-items:center;gap:var(--space-0-35);width:100%;min-width:0;padding-right:calc(var(--size-30px) + var(--size-30px) + var(--space-1-25));padding-left:calc(var(--size-20px) + var(--space-0-15))}")
-    );
-    assert.ok(css.includes(".calendar-event--inline-task{display:flex;align-items:center;padding-block:0}"));
-    assert.ok(css.includes(".calendar-event--inline-task>:is(.calendar-event-complete,.calendar-event-pin-ribbon,.calendar-event-status-wrap){top:50%;translate:0 -50%}"));
+    assert.ok(css.includes(".calendar-event--inline-task{--calendar-inline-icon-offset:var(--size-1px);display:flex;align-items:center;padding-block:0}"));
+    assert.ok(css.includes(".calendar-event--inline-task>:is(.calendar-event-complete,.calendar-event-pin-ribbon,.calendar-event-status-wrap){top:calc(50% + var(--calendar-inline-icon-offset));translate:0 -50%}"));
+    assert.match(css, /\.calendar-event-task-row \.calendar-event-title-main>:is\(\.calendar-event-icon,\.custom-timemap-indicator\),\s*\.calendar-event-task-row \.calendar-event-title-actions \.open-in-new-tab-icon\{translate:0 var\(--calendar-inline-icon-offset\)\}/);
     assert.ok(css.includes(".calendar-event-task-row .calendar-event-title .calendar-event-title-main{display:flex;align-items:center}"));
     assert.ok(css.includes(".calendar-event-task-row .calendar-event-title-main>:is(.calendar-event-title-text,.calendar-event-title-link-text){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:inherit}"));
     assert.ok(css.includes(".calendar-event-task-row .calendar-event-title-main>.calendar-event-title-link-text{padding-block:var(--size-2px)}"));
@@ -1408,25 +1420,19 @@ describe("app shell layout", () => {
       css.includes(".calendar-event--task .calendar-event-task-row .calendar-event-time{display:inline-flex;flex:0 0 auto;min-width:max-content;padding:0!important;white-space:nowrap;line-height:1}")
     );
     assert.ok(
-      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--space-0-35)}')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--calendar-inline-end-gutter,var(--space-0-35))}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-event--inline-task .calendar-event-time{display:inline-flex}')
     );
     assert.ok(
-      css.includes('@media (max-width:1280px){[data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--space-0-35)}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-title{font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-time{display:inline-flex;font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--dragging .calendar-event-time{display:flex!important;white-space:nowrap}}')
+      css.includes('@media (max-width:1280px){[data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--calendar-inline-end-gutter,var(--space-0-35))}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-title{font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-time{display:inline-flex;font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--dragging .calendar-event-time{display:flex!important;white-space:nowrap}}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event{transition:none;box-shadow:none}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event:not(.calendar-event--pinned):not([data-event-pinned="true"]) .calendar-event-pin-ribbon{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}')
-    );
-    assert.ok(
-      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event--pinned,')
-    );
-    assert.ok(
-      css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] [data-event-pinned="true"]{box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98)}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .open-in-new-tab-icon{opacity:0!important;transform:none!important;transition:none!important}')
@@ -1504,19 +1510,16 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-title{-webkit-line-clamp:3}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--all-day .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-action-link,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-streak-wrap,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-pin-ribbon{display:none}')
+      css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--all-day .calendar-event-time,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-action-link,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-streak-wrap,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-pin-ribbon:not(.calendar-event-pin-ribbon--active){display:none}')
     );
     assert.ok(
       !css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-complete,[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event-streak-wrap')
     );
     assert.ok(
-      css.includes('.calendar-event--pinned,[data-event-pinned="true"]{border-color:rgba(var(--color-lime-300-rgb),.72)!important;background-image:linear-gradient(90deg,rgba(var(--color-lime-400-rgb),.98),rgba(var(--color-lime-300-rgb),.98));background-repeat:no-repeat;background-position:top left;background-size:100% var(--size-4px);box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
-    );
-    assert.ok(
       css.includes(".calendar-event-pin-ribbon{position:absolute;top:var(--space-0-35);right:var(--space-0-35);display:flex;align-items:center;justify-content:center;width:var(--size-20px);height:var(--size-20px);border-radius:var(--radius-ui-sm);background:transparent;box-shadow:none;opacity:0;visibility:hidden;transform:translate3d(0, calc(var(--size-1px) * -1), 0);transition:opacity var(--motion-base) ease,transform var(--motion-base) ease,box-shadow var(--motion-base) ease,background var(--motion-base) ease}")
     );
     assert.ok(
-      css.includes('.calendar-event:hover .calendar-event-pin-ribbon,.calendar-event--pinned .calendar-event-pin-ribbon,[data-event-pinned="true"] .calendar-event-pin-ribbon{opacity:1;visibility:visible;transform:translate3d(0, 0, 0)}')
+      css.includes('.calendar-event:is(:hover,:focus-within) .calendar-event-pin-ribbon,.calendar-event-pin-ribbon--active{opacity:1;visibility:visible;transform:translate3d(0, 0, 0)}')
     );
     assert.ok(
       css.includes(".calendar-event-status-wrap .calendar-event-icon{width:var(--size-20px);height:var(--size-20px);border:0;border-radius:var(--radius-ui-sm);background:transparent;padding:var(--size-2px);line-height:0}")
@@ -1530,6 +1533,7 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".calendar-event-title--with-actions .calendar-event-title-main{display:inline;overflow:visible;text-overflow:clip;-webkit-line-clamp:unset}")
     );
+    assert.ok(css.includes('.calendar-event-title-main>[data-test-skedpal="calendar-event-external-icon"]{vertical-align:-0.125em}'));
     assert.ok(
       css.includes(".calendar-event-title-actions{position:static;z-index:2;display:inline-flex;align-items:center;justify-content:flex-start;gap:var(--space-0-15);margin-left:var(--space-0-35);min-width:max-content;line-height:1;vertical-align:middle;opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}")
     );
@@ -1558,14 +1562,12 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-streak{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:var(--size-20px);height:var(--size-20px);padding:0 var(--space-0-25);border:0;border-radius:var(--radius-ui-sm);background:transparent;line-height:0!important;margin-top:0!important}")
     );
     assert.ok(
-      css.includes(".calendar-event-pin-ribbon--active{border:0;background:transparent;box-shadow:none}")
+      css.includes(".calendar-month-event>.calendar-event-pin-ribbon--active{position:static;order:3;flex:none;width:var(--size-16px);height:var(--size-16px);translate:none}")
     );
     assert.ok(
       css.includes(".calendar-event-pin--active{color:var(--color-lime-300)}")
     );
-    assert.ok(
-      css.includes('.calendar-event--grouped.calendar-event--pinned,.calendar-event--grouped[data-event-pinned="true"]{box-shadow:inset 0 var(--size-4px) 0 rgba(var(--color-lime-400-rgb),.98),0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)}')
-    );
+    assert.match(css, /\.calendar-event-pin-ribbon--active\{background:rgba\(var\(--color-lime-400-rgb\),\.16\)/);
     assert.ok(
       css.includes(".calendar-event-pin svg{display:block;width:var(--size-12px);height:var(--size-12px)}")
     );
@@ -1659,16 +1661,15 @@ describe("app shell layout", () => {
 
     assert.ok(markup.includes('data-test-skedpal="notification-toggle"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-icon"'));
-    assert.ok(markup.includes('viewBox="0 0 24 24" width="24" height="24" fill="currentColor" data-test-skedpal="notification-toggle-icon"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge-count"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge-count-header"'));
     assert.ok(markup.includes('class="notification-toggle-badge absolute hidden h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-[2px] text-[10px] font-bold leading-none text-white"'));
-    assert.ok(css.includes(".notification-toggle-badge{top:calc(var(--size-3px) + var(--size-2px));right:calc(var(--size-3px) + var(--size-2px));align-items:center;justify-content:center;height:calc(var(--size-16px) + var(--size-1px));min-width:calc(var(--size-16px) + var(--size-1px));padding:0 var(--size-2px);border:0;box-sizing:border-box;box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.28);font-size:10px;font-weight:var(--font-weight-bold);font-variant-numeric:tabular-nums;letter-spacing:0;line-height:1;text-align:center;z-index:1}"));
+    assert.ok(css.includes(".notification-toggle-badge{top:calc(var(--size-3px) * -1);right:calc(var(--size-4px) * -1);"));
     assert.ok(css.includes(".notification-toggle-badge:not(.hidden){display:grid;grid-template-columns:1fr;grid-template-rows:1fr;place-items:center}"));
     assert.ok(css.includes(".notification-toggle-badge__count{display:grid;place-items:center;align-self:stretch;justify-self:stretch;width:100%;height:100%;font-size:11px;font-weight:var(--font-weight-bold);line-height:1;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:0}"));
-    assert.ok(css.includes('[data-test-skedpal="notification-toggle-icon"],[data-test-skedpal="notification-toggle-header-icon"]{overflow:visible;color:currentColor}'));
-    assert.ok(css.includes('.notification-toggle--empty [data-test-skedpal="notification-toggle-icon"],.notification-toggle--empty [data-test-skedpal="notification-toggle-header-icon"]{opacity:.45;transition:opacity var(--motion-base) ease}'));
+    assert.match(css, /\.notification-toggle\{[^}]*width:var\(--size-28px\);height:var\(--size-28px\)/);
+    assert.ok(css.includes(".notification-toggle-icon svg{width:var(--size-16px);height:var(--size-16px)}"));
     assert.ok(markup.includes('data-test-skedpal="notifications-view"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-header"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-title"'));
@@ -1678,6 +1679,13 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-notifications"'));
     assert.ok(markup.includes('data-test-skedpal="notification-center-tab-activities"'));
     for (const page of [markup, readProjectFile("pages", "index.html")]) {
+      for (const toggleId of ["notification-toggle", "notification-toggle-header"]) {
+        const toggleMarkup = page.match(new RegExp(`id="${toggleId}"[^>]+>`))?.[0] || "";
+        assert.ok(toggleMarkup.includes('aria-label="Notifications"'));
+        assert.ok(toggleMarkup.includes('data-skedpal-tooltip="Notifications"'));
+        assert.doesNotMatch(toggleMarkup, /\btitle=|data-skedpal-tooltip-ignore/);
+        assert.ok(page.includes(`data-notification-toggle-icon data-test-skedpal="${toggleId}-icon"`));
+      }
       const toolbar = page.indexOf('data-test-skedpal="notification-center-toolbar"');
       const tabs = page.indexOf('data-test-skedpal="notification-center-tabs"', toolbar);
       const actions = page.indexOf('data-test-skedpal="notifications-view-actions"', tabs);
@@ -1685,9 +1693,6 @@ describe("app shell layout", () => {
       assert.ok(toolbar >= 0 && toolbar < tabs && tabs < actions && actions < content);
       assert.ok(page.includes('data-test-skedpal="notification-center-mark-read-label">Mark as read</span>'));
     }
-    assert.ok(markup.includes('aria-label="Notifications"'));
-    assert.ok(/id="notification-toggle"[\s\S]*?data-skedpal-tooltip-ignore="true"[\s\S]*?data-test-skedpal="notification-toggle"/.test(markup));
-    assert.ok(/id="notification-toggle-header"[\s\S]*?data-skedpal-tooltip-ignore="true"[\s\S]*?data-test-skedpal="notification-toggle-header"/.test(markup));
     const brandRowIndex = markup.indexOf('data-test-skedpal="sidebar-brand-row"');
     const brandIndex = markup.indexOf('data-test-skedpal="sidebar-brand"');
     const notificationIndex = markup.indexOf('data-test-skedpal="notification-toggle"');
@@ -1717,9 +1722,7 @@ describe("app shell layout", () => {
     assert.ok(pageMarkup.includes('class="sidebar-version"'));
     assert.ok(pageMarkup.includes('data-test-skedpal="sidebar-version"'));
     assert.ok(pageMarkup.includes('data-test-skedpal="sidebar-version-value"'));
-    assert.ok(
-      css.includes(".sidebar-version{margin-top:auto;padding:var(--space-0-75) var(--space-0-9) var(--space-0-25);color:var(--color-slate-400);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-wide);line-height:var(--line-height-tight);opacity:.58}")
-    );
+    assert.match(css, /\.sidebar-version\{margin-top:auto;[^}]*font-size:var\(--font-size-xxs\)[^}]*opacity:\.72/);
 
     const navIndex = markup.indexOf('class="sidebar-nav"');
     const versionIndex = markup.indexOf('data-test-skedpal="sidebar-version"');

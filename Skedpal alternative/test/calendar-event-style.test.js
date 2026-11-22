@@ -27,7 +27,7 @@ describe("calendar event styles", () => {
     const styles = getCalendarEventStyles({ timeMapId: "tm-1" }, colors);
     state.settingsCache.taskBackgroundMode = previousMode;
     assert.deepStrictEqual(styles, {
-      backgroundColor: "color-mix(in srgb, #22c55e 12%, var(--color-slate-800))",
+      backgroundColor: "color-mix(in srgb, #22c55e var(--calendar-event-tint, 12%), var(--color-slate-800))",
       borderColor: "#22c55e"
     });
   });
@@ -38,7 +38,7 @@ describe("calendar event styles", () => {
     const styles = getCalendarEventStyles({ priority: 2 }, new Map());
     state.settingsCache.taskBackgroundMode = previousMode;
     assert.deepStrictEqual(styles, {
-      backgroundColor: "color-mix(in srgb, rgb(var(--color-priority-2-rgb)) 12%, var(--color-slate-800))",
+      backgroundColor: "var(--calendar-priority-2-fill, color-mix(in srgb, rgb(var(--color-priority-2-rgb)) var(--calendar-event-tint, 12%), var(--color-slate-800)))",
       borderColor: "rgb(var(--color-priority-2-rgb))"
     });
   });
@@ -57,7 +57,7 @@ describe("calendar event styles", () => {
     const styles = getCalendarEventStyles({ timeMapId: "tm-1" }, new Map());
     state.settingsCache.taskBackgroundMode = previousMode;
     assert.deepStrictEqual(styles, {
-      backgroundColor: `color-mix(in srgb, ${themeColors.slate400} 12%, var(--color-slate-800))`,
+      backgroundColor: `color-mix(in srgb, ${themeColors.slate400} var(--calendar-event-tint, 12%), var(--color-slate-800))`,
       borderColor: themeColors.slate400
     });
   });
@@ -68,9 +68,9 @@ describe("calendar event styles", () => {
       new Map()
     );
     assert.ok(styles);
-    assert.strictEqual(styles.backgroundColor, "color-mix(in srgb, #16a34a 12%, var(--color-slate-800))");
+    assert.strictEqual(styles.backgroundColor, "#16a34a");
     assert.strictEqual(styles.borderColor, "#16a34a");
-    assert.strictEqual(styles.color, "#16a34a");
+    assert.strictEqual(styles.foregroundColor, themeColors.black);
   });
 
   it("uses cached Google calendar colors for external calendar events", () => {
@@ -80,14 +80,41 @@ describe("calendar event styles", () => {
     ];
 
     const styles = getCalendarEventStyles(
-      { source: "external", calendarId: "calendar-green" },
+      { source: "external", calendarId: "calendar-green", colorHex: "#a479b1" },
       new Map()
     );
 
     state.googleCalendarListCache = previousCache;
     assert.ok(styles);
-    assert.strictEqual(styles.backgroundColor, "color-mix(in srgb, #63ca00 12%, var(--color-slate-800))");
+    assert.strictEqual(styles.backgroundColor, "#63ca00");
     assert.strictEqual(styles.borderColor, "#63ca00");
-    assert.strictEqual(styles.color, "#63ca00");
+    assert.strictEqual(styles.foregroundColor, themeColors.black);
+  });
+
+  it("prefers a Google event's selected color to its calendar color", () => {
+    const previousCache = state.googleCalendarListCache;
+    state.googleCalendarListCache = [{ id: "calendar-green", backgroundColor: "#63ca00" }];
+    const styles = getCalendarEventStyles({
+      source: "external", calendarId: "calendar-green", colorId: "11", colorHex: "#a479b1"
+    });
+    state.googleCalendarListCache = previousCache;
+    assert.strictEqual(styles.backgroundColor, "#dc2127");
+    assert.strictEqual(styles.foregroundColor, themeColors.white);
+  });
+
+  it("keeps the tint for external event cards in Today", () => {
+    const styles = getCalendarEventStyles(
+      { source: "external", calendarId: "calendar-1", colorHex: "#16a34a" },
+      undefined,
+      { tintExternalFill: true }
+    );
+    assert.strictEqual(styles.backgroundColor, "color-mix(in srgb, #16a34a var(--calendar-event-tint, 12%), var(--color-slate-800))");
+    assert.strictEqual(styles.foregroundColor, undefined);
+  });
+
+  it("uses a tinted fallback when Google supplies no usable color", () => {
+    const styles = getCalendarEventStyles({ source: "external", colorId: "unknown", colorHex: "invalid" });
+    assert.match(styles.backgroundColor, /^color-mix\(/);
+    assert.strictEqual(styles.foregroundColor, undefined);
   });
 });

@@ -108,9 +108,12 @@ describe("task card detail meta", () => {
 
   it("keeps the inline duration sync control compact between detail chips", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.ok(css.includes(".task-detail-duration-sync-slot{display:inline-flex;align-items:center;justify-content:center;align-self:center;height:var(--size-26px);padding:0;margin-inline:calc(var(--space-0-45) * -1);z-index:1}"));
-    assert.ok(css.includes(".task-detail-duration-sync-btn.title-icon-btn{width:var(--size-14px);min-width:var(--size-14px);height:var(--size-14px);min-height:var(--size-14px)}"));
+    assert.ok(css.includes(".task-detail-duration-sync-slot{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:none}"));
+    assert.ok(css.includes(".task-detail-duration-sync-btn.title-icon-btn{width:var(--size-20px);min-width:var(--size-20px);height:var(--size-20px);min-height:var(--size-20px)}"));
     assert.ok(css.includes(".task-detail-duration-sync-btn.task-duration-sync-btn svg{width:var(--size-14px);height:var(--size-14px)}"));
+    assert.match(css, /\.task-detail-select\{[^}]*padding:0 var\(--size-4px\);[^}]*text-overflow:ellipsis/);
+    assert.match(css, /select\.task-detail-select\{[^}]*gap:var\(--space-0-5\)/);
+    assert.match(css, /\.task-detail-select selectedcontent\{[^}]*min-inline-size:0;overflow:hidden;text-overflow:ellipsis/);
   });
 
   it("builds task meta in non-interactive mode and returns safe cleanup", () => {

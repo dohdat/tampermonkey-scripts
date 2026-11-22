@@ -1,11 +1,11 @@
+import { buildTaskDetailSelect } from "./task-card-detail-select.js";
+
 const TASK_DETAIL_REPEAT_CURRENT_VALUE = "__current__";
 const TASK_DETAIL_CUSTOM_REPEAT_VALUE = "__custom__";
 const TASK_DETAIL_CUSTOM_REPEAT_LABEL = "Custom...";
 
 function buildRepeatSelect(repeatSummary) {
-  const select = document.createElement("select");
-  select.className = "task-detail-select task-repeat-select";
-  select.setAttribute("data-test-skedpal", "task-detail-repeat-select");
+  const select = buildTaskDetailSelect("task-repeat-select", "task-detail-repeat-select");
   const currentOption = document.createElement("option");
   currentOption.value = TASK_DETAIL_REPEAT_CURRENT_VALUE;
   currentOption.textContent = repeatSummary;

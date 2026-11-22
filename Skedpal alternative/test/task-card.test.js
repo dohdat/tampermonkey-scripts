@@ -1090,7 +1090,7 @@ describe("task card", () => {
     assert.ok(repeat);
     assert.ok(timeMaps);
     assert.ok(unknownOption);
-    assert.ok(repeat.children[0].textContent.includes("Every 2 weeks"));
+    assert.ok(repeat.children.some((option) => option.value === "__current__" && option.textContent.includes("Every 2 weeks")));
     assert.ok(unknownOption.textContent.includes("Unknown"));
   });
 
@@ -1531,6 +1531,7 @@ describe("task card", () => {
     assert.ok(indicator);
     assert.ok(titleWrap);
     assert.strictEqual(titleWrap.children[titleWrap.children.length - 1], indicator);
+    assert.strictEqual(indicator.className, "custom-timemap-indicator");
     assert.strictEqual(indicator.attributes["data-skedpal-tooltip"], "This task uses a custom TimeMap");
   });
 

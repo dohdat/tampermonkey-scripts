@@ -62,44 +62,32 @@ describe("tasks render helpers", () => {
       buildSectionActionButtons,
       buildSubsectionActionButtons
     } = await import("../src/ui/tasks/tasks-render-helpers.js?task-org-buttons=1");
+    const { plusIconSvg } = await import("../src/ui/constants.js");
 
-    const themeColors = {
-      green500: "#22c55e",
-      orange500: "#f97316",
-      amber400: "#fbbf24",
-      lime400: "#a3e635",
-      sky400: "#38bdf8"
-    };
     const icons = {
       caretDownIconSvg: "<svg></svg>",
       caretRightIconSvg: "<svg></svg>",
-      editIconSvg: "<svg></svg>",
       favoriteIconSvg: "<svg></svg>",
       holdIconSvg: "<svg></svg>",
       releaseHoldIconSvg: "<svg data-release='true'></svg>",
-      removeIconSvg: "<svg></svg>",
-      addSubsectionIconSvg: "<svg data-test-skedpal='add-subsection-icon'></svg>",
       sortIconSvg: "<svg></svg>"
     };
 
     const sectionButtons = buildSectionActionButtons({
       section: { id: "section-home", favorite: false },
       isCollapsed: false,
-      themeColors,
       icons
     });
     const subsectionButtons = buildSubsectionActionButtons({
       sub: { id: "sub-cleaning", favorite: false },
       sectionId: "section-home",
       isNoSection: false,
-      themeColors,
       icons
     });
     const noSectionSubsectionButtons = buildSubsectionActionButtons({
       sub: { id: "sub-loose", favorite: true, schedulingHoldUntil: "2026-04-10" },
       sectionId: "section-home",
       isNoSection: true,
-      themeColors,
       icons,
       isSchedulingOnHold: true
     });
@@ -107,7 +95,6 @@ describe("tasks render helpers", () => {
       sub: { id: "sub-legacy", favorite: false, schedulingPausedUntil: "2026-04-11" },
       sectionId: "section-home",
       isNoSection: false,
-      themeColors,
       icons,
       isSchedulingOnHold: true
     });
@@ -115,14 +102,12 @@ describe("tasks render helpers", () => {
       sub: { id: "sub-indefinite", favorite: false, schedulingHoldUntil: SUBSECTION_HOLD_UNTIL_RELEASE },
       sectionId: "section-home",
       isNoSection: false,
-      themeColors,
       icons,
       isSchedulingOnHold: true
     });
     const defaultSectionButtons = buildSectionActionButtons({
       section: { id: "section-work-default", favorite: true },
       isCollapsed: true,
-      themeColors,
       icons
     });
     const dragHandle = buildDragHandleButton({
@@ -159,7 +144,7 @@ describe("tasks render helpers", () => {
     );
     assert.strictEqual(subsectionButtons.holdSubBtn.dataset.holdSubsection, "sub-cleaning");
     assert.strictEqual(subsectionButtons.holdSubBtn.dataset.holdActive, "false");
-    assert.strictEqual(subsectionButtons.holdSubBtn.innerHTML, icons.holdIconSvg);
+    assert.strictEqual(subsectionButtons.holdSubBtn.children[0].innerHTML, icons.holdIconSvg);
     assert.strictEqual(legacyHoldSubsectionButtons.holdSubBtn.dataset.holdUntil, "2026-04-11");
     assert.strictEqual(
       indefiniteHoldSubsectionButtons.holdSubBtn.attributes["aria-label"],
@@ -180,20 +165,22 @@ describe("tasks render helpers", () => {
     assert.strictEqual(subsectionButtons.favoriteSubBtn.className.includes("favorite-active"), false);
     assert.ok(noSectionSubsectionButtons.favoriteSubBtn.className.includes("favorite-active"));
     assert.ok(noSectionSubsectionButtons.holdSubBtn.className.includes("subsection-hold-active"));
-    assert.strictEqual(noSectionSubsectionButtons.holdSubBtn.innerHTML, icons.releaseHoldIconSvg);
+    assert.strictEqual(noSectionSubsectionButtons.holdSubBtn.children[0].innerHTML, icons.releaseHoldIconSvg);
     assert.strictEqual(
       noSectionSubsectionButtons.holdSubBtn.attributes["aria-label"],
       "Remove hold until 2026-04-10"
     );
     assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.dataset.sectionId, "");
     assert.strictEqual(noSectionSubsectionButtons.addChildSubBtn.attributes["aria-label"], "Add subsection");
+    assert.strictEqual(subsectionButtons.editSubBtn.className, "title-icon-btn");
+    assert.strictEqual(subsectionButtons.removeSubBtn.className, "title-icon-btn");
     assert.strictEqual(
-      sectionButtons.addSubsectionToggle.innerHTML,
-      icons.addSubsectionIconSvg
+      sectionButtons.addSubsectionToggle.children[0].innerHTML,
+      plusIconSvg
     );
     assert.strictEqual(
-      subsectionButtons.addChildSubBtn.innerHTML,
-      icons.addSubsectionIconSvg
+      subsectionButtons.addChildSubBtn.children[0].innerHTML,
+      plusIconSvg
     );
     assert.strictEqual(dragHandle.dataset.subsectionDragHandle, "sub-cleaning");
     assert.strictEqual(dragHandle.attributes["data-test-skedpal"], "drag-handle");

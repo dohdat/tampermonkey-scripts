@@ -89,6 +89,20 @@ describe("theme", () => {
     assert.ok(doc.getElementById("skedpal-theme").textContent.includes("--color-priority-5-rgb:18, 52, 86"));
   });
 
+  it("matches reference calendar fills for supported dark priority colors", () => {
+    const doc = buildDocumentStub();
+    const style = () => doc.getElementById("skedpal-theme").textContent;
+    applyTheme(doc.documentElement, "dark-graphite", { 2: "#97d3a1", 5: "#c80e27" });
+    assert.ok(style().includes("--calendar-priority-2-fill:#364837"));
+    assert.ok(style().includes("--calendar-priority-3-fill:#384653"));
+    assert.ok(style().includes("--calendar-priority-4-fill:#4a3f21"));
+    assert.ok(style().includes("--calendar-priority-5-fill:#5e2d24"));
+    applyTheme(doc.documentElement, "dark-graphite", { 3: "#123456" });
+    assert.ok(!style().includes("--calendar-priority-3-fill:"));
+    applyTheme(doc.documentElement, "light-daylight");
+    assert.ok(!style().includes("--calendar-priority-"));
+  });
+
   it("offers six light themes and six dark themes", () => {
     assert.strictEqual(THEME_OPTIONS.filter((theme) => theme.mode === "light").length, 6);
     assert.strictEqual(THEME_OPTIONS.filter((theme) => theme.mode === "dark").length, 6);

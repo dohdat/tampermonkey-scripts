@@ -4,7 +4,6 @@ import { describe, it, beforeEach } from "mocha";
 
 let state = null;
 let getCalendarRange = null;
-let buildHolidayDateToggleUpdate = null;
 let buildHolidayDateRangeKeys = null;
 let buildHolidayDateRangeUpdate = null;
 let normalizeHolidayDates = null;
@@ -134,7 +133,6 @@ async function installDomStubs() {
   const { domRefs } = await import("../src/ui/constants.js");
   ({ renderCalendar } = await import("../src/ui/calendar.js"));
   ({
-    buildHolidayDateToggleUpdate,
     buildHolidayDateRangeKeys,
     buildHolidayDateRangeUpdate,
     normalizeHolidayDates
@@ -335,18 +333,18 @@ describe("calendar render", () => {
     assert.strictEqual(toggles[0].className.includes("calendar-split-holiday-toggle--active"), false);
   });
 
-  it("builds holiday date toggle updates", () => {
+  it("marks a single holiday when the range dates match", () => {
     assert.deepStrictEqual(
       normalizeHolidayDates(["2026-01-06", "bad", "", null]),
       ["2026-01-06"]
     );
     assert.deepStrictEqual(
-      buildHolidayDateToggleUpdate({ holidayDates: ["2026-01-06"] }, "2026-01-07").holidayDates,
+      buildHolidayDateRangeUpdate({ holidayDates: ["2026-01-06"] }, "2026-01-07", "2026-01-07").holidayDates,
       ["2026-01-06", "2026-01-07"]
     );
     assert.deepStrictEqual(
-      buildHolidayDateToggleUpdate({ holidayDates: ["2026-01-06"] }, "2026-01-06").holidayDates,
-      []
+      buildHolidayDateRangeUpdate({ holidayDates: ["2026-01-06"] }, "2026-01-06", "2026-01-06").holidayDates,
+      ["2026-01-06"]
     );
   });
 
@@ -504,6 +502,7 @@ describe("calendar render", () => {
     const statusWrap = findByTestId(events[0], "calendar-event-status-wrap");
     const titleMain = findByTestId(events[0], "calendar-event-title-main");
     assert.strictEqual(modifiedIcons.length, 1);
+    assert.strictEqual(modifiedIcons[0].className, "custom-timemap-indicator");
     assert.strictEqual(titleOverrideIcons.length, 1);
     assert.strictEqual(
       titleOverrideIcons[0].attributes["data-skedpal-tooltip"],

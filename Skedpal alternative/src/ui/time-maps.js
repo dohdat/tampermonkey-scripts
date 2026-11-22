@@ -121,7 +121,7 @@ export function renderTimeMaps(timeMaps) {
   timeMapList.innerHTML = "";
   if (timeMaps.length === 0) {
     timeMapList.innerHTML =
-      '<div class="flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-4 text-sm text-slate-400">No TimeMaps yet. Add at least one availability map.</div>';
+      '<li class="settings-list-empty" data-test-skedpal="timemap-list-empty">No TimeMaps yet.</li>';
     return;
   }
   const usageCounts = timeMaps.reduce((map, tm) => {

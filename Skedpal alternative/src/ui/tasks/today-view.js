@@ -145,7 +145,7 @@ function buildExternalEventCard(event, dayStart, dayEnd) {
   card.setAttribute("data-test-skedpal", "today-external-card");
   card.dataset.eventId = event?.id || "";
   card.dataset.calendarId = event?.calendarId || "";
-  const styles = getCalendarEventStyles(event);
+  const styles = getCalendarEventStyles(event, undefined, { tintExternalFill: true });
   if (styles) {
     card.style.borderColor = styles.borderColor;
     card.style.backgroundColor = styles.backgroundColor;

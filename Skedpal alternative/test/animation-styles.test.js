@@ -68,6 +68,13 @@ describe("animation styles", () => {
     assert.ok(css.includes("animation:none"));
   });
 
+  it("highlights TimeMap customization without moving its button", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const highlight = css.match(/\.task-timemap-override-btn:hover,\.task-timemap-override-btn:focus-visible\{([^}]+)\}/)?.[1] || "";
+    assert.match(highlight, /background:/);
+    assert.doesNotMatch(highlight, /\b(?:transform|translate):/);
+  });
+
   it("keeps calendar event delete controls high contrast", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
@@ -79,24 +86,25 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:1;pointer-events:auto}"));
   });
 
-  it("keeps selected calendar events outlined and pinned events marked at the top", () => {
+  it("changes the fill of selected calendar events without changing their visible bounds", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const selectedRule = css.match(/\.calendar-event--selected\{[^}]+\}/)?.[0] || "";
 
-    assert.ok(css.includes(".calendar-event--selected{"));
-    assert.ok(selectedRule.includes("border-color:var(--calendar-event-accent-color,rgba(var(--color-sky-400-rgb),.72))!important"));
-    assert.ok(selectedRule.includes("box-shadow:0 var(--size-2px) var(--size-6px) rgba(var(--color-black-rgb),.22)"));
-    assert.ok(selectedRule.includes("transform:translate3d(0,0,0)"));
-    assert.ok(!selectedRule.includes("calc(var(--size-1px) * -1)"));
-    assert.ok(!css.includes(".calendar-event--selected::before"));
-    assert.match(css, /\.calendar-event--pinned,\[data-event-pinned="true"\]\{[^}]*background-size:100% var\(--size-4px\)/);
-    assert.ok(!selectedRule.includes("border-color:rgba(var(--color-amber-400-rgb),.92)!important"));
-    assert.ok(!selectedRule.includes("border-color:rgba(var(--color-white-rgb),.72)!important"));
+    assert.match(selectedRule, /background-color:color-mix\(in srgb,var\(--calendar-event-accent-color,var\(--color-sky-400\)\)/);
+    assert.doesNotMatch(selectedRule, /\b(?:border[\w-]*|transform|padding[\w-]*|inset[\w-]*):/);
+    assert.doesNotMatch(css, /(?:^|\n)\.calendar-event--selected::(?:before|after)\{/);
+    assert.match(css, /:root\[data-theme-mode="dark"\] \.calendar-event--selected:not\(\.calendar-event--external\)\{\s*--calendar-selection-ink:var\(--color-white-rgb\);\s*--calendar-selection-base:var\(--color-slate-950\)/);
+    assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:enabled\{color:rgb\(var\(--calendar-selection-ink\)\)/);
+    assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:enabled:is\(:hover,:focus-visible,\.calendar-event-complete--checked\)\{background:rgba\(var\(--calendar-selection-ink\),\.12\)/);
+    assert.match(css, /\.calendar-day-col>\.calendar-event:not\(\.calendar-event--completed,\.calendar-event--draft\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
+    assert.doesNotMatch(css, /(?:\.calendar-event--pinned|\[data-event-pinned="true"\])[^{}]*\{[^}]*(?:background-image:linear-gradient|box-shadow:inset)/);
   });
 
-  it("omits the left accent stripe from calendar event cards", () => {
+  it("adds an inset side marker only to pinned calendar events", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
+    assert.match(css, /\.calendar-event--pinned::before\{[^}]*position:absolute;inset-block:var\(--size-4px\);inset-inline-start:var\(--size-2px\);inline-size:var\(--size-2px\)[^}]*pointer-events:none/);
+    assert.match(css, /\.calendar-event--pinned\.calendar-event--selected::before\{background:rgba\(var\(--calendar-selection-ink\),\.68\)/);
     assert.doesNotMatch(css, /\.calendar-event[^{}]*\{[^}]*background-size:\s*var\(--size-3px\)\s+100%/);
     assert.doesNotMatch(css, /\.calendar-event[^{}]*\{[^}]*inset\s+var\(--size-3px\)\s+0\s+0/);
   });
@@ -114,15 +122,20 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-drag-edge-indicator{position:fixed;z-index:calc(var(--z-toolbar) + 5);pointer-events:none;"));
     assert.ok(css.includes('[data-test-skedpal="calendar-grid"] .calendar-event--dragging .calendar-event-time{display:flex!important;white-space:nowrap}'));
     assert.ok(css.includes(".calendar-event--external{"));
+    assert.match(css, /\.calendar-event\{--calendar-event-tint:8%;/);
+    assert.match(css, /\.calendar-day-col>\.calendar-event:not\([^)]*\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
+    assert.ok(css.includes(".calendar-event--google-color{filter:none}"));
+    assert.ok(css.includes(".calendar-event--all-day.calendar-event--collapsed.calendar-event--google-color{opacity:1}"));
     assert.match(css, /\.calendar-event--external\{[^}]*background-color:var\(--color-slate-800\)/);
     assert.match(css, /\.calendar-event--draft\{[^}]*background-color:var\(--color-slate-800\)/);
     assert.ok(css.includes(".calendar-now-indicator{position:absolute;z-index:2;"));
+    assert.match(css, /\.calendar-now-line\{[^}]*inset-inline:0;height:var\(--size-1px\)/);
     assert.match(css, /\.calendar-time-col\{position:relative;/);
     assert.match(css, /\.calendar-now-time\{[^}]*top:clamp\([^}]*var\(--calendar-now-offset\)[^}]*transform:translateY\(-50%\)/);
     assert.ok(css.includes(".calendar-event--past,.calendar-event--future-start{filter:saturate(.72) brightness(.78)}"));
     assert.ok(!css.includes(".calendar-event--past{opacity:"));
     assert.ok(!css.includes(".calendar-event--future-start{opacity:"));
-    assert.ok(css.includes("color:var(--color-amber-300);cursor:pointer;touch-action:none"));
+    assert.ok(css.includes("color:var(--calendar-event-foreground,var(--color-amber-300));cursor:pointer;touch-action:none"));
   });
 
   it("keeps reminder alert task cards from blinking", () => {
@@ -173,33 +186,28 @@ describe("animation styles", () => {
     assert.ok(!css.includes(".subsection-title-row:focus-within [data-test-skedpal=\"subsection-drag-handle\"]"));
   });
 
-  it("keeps TimeMap card action buttons from moving on hover", () => {
+  it("keeps settings list actions stationary on hover", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    const editTransitionRule = css.match(/\.timemap-edit-btn\{[^}]+\}/)?.[0] || "";
-    const editHoverRule = css.match(/\.timemap-edit-btn:hover\{[^}]+\}/)?.[0] || "";
-
-    assert.ok(editTransitionRule.includes("transition:filter var(--motion-base) ease,box-shadow var(--motion-base) ease"));
-    assert.ok(!editTransitionRule.includes("transform"));
-    assert.ok(!editHoverRule.includes("transform"));
-    assert.ok(css.includes('[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn{transform:none!important}'));
-    assert.ok(css.includes('[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn:hover,[data-test-skedpal="timemap-card"] [data-test-skedpal="timemap-actions"] .title-icon-btn:focus-visible{transform:none!important}'));
+    const actionHover = css.match(/:is\(\.settings-list-add,\.settings-list-action\):hover\{([^}]+)\}/)?.[1] || "";
+    assert.match(actionHover, /background/);
+    assert.doesNotMatch(actionHover, /transform|translate/);
   });
 
   it("keeps week calendar event titles inset from the left border", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--space-0-35) var(--size-8px);border-radius:var(--radius-ui-sm)}'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task:not(.calendar-event--inline-task) .calendar-event-complete{top:calc(var(--space-0-15) + var(--size-1px))}'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{padding:var(--size-4px) var(--size-6px) var(--size-4px) var(--size-8px);border-radius:var(--radius-ui-sm);box-shadow:0 8px 18px rgba(var(--color-black-rgb),.14)}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{--calendar-event-block-padding:var(--space-0-35);padding:var(--calendar-event-block-padding) var(--size-8px);border-radius:var(--radius-ui-sm)}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{--calendar-event-block-padding:var(--size-4px);padding:var(--calendar-event-block-padding) var(--size-6px) var(--calendar-event-block-padding) var(--size-8px);border-radius:var(--radius-ui-sm);box-shadow:0 8px 18px rgba(var(--color-black-rgb),.14)}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-title,'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-time{padding-left:calc(var(--size-20px) + var(--space-0-45));padding-right:0}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:calc(var(--size-4px) + var(--space-0-35));padding-right:0}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:calc(var(--size-10px) + var(--size-4px));padding-right:0}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="day"] .calendar-event--external .calendar-event-title,'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"] .calendar-event--external .calendar-event-title{padding-left:calc(var(--size-20px) + var(--space-0-15) - var(--size-12px) - var(--space-0-35))}'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="day"] .calendar-event--task:not(.calendar-event--inline-task) .calendar-event-complete,'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"] .calendar-event--task:not(.calendar-event--inline-task) .calendar-event-complete{top:calc(var(--space-0-35) - var(--size-2px))}'));
     assert.ok(css.includes('.calendar-event{position:absolute;z-index:1;'));
+    assert.ok(css.includes("--calendar-event-block-padding:var(--size-6px);padding:var(--calendar-event-block-padding) var(--size-8px)"));
+    assert.ok(css.includes(".calendar-event-complete{position:absolute;top:calc(var(--calendar-event-block-padding) + (var(--font-size-xs) * var(--line-height-snug) + var(--size-3px)) / 2);translate:0 -50%"));
+    assert.match(css, /\.calendar-event--inline-task>:is\(\.calendar-event-complete,[^)]+\)\{top:calc\(50% \+ var\(--calendar-inline-icon-offset\)\)/);
     assert.ok(css.includes(".calendar-event-complete__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease}"));
     assert.ok(!css.includes(".calendar-event-complete__icon--hover{position:absolute;inset:0;opacity:0;transform:scale(.72)}"));
   });

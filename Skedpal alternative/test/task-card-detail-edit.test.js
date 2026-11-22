@@ -38,6 +38,10 @@ class FakeElement {
     return child;
   }
 
+  get options() {
+    return this.children.filter((child) => child.tagName === "OPTION");
+  }
+
   setAttribute(name, value) {
     const stringValue = String(value);
     this.attributes[name] = stringValue;
@@ -128,8 +132,10 @@ describe("task card detail edit builders", () => {
     });
 
     const select = result.item.valueEl.children[0];
-    assert.strictEqual(select.children[0].textContent, "P1");
-    assert.strictEqual(select.children[4].textContent, "P5");
+    assert.strictEqual(select.children[0].children[0].tagName, "SELECTEDCONTENT");
+    const { options } = select;
+    assert.strictEqual(options[0].textContent, "P1");
+    assert.strictEqual(options[4].textContent, "P5");
     select.value = "3";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
@@ -197,7 +203,7 @@ describe("task card detail edit builders", () => {
     });
     const select = result.item.valueEl.children[0];
     assert.deepStrictEqual(
-      select.children.map((child) => child.textContent),
+      select.options.map((option) => option.textContent),
       ["15m", "30m", "45m", "1h", "1h30", "2h", "Custom..."]
     );
     assert.strictEqual(
@@ -263,7 +269,7 @@ describe("task card detail edit builders", () => {
     const select = result.item.valueEl.children[0];
     assert.strictEqual(select.dataset.testSkedpal, "task-detail-min-block-select");
     assert.deepStrictEqual(
-      select.children.map((child) => child.textContent),
+      select.options.map((option) => option.textContent),
       ["15m", "30m", "45m", "1h", "1h30", "2h", "Custom..."]
     );
     assert.strictEqual(
@@ -537,7 +543,7 @@ describe("task card detail edit builders", () => {
     });
     const select = result.item.valueEl.children[0];
     assert.deepStrictEqual(
-      select.children.map((child) => child.textContent),
+      select.options.map((option) => option.textContent),
       ["Focus", "Deep work", "Custom..."]
     );
     assert.strictEqual(
@@ -596,7 +602,7 @@ describe("task card detail edit builders", () => {
     const select = result.item.valueEl.children[0];
     assert.strictEqual(select.dataset.testSkedpal, "task-detail-subtask-schedule-select");
     assert.deepStrictEqual(
-      select.children.map((child) => child.textContent),
+      select.options.map((option) => option.textContent),
       ["Parallel", "Sequential", "Sequential (One at a time)"]
     );
     select.value = "sequential";
@@ -806,7 +812,7 @@ describe("task card detail edit builders", () => {
     });
     const select = result.item.valueEl.children[0];
     assert.deepStrictEqual(
-      select.children.map((child) => child.textContent),
+      select.options.map((option) => option.textContent),
       ["Every week", "Custom..."]
     );
     const clearButton = result.item.valueEl.children[1];

@@ -883,7 +883,7 @@ describe("time maps", () => {
   it("renders time map lists and options", () => {
     const list = elements.get("timemap-list");
     renderTimeMaps([]);
-    assert.ok(list.innerHTML.includes("No TimeMaps yet"));
+    assert.match(list.innerHTML, /data-test-skedpal="timemap-list-empty">No TimeMaps yet\.<\/li>/);
 
     const timeMapsData = [
       {
@@ -893,26 +893,31 @@ describe("time maps", () => {
         startTime: "09:00",
         endTime: "11:00",
         color: "#22c55e",
+        taskCount: 1,
         skipHolidays: true
       }
     ];
     state.settingsCache = { ...state.settingsCache, defaultTimeMapId: "tm-1" };
     renderTimeMaps(timeMapsData);
     assert.strictEqual(list.children.length, 1);
-    assert.strictEqual(findByTestAttr(list.children[0], "timemap-name")?.title, "Work");
+    assert.strictEqual(list.children[0].tagName, "LI");
+    assert.strictEqual(list.children[0].className, "settings-list-row timemap-row");
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-name")?.textContent, "Work");
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-row-swatch")?.style.backgroundColor, "#22c55e");
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-task-count")?.textContent, "1 task");
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-default")?.textContent, "Default");
     assert.strictEqual(
       findByTestAttr(list.children[0], "timemap-skip-holidays-badge")?.textContent,
       "Skips holidays"
     );
-    assert.ok(findByTestAttr(list.children[0], "timemap-edit")?.className.includes("title-icon-btn--edit"));
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-edit")?.className, "settings-list-action");
     assert.strictEqual(
       findByTestAttr(list.children[0], "timemap-delete")?.attributes["data-skedpal-tooltip"],
       "Delete TimeMap"
     );
-    assert.ok(findByTestAttr(list.children[0], "timemap-delete")?.className.includes("title-icon-btn--delete"));
+    assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.className, "settings-list-action settings-list-action--danger");
     assert.strictEqual(
-      findByTestAttr(list.children[0], "timemap-rules")?.title,
+      findByTestAttr(list.children[0], "timemap-rules")?.attributes["data-skedpal-tooltip"],
       "Mon: 09:00 - 11:00"
     );
 
@@ -1077,7 +1082,7 @@ describe("time maps", () => {
       "No time ranges yet."
     );
     assert.strictEqual(
-      findByTestAttr(elements.get("timemap-list").children[0], "timemap-rules")?.title,
+      findByTestAttr(elements.get("timemap-list").children[0], "timemap-rules")?.attributes["data-skedpal-tooltip"],
       "No time ranges yet."
     );
 

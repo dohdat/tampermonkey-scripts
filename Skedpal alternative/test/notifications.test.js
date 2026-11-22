@@ -467,47 +467,37 @@ describe("notifications", () => {
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "false");
     assert.strictEqual(button.attributes["aria-label"], "Notifications");
-    assert.strictEqual(button.attributes.title, "Notifications");
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], "Notifications");
+    assert.strictEqual(button.attributes.title, undefined);
     assert.strictEqual(badge.classList.contains("hidden"), true);
-    assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
-    assert.strictEqual(button.classList.contains("border-lime-400"), false);
-    assert.strictEqual(button.classList.contains("text-lime-300"), false);
-    assert.strictEqual(button.classList.contains("notification-toggle--empty"), true);
+    assert.strictEqual(button.classList.contains("notification-toggle--alert"), false);
 
     showNotificationBanner("Saved");
     assert.strictEqual(button.attributes["aria-pressed"], "false");
     assert.strictEqual(button.attributes["aria-label"], "Notifications");
     assert.strictEqual(badge.classList.contains("hidden"), true);
-    assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
-    assert.strictEqual(button.classList.contains("border-lime-400"), true);
-    assert.strictEqual(button.classList.contains("text-lime-300"), true);
-    assert.strictEqual(button.classList.contains("notification-toggle--empty"), false);
+    assert.strictEqual(button.classList.contains("notification-toggle--alert"), true);
 
     hideNotificationBanner();
     state.notificationCenterOpen = true;
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "true");
-    assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
-    assert.strictEqual(button.classList.contains("border-lime-400"), false);
-    assert.strictEqual(button.classList.contains("text-lime-300"), false);
+    assert.strictEqual(button.classList.contains("notification-toggle--alert"), false);
 
     state.notificationCenterOpen = false;
     state.reminderBannerCount = 2;
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "false");
     assert.strictEqual(button.attributes["aria-label"], "Notifications (1 alert)");
-    assert.strictEqual(button.attributes.title, "Notifications (1 alert)");
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], "Notifications (1 alert)");
+    assert.strictEqual(button.attributes.title, undefined);
     assert.strictEqual(badge.classList.contains("hidden"), false);
     assert.strictEqual(badge.textContent, "1");
-    assert.strictEqual(button.classList.contains("bg-lime-400/10"), false);
-    assert.strictEqual(button.classList.contains("border-lime-400"), true);
-    assert.strictEqual(button.classList.contains("text-lime-300"), true);
-    assert.strictEqual(button.classList.contains("notification-toggle--empty"), false);
+    assert.strictEqual(button.classList.contains("notification-toggle--alert"), true);
 
     state.notificationCenterOpen = true;
     syncNotificationToggleState();
     assert.strictEqual(button.attributes["aria-pressed"], "true");
-    assert.strictEqual(button.classList.contains("bg-lime-400/10"), true);
   });
 
   it("syncs notification state to the collapsed-sidebar header toggle", () => {
@@ -533,10 +523,12 @@ describe("notifications", () => {
 
       assert.strictEqual(sidebarButton.attributes["aria-label"], "Notifications (1 alert)");
       assert.strictEqual(headerButton.attributes["aria-label"], "Notifications (1 alert)");
+      assert.strictEqual(headerButton.attributes["data-skedpal-tooltip"], "Notifications (1 alert)");
+      assert.strictEqual(headerButton.attributes.title, undefined);
       assert.strictEqual(sidebarBadge.textContent, "1");
       assert.strictEqual(headerBadge.textContent, "1");
       assert.strictEqual(headerBadge.classList.contains("hidden"), false);
-      assert.strictEqual(headerButton.classList.contains("border-lime-400"), true);
+      assert.strictEqual(headerButton.classList.contains("notification-toggle--alert"), true);
     } finally {
       global.document.querySelectorAll = originalQuerySelectorAll;
     }
@@ -549,8 +541,7 @@ describe("notifications", () => {
 
     showUndoBanner("1 task completed", () => {});
     syncNotificationToggleState();
-    assert.strictEqual(button.classList.contains("border-lime-400"), false);
-    assert.strictEqual(button.classList.contains("text-lime-300"), false);
+    assert.strictEqual(button.classList.contains("notification-toggle--alert"), false);
     assert.strictEqual(badge.classList.contains("hidden"), true);
 
     openNotificationCenter({ tab: "notifications" });

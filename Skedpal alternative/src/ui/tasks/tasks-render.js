@@ -1,4 +1,4 @@
-import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS, addSubsectionIconSvg, caretDownIconSvg, caretRightIconSvg, editIconSvg, favoriteIconSvg, sortIconSvg, removeIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
+import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS, caretDownIconSvg, caretRightIconSvg, favoriteIconSvg, sortIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
 import {
   buildSchedulingOnHoldSubsectionInfoMap,
   isSubsectionSchedulingOnHold
@@ -8,7 +8,6 @@ import { sortTasksByOrder, getSubsectionDescendantIds, renderInBatches } from ".
 import { state } from "../state/page-state.js";
 import { destroyTaskSortables, setupTaskSortables } from "./tasks-sortable.js";
 import { destroySectionSortables, setupSectionSortables } from "../sections-sortable.js";
-import { themeColors } from "../theme.js";
 import { destroyTaskVirtualizers, initializeTaskVirtualizers } from "./task-virtualization.js";
 import { buildAddTaskRow } from "./task-add-row.js";
 import { clearQuickAddTasksForAnimation } from "./task-add-row-animation.js";
@@ -82,7 +81,8 @@ function buildSectionHeader(section, options, getSectionName) {
     return header;
   }
   const titleActions = document.createElement("div");
-  titleActions.className = "title-actions";
+  titleActions.className = "title-actions title-actions--section";
+  titleActions.setAttribute("data-test-skedpal", "section-title-actions");
   const {
     addSubsectionToggle,
     collapseBtn,
@@ -93,14 +93,10 @@ function buildSectionHeader(section, options, getSectionName) {
   } = buildSectionActionButtons({
     section,
     isCollapsed,
-    themeColors,
     icons: {
       caretDownIconSvg,
       caretRightIconSvg,
-      editIconSvg,
-      favoriteIconSvg,
-      removeIconSvg,
-      addSubsectionIconSvg
+      favoriteIconSvg
     }
   });
   title.appendChild(dragHandle);
@@ -238,7 +234,7 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   subTitleText.textContent = getSafeSubsectionLabel(sub.name);
   subTitleText.setAttribute("data-test-skedpal", "subsection-title-text");
   const subTitleActions = document.createElement("div");
-  subTitleActions.className = "title-actions";
+  subTitleActions.className = "title-actions title-actions--section";
   subTitleActions.setAttribute("data-test-skedpal", "subsection-title-actions");
   const dragHandle = buildDragHandleButton({
     label: "Click to zoom; drag to move",
@@ -261,18 +257,14 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
     sub: holdSubsection,
     sectionId: section.id,
     isNoSection,
-    themeColors,
     holdSubsectionId: sub.id,
     holdSourceSubsectionId: schedulingHoldSourceSubsectionId,
     isHoldInherited: schedulingHoldSourceSubsectionId !== sub.id,
     isSchedulingOnHold,
     icons: {
-      editIconSvg,
       favoriteIconSvg,
-      removeIconSvg,
       holdIconSvg,
       releaseHoldIconSvg,
-      addSubsectionIconSvg,
       sortIconSvg
     }
   });

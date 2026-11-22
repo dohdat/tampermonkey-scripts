@@ -1453,8 +1453,7 @@ describe("report render", () => {
       assert.strictEqual(assignedTasks[1].draggable, true);
       assert.strictEqual(overrideIndicators.length, 1);
       assert.strictEqual(overrideIndicators[0], assignedTasks[0].children[1]);
-      assert.ok((overrideIndicators[0].className || "").includes("rounded-full"));
-      assert.ok((overrideIndicators[0].className || "").includes("bg-slate-950"));
+      assert.strictEqual(overrideIndicators[0].className, "custom-timemap-indicator");
       assert.strictEqual(
         overrideIndicators[0].attributes["data-skedpal-tooltip"],
         "This task uses a custom TimeMap"

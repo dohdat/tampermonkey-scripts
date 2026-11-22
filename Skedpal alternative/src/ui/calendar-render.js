@@ -6,11 +6,14 @@ import {
 } from "./calendar-layout.js";
 import {
   CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES,
+  EIGHT,
   HOURS_PER_DAY,
   REPORT_PRIORITY_RGB_VAR_BY_VALUE,
   MINUTES_PER_HOUR,
   ONE_TWENTY,
+  SIXTEEN,
   TWENTY,
+  TWO_FIFTY_FIVE,
   TWELVE,
   removeIconSvg,
   pinActiveIconSvg,
@@ -19,6 +22,7 @@ import {
   checkboxIconSvg,
   streakIconSvg
 } from "./constants.js";
+import { GOOGLE_CALENDAR_EVENT_COLORS, SRGB_CONTRAST } from "../core/constants.js";
 import { buildCalendarHeader } from "./calendar-header.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
@@ -73,12 +77,14 @@ function resolveTaskBackgroundMode() {
 
 function resolvePriorityBackgroundColor(priorityValue) {
   const rgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[priorityValue];
-  return rgbVar ? buildOpaqueCalendarEventBackground(`rgb(var(${rgbVar}))`) : "";
+  return rgbVar
+    ? `var(--calendar-priority-${priorityValue}-fill, ${buildOpaqueCalendarEventBackground(`rgb(var(${rgbVar}))`)})`
+    : "";
 }
 
 function buildOpaqueCalendarEventBackground(color) {
   return color
-    ? `color-mix(in srgb, ${color} ${TWELVE}%, var(--color-slate-800))`
+    ? `color-mix(in srgb, ${color} var(--calendar-event-tint, ${TWELVE}%), var(--color-slate-800))`
     : "";
 }
 
@@ -103,14 +109,32 @@ function getCachedCalendarColorHex(calendarId) {
   return normalizeHexColor(calendar?.backgroundColor || "");
 }
 
-function getExternalEventStyles(event) {
-  const colorHex = normalizeHexColor(event?.colorHex || "") ||
-    getCachedCalendarColorHex(event?.calendarId || "");
+function linearizeSrgbChannel(channel) {
+  const srgb = channel / TWO_FIFTY_FIVE;
+  return srgb <= SRGB_CONTRAST.linearThreshold
+    ? srgb / SRGB_CONTRAST.linearDivisor
+    : ((srgb + SRGB_CONTRAST.offset) / SRGB_CONTRAST.scale) ** SRGB_CONTRAST.exponent;
+}
+
+function getExternalEventForeground(colorHex) {
+  const rgb = Number.parseInt(colorHex.slice(1), SIXTEEN);
+  const luminance = linearizeSrgbChannel(rgb >> SIXTEEN) * SRGB_CONTRAST.redWeight +
+    linearizeSrgbChannel((rgb >> EIGHT) & TWO_FIFTY_FIVE) * SRGB_CONTRAST.greenWeight +
+    linearizeSrgbChannel(rgb & TWO_FIFTY_FIVE) * SRGB_CONTRAST.blueWeight;
+  return luminance >= SRGB_CONTRAST.blackWhiteCrossover ? themeColors.black : themeColors.white;
+}
+
+function getExternalEventStyles(event, tintExternalFill) {
+  const eventColor = GOOGLE_CALENDAR_EVENT_COLORS.find(({ id }) => id === event.colorId);
+  const colorHex = eventColor?.hex ||
+    getCachedCalendarColorHex(event.calendarId) ||
+    normalizeHexColor(event.colorHex);
   if (colorHex) {
     return {
-      backgroundColor: buildOpaqueCalendarEventBackground(colorHex),
+      backgroundColor: tintExternalFill ? buildOpaqueCalendarEventBackground(colorHex) : colorHex,
       borderColor: colorHex,
-      color: colorHex
+      color: colorHex,
+      foregroundColor: tintExternalFill ? undefined : getExternalEventForeground(colorHex)
     };
   }
   const fallbackIndex = getPaletteIndex(
@@ -125,9 +149,9 @@ function getExternalEventStyles(event) {
   };
 }
 
-export function getCalendarEventStyles(event, timeMapColorById) {
+export function getCalendarEventStyles(event, timeMapColorById, { tintExternalFill = false } = {}) {
   if (event?.source === "external") {
-    return getExternalEventStyles(event);
+    return getExternalEventStyles(event, tintExternalFill);
   }
   const backgroundMode = resolveTaskBackgroundMode();
   if (backgroundMode === "priority") {

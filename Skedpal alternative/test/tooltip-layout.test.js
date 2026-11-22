@@ -24,6 +24,12 @@ describe("tooltip layout styles", () => {
     );
   });
 
+  it("hides tooltips immediately while a select picker is open", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(":root:has(select:open) .ui-tooltip{opacity:0;visibility:hidden;transition:none}"));
+  });
+
   it("does not keep the removed modal notes editor toolbar styles", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

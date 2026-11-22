@@ -121,7 +121,7 @@ describe("task card layout styles", () => {
       css.includes(".task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;min-height:var(--size-26px);overflow:hidden}")
     );
     assert.ok(
-      css.includes(".task-title-text{display:flex;align-items:center;flex:1 1 auto;min-width:0;min-height:var(--size-26px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-sm-plus);font-weight:var(--font-weight-semibold)}")
+      css.includes(".task-title-text{display:flex;align-items:center;flex:1 1 auto;min-width:0;min-height:var(--size-26px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-sm-plus);font-weight:normal}")
     );
     assert.ok(
       css.includes(".task-title-main .task-title-text{transform:translateY(calc(var(--size-1px) * -1))}")
@@ -144,9 +144,9 @@ describe("task card layout styles", () => {
     assert.ok(
       css.includes(".task-card-shell:hover .task-repeat-streak-badge,.task-card-shell:focus-within .task-repeat-streak-badge,.task-repeat-streak-badge:hover,.task-repeat-streak-badge:focus-visible{background-color:var(--task-repeat-streak-fill);opacity:1}")
     );
-    assert.ok(
-      css.includes(".task-title-modified-timemap{display:inline-flex;align-items:center;align-self:center;justify-content:center;width:var(--size-16px);height:var(--size-16px);border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.78);border-radius:var(--radius-ui-sm);")
-    );
+    const customTimeMapIcon = css.match(/\.custom-timemap-indicator\{([^}]+)\}/)?.[1] || "";
+    assert.match(customTimeMapIcon, /width:var\(--size-12px\);height:var\(--size-12px\);color:var\(--color-lime-200\)/);
+    assert.doesNotMatch(customTimeMapIcon, /border|background|shadow/);
     assert.ok(
       css.includes(".task-attachments-btn{width:auto;min-width:var(--size-26px);padding:0 var(--space-0-35);gap:var(--space-0-25);border-color:transparent!important;background:transparent;color:rgba(var(--color-slate-300-rgb),.64);opacity:.6;box-shadow:none}")
     );
@@ -212,7 +212,7 @@ describe("task card layout styles", () => {
   it("keeps task title typography independent of inline notes", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not(:popover-open)';
-    assert.ok(css.includes(".task-title-text--subtask{font-size:var(--font-size-sm);font-weight:var(--font-weight-medium)}"));
+    assert.ok(css.includes(".task-title-text--subtask{font-size:var(--font-size-sm)}"));
     assert.ok(!css.includes('[data-test-skedpal="tasks-view"] .task-title-text'));
     assert.ok(css.includes(`${inlineNotes} :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);`));
   });

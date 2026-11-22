@@ -14,9 +14,9 @@ import {
   REPORT_TIMEMAP_TASK_SEARCH_PLACEHOLDER,
   TASK_STATUS_COMPLETED,
   TWO,
-  caretRightIconSvg,
-  clockIconSvg
+  caretRightIconSvg
 } from "./constants.js";
+import { buildCustomTimeMapIndicator } from "./time-map-override-indicator.js";
 import { getExternalEventsForRange } from "./calendar-external.js";
 import { formatDurationLong } from "./duration-utils.js";
 import { normalizeTimeMapOverrides } from "../core/scheduler/availability-utils.js";
@@ -345,14 +345,7 @@ export function buildTimeMapUsageSearchInput(value = "") {
 }
 
 function appendAssignedTaskOverrideIndicator(taskBtn) {
-  const overrideIcon = document.createElement("span");
-  overrideIcon.className =
-    "ml-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-lime-200/90 bg-slate-950 text-lime-200 shadow-[0_0_0_1px_rgba(15,23,42,.85)]";
-  overrideIcon.innerHTML = clockIconSvg;
-  overrideIcon.setAttribute("aria-hidden", "true");
-  overrideIcon.setAttribute("data-skedpal-tooltip", "This task uses a custom TimeMap");
-  overrideIcon.setAttribute("data-test-skedpal", "report-timemap-assigned-task-override");
-  taskBtn.appendChild(overrideIcon);
+  taskBtn.appendChild(buildCustomTimeMapIndicator("report-timemap-assigned-task-override"));
   const overrideText = document.createElement("span");
   overrideText.className = "sr-only";
   overrideText.textContent = "Modified TimeMap";

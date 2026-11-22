@@ -9,6 +9,7 @@ import {
   TASK_STATUS_UNSCHEDULED,
   SUBSECTION_HOLD_UNTIL_RELEASE,
   UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
+  ICON_BUTTON_VARIANT_DEFAULT,
   dragHandleIconSvg
 } from "../constants.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
@@ -403,22 +404,6 @@ function shouldDelayFirstOccurrenceUnscheduledWarning(task, occurrenceDate, now,
   return dueDate > now;
 }
 
-function buildSubsectionSortButton({ subsectionId, sectionId, themeColors, icons }) {
-  const label = "Sort tasks by priority";
-  const sortSubBtn = document.createElement("button");
-  sortSubBtn.type = "button";
-  sortSubBtn.dataset.sortSubsectionPriority = subsectionId;
-  sortSubBtn.dataset.parentSection = sectionId;
-  sortSubBtn.className = "title-icon-btn";
-  sortSubBtn.setAttribute("data-skedpal-tooltip", label);
-  sortSubBtn.setAttribute("aria-label", label);
-  sortSubBtn.innerHTML = icons.sortIconSvg;
-  sortSubBtn.style.borderColor = themeColors.sky400;
-  sortSubBtn.style.color = themeColors.sky400;
-  sortSubBtn.setAttribute("data-test-skedpal", "subsection-sort-priority-btn");
-  return sortSubBtn;
-}
-
 const DATE_ONLY_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function formatHoldUntilTooltip(holdUntil) {
@@ -446,7 +431,6 @@ function buildSubsectionHoldButton({
   holdSourceSubsectionId = holdSubsectionId,
   isHoldInherited = false,
   isSchedulingOnHold,
-  themeColors,
   icons
 }) {
   let holdUntil = "";
@@ -456,40 +440,37 @@ function buildSubsectionHoldButton({
     holdUntil = sub.schedulingPausedUntil;
   }
   const label = isSchedulingOnHold ? formatHoldUntilTooltip(holdUntil) : "Put subsection on hold";
-  const holdSubBtn = document.createElement("button");
-  holdSubBtn.type = "button";
-  holdSubBtn.dataset.holdSubsection = holdSubsectionId;
-  holdSubBtn.dataset.holdSourceSubsection = holdSourceSubsectionId;
-  holdSubBtn.dataset.holdInherited = isHoldInherited ? "true" : "false";
-  holdSubBtn.dataset.parentSection = sectionId;
-  holdSubBtn.dataset.holdActive = isSchedulingOnHold ? "true" : "false";
-  holdSubBtn.dataset.holdUntil = holdUntil;
-  holdSubBtn.className = `title-icon-btn${isSchedulingOnHold ? " subsection-hold-active" : ""}`;
-  holdSubBtn.setAttribute("data-skedpal-tooltip", label);
-  holdSubBtn.setAttribute("aria-label", label);
-  holdSubBtn.innerHTML = isSchedulingOnHold ? icons.releaseHoldIconSvg : icons.holdIconSvg;
-  holdSubBtn.style.borderColor = themeColors.amber400;
-  holdSubBtn.style.color = themeColors.amber400;
-  holdSubBtn.setAttribute("data-test-skedpal", "subsection-hold-btn");
-  return holdSubBtn;
+  return buildIconButton({
+    label,
+    iconSvg: isSchedulingOnHold ? icons.releaseHoldIconSvg : icons.holdIconSvg,
+    className: isSchedulingOnHold ? "title-icon-btn subsection-hold-active" : "title-icon-btn",
+    dataset: {
+      holdSubsection: holdSubsectionId,
+      holdSourceSubsection: holdSourceSubsectionId,
+      holdInherited: isHoldInherited,
+      parentSection: sectionId,
+      holdActive: isSchedulingOnHold,
+      holdUntil
+    },
+    testId: "subsection-hold-btn"
+  });
 }
 
 export function buildSubsectionActionButtons({
   sub,
   sectionId,
   isNoSection,
-  themeColors,
   icons,
   holdSubsectionId = sub.id,
   holdSourceSubsectionId = holdSubsectionId,
   isHoldInherited = false,
   isSchedulingOnHold = false
 }) {
-  const sortSubBtn = buildSubsectionSortButton({
-    subsectionId: sub.id,
-    sectionId,
-    themeColors,
-    icons
+  const sortSubBtn = buildIconButton({
+    label: "Sort tasks by priority",
+    iconSvg: icons.sortIconSvg,
+    dataset: { sortSubsectionPriority: sub.id, parentSection: sectionId },
+    testId: "subsection-sort-priority-btn"
   });
   const holdSubBtn = buildSubsectionHoldButton({
     sub,
@@ -498,50 +479,39 @@ export function buildSubsectionActionButtons({
     holdSourceSubsectionId,
     isHoldInherited,
     isSchedulingOnHold,
-    themeColors,
     icons
   });
   const editSubBtn = buildIconButton({
     label: "Edit subsection",
     preset: "edit",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
     dataset: { editSubsection: sub.id, parentSection: sectionId },
     testId: "subsection-edit-btn"
   });
 
-  const favoriteSubBtn = document.createElement("button");
-  favoriteSubBtn.type = "button";
-  favoriteSubBtn.dataset.favoriteSubsection = sub.id;
-  favoriteSubBtn.dataset.parentSection = sectionId;
-  favoriteSubBtn.className = `title-icon-btn${sub.favorite ? " favorite-active" : ""}`;
-  favoriteSubBtn.setAttribute(
-    "data-skedpal-tooltip",
-    sub.favorite ? "Unfavorite subsection" : "Favorite subsection"
-  );
-  favoriteSubBtn.setAttribute(
-    "aria-label",
-    sub.favorite ? "Unfavorite subsection" : "Favorite subsection"
-  );
-  favoriteSubBtn.innerHTML = icons.favoriteIconSvg;
-  favoriteSubBtn.setAttribute("data-test-skedpal", "subsection-favorite-btn");
+  const favoriteSubBtn = buildIconButton({
+    label: sub.favorite ? "Unfavorite subsection" : "Favorite subsection",
+    iconSvg: icons.favoriteIconSvg,
+    className: sub.favorite ? "title-icon-btn favorite-active" : "title-icon-btn",
+    dataset: { favoriteSubsection: sub.id, parentSection: sectionId },
+    testId: "subsection-favorite-btn"
+  });
 
   const removeSubBtn = buildIconButton({
     label: "Remove subsection",
     preset: "delete",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
     dataset: { removeSubsection: sub.id, parentSection: sectionId },
     testId: "subsection-remove-btn"
   });
 
-  const addChildSubBtn = document.createElement("button");
-  addChildSubBtn.type = "button";
-  addChildSubBtn.dataset.addChildSubsection = sub.id;
-  addChildSubBtn.dataset.sectionId = isNoSection ? "" : sectionId;
-  addChildSubBtn.className = "title-icon-btn";
-  addChildSubBtn.setAttribute("data-skedpal-tooltip", "Add subsection");
-  addChildSubBtn.setAttribute("aria-label", "Add subsection");
-  addChildSubBtn.innerHTML = icons.addSubsectionIconSvg;
-  addChildSubBtn.style.borderColor = themeColors.lime400;
-  addChildSubBtn.style.color = themeColors.lime400;
-  addChildSubBtn.setAttribute("data-test-skedpal", "subsection-add-child");
+  const addChildSubBtn = buildIconButton({
+    label: "Add subsection",
+    preset: "add",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
+    dataset: { addChildSubsection: sub.id, sectionId: isNoSection ? "" : sectionId },
+    testId: "subsection-add-child"
+  });
 
   return {
     sortSubBtn,
@@ -565,7 +535,7 @@ export function buildDragHandleButton({ label, datasetKey, datasetValue, testId 
   return dragHandle;
 }
 
-export function buildSectionActionButtons({ section, isCollapsed, themeColors, icons }) {
+export function buildSectionActionButtons({ section, isCollapsed, icons }) {
   const dragHandle = buildDragHandleButton({
     label: "Drag section",
     datasetKey: "sectionDragHandle",
@@ -585,22 +555,21 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
   const editSectionBtn = buildIconButton({
     label: "Edit section",
     preset: "edit",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
     dataset: { editSection: section.id },
     testId: "section-edit-btn"
   });
-  const favoriteSectionBtn = isDefaultSection ? null : document.createElement("button");
-  if (favoriteSectionBtn) {
-    favoriteSectionBtn.type = "button";
-    favoriteSectionBtn.dataset.favoriteSection = section.id;
-    favoriteSectionBtn.className = `title-icon-btn${section.favorite ? " favorite-active" : ""}`;
-    favoriteSectionBtn.setAttribute("data-skedpal-tooltip", section.favorite ? "Unfavorite section" : "Favorite section");
-    favoriteSectionBtn.setAttribute("aria-label", section.favorite ? "Unfavorite section" : "Favorite section");
-    favoriteSectionBtn.innerHTML = icons.favoriteIconSvg;
-    favoriteSectionBtn.setAttribute("data-test-skedpal", "section-favorite-btn");
-  }
+  const favoriteSectionBtn = isDefaultSection ? null : buildIconButton({
+    label: section.favorite ? "Unfavorite section" : "Favorite section",
+    iconSvg: icons.favoriteIconSvg,
+    className: section.favorite ? "title-icon-btn favorite-active" : "title-icon-btn",
+    dataset: { favoriteSection: section.id },
+    testId: "section-favorite-btn"
+  });
   const removeSectionBtn = buildIconButton({
     label: "Remove section",
     preset: "delete",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
     dataset: { removeSection: section.id },
     testId: "section-remove-btn"
   });
@@ -608,16 +577,13 @@ export function buildSectionActionButtons({ section, isCollapsed, themeColors, i
     removeSectionBtn.disabled = true;
     removeSectionBtn.classList.add("opacity-50", "cursor-not-allowed");
   }
-  const addSubsectionToggle = document.createElement("button");
-  addSubsectionToggle.type = "button";
-  addSubsectionToggle.dataset.toggleSubsection = section.id;
-  addSubsectionToggle.className = "title-icon-btn";
-  addSubsectionToggle.setAttribute("data-skedpal-tooltip", "Add subsection");
-  addSubsectionToggle.setAttribute("aria-label", "Add subsection");
-  addSubsectionToggle.innerHTML = icons.addSubsectionIconSvg;
-  addSubsectionToggle.style.borderColor = themeColors.lime400;
-  addSubsectionToggle.style.color = themeColors.lime400;
-  addSubsectionToggle.setAttribute("data-test-skedpal", "section-add-subsection-btn");
+  const addSubsectionToggle = buildIconButton({
+    label: "Add subsection",
+    preset: "add",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
+    dataset: { toggleSubsection: section.id },
+    testId: "section-add-subsection-btn"
+  });
   return {
     addSubsectionToggle,
     collapseBtn,

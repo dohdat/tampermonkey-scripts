@@ -85,5 +85,7 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes('#subsection-timemap-options [data-test-skedpal="timemap-regular-heading"]{margin-block-start:var(--size-4px)}'));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
     assert.ok(styles.includes(".field-clear-btn.hidden{display:none!important}"));
+    assert.match(styles, /\.field-clear-btn--compact\{width:var\(--size-24px\);height:var\(--size-24px\)/);
+    assert.match(styles, /\.field-clear-btn--compact \.modal-close-icon\{width:var\(--size-14px\);height:var\(--size-14px\)/);
   });
 });

@@ -337,7 +337,7 @@ function handleCalendarToolbarTitleClick(event) {
 }
 
 function handleCalendarToolbarTitleChange(event) {
-  handleHolidayRangeInputChange(event);
+  handleHolidayRangeInputChange(event, state.settingsCache);
 }
 
 function handleCalendarToolbarTitleKeydown(event) {
@@ -345,7 +345,7 @@ function handleCalendarToolbarTitleKeydown(event) {
 }
 
 function handleCalendarGridChange(event) {
-  return handleHolidayRangeInputChange(event);
+  return handleHolidayRangeInputChange(event, state.settingsCache);
 }
 
 function handleCalendarGridKeydown(event) {

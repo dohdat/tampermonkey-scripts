@@ -196,7 +196,7 @@ const {
   handleNotificationToggleClick,
   shouldCloseNotificationCenterForButton
 } = await import("../src/ui/notification-center-listeners.js");
-const { domRefs } = await import("../src/ui/constants.js");
+const { domRefs, reminderIconSvg } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("notification center listeners", () => {
@@ -262,8 +262,15 @@ describe("notification center listeners", () => {
     const headerToggle = new FakeElement("button");
     headerToggle.setAttribute("data-notification-toggle", "true");
     elements.set("notification-toggle-header", headerToggle);
+    const iconSlots = [sidebarToggle, headerToggle].map((toggle) => {
+      const slot = new FakeElement("span");
+      slot.setAttribute("data-notification-toggle-icon", "");
+      toggle.appendChild(slot);
+      return slot;
+    });
 
     const cleanup = registerNotificationCenterHandlers();
+    assert.ok(iconSlots.every((slot) => slot.innerHTML === reminderIconSvg));
     sidebarToggle._handlers.click();
     assert.strictEqual(state.notificationCenterOpen, true);
 

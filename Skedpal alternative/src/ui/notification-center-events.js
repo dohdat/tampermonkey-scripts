@@ -1,4 +1,4 @@
-import { domRefs } from "./constants.js";
+import { domRefs, reminderIconSvg } from "./constants.js";
 import {
   handleNotificationCenterClick,
   handleNotificationCenterDocumentClick,
@@ -44,6 +44,8 @@ export function registerNotificationCenterHandlers() {
   const selectAllButton = getSelectAllButton();
   const markReadButton = getMarkReadButton();
   getNotificationToggleButtons().forEach((notificationToggleButton) => {
+    const icon = notificationToggleButton.querySelector?.("[data-notification-toggle-icon]");
+    if (icon) {icon.innerHTML = reminderIconSvg;}
     addManagedListener(
       cleanupFns,
       notificationToggleButton,

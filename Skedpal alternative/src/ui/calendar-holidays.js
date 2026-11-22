@@ -2,9 +2,7 @@ import {
   CALENDAR_HOLIDAY_RANGE_MAX_DAYS,
   SIX,
   calendarIconSvg,
-  checkboxCheckedIconSvg,
-  closeIconSvg,
-  removeIconSvg
+  closeIconSvg
 } from "./constants.js";
 import { addCalendarDays, getDateFromDayKey, getDayKey } from "./calendar-utils.js";
 import { buildIconButton } from "./icon-button.js";
@@ -89,21 +87,9 @@ function buildHolidayRangeSummary(startDateKey = "", endDateKey = "", options = 
   const startLabel = formatHolidayRangeShortLabel(getDayKey(range?.start || ""));
   const endLabel = formatHolidayRangeShortLabel(getDayKey(range?.end || ""));
   return {
+    selectedKeys: keys,
     countLabel: formatHolidayRangeCount(keys.length),
-    rangeLabel: startLabel && endLabel ? `${startLabel} → ${endLabel}` : ""
-  };
-}
-
-export function buildHolidayDateToggleUpdate(settings = {}, dateKey = "") {
-  const holidayDateSet = new Set(normalizeHolidayDates(settings.holidayDates));
-  if (holidayDateSet.has(dateKey)) {
-    holidayDateSet.delete(dateKey);
-  } else {
-    holidayDateSet.add(dateKey);
-  }
-  return {
-    ...settings,
-    holidayDates: [...holidayDateSet].sort()
+    rangeLabel: startDateKey !== endDateKey && startLabel && endLabel ? `${startLabel} → ${endLabel}` : startLabel
   };
 }
 
@@ -133,19 +119,6 @@ export function buildHolidayDateRangeUpdate(settings = {}, startDateKey = "", en
   };
 }
 
-export async function persistHolidayDateToggle(dateKey, options = {}) {
-  const {
-    settings = {},
-    saveSettingsFn,
-    applySettingsFn,
-    renderCalendarFn
-  } = options;
-  const nextSettings = buildHolidayDateToggleUpdate(settings, dateKey);
-  await saveSettingsFn(nextSettings);
-  applySettingsFn(nextSettings);
-  renderCalendarFn();
-}
-
 export async function persistHolidayDateRange(startDateKey, endDateKey, rangeOptions = {}, options = {}) {
   const {
     settings = {},
@@ -161,7 +134,8 @@ export async function persistHolidayDateRange(startDateKey, endDateKey, rangeOpt
 
 function createHolidayRangeLabel(text, testId) {
   const label = document.createElement("span");
-  label.className = "field-label calendar-holiday-range-popover__label";
+  label.className = "calendar-holiday-range-popover__label";
+  label.id = testId;
   label.textContent = text;
   label.setAttribute("data-test-skedpal", testId);
   return label;
@@ -174,17 +148,20 @@ function createHolidayRangeDateInput({ id, label, value, testId }) {
   field.appendChild(createHolidayRangeLabel(label, `${testId}-label`));
   const control = document.createElement("button");
   control.type = "button";
-  control.className = "field-input field-input--compact calendar-holiday-range-popover__date-control";
+  control.className = "calendar-holiday-range-popover__date-control";
+  control.setAttribute("aria-labelledby", `${testId}-label ${testId}-display`);
   control.dataset.holidayRangePicker = id;
   control.setAttribute("data-holiday-range-picker", id);
   control.setAttribute("data-test-skedpal", `${testId}-control`);
   const icon = document.createElement("span");
   icon.className = "calendar-holiday-range-popover__date-icon";
+  icon.setAttribute("aria-hidden", "true");
   icon.innerHTML = calendarIconSvg;
   icon.setAttribute("data-test-skedpal", `${testId}-icon`);
   control.appendChild(icon);
   const display = document.createElement("span");
   display.className = "calendar-holiday-range-popover__date-text";
+  display.id = `${testId}-display`;
   display.textContent = formatHolidayRangeDateLabel(value);
   display.setAttribute("data-holiday-range-display", id);
   display.setAttribute("data-test-skedpal", `${testId}-display`);
@@ -194,6 +171,7 @@ function createHolidayRangeDateInput({ id, label, value, testId }) {
   input.className = "calendar-holiday-range-popover__date-input";
   input.value = value;
   input.readOnly = true;
+  input.tabIndex = -1;
   input.setAttribute("value", value);
   input.setAttribute("data-date-picker", "true");
   input.setAttribute("data-holiday-range-input", id);
@@ -210,50 +188,25 @@ function shouldDefaultHolidayRangeToWeekdaysOnly(dateKey = "") {
 
 function createHolidayRangeWeekdaysOption(checked = true) {
   const label = document.createElement("label");
-  label.className = "settings-switch settings-switch--compact calendar-holiday-range-popover__checkbox";
+  label.className = "calendar-holiday-range-popover__checkbox";
   label.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-label");
   const { control, input } = buildSwitchControl("calendar-holiday-range-weekdays", Boolean(checked));
   input.setAttribute("data-holiday-range-input", "weekdaysOnly");
-  const textWrap = document.createElement("span");
-  textWrap.className = "settings-switch__text-wrap calendar-holiday-range-popover__checkbox-copy";
-  textWrap.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-copy");
   const title = document.createElement("span");
-  title.className = "settings-switch__label calendar-holiday-range-popover__checkbox-title";
   title.textContent = "Weekdays only";
   title.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-text");
-  const subtitle = document.createElement("span");
-  subtitle.className = "calendar-holiday-range-popover__checkbox-subtitle";
-  subtitle.textContent = "Skip Saturdays & Sundays";
-  subtitle.setAttribute("data-test-skedpal", "calendar-holiday-range-weekdays-subtitle");
-  textWrap.appendChild(title);
-  textWrap.appendChild(subtitle);
-  label.appendChild(textWrap);
+  label.appendChild(title);
   label.appendChild(control);
   return label;
 }
 
-function createActionIcon(iconSvg, testId) {
-  const icon = document.createElement("span");
-  icon.className = "calendar-holiday-range-popover__action-icon";
-  icon.innerHTML = iconSvg;
-  icon.setAttribute("data-test-skedpal", testId);
-  return icon;
-}
-
-function createHolidayRangeAction(action, label, className = "", iconSvg = "") {
+function createHolidayRangeAction(action, label, variant) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = [
-    "btn",
-    "calendar-holiday-range-popover__action",
-    className
-  ].filter(Boolean).join(" ");
+  button.className = `btn ${variant} calendar-holiday-range-popover__action`;
   button.dataset.holidayRangeAction = action;
   button.setAttribute("data-holiday-range-action", action);
   button.setAttribute("data-test-skedpal", `calendar-holiday-range-${action}`);
-  if (iconSvg) {
-    button.appendChild(createActionIcon(iconSvg, `calendar-holiday-range-${action}-icon`));
-  }
   const text = document.createElement("span");
   text.textContent = label;
   text.setAttribute("data-test-skedpal", `calendar-holiday-range-${action}-text`);
@@ -277,18 +230,18 @@ function createHolidayRangeCloseButton() {
 
 function buildHolidayRangePopoverHeader(dateKey, isHoliday) {
   const header = document.createElement("div");
-  header.className = "task-modal__header task-modal__header--task calendar-holiday-range-popover__header";
+  header.className = "calendar-holiday-range-popover__header";
   header.setAttribute("data-test-skedpal", "calendar-holiday-range-header");
   const titleWrap = document.createElement("div");
   titleWrap.className = "calendar-holiday-range-popover__title-wrap";
   titleWrap.setAttribute("data-test-skedpal", "calendar-holiday-range-title-wrap");
   const title = document.createElement("h3");
-  title.className = "task-modal__title";
-  title.textContent = "Holiday Range";
+  title.className = "calendar-holiday-range-popover__title";
+  title.textContent = "Holiday range";
   title.setAttribute("data-test-skedpal", "calendar-holiday-range-title");
   titleWrap.appendChild(title);
   const subtitle = document.createElement("p");
-  subtitle.className = "task-modal__subtitle calendar-holiday-range-popover__subtitle";
+  subtitle.className = "calendar-holiday-range-popover__subtitle";
   subtitle.textContent = formatHolidayRangeSubtitle(dateKey, isHoliday);
   subtitle.setAttribute("data-test-skedpal", "calendar-holiday-range-subtitle");
   titleWrap.appendChild(subtitle);
@@ -318,7 +271,8 @@ function buildHolidayRangeFields(dateKey) {
 
 function buildHolidayRangeSummaryNode(initialSummary) {
   const summary = document.createElement("div");
-  summary.className = "date-picker-summary calendar-holiday-range-popover__summary";
+  summary.className = "calendar-holiday-range-popover__summary";
+  summary.setAttribute("role", "status");
   summary.setAttribute("data-test-skedpal", "calendar-holiday-range-summary");
   const count = document.createElement("span");
   count.textContent = initialSummary.countLabel;
@@ -344,46 +298,34 @@ function buildHolidayRangePopoverBody(dateKey) {
   return body;
 }
 
-function buildHolidayRangePopoverFooter(isHoliday) {
+function buildHolidayRangePopoverFooter(showUnmark) {
   const footer = document.createElement("div");
   footer.className = "calendar-holiday-range-popover__footer";
   footer.setAttribute("data-test-skedpal", "calendar-holiday-range-footer");
   const actions = document.createElement("div");
   actions.className = "calendar-holiday-range-popover__actions";
   actions.setAttribute("data-test-skedpal", "calendar-holiday-range-actions");
-  actions.appendChild(createHolidayRangeAction(
-    "mark",
-    "Mark as holiday range",
-    "primary calendar-holiday-range-popover__action--primary",
-    checkboxCheckedIconSvg
-  ));
-  const secondaryActions = document.createElement("div");
-  secondaryActions.className = "calendar-holiday-range-popover__secondary-actions";
-  secondaryActions.setAttribute("data-test-skedpal", "calendar-holiday-range-secondary-actions");
-  secondaryActions.appendChild(createHolidayRangeAction("unmark", "Unmark range", "muted", removeIconSvg));
-  secondaryActions.appendChild(createHolidayRangeAction(
-    "toggle-day",
-    isHoliday ? "Unmark this day" : "Mark this day",
-    "muted",
-    removeIconSvg
-  ));
-  actions.appendChild(secondaryActions);
+  const unmark = createHolidayRangeAction("unmark", "Unmark range", "ghost");
+  unmark.hidden = !showUnmark;
+  actions.appendChild(unmark);
+  actions.appendChild(createHolidayRangeAction("mark", "Mark range", "primary"));
   footer.appendChild(actions);
   return footer;
 }
 
-function configureHolidayRangePopover(popover, dateKey) {
+function configureHolidayRangePopover(popover) {
   popover.className = "calendar-holiday-range-popover";
   popover.dataset.holidayRangePopover = "true";
-  popover.dataset.holidayStartDate = dateKey;
   popover.setAttribute("data-holiday-range-popover", "true");
   popover.setAttribute("data-test-skedpal", "calendar-holiday-range-popover");
+  popover.setAttribute("role", "dialog");
+  popover.setAttribute("aria-label", "Holiday range");
 }
 
 export function buildHolidayRangePopover(dateKey = "", settings = {}) {
   const isHoliday = normalizeHolidayDates(settings.holidayDates).includes(dateKey);
   const popover = document.createElement("div");
-  configureHolidayRangePopover(popover, dateKey);
+  configureHolidayRangePopover(popover);
   popover.appendChild(buildHolidayRangePopoverHeader(dateKey, isHoliday));
   popover.appendChild(buildHolidayRangePopoverBody(dateKey));
   popover.appendChild(buildHolidayRangePopoverFooter(isHoliday));
@@ -432,7 +374,7 @@ function isHolidayRangeWeekdaysOnly(popover) {
   return Boolean(popover?.querySelector?.('[data-holiday-range-input="weekdaysOnly"]')?.checked);
 }
 
-function syncHolidayRangePopoverSummary(popover) {
+function syncHolidayRangePopoverSummary(popover, holidayDates) {
   if (!popover) {return false;}
   const startValue = getHolidayRangeInputValue(popover, "start");
   const endValue = getHolidayRangeInputValue(popover, "end");
@@ -443,18 +385,23 @@ function syncHolidayRangePopoverSummary(popover) {
   const endDisplay = popover.querySelector?.('[data-holiday-range-display="end"]');
   const count = popover.querySelector?.('[data-holiday-range-summary="count"]');
   const range = popover.querySelector?.('[data-holiday-range-summary="range"]');
+  const unmark = popover.querySelector?.('[data-holiday-range-action="unmark"]');
   if (startDisplay) {startDisplay.textContent = formatHolidayRangeDateLabel(startValue);}
   if (endDisplay) {endDisplay.textContent = formatHolidayRangeDateLabel(endValue);}
   if (count) {count.textContent = summary.countLabel;}
   if (range) {range.textContent = summary.rangeLabel;}
+  if (unmark) {
+    const markedDates = new Set(normalizeHolidayDates(holidayDates));
+    unmark.hidden = !summary.selectedKeys.some((dateKey) => markedDates.has(dateKey));
+  }
   return true;
 }
 
-export function handleHolidayRangeInputChange(event) {
+export function handleHolidayRangeInputChange(event, settings = {}) {
   const target = event?.target?.closest?.("[data-holiday-range-input]");
   const popover = target?.closest?.('[data-holiday-range-popover="true"]');
   if (!target || !popover) {return false;}
-  return syncHolidayRangePopoverSummary(popover);
+  return syncHolidayRangePopoverSummary(popover, settings.holidayDates);
 }
 
 function openHolidayRangeDatePicker(input, options = {}) {
@@ -491,10 +438,6 @@ function handleHolidayRangeAction(actionButton, options = {}) {
   if (!action || !popover) {return false;}
   if (action === "close") {
     popover.remove();
-    return true;
-  }
-  if (action === "toggle-day") {
-    persistHolidayDateToggle(popover.dataset.holidayStartDate || "", options).catch(options.onError);
     return true;
   }
   persistHolidayDateRange(

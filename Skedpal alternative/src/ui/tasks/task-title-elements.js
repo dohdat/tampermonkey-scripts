@@ -1,4 +1,4 @@
-import { clockIconSvg } from "../constants.js";
+import { buildCustomTimeMapIndicator } from "../time-map-override-indicator.js";
 import { hasAnyTaskTimeMapOverride } from "./task-timemap-overrides-state.js";
 import { getTaskChecklistTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
 
@@ -24,11 +24,5 @@ export function buildTaskTitleText(task, titleMarkup, isSubtask) {
 
 export function buildTaskTitleModifiedTimeMapIcon(task) {
   if (!hasAnyTaskTimeMapOverride(task?.timeMapOverrides)) {return null;}
-  const icon = document.createElement("span");
-  icon.className = "task-title-modified-timemap";
-  icon.setAttribute("aria-hidden", "true");
-  icon.setAttribute("data-skedpal-tooltip", "This task uses a custom TimeMap");
-  icon.setAttribute("data-test-skedpal", "task-title-modified-timemap");
-  icon.innerHTML = clockIconSvg;
-  return icon;
+  return buildCustomTimeMapIndicator("task-title-modified-timemap");
 }

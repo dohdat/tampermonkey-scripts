@@ -76,7 +76,7 @@ describe("subsection modal layout", () => {
 
     assert.match(styles, /\.task-form-properties:not\(\[hidden\]\)\s*\{\s*display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
     assert.match(styles, /@media \(max-width:767px\)\s*\{[^@]+\.task-form-properties:not\(\[hidden\]\)\s*\{grid-template-columns:minmax\(0,1fr\)/);
-    assert.match(styles, /:is\(#task-title,#subsection-name\)\s*\{[^}]+font-size:var\(--font-size-tw-2xl\)/);
+    assert.match(styles, /:is\([^)]*#subsection-name\b[^)]*\)\s*\{[^}]+font-size:var\(--font-size-tw-2xl\)/);
     assert.match(styles, /\[data-task-property-layout="true"\]>\.task-modal__panel:has\(>\.task-modal__header\)>\.task-modal__actions\s*\{[^}]+flex:0 0 auto/);
     assert.ok(styles.includes(".subsection-deadline-input>.field-input-wrap.hidden{display:none!important}"));
     assert.ok(styles.includes('[data-test-skedpal="subsection-task-guests-picker"]:has(.calendar-guest-picker__input[aria-expanded="true"]){z-index:calc(var(--z-modal) + 2)}'));

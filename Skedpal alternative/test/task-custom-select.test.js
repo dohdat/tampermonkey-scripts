@@ -181,6 +181,7 @@ function installDom() {
 installDom();
 const {
   cleanupTaskCustomSelects,
+  closeTaskCustomSelectMenus,
   initTaskCustomSelects,
   syncTaskCustomSelects
 } = await import("../src/ui/tasks/task-custom-select.js");
@@ -270,6 +271,40 @@ describe("task custom select", () => {
     cleanupTaskCustomSelects();
   });
 
+  it("opens recurrence menus as popovers and closes them with the dialog or cleanup", () => {
+    const { parent, select } = buildSelect();
+    select.closest = (selector) => selector === "#repeat-modal" ? parent : null;
+    selects = [select];
+    const originalCss = globalThis.CSS;
+    globalThis.CSS = { supports: (property) => property === "position-area" };
+    const createElement = document.createElement;
+    document.createElement = (tagName) => {
+      const element = createElement(tagName);
+      element.showPopover = () => { element.popoverOpen = true; };
+      element.hidePopover = () => { element.popoverOpen = false; };
+      element.matches = (selector) => selector === ":popover-open" && element.popoverOpen;
+      return element;
+    };
+
+    try {
+      initTaskCustomSelects();
+      const [, trigger, menu] = select.parentNode.children;
+      assert.strictEqual(menu.getAttribute("popover"), "manual");
+      trigger.listeners.click[0]();
+      assert.strictEqual(menu.popoverOpen, true);
+      assert.strictEqual(trigger.getAttribute("aria-expanded"), "true");
+      closeTaskCustomSelectMenus();
+      assert.strictEqual(menu.popoverOpen, false);
+      assert.strictEqual(trigger.getAttribute("aria-expanded"), "false");
+      trigger.listeners.click[0]();
+      cleanupTaskCustomSelects();
+      assert.strictEqual(menu.popoverOpen, false);
+    } finally {
+      cleanupTaskCustomSelects();
+      globalThis.CSS = originalCss;
+    }
+  });
+
   it("syncs visible labels after programmatic native value updates", () => {
     const { select } = buildSelect();
     selects = [select];
@@ -282,6 +317,21 @@ describe("task custom select", () => {
     assert.strictEqual(trigger.children[0].textContent, "Saved pattern");
 
     cleanup();
+  });
+
+  it("keeps native selects visible when their picker can be styled", () => {
+    const { parent, select } = buildSelect();
+    selects = [select];
+    const originalCss = globalThis.CSS;
+    globalThis.CSS = { supports: () => true };
+    try {
+      const cleanup = initTaskCustomSelects();
+      assert.strictEqual(select.parentNode, parent);
+      assert.strictEqual(select.classList.contains("sr-only"), false);
+      cleanup();
+    } finally {
+      globalThis.CSS = originalCss;
+    }
   });
 
   it("keeps value unchanged for disabled or missing menu options", () => {

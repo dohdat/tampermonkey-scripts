@@ -83,7 +83,7 @@ const FIELD_DEFS = Object.freeze([
   },
   {
     key: "timeMap",
-    label: "Timemap",
+    label: "TimeMaps",
     iconSvg: timeMapIconSvg,
     fieldTestId: "task-bulk-edit-timemap-mode-field",
     inputKey: "timeMapMode",
@@ -104,7 +104,7 @@ const FIELD_DEFS = Object.freeze([
   },
   {
     key: "taskBatch",
-    label: "Batch",
+    label: "Task batch",
     iconSvg: taskBatchIconSvg,
     fieldTestId: "task-bulk-edit-task-batch-field",
     inputKey: "taskBatchInput",
@@ -233,14 +233,16 @@ function createMoreMenu() {
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.className = "task-bulk-edit-more-trigger";
-  trigger.textContent = "...";
+  trigger.textContent = "More";
   trigger.setAttribute("aria-haspopup", "true");
   trigger.setAttribute("aria-expanded", "false");
   trigger.setAttribute("aria-label", "More bulk edit actions");
+  trigger.setAttribute("aria-controls", "task-bulk-edit-more-panel");
   trigger.setAttribute("data-test-skedpal", "task-bulk-edit-more-trigger");
   wrapper.appendChild(trigger);
 
   const panel = document.createElement("div");
+  panel.id = "task-bulk-edit-more-panel";
   panel.className = "task-bulk-edit-more-panel hidden";
   panel.setAttribute("data-test-skedpal", "task-bulk-edit-more-panel");
   wrapper.appendChild(panel);
@@ -352,7 +354,12 @@ function ensureBulkEditMoreMenu(nodes) {
   let menu = getMoreMenu(nodes);
   if (!menu) {
     menu = createMoreMenu();
-    nodes.banner.appendChild(menu);
+    const actions = nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-actions"]');
+    if (actions) {
+      actions.insertBefore(menu, actions.firstChild);
+    } else {
+      nodes.banner.appendChild(menu);
+    }
   }
   const panel = getMorePanel(nodes);
   FIELD_DEFS.forEach((def) => {
@@ -409,8 +416,12 @@ export function closeBulkEditNestedFieldPopovers(nodes) {
 export function closeBulkEditFieldPopovers(nodes) {
   closeBulkEditNestedFieldPopovers(nodes);
   closeBulkEditMovePopover(nodes);
-  setHidden(getMorePanel(nodes), true);
-  getMoreTrigger(nodes)?.setAttribute?.("aria-expanded", "false");
+  setBulkEditMoreOpen(nodes, false);
+}
+
+export function setBulkEditMoreOpen(nodes, isOpen) {
+  setHidden(getMorePanel(nodes), !isOpen);
+  getMoreTrigger(nodes)?.setAttribute?.("aria-expanded", String(isOpen));
 }
 
 export function syncBulkEditFieldPills(nodes) {
@@ -439,6 +450,7 @@ export function focusBulkEditFieldPill(nodes, fieldKey = "") {
 
 function openBulkEditFieldPopover(nodes, def) {
   closeBulkEditMovePopover(nodes);
+  setBulkEditMoreOpen(nodes, MORE_FIELD_KEYS.has(def.key));
   FIELD_DEFS.forEach((candidate) => {
     const isOpen = candidate.key === def.key;
     setHidden(getPopoverPanel(nodes, candidate), !isOpen);
@@ -467,10 +479,9 @@ function handleMoreTriggerClick(nodes, event) {
   if (!trigger) {return false;}
   const panel = getMorePanel(nodes);
   const willOpen = panel?.classList?.contains?.("hidden");
-  setHidden(panel, !willOpen);
-  trigger.setAttribute?.("aria-expanded", willOpen ? "true" : "false");
-  if (!willOpen) {
-    closeBulkEditFieldPopovers(nodes);
+  closeBulkEditFieldPopovers(nodes);
+  if (willOpen) {
+    setBulkEditMoreOpen(nodes, true);
   }
   return true;
 }

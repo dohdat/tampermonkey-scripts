@@ -18,7 +18,7 @@ import { parseBulkEditZoneValue, renderBulkEditZoneOptions } from "./task-bulk-e
 import { applyBulkEditTaskBatchUpdate, parseBulkEditTaskBatchValue, renderBulkEditTaskBatchOptions } from "./task-bulk-edit-task-batch.js";
 import { runBulkEditReminderAction } from "./task-bulk-edit-actions.js";
 import { getBulkEditDurationSyncIntent, getBulkEditUnlinkedMinBlock, syncBulkEditInitialDurationSyncState } from "./task-bulk-edit-duration.js";
-import { closeBulkEditFieldPopovers, closeBulkEditNestedFieldPopovers, ensureBulkEditPopoverUi, focusBulkEditFieldPill, resetBulkEditFieldPills, setupBulkEditFieldControlListeners, setupBulkEditPopoverListeners } from "./task-bulk-edit-popovers.js";
+import { closeBulkEditFieldPopovers, closeBulkEditNestedFieldPopovers, ensureBulkEditPopoverUi, focusBulkEditFieldPill, resetBulkEditFieldPills, setBulkEditMoreOpen, setupBulkEditFieldControlListeners, setupBulkEditPopoverListeners } from "./task-bulk-edit-popovers.js";
 import { clearTaskSelection, getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
 import { clampMinBlockToDuration, getMinBlockDurationError } from "./task-duration-rules.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
@@ -518,7 +518,11 @@ function initializeBulkEditSelectionIds(selectionIds = []) {
 }
 
 function focusOpenedBulkEditBanner(nodes, focusField = "") {
-  if (focusField === "moveTo") {focusBulkEditMoveUi(nodes, state.settingsCache); return;}
+  if (focusField === "moveTo") {
+    setBulkEditMoreOpen(nodes, true);
+    focusBulkEditMoveUi(nodes, state.settingsCache);
+    return;
+  }
   if (focusBulkEditFieldPill(nodes, focusField)) {return;}
   const focusTarget = resolveBulkEditFocusTarget(nodes, focusField);
   if (focusTarget && typeof focusTarget.focus === "function") {focusTarget.focus({ preventScroll: true }); return;}

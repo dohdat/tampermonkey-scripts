@@ -46,6 +46,7 @@ class FakeElement {
   }
 
   appendChild(child) {
+    child.remove?.();
     child.parentNode = this;
     this.children.push(child);
     if (this.tagName === "SELECT" && child?.selected) {
@@ -58,6 +59,18 @@ class FakeElement {
     if (!this.parentNode) {return;}
     this.parentNode.children = this.parentNode.children.filter((child) => child !== this);
     this.parentNode = null;
+  }
+
+  before(node) {
+    node.remove();
+    const parent = this.parentNode;
+    parent.children.splice(parent.children.indexOf(this), 0, node);
+    node.parentNode = parent;
+  }
+
+  replaceWith(node) {
+    this.before(node);
+    this.remove();
   }
 
   addEventListener(type, handler) {
@@ -89,8 +102,15 @@ class FakeElement {
     return matches;
   }
 
-  querySelector() {
-    return null;
+  querySelector(selector) {
+    const testId = selector.match(/^\[data-test-skedpal="([^"]+)"\]$/)?.[1];
+    return testId ? findByTestAttr(this, testId) : null;
+  }
+
+  closest(selector) {
+    const testId = selector.match(/^\[data-test-skedpal="([^"]+)"\]$/)?.[1];
+    if (testId && this.dataset.testSkedpal === testId) {return this;}
+    return this.parentNode?.closest?.(selector) || null;
   }
 
   setCustomValidity(message) {
@@ -133,6 +153,32 @@ function findByTestAttr(root, value) {
     if (found) {return found;}
   }
   return null;
+}
+
+function setupTaskTemplateLayout() {
+  const wrap = elementMap.get("task-form-wrap");
+  const add = (testId, parent = wrap) => {
+    const node = new FakeElement();
+    node.setAttribute("data-test-skedpal", testId);
+    node.ownerDocument = { createComment: () => new FakeElement() };
+    return parent.appendChild(node);
+  };
+  const properties = add("task-form-properties");
+  const group = add("task-form-organization", properties);
+  properties.querySelectorAll = () => [group];
+  group.dataset.taskPropertyFields = "task-template-field task-zone-field";
+  const templateField = add("task-template-field");
+  templateField.appendChild(elementMap.get("task-template-select"));
+  const zone = add("task-zone-field");
+  const related = add("task-form-related");
+  const links = add("task-modal-section-notes");
+  [
+    "task-created-helper", "task-modal-section-title", "task-title-header", "task-title-field",
+    "task-duration-sync-slot", "task-min-block-wrap", "task-form-attachments",
+    "task-form-attach-image", "task-form-attachments-header"
+  ].forEach((testId) => add(testId));
+  domRefs.taskFormWrap = wrap;
+  return { wrap, properties, group, zone, related, links, templateField };
 }
 
 function findByDataset(root, key, value) {
@@ -3035,6 +3081,30 @@ describe("sections ui", () => {
     openTemplateEditor();
     openTemplateSubtaskEditor({ id: "tpl-4" }, { title: "No maps child" });
     assert.strictEqual(elementMap.get("task-title").value, "No maps child");
+  });
+
+  it("uses the task property layout for new and existing templates and their subtasks", () => {
+    const { wrap, properties, group, zone, related, links, templateField } = setupTaskTemplateLayout();
+    const template = { id: "tpl-1" };
+
+    for (const openEditor of [
+      () => openTemplateEditor(null),
+      () => openTemplateEditor(template),
+      () => openTemplateSubtaskEditor(template, null),
+      () => openTemplateSubtaskEditor(template, { id: "sub-1" })
+    ]) {
+      openEditor();
+      assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
+      assert.strictEqual(properties.hidden, false);
+      assert.strictEqual(zone.parentNode, group);
+      assert.strictEqual(links.parentNode, related);
+      assert.ok(templateField.classList.contains("hidden"));
+
+      resetTaskForm(true);
+      assert.strictEqual(wrap.dataset.taskPropertyLayout, undefined);
+      assert.strictEqual(zone.parentNode, wrap);
+      assert.ok(!templateField.classList.contains("hidden"));
+    }
   });
 
   it("returns false when subsection sync has no selected section or subsection", () => {

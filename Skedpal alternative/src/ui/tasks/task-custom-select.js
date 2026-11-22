@@ -16,6 +16,9 @@ function getSelectKey(select) {
 }
 
 function closeSelect(nodes) {
+  if (nodes.usePopover && nodes.menu.matches(":popover-open")) {
+    nodes.menu.hidePopover();
+  }
   nodes.menu.classList.add("hidden");
   nodes.trigger.setAttribute("aria-expanded", "false");
 }
@@ -23,6 +26,9 @@ function closeSelect(nodes) {
 function openSelect(nodes) {
   syncCustomSelect(nodes);
   nodes.menu.classList.remove("hidden");
+  if (nodes.usePopover) {
+    nodes.menu.showPopover();
+  }
   nodes.trigger.setAttribute("aria-expanded", "true");
 }
 
@@ -87,6 +93,9 @@ function enhanceSelect(select) {
   const caret = document.createElement("span");
   const menu = document.createElement("div");
   const menuId = `${select.id || key}-custom-menu`;
+  const usePopover = Boolean(select.closest?.("#repeat-modal")) &&
+    typeof menu.showPopover === "function" &&
+    globalThis.CSS?.supports("position-area", "block-end span-inline-end");
 
   wrap.className = "task-custom-select";
   wrap.setAttribute("data-test-skedpal", `${key}-custom-select`);
@@ -106,6 +115,9 @@ function enhanceSelect(select) {
   menu.className = "task-custom-select__menu priority-dropdown__menu hidden";
   menu.setAttribute("data-test-skedpal", `${key}-custom-menu`);
   menu.setAttribute("role", "listbox");
+  if (usePopover) {
+    menu.setAttribute("popover", "manual");
+  }
 
   parent.insertBefore(wrap, select);
   wrap.appendChild(select);
@@ -114,7 +126,7 @@ function enhanceSelect(select) {
   select.classList.add("sr-only", "task-custom-select__native");
   select.dataset.taskCustomSelectEnhanced = "true";
 
-  const nodes = { caret, key, menu, select, trigger, triggerLabel, wrap };
+  const nodes = { caret, key, menu, select, trigger, triggerLabel, usePopover, wrap };
   syncCustomSelect(nodes);
   return nodes;
 }
@@ -133,6 +145,8 @@ function closeOtherSelects(nodesList, activeNodes = null) {
 
 export function initTaskCustomSelects() {
   if (taskCustomSelectCleanup) {return taskCustomSelectCleanup;}
+  if (globalThis.CSS?.supports?.("appearance", "base-select")
+    && globalThis.CSS.supports("selector(select::picker(select))")) {return () => {};}
   const nodesList = resolveNativeTaskSelects().map(enhanceSelect).filter(Boolean);
   if (!nodesList.length) {return () => {};}
   taskCustomSelectNodes = nodesList;
@@ -187,6 +201,7 @@ export function initTaskCustomSelects() {
   taskCustomSelectCleanup = () => {
     cleanupFns.forEach((cleanup) => cleanup());
     nodesList.forEach((nodes) => {
+      closeSelect(nodes);
       nodes.select.classList.remove("sr-only", "task-custom-select__native");
       delete nodes.select.dataset.taskCustomSelectEnhanced;
       nodes.wrap.replaceWith(nodes.select);
@@ -199,6 +214,10 @@ export function initTaskCustomSelects() {
 
 export function syncTaskCustomSelects() {
   taskCustomSelectNodes.forEach((nodes) => syncCustomSelect(nodes));
+}
+
+export function closeTaskCustomSelectMenus() {
+  closeOtherSelects(taskCustomSelectNodes);
 }
 
 export function cleanupTaskCustomSelects() {

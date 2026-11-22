@@ -268,7 +268,6 @@ function createFakeDatePickerModal() {
   modal.id = "date-picker-modal";
   modal.classList.add("hidden");
   const nodes = {
-    subtitle: new FakeElement("div"),
     summaryValue: new FakeElement("div"),
     monthLabel: new FakeElement("div"),
     grid: new FakeElement("div"),
@@ -292,10 +291,8 @@ function createFakeDatePickerModal() {
     cancelBtn: new FakeElement("button"),
     applyBtn: new FakeElement("button"),
     footer: new FakeElement("div"),
-    summaryHint: new FakeElement("div")
   };
   const selectorMap = new Map([
-    ["#date-picker-subtitle", nodes.subtitle],
     ["#date-picker-summary-value", nodes.summaryValue],
     ["#date-picker-month", nodes.monthLabel],
     ["#date-picker-grid", nodes.grid],
@@ -319,7 +316,6 @@ function createFakeDatePickerModal() {
     ["[data-date-picker-cancel]", nodes.cancelBtn],
     ["[data-date-picker-apply]", nodes.applyBtn],
     ["[data-test-skedpal='date-picker-footer']", nodes.footer],
-    ["[data-test-skedpal='date-picker-summary-hint']", nodes.summaryHint]
   ]);
   modal.querySelector = (selector) => selectorMap.get(selector) || null;
   return { modal, nodes };

@@ -384,7 +384,7 @@ describe("task schedule group form", () => {
       assert.strictEqual(panel.style.left, "48px");
       assert.strictEqual(panel.style.top, "146px");
       assert.strictEqual(panel.style.width, "260px");
-      assert.strictEqual(panel.style.maxHeight, "322px");
+      assert.strictEqual(panel.style.maxHeight, "260px");
 
       closeTaskScheduleGroupPanel(domRefs);
       assert.strictEqual(panel.parentNode, originalParent);

@@ -1,4 +1,4 @@
-import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../constants.js";
+import { DATE_PICKER_UNTIL_RELEASE_LABEL, SUBSECTION_HOLD_UNTIL_RELEASE } from "../constants.js";
 
 export function shouldRenderIndefiniteQuickPick(state) {
   return state?.activeInput?.dataset?.datePickerIndefinite === "true";
@@ -23,7 +23,7 @@ export function isIndefiniteQuickPickValue(state, value) {
 export function buildIndefiniteQuickPickOption(state, sectionId) {
   if (sectionId !== "later" || !shouldRenderIndefiniteQuickPick(state)) {return null;}
   return {
-    label: "Until release",
+    label: DATE_PICKER_UNTIL_RELEASE_LABEL,
     metaLabel: "Indefinite",
     value: getIndefiniteQuickPickValue(state.activeInput)
   };

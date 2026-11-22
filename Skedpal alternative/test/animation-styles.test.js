@@ -108,8 +108,8 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-drag-edge-indicator{position:fixed;z-index:calc(var(--z-toolbar) + 5);pointer-events:none;"));
     assert.ok(css.includes('[data-test-skedpal="calendar-grid"] .calendar-event--dragging .calendar-event-time{display:flex!important;white-space:nowrap}'));
     assert.ok(css.includes(".calendar-event--external{"));
-    assert.ok(css.includes(".calendar-event--external{background:var(--color-slate-800)"));
-    assert.ok(css.includes(".calendar-event--draft{background:var(--color-slate-800)"));
+    assert.match(css, /\.calendar-event--external\{[^}]*background-color:var\(--color-slate-800\)/);
+    assert.match(css, /\.calendar-event--draft\{[^}]*background-color:var\(--color-slate-800\)/);
     assert.ok(css.includes(".calendar-now-indicator{position:absolute;z-index:2;"));
     assert.ok(css.includes(".calendar-event--past,.calendar-event--future-start{filter:saturate(.72) brightness(.78)}"));
     assert.ok(!css.includes(".calendar-event--past{opacity:"));

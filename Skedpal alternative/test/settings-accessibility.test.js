@@ -20,7 +20,7 @@ describe("settings accessibility", () => {
     assert.ok(markup.includes('data-test-skedpal="section-form-toggle"'));
     assert.ok(markup.includes('title="Add a new section"'));
     assert.ok(markup.includes('data-test-skedpal="task-background-select"'));
-    assert.ok(markup.includes('title="Choose whether cards use priority colors or TimeMap colors"'));
+    assert.ok(markup.includes('aria-labelledby="appearance-task-colors-title"'));
     assert.ok(markup.includes('data-test-skedpal="google-calendar-connect"'));
     assert.ok(markup.includes('title="Sign in with Google Calendar"'));
     assert.ok(markup.includes('data-test-skedpal="google-calendar-refresh"'));
@@ -120,12 +120,12 @@ describe("settings accessibility", () => {
     assert.ok(googleCalendarSource.includes('datasetKey: "calendarTimemapToggle"'));
     assert.ok(googleCalendarLayoutSource.includes('input.setAttribute("aria-label", label);'));
     assert.ok(googleCalendarLayoutSource.includes('field.title = label;'));
-    assert.ok(googleCalendarSource.includes("const expanded = false;"));
+    assert.ok(googleCalendarSource.includes('row.dataset.calendarExpanded = "false";'));
     assert.ok(!googleCalendarSource.includes("persistSettingsSafely(\n      { googleCalendarTaskSettings: settingsMap },\n      \"Failed to save calendar task settings.\"\n    );\n    renderCalendarList("));
     assert.ok(googleCalendarToggleSource.includes('expandedLabel: "Collapse Google Calendar"'));
     assert.ok(googleCalendarToggleSource.includes('collapsedLabel: "Show Google Calendar settings"'));
     assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-list-header"'));
-    assert.ok(googleCalendarLayoutSource.includes('data-test-skedpal", "google-calendar-advanced-toggle"'));
+    assert.ok(googleCalendarLayoutSource.includes('testId: "google-calendar-advanced-toggle"'));
     assert.ok(googleCalendarLayoutSource.includes('testId: "google-calendar-remove-button"'));
     assert.ok(googleCalendarLayoutSource.includes('Expand advanced calendar settings'));
     assert.ok(googleCalendarLayoutSource.includes("Remove ${calendarName} from this app"));

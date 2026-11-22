@@ -5,10 +5,8 @@ import {
   INDEX_NOT_FOUND,
   TWO,
   TASK_FUTURE_START_SEPARATOR_TEST_ID,
-  TASK_FUTURE_START_COLLAPSE_LABEL,
-  TASK_FUTURE_START_EXPAND_LABEL,
-  caretDownIconSvg,
-  caretRightIconSvg
+  TASK_FUTURE_START_SECTION_LABEL,
+  caretDownIconSvg
 } from "../constants.js";
 
 function isTaskStartingInFuture(task, now = new Date()) {
@@ -109,39 +107,32 @@ function buildFutureTaskSeparator(zoneId, futureTaskCount, isCollapsed) {
   const separator = document.createElement("button");
   separator.type = "button";
   separator.className = "task-future-start-separator";
-  if (isCollapsed) {
-    separator.classList.add("task-future-start-separator--collapsed");
-  } else {
-    separator.classList.remove("task-future-start-separator--collapsed");
-  }
   separator.dataset.toggleFutureStartCollapse = zoneId || "";
-  separator.dataset.futureTaskCount = String(Math.max(1, Number(futureTaskCount) || 1));
   separator.setAttribute("data-test-skedpal", TASK_FUTURE_START_SEPARATOR_TEST_ID);
   separator.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
-  separator.setAttribute(
-    "aria-label",
-    isCollapsed ? TASK_FUTURE_START_EXPAND_LABEL : TASK_FUTURE_START_COLLAPSE_LABEL
-  );
 
   const icon = document.createElement("span");
   icon.className = "task-future-start-separator__icon";
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("data-test-skedpal", "task-future-start-separator-icon");
-  icon.innerHTML = isCollapsed ? caretRightIconSvg : caretDownIconSvg;
+  icon.innerHTML = caretDownIconSvg;
 
-  const pill = document.createElement("span");
-  pill.className = "task-future-start-separator__pill";
-  pill.setAttribute("data-test-skedpal", "task-future-start-separator-pill");
-  if (isCollapsed) {
-    const summary = document.createElement("span");
-    summary.className = "task-future-start-separator__summary";
-    summary.setAttribute("data-test-skedpal", "task-future-start-separator-summary");
-    summary.textContent = `${futureTaskCount} task${futureTaskCount === 1 ? "" : "s"}`;
-    pill.appendChild(summary);
-  }
-  pill.appendChild(icon);
+  const label = document.createElement("span");
+  label.setAttribute("data-test-skedpal", "task-future-start-separator-label");
+  label.textContent = TASK_FUTURE_START_SECTION_LABEL;
 
-  separator.appendChild(pill);
+  const summary = document.createElement("span");
+  summary.className = "task-future-start-separator__summary";
+  summary.setAttribute("data-test-skedpal", "task-future-start-separator-summary");
+  summary.textContent = `${futureTaskCount} task${futureTaskCount === 1 ? "" : "s"}`;
+
+  const text = document.createElement("span");
+  text.className = "task-future-start-separator__text";
+  text.setAttribute("data-test-skedpal", "task-future-start-separator-text");
+  text.appendChild(label);
+  text.appendChild(summary);
+  separator.appendChild(icon);
+  separator.appendChild(text);
   return separator;
 }
 

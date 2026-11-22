@@ -34,7 +34,7 @@ import {
   syncWeeklyModeLabels,
   syncWeeklyMinimumGap
 } from "./repeat-weekly.js";
-import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
+import { closeTaskCustomSelectMenus, syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 import { setRepeatModalBodyLock } from "./repeat-modal-body-lock.js";
 import { syncRepeatSubtasksInOrderControl } from "./repeat-ordered.js";
 let repeatStoreReady = false;
@@ -153,6 +153,7 @@ export function openRepeatModal() {
   setParentModalsSuspended(true);
 }
 export function closeRepeatModal() {
+  closeTaskCustomSelectMenus();
   setParentModalsSuspended(false);
   const { repeatModal } = getRepeatRefs();
   if (repeatModal) {repeatModal.classList.add("hidden");}

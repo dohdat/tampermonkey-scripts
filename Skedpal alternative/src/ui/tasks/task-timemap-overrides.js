@@ -130,7 +130,8 @@ function createGlobalRangeBlock(rule) {
   block.className = "task-timemap-global-block";
   block.style.left = `${(start / TIME_MAP_MINUTES_IN_DAY) * ONE_HUNDRED}%`;
   block.style.width = `${(duration / TIME_MAP_MINUTES_IN_DAY) * ONE_HUNDRED}%`;
-  block.textContent = `Global: ${rule.startTime} - ${rule.endTime}`;
+  block.setAttribute("role", "img");
+  block.setAttribute("aria-label", `Global hours ${rule.startTime} to ${rule.endTime}`);
   block.setAttribute("data-test-skedpal", "task-timemap-global-block");
   return block;
 }
@@ -207,12 +208,12 @@ function setActiveOverrideContext(context = "task", options = {}) {
 
 function getOverrideSubtitle() {
   if (isBulkEditOverrideContext()) {
-    return "Gray ranges use the global TimeMap. Bright ranges override it for tasks updated in this bulk edit.";
+    return "Changes apply to the selected tasks.";
   }
   if (isSubsectionOverrideContext()) {
-    return "Gray ranges use the global TimeMap. Bright ranges override it for tasks created in this subsection.";
+    return "Changes apply to tasks created in this subsection.";
   }
-  return "Gray ranges use the global TimeMap. Bright ranges override it for this task.";
+  return "Changes apply to this task.";
 }
 
 function getActiveOverrideTaskTitle() {

@@ -553,7 +553,14 @@ describe("task bulk edit popovers", () => {
     ensureBulkEditPopoverUi(nodes);
     resetBulkEditFieldPills(nodes);
 
+    const moreTrigger = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-trigger"]');
+    const morePanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]');
+    assert.strictEqual(focusBulkEditFieldPill(nodes, "timeMap"), true);
+    assert.strictEqual(moreTrigger.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(morePanel.classList.contains("hidden"), false);
+
     assert.strictEqual(focusBulkEditFieldPill(nodes, "duration"), true);
+    assert.strictEqual(morePanel.classList.contains("hidden"), true);
     assert.strictEqual(nodes.durationInput.focusCalls, 1);
     assert.strictEqual(
       nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-duration-panel"]').classList.contains("hidden"),

@@ -22,7 +22,7 @@ export function ensureSortableStyles() {
 }
 .task-card-shell.${TASK_SELECTED_CLASS} > [data-test-skedpal="task-card-surface"] {
   border-radius: var(--radius-ui-sm);
-  box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);
+  box-shadow: inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), 0.65);
 }
 .task-card-shell:has(.task-title-row--editing).${TASK_SELECTED_CLASS} > [data-test-skedpal="task-card-surface"] {
   box-shadow: none;

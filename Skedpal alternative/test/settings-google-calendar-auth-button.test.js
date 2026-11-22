@@ -32,6 +32,7 @@ describe("Google Calendar auth button", () => {
     applyCalendarConnectButtonState(button, true);
 
     assert.strictEqual(button.textContent, "Reconnect");
+    assert.strictEqual(button.attributes["data-calendar-connected"], "true");
     assert.strictEqual(button.title, "Reconnect Google Calendar");
     assert.strictEqual(button.attributes["aria-label"], "Reconnect Google Calendar");
   });

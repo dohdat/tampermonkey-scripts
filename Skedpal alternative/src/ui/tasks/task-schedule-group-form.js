@@ -1,9 +1,5 @@
-import {
-  TASK_SCHEDULE_GROUP_MODE_SAME_DAY,
-  TASK_SCHEDULE_GROUP_PANEL_OFFSET_PX,
-  TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX,
-  TWO
-} from "../constants.js";
+import { TASK_SCHEDULE_GROUP_MODE_SAME_DAY } from "../constants.js";
+import { positionFloatingDropdown, resetFloatingDropdown } from "../floating-dropdown.js";
 import { collectTaskBatches } from "../task-batches.js";
 import {
   buildTaskSearchDropdownOptionButton,
@@ -11,7 +7,7 @@ import {
   normalizeTaskSearchDropdownText
 } from "./task-subsection-search.js";
 
-const panelPortalState = new WeakMap();
+const floatingClass = "task-schedule-group-panel--floating";
 
 function getTaskScheduleGroups(tasks = []) {
   return collectTaskBatches(tasks).map((batch) => ({
@@ -56,80 +52,12 @@ function setTaskScheduleGroupPanelOpen(domRefs, isOpen) {
   domRefs.taskScheduleGroupPanel?.classList?.toggle?.("hidden", !isOpen);
   getTaskScheduleGroupAnchor(domRefs)?.setAttribute?.("aria-expanded", isOpen ? "true" : "false");
   if (!isOpen) {
-    resetTaskScheduleGroupPanelPosition(domRefs.taskScheduleGroupPanel);
-    restoreTaskScheduleGroupPanel(domRefs.taskScheduleGroupPanel);
+    resetFloatingDropdown(domRefs.taskScheduleGroupPanel, floatingClass);
   }
-}
-
-function portalTaskScheduleGroupPanel(panel) {
-  const body = globalThis.document?.body;
-  if (!panel || !body || panel.parentNode === body) {return;}
-  if (!panelPortalState.has(panel)) {
-    panelPortalState.set(panel, {
-      parent: panel.parentNode,
-      nextSibling: panel.nextSibling
-    });
-  }
-  body.appendChild?.(panel);
-}
-
-function restoreTaskScheduleGroupPanel(panel) {
-  const state = panel ? panelPortalState.get(panel) : null;
-  if (!panel || !state?.parent) {return;}
-  if (state.nextSibling?.parentNode === state.parent) {
-    state.parent.insertBefore?.(panel, state.nextSibling);
-  } else {
-    state.parent.appendChild?.(panel);
-  }
-  panelPortalState.delete(panel);
-}
-
-function getViewportSize() {
-  const root = globalThis.document?.documentElement || {};
-  const win = globalThis.window || {};
-  return {
-    width: Number.isFinite(win.innerWidth) ? win.innerWidth : root.clientWidth,
-    height: Number.isFinite(win.innerHeight) ? win.innerHeight : root.clientHeight
-  };
-}
-
-function clampPanelLeft(left, width, viewportWidth) {
-  const padding = TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX;
-  const maxLeft = Math.max(padding, viewportWidth - width - padding);
-  return Math.min(Math.max(left, padding), maxLeft);
-}
-
-function resetTaskScheduleGroupPanelPosition(panel) {
-  if (!panel?.style) {return;}
-  panel.classList?.toggle?.("task-schedule-group-panel--floating", false);
-  panel.style.left = "";
-  panel.style.top = "";
-  panel.style.width = "";
-  panel.style.maxHeight = "";
 }
 
 export function positionTaskScheduleGroupPanel(domRefs) {
-  const input = getTaskScheduleGroupAnchor(domRefs);
-  const panel = domRefs.taskScheduleGroupPanel;
-  if (!input?.getBoundingClientRect || !panel?.style) {return false;}
-  portalTaskScheduleGroupPanel(panel);
-  const rect = input.getBoundingClientRect();
-  const viewport = getViewportSize();
-  const padding = TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX;
-  const offset = TASK_SCHEDULE_GROUP_PANEL_OFFSET_PX;
-  const width = Math.min(rect.width, Math.max(0, viewport.width - padding * TWO));
-  const left = clampPanelLeft(rect.left, width, viewport.width);
-  const top = Math.min(
-    Math.max(rect.bottom + offset, padding),
-    Math.max(padding, viewport.height - padding)
-  );
-  const maxHeight = Math.max(padding, viewport.height - top - padding);
-  panel.classList?.toggle?.("task-schedule-group-panel--floating", true);
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.width = `${width}px`;
-  panel.style.maxHeight = `${maxHeight}px`;
-  return true;
+  return positionFloatingDropdown(getTaskScheduleGroupAnchor(domRefs), domRefs.taskScheduleGroupPanel, floatingClass);
 }
 
 function buildTaskScheduleGroupOption(group, optionTestId = "task-schedule-group-option", selectedGroupId = "") {

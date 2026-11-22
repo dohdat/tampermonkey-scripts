@@ -440,7 +440,6 @@ describe("date picker suggested quick picks", () => {
     };
 
     const modal = new FakeElement("div");
-    const subtitle = new FakeElement("div");
     const summaryValue = new FakeElement("div");
     const monthLabel = new FakeElement("div");
     const grid = new FakeElement("div");
@@ -468,7 +467,6 @@ describe("date picker suggested quick picks", () => {
     const cancelBtn = new FakeElement("button");
     const applyBtn = new FakeElement("button");
     const footer = new FakeElement("div");
-    const summaryHint = new FakeElement("div");
     const input = new FakeElement("input");
     input.dataset.datePicker = "true";
     input.dataset.datePickerHours = "true";
@@ -488,7 +486,6 @@ describe("date picker suggested quick picks", () => {
     input.addEventListener("date-picker-close", onDatePickerClose);
 
     modal.querySelector = (selector) => {
-      if (selector === "#date-picker-subtitle") {return subtitle;}
       if (selector === "#date-picker-summary-value") {return summaryValue;}
       if (selector === "#date-picker-month") {return monthLabel;}
       if (selector === "#date-picker-grid") {return grid;}
@@ -512,7 +509,6 @@ describe("date picker suggested quick picks", () => {
       if (selector === "[data-date-picker-cancel]") {return cancelBtn;}
       if (selector === "[data-date-picker-apply]") {return applyBtn;}
       if (selector === "[data-test-skedpal='date-picker-footer']") {return footer;}
-      if (selector === "[data-test-skedpal='date-picker-summary-hint']") {return summaryHint;}
       return null;
     };
 
@@ -534,7 +530,6 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(modal.dataset.datePickerSkipOpenAnimation, undefined);
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(footer.classList.contains("hidden"), false);
-    assert.strictEqual(summaryHint.classList.contains("hidden"), false);
     assert.ok(quickSoon.children.length > 0);
     assert.ok(quickSoon.children.some((child) => child.children[0]?.textContent === "Today"));
     assert.strictEqual(quickSoon.children[0].children[0].textContent, "Today");
@@ -628,6 +623,7 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(indefiniteQuick.children[1].textContent, "Indefinite");
     quickLater.dispatchEvent({ type: "click", target: indefiniteQuick });
     assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(summaryValue.textContent, "Until release");
     assert.notStrictEqual(input.value, SUBSECTION_HOLD_UNTIL_RELEASE);
     applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
     assert.strictEqual(input.value, SUBSECTION_HOLD_UNTIL_RELEASE);
@@ -746,7 +742,6 @@ describe("date picker suggested quick picks", () => {
     };
 
     const modal = new FakeElement("div");
-    const subtitle = new FakeElement("div");
     const summaryValue = new FakeElement("div");
     const monthLabel = new FakeElement("div");
     const grid = new FakeElement("div");
@@ -762,13 +757,11 @@ describe("date picker suggested quick picks", () => {
     const cancelBtn = new FakeElement("button");
     const applyBtn = new FakeElement("button");
     const footer = new FakeElement("div");
-    const summaryHint = new FakeElement("div");
     const input = new FakeElement("input");
     input.dataset.datePicker = "true";
     input.dataset.datePickerManual = "true";
 
     modal.querySelector = (selector) => {
-      if (selector === "#date-picker-subtitle") {return subtitle;}
       if (selector === "#date-picker-summary-value") {return summaryValue;}
       if (selector === "#date-picker-month") {return monthLabel;}
       if (selector === "#date-picker-grid") {return grid;}
@@ -784,7 +777,6 @@ describe("date picker suggested quick picks", () => {
       if (selector === "[data-date-picker-cancel]") {return cancelBtn;}
       if (selector === "[data-date-picker-apply]") {return applyBtn;}
       if (selector === "[data-test-skedpal='date-picker-footer']") {return footer;}
-      if (selector === "[data-test-skedpal='date-picker-summary-hint']") {return summaryHint;}
       return null;
     };
 
@@ -969,7 +961,6 @@ describe("date picker suggested quick picks", () => {
     };
 
     const modal = new FakeElement("div");
-    const subtitle = new FakeElement("div");
     const summaryValue = new FakeElement("div");
     const monthLabel = new FakeElement("div");
     const grid = new FakeElement("div");
@@ -985,12 +976,10 @@ describe("date picker suggested quick picks", () => {
     const cancelBtn = new FakeElement("button");
     const applyBtn = new FakeElement("button");
     const footer = new FakeElement("div");
-    const summaryHint = new FakeElement("div");
     const input = new FakeElement("input");
     input.dataset.datePicker = "true";
 
     modal.querySelector = (selector) => {
-      if (selector === "#date-picker-subtitle") {return subtitle;}
       if (selector === "#date-picker-summary-value") {return summaryValue;}
       if (selector === "#date-picker-month") {return monthLabel;}
       if (selector === "#date-picker-grid") {return grid;}
@@ -1006,7 +995,6 @@ describe("date picker suggested quick picks", () => {
       if (selector === "[data-date-picker-cancel]") {return cancelBtn;}
       if (selector === "[data-date-picker-apply]") {return applyBtn;}
       if (selector === "[data-test-skedpal='date-picker-footer']") {return footer;}
-      if (selector === "[data-test-skedpal='date-picker-summary-hint']") {return summaryHint;}
       return null;
     };
 
@@ -1127,7 +1115,6 @@ describe("date picker suggested quick picks", () => {
     };
 
     const modal = new FakeElement("div");
-    const subtitle = new FakeElement("div");
     const summaryValue = new FakeElement("div");
     const monthLabel = new FakeElement("div");
     const grid = new FakeElement("div");
@@ -1143,12 +1130,10 @@ describe("date picker suggested quick picks", () => {
     const cancelBtn = new FakeElement("button");
     const applyBtn = new FakeElement("button");
     const footer = new FakeElement("div");
-    const summaryHint = new FakeElement("div");
     const input = new FakeElement("input");
     input.dataset.datePicker = "true";
 
     modal.querySelector = (selector) => {
-      if (selector === "#date-picker-subtitle") {return subtitle;}
       if (selector === "#date-picker-summary-value") {return summaryValue;}
       if (selector === "#date-picker-month") {return monthLabel;}
       if (selector === "#date-picker-grid") {return grid;}
@@ -1164,7 +1149,6 @@ describe("date picker suggested quick picks", () => {
       if (selector === "[data-date-picker-cancel]") {return cancelBtn;}
       if (selector === "[data-date-picker-apply]") {return applyBtn;}
       if (selector === "[data-test-skedpal='date-picker-footer']") {return footer;}
-      if (selector === "[data-test-skedpal='date-picker-summary-hint']") {return summaryHint;}
       return null;
     };
 
@@ -1194,7 +1178,6 @@ describe("date picker suggested quick picks", () => {
     quickSoon.dispatchEvent({ type: "click", target: quickButton });
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(footer.classList.contains("hidden"), false);
-    assert.strictEqual(summaryHint.classList.contains("hidden"), false);
     assert.strictEqual(input.value, "");
     applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
     assert.strictEqual(modal.classList.contains("hidden"), true);
@@ -1204,7 +1187,6 @@ describe("date picker suggested quick picks", () => {
     input.dispatchEvent(new Event("click", { bubbles: true }));
     jumpBtn.dispatchEvent({ type: "click", currentTarget: jumpBtn });
     assert.strictEqual(footer.classList.contains("hidden"), false);
-    assert.strictEqual(summaryHint.classList.contains("hidden"), false);
     prevBtn.dispatchEvent({ type: "click", currentTarget: prevBtn });
     nextBtn.dispatchEvent({ type: "click", currentTarget: nextBtn });
 
@@ -1318,7 +1300,6 @@ describe("date picker suggested quick picks", () => {
     };
 
     const modal = new FakeElement("div");
-    const subtitle = new FakeElement("div");
     const summaryValue = new FakeElement("div");
     const monthLabel = new FakeElement("div");
     const grid = new FakeElement("div");
@@ -1334,13 +1315,11 @@ describe("date picker suggested quick picks", () => {
     const cancelBtn = new FakeElement("button");
     const applyBtn = new FakeElement("button");
     const footer = new FakeElement("div");
-    const summaryHint = new FakeElement("div");
     const input = new FakeElement("input");
     input.dataset.datePicker = "true";
     input.dataset.datePickerManual = "true";
 
     modal.querySelector = (selector) => {
-      if (selector === "#date-picker-subtitle") {return subtitle;}
       if (selector === "#date-picker-summary-value") {return summaryValue;}
       if (selector === "#date-picker-month") {return monthLabel;}
       if (selector === "#date-picker-grid") {return grid;}
@@ -1356,7 +1335,6 @@ describe("date picker suggested quick picks", () => {
       if (selector === "[data-date-picker-cancel]") {return cancelBtn;}
       if (selector === "[data-date-picker-apply]") {return applyBtn;}
       if (selector === "[data-test-skedpal='date-picker-footer']") {return footer;}
-      if (selector === "[data-test-skedpal='date-picker-summary-hint']") {return summaryHint;}
       return null;
     };
 
@@ -1387,7 +1365,6 @@ describe("date picker suggested quick picks", () => {
     input.dispatchEvent(new Event("keydown", { key: "Enter" }));
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(footer.classList.contains("hidden"), false);
-    assert.strictEqual(summaryHint.classList.contains("hidden"), false);
     assert.ok(quickSoon.children.length > 0);
     const quickButton = quickSoon.children.find((child) => child.dataset?.datePickerQuick);
     assert.ok(quickButton);

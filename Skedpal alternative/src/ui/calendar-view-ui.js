@@ -78,23 +78,9 @@ export function updateCalendarTitle(viewMode) {
 }
 
 export function updateViewToggle(viewMode) {
-  const { calendarDayBtn, calendarThreeBtn, calendarWeekBtn, calendarMonthBtn } = domRefs;
+  const { calendarRangePicker } = domRefs;
   if (domRefs.appMainContent) {domRefs.appMainContent.dataset.calendarViewMode = viewMode || "day";}
-  if (calendarDayBtn) {
-    calendarDayBtn.classList.toggle("calendar-view-btn--active", viewMode === "day");
-  }
-  if (calendarThreeBtn) {
-    calendarThreeBtn.classList.toggle(
-      "calendar-view-btn--active",
-      viewMode === "three"
-    );
-  }
-  if (calendarWeekBtn) {
-    calendarWeekBtn.classList.toggle("calendar-view-btn--active", viewMode === "week");
-  }
-  if (calendarMonthBtn) {
-    calendarMonthBtn.classList.toggle("calendar-view-btn--active", viewMode === "month");
-  }
+  if (calendarRangePicker) {calendarRangePicker.value = viewMode;}
 }
 
 export function clearCalendarViewModeAnimation() {

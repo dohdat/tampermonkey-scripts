@@ -344,7 +344,7 @@ describe("task subsection search", () => {
     assert.strictEqual(refs.panel.classList.contains("task-subsection-search-panel--floating"), true);
     assert.strictEqual(refs.panel.style.left, "180px");
     assert.strictEqual(refs.panel.style.width, "220px");
-    assert.notStrictEqual(refs.panel.style.maxHeight, "");
+    assert.strictEqual(refs.panel.style.maxHeight, "260px");
 
     refs.trigger.trigger("click");
 
@@ -353,6 +353,34 @@ describe("task subsection search", () => {
     assert.strictEqual(refs.panel.style.left, "");
     assert.strictEqual(refs.panel.style.maxHeight, "");
 
+    cleanup();
+  });
+
+  it("caps long menus and keeps keyboard navigation within the selectable results", () => {
+    const refs = createRefs();
+    refs.emptyState = new FakeElement("p");
+    const cleanup = setupTaskSubsectionSearch(refs);
+    refs.trigger.trigger("click");
+    assert.strictEqual(refs.panel.style.maxHeight, "260px");
+    const [parent, first, second] = refs.optionsWrap.children;
+    assert.strictEqual(first.getAttribute("aria-selected"), "true");
+    refs.panel.trigger("keydown", { key: "ArrowDown", target: refs.searchInput });
+    assert.strictEqual(parent.focusCalls, 0);
+    assert.strictEqual(first.focusCalls, 1);
+    refs.panel.trigger("keydown", { key: "ArrowDown", target: first });
+    assert.strictEqual(second.focusCalls, 1);
+    refs.panel.trigger("keydown", { key: "Home", target: second });
+    assert.strictEqual(first.focusCalls, 2);
+    refs.panel.trigger("keydown", { key: "End", target: first });
+    assert.strictEqual(second.focusCalls, 2);
+    refs.panel.trigger("keydown", { key: "ArrowUp", target: second });
+    assert.strictEqual(first.focusCalls, 3);
+    refs.searchInput.value = "No matching result";
+    refs.searchInput.trigger("input");
+    assert.strictEqual(refs.emptyState.classList.contains("hidden"), false);
+    refs.panel.trigger("keydown", { key: "Escape", target: refs.searchInput });
+    assert.strictEqual(refs.trigger.getAttribute("aria-expanded"), "false");
+    assert.strictEqual(refs.trigger.focusCalls, 1);
     cleanup();
   });
 

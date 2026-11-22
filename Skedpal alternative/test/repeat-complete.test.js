@@ -165,7 +165,7 @@ describe("repeat complete modal", () => {
     state.tasksCache = [];
   });
 
-  it("renders a collapsed completed section with recent entries", () => {
+  it("shows recent completions alongside upcoming occurrences by default", () => {
     const task = {
       id: "task-1",
       title: "Repeat task",
@@ -186,7 +186,8 @@ describe("repeat complete modal", () => {
       "repeat-complete-completed-wrap"
     );
     assert.strictEqual(wraps.length, 1);
-    assert.strictEqual(wraps[0].className.includes("hidden"), true);
+    assert.strictEqual(wraps[0].className.includes("hidden"), false);
+    assert.strictEqual(separators[0].getAttribute("aria-expanded"), "true");
     const rows = findByTestId(
       domRefs.repeatCompleteList,
       "repeat-complete-completed-option"
@@ -195,7 +196,7 @@ describe("repeat complete modal", () => {
     assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
   });
 
-  it("can open the completed section for history-focused entry points", () => {
+  it("can restore the collapsed state of recent completions", () => {
     const task = {
       id: "task-expanded-history",
       title: "Repeat task",
@@ -204,14 +205,14 @@ describe("repeat complete modal", () => {
       completedOccurrences: buildCompletedIsoList(new Date(2026, 0, 10), 2)
     };
 
-    openRepeatCompleteModal(task, { expandCompleted: true });
+    openRepeatCompleteModal(task, { expandCompleted: false });
 
     const wraps = findByTestId(
       domRefs.repeatCompleteList,
       "repeat-complete-completed-wrap"
     );
     assert.strictEqual(wraps.length, 1);
-    assert.strictEqual(wraps[0].className.includes("hidden"), false);
+    assert.strictEqual(wraps[0].className.includes("hidden"), true);
   });
 
   it("marks handoff opens to skip entry animation and clears the flag on close", () => {
@@ -537,11 +538,8 @@ describe("repeat complete modal", () => {
     const timeIcons = findByTestId(domRefs.repeatCompleteList, "repeat-complete-time-icon");
 
     assert.strictEqual(separators.length, 1);
-    assert.strictEqual(separators[0].children.length, 1);
-    assert.strictEqual(
-      separators[0].textContent,
-      "Completed Jan 2026 (1 occurrence)"
-    );
+    assert.strictEqual(findByTestId(separators[0], "repeat-complete-separator-title")[0].textContent, "Recently completed");
+    assert.strictEqual(findByTestId(separators[0], "repeat-complete-separator-summary")[0].textContent, "Jan 2026 · 1 occurrence");
     assert.strictEqual(timeIcons.length, 0);
   });
 
@@ -1005,8 +1003,8 @@ describe("repeat complete modal", () => {
       );
 
       assert.strictEqual(outOfRangeWrap.length, 1);
-      assert.ok(outOfRangeSeparator[0].textContent.includes("(1 occurrence)"));
-      assert.ok(completedSeparator[0].textContent.includes("(1 occurrence)"));
+      assert.match(outOfRangeSeparator[0].textContent, / · 1 occurrence$/);
+      assert.match(completedSeparator[0].textContent, / · 1 occurrence$/);
     } finally {
       global.Date = OriginalDate;
     }
@@ -1106,7 +1104,7 @@ describe("repeat complete modal", () => {
       assert.ok(labels.length >= 1);
       assert.strictEqual(labels[0].textContent, "4/9/2026");
       assert.strictEqual(times[0].textContent, "8:30 PM - 9:00 PM");
-      assert.strictEqual(meta[0].textContent, "THU");
+      assert.strictEqual(meta[0].textContent, "Thu");
     } finally {
       global.Date = OriginalDate;
     }

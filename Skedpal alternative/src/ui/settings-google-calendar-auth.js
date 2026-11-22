@@ -67,6 +67,7 @@ export function applyCalendarConnectButtonState(button, isConnected = false) {
   button.textContent = copy.label;
   button.title = copy.title;
   button.setAttribute("aria-label", copy.ariaLabel);
+  button.setAttribute("data-calendar-connected", String(isConnected));
 }
 
 export function syncInitialCalendarAuthStatus(setCalendarStatus, setCalendarConnectButtonConnected = () => {}) {

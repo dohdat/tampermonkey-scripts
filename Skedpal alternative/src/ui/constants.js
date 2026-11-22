@@ -13,14 +13,14 @@ export const dayOptions = [
 export const TIME_MAP_MINUTES_IN_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR, TIME_MAP_MINUTE_STEP = FIFTEEN, TIMEMAP_DUPLICATE_PICKER_EDGE_PADDING_PX = TWELVE, TIMEMAP_DUPLICATE_DAY_PRESETS = Object.freeze([{ label: "Weekdays", days: [ONE, TWO, THREE, FOUR, FIVE] }, { label: "Weekends", days: [ZERO, SIX] }]);
 export const TIME_MAP_RULE_FALLBACK_SUFFIX = " (Fallback)", CALENDAR_CREATE_CLICK_STEP_MINUTES = 30;
 export const CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH = 36, TASK_REPEAT_DAY_MODE_DEFAULT = "completion";
-export const TIME_MAP_DEFAULT_START = "07:00", TIME_MAP_DEFAULT_END = "23:00", TIMEMAP_DUPLICATE_BUTTON_LABEL = "Duplicate", TIMEMAP_DUPLICATE_PICKER_LABEL = "Copy to", TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX = "Copying", TIMEMAP_DUPLICATE_PICKER_SUBTITLE_SUFFIX = "schedule to...", TIMEMAP_DUPLICATE_APPLY_LABEL = "Copy to", TIMEMAP_DUPLICATE_CANCEL_LABEL = "Close", CALENDAR_DRAG_EDGE_NAVIGATION_PX = SIXTY, CALENDAR_DRAG_EDGE_DWELL_MS = 500;
+export const TIME_MAP_DEFAULT_START = "07:00", TIME_MAP_DEFAULT_END = "23:00", TIMEMAP_DUPLICATE_BUTTON_LABEL = "Duplicate", TIMEMAP_DUPLICATE_PICKER_LABEL = "Copy schedule", TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX = "From", TIMEMAP_DUPLICATE_APPLY_LABEL = "Copy to", TIMEMAP_DUPLICATE_CANCEL_LABEL = "Close", CALENDAR_DRAG_EDGE_NAVIGATION_PX = SIXTY, CALENDAR_DRAG_EDGE_DWELL_MS = 500;
 export const TASK_TIMEMAP_OVERRIDE_EMPTY_MESSAGE = "No days selected - toggle days above to add them.";
 export const CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP = "timemap", CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH = "task-batch", CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE = "clear-date", CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES = "edit-notes";
 export const CALENDAR_EVENT_MODAL_NAVIGATION_EVENT = "skedpal:calendar-event-modal-navigation";
 export const TASK_AVAILABILITY_DEFAULT_START = "09:00", TASK_AVAILABILITY_DEFAULT_END = "23:59", TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT = FOURTEEN, TIME_MAP_DRAG_THRESHOLD_PX = FOUR, TIME_MAP_EDITOR_EDGE_GAP_PX = SIX;
 export const TIME_MAP_LABEL_HOURS = [ZERO, THREE, SIX, NINE, TWELVE, FIFTEEN, EIGHTEEN, TWENTY_ONE, TWENTY_FOUR];
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
-export const CALENDAR_ALL_DAY_LABEL = "All day", CALENDAR_ALL_DAY_VISIBLE_LIMIT = ONE, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE, CALENDAR_MONTH_EVENT_VISIBLE_LIMIT = THREE;
+export const CALENDAR_ALL_DAY_LABEL = "All day", CALENDAR_ALL_DAY_VISIBLE_LIMIT = TWO, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE, CALENDAR_MONTH_EVENT_VISIBLE_LIMIT = THREE;
 export const CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES = TWENTY_NINE;
 export const CALENDAR_HOLIDAY_RANGE_MAX_DAYS = 366;
 export const CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX = "Video link:";
@@ -67,8 +67,8 @@ export const REPORT_TIMEMAP_SEARCH_IGNORED_WORDS = Object.freeze([
   "to"
 ]);
 export const REPORT_SECTION_OPTIONS = Object.freeze([{ id: REPORT_SECTION_TIMEMAPS, label: "TimeMaps" }, { id: REPORT_SECTION_ZONES, label: "Zones" }, { id: REPORT_SECTION_REPEATS, label: "Repeats" }, { id: REPORT_SECTION_REMINDERS, label: "Reminders" }, { id: REPORT_SECTION_TASK_BATCHES, label: "Task Batches" }]);
-export const TASK_SCHEDULE_GROUP_PANEL_OFFSET_PX = SIX;
-export const TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX = TWELVE;
+export const DROPDOWN_PANEL_OFFSET_PX = SIX, DROPDOWN_PANEL_MAX_HEIGHT_PX = 260;
+export const DROPDOWN_PANEL_VIEWPORT_PADDING_PX = TWELVE;
 export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_GENERAL, label: "General" }, { id: SETTINGS_SECTION_THEME, label: "Appearance" },
   { id: SETTINGS_SECTION_RESCHEDULE, label: "Scheduling" }, { id: SETTINGS_SECTION_CALENDAR, label: "Calendar Sync" },
@@ -79,6 +79,8 @@ export const SETTINGS_SECTION_OPTIONS = Object.freeze([
   { id: SETTINGS_SECTION_TASK_BATCHES, label: "Task Batches" }, { id: SETTINGS_SECTION_SKILLS, label: "Skills" }, { id: SETTINGS_SECTION_BACKUP, label: "Backup" }
 ]);
 export const FAVORITE_DISCLOSURE_DURATION_MS = 180;
+export const GOOGLE_CALENDAR_SETTING_ROW_SELECTOR = "[data-test-skedpal='google-calendar-row']";
+export const GOOGLE_CALENDAR_SETTING_COLUMNS = Object.freeze({ default: "Default", sync: "Sync", tasks: "Tasks", timemaps: "TimeMaps" });
 export const FAVORITE_PREWARM_DELAY_MS = 80;
 export const REPORT_PREWARM_DELAY_MS = FAVORITE_PREWARM_DELAY_MS;
 export const DEFAULT_SUBSECTION_SHOW_WHEN_EMPTY_IN_FAVORITES = true;
@@ -255,7 +257,7 @@ export const TASK_REORDER_DROP_BEFORE_CLASS = "task-card-shell--reorder-drop-bef
 export const TASK_DROP_SETTLE_CLASS = "task-card-shell--drop-settle", TASK_DROP_SETTLE_HIGHLIGHT_MS = FIVE * ONE_HUNDRED + TWENTY;
 export const TASK_QUICK_ADD_CLASS = "task-card-shell--quick-add";
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
-export const TASK_FUTURE_START_SEPARATOR_TEST_ID = "task-future-start-separator", TASK_FUTURE_START_COLLAPSE_LABEL = "Collapse future-start tasks", TASK_FUTURE_START_EXPAND_LABEL = "Expand future-start tasks", TASK_SEQUENTIAL_FUTURE_BLOCKED_TOOLTIP_PREFIX = "Waiting for earlier sequential task";
+export const TASK_FUTURE_START_SEPARATOR_TEST_ID = "task-future-start-separator", TASK_FUTURE_START_SECTION_LABEL = "Starts later", TASK_SEQUENTIAL_FUTURE_BLOCKED_TOOLTIP_PREFIX = "Waiting for earlier sequential task";
 function queryByTestId(testId) { return document.querySelector ? document.querySelector(`[data-test-skedpal='${testId}']`) : null; }
 export const domRefs = {
   views: [...document.querySelectorAll(".view")],
@@ -570,9 +572,7 @@ export const domRefs = {
   calendarPrevBtn: document.getElementById("calendar-prev"),
   calendarNextBtn: document.getElementById("calendar-next"),
   calendarTodayBtn: document.getElementById("calendar-today"),
-  calendarDayBtn: document.getElementById("calendar-view-day"),
-  calendarThreeBtn: document.getElementById("calendar-view-three"),
-  calendarWeekBtn: document.getElementById("calendar-view-week"), calendarMonthBtn: document.getElementById("calendar-view-month"),
+  calendarRangePicker: document.getElementById("calendar-range-picker"),
   calendarEventModal: document.getElementById("calendar-event-modal"),
   calendarEventModalTitle: document.getElementById("calendar-event-modal-title"),
   calendarEventModalPriority: document.getElementById("calendar-event-modal-priority"),

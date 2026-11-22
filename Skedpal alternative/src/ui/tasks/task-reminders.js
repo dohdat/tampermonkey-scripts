@@ -21,7 +21,6 @@ let reminderZoomCleanup = null;
 let reminderZoomTarget = null;
 let reminderModalPersistenceOverrides = null;
 const REMINDER_MODAL_DEFAULT_TITLE = "Remind me";
-const REMINDER_MODAL_DEFAULT_SUBTITLE = "Choose a quick reminder or add one-time and repeating reminders.";
 const REMINDER_MODAL_DEFAULT_SAVE_LABEL = "Save reminders";
 
 function syncReminderAddButtons() {
@@ -241,14 +240,13 @@ function getSecondsAsDays(seconds) { const value = Number(seconds); return Numbe
 
 function ensureReminderButtons() {
   const { taskReminderDays } = domRefs;
-  if (!taskReminderDays || reminderDayButtons.size) {return;}
-  taskReminderDays.innerHTML = "";
+  if (!taskReminderDays || taskReminderDays.children?.length) {return;}
+  reminderDayButtons.clear();
   REMINDER_DAY_OPTIONS.forEach((days) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.dataset.reminderDay = String(days);
-    btn.className =
-      "reminder-day-btn rounded-full border-slate-700 bg-slate-900/60 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-lime-400";
+    btn.className = "reminder-day-btn";
     btn.textContent = `${days} day${days === 1 ? "" : "s"}`;
     btn.setAttribute("data-test-skedpal", "task-reminder-day-option");
     taskReminderDays.appendChild(btn);
@@ -258,10 +256,7 @@ function ensureReminderButtons() {
 
 function syncSelectedDayButtons() {
   reminderDayButtons.forEach((btn, day) => {
-    const active = selectedDays.has(day);
-    btn.classList.toggle("border-lime-400", active);
-    btn.classList.toggle("bg-lime-400/10", active);
-    btn.classList.toggle("text-lime-300", active);
+    btn.setAttribute("aria-pressed", String(selectedDays.has(day)));
   });
 }
 
@@ -286,7 +281,7 @@ function renderExistingReminders(task) {
     return a.days - b.days;
   });
   taskReminderExistingList.innerHTML = "";
-  taskReminderExistingEmpty.classList.add("hidden");
+  taskReminderExistingEmpty.textContent = "No reminders yet.";
   reminders.forEach((entry) => {
     taskReminderExistingList.appendChild(buildExistingReminderRow(entry));
   });
@@ -309,7 +304,7 @@ function getReminderTargetIds() { return Array.isArray(reminderTargetIds) ? remi
 
 function setReminderModalCopy({
   title = REMINDER_MODAL_DEFAULT_TITLE,
-  subtitle = REMINDER_MODAL_DEFAULT_SUBTITLE,
+  subtitle = "",
   saveLabel = REMINDER_MODAL_DEFAULT_SAVE_LABEL
 } = {}) {
   if (domRefs.taskReminderTitle) {domRefs.taskReminderTitle.textContent = title;}

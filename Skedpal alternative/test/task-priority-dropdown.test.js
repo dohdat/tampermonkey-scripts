@@ -279,6 +279,36 @@ describe("task priority dropdown", () => {
     assert.strictEqual(fixture.menu.classList.contains("hidden"), true);
   });
 
+  it("anchors the menu in the top layer and dismisses it without closing its dialog", async () => {
+    const { menu, trigger, wrap } = global.__priorityDropdownFixture;
+    const { cleanupTaskPriorityDropdown, initTaskPriorityDropdown } =
+      await import("../src/ui/tasks/task-priority-dropdown.js");
+    const originalCss = globalThis.CSS;
+    cleanupTaskPriorityDropdown();
+    globalThis.CSS = { supports: (name) => name === "anchor-scope" };
+    let open = false;
+    menu.showPopover = () => { open = true; };
+    menu.hidePopover = () => { open = false; };
+    menu.matches = (selector) => selector === ":popover-open" && open;
+    menu.removeAttribute = (name) => { delete menu.attributes[name]; };
+    try {
+      initTaskPriorityDropdown();
+      trigger.dispatchEvent(new Event("click"));
+      assert.strictEqual(open, true);
+      let stopped = false;
+      wrap.listeners.get("keydown")({ key: "Escape", stopPropagation: () => { stopped = true; } });
+      assert.strictEqual(open, false);
+      assert.strictEqual(stopped, true);
+      trigger.dispatchEvent(new Event("click"));
+      cleanupTaskPriorityDropdown();
+      assert.strictEqual(open, false);
+      assert.strictEqual(menu.getAttribute("popover"), undefined);
+    } finally {
+      cleanupTaskPriorityDropdown();
+      globalThis.CSS = originalCss;
+    }
+  });
+
   it("reuses cleanup while initialized and supports fallback metadata helpers", async () => {
     const fixture = global.__priorityDropdownFixture;
     const windowListeners = global.__priorityDropdownWindowListeners;

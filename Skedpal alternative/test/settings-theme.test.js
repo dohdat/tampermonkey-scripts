@@ -181,16 +181,32 @@ describe("settings theme", () => {
     const darkModeButton = createThemeModeButton("dark");
     const lightGroup = createThemeModeGroup("light");
     const darkGroup = createThemeModeGroup("dark");
-    darkModeButton.closest = (selector) => selector === "[data-theme-mode-option]" ? darkModeButton : null;
+    lightModeButton.closest = (selector) => selector === "[data-theme-mode-option]" ? lightModeButton : null;
     root = new FakeDocument(buttons, [], [], [], [], [], null, [lightModeButton, darkModeButton], [lightGroup, darkGroup]);
     const cleanup = initThemeSettings(() => {}, root);
 
-    root.listeners.click({ target: darkModeButton });
+    root.listeners.click({ target: lightModeButton });
 
-    assert.strictEqual(lightModeButton.attributes["aria-selected"], "false");
-    assert.strictEqual(darkModeButton.attributes["aria-selected"], "true");
-    assert.strictEqual(lightGroup.classList.contains("hidden"), true);
-    assert.strictEqual(darkGroup.classList.contains("hidden"), false);
+    assert.strictEqual(lightModeButton.attributes["aria-pressed"], "true");
+    assert.strictEqual(darkModeButton.attributes["aria-pressed"], "false");
+    assert.strictEqual(lightGroup.classList.contains("hidden"), false);
+    assert.strictEqual(darkGroup.classList.contains("hidden"), true);
+    assert.strictEqual(root.documentElement.dataset.themeId, "dark-graphite");
+    cleanup();
+  });
+
+  it("previews each palette using the colors it applies", () => {
+    const previewColors = buttons.map((button) => {
+      const colors = new Map();
+      button.style.setProperty = (name, value) => colors.set(name, value);
+      return colors;
+    });
+    const cleanup = initThemeSettings(() => {}, root);
+
+    assert.strictEqual(previewColors[0].get("--theme-preview-page"), "#18181b");
+    assert.strictEqual(previewColors[1].get("--theme-preview-page"), "#f0f9ff");
+    assert.strictEqual(previewColors[1].get("--theme-preview-panel"), "#ffffff");
+    assert.strictEqual(previewColors[1].get("--theme-preview-accent"), "#0284c7");
     cleanup();
   });
 

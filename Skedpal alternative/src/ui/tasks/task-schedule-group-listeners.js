@@ -61,6 +61,7 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   };
   const handleSearchInput = () => {
     filterTaskScheduleGroupOptions(domRefs, searchInput.value || "");
+    if (isTaskScheduleGroupPanelOpen(domRefs)) {positionTaskScheduleGroupPanel(domRefs);}
   };
   const handleSearchKeydown = (event) => {
     if (event?.key !== "Enter") {return;}
@@ -78,8 +79,9 @@ export function setupTaskScheduleGroupListeners(domRefs, cleanupFns, options = {
   };
   const handleClearClick = () => handleTaskScheduleGroupClearClick(domRefs);
   const handleSearchClearClick = () => handleTaskScheduleGroupSearchClearClick(domRefs);
-  const repositionOpenPanel = () => {
+  const repositionOpenPanel = (event) => {
     if (domRefs.taskScheduleGroupPanel?.classList?.contains?.("hidden")) {return;}
+    if (domRefs.taskScheduleGroupPanel?.contains?.(event?.target)) {return;}
     positionTaskScheduleGroupPanel(domRefs);
   };
   const handleOptionClick = (event) => {

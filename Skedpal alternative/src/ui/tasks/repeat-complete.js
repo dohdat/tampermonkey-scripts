@@ -320,7 +320,7 @@ function appendOutOfRangeSection({ task, outOfRange }) {
   repeatCompleteList.appendChild(outOfRangeWrap);
 }
 
-function appendCompletedSection({ task, completedEntries, expandCompleted = false }) {
+function appendCompletedSection({ task, completedEntries, expandCompleted }) {
   const { repeatCompleteList } = getRepeatCompleteRefs();
   if (!completedEntries.length || !repeatCompleteList) {return;}
   const limited = completedEntries.slice(0, REPEAT_COMPLETE_COMPLETED_LIMIT);
@@ -385,8 +385,12 @@ function setRepeatCompleteBodyLockState(repeatCompleteModal, options = {}) {
 }
 
 export function closeRepeatCompleteModal() {
-  const { repeatCompleteModal } = getRepeatCompleteRefs();
+  const { repeatCompleteModal, repeatCompleteList } = getRepeatCompleteRefs();
   const skippedBodyLock = repeatCompleteModal?.dataset?.repeatCompleteSkipBodyScrollLock === "true";
+  const scrollBody = repeatCompleteList?.parentElement;
+  if (scrollBody) {
+    scrollBody.scrollTop = 0;
+  }
   if (repeatCompleteModal) {
     repeatCompleteModal.classList.add("hidden");
     delete repeatCompleteModal.dataset.repeatCompleteTaskId;
@@ -418,7 +422,7 @@ export function openRepeatCompleteModal(task, options = {}) {
   const appendCompleted = () => appendCompletedSection({
     task,
     completedEntries,
-    expandCompleted: options.expandCompleted === true
+    expandCompleted: options.expandCompleted !== false
   });
   let defaultSelection = null;
   if (!occurrences.length) {

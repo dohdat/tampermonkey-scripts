@@ -24,30 +24,28 @@ function buildReminderRemoveButton(options = {}) {
 
 export function buildExistingReminderRow(entry) {
   const row = document.createElement("div");
-  row.className =
-    "task-reminder-row flex items-center justify-between gap-2 rounded-lg border-slate-800 bg-slate-950/60 px-3 py-2 text-xs text-slate-300";
+  row.className = "task-reminder-row";
   row.setAttribute("data-test-skedpal", "task-reminder-existing-item");
 
   const label = document.createElement("span");
   label.textContent = buildReminderLabel(entry);
   label.setAttribute("data-test-skedpal", "task-reminder-existing-label");
   row.appendChild(label);
-  row.appendChild(buildReminderRemoveButton({ reminderId: entry.id }));
 
   if (entry.dismissedAt) {
     const dismissed = document.createElement("span");
-    dismissed.className = "text-slate-500";
+    dismissed.className = "task-reminder-caption";
     dismissed.textContent = "Dismissed";
     dismissed.setAttribute("data-test-skedpal", "task-reminder-existing-dismissed");
     row.appendChild(dismissed);
   }
+  row.appendChild(buildReminderRemoveButton({ reminderId: entry.id }));
   return row;
 }
 
 export function buildPendingReminderRow(entry) {
   const row = document.createElement("div");
-  row.className =
-    "task-reminder-row task-reminder-row--pending flex items-center justify-between gap-2 rounded-lg border-slate-800 bg-slate-950/40 px-3 py-2 text-xs text-slate-300";
+  row.className = "task-reminder-row";
   row.setAttribute("data-test-skedpal", "task-reminder-pending-item");
 
   const label = document.createElement("span");

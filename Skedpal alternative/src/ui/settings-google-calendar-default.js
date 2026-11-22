@@ -1,3 +1,4 @@
+import { buildCalendarSettingCaption } from "./settings-google-calendar-layout.js";
 import { domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 
@@ -6,7 +7,7 @@ const { googleCalendarList } = domRefs;
 export function buildCalendarDefaultToggle(entry, selectedIds, defaultId) {
   const calendarName = entry?.summary || entry?.id || "calendar";
   const toggleLabel = document.createElement("label");
-  toggleLabel.className = "flex items-center justify-center text-xs text-slate-300";
+  toggleLabel.className = "calendar-sync-setting";
   toggleLabel.setAttribute("data-test-skedpal", "google-calendar-default-toggle-label");
   toggleLabel.title = `Set ${calendarName} as the default calendar`;
 
@@ -22,13 +23,8 @@ export function buildCalendarDefaultToggle(entry, selectedIds, defaultId) {
   toggle.title = `Set ${calendarName} as the default calendar`;
   toggle.setAttribute("aria-label", `Set ${calendarName} as the default calendar`);
 
-  const toggleText = document.createElement("span");
-  toggleText.textContent = "Default";
-  toggleText.className = "sr-only";
-  toggleText.setAttribute("data-test-skedpal", "google-calendar-default-toggle-text");
-
+  toggleLabel.appendChild(buildCalendarSettingCaption("default", "google-calendar-default-toggle-text"));
   toggleLabel.appendChild(toggle);
-  toggleLabel.appendChild(toggleText);
   return toggleLabel;
 }
 

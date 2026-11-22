@@ -41,7 +41,6 @@ export function applyCalendarEventDataset(block, item) {
 export function applyCalendarEventStyles(block, styles) {
   if (!styles) {return;}
   block.style.backgroundColor = styles.backgroundColor;
-  block.style.borderColor = styles.borderColor;
   block.style.setProperty?.("--calendar-event-accent-color", styles.borderColor);
   block.style["--calendar-event-accent-color"] = styles.borderColor;
 }

@@ -1,4 +1,4 @@
-import { getThemeOption, applyTheme, normalizePriorityColors } from "./theme.js";
+import { getThemeOption, applyTheme, normalizePriorityColors, themeVars } from "./theme.js";
 import { PRIORITY_COLOR_PRESETS, PRIORITY_COLOR_PRESET_ROW_LENGTHS, TASK_PRIORITY_COLOR_HEX } from "../core/constants.js";
 import { THEME_BOOTSTRAP_STORAGE_KEY } from "../core/constants.js";
 import { SIX } from "../constants.js";
@@ -164,7 +164,7 @@ export function syncThemeSettingUi(themeId, root = globalThis.document) {
 
 function syncThemeModeUi(mode, root = globalThis.document) {
   getThemeModeButtons(root).forEach((button) => {
-    button.setAttribute("aria-selected", button.dataset.themeModeOption === mode ? "true" : "false");
+    button.setAttribute("aria-pressed", button.dataset.themeModeOption === mode ? "true" : "false");
   });
   getThemeModeGroups(root).forEach((group) => {
     group.classList.toggle("hidden", group.dataset.themeModeGroup !== mode);
@@ -183,6 +183,12 @@ export function applyThemePreference(themeId, root = globalThis.document, priori
 }
 
 export function initThemeSettings(persistSettingsSafely, root = globalThis.document) {
+  getThemeButtons(root).forEach((button) => {
+    const { vars } = getThemeOption(button.dataset.themeOption);
+    button.style.setProperty("--theme-preview-page", vars["--color-slate-980"] ?? themeVars["--color-slate-980"]);
+    button.style.setProperty("--theme-preview-panel", vars["--color-slate-800"] ?? themeVars["--color-slate-800"]);
+    button.style.setProperty("--theme-preview-accent", vars["--color-lime-400"] ?? themeVars["--color-lime-400"]);
+  });
   renderPriorityColorPresets(root);
   const selectedTheme = syncThemeSettingUi(state.settingsCache?.themeId, root);
   const priorityColors = syncPriorityColorSettingUi(state.settingsCache?.priorityColors, root);

@@ -1,5 +1,6 @@
 import {
   DEFAULT_SCHEDULING_HORIZON_DAYS,
+  GOOGLE_CALENDAR_SETTING_ROW_SELECTOR,
   GOOGLE_CALENDAR_SYNC_MIN_DAYS
 } from "./constants.js";
 import { normalizeHorizonDays } from "./utils.js";
@@ -28,6 +29,7 @@ function buildCalendarSyncToggle(entry, calendarTaskSettings) {
     testId: "google-calendar-sync-toggle",
     calendarId: entry.id,
     datasetKey: "calendarSyncToggle",
+    column: "sync",
     label: `Sync scheduled events from ${calendarName}`,
     checked: Boolean(calendarTaskSettings.syncScheduledEvents)
   });
@@ -36,33 +38,26 @@ function buildCalendarSyncToggle(entry, calendarTaskSettings) {
 function buildCalendarSyncDaysField(entry, calendarTaskSettings) {
   const calendarName = entry?.summary || entry?.id || "calendar";
   const daysField = document.createElement("label");
-  daysField.className = "flex flex-col gap-1";
+  daysField.className = "calendar-sync-field";
   daysField.setAttribute("data-test-skedpal", "google-calendar-sync-days-field");
   daysField.dataset.calendarSyncDaysField = "true";
   const daysLabel = document.createElement("span");
-  daysLabel.className = "text-[11px] uppercase tracking-wide text-slate-500";
+  daysLabel.className = "calendar-sync-column-label";
   daysLabel.textContent = "Sync window (days)";
   daysLabel.setAttribute("data-test-skedpal", "google-calendar-sync-days-label");
   const daysInput = document.createElement("input");
   daysInput.type = "number";
   daysInput.min = String(GOOGLE_CALENDAR_SYNC_MIN_DAYS);
   daysInput.max = String(getMaxSyncDays());
-  daysInput.className =
-    "w-full rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 focus:border-lime-400 focus:outline-none";
+  daysInput.className = "field-input";
   daysInput.value = String(normalizeSyncDays(calendarTaskSettings.syncDays));
   daysInput.dataset.calendarSyncDays = "true";
   daysInput.dataset.calendarId = entry.id || "";
   daysInput.setAttribute("data-test-skedpal", "google-calendar-sync-days-input");
   daysInput.title = `Number of days to sync from ${calendarName}`;
   daysInput.setAttribute("aria-label", `Sync window in days for ${calendarName}`);
-  const daysHint = document.createElement("span");
-  daysHint.className = "text-[10px] text-slate-500";
-  daysHint.textContent = "Turn off Sync to disable.";
-  daysHint.setAttribute("data-test-skedpal", "google-calendar-sync-days-hint");
-
   daysField.appendChild(daysLabel);
   daysField.appendChild(daysInput);
-  daysField.appendChild(daysHint);
   return daysField;
 }
 
@@ -83,7 +78,7 @@ function setCalendarSyncControlsEnabled(row, enabled) {
 
 function handleCalendarSyncToggleChange(target, updateCalendarTaskSettings) {
   const calendarId = target?.dataset?.calendarId || "";
-  const row = target?.closest?.("[data-calendar-id]");
+  const row = target?.closest?.(GOOGLE_CALENDAR_SETTING_ROW_SELECTOR);
   setCalendarSyncControlsEnabled(row, Boolean(target?.checked));
   updateCalendarTaskSettings(calendarId, { syncScheduledEvents: Boolean(target?.checked) });
   invalidateExternalEventsCache();

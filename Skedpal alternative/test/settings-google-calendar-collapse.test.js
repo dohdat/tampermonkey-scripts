@@ -95,4 +95,31 @@ describe("settings google calendar collapse", () => {
     cleanup();
     assert.strictEqual(toggle.listeners.click, undefined);
   });
+
+  it("updates the sync window on the containing calendar row", async () => {
+    installDomStubs();
+    const { handleCalendarSyncToggleChange } = await import("../src/ui/settings-google-calendar-sync.js");
+    const toggle = new FakeElement();
+    const field = new FakeElement();
+    const input = new FakeElement();
+    const row = {
+      querySelector: () => field,
+      querySelectorAll: () => [input]
+    };
+    toggle.dataset.calendarId = "work";
+    toggle.closest = (selector) => selector === "[data-test-skedpal='google-calendar-row']" ? row : toggle;
+
+    toggle.checked = false;
+    handleCalendarSyncToggleChange(toggle, (id, patch) => {
+      assert.strictEqual(id, "work");
+      assert.deepStrictEqual(patch, { syncScheduledEvents: false });
+    });
+    assert.strictEqual(field.classList.contains("hidden"), true);
+    assert.strictEqual(input.disabled, true);
+
+    toggle.checked = true;
+    handleCalendarSyncToggleChange(toggle, () => {});
+    assert.strictEqual(field.classList.contains("hidden"), false);
+    assert.strictEqual(input.disabled, false);
+  });
 });

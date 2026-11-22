@@ -14,20 +14,6 @@ class FakeClassList {
   remove(value) {
     this.values.delete(value);
   }
-
-  toggle(value, force) {
-    if (force === undefined) {
-      if (this.values.has(value)) {this.values.delete(value);}
-      else {this.values.add(value);}
-      return;
-    }
-    if (force) {this.values.add(value);}
-    else {this.values.delete(value);}
-  }
-
-  contains(value) {
-    return this.values.has(value);
-  }
 }
 
 class FakeElement {
@@ -52,26 +38,6 @@ class FakeElement {
     return child;
   }
 
-  insertBefore(child, reference) {
-    child.parentElement = this;
-    const index = this.children.indexOf(reference);
-    if (index < 0) {
-      this.children.push(child);
-    } else {
-      this.children.splice(index, 0, child);
-    }
-    return child;
-  }
-
-  remove() {
-    const siblings = this.parentElement?.children || [];
-    const index = siblings.indexOf(this);
-    if (index >= 0) {
-      siblings.splice(index, 1);
-    }
-    this.parentElement = null;
-  }
-
   setAttribute(name, value) {
     this.attributes[name] = String(value);
     if (name.startsWith("data-")) {
@@ -84,12 +50,6 @@ class FakeElement {
 
   removeAttribute(name) {
     delete this.attributes[name];
-  }
-
-  querySelector(selector) {
-    const match = selector.match(/^\[data-test-skedpal='([^']+)'\]$/);
-    if (!match) {return null;}
-    return findByTestId(this, match[1]);
   }
 }
 
@@ -105,11 +65,12 @@ function findByTestId(root, testId) {
 function buildSeparator(zoneId, futureTaskCount = 2) {
   const separator = new FakeElement("task-future-start-separator");
   separator.dataset.toggleFutureStartCollapse = zoneId;
-  separator.dataset.futureTaskCount = String(futureTaskCount);
-  const pill = new FakeElement("task-future-start-separator-pill");
-  const icon = new FakeElement("task-future-start-separator-icon");
-  pill.appendChild(icon);
-  separator.appendChild(pill);
+  const label = new FakeElement("task-future-start-separator-label");
+  label.textContent = "Starts later";
+  const summary = new FakeElement("task-future-start-separator-summary");
+  summary.textContent = futureTaskCount === 1 ? "1 task" : "2 tasks";
+  separator.appendChild(label);
+  separator.appendChild(summary);
   return separator;
 }
 
@@ -133,12 +94,12 @@ describe("future-start collapse DOM sync", () => {
     const separator = buildSeparator(zoneId, 2);
     const futureA = buildTaskCard("future-a");
     const futureB = buildTaskCard("future-b");
+    const headerContent = [...separator.children];
     list.appendChild(todayCard);
     list.appendChild(separator);
     list.appendChild(futureA);
     list.appendChild(futureB);
     global.document = {
-      createElement: () => new FakeElement(),
       querySelectorAll: () => [separator]
     };
 
@@ -150,7 +111,6 @@ describe("future-start collapse DOM sync", () => {
     }, zoneId);
 
     assert.strictEqual(separator.attributes["aria-expanded"], "false");
-    assert.strictEqual(separator.classList.contains("task-future-start-separator--collapsed"), true);
     assert.strictEqual(findByTestId(separator, "task-future-start-separator-summary").textContent, "2 tasks");
     assert.strictEqual(futureA.hidden, true);
     assert.strictEqual(futureA.dataset.taskFutureStartHidden, "true");
@@ -165,8 +125,7 @@ describe("future-start collapse DOM sync", () => {
     }, zoneId);
 
     assert.strictEqual(separator.attributes["aria-expanded"], "true");
-    assert.strictEqual(separator.classList.contains("task-future-start-separator--collapsed"), false);
-    assert.strictEqual(findByTestId(separator, "task-future-start-separator-summary"), null);
+    assert.deepStrictEqual(separator.children, headerContent);
     assert.strictEqual(futureA.hidden, false);
     assert.strictEqual(futureA.dataset.taskFutureStartHidden, undefined);
     assert.strictEqual(futureB.hidden, false);
@@ -201,7 +160,6 @@ describe("future-start collapse DOM sync", () => {
     const zoneId = "section:one|subsection:two";
     const separator = buildSeparator(zoneId, 1);
     global.document = {
-      createElement: () => new FakeElement(),
       querySelectorAll: () => [separator]
     };
 
@@ -220,7 +178,6 @@ describe("future-start collapse DOM sync", () => {
     const zoneId = "section:one|subsection:two";
     const separator = new FakeElement("task-future-start-separator");
     separator.dataset.toggleFutureStartCollapse = zoneId;
-    separator.dataset.futureTaskCount = "1";
     global.document = {
       querySelectorAll: () => [separator]
     };

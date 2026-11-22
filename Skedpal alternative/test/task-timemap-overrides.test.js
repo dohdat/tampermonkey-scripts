@@ -205,6 +205,10 @@ describe("task TimeMap overrides UI", () => {
       stopPropagation() {}
     });
     const rows = elements.get("task-timemap-override-day-rows");
+    const reference = rows.querySelector("[data-test-skedpal='task-timemap-global-block']");
+    assert.strictEqual(reference.attributes["aria-label"], "Global hours 07:00 to 22:00");
+    assert.strictEqual(reference.attributes.role, "img");
+    assert.strictEqual(reference.textContent, "");
     const block = rows.querySelector("[data-block]");
     block.dataset.startMinute = "540";
     block.dataset.endMinute = "1080";
@@ -392,7 +396,7 @@ describe("task TimeMap overrides UI", () => {
     assert.strictEqual(elements.get("task-timemap-override-title").textContent, "Non-working hours override");
     assert.strictEqual(
       elements.get("task-timemap-override-subtitle").textContent,
-      "Gray ranges use the global TimeMap. Bright ranges override it for this task."
+      "Changes apply to this task."
     );
     cleanup();
   });

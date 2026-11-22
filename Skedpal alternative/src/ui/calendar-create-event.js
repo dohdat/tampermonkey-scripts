@@ -29,7 +29,6 @@ import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calenda
 import { HOUR_HEIGHT } from "./calendar-render.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
 import { closeCalendarEventModal, isCalendarEventModalOpen } from "./calendar-event-modal.js";
-import { resetCalendarModalPosition, scheduleCalendarEventModalPosition } from "./calendar-event-modal-layout.js";
 import { initModalKeyboardShortcuts, triggerModalFormSubmit } from "./modal-keyboard.js";
 
 const DEFAULT_DURATION_MIN = SIXTY;
@@ -41,8 +40,6 @@ let calendarRenderHandler = null;
 let draftBlock = null;
 let draftDayKey = "";
 let editExternalEventMeta = null;
-let activeCalendarCreateAnchor = null;
-const CALENDAR_CREATE_PANEL_SELECTOR = '[data-test-skedpal="calendar-create-panel"]';
 
 function getRuntime() { return globalThis.chrome?.runtime || null; }
 
@@ -212,38 +209,6 @@ function clearDraftBlock() {
   draftDayKey = "";
 }
 
-function resolveDraftAnchor() { return draftBlock?.getBoundingClientRect ? draftBlock : null; }
-
-function scheduleCalendarCreatePosition(anchorEl = null) {
-  scheduleCalendarEventModalPosition(
-    domRefs.calendarCreateModal,
-    anchorEl || activeCalendarCreateAnchor || resolveDraftAnchor(),
-    CALENDAR_CREATE_PANEL_SELECTOR
-  );
-}
-
-function buildCreateAnchor(dayCol, pointerX, pointerY) {
-  const rect = dayCol?.getBoundingClientRect?.();
-  if (!rect) {return null;}
-  const horizontalInset = 12;
-  const verticalInset = 12;
-  const left = Number.isFinite(pointerX)
-    ? Math.min(Math.max(pointerX, rect.left + horizontalInset), rect.right - horizontalInset)
-    : rect.right - horizontalInset;
-  const top = Number.isFinite(pointerY)
-    ? Math.min(Math.max(pointerY, rect.top + verticalInset), rect.bottom - verticalInset)
-    : rect.top + verticalInset;
-  return {
-    getBoundingClientRect: () => ({
-      left,
-      right: left + 1,
-      top,
-      bottom: top + 1,
-      width: 1, height: 1
-    })
-  };
-}
-
 function buildDraftBlock(dayCol, startMinutes, durationMinutes) {
   const block = document.createElement("div");
   block.className = "calendar-event calendar-event--draft";
@@ -303,7 +268,6 @@ function updateDraftFromInputs() {
     HOURS_PER_DAY * MINUTES_PER_HOUR - MIN_DURATION_MIN
   );
   renderDraftBlock({ dayKey, startMinutes, durationMinutes });
-  scheduleCalendarCreatePosition(resolveDraftAnchor());
 }
 
 function applyModalDefaults(options) {
@@ -326,7 +290,6 @@ export async function openCalendarCreateModal(options) {
   const { calendarCreateModal, calendarCreateTitle, calendarCreateCalendarSelect } = domRefs;
   if (!calendarCreateModal) {return;}
   editExternalEventMeta = null;
-  activeCalendarCreateAnchor = options?.anchorEl || null;
   setCalendarCreateMode(domRefs, "create");
   setCalendarSelectDisabled(false);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, true);
@@ -343,7 +306,6 @@ export async function openCalendarCreateModal(options) {
     durationMinutes: DEFAULT_DURATION_MIN
   });
   calendarCreateModal.classList.remove("hidden");
-  scheduleCalendarCreatePosition();
   const calendars = await requestCalendarList();
   const selectedId = resolveDefaultCalendarId(calendars);
   setCalendarOptions(calendarCreateCalendarSelect, calendars, selectedId);
@@ -352,13 +314,12 @@ export async function openCalendarCreateModal(options) {
   }, FIFTY);
 }
 
-export async function openCalendarEditModal(event, anchorEl = null) {
+export async function openCalendarEditModal(event) {
   const { calendarCreateModal, calendarCreateTitle, calendarCreateCalendarSelect } = domRefs;
   if (!calendarCreateModal || !event) {return false;}
   const defaults = resolveEditModalDefaults(event);
   if (!defaults) {return false;}
   clearDraftBlock();
-  activeCalendarCreateAnchor = anchorEl;
   editExternalEventMeta = {
     eventId: defaults.eventId,
     calendarId: defaults.calendarId
@@ -387,19 +348,17 @@ export async function openCalendarEditModal(event, anchorEl = null) {
     calendarCreateTitle.value = defaults.title;
   }
   calendarCreateModal.classList.remove("hidden");
-  scheduleCalendarCreatePosition();
   calendarCreateTitle?.focus?.({ preventScroll: true });
   await loadEditCalendarOptions(calendarCreateCalendarSelect, defaults.calendarId);
   return true;
 }
 
-export async function openCalendarDuplicateModal(event, anchorEl = null) {
+export async function openCalendarDuplicateModal(event) {
   const { calendarCreateModal, calendarCreateTitle, calendarCreateCalendarSelect } = domRefs;
   if (!calendarCreateModal || !event) {return false;}
   const defaults = resolveEditModalDefaults(event);
   if (!defaults) {return false;}
   clearDraftBlock();
-  activeCalendarCreateAnchor = anchorEl;
   editExternalEventMeta = null;
   setCalendarCreateMode(domRefs, "duplicate");
   setCalendarSelectDisabled(false);
@@ -419,7 +378,6 @@ export async function openCalendarDuplicateModal(event, anchorEl = null) {
   syncCalendarCreateDurationHelper();
   if (calendarCreateTitle) {calendarCreateTitle.value = defaults.title;}
   calendarCreateModal.classList.remove("hidden");
-  scheduleCalendarCreatePosition();
   calendarCreateTitle?.focus?.({ preventScroll: true });
   const calendars = await requestCalendarList();
   setCalendarOptions(calendarCreateCalendarSelect, calendars, defaults.calendarId, { includeMissingSelected: true });
@@ -436,7 +394,6 @@ async function loadEditCalendarOptions(select, calendarId) {
 function closeCalendarCreateModal() {
   const { calendarCreateModal } = domRefs;
   editExternalEventMeta = null;
-  activeCalendarCreateAnchor = null;
   setCalendarCreateMode(domRefs, "create");
   setCalendarSelectDisabled(false);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
@@ -445,7 +402,6 @@ function closeCalendarCreateModal() {
   clearCalendarDescriptionInput(domRefs);
   if (!calendarCreateModal) {return;}
   calendarCreateModal.classList.add("hidden");
-  resetCalendarModalPosition(calendarCreateModal, CALENDAR_CREATE_PANEL_SELECTOR);
   clearDraftBlock();
 }
 
@@ -559,8 +515,7 @@ export function openCalendarCreateFromClick(event) {
   );
   openCalendarCreateModal({
     dayKey: dayCol.dataset.day,
-    startMinutes: minutes,
-    anchorEl: buildCreateAnchor(dayCol, event.clientX, event.clientY)
+    startMinutes: minutes
   });
   return true;
 }
@@ -605,6 +560,7 @@ export function initCalendarCreateModal(options = {}) {
     });
     calendarCreateModal.dataset.modalReady = "false";
   };
+  const datePicker = document.getElementById("date-picker-modal");
   const cleanupKeyboardShortcuts = initModalKeyboardShortcuts([
     {
       getModal: () => domRefs.calendarCreateModal,
@@ -617,6 +573,10 @@ export function initCalendarCreateModal(options = {}) {
           run: () => triggerModalFormSubmit(domRefs.calendarCreateForm)
         }
       ]
+    },
+    {
+      getModal: () => isCalendarCreateModalOpen() ? datePicker : null,
+      onClose: () => datePicker.querySelector("[data-date-picker-cancel]")?.click()
     }
   ]);
   const cleanupExisting = calendarCreateCleanup;

@@ -1,4 +1,4 @@
-import { GOOGLE_CALENDAR_SYNC_MIN_DAYS, domRefs } from "./constants.js";
+import { GOOGLE_CALENDAR_SETTING_ROW_SELECTOR, GOOGLE_CALENDAR_SYNC_MIN_DAYS, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { invalidateExternalEventsCache } from "./calendar-external.js";
 import { saveCalendarListCache } from "./calendar-list-cache.js";
@@ -28,8 +28,7 @@ function createSectionOption(value, label, selected, testId) {
 }
 function buildCalendarSectionSelect(calendarId, selectedSectionId = "") {
   const select = document.createElement("select");
-  select.className =
-    "w-full rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 focus:border-lime-400 focus:outline-none";
+  select.className = "field-input";
   select.dataset.calendarTaskSection = "true";
   select.dataset.calendarId = calendarId || "";
   select.setAttribute("data-test-skedpal", "google-calendar-task-section-select");
@@ -51,8 +50,7 @@ function buildCalendarSectionSelect(calendarId, selectedSectionId = "") {
 }
 function buildCalendarSubsectionSelect(calendarId, sectionId, selectedSubsectionId = "") {
   const select = document.createElement("select");
-  select.className =
-    "w-full rounded-lg border-slate-800 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 focus:border-lime-400 focus:outline-none";
+  select.className = "field-input";
   select.dataset.calendarTaskSubsection = "true";
   select.dataset.calendarId = calendarId || "";
   select.setAttribute("data-test-skedpal", "google-calendar-task-subsection-select");
@@ -110,7 +108,7 @@ function buildCalendarCheckbox(entry, selectedIds) {
   const calendarName = entry?.summary || entry?.id || "calendar";
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
-  checkbox.className = "h-3.5 w-3.5 accent-lime-400";
+  checkbox.className = "h-3.5 w-3.5 shrink-0 accent-lime-400";
   checkbox.value = entry.id || "";
   checkbox.dataset.calendarSelect = "true";
   checkbox.dataset.calendarId = entry.id || "";
@@ -122,7 +120,7 @@ function buildCalendarCheckbox(entry, selectedIds) {
 }
 function buildCalendarColor(entry) {
   const color = document.createElement("span");
-  color.className = "h-2.5 w-2.5 rounded-full border-slate-700";
+  color.className = "calendar-sync-color";
   color.setAttribute("data-test-skedpal", "google-calendar-color");
   if (entry.backgroundColor) {
     color.style.backgroundColor = entry.backgroundColor;
@@ -131,10 +129,10 @@ function buildCalendarColor(entry) {
 }
 function buildCalendarMetaDetails(entry) {
   const details = document.createElement("div");
-  details.className = "flex flex-col";
+  details.className = "min-w-0";
   details.setAttribute("data-test-skedpal", "google-calendar-details");
   const name = document.createElement("span");
-  name.className = "text-[13px] font-semibold text-slate-100";
+  name.className = "calendar-sync-name";
   name.textContent = entry.summary || entry.id || "Untitled calendar";
   name.setAttribute("data-test-skedpal", "google-calendar-name");
   name.title = name.textContent;
@@ -146,6 +144,7 @@ function buildCalendarTaskToggle(entry, calendarTaskSettings) {
     testId: "google-calendar-task-toggle",
     calendarId: entry.id,
     datasetKey: "calendarTaskToggle",
+    column: "tasks",
     label: `Treat events from ${calendarName} as tasks`,
     checked: Boolean(calendarTaskSettings.treatAsTasks)
   });
@@ -157,6 +156,7 @@ function buildCalendarTimeMapToggle(entry, calendarTaskSettings) {
     testId: "google-calendar-timemap-toggle",
     calendarId: entry.id,
     datasetKey: "calendarTimemapToggle",
+    column: "timemaps",
     label: `Show ${calendarName} in allowed timemaps`,
     checked: calendarTaskSettings.showInAllowedTimeMaps !== false
   });
@@ -164,14 +164,14 @@ function buildCalendarTimeMapToggle(entry, calendarTaskSettings) {
 
 function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
   const selectRow = document.createElement("div");
-  selectRow.className = "grid gap-3 xl:grid-cols-2";
+  selectRow.className = "calendar-sync-task-fields";
   selectRow.setAttribute("data-test-skedpal", "google-calendar-task-selects");
   selectRow.dataset.calendarTaskSelects = "true";
   const sectionField = document.createElement("label");
-  sectionField.className = "flex flex-col gap-1";
+  sectionField.className = "calendar-sync-field";
   sectionField.setAttribute("data-test-skedpal", "google-calendar-task-section-field");
   const sectionLabel = document.createElement("span");
-  sectionLabel.className = "text-[11px] uppercase tracking-wide text-slate-500";
+  sectionLabel.className = "calendar-sync-column-label";
   sectionLabel.textContent = "Default section";
   sectionLabel.setAttribute("data-test-skedpal", "google-calendar-task-section-label");
   const sectionSelect = buildCalendarSectionSelect(
@@ -181,10 +181,10 @@ function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
   sectionField.appendChild(sectionLabel);
   sectionField.appendChild(sectionSelect);
   const subsectionField = document.createElement("label");
-  subsectionField.className = "flex flex-col gap-1";
+  subsectionField.className = "calendar-sync-field";
   subsectionField.setAttribute("data-test-skedpal", "google-calendar-task-subsection-field");
   const subsectionLabel = document.createElement("span");
-  subsectionLabel.className = "text-[11px] uppercase tracking-wide text-slate-500";
+  subsectionLabel.className = "calendar-sync-column-label";
   subsectionLabel.textContent = "Default subsection";
   subsectionLabel.setAttribute("data-test-skedpal", "google-calendar-task-subsection-label");
   const subsectionSelect = buildCalendarSubsectionSelect(
@@ -200,11 +200,11 @@ function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
 }
 function buildCalendarTaskOptions(entry, calendarTaskSettings) {
   const advanced = document.createElement("div");
-  advanced.className = "mt-3 hidden border-t border-slate-800/90 pt-3";
+  advanced.className = "calendar-sync-advanced hidden";
   advanced.setAttribute("data-test-skedpal", "google-calendar-advanced");
   advanced.setAttribute("aria-hidden", "true");
   const content = document.createElement("div");
-  content.className = "grid gap-3 rounded-xl bg-slate-950/60 p-3 xl:grid-cols-2";
+  content.className = "calendar-sync-advanced-fields";
   content.setAttribute("data-test-skedpal", "google-calendar-advanced-content");
   content.appendChild(buildCalendarSyncDaysField(entry, calendarTaskSettings));
   content.appendChild(buildCalendarTaskSelectRow(entry, calendarTaskSettings));
@@ -223,19 +223,16 @@ function syncCalendarAdvancedState(row) {
   setCalendarAdvancedExpanded(row, expanded, enabled);
 }
 function buildCalendarRow(entry, selectedIds, calendarTaskSettings) {
-  const expanded = false;
   const row = document.createElement("div");
-  row.className =
-    "group rounded-2xl border border-slate-800 bg-slate-950/60 px-3 py-3 text-slate-200 transition hover:border-lime-400/60";
+  row.className = "calendar-sync-row";
   row.setAttribute("data-test-skedpal", "google-calendar-row");
   row.dataset.calendarId = entry.id || "";
-  row.dataset.calendarExpanded = expanded ? "true" : "false";
+  row.dataset.calendarExpanded = "false";
   const header = document.createElement("div");
-  header.className =
-    "grid gap-3 md:grid-cols-[minmax(0,1fr)_64px_64px_64px_84px_36px_36px] md:items-center";
+  header.className = "calendar-sync-columns calendar-sync-row-heading";
   header.setAttribute("data-test-skedpal", "google-calendar-row-header");
   const left = document.createElement("div");
-  left.className = "flex min-w-0 items-center gap-3";
+  left.className = "calendar-sync-identity";
   left.setAttribute("data-test-skedpal", "google-calendar-row-left");
   left.appendChild(buildCalendarCheckbox(entry, selectedIds));
   left.appendChild(buildCalendarColor(entry));
@@ -246,8 +243,12 @@ function buildCalendarRow(entry, selectedIds, calendarTaskSettings) {
   header.appendChild(buildCalendarSyncToggle(entry, calendarTaskSettings));
   header.appendChild(buildCalendarTaskToggle(entry, calendarTaskSettings));
   header.appendChild(buildCalendarTimeMapToggle(entry, calendarTaskSettings));
-  header.appendChild(buildCalendarAdvancedToggle(expanded));
-  header.appendChild(buildCalendarRemoveButton(entry.summary || entry.id || "calendar"));
+  const actions = document.createElement("div");
+  actions.className = "calendar-sync-row-actions";
+  actions.setAttribute("data-test-skedpal", "google-calendar-row-actions");
+  actions.appendChild(buildCalendarAdvancedToggle());
+  actions.appendChild(buildCalendarRemoveButton(entry.summary || entry.id || "calendar"));
+  header.appendChild(actions);
   row.appendChild(header);
   row.appendChild(buildCalendarTaskOptions(entry, calendarTaskSettings));
   setCalendarTaskControlsEnabled(row, Boolean(calendarTaskSettings.treatAsTasks));
@@ -261,7 +262,7 @@ function renderCalendarList(calendars, selectedIds) {
   googleCalendarList.innerHTML = "";
   if (!visibleCalendars.length) {
     const empty = document.createElement("div");
-    empty.className = "rounded-xl border-dashed border-slate-800 bg-slate-950/40 px-3 py-2 text-xs text-slate-400";
+    empty.className = "calendar-sync-empty";
     empty.textContent = "No calendars found.";
     empty.setAttribute("data-test-skedpal", "google-calendar-empty");
     googleCalendarList.appendChild(empty);
@@ -361,9 +362,10 @@ function handleCalendarSelectionChange(persistSettingsSafely) {
   setCalendarStatus(ids.length ? `Selected ${ids.length} calendar(s).` : "No calendars selected.");
 }
 function handleCalendarTaskToggleChange(target, updateCalendarTaskSettings) {
-  const calendarId = target?.dataset?.calendarId || ""; const row = target?.closest?.("[data-calendar-id]");
+  const calendarId = target?.dataset?.calendarId || "";
+  const row = target?.closest?.(GOOGLE_CALENDAR_SETTING_ROW_SELECTOR);
   setCalendarTaskControlsEnabled(row, Boolean(target?.checked));
-  if (target?.checked) {row.dataset.calendarExpanded = "true";}
+  if (row && target?.checked) {row.dataset.calendarExpanded = "true";}
   syncCalendarAdvancedState(row);
   updateCalendarTaskSettings(calendarId, { treatAsTasks: Boolean(target?.checked) });
 }
@@ -377,7 +379,7 @@ function handleCalendarTimeMapToggleChange(target, updateCalendarTaskSettings) {
 function handleCalendarTaskSectionChange(target, updateCalendarTaskSettings) {
   const calendarId = target?.dataset?.calendarId || "";
   const sectionId = target?.value || "";
-  const row = target?.closest?.("[data-calendar-id]");
+  const row = target?.closest?.(GOOGLE_CALENDAR_SETTING_ROW_SELECTOR);
   const subsectionSelect = row?.querySelector?.("[data-calendar-task-subsection]");
   updateCalendarSubsectionOptions(subsectionSelect, sectionId, "");
   updateCalendarTaskSettings(calendarId, {
@@ -390,7 +392,7 @@ function handleCalendarTaskSubsectionChange(target, updateCalendarTaskSettings) 
   updateCalendarTaskSettings(calendarId, { subsectionId: target?.value || "" });
 }
 function handleCalendarRemoveClick(target, persistSettingsSafely) {
-  const row = target?.closest?.("[data-calendar-id]");
+  const row = target?.closest?.(GOOGLE_CALENDAR_SETTING_ROW_SELECTOR);
   const calendarId = row?.dataset?.calendarId || "";
   if (!calendarId) {return;}
   const calendarName =
@@ -427,16 +429,15 @@ function resolveCalendarListChangeActions(persistSettingsSafely, updateCalendarT
     ["select[data-calendar-task-subsection]", (target) => handleCalendarTaskSubsectionChange(target, updateCalendarTaskSettings)],
     ["input[data-calendar-sync-toggle]", (target) => {
       handleCalendarSyncSettingToggleChange(target, updateCalendarTaskSettings);
-      if (target?.checked) {
-        target.closest?.("[data-calendar-id]")?.setAttribute("data-calendar-expanded", "true");
-      }
-      syncCalendarAdvancedState(target.closest?.("[data-calendar-id]"));
+      const row = target.closest?.(GOOGLE_CALENDAR_SETTING_ROW_SELECTOR);
+      if (row && target.checked) {row.dataset.calendarExpanded = "true";}
+      syncCalendarAdvancedState(row);
     }],
     ["input[data-calendar-sync-days]", (target) => handleCalendarSyncDaysChange(target, updateCalendarTaskSettings)]
   ];
 }
 function handleCalendarAdvancedToggleClick(target) {
-  const row = target?.closest?.("[data-calendar-id]");
+  const row = target?.closest?.(GOOGLE_CALENDAR_SETTING_ROW_SELECTOR);
   if (!row) {return;}
   if (target.disabled) {return;}
   const expanded = row.dataset.calendarExpanded === "true";

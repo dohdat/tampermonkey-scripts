@@ -282,13 +282,9 @@ describe("task cards render", () => {
         container.children[1].dataset.toggleFutureStartCollapse,
         buildFutureTaskZoneId("section-1", "sub-1")
       );
-      assert.strictEqual(container.children[1].dataset.futureTaskCount, "1");
-      assert.strictEqual(container.children[1].children.length, 1);
-      assert.strictEqual(
-        container.children[1].children[0].attributes["data-test-skedpal"],
-        "task-future-start-separator-pill"
-      );
-      assert.strictEqual(container.children[1].children[0].children.length, 1);
+      const [label, summary] = container.children[1].children[1].children;
+      assert.strictEqual(label.textContent, "Starts later");
+      assert.strictEqual(summary.textContent, "1 task");
       assert.strictEqual(container.children[2].dataset.taskId, "t6");
     } finally {
       global.Date = OriginalDate;
@@ -377,12 +373,14 @@ describe("task cards render", () => {
 
     assert.strictEqual(container.children[1].attributes["aria-expanded"], "false");
     assert.strictEqual(
-      container.children[1].children[0].children[0].attributes["data-test-skedpal"],
+      container.children[1].children[1].children[1].attributes["data-test-skedpal"],
       "task-future-start-separator-summary"
     );
-    assert.strictEqual(container.children[1].children[0].children[0].textContent, "1 task");
+    const [label, summary] = container.children[1].children[1].children;
+    assert.strictEqual(label.textContent, "Starts later");
+    assert.strictEqual(summary.textContent, "1 task");
     assert.strictEqual(
-      container.children[1].children[0].children[1].attributes["data-test-skedpal"],
+      container.children[1].children[0].attributes["data-test-skedpal"],
       "task-future-start-separator-icon"
     );
     assert.strictEqual(container.children[2].hidden, true);
@@ -391,7 +389,7 @@ describe("task cards render", () => {
     assert.strictEqual(container.children[2].dataset.taskFutureStartHidden, "true");
   });
 
-  it("counts only future root task groups when collapsed", () => {
+  it("counts future root task groups without counting their subtasks", () => {
     const container = new FakeElement();
     const tasks = [
       {
@@ -452,7 +450,7 @@ describe("task cards render", () => {
     });
 
     assert.strictEqual(container.children[1].attributes["aria-expanded"], "false");
-    assert.strictEqual(container.children[1].children[0].children[0].textContent, "2 tasks");
+    assert.strictEqual(container.children[1].children[1].children[1].textContent, "2 tasks");
     assert.strictEqual(container.children[2].dataset.taskId, "t-parent-future");
     assert.strictEqual(container.children[3].dataset.taskId, "t-child-a");
     assert.strictEqual(container.children[4].dataset.taskId, "t-child-b");
@@ -463,7 +461,7 @@ describe("task cards render", () => {
     assert.strictEqual(container.children[5].hidden, true);
   });
 
-  it("renders only the caret inside the separator pill when expanded", () => {
+  it("shows the label, task count, and caret when expanded", () => {
     const container = new FakeElement();
     const tasks = [
       {
@@ -502,10 +500,12 @@ describe("task cards render", () => {
       now: new Date("2026-04-14T12:00:00.000Z")
     });
 
-    assert.strictEqual(
-      container.children[1].children[0].children[0].attributes["data-test-skedpal"],
-      "task-future-start-separator-icon"
-    );
+    const [caret, text] = container.children[1].children;
+    const [label, summary] = text.children;
+    assert.strictEqual(caret.attributes["data-test-skedpal"], "task-future-start-separator-icon");
+    assert.strictEqual(caret.attributes["aria-hidden"], "true");
+    assert.strictEqual(label.textContent, "Starts later");
+    assert.strictEqual(summary.textContent, "2 tasks");
   });
 
   it("skips the separator when every task starts later", () => {

@@ -335,7 +335,7 @@
         <button
           id="notification-zoom"
           type="button"
-          class="notification-banner__zoom hidden"
+          class="notification-banner__action hidden"
           data-test-skedpal="notification-zoom"
         >
           Zoom to task
@@ -343,7 +343,7 @@
         <button
           id="notification-undo"
           type="button"
-          class="notification-banner__undo"
+          class="notification-banner__action"
           data-test-skedpal="notification-undo"
         >
           Undo
@@ -352,7 +352,7 @@
           id="notification-close"
           type="button"
           class="modal-close-btn modal-close-btn--sm"
-          aria-label="Close notification"
+          aria-label="Dismiss notification"
           data-test-skedpal="notification-close"
         >
           <svg
@@ -370,7 +370,7 @@
               d="M6 18 17.94 6M18 18 6.06 6"
             ></path>
           </svg>
-          <span class="sr-only" data-test-skedpal="notification-close-label">Close notification</span>
+          <span class="sr-only" data-test-skedpal="notification-close-label">Dismiss notification</span>
         </button>
       </div>
       <section id="notifications" class="view hidden notification-view" data-test-skedpal="notifications-view">
@@ -618,7 +618,7 @@
         </div>
         <div
           id="task-bulk-edit-banner"
-          class="task-bulk-edit-panel hidden pointer-events-auto w-full max-w-full max-h-[min(72vh,34rem)] overflow-visible opacity-0 translate-y-2 scale-[0.98]"
+          class="task-bulk-edit-panel hidden pointer-events-auto opacity-0 translate-y-2 scale-[0.98]"
           role="dialog"
           aria-label="Edit selected tasks"
           tabindex="-1"
@@ -646,21 +646,6 @@
             >
               0 selected
             </span>
-            <span class="task-bulk-edit-panel__dot" aria-hidden="true" data-test-skedpal="task-bulk-edit-divider-dot"></span>
-            <span class="task-bulk-edit-panel__title" data-test-skedpal="task-bulk-edit-eyebrow">
-              Bulk edit
-            </span>
-            <span class="sr-only" data-test-skedpal="task-bulk-edit-drag-note">Drag disabled</span>
-            <div class="task-bulk-edit-panel__top-actions" data-test-skedpal="task-bulk-edit-actions">
-              <button
-                id="task-bulk-edit-apply"
-                type="button"
-                class="task-bulk-edit-panel__top-button task-bulk-edit-panel__top-button--apply"
-                data-test-skedpal="task-bulk-edit-apply"
-              >
-                Apply
-              </button>
-            </div>
           </div>
           <div class="task-bulk-edit-panel__fields" data-test-skedpal="task-bulk-edit-fields">
             <label class="field min-w-0" data-test-skedpal="task-bulk-edit-priority-field">
@@ -870,19 +855,20 @@
                 <button
                   id="task-bulk-edit-move-to-trigger"
                   type="button"
-                  class="field-input flex w-full items-center justify-between gap-2 text-[11px] py-1"
+                  class="task-bulk-edit-pill task-bulk-edit-move-trigger"
+                  aria-controls="task-bulk-edit-move-to-panel"
                   aria-haspopup="true"
                   aria-expanded="false"
                   data-test-skedpal="task-bulk-edit-move-to-trigger"
                 >
                   <span
                     id="task-bulk-edit-move-to-summary"
-                    class="truncate text-left"
+                    class="task-bulk-edit-pill__label"
                     data-test-skedpal="task-bulk-edit-move-to-summary"
                   >
                     Move to
                   </span>
-                  <span class="text-slate-400" aria-hidden="true" data-test-skedpal="task-bulk-edit-move-to-caret">›</span>
+                  <span class="task-bulk-edit-move-caret" aria-hidden="true" data-test-skedpal="task-bulk-edit-move-to-caret">›</span>
                 </button>
                 <input
                   id="task-bulk-edit-move-to"
@@ -892,20 +878,20 @@
                 />
                 <div
                   id="task-bulk-edit-move-to-panel"
-                  class="hidden absolute bottom-full left-0 z-30 mb-2 w-64 rounded-xl border border-slate-800 bg-slate-950/95 p-1 shadow-2xl"
+                  class="task-bulk-edit-move-panel hidden"
                   data-test-skedpal="task-bulk-edit-move-to-panel"
                 >
                   <input
                     id="task-bulk-edit-move-to-search"
                     type="text"
-                    class="mb-1 w-full rounded-lg border border-slate-700 bg-slate-950/80 px-2 py-1 text-xs text-slate-100 outline-none placeholder:text-slate-500 focus:border-lime-400"
-                    placeholder="Search..."
+                    class="task-bulk-edit-move-search"
+                    placeholder="Find a destination"
+                    aria-label="Find a destination"
                     autocomplete="off"
                     data-test-skedpal="task-bulk-edit-move-to-search"
                   />
                   <div
                     id="task-bulk-edit-move-to-options"
-                    class="max-h-[220px] overflow-y-auto"
                     data-test-skedpal="task-bulk-edit-move-to-options"
                   ></div>
                   <div
@@ -918,6 +904,9 @@
                 </div>
               </div>
             </label>
+          </div>
+          <div class="task-bulk-edit-panel__top-actions" data-test-skedpal="task-bulk-edit-actions">
+            <button id="task-bulk-edit-apply" type="button" class="btn primary" data-test-skedpal="task-bulk-edit-apply">Apply</button>
           </div>
           <div class="task-bulk-edit-panel__timemaps" data-test-skedpal="task-bulk-edit-timemap-wrap">
             <input
@@ -1045,42 +1034,13 @@
               </div>
             </div>
             <div class="calendar-toolbar-actions flex flex-wrap items-center justify-end gap-2" data-test-skedpal="calendar-toolbar-actions">
-              <div
-                class="calendar-view-day-only inline-flex rounded-xl border-slate-800 bg-slate-950/80 p-1 text-xs"
-                data-test-skedpal="calendar-view-day-only"
-              >
-                <button
-                  id="calendar-view-day"
-                  type="button"
-                  class="calendar-view-btn"
-                  data-test-skedpal="calendar-view-day"
-                >
-                  Day
-                </button>
-                <button
-                  id="calendar-view-three"
-                  type="button"
-                  class="calendar-view-btn"
-                  data-test-skedpal="calendar-view-three"
-                >
-                  3 Days
-                </button>
-                <button
-                  id="calendar-view-week"
-                  type="button"
-                  class="calendar-view-btn"
-                  data-test-skedpal="calendar-view-week"
-                >
-                  Week
-                </button>
-                <button
-                  id="calendar-view-month"
-                  type="button"
-                  class="calendar-view-btn"
-                  data-test-skedpal="calendar-view-month"
-                >
-                  Month
-                </button>
+              <div class="calendar-view-day-only" data-test-skedpal="calendar-view-day-only">
+                <select id="calendar-range-picker" class="field-input calendar-range-picker" aria-label="Calendar range" data-test-skedpal="calendar-range-picker">
+                  <option value="day" data-test-skedpal="calendar-view-day">Day</option>
+                  <option value="three" data-test-skedpal="calendar-view-three">3 days</option>
+                  <option value="week" data-test-skedpal="calendar-view-week">Week</option>
+                  <option value="month" data-test-skedpal="calendar-view-month">Month</option>
+                </select>
               </div>
               <div class="inline-flex items-center" data-test-skedpal="calendar-reschedule-slot"></div>
               <div data-test-skedpal="calendar-split-toggle-slot"></div>
@@ -1575,46 +1535,63 @@
               <header class="workspace-panel-heading" data-test-skedpal="settings-appearance-header">
                 <h2 class="settings-panel-title" data-test-skedpal="settings-appearance-title">Appearance</h2>
               </header>
-              <div class="settings-theme-panel__header" data-test-skedpal="settings-theme-header">
-                <h3 class="settings-theme-panel__title" data-test-skedpal="settings-theme-title">Theme</h3>
-                <p class="settings-theme-panel__subtitle" data-test-skedpal="settings-theme-subtitle">Choose a color theme for your workspace.</p>
-              </div>
-              <div class="settings-theme-mode-tabs" data-test-skedpal="settings-theme-mode-tabs" role="tablist" aria-label="Theme appearance">
-                <button type="button" class="settings-theme-mode-tab" role="tab" data-theme-mode-option="light" data-test-skedpal="settings-theme-mode-light" aria-selected="true">Light</button>
-                <button type="button" class="settings-theme-mode-tab" role="tab" data-theme-mode-option="dark" data-test-skedpal="settings-theme-mode-dark" aria-selected="false">Dark</button>
-              </div>
-              <div class="settings-theme-group" data-test-skedpal="settings-theme-light-group" data-theme-mode-group="light">
-                <div class="settings-theme-grid" data-test-skedpal="settings-theme-light-options">
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-daylight" aria-pressed="false">Daylight</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-sky" aria-pressed="false">Sky</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-lilac" aria-pressed="false">Lilac</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-blush" aria-pressed="false">Blush</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-mint" aria-pressed="false">Mint</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-sand" aria-pressed="false">Sand</button>
+              <div class="settings-property-row" data-test-skedpal="settings-theme-header">
+                <h3 class="settings-theme-panel__title" data-test-skedpal="settings-theme-title">Workspace theme</h3>
+                <div class="settings-theme-mode-tabs" data-test-skedpal="settings-theme-mode-tabs" role="group" aria-label="Browse theme palettes">
+                  <button type="button" class="settings-theme-mode-tab" data-theme-mode-option="light" data-test-skedpal="settings-theme-mode-light" aria-pressed="false">Light</button>
+                  <button type="button" class="settings-theme-mode-tab" data-theme-mode-option="dark" data-test-skedpal="settings-theme-mode-dark" aria-pressed="true">Dark</button>
                 </div>
               </div>
-              <div class="settings-theme-group hidden" data-test-skedpal="settings-theme-dark-group" data-theme-mode-group="dark">
-                <div class="settings-theme-grid" data-test-skedpal="settings-theme-dark-options">
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-graphite" aria-pressed="true">Graphite</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-midnight" aria-pressed="false">Midnight</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-violet" aria-pressed="false">Violet</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-forest" aria-pressed="false">Forest</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-ocean" aria-pressed="false">Ocean</button>
-                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-ember" aria-pressed="false">Ember</button>
+              <div class="settings-theme-group hidden" data-test-skedpal="settings-theme-light-group" data-theme-mode-group="light">
+                <div class="settings-theme-grid" data-test-skedpal="settings-theme-light-options" role="group" aria-label="Light themes">
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-daylight" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Daylight</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-sky" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Sky</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-lilac" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Lilac</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-blush" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Blush</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-mint" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Mint</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="light-sand" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Sand</button>
                 </div>
               </div>
-              <div class="settings-theme-group" data-test-skedpal="settings-theme-priority-group">
-                <div class="settings-theme-group__heading">
-                  <h3 class="settings-theme-group__title" data-test-skedpal="settings-theme-priority-title">Priority colors</h3>
-                  <button type="button" class="settings-theme-priority-reset" data-test-skedpal="priority-colors-reset" data-priority-colors-reset>Reset</button>
+              <div class="settings-theme-group" data-test-skedpal="settings-theme-dark-group" data-theme-mode-group="dark">
+                <div class="settings-theme-grid" data-test-skedpal="settings-theme-dark-options" role="group" aria-label="Dark themes">
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-graphite" aria-pressed="true"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Graphite</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-midnight" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Midnight</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-violet" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Violet</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-forest" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Forest</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-ocean" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Ocean</button>
+                  <button type="button" class="settings-theme-option" data-test-skedpal="theme-option" data-theme-option="dark-ember" aria-pressed="false"><span class="settings-theme-option__swatch" aria-hidden="true" data-test-skedpal="theme-option-swatch"></span>Ember</button>
                 </div>
-                <p class="settings-theme-panel__subtitle">Choose the colors used when task cards use priority colors.</p>
-                <div class="settings-theme-priority-grid" data-test-skedpal="settings-theme-priority-options">
-                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="5" data-test-skedpal="priority-color-5" aria-haspopup="dialog" aria-controls="priority-color-modal">P1<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-5"></span></button>
-                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="4" data-test-skedpal="priority-color-4" aria-haspopup="dialog" aria-controls="priority-color-modal">P2<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-4"></span></button>
-                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="3" data-test-skedpal="priority-color-3" aria-haspopup="dialog" aria-controls="priority-color-modal">P3<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-3"></span></button>
-                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="2" data-test-skedpal="priority-color-2" aria-haspopup="dialog" aria-controls="priority-color-modal">P4<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-2"></span></button>
-                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="1" data-test-skedpal="priority-color-1" aria-haspopup="dialog" aria-controls="priority-color-modal">P5<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-1"></span></button>
+              </div>
+              <div class="settings-property-row settings-property-row--divided" data-test-skedpal="settings-task-background">
+                <div data-test-skedpal="task-background-title-block">
+                  <h3 id="appearance-task-colors-title" class="settings-theme-panel__title" data-test-skedpal="task-background-title">Task colors</h3>
+                  <p class="settings-theme-panel__subtitle" data-test-skedpal="task-background-subtitle">Color source for task cards and calendar events.</p>
+                </div>
+                <select
+                  id="task-background-mode"
+                  class="field-input text-sm"
+                  data-test-skedpal="task-background-select"
+                  aria-labelledby="appearance-task-colors-title"
+                >
+                  <option value="priority">Priority (default)</option>
+                  <option value="timemap">TimeMap</option>
+                  <option value="none">No background color</option>
+                </select>
+              </div>
+              <div class="settings-theme-group settings-property-row--divided" data-test-skedpal="settings-theme-priority-group">
+                <div class="settings-property-row" data-test-skedpal="settings-theme-priority-heading">
+                  <div data-test-skedpal="settings-theme-priority-copy">
+                    <h3 id="appearance-priority-colors-title" class="settings-theme-group__title" data-test-skedpal="settings-theme-priority-title">Priority colors</h3>
+                    <p class="settings-theme-panel__subtitle" data-test-skedpal="settings-theme-priority-subtitle">Used when Task colors is set to Priority.</p>
+                  </div>
+                  <button type="button" class="settings-theme-priority-reset" data-test-skedpal="priority-colors-reset" data-priority-colors-reset aria-label="Reset priority colors">Reset</button>
+                </div>
+                <div class="settings-theme-priority-grid" data-test-skedpal="settings-theme-priority-options" role="group" aria-labelledby="appearance-priority-colors-title">
+                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="5" data-test-skedpal="priority-color-5" aria-label="Edit P1 color" aria-haspopup="dialog" aria-controls="priority-color-modal">P1<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-5"></span></button>
+                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="4" data-test-skedpal="priority-color-4" aria-label="Edit P2 color" aria-haspopup="dialog" aria-controls="priority-color-modal">P2<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-4"></span></button>
+                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="3" data-test-skedpal="priority-color-3" aria-label="Edit P3 color" aria-haspopup="dialog" aria-controls="priority-color-modal">P3<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-3"></span></button>
+                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="2" data-test-skedpal="priority-color-2" aria-label="Edit P4 color" aria-haspopup="dialog" aria-controls="priority-color-modal">P4<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-2"></span></button>
+                  <button type="button" class="settings-theme-priority-option" data-priority-color-open="1" data-test-skedpal="priority-color-1" aria-label="Edit P5 color" aria-haspopup="dialog" aria-controls="priority-color-modal">P5<span class="settings-theme-priority-option__swatch" data-test-skedpal="priority-color-swatch-1"></span></button>
                 </div>
                 <div id="priority-color-modal" class="task-modal hidden" data-test-skedpal="priority-color-modal" data-priority-color-modal aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="priority-color-modal-title">
                   <div class="task-modal__panel task-modal__panel--surface priority-color-modal__panel" data-test-skedpal="priority-color-modal-panel">
@@ -1624,35 +1601,6 @@
                 </div>
               </div>
             </section>
-            <div class="hidden settings-general-card settings-control-row" data-test-skedpal="settings-task-background" data-settings-panel="theme">
-              <div class="settings-general-card__header" data-test-skedpal="task-background-header">
-                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="task-background-icon">
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="task-background-icon-svg">
-                    <rect x="3.5" y="4" width="5" height="12" rx="1.2"></rect>
-                    <rect x="11.5" y="7" width="5" height="9" rx="1.2"></rect>
-                    <path d="M5.2 6.5h1.6M13.2 9.5h1.6M5.2 9h1.6M13.2 12h1.6" stroke-linecap="round"></path>
-                  </svg>
-                </span>
-                <div class="settings-general-card__title-block" data-test-skedpal="task-background-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="task-background-title">Task appearance</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="task-background-subtitle">Choose the color source for task cards and calendar events.</p>
-                </div>
-              </div>
-              <label class="settings-general-field" data-test-skedpal="task-background-label">
-                <span class="sr-only" data-test-skedpal="task-background-label-text">Color source</span>
-                <select
-                  id="task-background-mode"
-                  class="field-input text-sm"
-                  data-test-skedpal="task-background-select"
-                  title="Choose whether cards use priority colors or TimeMap colors"
-                  aria-label="Color source"
-                >
-                  <option value="priority">Priority (default)</option>
-                  <option value="timemap">TimeMap</option>
-                  <option value="none">No background color</option>
-                </select>
-              </label>
-            </div>
             <div class="hidden px-4 py-3" data-test-skedpal="settings-timemaps" data-settings-panel="timemaps">
               <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="timemaps-grid">
                 <div data-test-skedpal="timemaps-title-block">
@@ -1693,20 +1641,19 @@
                   id="timemap-modal"
                   class="task-modal hidden"
                   data-test-skedpal="timemap-modal"
+                  data-task-property-layout="true"
+                  role="dialog"
                   aria-hidden="true"
                   aria-modal="true"
                   aria-labelledby="timemap-modal-title"
                 >
                   <div
                     id="timemap-form-wrap"
-                    class="hidden task-modal__panel task-modal__panel--surface task-modal__panel--task timemap-modal__panel max-h-[85vh] overflow-hidden rounded-xl p-4"
+                    class="hidden task-modal__panel task-modal__panel--surface timemap-modal__panel"
                     data-test-skedpal="timemap-form-wrap"
                   >
-                    <div class="flex items-center justify-between gap-3 timemap-editor-header" data-test-skedpal="timemap-form-header">
-                      <div data-test-skedpal="timemap-form-title-block">
-                        <p class="text-xs uppercase tracking-wide text-slate-500" data-test-skedpal="timemap-form-eyebrow">Create TimeMap</p>
-                        <h4 id="timemap-modal-title" class="text-base font-semibold" data-test-skedpal="timemap-form-title">Define available windows</h4>
-                      </div>
+                    <div class="task-modal__header" data-test-skedpal="timemap-form-header">
+                      <h3 id="timemap-modal-title" class="task-modal__title" data-test-skedpal="timemap-form-title">New TimeMap</h3>
                       <div class="flex items-center gap-2" data-test-skedpal="timemap-form-header-actions">
                         <button
                           class="modal-close-btn"
@@ -1730,52 +1677,55 @@
                         </button>
                       </div>
                     </div>
-                    <form id="timemap-form" class="space-y-3 timemap-editor-form" data-test-skedpal="timemap-form">
+                    <form id="timemap-form" class="task-modal__form" data-test-skedpal="timemap-form">
                       <input id="timemap-id" type="hidden" data-test-skedpal="timemap-id" />
                       <div class="timemap-editor-config" data-test-skedpal="timemap-config-row">
-                        <label class="field timemap-editor-name-field" data-test-skedpal="timemap-name-field">
-                          <span class="field-label" data-test-skedpal="timemap-name-label">Name</span>
-                          <input
-                            id="timemap-name"
-                            required
-                            placeholder="Morning focus"
-                            class="field-input"
-                            data-test-skedpal="timemap-name"
-                            title="TimeMap name"
-                            aria-label="TimeMap name"
-                          />
-                        </label>
-                        <div class="field timemap-editor-color-field" data-test-skedpal="timemap-color-field">
-                          <span class="field-label" data-test-skedpal="timemap-color-label">Color</span>
-                          <div class="flex items-center gap-3" data-test-skedpal="timemap-color-inline">
+                        <div class="task-form-property-group" data-test-skedpal="timemap-identity">
+                          <label class="field timemap-editor-name-field" data-test-skedpal="timemap-name-field">
+                            <span class="field-label" data-test-skedpal="timemap-name-label">Name</span>
                             <input
-                              id="timemap-color"
-                              type="hidden"
-                              value="#a3e635"
-                              data-test-skedpal="timemap-color"
+                              id="timemap-name"
+                              required
+                              placeholder="Morning focus"
+                              class="field-input"
+                              data-test-skedpal="timemap-name"
+                              title="TimeMap name"
+                              aria-label="TimeMap name"
                             />
-                            <span
-                              id="timemap-color-swatch"
-                              class="h-10 w-16 rounded-lg border-slate-700 bg-slate-900"
-                              data-test-skedpal="timemap-color-swatch"
-                            ></span>
-                            <button
-                              id="timemap-color-auto-assign"
-                              type="button"
-                              class="text-xs font-semibold text-lime-300 hover:text-lime-200"
-                              data-test-skedpal="timemap-color-auto-assign"
-                              title="Choose a color automatically"
-                              aria-label="Choose a color automatically"
-                            >
-                              Auto-assign
-                            </button>
+                          </label>
+                          <div class="field timemap-editor-color-field" data-test-skedpal="timemap-color-field">
+                            <span class="field-label" data-test-skedpal="timemap-color-label">Color</span>
+                            <div class="flex items-center gap-3" data-test-skedpal="timemap-color-inline">
+                              <input
+                                id="timemap-color"
+                                type="hidden"
+                                value="#a3e635"
+                                data-test-skedpal="timemap-color"
+                              />
+                              <span
+                                id="timemap-color-swatch"
+                                class="h-10 w-16 rounded-lg border-slate-700 bg-slate-900"
+                                data-test-skedpal="timemap-color-swatch"
+                              ></span>
+                              <button
+                                id="timemap-color-auto-assign"
+                                type="button"
+                                class="btn ghost timemap-editor-color-button"
+                                data-test-skedpal="timemap-color-auto-assign"
+                                title="Choose a color automatically"
+                                aria-label="Choose a color automatically"
+                              >
+                                Auto-assign
+                              </button>
+                            </div>
                           </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2 timemap-editor-options" data-test-skedpal="timemap-compact-options">
+                        <div class="task-form-property-group timemap-editor-options" data-test-skedpal="timemap-compact-options">
                           <label
-                            class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"
+                            class="timemap-editor-switch-row"
                             data-test-skedpal="timemap-set-default-label"
                           >
+                            <span class="whitespace-nowrap" data-test-skedpal="timemap-set-default-text">Set as default</span>
                             <span class="settings-switch__control" data-test-skedpal="timemap-set-default-control">
                               <input
                                 type="checkbox"
@@ -1788,15 +1738,15 @@
                                 <span class="settings-switch__thumb" data-test-skedpal="timemap-set-default-thumb"></span>
                               </span>
                             </span>
-                            <span class="whitespace-nowrap" data-test-skedpal="timemap-set-default-text">Set as default</span>
                           </label>
                           <div class="timemap-editor-skip-holidays-wrap" data-test-skedpal="timemap-skip-holidays-wrap">
                             <label
                               id="timemap-skip-holidays-label"
-                              class="inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs font-semibold text-slate-200"
+                              class="timemap-editor-switch-row"
                               data-timemap-holiday-fallback-trigger="true"
                               data-test-skedpal="timemap-skip-holidays-label"
                             >
+                              <span class="whitespace-nowrap" data-test-skedpal="timemap-skip-holidays-text">Skip holidays</span>
                               <span class="settings-switch__control" data-test-skedpal="timemap-skip-holidays-control">
                                 <input
                                   type="checkbox"
@@ -1809,7 +1759,6 @@
                                   <span class="settings-switch__thumb" data-test-skedpal="timemap-skip-holidays-thumb"></span>
                                 </span>
                               </span>
-                              <span class="whitespace-nowrap" data-test-skedpal="timemap-skip-holidays-text">Skip holidays</span>
                             </label>
                             <div
                               id="timemap-holiday-fallback-field"
@@ -1855,144 +1804,104 @@
                             </div>
                           </div>
                         </div>
-                        <div class="timemap-editor-day-controls" data-test-skedpal="timemap-day-row">
-                          <span class="field-label" data-test-skedpal="timemap-day-label">Days</span>
-                          <div
-                            id="timemap-day-chips"
-                            class="timemap-editor-day-chips"
-                            data-test-skedpal="timemap-day-chips"
-                            role="group"
-                            aria-label="Add TimeMap days"
-                          ></div>
-                        </div>
                       </div>
-                      <div class="timemap-editor-day-rows-wrap" data-test-skedpal="timemap-day-rows-wrap">
-                          <div
-                            id="timemap-timeline-header"
-                            class="timemap-timeline-header"
-                            data-test-skedpal="timemap-timeline-header"
-                          >
-                            <span
-                              class="timemap-timeline-header__day-spacer"
-                              data-test-skedpal="timemap-timeline-header-day-spacer"
-                            ></span>
+                      <section class="timemap-editor-schedule" aria-labelledby="timemap-schedule-title" data-test-skedpal="timemap-schedule">
+                        <div class="timemap-editor-schedule-header" data-test-skedpal="timemap-schedule-header">
+                          <h4 id="timemap-schedule-title" class="task-form-property-group__title" data-test-skedpal="timemap-schedule-title">Weekly schedule</h4>
+                          <div class="timemap-editor-day-controls" data-test-skedpal="timemap-day-row">
                             <div
-                              class="timemap-timeline-header__body"
-                              data-test-skedpal="timemap-timeline-header-body"
+                              id="timemap-day-chips"
+                              class="timemap-editor-day-chips"
+                              data-test-skedpal="timemap-day-chips"
+                              role="group"
+                              aria-label="Add TimeMap days"
+                            ></div>
+                          </div>
+                        </div>
+                        <div class="timemap-editor-day-rows-wrap" data-test-skedpal="timemap-day-rows-wrap">
+                            <div
+                              id="timemap-timeline-header"
+                              class="timemap-timeline-header"
+                              data-test-skedpal="timemap-timeline-header"
                             >
                               <span
-                                class="timemap-timeline-header__drag-spacer"
-                                data-test-skedpal="timemap-timeline-header-drag-spacer"
+                                class="timemap-timeline-header__day-spacer"
+                                data-test-skedpal="timemap-timeline-header-day-spacer"
                               ></span>
                               <div
-                                class="timemap-timeline-header__track"
-                                data-test-skedpal="timemap-timeline-header-track"
-                              ></div>
-                              <span
-                                class="timemap-timeline-header__remove-spacer"
-                                data-test-skedpal="timemap-timeline-header-remove-spacer"
-                              ></span>
+                                class="timemap-timeline-header__body"
+                                data-test-skedpal="timemap-timeline-header-body"
+                              >
+                                <span
+                                  class="timemap-timeline-header__drag-spacer"
+                                  data-test-skedpal="timemap-timeline-header-drag-spacer"
+                                ></span>
+                                <div
+                                  class="timemap-timeline-header__track"
+                                  data-test-skedpal="timemap-timeline-header-track"
+                                ></div>
+                                <span
+                                  class="timemap-timeline-header__remove-spacer"
+                                  data-test-skedpal="timemap-timeline-header-remove-spacer"
+                                ></span>
+                              </div>
                             </div>
-                          </div>
-                        <div id="timemap-day-rows" class="grid gap-2 timemap-editor-day-rows" data-test-skedpal="timemap-day-rows"></div>
-                      </div>
-                      <div class="space-y-3 timemap-editor-actions" data-test-skedpal="timemap-form-actions">
-                        <div class="flex flex-wrap items-center justify-between gap-3" data-test-skedpal="timemap-form-actions-row">
-                          <button
-                            class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-lime-400"
-                            type="button"
-                            id="timemap-cancel"
-                            data-timemap-modal-close
-                            data-test-skedpal="timemap-cancel"
-                            title="Cancel TimeMap changes"
-                            aria-label="Cancel TimeMap changes"
-                          >
-                            Cancel
-                          </button>
-                          <span class="timemap-editor-actions-helper" data-test-skedpal="timemap-day-rows-helper">
-                            Double-click a time range to toggle fallback mode.
-                          </span>
-                          <div class="ml-auto flex flex-wrap items-center justify-end gap-2" data-test-skedpal="timemap-form-actions-right">
-                            <button
-                              id="timemap-reset"
-                              type="button"
-                              class="rounded-lg border-slate-700 px-4 py-2 text-sm font-semibold text-lime-300 hover:border-lime-400 hover:text-lime-200"
-                              data-test-skedpal="timemap-reset"
-                              title="Reset TimeMap fields"
-                              aria-label="Reset TimeMap fields"
-                            >
-                              Reset
-                            </button>
-                            <button
-                              class="rounded-lg bg-lime-400 px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:bg-lime-300"
-                              type="submit"
-                              data-test-skedpal="timemap-save"
-                              title="Save TimeMap"
-                              aria-label="Save TimeMap"
-                            >
-                              Save TimeMap
-                            </button>
-                          </div>
+                          <div id="timemap-day-rows" class="grid gap-2 timemap-editor-day-rows" data-test-skedpal="timemap-day-rows"></div>
                         </div>
-                      </div>
+                        <p class="timemap-editor-schedule-hint" data-test-skedpal="timemap-day-rows-helper">Click a range to edit its times or mark it as fallback.</p>
+                      </section>
                     </form>
+                    <div class="task-modal__actions" data-test-skedpal="timemap-form-actions">
+                      <button id="timemap-reset" type="button" class="btn ghost timemap-editor-reset" aria-label="Reset TimeMap fields" data-test-skedpal="timemap-reset">Reset</button>
+                      <button id="timemap-cancel" type="button" class="btn muted" data-timemap-modal-close data-test-skedpal="timemap-cancel">Cancel</button>
+                      <button type="submit" form="timemap-form" class="btn primary" data-test-skedpal="timemap-save">Save TimeMap</button>
+                    </div>
                   </div>
                 </div>
                 <div id="timemap-list" class="grid gap-2 md:grid-cols-2" data-test-skedpal="timemap-list"></div>
               </div>
             </div>
 
-            <div class="group hidden settings-general-card" data-test-skedpal="settings-google-calendar" data-settings-panel="calendar">
-              <div class="settings-general-card__header" data-test-skedpal="google-calendar-header">
-                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="google-calendar-icon">
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="google-calendar-icon-svg">
-                    <rect x="3.5" y="4.5" width="13" height="12" rx="1.5"></rect>
-                    <path d="M6.5 3v3M13.5 3v3M3.5 8h13" stroke-linecap="round"></path>
-                  </svg>
-                </span>
+            <section class="hidden calendar-sync-panel" data-test-skedpal="settings-google-calendar" data-settings-panel="calendar">
+              <header class="workspace-panel-heading settings-property-row" data-test-skedpal="google-calendar-header">
                 <div class="settings-general-card__title-block" data-test-skedpal="google-calendar-title-block">
                   <h2 class="settings-panel-title" data-test-skedpal="google-calendar-title">Calendar Sync</h2>
-                  <div class="settings-general-card__subtitle" id="google-calendar-status" data-test-skedpal="google-calendar-status" role="status" aria-live="polite">
+                  <div class="settings-panel-description" id="google-calendar-status" data-test-skedpal="google-calendar-status" role="status" aria-live="polite">
                     Sign in to load your calendars.
                   </div>
                 </div>
-              </div>
-              <div class="settings-general-actions" data-test-skedpal="google-calendar-actions">
+                <div class="settings-general-actions calendar-sync-account-actions" data-test-skedpal="google-calendar-actions">
                   <button
                     id="google-calendar-connect"
                     type="button"
-                    class="settings-general-action settings-general-action--primary"
+                    class="calendar-sync-action"
                     data-test-skedpal="google-calendar-connect"
+                    data-calendar-connected="false"
                     title="Sign in with Google Calendar"
                     aria-label="Sign in with Google Calendar"
-                  >
-                    Sign in
-                  </button>
+                  >Sign in</button>
                   <button
                     id="google-calendar-refresh"
                     type="button"
-                    class="settings-general-action"
+                    class="calendar-sync-action"
                     data-test-skedpal="google-calendar-refresh"
                     title="Refresh calendars"
                     aria-label="Refresh calendars"
-                  >
-                    Refresh
-                  </button>
+                  >Refresh</button>
                   <button
                     id="google-calendar-disconnect"
                     type="button"
-                    class="settings-general-action"
+                    class="calendar-sync-action calendar-sync-action--danger"
                     data-test-skedpal="google-calendar-disconnect"
                     title="Disconnect from Google Calendar"
                     aria-label="Disconnect from Google Calendar"
-                  >
-                    Disconnect
-                  </button>
+                  >Disconnect</button>
                   <button
                     id="google-calendar-section-toggle"
-                    class="settings-general-icon-action"
+                    class="calendar-sync-action calendar-sync-icon-button"
                     type="button"
                     data-test-skedpal="google-calendar-section-toggle"
+                    aria-controls="google-calendar-section-content"
                     aria-expanded="false"
                     title="Show Google Calendar settings"
                     aria-label="Show Google Calendar settings"
@@ -2001,30 +1910,25 @@
                       <path d="m8 5 5 5-5 5" stroke-linecap="round" stroke-linejoin="round"></path>
                     </svg>
                   </button>
-              </div>
-              <div
-                id="google-calendar-section-content"
-                class="hidden mt-4"
-                data-test-skedpal="google-calendar-section-content"
-              >
-                <div class="mb-3" data-test-skedpal="google-calendar-event-reminder-field">
+                </div>
+              </header>
+              <div id="google-calendar-section-content" class="hidden" data-test-skedpal="google-calendar-section-content">
+                <div class="settings-property-row calendar-sync-reminder" data-test-skedpal="google-calendar-event-reminder-field">
                   <label
                     for="google-calendar-event-reminder-minutes"
-                    class="mb-1 block text-xs font-semibold text-slate-100"
+                    class="settings-general-card__title"
                     data-test-skedpal="google-calendar-event-reminder-label"
-                  >
-                    Default reminder
-                  </label>
+                  >Default reminder</label>
                   <select
                     id="google-calendar-event-reminder-minutes"
-                    class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-100 focus:border-lime-400 focus:outline-none"
+                    class="field-input text-sm"
                     data-test-skedpal="google-calendar-event-reminder-minutes"
                     aria-label="Default reminder for Google Calendar events"
                   ></select>
                 </div>
-                <div id="google-calendar-list" class="grid gap-3" data-test-skedpal="google-calendar-list"></div>
+                <div id="google-calendar-list" class="calendar-sync-list" data-test-skedpal="google-calendar-list"></div>
               </div>
-            </div>
+            </section>
 
             <div class="hidden px-4 py-3" data-test-skedpal="settings-zones" data-settings-panel="zones">
               <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start" data-test-skedpal="task-zones-grid">
@@ -2053,17 +1957,15 @@
                 id="task-zone-modal"
                 class="task-modal hidden"
                 data-test-skedpal="task-zone-modal"
+                data-task-property-layout="true"
                 role="dialog"
                 aria-modal="true"
                 aria-hidden="true"
                 aria-labelledby="task-zone-modal-title"
               >
-                <form id="task-zone-form" class="task-modal__panel task-modal__panel--surface grid w-[min(34rem,calc(100vw-2rem))] gap-4 rounded-xl p-4" data-test-skedpal="task-zone-form">
-                  <div class="flex items-start justify-between gap-3" data-test-skedpal="task-zone-modal-header">
-                    <div class="min-w-0" data-test-skedpal="task-zone-modal-title-block">
-                      <p class="task-modal__eyebrow" data-test-skedpal="task-zone-modal-eyebrow">Scheduling Limits</p>
-                      <h4 id="task-zone-modal-title" class="task-modal__title" data-test-skedpal="task-zone-modal-title">Add zone</h4>
-                    </div>
+                <form id="task-zone-form" class="task-modal__panel task-modal__panel--surface" data-test-skedpal="task-zone-form">
+                  <div class="task-modal__header" data-test-skedpal="task-zone-modal-header">
+                    <h4 id="task-zone-modal-title" class="task-modal__title" data-test-skedpal="task-zone-modal-title">Add zone</h4>
                     <button type="button" class="modal-close-btn" data-task-zone-modal-close data-test-skedpal="task-zone-modal-close" aria-label="Close zone modal">
                       <svg viewBox="0 0 20 20" aria-hidden="true" class="modal-close-icon" data-test-skedpal="task-zone-modal-close-icon">
                         <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
@@ -2071,25 +1973,26 @@
                     </button>
                   </div>
                   <input id="task-zone-id" type="hidden" data-test-skedpal="task-zone-id" />
-                  <div class="grid gap-3" data-test-skedpal="task-zone-fields">
+                  <div class="task-modal__form" data-test-skedpal="task-zone-fields">
                     <label class="field" data-test-skedpal="task-zone-name-field">
-                      <span class="field-label" data-test-skedpal="task-zone-name-label">Name</span>
-                      <input id="task-zone-name" class="field-input" placeholder="Deep work" required data-test-skedpal="task-zone-name" aria-label="Zone name" />
+                      <span class="sr-only" data-test-skedpal="task-zone-name-label">Zone name</span>
+                      <input id="task-zone-name" class="field-input" placeholder="Zone name" required data-test-skedpal="task-zone-name" />
                     </label>
-                    <div class="grid gap-3 sm:grid-cols-2" data-test-skedpal="task-zone-limit-fields">
+                    <section class="task-form-property-group" aria-labelledby="task-zone-limit-title" data-test-skedpal="task-zone-limit-fields">
+                      <h5 id="task-zone-limit-title" class="task-form-property-group__title" data-test-skedpal="task-zone-limit-title">Scheduling limits</h5>
                       <label class="field" data-test-skedpal="task-zone-max-day-field">
                         <span class="field-label" data-test-skedpal="task-zone-max-day-label">Max hours per day</span>
-                        <input id="task-zone-max-day" class="field-input" type="number" min="0.25" step="0.25" placeholder="Not set" data-test-skedpal="task-zone-max-day" aria-label="Zone max hours per day" />
+                        <input id="task-zone-max-day" class="field-input" type="number" min="0.25" step="0.25" placeholder="No limit" data-test-skedpal="task-zone-max-day" />
                       </label>
                       <label class="field" data-test-skedpal="task-zone-max-week-field">
                         <span class="field-label" data-test-skedpal="task-zone-max-week-label">Max hours per week</span>
-                        <input id="task-zone-max-week" class="field-input" type="number" min="0.25" step="0.25" placeholder="Not set" data-test-skedpal="task-zone-max-week" aria-label="Zone max hours per week" />
+                        <input id="task-zone-max-week" class="field-input" type="number" min="0.25" step="0.25" placeholder="No limit" data-test-skedpal="task-zone-max-week" />
                       </label>
-                    </div>
+                    </section>
                   </div>
-                  <div class="flex flex-wrap justify-end gap-2" data-test-skedpal="task-zone-form-actions">
-                    <button id="task-zone-cancel" type="button" class="rounded-md border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-300 hover:border-lime-400" data-task-zone-modal-close data-test-skedpal="task-zone-cancel">Cancel</button>
-                    <button id="task-zone-save" type="submit" class="rounded-md bg-lime-400 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-lime-300" data-test-skedpal="task-zone-save">Save</button>
+                  <div class="task-modal__actions" data-test-skedpal="task-zone-form-actions">
+                    <button id="task-zone-cancel" type="button" class="btn muted" data-task-zone-modal-close data-test-skedpal="task-zone-cancel">Cancel</button>
+                    <button id="task-zone-save" type="submit" class="btn primary" data-test-skedpal="task-zone-save">Save zone</button>
                   </div>
                 </form>
               </div>

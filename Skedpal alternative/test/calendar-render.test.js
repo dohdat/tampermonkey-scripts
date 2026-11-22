@@ -141,10 +141,7 @@ async function installDomStubs() {
   } = await import("../src/ui/calendar-holidays.js"));
   domRefs.calendarGrid = new FakeElement("div");
   domRefs.calendarTitle = new FakeElement("h3");
-  domRefs.calendarDayBtn = new FakeElement("button");
-  domRefs.calendarThreeBtn = new FakeElement("button");
-  domRefs.calendarWeekBtn = new FakeElement("button");
-  domRefs.calendarMonthBtn = new FakeElement("button");
+  domRefs.calendarRangePicker = new FakeElement("select");
   return { domRefs, renderCalendar };
 }
 
@@ -205,7 +202,7 @@ describe("calendar render", () => {
     await renderCalendar(tasks);
 
     assert.ok(domRefs.calendarTitle.textContent.includes("2026"));
-    assert.ok(domRefs.calendarDayBtn.className.includes("calendar-view-btn--active"));
+    assert.strictEqual(domRefs.calendarRangePicker.value, "day");
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
     assert.strictEqual(events.length, 1);
     assert.strictEqual(events[0].dataset.eventTaskId, "task-1");
@@ -1028,9 +1025,7 @@ describe("calendar render", () => {
     state.calendarExternalRange = range;
     await renderCalendar([]);
 
-    assert.ok(domRefs.calendarThreeBtn.className.includes("calendar-view-btn--active"));
-    assert.strictEqual(domRefs.calendarDayBtn.className.includes("calendar-view-btn--active"), false);
-    assert.strictEqual(domRefs.calendarWeekBtn.className.includes("calendar-view-btn--active"), false);
+    assert.strictEqual(domRefs.calendarRangePicker.value, "three");
   });
 
   it("renders delete action for external calendar events", async () => {
@@ -1237,7 +1232,7 @@ describe("calendar render", () => {
     assert.strictEqual(monthEvents[1].style.height, "");
     assert.strictEqual(overflowTriggers.length, 1);
     assert.strictEqual(overflowTriggers[0].textContent, "2 more");
-    assert.strictEqual(domRefs.calendarMonthBtn.className.includes("calendar-view-btn--active"), true);
+    assert.strictEqual(domRefs.calendarRangePicker.value, "month");
   });
 
   it("does not wrap split-view all-day events in the sticky header", async () => {
@@ -1269,6 +1264,41 @@ describe("calendar render", () => {
     assert.strictEqual(domRefs.calendarGrid.children[1], bodies[0]);
   });
 
+  it("lays out all-day spans across the visible dates and keeps the shelf collapsed after rerender", async () => {
+    const { renderCalendarGrid } = await import("../src/ui/calendar-render.js");
+    const { handleCalendarAllDayToggle } = await import("../src/ui/calendar-all-day-events.js");
+    const { calendarGrid } = testRefs.domRefs;
+    const range = { start: new Date(2026, 0, 6), days: 3 };
+    const event = (id, start, end) => ({
+      id, title: id, calendarId: "cal", allDay: true, source: "external",
+      start: new Date(2026, 0, start), end: new Date(2026, 0, end)
+    });
+    const events = [event("A", 4, 8), event("B", 7, 10), event("C", 7, 8)];
+    renderCalendarGrid(range, events, new Map(), calendarGrid);
+
+    const [shelf] = findByTestId(calendarGrid, "calendar-all-day-row");
+    const [toggle] = findByTestId(shelf, "calendar-all-day-label");
+    const [first, second, overflow] = findByTestId(shelf, "calendar-event");
+    assert.strictEqual(first.dataset.eventExternalId, "A");
+    assert.strictEqual(first.style.gridColumn, "2 / 4");
+    assert.strictEqual(first.style.gridRow, "1");
+    assert.strictEqual(second.dataset.eventExternalId, "B");
+    assert.strictEqual(second.style.gridColumn, "3 / 5");
+    assert.strictEqual(second.style.gridRow, "2");
+    assert.strictEqual(overflow.dataset.eventExternalId, "C");
+    assert.strictEqual(findByTestId(shelf, "calendar-all-day-col")[0].dataset.day, "2026-01-07");
+    assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+
+    toggle.closest = () => shelf;
+    const click = { target: { closest: () => toggle }, type: "click" };
+    assert.strictEqual(handleCalendarAllDayToggle({ ...click, type: "contextmenu" }, calendarGrid), false);
+    assert.strictEqual(handleCalendarAllDayToggle(click, calendarGrid), true);
+    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
+    assert.strictEqual(shelf.dataset.allDayCollapsed, "true");
+    renderCalendarGrid(range, events, new Map(), calendarGrid);
+    assert.strictEqual(findByTestId(calendarGrid, "calendar-all-day-label")[0].attributes["aria-expanded"], "false");
+  });
+
   it("caps all-day events and exposes overflow in the sticky row", async () => {
     const { domRefs, renderCalendar } = testRefs;
     state.calendarExternalEvents = [1, 2, 3, 4].map((index) => ({
@@ -1292,17 +1322,18 @@ describe("calendar render", () => {
     await renderCalendar([]);
 
     const allDayCols = findByTestId(domRefs.calendarGrid, "calendar-all-day-col");
-    const visibleEvents = allDayCols[0].children.filter((child) =>
-      child.className.includes("calendar-event--all-day")
+    const allDayRows = findByTestId(domRefs.calendarGrid, "calendar-all-day-row");
+    const visibleEvents = allDayRows[0].children.filter((child) =>
+      child.className.includes("calendar-all-day-span")
     );
     const overflow = findByTestId(allDayCols[0], "calendar-all-day-overflow");
     const overflowTriggers = findByTestId(allDayCols[0], "calendar-all-day-overflow-trigger");
     const popovers = findByTestId(allDayCols[0], "calendar-all-day-overflow-popover");
     const popoverEvents = findByTestId(popovers[0], "calendar-event");
-    assert.strictEqual(visibleEvents.length, 1);
+    assert.strictEqual(visibleEvents.length, 2);
     assert.strictEqual(overflow.length, 1);
-    assert.strictEqual(overflowTriggers[0].textContent, "+3 more");
-    assert.strictEqual(popoverEvents.length, 3);
+    assert.strictEqual(overflowTriggers[0].textContent, "+2 more");
+    assert.strictEqual(popoverEvents.length, 2);
   });
 
   it("uses a tighter all-day overflow cap in split view", async () => {
@@ -1324,8 +1355,9 @@ describe("calendar render", () => {
     });
 
     const allDayCols = findByTestId(domRefs.calendarGrid, "calendar-all-day-col");
-    const visibleEvents = allDayCols[0].children.filter((child) =>
-      child.className.includes("calendar-event--all-day")
+    const allDayRows = findByTestId(domRefs.calendarGrid, "calendar-all-day-row");
+    const visibleEvents = allDayRows[0].children.filter((child) =>
+      child.className.includes("calendar-all-day-span")
     );
     const overflowTriggers = findByTestId(allDayCols[0], "calendar-all-day-overflow-trigger");
     const popovers = findByTestId(allDayCols[0], "calendar-all-day-overflow-popover");

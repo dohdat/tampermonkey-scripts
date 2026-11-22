@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+function readRepeatModal(file) {
+  const markup = readFileSync(new URL(`../pages/${file}`, import.meta.url), "utf8");
+  return markup.match(/^<div\s+id="repeat-modal"[\s\S]+?^<\/div>/m)?.[0];
+}
+
+describe("custom recurrence modal layout", () => {
+  it("uses the shared property layout with separate schedule and end groups", () => {
+    const markup = readRepeatModal("index.html");
+    assert.ok(markup);
+    assert.equal(markup, readRepeatModal("partials/modals.html"));
+    assert.match(markup, /data-task-property-layout="true"/);
+    assert.match(markup, /class="task-form-properties" data-test-skedpal="repeat-modal-properties"/);
+    assert.match(markup, /id="repeat-pattern-title"[^>]*>Schedule<\/h4>/);
+    assert.match(markup, /id="repeat-ending-title"[^>]*>Ends<\/h4>/);
+    assert.match(markup, /<\/section>\s*<\/div>\s*<\/div>\s*<div class="task-modal__actions" data-test-skedpal="repeat-modal-actions"/);
+    assert.doesNotMatch(markup, /<details\b|data-collapsible=/);
+  });
+
+  it("keeps schedule parameters in the schedule group and end conditions in the end group", () => {
+    const markup = readRepeatModal("index.html");
+    const [schedule, ending] = markup.split('data-test-skedpal="repeat-ending">');
+    for (const id of [
+      "task-repeat-interval", "task-repeat-unit", "task-repeat-day-mode",
+      "task-repeat-weekly-all-count", "task-repeat-weekly-any-count",
+      "task-repeat-weekly-minimum-gap", "task-repeat-weekdays", "task-repeat-monthly-day",
+      "task-repeat-monthly-weekday", "task-repeat-monthly-range-start", "task-repeat-yearly-range-end"
+    ]) {
+      assert.ok(schedule.includes(`id="${id}"`), id);
+    }
+    for (const id of ["task-repeat-end-never", "task-repeat-end-on", "task-repeat-end-date", "task-repeat-end-after", "task-repeat-end-count"]) {
+      assert.ok(ending.includes(`id="${id}"`), id);
+    }
+    assert.match(schedule, /<option value="completion" selected>From last completed day<\/option>/);
+    const switches = [...ending.matchAll(/role="switch" id="([^"]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(switches, ["task-repeat-subtasks-in-order", "task-suppress-missed-repeat-notifications"]);
+  });
+
+  it("keeps a fixed panel height and hides the form scrollbar", () => {
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    assert.match(styles, /#repeat-modal \.task-modal__panel\{[^}]*;height:/);
+    assert.match(styles, /#task-repeat-custom\{scrollbar-width:none\}/);
+  });
+});

@@ -7,9 +7,9 @@ import {
   TIMEMAP_DUPLICATE_BUTTON_LABEL,
   TIMEMAP_DUPLICATE_CANCEL_LABEL,
   TIMEMAP_DUPLICATE_PICKER_LABEL,
-  TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX,
-  TIMEMAP_DUPLICATE_PICKER_SUBTITLE_SUFFIX
+  TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX
 } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
 import { createTimeline } from "./time-map-timeline.js";
 import {
   createWeekdayPresetPicker,
@@ -85,27 +85,32 @@ function createDuplicateDayPickerHeader(day) {
   header.className = "timemap-day-duplicate-picker__header";
   header.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-header");
 
+  const heading = document.createElement("div");
+  heading.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-heading");
   const label = document.createElement("span");
   label.className = "timemap-day-duplicate-picker__label";
   label.textContent = TIMEMAP_DUPLICATE_PICKER_LABEL;
   label.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-label");
-  header.appendChild(label);
-
-  const cancelButton = document.createElement("button");
-  cancelButton.type = "button";
-  cancelButton.className = "modal-close-btn modal-close-btn--sm timemap-day-duplicate-picker__cancel";
-  cancelButton.innerHTML = closeIconSvg;
-  cancelButton.setAttribute("aria-label", TIMEMAP_DUPLICATE_CANCEL_LABEL);
-  cancelButton.setAttribute("data-day-duplicate-cancel", "true");
-  cancelButton.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-cancel");
-  header.appendChild(cancelButton);
+  heading.appendChild(label);
 
   const subtitle = document.createElement("span");
   subtitle.className = "timemap-day-duplicate-picker__subtitle";
-  subtitle.textContent = `${TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX} ${getDayOptionLabel(day)}'s ${TIMEMAP_DUPLICATE_PICKER_SUBTITLE_SUFFIX}`;
+  subtitle.textContent = `${TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX} ${getDayOptionLabel(day)}`;
   subtitle.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-subtitle");
+  heading.appendChild(subtitle);
+  header.appendChild(heading);
 
-  return { header, subtitle };
+  const cancelButton = buildIconButton({
+    label: TIMEMAP_DUPLICATE_CANCEL_LABEL,
+    className: "modal-close-btn modal-close-btn--sm timemap-day-duplicate-picker__cancel",
+    iconSvg: closeIconSvg,
+    testId: "timemap-day-duplicate-picker-cancel",
+    iconTestId: "timemap-day-duplicate-picker-cancel-icon",
+    labelTestId: "timemap-day-duplicate-picker-cancel-label"
+  });
+  cancelButton.setAttribute("data-day-duplicate-cancel", "true");
+  header.appendChild(cancelButton);
+  return header;
 }
 
 function createDuplicateDayPicker(day) {
@@ -122,9 +127,7 @@ function createDuplicateDayPicker(day) {
   picker.setAttribute("data-skedpal-tooltip-ignore", "true");
   picker.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker");
 
-  const { header, subtitle } = createDuplicateDayPickerHeader(day);
-  picker.appendChild(header);
-  picker.appendChild(subtitle);
+  picker.appendChild(createDuplicateDayPickerHeader(day));
 
   picker.appendChild(createWeekdayPresetPicker({
     className: "timemap-day-duplicate-picker__presets",
@@ -140,6 +143,8 @@ function createDuplicateDayPicker(day) {
   const options = document.createElement("div");
   options.className = "timemap-day-duplicate-picker__days";
   options.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-days");
+  options.setAttribute("role", "group");
+  options.setAttribute("aria-label", "Destination days");
   dayOptions.forEach((option) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -150,7 +155,7 @@ function createDuplicateDayPicker(day) {
     const isSelected = defaultTargetDays.has(Number(option.value));
     button.dataset.selected = isSelected ? "true" : "false";
     button.setAttribute("aria-pressed", isSelected ? "true" : "false");
-    button.setAttribute("aria-label", `Duplicate to ${option.label}`);
+    button.setAttribute("aria-label", isSourceDay ? `${option.label}, source day` : `Copy to ${option.label}`);
     button.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-day");
     if (isSourceDay) {
       button.dataset.sourceDay = "true";
@@ -163,14 +168,18 @@ function createDuplicateDayPicker(day) {
 
   const applyButton = document.createElement("button");
   applyButton.type = "button";
-  applyButton.className = "timemap-day-duplicate-picker__apply";
+  applyButton.className = "btn primary";
   applyButton.textContent = `${TIMEMAP_DUPLICATE_APPLY_LABEL} ${defaultTargetDays.size} day${defaultTargetDays.size === 1 ? "" : "s"}`;
   applyButton.disabled = defaultTargetDays.size === 0;
   applyButton.setAttribute("aria-disabled", defaultTargetDays.size === 0 ? "true" : "false");
   applyButton.setAttribute("data-day-duplicate-apply", "true");
   applyButton.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-apply");
 
-  picker.appendChild(applyButton);
+  const footer = document.createElement("div");
+  footer.className = "task-modal__actions timemap-day-duplicate-picker__footer";
+  footer.setAttribute("data-test-skedpal", "timemap-day-duplicate-picker-footer");
+  footer.appendChild(applyButton);
+  picker.appendChild(footer);
   return picker;
 }
 

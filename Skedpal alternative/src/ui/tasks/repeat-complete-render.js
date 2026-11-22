@@ -1,4 +1,5 @@
 import {
+  caretRightIconSvg,
   checkboxCheckedIconSvg,
   REPEAT_COMPLETE_EDIT_LATEST_LABEL,
   REPEAT_COMPLETE_REMOVE_LATEST_LABEL
@@ -9,7 +10,7 @@ import { buildIconButton } from "../icon-button.js";
 import { findScheduledOccurrenceMatches } from "./occurrence-instance-matches.js";
 
 function formatRepeatCompleteWeekday(date) {
-  return date.toLocaleDateString(undefined, { weekday: "short" }).toUpperCase();
+  return date.toLocaleDateString(undefined, { weekday: "short" });
 }
 
 function isMonthDayAfter(start, end) {
@@ -195,6 +196,7 @@ export function buildOccurrenceButton({ task, date, occurrenceId, isNext, isOutO
     radio.classList.add("repeat-complete-radio--selected");
   }
   radio.setAttribute("data-test-skedpal", "repeat-complete-radio");
+  radio.setAttribute("aria-hidden", "true");
 
   const side = document.createElement("span");
   side.className = "repeat-complete-side";
@@ -203,7 +205,7 @@ export function buildOccurrenceButton({ task, date, occurrenceId, isNext, isOutO
   details.appendChild(radio);
   details.appendChild(buildOccurrenceTitle(task, displayDate));
   details.appendChild(buildOccurrenceTime(task, date, occurrenceId, isOutOfRange, isNext));
-  if (isNext && !isSelected) {
+  if (isNext) {
     const next = document.createElement("span");
     next.className = "repeat-complete-badge";
     next.textContent = "Next";
@@ -235,39 +237,15 @@ export function buildCompletedOccurrenceRow({ task, date, occurrenceId, complete
   radio.className = "repeat-complete-radio repeat-complete-radio--completed";
   radio.innerHTML = checkboxCheckedIconSvg;
   radio.setAttribute("data-test-skedpal", "repeat-complete-radio");
-
-  const titleWrap = document.createElement("span");
-  titleWrap.className = "repeat-complete-title-wrap";
-  titleWrap.setAttribute("data-test-skedpal", "repeat-complete-title-wrap");
-
-  const label = document.createElement("span");
-  label.className = "repeat-complete-label";
-  label.textContent =
-    buildYearlyRangeLabel(task, displayDate) ||
-    formatDate(displayDate) ||
-    displayDate.toLocaleDateString();
-  label.setAttribute("data-test-skedpal", "repeat-complete-label");
-
-  const meta = document.createElement("span");
-  meta.className = "repeat-complete-meta";
-  meta.textContent = formatRepeatCompleteWeekday(displayDate);
-  meta.setAttribute("data-test-skedpal", "repeat-complete-meta");
-
-  const status = document.createElement("span");
-  status.className = "repeat-complete-status";
-  status.textContent = "Completed";
-  status.setAttribute("data-test-skedpal", "repeat-complete-status");
+  radio.setAttribute("aria-hidden", "true");
 
   const side = document.createElement("span");
   side.className = "repeat-complete-side";
   side.setAttribute("data-test-skedpal", "repeat-complete-side");
 
   details.appendChild(radio);
-  titleWrap.appendChild(label);
-  titleWrap.appendChild(meta);
-  details.appendChild(titleWrap);
+  details.appendChild(buildOccurrenceTitle(task, displayDate));
   details.appendChild(buildCompletedOccurrenceTime(completedAt));
-  side.appendChild(status);
   if (canRemove) {
     side.appendChild(buildEditLatestCompletedButton({ task, date }));
     side.appendChild(buildRemoveLatestCompletedButton({ task, date }));
@@ -277,7 +255,7 @@ export function buildCompletedOccurrenceRow({ task, date, occurrenceId, complete
   return row;
 }
 
-function buildRepeatCompleteSeparator({ text, testId, isCollapsed, controlsId }) {
+function buildRepeatCompleteSeparator({ title, label, count, testId, isCollapsed, controlsId }) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "repeat-complete-separator";
@@ -288,15 +266,36 @@ function buildRepeatCompleteSeparator({ text, testId, isCollapsed, controlsId })
   button.setAttribute("aria-controls", controlsId);
   const copy = document.createElement("span");
   copy.className = "repeat-complete-separator-copy";
-  copy.textContent = text;
+  copy.setAttribute("data-test-skedpal", "repeat-complete-separator-copy");
+
+  const name = document.createElement("span");
+  name.textContent = title;
+  name.setAttribute("data-test-skedpal", "repeat-complete-separator-title");
+
+  const summary = document.createElement("span");
+  summary.className = "repeat-complete-separator-summary";
+  const suffix = count === 1 ? "occurrence" : "occurrences";
+  summary.textContent = `${label} · ${count} ${suffix}`;
+  summary.setAttribute("data-test-skedpal", "repeat-complete-separator-summary");
+
+  const caret = document.createElement("span");
+  caret.className = "repeat-complete-separator-caret";
+  caret.innerHTML = caretRightIconSvg;
+  caret.setAttribute("aria-hidden", "true");
+  caret.setAttribute("data-test-skedpal", "repeat-complete-separator-caret");
+
+  copy.appendChild(name);
+  copy.appendChild(summary);
   button.appendChild(copy);
+  button.appendChild(caret);
   return button;
 }
 
 export function buildOutOfRangeSeparator({ label, count, isCollapsed, controlsId }) {
-  const suffix = count === 1 ? "occurrence" : "occurrences";
   return buildRepeatCompleteSeparator({
-    text: `Outside horizon ${label} (${count} ${suffix})`,
+    title: "Outside scheduling horizon",
+    label,
+    count,
     testId: "repeat-complete-separator",
     isCollapsed,
     controlsId
@@ -304,9 +303,10 @@ export function buildOutOfRangeSeparator({ label, count, isCollapsed, controlsId
 }
 
 export function buildCompletedSeparator({ label, count, isCollapsed, controlsId }) {
-  const suffix = count === 1 ? "occurrence" : "occurrences";
   return buildRepeatCompleteSeparator({
-    text: `Completed ${label} (${count} ${suffix})`,
+    title: "Recently completed",
+    label,
+    count,
     testId: "repeat-complete-completed-separator",
     isCollapsed,
     controlsId

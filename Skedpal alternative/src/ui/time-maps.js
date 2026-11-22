@@ -17,7 +17,7 @@ import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-act
 import { ensureTimeMapSectionExpanded, portalTimeMapModalToBody, registerClickListener, restoreTimeMapModalParent } from "./time-map-modal-portal.js";
 import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
-import { initTimeMapModalInteractions, showTimeMapModal, hideTimeMapModal } from "./time-map-modal.js";
+import { initTimeMapModalInteractions, setTimeMapEditorMode, showTimeMapEditor, hideTimeMapModal } from "./time-map-modal.js";
 import { buildTimeMapDeletePlan, buildTimeMapEditModel, buildValidatedTimeMapFormData, resolveTimeMapSubmitDefaultState } from "./time-map-data.js";
 import { setupTimeMapHolidayFallbackVisibility, syncTimeMapHolidayFallbackOptions, syncTimeMapHolidayFallbackVisibility } from "./time-map-holiday-fallback.js";
 import { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } from "./time-map-day-duplicate-actions.js";
@@ -448,6 +448,7 @@ function resolveTimeMapEditModel(editId, timeMaps) {
 }
 
 export function resetTimeMapForm() {
+  setTimeMapEditorMode(false);
   document.getElementById("timemap-id").value = "";
   document.getElementById("timemap-name").value = "";
   const timeMapColorInput = getTimeMapColorInput();
@@ -541,7 +542,7 @@ export function openTimeMapForm(options = {}) {
   if (options.portalToBody) {
     portalTimeMapModalToBody(getTimeMapModal());
   }
-  showTimeMapModal(getTimeMapModal(), getTimeMapFormWrap());
+  showTimeMapEditor(getTimeMapModal(), getTimeMapFormWrap());
 }
 export function closeTimeMapForm() {
   hideTimeMapModal(getTimeMapModal(), getTimeMapFormWrap());

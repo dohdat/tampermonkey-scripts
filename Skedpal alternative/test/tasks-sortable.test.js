@@ -2320,7 +2320,7 @@ describe("task sortable", () => {
       sortableStylesSource.includes('border-radius: var(--radius-ui-sm);')
     );
     assert.ok(
-      sortableStylesSource.includes('box-shadow: 0 0 0 1px rgba(var(--color-lime-400-rgb), 0.6), 0 0 0 3px rgba(var(--color-lime-400-rgb), 0.35);')
+      sortableStylesSource.includes('box-shadow: inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), 0.65);')
     );
     assert.ok(
       sortableStylesSource.includes('.task-card-shell:has(.task-title-row--editing).${TASK_SELECTED_CLASS} > [data-test-skedpal="task-card-surface"] {')

@@ -9,7 +9,7 @@ import {
   toDateInputValue,
   toDateTimeInputValue
 } from "./date-picker-utils.js";
-import { ENTER_KEY, ESC_KEY, NEXT_MONTH_OFFSET, SPACE_KEY } from "../constants.js";
+import { DATE_PICKER_UNTIL_RELEASE_LABEL, ENTER_KEY, ESC_KEY, NEXT_MONTH_OFFSET, SPACE_KEY } from "../constants.js";
 import { buildReportDelaySuggestions } from "./date-picker-suggestions.js";
 import {
   buildIndefiniteQuickPickOption,
@@ -46,7 +46,6 @@ function resolveNodes() {
   if (!modal) {return null;}
   return {
     modal,
-    subtitle: modal.querySelector("#date-picker-subtitle"),
     summaryValue: modal.querySelector("#date-picker-summary-value"),
     monthLabel: modal.querySelector("#date-picker-month"),
     grid: modal.querySelector("#date-picker-grid"),
@@ -70,7 +69,6 @@ function resolveNodes() {
     cancelBtn: modal.querySelector("[data-date-picker-cancel]"),
     applyBtn: modal.querySelector("[data-date-picker-apply]"),
     footer: modal.querySelector("[data-test-skedpal='date-picker-footer']"),
-    summaryHint: modal.querySelector("[data-test-skedpal='date-picker-summary-hint']"),
     deadlineNotificationField: modal.querySelector("[data-test-skedpal='task-deadline-notification-field']")
   };
 }
@@ -92,16 +90,12 @@ function createDatePickerState() {
 
 function valueIncludesTime(value) { return Boolean(value && !DATE_ONLY_VALUE_PATTERN.test(value) && parseDatePickerValue(value)); }
 
-function updateSubtitle(state, nodes) {
-  if (!state.selectedDate) {
-    setNodeText(nodes.subtitle, "");
-    return;
-  }
-  setNodeText(nodes.subtitle, formatLongDateLabel(state.selectedDate));
-}
-
 function updateSummary(state, nodes) {
   if (!nodes.summaryValue) {return;}
+  if (isIndefiniteQuickPickValue(state, state.selectedValue)) {
+    setNodeText(nodes.summaryValue, DATE_PICKER_UNTIL_RELEASE_LABEL);
+    return;
+  }
   if (!state.selectedDate) {
     setNodeText(nodes.summaryValue, "Pick a date");
     return;
@@ -121,13 +115,6 @@ function setFooterVisibility(nodes, visible) {
   if (nodes.footer.style) {
     nodes.footer.style.display = visible ? "" : "none";
   }
-}
-
-function setSummaryHintVisibility(nodes, visible) {
-  if (!nodes.summaryHint) {return;}
-  nodes.summaryHint.classList.toggle("hidden", !visible);
-  nodes.summaryHint.hidden = !visible;
-  nodes.summaryHint.setAttribute("aria-hidden", visible ? "false" : "true");
 }
 
 function setJumpTodayVisibility(nodes, visible) {
@@ -309,10 +296,8 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   renderTimeControls(state, nodes);
   renderSuggestedQuickPicks(state, nodes);
   renderCalendar(state, nodes);
-  updateSubtitle(state, nodes);
   updateSummary(state, nodes);
   setFooterVisibility(nodes, true);
-  setSummaryHintVisibility(nodes, true);
   setJumpTodayVisibility(nodes, !isSameDate(now, excludedDate));
   setDeadlineNotificationPickerVisibility(nodes, input);
   setDatePickerOpenAnimationState(nodes, input);
@@ -327,7 +312,6 @@ function closeDatePicker(state, nodes) {
   nodes.modal.setAttribute("aria-hidden", "true");
   delete nodes.modal.dataset.datePickerSkipOpenAnimation;
   setFooterVisibility(nodes, true);
-  setSummaryHintVisibility(nodes, true);
   setJumpTodayVisibility(nodes, true);
   setDeadlineNotificationPickerVisibility(nodes, null);
   if (state.activeInput?.dataset?.reportDelayTask) {
@@ -365,7 +349,6 @@ function selectDate(state, nodes, date, value = "") {
   state.viewDate = new Date(date.getFullYear(), date.getMonth(), 1);
   refreshPickerSelection(state, nodes);
   renderCalendar(state, nodes);
-  updateSubtitle(state, nodes);
   updateSummary(state, nodes);
 }
 
@@ -377,7 +360,6 @@ function selectDateTime(state, nodes, date, value = "") {
   state.viewDate = new Date(date.getFullYear(), date.getMonth(), 1);
   refreshPickerSelection(state, nodes);
   renderCalendar(state, nodes);
-  updateSubtitle(state, nodes);
   updateSummary(state, nodes);
 }
 
@@ -388,7 +370,6 @@ function setTimeEnabled(state, nodes, enabled) {
   refreshPickerSelection(state, nodes);
   updateSummary(state, nodes);
   setFooterVisibility(nodes, true);
-  setSummaryHintVisibility(nodes, true);
 }
 
 function applySelectedDate(state, nodes) {

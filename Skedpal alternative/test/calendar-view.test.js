@@ -147,10 +147,7 @@ elements.set("calendar-grid", new FakeElement("div"));
 elements.set("calendar-title", new FakeElement("div"));
 elements.set("calendar-prev", new FakeElement("button"));
 elements.set("calendar-next", new FakeElement("button"));
-elements.set("calendar-day", new FakeElement("button"));
-elements.set("calendar-three", new FakeElement("button"));
-elements.set("calendar-week", new FakeElement("button"));
-elements.set("calendar-month", new FakeElement("button"));
+elements.set("calendar-range-picker", new FakeElement("select"));
 elements.set("tasks-calendar-split", new FakeElement("div"));
 elements.set("app-header", new FakeElement("div"));
 elements.set("app-shell", new FakeElement("div"));
@@ -158,10 +155,6 @@ elements.get("calendar-grid").setAttribute("data-test-skedpal", "calendar-grid")
 elements.get("calendar-title").setAttribute("data-test-skedpal", "calendar-title");
 elements.get("calendar-prev").setAttribute("data-test-skedpal", "calendar-prev");
 elements.get("calendar-next").setAttribute("data-test-skedpal", "calendar-next");
-elements.get("calendar-day").setAttribute("data-test-skedpal", "calendar-day");
-elements.get("calendar-three").setAttribute("data-test-skedpal", "calendar-three");
-elements.get("calendar-week").setAttribute("data-test-skedpal", "calendar-week");
-elements.get("calendar-month").setAttribute("data-test-skedpal", "calendar-month");
 elements.get("tasks-calendar-split").setAttribute("data-test-skedpal", "tasks-calendar-split");
 elements.get("app-header").setAttribute("data-test-skedpal", "app-header");
 elements.get("app-shell").setAttribute("data-test-skedpal", "app-shell");
@@ -187,10 +180,7 @@ domRefs.calendarGrid = elements.get("calendar-grid");
 domRefs.calendarTitle = elements.get("calendar-title");
 domRefs.calendarPrevBtn = elements.get("calendar-prev");
 domRefs.calendarNextBtn = elements.get("calendar-next");
-domRefs.calendarDayBtn = elements.get("calendar-day");
-domRefs.calendarThreeBtn = elements.get("calendar-three");
-domRefs.calendarWeekBtn = elements.get("calendar-week");
-domRefs.calendarMonthBtn = elements.get("calendar-month");
+domRefs.calendarRangePicker = elements.get("calendar-range-picker");
 domRefs.tasksCalendarSplitWrap = elements.get("tasks-calendar-split");
 domRefs.appHeader = elements.get("app-header");
 domRefs.appShell = elements.get("app-shell");
@@ -284,10 +274,7 @@ describe("calendar view", () => {
     domRefs.calendarTitle = elements.get("calendar-title");
     domRefs.calendarPrevBtn = elements.get("calendar-prev");
     domRefs.calendarNextBtn = elements.get("calendar-next");
-    domRefs.calendarDayBtn = elements.get("calendar-day");
-    domRefs.calendarThreeBtn = elements.get("calendar-three");
-    domRefs.calendarWeekBtn = elements.get("calendar-week");
-    domRefs.calendarMonthBtn = elements.get("calendar-month");
+    domRefs.calendarRangePicker = elements.get("calendar-range-picker");
     domRefs.tasksCalendarSplitWrap = elements.get("tasks-calendar-split");
     domRefs.appShell = elements.get("app-shell");
     domRefs.calendarGrid.children = [];
@@ -297,18 +284,11 @@ describe("calendar view", () => {
     delete domRefs.calendarGrid.dataset.calendarScrolling;
     domRefs.calendarGrid.querySelectorAll = FakeElement.prototype.querySelectorAll;
     domRefs.calendarGrid.querySelector = FakeElement.prototype.querySelector;
-    domRefs.calendarDayBtn._handlers = {};
-    domRefs.calendarDayBtn._classSet = new Set();
+    domRefs.calendarRangePicker._handlers = {};
     domRefs.calendarPrevBtn._handlers = {};
     domRefs.calendarPrevBtn._classSet = new Set();
     domRefs.calendarNextBtn._handlers = {};
     domRefs.calendarNextBtn._classSet = new Set();
-    domRefs.calendarThreeBtn._handlers = {};
-    domRefs.calendarThreeBtn._classSet = new Set();
-    domRefs.calendarWeekBtn._handlers = {};
-    domRefs.calendarWeekBtn._classSet = new Set();
-    domRefs.calendarMonthBtn._handlers = {};
-    domRefs.calendarMonthBtn._classSet = new Set();
     domRefs.tasksCalendarSplitWrap.dataset.split = "false";
     domRefs.appHeader = elements.get("app-header");
     domRefs.appShell.dataset.activeView = "tasks";
@@ -431,10 +411,7 @@ describe("calendar view", () => {
 
     assert.ok(domRefs.calendarGrid.children.length > 0);
     assert.strictEqual(domRefs.calendarTitle.textContent.includes("2026"), true);
-    assert.strictEqual(domRefs.calendarWeekBtn.classList.contains("calendar-view-btn--active"), true);
-    assert.strictEqual(domRefs.calendarDayBtn.classList.contains("calendar-view-btn--active"), false);
-    assert.strictEqual(domRefs.calendarThreeBtn.classList.contains("calendar-view-btn--active"), false);
-    assert.strictEqual(domRefs.calendarMonthBtn.classList.contains("calendar-view-btn--active"), false);
+    assert.strictEqual(domRefs.calendarRangePicker.value, "week");
 
     await renderPromise;
   });
@@ -604,7 +581,7 @@ describe("calendar view", () => {
   it("animates the calendar grid when switching view modes", () => {
     withCalendarTimerStubs((timeoutFns) => {
       initCalendarView();
-      domRefs.calendarWeekBtn._handlers.click();
+      domRefs.calendarRangePicker._handlers.change({ currentTarget: { value: "week" } });
 
       assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), true);
       assert.strictEqual(domRefs.calendarGrid.dataset.viewTransitionDirection, "forward");
@@ -748,10 +725,7 @@ describe("calendar view", () => {
     try {
       initCalendarView();
       assert.strictEqual(state.calendarViewMode, "three");
-      assert.strictEqual(
-        domRefs.calendarThreeBtn.classList.contains("calendar-view-btn--active"),
-        true
-      );
+      assert.strictEqual(domRefs.calendarRangePicker.value, "three");
     } finally {
       cleanupCalendarView();
       globalThis.window = originalWindow;
@@ -813,16 +787,13 @@ describe("calendar view", () => {
     }
   });
 
-  it("switches to month view through the wired click handler", () => {
+  it("switches to month view through the range picker", () => {
     withCalendarTimerStubs(() => {
       initCalendarView();
-      domRefs.calendarMonthBtn._handlers.click();
+      domRefs.calendarRangePicker._handlers.change({ currentTarget: { value: "month" } });
 
       assert.strictEqual(state.calendarViewMode, "month");
-      assert.strictEqual(
-        domRefs.calendarMonthBtn.classList.contains("calendar-view-btn--active"),
-        true
-      );
+      assert.strictEqual(domRefs.calendarRangePicker.value, "month");
       assert.strictEqual(domRefs.calendarGrid.children[0].attributes["data-test-skedpal"], "calendar-month-weekdays");
       assert.strictEqual(domRefs.calendarGrid.children[1].attributes["data-test-skedpal"], "calendar-month-grid");
     });
@@ -865,10 +836,10 @@ describe("calendar view", () => {
       domRefs.appShell.dataset.activeView = "calendar";
       state.calendarAnchorDate = new Date();
       await initCalendarView();
-      domRefs.calendarMonthBtn._handlers.click();
+      domRefs.calendarRangePicker._handlers.change({ currentTarget: { value: "month" } });
       focusCalls.length = 0;
 
-      domRefs.calendarDayBtn._handlers.click();
+      domRefs.calendarRangePicker._handlers.change({ currentTarget: { value: "day" } });
       await Promise.resolve();
 
       assert.strictEqual(state.calendarViewMode, "day");

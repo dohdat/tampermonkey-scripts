@@ -170,6 +170,7 @@ function setTaskFormSectionsVisible(visible) {
 function setTaskFormMode(mode) {
   resetTaskListAssistant();
   state.taskFormMode = mode;
+  taskTemplateSelect?.closest?.('[data-test-skedpal="task-template-field"]')?.classList.toggle("hidden", Boolean(mode));
   if (!mode) {
     setTaskFormCopy(TASK_FORM_COPY); setTaskFormSectionsVisible(true); taskScheduleGroupWrap?.classList.remove("hidden");
     return;
@@ -583,7 +584,7 @@ export function openTemplateEditor(template) {
     const mode = normalizeSubtaskScheduleMode(template?.subtaskScheduleMode);
     taskSubtaskScheduleSelect.value = mode;
   }
-  openTaskForm();
+  openTaskForm({ propertyLayout: true });
 }
 
 export function openTemplateSubtaskEditor(template, subtask, parentSubtaskId = null) {
@@ -606,5 +607,5 @@ export function openTemplateSubtaskEditor(template, subtask, parentSubtaskId = n
   if (taskSubtaskScheduleWrap) {
     taskSubtaskScheduleWrap.classList.add("hidden");
   }
-  openTaskForm();
+  openTaskForm({ propertyLayout: true });
 }

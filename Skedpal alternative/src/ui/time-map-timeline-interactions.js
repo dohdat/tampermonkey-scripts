@@ -42,6 +42,13 @@ export function applyTimeMapDragUpdate(active, clientX, helpers) {
   setTimeBlockMinutes(active.block, active.startMinutes, nextEnd);
 }
 
+function canPlaceEditorAbove(blockRect, editorRect, viewport) {
+  const top = viewport?.top ?? 0;
+  const bottom = viewport?.bottom ?? globalThis.window?.innerHeight;
+  const requiredHeight = editorRect.height + TIME_MAP_EDITOR_EDGE_GAP_PX;
+  return bottom - blockRect.bottom < requiredHeight && blockRect.top - top >= requiredHeight;
+}
+
 function createTimeEditorController() {
   let activeEditor = null;
 
@@ -52,7 +59,7 @@ function createTimeEditorController() {
     activeEditor = null;
   }
 
-  function positionTimeEditor(block, timeline, editor) {
+  function positionTimeEditor(block, timeline, editor, viewport) {
     const blockRect = block.getBoundingClientRect?.();
     const timelineRect = timeline.getBoundingClientRect?.();
     if (!Number.isFinite(blockRect?.left) || !Number.isFinite(timelineRect?.left)) {return;}
@@ -67,12 +74,7 @@ function createTimeEditorController() {
     );
     editor.style.left = `${editorLeft}px`;
     editor.style["--timemap-editor-arrow-left"] = `${arrowLeft}px`;
-    const shouldPlaceAbove = Number.isFinite(blockRect.top)
-      && Number.isFinite(editorRect.height)
-      && typeof window !== "undefined"
-      && window.innerHeight - blockRect.bottom < editorRect.height
-      && blockRect.top > editorRect.height;
-    if (shouldPlaceAbove) {
+    if (canPlaceEditorAbove(blockRect, editorRect, viewport)) {
       editor.dataset.editorPlacement = "above";
       editor.style.top = "auto";
       editor.style.bottom = `${timelineRect.bottom - blockRect.top + TIME_MAP_EDITOR_EDGE_GAP_PX}px`;
@@ -92,7 +94,11 @@ function createTimeEditorController() {
       ...createEditorHelpers(block, timeline)
     });
     timeline.appendChild(activeEditor.node);
-    positionTimeEditor(block, timeline, activeEditor.node);
+    const overrideBody = timeline.closest?.(".task-timemap-override-form");
+    positionTimeEditor(block, timeline, activeEditor.node, overrideBody?.getBoundingClientRect());
+    if (overrideBody) {
+      activeEditor.node.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
   }
 
   function isOpenFor(block) {

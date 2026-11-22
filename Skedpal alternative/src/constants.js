@@ -122,6 +122,8 @@ export const TASK_STATUS_UNSCHEDULED = "unscheduled";
 export const TASK_STATUS_IGNORED = "ignored";
 export const TASK_STATUS_COMPLETED = "completed";
 export const SUBSECTION_HOLD_UNTIL_RELEASE = "until-release";
+export const DATE_PICKER_UNTIL_RELEASE_LABEL = "Until release";
+export const TIMEMAP_CREATE_TITLE = "New TimeMap", TIMEMAP_EDIT_TITLE = "Edit TimeMap";
 export const CALENDAR_SYNC_START_REQUEST_TYPE = "calendar-sync-start";
 export const SUBTASK_SCHEDULE_PARALLEL = "parallel";
 export const SUBTASK_SCHEDULE_SEQUENTIAL = "sequential";

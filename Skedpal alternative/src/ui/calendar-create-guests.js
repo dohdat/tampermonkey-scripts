@@ -4,6 +4,7 @@ import {
 } from "./calendar-external-events.js";
 import { state } from "./state/page-state.js";
 import { saveSettings } from "../data/db.js";
+import { setDropdownOpen, setupAnchoredDropdown } from "./dropdown-menu.js";
 
 const EMAIL_SPLIT_PATTERN = /[\s,;]+/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -201,8 +202,7 @@ function syncGuestPicker(domRefs, config = CALENDAR_GUEST_PICKER_CONFIG) {
     createGuestMenuOption(email, normalizeGuestEmails(query)[0] || "", config)
   ));
   const shouldShowMenu = Boolean(menuItems.length && document.activeElement === entry);
-  menu.classList.toggle("hidden", !shouldShowMenu);
-  entry.setAttribute("aria-expanded", shouldShowMenu ? "true" : "false");
+  setDropdownOpen(menu, entry, shouldShowMenu);
 }
 
 export function syncCalendarGuestPicker(domRefs) {
@@ -217,9 +217,25 @@ export function syncSubsectionGuestPicker(domRefs) {
   syncGuestPicker(domRefs, SUBSECTION_GUEST_PICKER_CONFIG);
 }
 
+function handleGuestEntryKeydown(event, { input, entry, addGuestEmail, closeMenu }) {
+  if (["Enter", ",", ";"].includes(event.key)) {
+    event.preventDefault();
+    addGuestEmail(entry.value);
+  } else if (event.key === "Backspace" && !entry.value) {
+    removeLastGuestEmail(input);
+  } else if (event.key === "Escape") {
+    if (entry.getAttribute?.("aria-expanded") === "true") {
+      event.preventDefault?.();
+      event.stopPropagation?.();
+    }
+    closeMenu();
+  }
+}
+
 function setupGuestPicker(domRefs, config = CALENDAR_GUEST_PICKER_CONFIG) {
   const { input, entry, menu, chips, picker } = getGuestPickerRefs(domRefs, config);
   if (!input || !entry || !menu || !chips) {return () => {};}
+  const cleanupPopover = setupAnchoredDropdown(menu);
   let closeTimer = 0;
 
   function clearCloseTimer() {
@@ -235,7 +251,7 @@ function setupGuestPicker(domRefs, config = CALENDAR_GUEST_PICKER_CONFIG) {
     syncGuestPicker(domRefs, config);
   }
 
-  function closeMenu() { menu.classList.add("hidden"); entry.setAttribute("aria-expanded", "false"); }
+  function closeMenu() { setDropdownOpen(menu, entry, false); }
 
   function onEntryInput() { syncGuestPicker(domRefs, config); }
 
@@ -251,14 +267,7 @@ function setupGuestPicker(domRefs, config = CALENDAR_GUEST_PICKER_CONFIG) {
   }
 
   function onEntryKeydown(event) {
-    if (event.key === "Enter" || event.key === "," || event.key === ";") {
-      event.preventDefault();
-      addGuestEmail(entry.value);
-    } else if (event.key === "Backspace" && !entry.value) {
-      removeLastGuestEmail(input);
-    } else if (event.key === "Escape") {
-      closeMenu();
-    }
+    handleGuestEntryKeydown(event, { input, entry, addGuestEmail, closeMenu });
   }
 
   function onMenuMouseDown(event) { event.preventDefault(); }
@@ -298,6 +307,8 @@ function setupGuestPicker(domRefs, config = CALENDAR_GUEST_PICKER_CONFIG) {
 
   return function cleanupGuestPicker() {
     clearCloseTimer();
+    closeMenu();
+    cleanupPopover();
     entry.removeEventListener("input", onEntryInput);
     entry.removeEventListener("focus", onEntryFocus);
     entry.removeEventListener("blur", onEntryBlur);

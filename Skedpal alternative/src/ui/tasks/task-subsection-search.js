@@ -1,13 +1,6 @@
-import {
-  EIGHT,
-  TASK_SCHEDULE_GROUP_PANEL_OFFSET_PX,
-  TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX,
-  TWELVE,
-  TWO
-} from "../constants.js";
-
-const panelPortalState = new WeakMap();
-const SUBSECTION_PANEL_PREFERRED_HEIGHT_PX = 260;
+import { EIGHT, TWELVE } from "../constants.js";
+import { handleDropdownKeydown } from "../dropdown-menu.js";
+import { positionFloatingDropdown, resetFloatingDropdown } from "../floating-dropdown.js";
 
 export function normalizeTaskSearchDropdownText(value = "") {
   return String(value).toLowerCase().replace(/\s+/g, " ").trim();
@@ -47,7 +40,8 @@ function resolveRefs(refs = {}) {
     panel: refs.panel || document.getElementById("task-subsection-panel"),
     searchInput: refs.searchInput || document.getElementById("task-subsection-search"),
     clearButton: refs.clearButton || document.getElementById("task-subsection-search-clear"),
-    optionsWrap: refs.optionsWrap || document.getElementById("task-subsection-options")
+    optionsWrap: refs.optionsWrap || document.getElementById("task-subsection-options"),
+    emptyState: refs.emptyState || document.getElementById("task-subsection-empty")
   };
 }
 
@@ -57,83 +51,10 @@ function syncSummary(refs) {
   refs.summary.textContent = selected ? getSubsectionOptionLabel(selected) : "No subsection";
 }
 
-function getViewportSize() {
-  const root = globalThis.document?.documentElement || {};
-  const win = globalThis.window || {};
-  return {
-    width: Number.isFinite(win.innerWidth) ? win.innerWidth : root.clientWidth,
-    height: Number.isFinite(win.innerHeight) ? win.innerHeight : root.clientHeight
-  };
-}
+const floatingClass = "task-subsection-search-panel--floating";
 
-function getSubsectionSearchAnchor(refs) {
-  return refs.trigger || refs.select;
-}
-
-function portalSubsectionPanel(panel) {
-  const body = globalThis.document?.body;
-  if (!panel || !body || panel.parentNode === body) {return;}
-  if (!panelPortalState.has(panel)) {
-    panelPortalState.set(panel, {
-      parent: panel.parentNode,
-      nextSibling: panel.nextSibling
-    });
-  }
-  body.appendChild?.(panel);
-}
-
-function restoreSubsectionPanel(panel) {
-  const state = panel ? panelPortalState.get(panel) : null;
-  if (!panel || !state?.parent) {return;}
-  if (state.nextSibling?.parentNode === state.parent) {
-    state.parent.insertBefore?.(panel, state.nextSibling);
-  } else {
-    state.parent.appendChild?.(panel);
-  }
-  panelPortalState.delete(panel);
-}
-
-function resetSubsectionPanelPosition(panel) {
-  if (!panel?.style) {return;}
-  panel.classList?.toggle?.("task-subsection-search-panel--floating", false);
-  panel.style.left = "";
-  panel.style.top = "";
-  panel.style.width = "";
-  panel.style.maxHeight = "";
-}
-
-function clampPanelLeft(left, width, viewportWidth) {
-  const padding = TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX;
-  const maxLeft = Math.max(padding, viewportWidth - width - padding);
-  return Math.min(Math.max(left, padding), maxLeft);
-}
-
-function positionSubsectionPanel(refs) {
-  const anchor = getSubsectionSearchAnchor(refs);
-  const panel = refs.panel;
-  if (!anchor?.getBoundingClientRect || !panel?.style) {return false;}
-  portalSubsectionPanel(panel);
-  const rect = anchor.getBoundingClientRect();
-  const viewport = getViewportSize();
-  const padding = TASK_SCHEDULE_GROUP_PANEL_VIEWPORT_PADDING_PX;
-  const offset = TASK_SCHEDULE_GROUP_PANEL_OFFSET_PX;
-  const width = Math.min(rect.width, Math.max(0, viewport.width - padding * TWO));
-  const left = clampPanelLeft(rect.left, width, viewport.width);
-  const spaceBelow = Math.max(0, viewport.height - rect.bottom - padding);
-  const spaceAbove = Math.max(0, rect.top - padding);
-  const openAbove = spaceBelow < SUBSECTION_PANEL_PREFERRED_HEIGHT_PX && spaceAbove > spaceBelow;
-  const top = openAbove
-    ? Math.max(padding, rect.top - offset - Math.min(SUBSECTION_PANEL_PREFERRED_HEIGHT_PX, spaceAbove))
-    : Math.min(Math.max(rect.bottom + offset, padding), Math.max(padding, viewport.height - padding));
-  const maxHeight = Math.max(padding, openAbove
-    ? rect.top - top - offset
-    : viewport.height - top - padding);
-  panel.classList?.toggle?.("task-subsection-search-panel--floating", true);
-  panel.style.left = `${left}px`;
-  panel.style.top = `${top}px`;
-  panel.style.width = `${width}px`;
-  panel.style.maxHeight = `${maxHeight}px`;
-  return true;
+function positionSubsectionPanel({ trigger, select, panel }) {
+  positionFloatingDropdown(trigger || select, panel, floatingClass);
 }
 
 function setPanelOpen(refs, isOpen) {
@@ -142,8 +63,7 @@ function setPanelOpen(refs, isOpen) {
   if (isOpen) {
     positionSubsectionPanel(refs);
   } else {
-    resetSubsectionPanelPosition(refs.panel);
-    restoreSubsectionPanel(refs.panel);
+    resetFloatingDropdown(refs.panel, floatingClass);
   }
 }
 
@@ -219,7 +139,9 @@ function buildOptionButton(option, select) {
     },
     attributes: {
       "data-task-subsection-option": "true",
-      "data-subsection-value": value
+      "data-subsection-value": value,
+      role: "option",
+      "aria-selected": String(value === (select?.value || ""))
     },
     optionTestId: "task-subsection-option-button"
   });
@@ -255,6 +177,7 @@ export function filterTaskSubsectionSelect(refs = {}, query = "") {
   if (!resolved.select || !resolved.optionsWrap) {return false;}
   return filterTaskSearchDropdownOptions({
     optionsWrap: resolved.optionsWrap,
+    emptyState: resolved.emptyState,
     searchTextDatasetKey: "subsectionSearchText"
   }, query);
 }
@@ -281,8 +204,34 @@ export function resetTaskSubsectionSearch(refs = {}) {
   return filterTaskSubsectionSelect(resolved, "");
 }
 
+function syncSubsectionSearchInput(refs) {
+  updateClearButton(refs);
+  filterTaskSubsectionSelect(refs, refs.searchInput?.value || "");
+  if (refs.trigger?.getAttribute?.("aria-expanded") === "true") {
+    positionSubsectionPanel(refs);
+  }
+}
+
+function setupSubsectionDropdownNavigation(refs) {
+  function handleNavigation(event) {
+    if (event.target === refs.searchInput && ["Home", "End"].includes(event.key)) {return;}
+    handleDropdownKeydown(event, {
+      trigger: refs.trigger,
+      options: refs.optionsWrap?.children || [],
+      close: () => setPanelOpen(refs, false)
+    });
+  }
+  refs.trigger?.addEventListener?.("keydown", handleNavigation);
+  refs.panel?.addEventListener?.("keydown", handleNavigation);
+  return () => {
+    refs.trigger?.removeEventListener?.("keydown", handleNavigation);
+    refs.panel?.removeEventListener?.("keydown", handleNavigation);
+  };
+}
+
 export function setupTaskSubsectionSearch(refs = {}) {
   const resolved = resolveRefs(refs);
+  const cleanupNavigation = setupSubsectionDropdownNavigation(resolved);
 
   function handleTriggerClick() {
     const isOpen = resolved.trigger?.getAttribute?.("aria-expanded") === "true";
@@ -296,8 +245,7 @@ export function setupTaskSubsectionSearch(refs = {}) {
   }
 
   function handleSearchInput() {
-    updateClearButton(resolved);
-    filterTaskSubsectionSelect(resolved, resolved.searchInput?.value || "");
+    syncSubsectionSearchInput(resolved);
   }
 
   function handleClearSearchClick(event) {
@@ -305,8 +253,7 @@ export function setupTaskSubsectionSearch(refs = {}) {
     if (resolved.searchInput) {
       resolved.searchInput.value = "";
     }
-    updateClearButton(resolved);
-    filterTaskSubsectionSelect(resolved, "");
+    handleSearchInput();
     resolved.searchInput?.focus?.({ preventScroll: true });
   }
 
@@ -317,6 +264,7 @@ export function setupTaskSubsectionSearch(refs = {}) {
     renderTaskSubsectionSearchOptions(resolved);
     setPanelOpen(resolved, false);
     dispatchSelectChange(resolved.select);
+    resolved.trigger?.focus?.({ preventScroll: true });
   }
 
   function handleSelectChange() {
@@ -330,8 +278,9 @@ export function setupTaskSubsectionSearch(refs = {}) {
     }
   }
 
-  function repositionOpenPanel() {
+  function repositionOpenPanel(event) {
     if (resolved.panel?.classList?.contains?.("hidden")) {return;}
+    if (resolved.panel?.contains?.(event?.target)) {return;}
     positionSubsectionPanel(resolved);
   }
 
@@ -355,6 +304,7 @@ export function setupTaskSubsectionSearch(refs = {}) {
   updateClearButton(resolved);
 
   return () => {
+    cleanupNavigation();
     resolved.trigger?.removeEventListener?.("click", handleTriggerClick);
     resolved.searchInput?.removeEventListener?.("input", handleSearchInput);
     resolved.searchInput?.removeEventListener?.("keydown", stopEnterKeydown);
@@ -365,7 +315,6 @@ export function setupTaskSubsectionSearch(refs = {}) {
     window.removeEventListener("skedpal:task-subsection-options-updated", handleOptionsUpdated);
     window.removeEventListener("resize", repositionOpenPanel);
     window.removeEventListener("scroll", repositionOpenPanel, true);
-    resetSubsectionPanelPosition(resolved.panel);
-    restoreSubsectionPanel(resolved.panel);
+    resetFloatingDropdown(resolved.panel, floatingClass);
   };
 }

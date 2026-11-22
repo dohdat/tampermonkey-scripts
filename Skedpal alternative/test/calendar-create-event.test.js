@@ -245,25 +245,6 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
   });
 
-  it("positions the create popover from an explicit anchor", async () => {
-    await openCalendarCreateModal({
-      dayKey: "2026-01-08",
-      startMinutes: 540,
-      anchorEl: {
-        getBoundingClientRect: () => ({
-          left: 100,
-          right: 140,
-          top: 80
-        })
-      }
-    });
-
-    const createPanel = elementMap.get("calendar-create-panel");
-    assert.strictEqual(createPanel.style.position, "fixed");
-    assert.strictEqual(createPanel.style.left, "152px");
-    assert.strictEqual(createPanel.style.top, "80px");
-  });
-
   it("prefills edit mode fields for existing external events", async () => {
     state.settingsCache = {
       ...state.settingsCache,
@@ -289,6 +270,7 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateTime.value, "13:15");
     assert.strictEqual(domRefs.calendarCreateDuration.value, "45m");
     assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
+    assert.deepStrictEqual(elementMap.get("calendar-create-panel").style, {});
     assert.strictEqual(domRefs.calendarCreateDescription.value, "Planning notes");
     assert.strictEqual(domRefs.calendarCreateVideoLink.value, "https://zoom.us/j/123456");
     assert.strictEqual(domRefs.calendarCreateAvailabilitySelect.value, "transparent");
@@ -514,32 +496,6 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 0);
   });
 
-  it("positions the edit popover from the provided event anchor", async () => {
-    const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
-    const opened = await openCalendarEditModal(
-      {
-        id: "evt-edit-1",
-        calendarId: "cal-1",
-        title: "Planning sync",
-        start: new Date(2026, 0, 8, 13, 15, 0),
-        end: new Date(2026, 0, 8, 14, 0, 0)
-      },
-      {
-        getBoundingClientRect: () => ({
-          left: 300,
-          right: 340,
-          top: 120
-        })
-      }
-    );
-
-    assert.strictEqual(opened, true);
-    const createPanel = elementMap.get("calendar-create-panel");
-    assert.strictEqual(createPanel.style.position, "fixed");
-    assert.strictEqual(createPanel.style.left, "352px");
-    assert.strictEqual(createPanel.style.top, "120px");
-  });
-
   it("strips UID and meeting URLs from edit mode title prefill", async () => {
     const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
     const opened = await openCalendarEditModal({
@@ -646,10 +602,7 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-09");
     assert.strictEqual(domRefs.calendarCreateTime.value, "06:00");
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
-    const createPanel = elementMap.get("calendar-create-panel");
-    assert.strictEqual(createPanel.style.position, "fixed");
-    assert.ok(createPanel.style.left.endsWith("px"));
-    assert.ok(createPanel.style.top.endsWith("px"));
+    assert.deepStrictEqual(elementMap.get("calendar-create-panel").style, {});
     cleanupCalendarCreateModal();
   });
 
@@ -1338,7 +1291,7 @@ describe("calendar create modal", () => {
     global.chrome.runtime.lastError = null;
   });
 
-  it("keeps the modal open on backdrop clicks and closes it with Escape", async () => {
+  it("keeps the modal open on backdrop clicks and dismisses the date picker first with Escape", async () => {
     const {
       initCalendarCreateModal,
       openCalendarCreateModal
@@ -1351,14 +1304,25 @@ describe("calendar create modal", () => {
     };
     global.document.removeEventListener = () => {};
 
-    initCalendarCreateModal();
-    await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 60 });
+    const datePicker = new FakeElement();
+    datePicker.querySelector = (selector) => selector === "[data-date-picker-cancel]"
+      ? { click: () => datePicker.classList.add("hidden") }
+      : null;
+    elementMap.set("date-picker-modal", datePicker);
+    try {
+      initCalendarCreateModal();
+      await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 60 });
 
-    assert.strictEqual(domRefs.calendarCreateModal._listeners.click, undefined);
-    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
+      assert.strictEqual(domRefs.calendarCreateModal._listeners.click, undefined);
+      keydownHandler({ key: "Escape" });
+      assert.strictEqual(datePicker.classList.contains("hidden"), true);
+      assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
 
-    keydownHandler({ key: "Escape" });
-    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
+      keydownHandler({ key: "Escape" });
+      assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
+    } finally {
+      elementMap.delete("date-picker-modal");
+    }
   });
 
   it("does not register a document click listener for modal dismissal", async () => {

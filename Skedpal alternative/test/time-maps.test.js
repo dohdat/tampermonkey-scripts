@@ -268,6 +268,7 @@ elements.set("timemap-day-chips", new FakeElement("div"));
 elements.set("timemap-section-content", new FakeElement("div"));
 elements.set("timemap-section-toggle", new FakeElement("button"));
 elements.set("timemap-modal", new FakeElement("div"));
+elements.set("timemap-modal-title", new FakeElement("h3"));
 elements.set("timemap-list", new FakeElement("div"));
 elements.set("timemap-form-wrap", new FakeElement("div"));
 elements.set("timemap-toggle", new FakeElement("button"));
@@ -1244,6 +1245,7 @@ describe("time maps", () => {
     elements.get("timemap-skip-holidays").checked = true;
     elements.get("timemap-holiday-fallback-options").children = [new FakeElement("label")];
     resetTimeMapForm();
+    assert.strictEqual(elements.get("timemap-modal-title").textContent, "New TimeMap");
     assert.strictEqual(elements.get("timemap-id").value, "");
     assert.strictEqual(elements.get("timemap-name").value, "");
     assert.strictEqual(elements.get("timemap-set-default").checked, false);
@@ -1417,6 +1419,7 @@ describe("time maps", () => {
 
     assert.strictEqual(elements.get("timemap-id").value, "tm-1");
     assert.strictEqual(elements.get("timemap-name").value, "Office");
+    assert.strictEqual(elements.get("timemap-modal-title").textContent, "Edit TimeMap");
     assert.strictEqual(switchedView, "");
     assert.strictEqual(modal.parentNode, document.body);
     assert.strictEqual(document.body.children.includes(modal), true);
@@ -2093,19 +2096,24 @@ describe("time maps", () => {
     const pickerSubtitle = findByTestAttr(dayRows, "timemap-day-duplicate-picker-subtitle");
     const pickerApply = findByTestAttr(dayRows, "timemap-day-duplicate-picker-apply");
     const pickerCancel = findByTestAttr(dayRows, "timemap-day-duplicate-picker-cancel");
+    const pickerFooter = findByTestAttr(dayRows, "timemap-day-duplicate-picker-footer");
+    const pickerCancelIcon = findByTestAttr(pickerCancel, "timemap-day-duplicate-picker-cancel-icon");
 
     assert.strictEqual(addButton.attributes["aria-label"], "Add time range");
     assert.strictEqual(duplicateButton.attributes["aria-label"], "Duplicate");
     assert.strictEqual(addButton.title, undefined);
     assert.strictEqual(duplicateButton.title, undefined);
-    assert.strictEqual(pickerLabel.textContent, "Copy to");
-    assert.strictEqual(pickerSubtitle.textContent, "Copying Mon's schedule to...");
+    assert.strictEqual(pickerLabel.textContent, "Copy schedule");
+    assert.strictEqual(pickerSubtitle.textContent, "From Mon");
+    assert.strictEqual(pickerDays.attributes["aria-label"], "Destination days");
+    assert.deepStrictEqual(pickerFooter.children, [pickerApply]);
+    assert.strictEqual(pickerApply.className, "btn primary");
     assert.strictEqual(pickerApply.textContent, "Copy to 4 days");
     assert.strictEqual(pickerApply.disabled, false);
     assert.strictEqual(pickerApply.attributes["aria-disabled"], "false");
     assert.ok(pickerCancel.className.includes("modal-close-btn"));
     assert.ok(pickerCancel.className.includes("modal-close-btn--sm"));
-    assert.ok(pickerCancel.innerHTML.includes("modal-close-icon"));
+    assert.ok(pickerCancelIcon.innerHTML.includes("modal-close-icon"));
     assert.strictEqual(pickerCancel.attributes["aria-label"], "Close");
     assert.strictEqual(pickerDays.children.length, dayOptions.length);
     assert.deepStrictEqual(
@@ -2117,6 +2125,7 @@ describe("time maps", () => {
       1
     );
     assert.strictEqual(pickerDays.children[1].disabled, true);
+    assert.strictEqual(pickerDays.children[1].attributes["aria-label"], "Mon, source day");
     assert.strictEqual(pickerDays.children[1].attributes["aria-disabled"], "true");
     const pickerPresets = findByTestAttr(dayRows, "timemap-day-duplicate-picker-presets");
     assert.strictEqual(pickerPresets.children.length, TIMEMAP_DUPLICATE_DAY_PRESETS.length);

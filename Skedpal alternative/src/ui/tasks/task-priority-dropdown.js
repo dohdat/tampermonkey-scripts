@@ -1,4 +1,5 @@
 import { priorityFlagFilledIconSvg } from "../constants.js";
+import { handleDropdownKeydown, setDropdownOpen, setupAnchoredDropdown } from "../dropdown-menu.js";
 
 const PRIORITY_META = {
   "5": { label: "P1 - highest priority", shortLabel: "P1", meta: "" },
@@ -27,8 +28,7 @@ function resolvePriorityDropdowns() {
 }
 
 function setMenuOpen(nodes, open) {
-  nodes.menu.classList.toggle("hidden", !open);
-  nodes.trigger.setAttribute("aria-expanded", open ? "true" : "false");
+  setDropdownOpen(nodes.menu, nodes.trigger, open);
 }
 
 function setOptionSelected(option, selected) {
@@ -102,6 +102,7 @@ function handleOptionClick(event) {
   nodes.select.dispatchEvent(new Event("change", { bubbles: true }));
   updateTriggerFromValue(nodes, value);
   setMenuOpen(nodes, false);
+  nodes.trigger.focus?.({ preventScroll: true });
 }
 
 function handleSelectChange(event) {
@@ -130,7 +131,18 @@ function setupPriorityDropdown(nodes, cleanupFns) {
   normalizePriorityDropdownIcons(nodes);
   updateTriggerFromValue(nodes, nodes.select.value || "3");
   const options = [...nodes.menu.querySelectorAll(".priority-dropdown__option")];
+  const cleanupPopover = setupAnchoredDropdown(nodes.menu);
 
+  function handleMenuKeydown(event) {
+    handleDropdownKeydown(event, { trigger: nodes.trigger, options, close: () => setMenuOpen(nodes, false) });
+  }
+
+  nodes.wrap.addEventListener("keydown", handleMenuKeydown);
+  cleanupFns.push(() => {
+    nodes.wrap.removeEventListener("keydown", handleMenuKeydown);
+    setMenuOpen(nodes, false);
+    cleanupPopover();
+  });
   nodes.trigger.addEventListener("click", handleTriggerClick);
   cleanupFns.push(() => nodes.trigger.removeEventListener("click", handleTriggerClick));
   options.forEach((option) => {

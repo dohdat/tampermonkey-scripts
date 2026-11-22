@@ -656,6 +656,15 @@ describe("task reminders", () => {
     assert.strictEqual(taskReminderExistingList.classList.contains("hidden"), true);
     assert.strictEqual(taskReminderExistingEmpty.classList.contains("hidden"), false);
 
+    const preset = taskReminderDays.children.find((button) => button.dataset.reminderDay === "5");
+    const [handleDayClick] = taskReminderDays._listeners.get("click");
+    const presetClick = { target: { closest: () => preset } };
+    assert.strictEqual(preset.attributes["aria-pressed"], "false");
+    handleDayClick(presetClick);
+    assert.strictEqual(preset.attributes["aria-pressed"], "true");
+    handleDayClick(presetClick);
+    assert.strictEqual(preset.attributes["aria-pressed"], "false");
+
     module.cleanupTaskReminderModal();
     global.document = originalDocument;
   });

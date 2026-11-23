@@ -231,7 +231,7 @@ describe("calendar render", () => {
     assert.strictEqual(links[0].attributes.title, undefined);
   });
 
-  it("uses an inline start time only for task cards shorter than 30 minutes", async () => {
+  it("uses an inline start time for task cards shorter than 30 minutes", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 9, 0, 0);
     const end = new Date(2026, 0, 6, 9, 15, 0);
@@ -1073,6 +1073,33 @@ describe("calendar render", () => {
     assert.strictEqual(deleteButtons[0].dataset.calendarId, "cal-1");
     assert.ok(events[0].dataset.eventStart);
     assert.ok(events[0].dataset.eventEnd);
+    assert.ok(!events[0].className.includes("calendar-event--inline-external"));
+    assert.strictEqual(findByTestId(events[0], "calendar-event-time")[0].textContent, "1:00 PM - 2:00 PM");
+  });
+
+  it("renders short Google Calendar events with their meeting controls and inline start time", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    state.calendarExternalEvents = [{
+      id: "ext-standup",
+      calendarId: "cal-1",
+      title: "Standup",
+      description: "https://meet.google.com/abc-defg-hij",
+      start: new Date(2026, 0, 6, 10, 30),
+      end: new Date(2026, 0, 6, 10, 45),
+      source: "external"
+    }];
+    const range = buildBufferedRange(getCalendarRange(state.calendarAnchorDate, state.calendarViewMode));
+    state.calendarExternalRange = range;
+    state.calendarExternalRangeKey = buildRangeKey(range, state.calendarViewMode, state.settingsCache.googleCalendarIds);
+
+    await renderCalendar([]);
+
+    const [event] = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.ok(event.className.includes("calendar-event--inline-external"));
+    assert.strictEqual(findByTestId(event, "calendar-event-time")[0].textContent, "10:30 AM");
+    assert.strictEqual(findByTestId(event, "calendar-event-external-icon").length, 1);
+    assert.strictEqual(findByTestId(event, "calendar-event-video-link").length, 1);
+    assert.strictEqual(findByTestId(event, "calendar-event-external-delete").length, 1);
   });
 
   it("renders a collapsed external event as an all-day-row chip without affecting timed layout", async () => {

@@ -390,15 +390,10 @@ function appendCalendarEventTaskContent(block, title, time) {
   block.appendChild(row);
 }
 
-function isInlineTaskEvent(item, source) {
-  return source === "task"
-    && item.endMinutes - item.startMinutes <= CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES;
-}
-
-function buildCalendarEventTime(item, { dueReminderBadge, isInlineTask }) {
+function buildCalendarEventTime(item, { dueReminderBadge, isInlineEvent }) {
   const time = document.createElement("div");
   time.className = "calendar-event-time";
-  time.textContent = isInlineTask
+  time.textContent = isInlineEvent
     ? formatEventStartTime(item.eventStart)
     : formatEventTimeRange(item.eventStart, item.eventEnd);
   time.setAttribute("data-test-skedpal", "calendar-event-time");
@@ -436,13 +431,14 @@ export function buildCalendarEventBlock(item, timeMapColorById) {
     block.style.width = horizontalLayout.width;
   }
   const source = applyCalendarEventDataset(block, item);
-  const isInlineTask = isInlineTaskEvent(item, source);
+  const isInlineEvent = item.endMinutes - item.startMinutes <= CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES;
+  const isInlineTask = source === "task" && isInlineEvent;
   const showFutureStartIndicator = shouldShowFutureStartIndicator(item.event, source);
   const styles = getCalendarEventStyles(item.event, timeMapColorById);
   applyCalendarEventStyles(block, styles);
   applyTaskCalendarEventClasses(block, item.event, source);
-  if (isInlineTask) {
-    block.classList.add("calendar-event--inline-task");
+  if (isInlineEvent) {
+    block.classList.add(isInlineTask ? "calendar-event--inline-task" : "calendar-event--inline-external");
   }
   applyFutureStartVisualState(block, item.event, source);
   if (item.eventEnd < new Date()) {
@@ -457,7 +453,7 @@ export function buildCalendarEventBlock(item, timeMapColorById) {
   const statusWrap = source === "task"
     ? buildCalendarEventStatusWrap({ showFutureStartIndicator, track })
     : null;
-  const time = buildCalendarEventTime(item, { dueReminderBadge, isInlineTask });
+  const time = buildCalendarEventTime(item, { dueReminderBadge, isInlineEvent });
   appendCalendarEventContent(block, {
     event: item.event,
     isInlineTask,

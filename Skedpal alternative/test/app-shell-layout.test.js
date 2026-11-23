@@ -1736,6 +1736,17 @@ describe("app shell layout", () => {
     assert.ok(versionIndex < asideEndIndex);
   });
 
+  it("groups backup actions into local backups, file transfers, and task cleanup", () => {
+    for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "app-shell.html")]) {
+      const panel = markup.match(/<section [^>]*data-settings-panel="backup">[\s\S]*?<\/section>/)?.[0] || "";
+      assert.match(panel, /id="backup-status"[^>]*role="status" aria-live="polite"/);
+      assert.match(panel, /data-test-skedpal="backup-local-row">[\s\S]*id="backup-now"[\s\S]*id="backup-restore"[\s\S]*data-test-skedpal="backup-files-row">/);
+      assert.match(panel, /data-test-skedpal="backup-files-row">[\s\S]*id="backup-export"[\s\S]*id="backup-import"[\s\S]*data-test-skedpal="backup-cleanup-row">/);
+      assert.match(panel, /id="backup-trim"[^>]*aria-describedby="backup-cleanup-description"/);
+      assert.match(panel, /id="backup-import-input"\s+type="file"\s+accept="application\/json"/);
+    }
+  });
+
   it("gives Calendar Sync its own panel with compact account and reminder controls", () => {
     for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "app-shell.html")]) {
       const panel = markup.match(/<section [^>]*data-settings-panel="calendar">[\s\S]*?<\/section>/)?.[0];

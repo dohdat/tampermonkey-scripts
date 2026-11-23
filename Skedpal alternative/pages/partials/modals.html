@@ -236,14 +236,19 @@
                 <button
                   id="task-duration-sync"
                   type="button"
-                  class="title-icon-btn task-duration-sync-btn"
+                  class="title-icon-btn task-duration-sync-btn task-duration-sync-btn--labeled"
                   aria-label="Connect duration and minimum block length"
+                  aria-labelledby="task-duration-sync-label"
+                  aria-controls="task-duration task-min-block"
                   aria-pressed="false"
                   data-skedpal-tooltip="Unlinked"
                   data-test-skedpal="task-duration-sync-btn"
                 >
                   <span class="pointer-events-none" data-test-skedpal="task-duration-sync-icon"></span>
-                  <span class="sr-only" data-test-skedpal="task-duration-sync-label">Connect duration and minimum block length</span>
+                  <span id="task-duration-sync-label" class="task-duration-sync-label" data-test-skedpal="task-duration-sync-label">Sync with duration</span>
+                  <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="task-duration-sync-track">
+                    <span class="settings-switch__thumb" data-test-skedpal="task-duration-sync-thumb"></span>
+                  </span>
                 </button>
               </div>
               <div class="field" data-test-skedpal="task-min-block-field">
@@ -1267,7 +1272,6 @@
               </div>
             </div>
           </label>
-          <p class="calendar-create-timezone-note" data-test-skedpal="calendar-create-timezone-note">Times use your local timezone.</p>
         </section>
         <section class="task-form-property-group" aria-labelledby="calendar-create-details-title" data-test-skedpal="calendar-create-details">
           <h4 id="calendar-create-details-title" class="task-form-property-group__title" data-test-skedpal="calendar-create-details-title">Details</h4>
@@ -2016,20 +2020,24 @@
                     data-test-skedpal="subsection-task-min-block-decrease"
                   ></button>
                 </div>
-                <div class="task-duration-sync-slot" data-test-skedpal="subsection-duration-sync-slot">
-                  <button
-                    id="subsection-task-duration-sync"
-                    type="button"
-                    class="title-icon-btn task-duration-sync-btn"
-                    aria-label="Connect duration and minimum block length"
-                    aria-pressed="false"
-                    data-skedpal-tooltip="Unlinked"
-                    data-test-skedpal="subsection-duration-sync-btn"
-                  >
-                    <span class="pointer-events-none" data-test-skedpal="task-duration-sync-icon"></span>
-                    <span class="sr-only" data-test-skedpal="subsection-duration-sync-label">Connect duration and minimum block length</span>
-                  </button>
-                </div>
+              </div>
+              <div class="task-duration-sync-slot" data-test-skedpal="subsection-duration-sync-slot">
+                <button
+                  id="subsection-task-duration-sync"
+                  type="button"
+                  class="title-icon-btn task-duration-sync-btn task-duration-sync-btn--labeled"
+                  aria-labelledby="subsection-duration-sync-label"
+                  aria-controls="subsection-task-duration subsection-task-min-block"
+                  aria-pressed="false"
+                  data-skedpal-tooltip="Unlinked"
+                  data-test-skedpal="subsection-duration-sync-btn"
+                >
+                  <span class="pointer-events-none" data-test-skedpal="task-duration-sync-icon"></span>
+                  <span id="subsection-duration-sync-label" class="task-duration-sync-label" data-test-skedpal="subsection-duration-sync-label">Sync with duration</span>
+                  <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="subsection-duration-sync-track">
+                    <span class="settings-switch__thumb" data-test-skedpal="subsection-duration-sync-thumb"></span>
+                  </span>
+                </button>
               </div>
             </div>
             <label class="field" data-test-skedpal="subsection-modal-priority-field">

@@ -11,7 +11,6 @@ import { buildReminderDetailItem } from "./task-card-details.js";
 import {
   buildDeadlineDetailItem,
   buildDurationDetailItem,
-  buildDurationSyncDetailItem,
   buildMinBlockDetailItem,
   buildPriorityDetailItem,
   buildRepeatDetailItem,
@@ -161,18 +160,6 @@ function appendDurationDetailItem(meta, task, cleanupFns, disableInteractions) {
   meta.appendChild(durationDetail.item);
   if (!disableInteractions) {
     cleanupFns.push(durationDetail.cleanup);
-  }
-}
-
-function appendDurationSyncDetailItem(meta, task, cleanupFns, disableInteractions) {
-  const durationSyncDetail = buildDurationSyncDetailItem({
-    task,
-    onUpdate: (updates) => updateTaskDetailField(task, updates),
-    disableInteractions
-  });
-  meta.appendChild(durationSyncDetail.item);
-  if (!disableInteractions) {
-    cleanupFns.push(durationSyncDetail.cleanup);
   }
 }
 
@@ -334,7 +321,6 @@ export function buildTaskMeta(
   }
   appendPriorityDetailItem(meta, task, cleanupFns, disableInteractions);
   appendDurationDetailItem(meta, task, cleanupFns, disableInteractions);
-  appendDurationSyncDetailItem(meta, task, cleanupFns, disableInteractions);
   appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions);
   appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disableInteractions);
   appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableInteractions);

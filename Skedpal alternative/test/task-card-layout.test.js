@@ -172,9 +172,6 @@ describe("task card layout styles", () => {
       css.includes(".task-summary-status-icon{border:0!important;border-radius:var(--radius-ui-sm)!important;background:transparent!important;box-shadow:none!important}")
     );
     assert.ok(
-      css.includes(".task-details{margin-top:var(--space-0-35);display:flex;flex-direction:column;gap:var(--space-0-35);padding:var(--space-0-45);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.55);box-shadow:var(--shadow-float)}")
-    );
-    assert.ok(
       css.includes('[data-test-skedpal="tasks-view"] .task-title-row{flex-wrap:nowrap;align-items:center;gap:var(--space-0-25)}')
     );
     assert.ok(
@@ -185,7 +182,15 @@ describe("task card layout styles", () => {
     );
   });
 
-  it("dims future-start task content without dimming the action menu", () => {
+  it("darkens the selected task tint behind expanded properties and centers date clear buttons", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const selectedDetails = css.match(/\.task-card-shell\.sortable-selected>\.task-card-surface>\.task-details\{([^}]*)\}/)?.[1] || "";
+    assert.match(selectedDetails, /background-color:color-mix\(in srgb,var\(--task-card-selected-fill,var\(--color-slate-900\)\) 80%,rgb\(var\(--color-black-rgb\)\)\)/);
+    assert.match(selectedDetails, /opacity:1/);
+    assert.match(css, /\.task-details__value--date[^\n]*\{display:inline-flex;align-items:center;/);
+  });
+
+  it("dims future-start task summaries while keeping the action menu and expanded details readable", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
       !css.includes(".task-card--start-from-not-today{opacity:0.6}")
@@ -194,10 +199,10 @@ describe("task card layout styles", () => {
       css.includes(".task-card--start-from-not-today .task-title-cluster > :not(.task-title-actions),")
     );
     assert.ok(
-      css.includes(".task-card--start-from-not-today .task-summary-row,")
+      css.includes(".task-card--start-from-not-today .task-summary-row{opacity:.6}")
     );
     assert.ok(
-      css.includes(".task-card--start-from-not-today .task-details{opacity:.6}")
+      !css.includes(".task-card--start-from-not-today .task-details")
     );
   });
 
@@ -224,7 +229,7 @@ describe("task card layout styles", () => {
     assert.ok(css.includes(`${inlineNotes} :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);line-height:var(--task-notes-paragraph-line-height)}`));
     assert.ok(css.includes(`${inlineNotes} .ce-paragraph{padding-block:var(--task-notes-paragraph-padding)}`));
     assert.ok(
-      css.includes('@media (min-width:651px){.task-notes-section__body>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc(var(--task-notes-paragraph-padding,.4em) + (var(--task-notes-paragraph-line-height,1.6em) - var(--size-24px)) / 2)!important}}')
+      css.includes(':is(.task-notes-section__body,.notes-focus-panel:popover-open)>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc(var(--task-notes-paragraph-padding,.4em) + (var(--task-notes-paragraph-line-height,1.6em) - var(--size-24px)) / 2)!important}')
     );
   });
 
@@ -248,9 +253,9 @@ describe("task card layout styles", () => {
     assert.ok(
       css.includes(".task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-5));padding-right:var(--space-0-5);color:var(--color-slate-100);font-size:var(--font-size-sm)}")
     );
-    const expandedNotesStyles = css.match(/\[data-test-skedpal="task-notes-section-body"\]:popover-open\{([^}]*)\}/)?.[1];
+    const expandedNotesStyles = css.match(/\.notes-focus-panel:popover-open\{([^}]*)\}/)?.[1];
     assert.ok(expandedNotesStyles);
-    assert.doesNotMatch(expandedNotesStyles, /background(?:-color)?:/);
+    assert.match(expandedNotesStyles, /background:color-mix/);
     assert.ok(css.includes(".task-notes-editorjs:focus{outline:none}"));
     assert.ok(
       css.includes(".task-notes-editorjs .codex-editor,.task-notes-editorjs .ce-block,.task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-paragraph,.task-notes-editorjs .ce-header,.task-notes-editorjs .cdx-list{animation:none!important;transition:none!important}")

@@ -53,7 +53,7 @@ function installDomStubs() {
 }
 
 describe("settings google calendar collapse", () => {
-  it("keeps the Google Calendar settings content collapsed by default", async () => {
+  it("starts with Google Calendar settings expanded and lets the user toggle them", async () => {
     elements.clear();
     elements.set("google-calendar-section-toggle", new FakeElement());
     elements.set("google-calendar-section-content", new FakeElement());
@@ -62,7 +62,6 @@ describe("settings google calendar collapse", () => {
     const { domRefs } = await import("../src/ui/constants.js");
     domRefs.googleCalendarSectionToggleBtn = elements.get("google-calendar-section-toggle");
     domRefs.googleCalendarSectionContent = elements.get("google-calendar-section-content");
-    domRefs.googleCalendarSectionContent.classList.add("hidden");
 
     const { initGoogleCalendarSectionToggle } = await import(
       "../src/ui/settings-google-calendar-toggle.js"
@@ -71,19 +70,12 @@ describe("settings google calendar collapse", () => {
     const content = elements.get("google-calendar-section-content");
 
     const cleanup = initGoogleCalendarSectionToggle();
-    assert.strictEqual(content.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.title, undefined);
-    assert.strictEqual(toggle.attributes["data-skedpal-tooltip"], "Show Google Calendar settings");
-    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
-    assert.strictEqual(toggle.dataset.collapsed, "true");
-    assert.ok(toggle.innerHTML.includes("<svg"));
-
-    toggle.listeners.click();
     assert.strictEqual(content.classList.contains("hidden"), false);
     assert.strictEqual(toggle.title, undefined);
     assert.strictEqual(toggle.attributes["data-skedpal-tooltip"], "Collapse Google Calendar");
     assert.strictEqual(toggle.attributes["aria-expanded"], "true");
     assert.strictEqual(toggle.dataset.collapsed, "false");
+    assert.ok(toggle.innerHTML.includes("<svg"));
 
     toggle.listeners.click();
     assert.strictEqual(content.classList.contains("hidden"), true);
@@ -91,6 +83,10 @@ describe("settings google calendar collapse", () => {
     assert.strictEqual(toggle.attributes["data-skedpal-tooltip"], "Show Google Calendar settings");
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(toggle.dataset.collapsed, "true");
+
+    toggle.listeners.click();
+    assert.strictEqual(content.classList.contains("hidden"), false);
+    assert.strictEqual(toggle.attributes["aria-expanded"], "true");
 
     cleanup();
     assert.strictEqual(toggle.listeners.click, undefined);

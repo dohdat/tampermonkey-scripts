@@ -1,11 +1,12 @@
-import { saveTask } from "../../data/db.js";
+import { saveTask, saveTasks } from "../../data/db.js";
 import { TASK_CACHE_UPDATED_EVENT, noteIconSvg } from "../constants.js";
 import { syncCalendarEventChecklistTitle } from "../calendar-event-title.js";
 import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { renderFavoriteShortcuts } from "../sections-favorites.js";
 import { markTasksViewNeedsRender } from "./task-view-signature.js";
-import { computeSubsectionPrioritySortUpdates } from "./tasks.js";
+import { computeFutureStartPrioritySortUpdates, computeSubsectionPrioritySortUpdates } from "./task-priority-sort.js";
+import { isTaskStartingInFuture } from "./task-future-start.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
@@ -25,6 +26,18 @@ function didTaskPriorityChange(task, updates, updatedTask) {
   const nextPriority = Number(updatedTask?.priority);
   if (!Number.isFinite(nextPriority)) {return false;}
   return nextPriority !== previousPriority;
+}
+
+function getTaskDetailSortUpdates(task, updates, updatedTask, tasks) {
+  const { section = "", subsection = "" } = updatedTask;
+  if (didTaskPriorityChange(task, updates, updatedTask)) {
+    return computeSubsectionPrioritySortUpdates(tasks, section, subsection).updates;
+  }
+  const now = new Date();
+  if (!isTaskStartingInFuture(task, now) && isTaskStartingInFuture(updatedTask, now)) {
+    return computeFutureStartPrioritySortUpdates(tasks, section, subsection, now);
+  }
+  return [];
 }
 
 function getRenderedTaskCard(taskId) {
@@ -141,7 +154,6 @@ export async function updateTaskDetailField(task, updates) {
     task,
     clampMinBlockToDuration({ ...task, ...updates })
   );
-  await saveTask(updatedTask);
   const cachedUpdates = [updatedTask];
   const hasChildren = Array.isArray(state.tasksCache) &&
     state.tasksCache.some((entry) => entry?.subtaskParentId === task.id);
@@ -152,22 +164,14 @@ export async function updateTaskDetailField(task, updates) {
       const updatedDescendants = descendants.map((child) =>
         preserveOrClearTaskSchedule(child, { ...child, ...inherited })
       );
-      await Promise.all(updatedDescendants.map((child) => saveTask(child)));
       cachedUpdates.push(...updatedDescendants);
     }
   }
-  state.tasksCache = mergeTasksIntoCache(state.tasksCache, cachedUpdates);
-  if (didTaskPriorityChange(task, updates, updatedTask)) {
-    const { updates: prioritySortUpdates, changed } = computeSubsectionPrioritySortUpdates(
-      state.tasksCache,
-      updatedTask.section || "",
-      updatedTask.subsection || ""
-    );
-    if (changed) {
-      await Promise.all(prioritySortUpdates.map((item) => saveTask(item)));
-      state.tasksCache = mergeTasksIntoCache(state.tasksCache, prioritySortUpdates);
-    }
-  }
+  const nextCache = mergeTasksIntoCache(state.tasksCache, cachedUpdates);
+  const sortUpdates = getTaskDetailSortUpdates(task, updates, updatedTask, nextCache);
+  const tasksToSave = mergeTasksIntoCache(cachedUpdates, sortUpdates);
+  await saveTasks(tasksToSave);
+  state.tasksCache = mergeTasksIntoCache(state.tasksCache, tasksToSave);
   renderFavoriteShortcuts();
   await refreshTaskViewsFromCache();
   emitTaskCacheUpdated();

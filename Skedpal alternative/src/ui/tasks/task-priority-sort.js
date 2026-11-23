@@ -1,8 +1,14 @@
 import { DEFAULT_TASK_PRIORITY, TWO } from "../../constants.js";
+import { getNextOrder, sortTasksByOrder } from "../utils.js";
+import { groupTasksByFutureStart } from "./task-future-start.js";
 
 function getPriorityValue(value) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : DEFAULT_TASK_PRIORITY;
+}
+
+function compareTaskPriority(a, b) {
+  return getPriorityValue(b.priority) - getPriorityValue(a.priority);
 }
 
 function getOrderValue(value) {
@@ -74,7 +80,7 @@ export function computeSubsectionPrioritySortUpdates(
       const startFromDiff = getStartFromBucket(a, todayKey) - getStartFromBucket(b, todayKey);
       if (startFromDiff) {return startFromDiff;}
     }
-    const priorityDiff = getPriorityValue(b.priority) - getPriorityValue(a.priority);
+    const priorityDiff = compareTaskPriority(a, b);
     if (priorityDiff) {return priorityDiff;}
     const orderDiff = getOrderValue(a.order) - getOrderValue(b.order);
     if (orderDiff) {return orderDiff;}
@@ -90,6 +96,21 @@ export function computeSubsectionPrioritySortUpdates(
     }
   });
   return { updates, changed: updates.length > 0 };
+}
+
+export function computeFutureStartPrioritySortUpdates(tasks, sectionId, subsectionId, now) {
+  const key = getContainerKey(sectionId, subsectionId);
+  const inContainer = tasks.filter((task) => getContainerKey(task.section, task.subsection) === key);
+  const futureRoots = groupTasksByFutureStart(inContainer, now)
+    .filter((group) => group.isFuture)
+    .map((group) => group.root);
+  const currentOrder = sortTasksByOrder(futureRoots);
+  const priorityOrder = [...currentOrder].sort(compareTaskPriority);
+  if (priorityOrder.every((task, index) => task === currentOrder[index])) {return [];}
+
+  // Preserve active task order by assigning positions only to the future roots.
+  const firstOrder = getNextOrder(sectionId, subsectionId, inContainer);
+  return priorityOrder.map((task, index) => ({ ...task, order: firstOrder + index }));
 }
 
 export function computeSubsectionTreePrioritySortUpdates(

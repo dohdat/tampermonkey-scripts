@@ -106,11 +106,11 @@ describe("task card detail meta", () => {
     assert.strictEqual(valueEl.dataset.testSkedpal, "task-duration-value");
   });
 
-  it("keeps the inline duration sync control compact between detail chips", () => {
+  it("uses flat property controls and places duration sync beside min block", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.ok(css.includes(".task-detail-duration-sync-slot{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:none}"));
-    assert.ok(css.includes(".task-detail-duration-sync-btn.title-icon-btn{width:var(--size-20px);min-width:var(--size-20px);height:var(--size-20px);min-height:var(--size-20px)}"));
-    assert.ok(css.includes(".task-detail-duration-sync-btn.task-duration-sync-btn svg{width:var(--size-14px);height:var(--size-14px)}"));
+    assert.match(css, /\.task-detail-duration-sync-slot\{[^}]*display:inline-flex/);
+    assert.match(css, /\.task-duration-sync-btn--labeled>\.settings-switch__track\{display:inline-flex/);
+    assert.doesNotMatch(css, /\.task-details__item\{[^}]*(?:background|border:)/);
     assert.match(css, /\.task-detail-select\{[^}]*padding:0 var\(--size-4px\);[^}]*text-overflow:ellipsis/);
     assert.match(css, /select\.task-detail-select\{[^}]*gap:var\(--space-0-5\)/);
     assert.match(css, /\.task-detail-select selectedcontent\{[^}]*min-inline-size:0;overflow:hidden;text-overflow:ellipsis/);
@@ -142,20 +142,18 @@ describe("task card detail meta", () => {
     const durationIndex = meta.children.findIndex(
       (child) => child.dataset.testSkedpal === "task-detail-duration"
     );
-    const syncIndex = meta.children.findIndex(
-      (child) => child.dataset.testSkedpal === "task-detail-duration-sync"
-    );
     const minBlockIndex = meta.children.findIndex(
       (child) => child.dataset.testSkedpal === "task-detail-min-block"
     );
     const priorityIndex = meta.children.findIndex(
       (child) => child.dataset.testSkedpal === "task-detail-priority"
     );
-    assert.ok(durationIndex !== -1 && syncIndex !== -1 && minBlockIndex !== -1);
+    assert.ok(durationIndex !== -1 && minBlockIndex !== -1);
     assert.ok(priorityIndex !== -1);
     assert.ok(priorityIndex < durationIndex);
-    assert.ok(durationIndex < syncIndex);
-    assert.ok(syncIndex < minBlockIndex);
+    assert.ok(durationIndex < minBlockIndex);
+    const minBlockValue = findByTestAttr(meta.children[minBlockIndex], "task-min-block");
+    assert.strictEqual(minBlockValue.children.at(-1).dataset.testSkedpal, "task-detail-duration-sync");
     assert.ok(findByTestAttr(meta, "task-detail-min-block-select"));
     assert.doesNotThrow(() => cleanup());
   });

@@ -328,7 +328,7 @@ describe("app shell layout", () => {
     );
     assert.match(
       css,
-      /\.calendar-event-modal__notes-editor\.task-notes-editorjs\{[^}]*padding-top:var\(--size-4px\);padding-left:calc\(var\(--calendar-event-notes-toolbar-gutter\) \+ var\(--size-6px\)\)/
+      /\.calendar-event-modal__notes-editor\{[^}]*padding-top:var\(--size-4px\);padding-left:calc\(var\(--calendar-event-notes-toolbar-gutter\) \+ var\(--size-6px\)\)/
     );
     assert.ok(
       !css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]){padding:')
@@ -343,31 +343,31 @@ describe("app shell layout", () => {
       !css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]) .calendar-event-modal__detail-row')
     );
     assert.ok(
-      css.includes('.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]{min-height:var(--size-70px)}')
+      css.includes('.calendar-event-modal__detail-value--notes-editor:not(:popover-open)>.calendar-event-modal__notes-editor{')
     );
     assert.ok(
-      css.includes('.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"] + .task-notes-section__actions{display:flex}')
+      css.includes('.notes-focus-panel>.task-notes-editorjs[data-notes-empty="true"]+.task-notes-section__actions{display:flex}')
     );
     assert.ok(
-      css.includes(".calendar-event-modal__detail-value--notes-editor .task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open)>.task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}")
     );
     assert.ok(
-      css.includes('.calendar-event-modal__panel:has([data-test-skedpal="calendar-event-modal-notes-expand"][aria-expanded="true"]){position:fixed;top:var(--space-1)!important;left:50%!important;translate:-50% 0;')
+      !css.includes('.calendar-event-modal__panel:has([data-test-skedpal="calendar-event-modal-notes-expand"]')
     );
     assert.ok(
-      css.includes('.calendar-event-modal-overlay:has([data-test-skedpal="calendar-event-modal-notes-expand"][aria-expanded="true"])::before{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(var(--color-slate-950-rgb),.22);backdrop-filter:blur(var(--size-6px))}')
+      css.includes('.notes-focus-panel:popover-open::backdrop{background:rgba(var(--color-slate-950-rgb),.22);backdrop-filter:blur(var(--size-6px));pointer-events:auto}')
     );
     assert.ok(
       !css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar{transform:")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar__actions{right:auto!important;left:calc(var(--calendar-event-notes-toolbar-gutter) * -1)!important}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open) .ce-toolbar__actions{right:auto!important;left:calc(var(--calendar-event-notes-toolbar-gutter) * -1)!important}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs .ce-popover,.calendar-event-modal__notes-editor.task-notes-editorjs .ce-conversion-toolbar,.calendar-event-modal__notes-editor.task-notes-editorjs .ce-settings{z-index:calc(var(--z-modal) + 2)!important}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open) :is(.ce-popover,.ce-conversion-toolbar,.ce-settings){z-index:calc(var(--z-modal) + 2)!important}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs .ce-popover:not(.ce-popover--inline) > .ce-popover__container{--popover-top:calc(-1 * (var(--offset-from-target) + var(--popover-height,var(--max-height))))}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open) .ce-popover:not(.ce-popover--inline)>.ce-popover__container{--popover-top:calc(-1 * (var(--offset-from-target) + var(--popover-height,var(--max-height))))}")
     );
     assert.match(css, /\.calendar-event-modal__panel\{[^}]*max-width:var\(--size-360px\)/);
     assert.match(css, /\.calendar-event-modal__header\{[^}]*display:flex;flex-direction:column/);
@@ -1452,6 +1452,14 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('<ul id="task-zone-list" class="settings-list task-zone-list"'));
   });
 
+  it("aligns the empty guest field with the other property values", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const propertyGroup = '[data-task-property-layout="true"] .task-form-property-group';
+
+    assert.ok(css.includes(`${propertyGroup} .calendar-guest-picker__chips:empty{display:none}`));
+    assert.ok(css.includes(`${propertyGroup} .calendar-guest-picker__input{min-width:0;padding:0;line-height:inherit}`));
+  });
+
   it("uses the shared property layout for adding and editing zones", () => {
     const zoneModal = /id="task-zone-modal"[\s\S]*?<\/form>/;
     const shell = readProjectFile("pages", "partials", "app-shell.html").match(zoneModal)?.[0];
@@ -1735,7 +1743,8 @@ describe("app shell layout", () => {
       assert.match(panel, /<header [^>]*>[\s\S]*data-test-skedpal="google-calendar-actions"[\s\S]*<\/header>/);
       assert.ok(panel.includes('class="workspace-panel-heading settings-list-heading"'));
       assert.ok(panel.includes('class="settings-list-add"\n                    data-test-skedpal="google-calendar-connect"'));
-      assert.ok(panel.includes('aria-controls="google-calendar-section-content"'));
+      assert.match(panel, /aria-controls="google-calendar-section-content"\s+aria-expanded="true"/);
+      assert.match(panel, /<div id="google-calendar-section-content" data-test-skedpal="google-calendar-section-content">/);
       assert.ok(panel.includes('class="settings-property-row calendar-sync-reminder"'));
       assert.ok(panel.includes('class="calendar-sync-list"'));
     }

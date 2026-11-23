@@ -342,7 +342,8 @@ describe("task form ui", () => {
     organization.dataset.taskPropertyFields = "task-section-field task-subsection-field";
     const schedulingFields = scheduling.dataset.taskPropertyFields.split(" ").map((testId) => add(fields, testId));
     const organizationFields = organization.dataset.taskPropertyFields.split(" ").map((testId) => add(fields, testId));
-    const minBlock = add(schedulingFields[1], "task-min-block-wrap");
+    const minBlock = schedulingFields[1];
+    add(minBlock, "task-min-block-wrap");
     const durationSync = add(fields, "task-duration-sync-slot");
     const notes = add(form, "task-modal-section-notes");
     const attachments = add(form, "task-form-attachments");

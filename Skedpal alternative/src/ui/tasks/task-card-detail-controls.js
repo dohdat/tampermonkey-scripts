@@ -1,3 +1,17 @@
+import { closeIconSvg } from "../constants.js";
+import { buildIconButton } from "../icon-button.js";
+
+export function buildTaskDetailClearButton(label, testId) {
+  return buildIconButton({
+    label,
+    testId,
+    iconSvg: closeIconSvg,
+    className: "task-detail-clear-btn",
+    iconTestId: `${testId}-icon`,
+    labelTestId: `${testId}-label`
+  });
+}
+
 export function buildTaskDetailSelect(className, testId) {
   const select = document.createElement("select");
   select.className = `task-detail-select ${className}`;

@@ -12,7 +12,7 @@ import {
   buildDeadlineDetailItem,
   buildRepeatDetailItem
 } from "../src/ui/tasks/task-card-detail-edit.js";
-import { PRIORITY_MIN } from "../src/ui/constants.js";
+import { closeIconSvg, PRIORITY_MIN } from "../src/ui/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -314,11 +314,14 @@ describe("task card detail edit builders", () => {
       }
     });
     const button = result.item.children[0];
-    const icon = button.children[0];
+    const [label, track] = button.children;
     assert.strictEqual(result.item.dataset.testSkedpal, "task-detail-duration-sync");
     assert.strictEqual(button.dataset.testSkedpal, "task-detail-duration-sync-btn");
     assert.strictEqual(button.attributes["aria-pressed"], "false");
-    assert.ok(icon.innerHTML.includes("<svg"));
+    assert.strictEqual(button.attributes["aria-label"], "Sync with duration");
+    assert.strictEqual(label.textContent, "Sync");
+    assert.strictEqual(track.dataset.testSkedpal, "task-detail-duration-sync-track");
+    assert.strictEqual(track.children[0].dataset.testSkedpal, "task-detail-duration-sync-thumb");
 
     const handlers = [...(button._handlers.get("click") || [])];
     await handlers[0]({ preventDefault() {} });
@@ -758,9 +761,13 @@ describe("task card detail edit builders", () => {
       }
     });
     const startButton = startResult.item.valueEl.children[1];
+    assert.ok(startResult.item.valueEl.classList.contains("task-details__value--date"));
+    assert.strictEqual(startButton.attributes["aria-label"], "Clear start from");
+    assert.strictEqual(startButton.children[0].innerHTML, closeIconSvg);
     const startHandlers = [...(startButton._handlers.get("click") || [])];
     startHandlers[0]({ preventDefault: () => {} });
     startResult.cleanup();
+    assert.strictEqual(startButton._handlers.get("click").size, 0);
 
     const deadlineResult = buildDeadlineDetailItem({
       task,
@@ -772,6 +779,8 @@ describe("task card detail edit builders", () => {
       }
     });
     const deadlineButton = deadlineResult.item.valueEl.children[1];
+    assert.ok(deadlineResult.item.valueEl.classList.contains("task-details__value--date"));
+    assert.strictEqual(deadlineButton.children[0].innerHTML, closeIconSvg);
     const deadlineHandlers = [...(deadlineButton._handlers.get("click") || [])];
     deadlineHandlers[0]({ preventDefault: () => {} });
     deadlineResult.cleanup();
@@ -816,6 +825,7 @@ describe("task card detail edit builders", () => {
       ["Every week", "Custom..."]
     );
     const clearButton = result.item.valueEl.children[1];
+    assert.strictEqual(clearButton.children[0].innerHTML, closeIconSvg);
     const handlers = [...(clearButton._handlers.get("click") || [])];
     handlers[0]({ preventDefault: () => {} });
     result.cleanup();

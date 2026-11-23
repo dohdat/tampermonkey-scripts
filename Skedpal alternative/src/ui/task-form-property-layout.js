@@ -20,7 +20,7 @@ function getPropertyLayout(root) {
     ),
     [find("task-created-helper"), find("task-modal-section-title")],
     [find("task-title-header"), find("task-title-field")],
-    [find("task-duration-sync-slot"), find("task-min-block-wrap")],
+    [find("task-duration-sync-slot"), find("task-min-block-field")],
     [find("task-modal-section-notes"), related],
     [find("task-form-attachments"), related],
     [find("task-form-attach-image"), find("task-form-attachments-header")]

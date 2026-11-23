@@ -3,10 +3,8 @@ import {
   EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
   TASK_REPEAT_NONE
 } from "../constants.js";
-import {
-  formatDateTime,
-  isExternalCalendarTimeMapId
-} from "../utils.js";
+import { formatCalendarEventTiming } from "../calendar-event-formatting.js";
+import { isExternalCalendarTimeMapId } from "../utils.js";
 import { getRepeatSummary } from "../repeat.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { state } from "../state/page-state.js";
@@ -59,15 +57,11 @@ function resolveDetailsOptions(task, timeMapById, options) {
 }
 
 function buildTaskScheduleDetails(task) {
-  const scheduledStart = task.scheduledStart ? formatDateTime(task.scheduledStart) : "";
-  const scheduledEnd = task.scheduledEnd ? formatDateTime(task.scheduledEnd) : "";
-  if (!scheduledStart && !scheduledEnd) {
-    return null;
-  }
-  const rangeMarkup =
-    scheduledStart && scheduledEnd
-      ? `${scheduledStart} -> ${scheduledEnd}`
-      : scheduledStart || scheduledEnd;
+  const timing = formatCalendarEventTiming(task.scheduledStart, task.scheduledEnd);
+  const availableDate = [task.scheduledStart, task.scheduledEnd]
+    .filter(Boolean).map((value) => new Date(value))
+    .find((date) => !Number.isNaN(date.getTime()));
+  if (!availableDate) {return null;}
   const statusRow = document.createElement("div");
   statusRow.className = "task-details__schedule";
   statusRow.setAttribute("data-test-skedpal", "task-status-details");
@@ -77,21 +71,11 @@ function buildTaskScheduleDetails(task) {
     iconSvg: calendarIconSvg,
     extraClass: "task-details__item--schedule"
   });
-  valueEl.textContent = rangeMarkup;
-  if (scheduledStart) {
-    const legacyStart = document.createElement("span");
-    legacyStart.className = "sr-only";
-    legacyStart.setAttribute("data-test-skedpal", "task-scheduled-start");
-    legacyStart.textContent = scheduledStart;
-    valueEl.appendChild(legacyStart);
-  }
-  if (scheduledEnd) {
-    const legacyEnd = document.createElement("span");
-    legacyEnd.className = "sr-only";
-    legacyEnd.setAttribute("data-test-skedpal", "task-scheduled-end");
-    legacyEnd.textContent = scheduledEnd;
-    valueEl.appendChild(legacyEnd);
-  }
+  valueEl.textContent = timing
+    ? [timing.date, timing.range].filter(Boolean).join(" · ")
+    : availableDate.toLocaleString([], {
+      weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    });
   statusRow.appendChild(item);
   return statusRow;
 }

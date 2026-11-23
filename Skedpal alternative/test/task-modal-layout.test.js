@@ -314,7 +314,8 @@ describe("task modal layout", () => {
     assert.match(styles, /select:is\(\.field-input,\.task-detail-select\)[^{]*\{background-image:var\(--dropdown-chevron\)/);
     assert.match(styles, /\.task-form-property-group \.field-date-icon\{right:calc\(var\(--task-form-icon-center\) - var\(--size-16px\) \/ 2\)\}/);
     assert.match(styles, /\.task-form-property-group \.task-schedule-group-caret\{position:static;transform:none\}/);
-    assert.match(styles, /\.task-form-property-group \.task-duration-sync-slot\{[^}]*right:calc\(var\(--task-form-icon-center\) - var\(--size-24px\) \/ 2\)[^}]*width:var\(--size-24px\)/);
+    assert.match(styles, /\.task-form-property-group \.task-duration-sync-slot\{\s*grid-column:2;grid-row:2;justify-self:start/);
+    assert.match(styles, /\.task-duration-sync-btn\[aria-pressed="true"\]>\.settings-switch__track/);
     assert.match(styles, /select\.field-input:not\(\.sr-only,\[multiple\],\[size\]\)\{padding-inline-end:var\(--task-form-icon-inset,var\(--space-0-75\)\)/);
     assert.ok(styles.includes(".task-subsection-search-clear{position:absolute;right:var(--space-0-55);top:calc((100% - var(--space-0-35)) / 2);"));
     assert.ok(styles.includes(".task-subsection-search-clear::before{content:\"x\";display:block;font-size:var(--font-size-xs);line-height:1;transform:translateY(calc(var(--size-1px) * -1))}"));

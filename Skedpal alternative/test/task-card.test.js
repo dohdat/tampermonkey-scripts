@@ -900,7 +900,9 @@ describe("task card", () => {
     const surface = findByTestAttr(card, "task-card-surface");
     assert.strictEqual(card.style.marginLeft, "6px");
     assert.strictEqual(surface.style.borderStyle, "dashed");
-    assert.ok(findByTestAttr(card, "task-detail-schedule-value"));
+    const scheduleText = findByTestAttr(card, "task-detail-schedule-value")?.textContent || "";
+    assert.match(scheduleText, / · /);
+    assert.doesNotMatch(scheduleText, /->|:\d{2}:\d{2}/);
     assert.ok(findByTestAttr(card, "task-start-from"));
     assert.match(findByTestAttr(card, "task-created-helper")?.textContent || "", /^Created /);
     const details = findByTestAttr(card, "task-details");

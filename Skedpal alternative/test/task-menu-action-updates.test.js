@@ -172,6 +172,42 @@ describe("task menu action updates", () => {
     assert.strictEqual(updated?.deadline, "2026-05-04T07:00:00.000Z");
   });
 
+  it("sorts Starts later by priority when the start-date preset moves a task there", async () => {
+    const now = new Date();
+    const futureDate = (offset) => new Date(
+      now.getFullYear(), now.getMonth(), now.getDate() + offset
+    ).toISOString();
+    const startFrom = futureDate(3);
+    const futureStart = futureDate(1);
+    const tasks = [
+      { id: "move-to-later", order: 1, priority: 3 },
+      { id: "active-low", order: 2, priority: 1 },
+      { id: "future-low", order: 3, priority: 2, startFrom: futureStart },
+      { id: "future-peer", order: 4, priority: 3, startFrom: futureStart },
+      { id: "active-high", order: 5, priority: 5 },
+      { id: "future-parent", order: 6, priority: 4 },
+      { id: "future-child", order: 6.1, priority: 4, startFrom: futureStart, subtaskParentId: "future-parent" }
+    ].map((task) => ({ ...task, title: task.id, durationMin: 30, section: "section-a", subsection: "sub-a" }));
+    const otherTask = { ...tasks[2], id: "other-subsection", subsection: "sub-b" };
+    state.tasksCache = [...tasks, otherTask];
+    await Promise.all(state.tasksCache.map(saveTask));
+
+    assert.strictEqual(await applyTaskMenuStartFromUpdate("move-to-later", startFrom), true);
+
+    for (const list of [state.tasksCache, await getAllTasks()]) {
+      const saved = new Map(list.map((task) => [task.id, task]));
+      const futureRoots = ["move-to-later", "future-low", "future-peer", "future-parent"]
+        .sort((left, right) => saved.get(left).order - saved.get(right).order);
+      assert.deepStrictEqual(futureRoots, ["future-parent", "move-to-later", "future-peer", "future-low"]);
+      assert.strictEqual(saved.get("move-to-later").startFrom, startFrom);
+      assert.strictEqual(saved.get("active-low").order, 2);
+      assert.strictEqual(saved.get("active-high").order, 5);
+      assert.strictEqual(saved.get("future-child").subtaskParentId, "future-parent");
+      assert.strictEqual(saved.get("future-child").order, 6.1);
+      assert.strictEqual(saved.get("other-subsection").order, 3);
+    }
+  });
+
   it("sets and releases task scheduling holds from the menu", async () => {
     const task = {
       id: "task-menu-hold",

@@ -100,10 +100,15 @@ describe("task card details", () => {
     const editor = body.appendChild(new FakeElement("div"));
     const actions = body.appendChild(new FakeElement("div"));
     body.ownerDocument = new FakeElement("document");
+    body.ownerDocument.createElement = (tagName) => new FakeElement(tagName);
     body.removeAttribute = (name) => delete body.attributes[name];
     body.showPopover = () => { body.expanded = true; };
     body.hidePopover = () => { body.expanded = false; };
-    const cleanup = setupTaskNotesFocus(body, actions);
+    const cleanup = setupTaskNotesFocus(body, actions, { taskTitle: "Example task" });
+    const header = body.children.at(-1);
+    header.remove = () => { body.children.pop(); };
+    assert.strictEqual(header.attributes["data-test-skedpal"], "notes-focus-header");
+    assert.strictEqual(header.children[1].textContent, "Example task");
     const [button] = actions.children;
     button.click = button.listeners.click;
     button.focus = () => {};
@@ -124,6 +129,8 @@ describe("task card details", () => {
     assert.strictEqual(body.expanded, false);
     assert.strictEqual(body.ownerDocument.listeners.keydown, undefined);
     assert.strictEqual(button.listeners.click, undefined);
+    assert.strictEqual(body.classList.contains("notes-focus-panel"), false);
+    assert.strictEqual(body.children.includes(header), false);
   });
 
   it("publishes the latest checklist in the task title after clicking outside the card", async () => {

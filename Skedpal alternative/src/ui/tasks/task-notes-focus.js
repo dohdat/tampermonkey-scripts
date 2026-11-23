@@ -1,14 +1,31 @@
 import { addNotesFocusButton } from "../notes-focus-button.js";
 import { TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_EDITOR_SELECTOR } from "../constants.js";
 
-export function setupTaskNotesFocus(body, actions) {
+export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-expand", taskTitle = "" } = {}) {
   if (typeof body.showPopover !== "function") {return () => {};}
   const ownerDocument = body.ownerDocument;
+  const header = ownerDocument.createElement("header");
+  header.className = "notes-focus__header";
+  header.setAttribute("data-test-skedpal", "notes-focus-header");
+  const heading = ownerDocument.createElement("h2");
+  heading.className = "notes-focus__label";
+  heading.setAttribute("data-test-skedpal", "notes-focus-label");
+  heading.textContent = "Notes";
+  header.appendChild(heading);
+  if (taskTitle) {
+    const title = ownerDocument.createElement("span");
+    title.className = "notes-focus__title";
+    title.setAttribute("data-test-skedpal", "notes-focus-title");
+    title.textContent = taskTitle;
+    header.appendChild(title);
+  }
+  body.classList.add("notes-focus-panel");
+  body.appendChild(header);
   let restoreButton = null;
 
   function closeExpandedNotes() {
     if (!restoreButton) {return;}
-    body.hidePopover();
+    if (body.isConnected !== false) {body.hidePopover();}
     body.removeAttribute("popover");
     body.removeAttribute("role");
     body.removeAttribute("aria-label");
@@ -40,9 +57,11 @@ export function setupTaskNotesFocus(body, actions) {
     button.focus({ preventScroll: true });
   }
 
-  const cleanupButton = addNotesFocusButton(actions, "task-notes-expand", toggleExpandedNotes);
+  const cleanupButton = addNotesFocusButton(actions, buttonTestId, toggleExpandedNotes);
   return () => {
     closeExpandedNotes();
     cleanupButton();
+    header.remove();
+    body.classList.remove("notes-focus-panel");
   };
 }

@@ -11,7 +11,7 @@ import {
 } from "../constants.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
-import { buildTaskDetailSelect } from "./task-card-detail-select.js";
+import { buildTaskDetailClearButton, buildTaskDetailSelect } from "./task-card-detail-controls.js";
 import {
   buildDurationUpdatePayload,
   buildMinBlockUpdatePayload,
@@ -261,20 +261,30 @@ export function buildDurationSyncDetailItem({
 
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "title-icon-btn task-duration-sync-btn task-detail-duration-sync-btn";
+  button.className = "title-icon-btn task-duration-sync-btn task-duration-sync-btn--labeled";
   button.setAttribute("data-test-skedpal", "task-detail-duration-sync-btn");
 
-  const icon = document.createElement("span");
-  icon.setAttribute("data-test-skedpal", "task-duration-sync-icon");
-  button.appendChild(icon);
-
   const label = document.createElement("span");
-  label.className = "sr-only";
+  label.className = "task-duration-sync-label";
   label.setAttribute("data-test-skedpal", "task-detail-duration-sync-label");
-  label.textContent = "Connect duration and minimum block length";
+  label.textContent = "Sync";
   button.appendChild(label);
 
+  const track = document.createElement("span");
+  track.className = "settings-switch__track";
+  track.setAttribute("aria-hidden", "true");
+  track.setAttribute("data-test-skedpal", "task-detail-duration-sync-track");
+  const thumb = document.createElement("span");
+  thumb.className = "settings-switch__thumb";
+  thumb.setAttribute("data-test-skedpal", "task-detail-duration-sync-thumb");
+  track.appendChild(thumb);
+  button.appendChild(track);
+
   setTaskDurationSyncButtonState(button, isDurationLinked(task));
+  button.setAttribute("aria-label", "Sync with duration");
+  button.setAttribute("data-skedpal-tooltip", isDurationLinked(task)
+    ? "Stop syncing with duration"
+    : "Sync with duration");
   item.appendChild(button);
 
   async function handleDurationSyncClick(event) {
@@ -286,7 +296,6 @@ export function buildDurationSyncDetailItem({
     try {
       await onUpdate({ minBlockMin: nextMinBlock });
     } catch (error) {
-      setTaskDurationSyncButtonState(button, isDurationLinked(task));
       console.error("Failed to update task duration sync", error);
     }
   }
@@ -316,7 +325,7 @@ export function buildMinBlockDetailItem({
 }) {
   const { item, valueEl } = buildDetailItemElement({
     key: "min-block",
-    label: "Min",
+    label: "Min block",
     iconSvg,
     valueTestId: "task-min-block"
   });
@@ -326,6 +335,8 @@ export function buildMinBlockDetailItem({
   select.value = getDurationSelectValue(currentMinBlock);
   valueEl.textContent = "";
   valueEl.appendChild(select);
+  const durationSync = buildDurationSyncDetailItem({ task, onUpdate, disableInteractions });
+  valueEl.appendChild(durationSync.item);
 
   async function handleMinBlockChange() {
     if (select.value === TASK_DETAIL_CUSTOM_DURATION_VALUE) {
@@ -352,6 +363,7 @@ export function buildMinBlockDetailItem({
   return {
     item,
     cleanup: () => {
+      durationSync.cleanup();
       if (disableInteractions) {return;}
       select.removeEventListener("change", handleMinBlockChange);
       select.removeEventListener("input", handleMinBlockChange);
@@ -370,7 +382,7 @@ export function buildTimeMapDetailItem({
 }) {
   const { item, valueEl } = buildDetailItemElement({
     key: "timemaps",
-    label: "Maps",
+    label: "TimeMaps",
     iconSvg,
     valueTestId: "task-timemaps"
   });
@@ -486,16 +498,12 @@ export function buildStartFromDetailItem({
     valueTestId: "task-start-from"
   });
   valueEl.textContent = "";
+  valueEl.classList.add("task-details__value--date");
   const valueWrap = document.createElement("span");
   valueWrap.className = "task-detail-value-wrap";
   valueWrap.setAttribute("data-test-skedpal", "task-start-from-value");
   valueWrap.textContent = formatDateTime(task.startFrom);
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "task-detail-clear-btn";
-  clearBtn.setAttribute("aria-label", "Clear start from");
-  clearBtn.setAttribute("data-test-skedpal", "task-start-from-clear");
-  clearBtn.textContent = "x";
+  const clearBtn = buildTaskDetailClearButton("Clear start from", "task-start-from-clear");
   valueEl.appendChild(valueWrap);
   valueEl.appendChild(clearBtn);
 
@@ -533,16 +541,12 @@ export function buildDeadlineDetailItem({
     valueTestId: "task-deadline"
   });
   valueEl.textContent = "";
+  valueEl.classList.add("task-details__value--date");
   const valueWrap = document.createElement("span");
   valueWrap.className = "task-detail-value-wrap";
   valueWrap.setAttribute("data-test-skedpal", "task-deadline-value");
   valueWrap.textContent = formatDateTime(task.deadline);
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "task-detail-clear-btn";
-  clearBtn.setAttribute("aria-label", "Clear deadline");
-  clearBtn.setAttribute("data-test-skedpal", "task-deadline-clear");
-  clearBtn.textContent = "x";
+  const clearBtn = buildTaskDetailClearButton("Clear deadline", "task-deadline-clear");
   valueEl.appendChild(valueWrap);
   valueEl.appendChild(clearBtn);
 

@@ -1,4 +1,4 @@
-import { buildTaskDetailSelect } from "./task-card-detail-select.js";
+import { buildTaskDetailClearButton, buildTaskDetailSelect } from "./task-card-detail-controls.js";
 
 const TASK_DETAIL_REPEAT_CURRENT_VALUE = "__current__";
 const TASK_DETAIL_CUSTOM_REPEAT_VALUE = "__custom__";
@@ -20,16 +20,6 @@ function buildRepeatSelect(repeatSummary) {
   return select;
 }
 
-function buildRepeatClearButton() {
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "task-detail-clear-btn";
-  clearBtn.setAttribute("aria-label", "Clear repeat");
-  clearBtn.setAttribute("data-test-skedpal", "task-repeat-clear");
-  clearBtn.textContent = "x";
-  return clearBtn;
-}
-
 export function buildRepeatDetailItem({
   buildDetailItemElement,
   iconSvg,
@@ -47,7 +37,7 @@ export function buildRepeatDetailItem({
   });
   valueEl.textContent = "";
   const select = buildRepeatSelect(repeatSummary);
-  const clearBtn = buildRepeatClearButton();
+  const clearBtn = buildTaskDetailClearButton("Clear repeat", "task-repeat-clear");
   valueEl.appendChild(select);
   if (isRepeating) {valueEl.appendChild(clearBtn);}
 

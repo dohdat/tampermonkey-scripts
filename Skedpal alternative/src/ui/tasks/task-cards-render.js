@@ -1,5 +1,6 @@
 import { renderTaskCard } from "./task-card.js";
-import { isStartFromInFuture, sortTasksByHierarchy, renderInBatches } from "../utils.js";
+import { sortTasksByHierarchy, renderInBatches } from "../utils.js";
+import { groupTasksByFutureStart } from "./task-future-start.js";
 import {
   FORTY,
   INDEX_NOT_FOUND,
@@ -9,28 +10,10 @@ import {
   caretDownIconSvg
 } from "../constants.js";
 
-function isTaskStartingInFuture(task, now = new Date()) {
-  if (!task || task.completed) {return false;}
-  return isStartFromInFuture(task.startFrom, now);
-}
-
 export function buildFutureTaskZoneId(sectionId = "", subsectionId = "") {
   const safeSectionId = sectionId || "__none__";
   const safeSubsectionId = subsectionId || "__none__";
   return `section:${safeSectionId}|subsection:${safeSubsectionId}`;
-}
-
-function getTaskRootId(task, tasksById) {
-  if (!task?.id) {return "";}
-  let currentId = task.id;
-  let parentId = task.subtaskParentId || "";
-  const visited = new Set([task.id]);
-  while (parentId && tasksById.has(parentId) && !visited.has(parentId)) {
-    visited.add(parentId);
-    currentId = parentId;
-    parentId = tasksById.get(parentId)?.subtaskParentId || "";
-  }
-  return currentId;
 }
 
 function partitionTasksByFutureStart(tasks, now = new Date()) {
@@ -43,26 +26,7 @@ function partitionTasksByFutureStart(tasks, now = new Date()) {
       futureTaskCount: 0
     };
   }
-  const tasksById = new Map(sorted.map((task) => [task?.id, task]));
-  const groups = [];
-  const groupsByRootId = new Map();
-
-  sorted.forEach((task) => {
-    if (!task) {return;}
-    const rootId = getTaskRootId(task, tasksById);
-    if (!groupsByRootId.has(rootId)) {
-      const group = {
-        rootId,
-        tasks: [],
-        isFuture: false
-      };
-      groupsByRootId.set(rootId, group);
-      groups.push(group);
-    }
-    const group = groupsByRootId.get(rootId);
-    group.tasks.push(task);
-    group.isFuture = group.isFuture || isTaskStartingInFuture(task, now);
-  });
+  const groups = groupTasksByFutureStart(sorted, now);
 
   const futureGroups = groups.filter((group) => group.isFuture);
   const nonFutureGroups = groups.filter((group) => !group.isFuture);

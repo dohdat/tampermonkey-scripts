@@ -45,7 +45,9 @@ describe("subsection modal layout", () => {
     });
     assert.match(markup, /id="subsection-task-schedule-group-id" data-test-skedpal="subsection-task-schedule-group-id"/);
     assert.match(markup, /id="subsection-timemap-overrides"\s+type="hidden"/);
-    assert.match(markup, /subsection-task-min-block-wrap"[\s\S]+?task-duration-sync-slot"[\s\S]+?subsection-duration-sync-btn/);
+    assert.match(markup, /data-test-skedpal="subsection-task-min-block-decrease"\s*><\/button>\s*<\/div>\s*<\/div>\s*<div class="task-duration-sync-slot"/);
+    assert.match(markup, /id="subsection-task-duration-sync"[^>]+aria-labelledby="subsection-duration-sync-label"/);
+    assert.match(markup, /id="subsection-duration-sync-label"[^>]+>Sync with duration<\/span>/);
     assert.match(markup, /id="subsection-task-deadline"[^>]+aria-labelledby="subsection-task-deadline-label"/);
     assert.match(markup, /id="subsection-timemap-options"[^>]+role="group"[^>]+aria-labelledby="subsection-allowed-timemaps-label"/);
   });

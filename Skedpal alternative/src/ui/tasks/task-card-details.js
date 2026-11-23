@@ -279,7 +279,7 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
     editorActions: editorCleanup
   });
   bodyWrap.appendChild(actions);
-  const cleanupNotesFocus = setupTaskNotesFocus(bodyWrap, actions);
+  const cleanupNotesFocus = setupTaskNotesFocus(bodyWrap, actions, { taskTitle: task.title });
   return () => {
     cleanupNotesFocus();
     titleDeferral.cleanup();

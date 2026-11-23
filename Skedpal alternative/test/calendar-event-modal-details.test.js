@@ -38,6 +38,14 @@ class FakeElement {
     this.attributes[name] = value;
   }
 
+  removeAttribute(name) { delete this.attributes[name]; }
+
+  remove() {
+    if (this.parentElement) {
+      this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+    }
+  }
+
   addEventListener(type, handler) {
     this.listeners[type] = handler;
   }
@@ -148,10 +156,19 @@ describe("calendar event modal details", () => {
 
   beforeEach(async () => {
     global.document = {
-      createElement: (tagName) => new FakeElement(tagName),
+      createElement: (tagName) => {
+        const node = new FakeElement(tagName);
+        node.ownerDocument = global.document;
+        node.showPopover = () => { node.popoverOpen = true; };
+        node.hidePopover = () => { node.popoverOpen = false; };
+        return node;
+      },
       querySelectorAll: () => [],
       querySelector: () => null,
-      getElementById: () => null
+      getElementById: () => null,
+      keydown: null,
+      addEventListener(type, handler) { this[type] = handler; },
+      removeEventListener(type, handler) { if (this[type] === handler) {this[type] = null;} }
     };
 
     ({ state } = await import("../src/ui/state/page-state.js"));
@@ -456,18 +473,21 @@ describe("calendar event modal details", () => {
       assert.ok(editorHolder);
       assert.strictEqual(expandButton.attributes["aria-expanded"], "false");
       const expandIcon = expandButton.children[0].innerHTML;
+      let focused = false;
+      expandButton.click = expandButton.listeners.click;
+      expandButton.focus = () => { focused = true; };
       expandButton.listeners.click();
       assert.strictEqual(expandButton.attributes["aria-expanded"], "true");
       assert.strictEqual(expandButton.attributes["aria-label"], "Restore notes");
       assert.notStrictEqual(expandButton.children[0].innerHTML, expandIcon);
       assert.strictEqual(findByTestId(notesRow, "task-notes-editorjs")[0], editorHolder);
-      const { restoreCalendarNotesFocus } = await import("../src/ui/calendar-event-modal-notes-focus.js");
-      assert.strictEqual(restoreCalendarNotesFocus(null), false);
-      expandButton.click = expandButton.listeners.click;
-      let focused = false;
-      expandButton.focus = () => { focused = true; };
-      assert.strictEqual(restoreCalendarNotesFocus({ querySelector: () => expandButton }), true);
+      assert.strictEqual(editorHolder.parentElement.popoverOpen, true);
+      assert.ok(findByTestId(notesRow, "notes-focus-header")[0]);
+      focused = false;
+      global.document.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
       assert.strictEqual(focused, true);
+      assert.strictEqual(editorHolder.parentElement.popoverOpen, false);
+      assert.strictEqual(global.document.keydown, null);
       assert.strictEqual(expandButton.attributes["aria-expanded"], "false");
       assert.strictEqual(expandButton.children[0].innerHTML, expandIcon);
       assert.strictEqual(findByTestId(notesRow, "calendar-event-modal-copy-notes")?.[0], undefined);

@@ -174,7 +174,7 @@ function setupTaskTemplateLayout() {
   const links = add("task-modal-section-notes");
   [
     "task-created-helper", "task-modal-section-title", "task-title-header", "task-title-field",
-    "task-duration-sync-slot", "task-min-block-wrap", "task-form-attachments",
+    "task-duration-sync-slot", "task-min-block-field", "task-form-attachments",
     "task-form-attach-image", "task-form-attachments-header"
   ].forEach((testId) => add(testId));
   domRefs.taskFormWrap = wrap;

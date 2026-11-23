@@ -1,7 +1,7 @@
 import { maximizeIconSvg, minimizeIconSvg } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 
-export function addNotesFocusButton(actions, testId, onToggle = () => {}) {
+export function addNotesFocusButton(actions, testId, onToggle) {
   const button = buildIconButton({
     label: "Expand notes",
     iconSvg: maximizeIconSvg,
@@ -10,6 +10,7 @@ export function addNotesFocusButton(actions, testId, onToggle = () => {}) {
     iconTestId: `${testId}-icon`
   });
   button.setAttribute("aria-expanded", "false");
+  button.setAttribute("data-notes-focus-toggle", "");
   let expanded = false;
 
   function toggleNotesFocus() {

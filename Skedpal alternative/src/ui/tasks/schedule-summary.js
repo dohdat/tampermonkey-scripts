@@ -9,6 +9,7 @@ import {
   TASK_STATUS_UNSCHEDULED
 } from "../../constants.js";
 import { isTaskInactive } from "../../core/task-state.js";
+import { caretRightIconSvg } from "../constants.js";
 import { filterActionableNeedsSchedulingTasks } from "./needs-scheduling-notification-utils.js";
 
 function getLatestRun(tasks = []) {
@@ -177,15 +178,15 @@ function foldCollapsedTaskIssueRows(tasks = [], context) {
   return [...rowsById.values()];
 }
 
-function buildNeedsSchedulingCardMarkup(unscheduled, hasTasks) {
+function buildNeedsSchedulingRowMarkup(unscheduled, hasTasks) {
   const content = `
-    <span class="schedule-summary-card__value" data-test-skedpal="schedule-summary-unscheduled-value">${unscheduled}</span>
-    <span class="schedule-summary-card__label" data-test-skedpal="schedule-summary-unscheduled-label">Needs scheduling</span>
-    <span class="schedule-summary-card__help" data-test-skedpal="schedule-summary-unscheduled-help">No valid slot found</span>
+    <span class="schedule-summary-row__label" data-test-skedpal="schedule-summary-unscheduled-label">Needs scheduling</span>
+    <span class="schedule-summary-row__help" data-test-skedpal="schedule-summary-unscheduled-help">No valid slot found</span>
+    <span class="schedule-summary-row__value" data-test-skedpal="schedule-summary-unscheduled-value">${unscheduled}</span>
   `;
   if (!hasTasks) {
     return `
-      <span class="schedule-summary-card schedule-summary-card--unscheduled" data-test-skedpal="schedule-summary-unscheduled">
+      <span class="schedule-summary-row schedule-summary-row--unscheduled" data-test-skedpal="schedule-summary-unscheduled">
         ${content}
       </span>
     `;
@@ -193,13 +194,14 @@ function buildNeedsSchedulingCardMarkup(unscheduled, hasTasks) {
   return `
     <button
       type="button"
-      class="schedule-summary-card schedule-summary-card--unscheduled schedule-summary-card--button"
+      class="schedule-summary-row schedule-summary-row--unscheduled schedule-summary-row--button"
       data-schedule-summary-unscheduled-toggle="true"
       data-test-skedpal="schedule-summary-unscheduled"
       aria-controls="schedule-summary-unscheduled-list"
       aria-expanded="false"
     >
       ${content}
+      <span class="schedule-summary-row__caret" data-test-skedpal="schedule-summary-unscheduled-caret">${caretRightIconSvg}</span>
     </button>
   `;
 }
@@ -212,7 +214,7 @@ function buildNeedsSchedulingTasksMarkup(tasks = []) {
   const taskItems = tasks.map((task) => `
     <button
       type="button"
-      class="rounded-lg border border-amber-400/20 bg-amber-400/10 px-2 py-1 text-left text-[11px] font-semibold text-amber-200 hover:border-amber-300 focus:border-amber-300 focus:outline-none"
+      class="schedule-summary-task"
       data-schedule-summary-unscheduled-task="${escapeScheduleSummaryHtml(task?.id || "")}"
       data-test-skedpal="schedule-summary-unscheduled-task"
       aria-label="Focus task ${escapeScheduleSummaryHtml(getTaskTitle(task))}"
@@ -224,12 +226,12 @@ function buildNeedsSchedulingTasksMarkup(tasks = []) {
   return `
     <div
       id="schedule-summary-unscheduled-list"
-      class="hidden mt-3 rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2"
+      class="hidden schedule-summary-details"
       data-test-skedpal="schedule-summary-unscheduled-list"
     >
       <div class="flex flex-wrap items-baseline justify-between gap-2" data-test-skedpal="schedule-summary-unscheduled-list-header">
-        <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-300" data-test-skedpal="schedule-summary-unscheduled-list-label">Needs scheduling tasks</p>
-        <p class="text-[11px] text-slate-500" data-test-skedpal="schedule-summary-unscheduled-list-count">${tasks.length} task${tasks.length === 1 ? "" : "s"}</p>
+        <p class="schedule-summary-row__label" data-test-skedpal="schedule-summary-unscheduled-list-label">Tasks that need scheduling</p>
+        <p class="settings-general-field-help" data-test-skedpal="schedule-summary-unscheduled-list-count">${tasks.length} task${tasks.length === 1 ? "" : "s"}</p>
       </div>
       <div class="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto pr-1" data-test-skedpal="schedule-summary-unscheduled-task-list">
         ${taskItems}
@@ -304,18 +306,18 @@ export function buildScheduleSummaryMarkup({
   return `
     <p class="settings-general-card__subtitle" data-test-skedpal="schedule-summary-last-run">Last run: ${lastRun ? new Date(lastRun).toLocaleString() : "Never scheduled"}</p>
     <div class="schedule-summary-counts" data-test-skedpal="schedule-summary-counts">
-      <span class="schedule-summary-card schedule-summary-card--scheduled" data-test-skedpal="schedule-summary-scheduled">
-        <span class="schedule-summary-card__value" data-test-skedpal="schedule-summary-scheduled-value">${scheduled}</span>
-        <span class="schedule-summary-card__label" data-test-skedpal="schedule-summary-scheduled-label">Scheduled</span>
-        <span class="schedule-summary-card__help" data-test-skedpal="schedule-summary-scheduled-help">Placed on calendar</span>
+      <span class="schedule-summary-row schedule-summary-row--scheduled" data-test-skedpal="schedule-summary-scheduled">
+        <span class="schedule-summary-row__label" data-test-skedpal="schedule-summary-scheduled-label">Scheduled</span>
+        <span class="schedule-summary-row__help" data-test-skedpal="schedule-summary-scheduled-help">Placed on calendar</span>
+        <span class="schedule-summary-row__value" data-test-skedpal="schedule-summary-scheduled-value">${scheduled}</span>
       </span>
-      ${buildNeedsSchedulingCardMarkup(unscheduled, unscheduledTasks.length > 0)}
-      <span class="schedule-summary-card schedule-summary-card--ignored" data-test-skedpal="schedule-summary-ignored">
-        <span class="schedule-summary-card__value" data-test-skedpal="schedule-summary-ignored-value">${ignored}</span>
-        <span class="schedule-summary-card__label" data-test-skedpal="schedule-summary-ignored-label">Outside horizon</span>
-        <span class="schedule-summary-card__help" data-test-skedpal="schedule-summary-ignored-help">Beyond planning window</span>
+      ${buildNeedsSchedulingRowMarkup(unscheduled, unscheduledTasks.length > 0)}
+      ${buildNeedsSchedulingTasksMarkup(unscheduledTasks)}
+      <span class="schedule-summary-row schedule-summary-row--ignored" data-test-skedpal="schedule-summary-ignored">
+        <span class="schedule-summary-row__label" data-test-skedpal="schedule-summary-ignored-label">Outside horizon</span>
+        <span class="schedule-summary-row__help" data-test-skedpal="schedule-summary-ignored-help">Beyond planning window</span>
+        <span class="schedule-summary-row__value" data-test-skedpal="schedule-summary-ignored-value">${ignored}</span>
       </span>
     </div>
-    ${buildNeedsSchedulingTasksMarkup(unscheduledTasks)}
   `;
 }

@@ -11,9 +11,9 @@ function resolveTaskBackgroundMode() {
   return "priority";
 }
 
-function resolvePriorityBackgroundColor(priorityValue) {
-  const rgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[priorityValue];
-  return rgbVar ? `rgba(var(${rgbVar}), .1)` : "";
+function applyBackgroundColor(surface, accent, background) {
+  surface.style.setProperty?.("--task-card-accent-color", accent);
+  surface.style.backgroundColor = background;
 }
 
 export function applyTaskBackgroundStyle(taskCard, task, timeMapById) {
@@ -24,19 +24,18 @@ export function applyTaskBackgroundStyle(taskCard, task, timeMapById) {
     const primaryTimeMapId = timeMapIds.find((id) => !isExternalCalendarTimeMapId(id));
     const color = timeMapById.get(primaryTimeMapId)?.color;
     if (color) {
-      taskCard.style.backgroundColor = `${color}1a`;
+      applyBackgroundColor(taskCard, color, `${color}1a`);
     }
     return;
   }
   if (backgroundMode === "priority") {
-    const priorityValue = Number(task.priority) || 0;
-    const color = resolvePriorityBackgroundColor(priorityValue);
-    if (color) {
-      taskCard.style.backgroundColor = color;
+    const rgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[Number(task.priority)];
+    if (rgbVar) {
+      applyBackgroundColor(taskCard, `rgb(var(${rgbVar}))`, `rgba(var(${rgbVar}), .1)`);
     }
     return;
   }
   if (backgroundMode === "none") {
-    taskCard.style.backgroundColor = `${themeColors.slate400}1a`;
+    applyBackgroundColor(taskCard, themeColors.slate400, `${themeColors.slate400}1a`);
   }
 }

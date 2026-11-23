@@ -7,7 +7,11 @@ import { state } from "../src/ui/state/page-state.js";
 
 class FakeElement {
   constructor() {
-    this.style = {};
+    this.style = {
+      setProperty(name, value) {
+        this[name] = value;
+      }
+    };
     this.attributes = {};
   }
 
@@ -35,6 +39,7 @@ describe("task card styles", () => {
     const timeMapById = new Map([["tm-1", { color: "#123456" }]]);
     applyTaskBackgroundStyle(card, task, timeMapById);
     assert.strictEqual(card.style.backgroundColor, "#1234561a");
+    assert.strictEqual(card.style["--task-card-accent-color"], "#123456");
   });
 
   it("falls back to priority colors for invalid modes", () => {
@@ -44,6 +49,7 @@ describe("task card styles", () => {
     const task = { priority: 2 };
     applyTaskBackgroundStyle(card, task, new Map());
     assert.strictEqual(card.style.backgroundColor, "rgba(var(--color-priority-2-rgb), .1)");
+    assert.strictEqual(card.style["--task-card-accent-color"], "rgb(var(--color-priority-2-rgb))");
   });
 
   it("applies the neutral background when disabled", () => {
@@ -53,6 +59,7 @@ describe("task card styles", () => {
     const task = { priority: 1 };
     applyTaskBackgroundStyle(card, task, new Map());
     assert.strictEqual(card.style.backgroundColor, `${themeColors.slate400}1a`);
+    assert.strictEqual(card.style["--task-card-accent-color"], themeColors.slate400);
   });
 
   it("no-ops on missing card or task and handles non-array timemap ids", () => {
@@ -65,5 +72,6 @@ describe("task card styles", () => {
     const task = { timeMapIds: "bad" };
     applyTaskBackgroundStyle(card, task, new Map());
     assert.strictEqual(card.style.backgroundColor, undefined);
+    assert.strictEqual(card.style["--task-card-accent-color"], undefined);
   });
 });

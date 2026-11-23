@@ -2319,19 +2319,15 @@ describe("task sortable", () => {
     assert.ok(
       sortableStylesSource.includes('border-radius: var(--radius-ui-sm);')
     );
-    assert.ok(
-      sortableStylesSource.includes('box-shadow: inset 0 0 0 var(--size-1px) rgba(var(--color-lime-400-rgb), 0.65);')
-    );
-    assert.ok(
-      sortableStylesSource.includes('.task-card-shell:has(.task-title-row--editing).${TASK_SELECTED_CLASS} > [data-test-skedpal="task-card-surface"] {')
-    );
-    assert.ok(
-      sortableStylesSource.includes('box-shadow: none;')
-    );
+    assert.ok(!sortableStylesSource.includes("TASK_SELECTED_CLASS"));
     const cssSource = fs.readFileSync(
       path.join(projectRoot, "styles", "tailwind.input.css"),
       "utf8"
     );
+    const selectedRule = cssSource.match(/\.task-card-shell\.sortable-selected:not\([^\n]+\{[^}]+\}/)?.[0] || "";
+    assert.ok(selectedRule.includes("background-color:color-mix(in srgb,var(--task-card-accent-color"));
+    assert.ok(selectedRule.includes(".sortable-ghost,.sortable-chosen,.sortable-drag,:has(.task-title-row--editing)"));
+    assert.doesNotMatch(selectedRule, /(?:border|box-shadow|outline):/);
     const subtaskPreviewRule = cssSource.match(/\.task-card-shell--subtask-drop-preview \[data-test-skedpal="task-card-surface"\]\{[^}]+\}/)?.[0] || "";
     assert.ok(!subtaskPreviewRule.includes("border:"));
     assert.ok(subtaskPreviewRule.includes("inset 0 0 0 var(--size-1px) var(--color-lime-200)"));

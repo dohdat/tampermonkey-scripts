@@ -1,3 +1,4 @@
+import { TASK_SELECTION_MIN_COUNT } from "./constants.js";
 import { closeBulkEditBanner, openBulkEditBanner } from "./tasks/task-bulk-edit.js";
 import {
   clearTaskSelection,
@@ -66,15 +67,16 @@ export function syncGlobalSearchSelectionControls(controller) {
   const selectAllButton = controller.nodes.selectAll;
   const bulkEditButton = controller.nodes.bulkEdit;
   const allRenderedTasksSelected = taskCount > 0 && count >= taskCount;
+  const canBulkEdit = count >= TASK_SELECTION_MIN_COUNT;
   countNode?.classList?.toggle("hidden", count === 0);
   selectAllButton?.classList?.toggle("hidden", taskCount === 0 || allRenderedTasksSelected);
-  bulkEditButton?.classList?.toggle("hidden", count === 0);
+  bulkEditButton?.classList?.toggle("hidden", !canBulkEdit);
   if (countNode) {
     countNode.textContent = `${count} selected`;
   }
   if (bulkEditButton) {
-    bulkEditButton.disabled = count === 0;
-    bulkEditButton.setAttribute("aria-disabled", count === 0 ? "true" : "false");
+    bulkEditButton.disabled = !canBulkEdit;
+    bulkEditButton.setAttribute("aria-disabled", canBulkEdit ? "false" : "true");
   }
   if (selectAllButton) {
     selectAllButton.disabled = taskCount === 0 || allRenderedTasksSelected;
@@ -153,7 +155,7 @@ function resolveGlobalSearchBulkEditAnchorRect(controller, triggerElement) {
 
 export function openGlobalSearchBulkEdit(controller, event, handlers = {}) {
   const selectedIds = getSelectedTaskIds();
-  if (!selectedIds.length) {return false;}
+  if (selectedIds.length < TASK_SELECTION_MIN_COUNT) {return false;}
   const triggerElement = handlers.triggerElement || event?.currentTarget || null;
   handlers.consumeEvent?.(event);
   controller.openBulkEditBannerFn("", {

@@ -289,10 +289,7 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes('.global-search-result-task-card.task-card--on-hold [data-test-skedpal="task-card-surface"]{border-color:rgba(var(--color-slate-600-rgb),.72);background-image:none}')
-    );
-    assert.ok(
-      css.includes(".global-search-result-task-card.task-card--on-hold .global-search-result--active{border-color:rgba(var(--color-slate-600-rgb),.82)}")
+      css.includes('.global-search-result-task-card.task-card--on-hold [data-test-skedpal="task-card-surface"]{background-image:none}')
     );
   });
 
@@ -854,22 +851,21 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".global-search-result:hover .global-search-result-priority-dot,.global-search-result:focus-visible .global-search-result-priority-dot{opacity:.92;")
     );
-    assert.ok(
-      css.includes('.global-search-result-task-card [data-test-skedpal="task-card-surface"].global-search-result:hover,.global-search-result-task-card [data-test-skedpal="task-card-surface"].global-search-result:focus-visible{background:rgba(var(--color-slate-700-rgb),.48)!important;background-image:none!important}')
-    );
-    assert.ok(
-      css.includes(".global-search-select-all,.global-search-bulk-edit{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-0-35);min-height:var(--size-30px);padding:0 var(--space-0-65);")
-    );
-    assert.ok(
-      css.includes(".global-search-result--active{border-color:rgba(var(--color-slate-500-rgb),.82);background:rgba(var(--color-slate-800-rgb),.58);color:var(--color-slate-100)}")
-    );
+    assert.doesNotMatch(css, /\.global-search-result:hover(?:,|\{)/);
+    const actionStyle = css.match(/\.global-search-select-all,\.global-search-bulk-edit\{([^}]+)\}/)?.[1] || "";
+    assert.match(actionStyle, /min-height:var\(--size-28px\)/);
+    assert.match(actionStyle, /background:transparent/);
+    assert.doesNotMatch(actionStyle, /box-shadow|--color-lime/);
+    const activeTaskRule = css.match(/\.global-search-result-task-card:not\([^\n]+>\.global-search-result--active\{([^}]+)\}/)?.[1] || "";
+    assert.match(activeTaskRule, /background-color:color-mix\(in srgb,var\(--task-card-accent-color/);
+    assert.doesNotMatch(activeTaskRule, /(?:border|box-shadow|outline)/);
     assert.ok(css.includes(".global-search-result--task{cursor:default}"));
     assert.ok(css.includes(".global-search-result-wrap{min-width:0;max-width:100%}"));
     assert.ok(
       css.includes(".global-search-result-task-card.task-card-shell{box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding-left:calc(var(--size-26px) + var(--space-0-35));overflow:visible;outline:none}")
     );
     assert.ok(
-      css.includes('.global-search-result-task-card [data-test-skedpal="task-card-surface"]{box-sizing:border-box;width:100%;max-width:100%;min-width:0;cursor:default;outline:none}')
+      css.includes('.global-search-result-task-card [data-test-skedpal="task-card-surface"]{box-sizing:border-box;width:100%;max-width:100%;min-width:0;border:0;cursor:default;outline:none}')
     );
     assert.ok(
       css.includes(".global-search-result-task-card.task-card-shell:not(.task-card-shell--has-collapse) .task-drag-handle{left:0}")
@@ -1273,7 +1269,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-last-run-inline"'));
     assert.ok(markup.includes("Last run:"));
     assert.ok(markup.includes("Alert before one-time tasks are due"));
-    assert.ok(markup.includes("Task Status"));
+    assert.ok(markup.includes("Task status"));
     assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
 
     const autoSortIndex = markup.indexOf('data-test-skedpal="auto-sort-new-tasks-label"');
@@ -1784,11 +1780,11 @@ describe("app shell layout", () => {
 
     assert.ok(markup.includes('data-test-skedpal="settings-feedback-notifications"'));
     assert.ok(markup.includes('class="settings-general-card__header" data-test-skedpal="animations-header"'));
-    assert.ok(markup.includes('class="settings-general-card__title-block" data-test-skedpal="animations-title-block"'));
+    assert.ok(markup.includes('aria-labelledby="general-feedback-title"'));
     assert.ok(markup.includes('class="settings-general-switch-list" data-test-skedpal="sound-animations-controls"'));
     assert.ok(markup.includes('data-test-skedpal="task-completion-sound-enabled-control"'));
     assert.ok(markup.includes('data-test-skedpal="animations-enabled-control"'));
-    assert.ok(markup.includes('data-test-skedpal="feedback-notifications-separator"'));
+    assert.match(markup, /data-test-skedpal="sound-animations-controls">[\s\S]*?data-test-skedpal="stale-one-off-task-days-label"[\s\S]*?<\/div>\s*<\/div>\s*<\/section>/);
     assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input-row"'));
     assert.ok(css.includes(".settings-switch-list{display:grid;gap:var(--space-0-75);width:100%}"));
     assert.ok(css.includes("@media (min-width:768px){.settings-switch-list{grid-template-columns:repeat(2,minmax(0,1fr))}}"));

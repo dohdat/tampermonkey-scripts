@@ -298,7 +298,7 @@ export function createGlobalSearchGroupShell(controller, group) {
 
   if (group.group === "Tasks") {
     const actions = document.createElement("div");
-    actions.className = "global-search-group-actions ml-auto flex items-center gap-2";
+    actions.className = "global-search-group-actions";
     actions.setAttribute("data-test-skedpal", "global-search-group-actions");
     [createGlobalSearchHiddenResultsAction(controller), controller.nodes.selectedCount, controller.nodes.selectAll, controller.nodes.bulkEdit]
       .filter(Boolean)

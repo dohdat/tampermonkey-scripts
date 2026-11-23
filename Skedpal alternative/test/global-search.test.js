@@ -2327,6 +2327,12 @@ describe("global search", () => {
       target: selectButtons[0]
     }));
     assert.deepStrictEqual([...state.taskSelectionIds], [renderedTaskIds[0]]);
+    assert.strictEqual(selectedCount.textContent, "1 selected");
+    assert.strictEqual(bulkEdit.classList.contains("hidden"), true);
+    assert.strictEqual(bulkEdit.disabled, true);
+    assert.strictEqual(bulkEdit.attributes["aria-disabled"], "true");
+    results.listeners.click(createHandledEvent({ target: bulkEdit }));
+    assert.deepStrictEqual(openedSelectionIds, []);
     results.listeners.click(createHandledEvent({
       target: taskResults[2],
       shiftKey: true
@@ -2342,6 +2348,9 @@ describe("global search", () => {
 
     results.listeners.click(createHandledEvent({ target: selectButtons[0] }));
     assert.deepStrictEqual([...state.taskSelectionIds], renderedTaskIds.slice(1));
+    assert.strictEqual(bulkEdit.classList.contains("hidden"), false);
+    assert.strictEqual(bulkEdit.disabled, false);
+    assert.strictEqual(bulkEdit.attributes["aria-disabled"], "false");
     assert.strictEqual(selectAll.classList.contains("hidden"), false);
     selectAll.listeners.click(createHandledEvent({ currentTarget: selectAll }));
     assert.deepStrictEqual([...state.taskSelectionIds], renderedTaskIds);
@@ -2478,9 +2487,12 @@ describe("global search", () => {
 
   it("falls back to the search bulk edit trigger rect when panel bounds are missing", () => {
     const results = new FakeElement("div");
-    const card = new FakeElement("div");
-    card.dataset.taskId = "task-fallback-anchor";
-    results.appendChild(card);
+    const taskIds = ["task-fallback-anchor", "task-fallback-second"];
+    for (const taskId of taskIds) {
+      const card = new FakeElement("div");
+      card.dataset.taskId = taskId;
+      results.appendChild(card);
+    }
     const trigger = new FakeElement("button");
     trigger.getBoundingClientRect = () => ({
       left: 120,
@@ -2488,7 +2500,7 @@ describe("global search", () => {
       right: 220,
       bottom: 112
     });
-    state.taskSelectionIds = new Set(["task-fallback-anchor"]);
+    state.taskSelectionIds = new Set(taskIds);
     setTaskSelectionRoot(results);
     let openedOptions = {};
 
@@ -2500,7 +2512,7 @@ describe("global search", () => {
     }, createHandledEvent({ currentTarget: trigger }));
 
     assert.strictEqual(handled, true);
-    assert.deepStrictEqual(openedOptions.selectionIds, ["task-fallback-anchor"]);
+    assert.deepStrictEqual(openedOptions.selectionIds, taskIds);
     assert.deepStrictEqual(openedOptions.anchorRect, {
       left: 120,
       top: 80,

@@ -1818,11 +1818,12 @@ describe("tasks actions", () => {
     assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-unscheduled-value">2'));
     assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-ignored-value">1'));
     assert.ok(scheduleSummary.innerHTML.includes("No valid slot found"));
-    assert.ok(scheduleSummary.innerHTML.includes("Needs scheduling tasks"));
+    assert.ok(scheduleSummary.innerHTML.includes("Tasks that need scheduling"));
+    assert.ok(scheduleSummary.innerHTML.includes('data-test-skedpal="schedule-summary-unscheduled-caret"'));
     assert.ok(scheduleSummary.innerHTML.includes('data-schedule-summary-unscheduled-toggle="true"'));
     assert.ok(scheduleSummary.innerHTML.includes('aria-expanded="false"'));
     assert.ok(scheduleSummary.innerHTML.includes('id="schedule-summary-unscheduled-list"'));
-    assert.ok(scheduleSummary.innerHTML.includes('class="hidden mt-3'));
+    assert.ok(scheduleSummary.innerHTML.includes('class="hidden schedule-summary-details"'));
     assert.ok(scheduleSummary.innerHTML.includes('data-schedule-summary-unscheduled-task="unscheduled-1"'));
     assert.ok(scheduleSummary.innerHTML.includes("Call dentist"));
     assert.ok(scheduleSummary.innerHTML.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));

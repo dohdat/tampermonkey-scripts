@@ -1105,7 +1105,8 @@
               <h2 class="settings-panel-title" data-test-skedpal="settings-general-intro-title">General</h2>
             </header>
             <div data-test-skedpal="settings-compact-rows">
-            <div class="hidden settings-general-card" data-test-skedpal="settings-task-organization" data-settings-panel="general">
+            <section class="hidden settings-general-card" aria-labelledby="general-task-preferences-title" data-test-skedpal="settings-task-organization" data-settings-panel="general">
+              <h3 id="general-task-preferences-title" class="settings-general-card__title" data-test-skedpal="general-task-preferences-title">Tasks & navigation</h3>
               <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="auto-sort-new-tasks-label">
                 <span class="settings-general-field-copy" data-test-skedpal="auto-sort-new-tasks-copy">
                   <span class="settings-general-field-label" data-test-skedpal="auto-sort-new-tasks-text">Auto-sort new tasks</span>
@@ -1127,9 +1128,6 @@
                   </span>
                 </span>
               </label>
-            </div>
-
-            <div class="hidden settings-general-card" data-test-skedpal="settings-side-panel" data-settings-panel="general">
               <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="sidebar-always-open-label">
                 <span class="settings-general-field-copy" data-test-skedpal="sidebar-always-open-copy">
                   <span class="settings-general-field-label" data-test-skedpal="sidebar-always-open-text">Always keep side panel open</span>
@@ -1151,7 +1149,7 @@
                   </span>
                 </span>
               </label>
-            </div>
+            </section>
 
             <section class="hidden settings-list-panel" aria-labelledby="settings-sections-title" data-test-skedpal="settings-sections" data-settings-panel="sections">
               <header class="workspace-panel-heading settings-list-heading" data-test-skedpal="settings-sections-header">
@@ -1317,18 +1315,9 @@
               </div>
             </div>
 
-            <div class="hidden settings-general-card" data-test-skedpal="settings-codex-features" data-settings-panel="general">
+            <section class="hidden settings-general-card" aria-labelledby="general-codex-features-title" data-test-skedpal="settings-codex-features" data-settings-panel="general">
               <div class="settings-general-card__header" data-test-skedpal="codex-features-header">
-                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="codex-features-icon">
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="codex-features-icon-svg">
-                    <path d="M5.5 4.5h9l2 2v7l-2 2h-9l-2-2v-7z" stroke-linejoin="round"></path>
-                    <path d="M7 8.2 9 10l-2 1.8M10.5 12h2.5" stroke-linecap="round" stroke-linejoin="round"></path>
-                  </svg>
-                </span>
-                <div class="settings-general-card__title-block" data-test-skedpal="codex-features-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="codex-features-title">Codex tools</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="codex-features-subtitle">Choose which Codex tools are available in your workspace.</p>
-                </div>
+                <h3 id="general-codex-features-title" class="settings-general-card__title" data-test-skedpal="codex-features-title">Codex tools</h3>
               </div>
               <div class="settings-general-switch-list" data-test-skedpal="codex-feature-controls">
                 <label class="settings-general-switch" data-test-skedpal="codex-chat-enabled-label">
@@ -1370,66 +1359,50 @@
                   </span>
                 </label>
               </div>
-            </div>
+            </section>
 
-            <div class="hidden settings-general-card" data-test-skedpal="settings-notepad-auto-open" data-settings-panel="general">
+            <section class="hidden settings-general-card" aria-labelledby="general-notepad-auto-open-title" data-test-skedpal="settings-notepad-auto-open" data-settings-panel="general">
               <div class="settings-general-card__header" data-test-skedpal="notepad-auto-open-header">
-                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="notepad-auto-open-icon">
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="notepad-auto-open-icon-svg">
-                    <rect x="4" y="2.8" width="12" height="14.4" rx="1.5" data-test-skedpal="notepad-auto-open-icon-page"></rect>
-                    <path d="M6.8 7h6.4M6.8 10h6.4M6.8 13h4.2" stroke-linecap="round" data-test-skedpal="notepad-auto-open-icon-lines"></path>
-                  </svg>
-                </span>
-                <div class="settings-general-card__title-block" data-test-skedpal="notepad-auto-open-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="notepad-auto-open-title">Auto-open Notepad</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="notepad-auto-open-subtitle">Open Online Notepad beside pages whose URLs match one of these regular expressions.</p>
-                </div>
+                <h3 id="general-notepad-auto-open-title" class="settings-general-card__title" data-test-skedpal="notepad-auto-open-title">Auto-open Notepad</h3>
               </div>
-              <label class="settings-general-field" data-test-skedpal="notepad-auto-open-label">
-                <span class="sr-only" data-test-skedpal="notepad-auto-open-label-text">Website URL regular expressions</span>
+              <div class="settings-general-editor-row" data-test-skedpal="notepad-auto-open-label">
+                <div class="settings-general-field-copy" data-test-skedpal="notepad-auto-open-copy">
+                  <label for="notepad-auto-open-patterns" class="settings-general-field-label" data-test-skedpal="notepad-auto-open-label-text">Website URL patterns</label>
+                  <span id="notepad-auto-open-hint" class="settings-general-field-help" data-test-skedpal="notepad-auto-open-hint">Enter one regular expression per line. Matching websites open Notepad beside them.</span>
+                </div>
                 <textarea
                   id="notepad-auto-open-patterns"
-                  class="field-input text-sm"
-                  rows="4"
+                  class="field-input font-mono"
+                  rows="3"
                   data-test-skedpal="notepad-auto-open-patterns-input"
-                  title="Enter one website URL regular expression per line"
-                  aria-label="Website URL regular expressions"
+                  aria-describedby="notepad-auto-open-hint"
                   placeholder="^https://example\\.com/"
                 ></textarea>
-                <span class="settings-general-field-help" data-test-skedpal="notepad-auto-open-hint">One regular expression per line. Matching pages open Online Notepad beside them.</span>
-              </label>
-              <label class="settings-general-field" data-test-skedpal="notepad-auto-open-page-url-label">
-                <span class="settings-general-field-label" data-test-skedpal="notepad-auto-open-page-url-label-text">Notepad page URL</span>
+              </div>
+              <div class="settings-general-editor-row" data-test-skedpal="notepad-auto-open-page-url-label">
+                <div class="settings-general-field-copy" data-test-skedpal="notepad-auto-open-page-url-copy">
+                  <label for="notepad-auto-open-page-url" class="settings-general-field-label" data-test-skedpal="notepad-auto-open-page-url-label-text">Notepad page URL</label>
+                  <span id="notepad-auto-open-page-url-hint" class="settings-general-field-help" data-test-skedpal="notepad-auto-open-page-url-hint">Leave blank to use the default Notepad page.</span>
+                </div>
                 <input
                   id="notepad-auto-open-page-url"
                   type="url"
-                  class="field-input text-sm"
+                  class="field-input"
                   data-test-skedpal="notepad-auto-open-page-url-input"
-                  title="Enter the Notepad page URL to open"
-                  aria-label="Notepad page URL"
+                  aria-describedby="notepad-auto-open-page-url-hint"
                   placeholder="https://onlinenotepad.org/notepad"
                 >
-                <span class="settings-general-field-help" data-test-skedpal="notepad-auto-open-page-url-hint">Paste the URL of the Notepad page you want to open. Leave blank to use the default page.</span>
-              </label>
-            </div>
+              </div>
+            </section>
 
-            <div class="hidden settings-general-card" data-test-skedpal="settings-feedback-notifications" data-settings-panel="general">
+            <section class="hidden settings-general-card" aria-labelledby="general-feedback-title" data-test-skedpal="settings-feedback-notifications" data-settings-panel="general">
               <div class="settings-general-card__header" data-test-skedpal="animations-header">
-                <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="animations-icon">
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="animations-icon-svg">
-                    <path d="M7 15.3a3 3 0 0 0 6 0" stroke-linecap="round"></path>
-                    <path d="M4.8 13.7h10.4l-1.2-1.5V8.8a4 4 0 0 0-8 0v3.4z" stroke-linejoin="round"></path>
-                  </svg>
-                </span>
-                <div class="settings-general-card__title-block" data-test-skedpal="animations-title-block">
-                  <h3 class="settings-general-card__title" data-test-skedpal="animations-title">Feedback & Notifications</h3>
-                  <p class="settings-general-card__subtitle" data-test-skedpal="animations-subtitle">Choose sounds, animations, and stale-task alerts.</p>
-                </div>
+                <h3 id="general-feedback-title" class="settings-general-card__title" data-test-skedpal="animations-title">Feedback & Notifications</h3>
               </div>
               <div class="settings-general-switch-list" data-test-skedpal="sound-animations-controls">
                 <label class="settings-general-switch" data-test-skedpal="task-completion-sound-enabled-label">
                   <span class="settings-switch__text-wrap" data-test-skedpal="task-completion-sound-enabled-copy">
-                    <span class="settings-switch__label" data-test-skedpal="task-completion-sound-enabled-text">Enable sound</span>
+                    <span class="settings-switch__label" data-test-skedpal="task-completion-sound-enabled-text">Task completion sound</span>
                   </span>
                   <span class="settings-switch__control" data-test-skedpal="task-completion-sound-enabled-control">
                     <input
@@ -1465,29 +1438,29 @@
                     </span>
                   </span>
                 </label>
-              </div>
-              <div class="settings-general-separator" data-test-skedpal="feedback-notifications-separator"></div>
-              <div class="settings-general-field-row" data-test-skedpal="stale-one-off-task-days-label">
-                <div class="settings-general-field-copy" data-test-skedpal="stale-one-off-task-days-copy">
-                  <label class="settings-general-field-label" for="stale-one-off-task-days" data-test-skedpal="stale-one-off-task-days-text">One-off task alerts</label>
-                  <span class="settings-general-field-help" data-test-skedpal="stale-one-off-task-days-help">
-                    Alert before one-time tasks are due
+                <div class="settings-general-field-row" data-test-skedpal="stale-one-off-task-days-label">
+                  <div class="settings-general-field-copy" data-test-skedpal="stale-one-off-task-days-copy">
+                    <label class="settings-general-field-label" for="stale-one-off-task-days" data-test-skedpal="stale-one-off-task-days-text">One-off task alerts</label>
+                    <span id="stale-one-off-task-days-help" class="settings-general-field-help" data-test-skedpal="stale-one-off-task-days-help">
+                      Alert before one-time tasks are due
+                    </span>
+                  </div>
+                  <span class="settings-general-inline-input" data-test-skedpal="stale-one-off-task-days-input-row">
+                    <input
+                      id="stale-one-off-task-days"
+                      type="number"
+                      min="1"
+                      max="365"
+                      class="settings-general-number-input"
+                      data-test-skedpal="stale-one-off-task-days-input"
+                      aria-label="Days before a one-off task is marked stale"
+                      aria-describedby="stale-one-off-task-days-help"
+                    />
+                    <span class="settings-general-unit" data-test-skedpal="stale-one-off-task-days-suffix">days</span>
                   </span>
                 </div>
-                <span class="settings-general-inline-input" data-test-skedpal="stale-one-off-task-days-input-row">
-                  <input
-                    id="stale-one-off-task-days"
-                    type="number"
-                    min="1"
-                    max="365"
-                    class="settings-general-number-input"
-                    data-test-skedpal="stale-one-off-task-days-input"
-                    aria-label="Days before a one-off task is marked stale"
-                  />
-                  <span class="settings-general-unit" data-test-skedpal="stale-one-off-task-days-suffix">days</span>
-                </span>
               </div>
-            </div>
+            </section>
 
             <section class="hidden" data-test-skedpal="settings-theme-panel" data-settings-panel="theme">
               <header class="workspace-panel-heading" data-test-skedpal="settings-appearance-header">
@@ -2202,16 +2175,9 @@
                     </div>
               </div>
 
-              <div class="hidden settings-general-card" data-test-skedpal="settings-task-status" data-settings-panel="general">
+              <section class="hidden settings-general-card" aria-labelledby="general-task-status-title" data-test-skedpal="settings-task-status" data-settings-panel="general">
                 <div class="settings-general-card__header" data-test-skedpal="task-status-header">
-                  <span class="settings-general-card__icon" aria-hidden="true" data-test-skedpal="task-status-icon">
-                    <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="task-status-icon-svg">
-                      <path d="M4 15.5V9.8M8 15.5V5.5M12 15.5v-7M16 15.5V4" stroke-linecap="round"></path>
-                    </svg>
-                  </span>
-                  <div class="settings-general-card__title-block" data-test-skedpal="task-status-title-block">
-                    <h3 class="settings-general-card__title" data-test-skedpal="task-status-title">Task Status</h3>
-                  </div>
+                  <h3 id="general-task-status-title" class="settings-general-card__title" data-test-skedpal="task-status-title">Task status</h3>
                 </div>
                 <div
                   id="scheduled-summary"
@@ -2220,7 +2186,7 @@
                   aria-live="polite"
                   data-test-skedpal="scheduled-summary"
                 ></div>
-              </div>
+              </section>
             </div>
           </div>
         </div>

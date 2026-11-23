@@ -988,18 +988,23 @@ describe("calendar render", () => {
     assert.ok(ribbons[0].className.includes("calendar-event-pin-ribbon--active"));
     const pins = findByTestId(events[0], "calendar-event-pin");
     assert.strictEqual(pins.length, 1);
-    assert.strictEqual(pins[0].attributes["data-skedpal-tooltip"], "Unpin task");
+    assert.strictEqual(
+      pins[0].attributes["data-skedpal-tooltip"],
+      "Keeps this time when rescheduling. Click to unpin."
+    );
     assert.strictEqual(pins[0].attributes.title, undefined);
     assert.strictEqual(pins[0].attributes["aria-label"], "Unpin task");
     assert.strictEqual(pins[0].attributes["aria-pressed"], "true");
     assert.ok(pins[0].innerHTML.includes("calendar-event-pin-icon-slanted"));
     assert.ok(pins[0].innerHTML.includes('transform="rotate(38 10 10)"'));
+    assert.strictEqual(findByTestId(pins[0], "calendar-event-pin-label")[0].textContent, "Pinned");
     assert.ok(events[0].className.includes("calendar-event--pinned"));
     const unpinnedPins = findByTestId(events[1], "calendar-event-pin");
     assert.strictEqual(unpinnedPins.length, 1);
     assert.strictEqual(unpinnedPins[0].attributes["data-skedpal-tooltip"], "Pin task");
     assert.strictEqual(unpinnedPins[0].attributes["aria-label"], "Pin task");
     assert.strictEqual(unpinnedPins[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(findByTestId(unpinnedPins[0], "calendar-event-pin-label").length, 0);
     assert.ok(unpinnedPins[0].innerHTML.includes("calendar-event-pin-icon-outline"));
     assert.ok(!events[1].className.includes("calendar-event--pinned"));
   });

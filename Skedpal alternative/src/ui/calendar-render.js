@@ -254,13 +254,21 @@ function buildPinButton(event) {
   pinBtn.type = "button";
   pinBtn.className = "calendar-event-pin";
   pinBtn.innerHTML = event?.pinned ? pinActiveIconSvg : pinIconSvg;
-  setCalendarControlTooltip(pinBtn, event?.pinned ? "Unpin task" : "Pin task");
+  setCalendarControlTooltip(
+    pinBtn,
+    event?.pinned ? "Keeps this time when rescheduling. Click to unpin." : "Pin task"
+  );
   pinBtn.dataset.calendarEventPin = "true";
   pinBtn.setAttribute("aria-label", event?.pinned ? "Unpin task" : "Pin task");
   pinBtn.setAttribute("aria-pressed", event?.pinned ? "true" : "false");
   pinBtn.setAttribute("data-test-skedpal", "calendar-event-pin");
   if (event?.pinned) {
     pinBtn.classList.add("calendar-event-pin--active");
+    const label = document.createElement("span");
+    label.className = "calendar-event-pin-label";
+    label.setAttribute("data-test-skedpal", "calendar-event-pin-label");
+    label.textContent = "Pinned";
+    pinBtn.appendChild(label);
   }
   return pinBtn;
 }

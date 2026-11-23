@@ -100,11 +100,13 @@ describe("animation styles", () => {
     assert.doesNotMatch(css, /(?:\.calendar-event--pinned|\[data-event-pinned="true"\])[^{}]*\{[^}]*(?:background-image:linear-gradient|box-shadow:inset)/);
   });
 
-  it("adds an inset side marker only to pinned calendar events", () => {
+  it("shows a labeled pin when a timed calendar card has room", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.match(css, /\.calendar-event--pinned::before\{[^}]*position:absolute;inset-block:var\(--size-4px\);inset-inline-start:var\(--size-2px\);inline-size:var\(--size-2px\)[^}]*pointer-events:none/);
-    assert.match(css, /\.calendar-event--pinned\.calendar-event--selected::before\{background:rgba\(var\(--calendar-selection-ink\),\.68\)/);
+    assert.match(css, /\.calendar-day-col>\.calendar-event--pinned\{container:calendar-pinned-event \/ inline-size\}/);
+    assert.match(css, /\.calendar-event-pin-label\{display:none/);
+    assert.match(css, /@container calendar-pinned-event \(min-width:14rem\)\{\s*\.calendar-event-pin-ribbon--active\{width:var\(--size-60px\)\}[\s\S]*?\.calendar-event-pin-label\{display:block\}/);
+    assert.doesNotMatch(css, /\.calendar-event--pinned::before/);
     assert.doesNotMatch(css, /\.calendar-event[^{}]*\{[^}]*background-size:\s*var\(--size-3px\)\s+100%/);
     assert.doesNotMatch(css, /\.calendar-event[^{}]*\{[^}]*inset\s+var\(--size-3px\)\s+0\s+0/);
   });

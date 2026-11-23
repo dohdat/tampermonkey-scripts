@@ -1569,7 +1569,7 @@ describe("app shell layout", () => {
     );
     assert.match(css, /\.calendar-event-pin-ribbon--active\{background:rgba\(var\(--color-lime-400-rgb\),\.16\)/);
     assert.ok(
-      css.includes(".calendar-event-pin svg{display:block;width:var(--size-12px);height:var(--size-12px)}")
+      css.includes(".calendar-event-pin svg{display:block;flex:none;width:var(--size-12px);height:var(--size-12px)}")
     );
     assert.ok(
       css.includes(".calendar-event-icon svg{display:block;width:100%;height:100%}")

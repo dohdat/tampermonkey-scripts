@@ -5,15 +5,50 @@ import {
   TIME_MAP_RULE_FALLBACK_SUFFIX
 } from "./constants.js";
 import { TIME_MAP_RULE_MODE_FALLBACK } from "../constants.js";
+import { getWeekdayOffsetFromWeekStart } from "../core/scheduler/date-utils.js";
 import { buildIconButton } from "./icon-button.js";
 
+function formatRuleDays(days) {
+  const week = [...dayOptions.slice(1), dayOptions[0]];
+  const labels = [];
+  let start = 0;
+  while (start < week.length) {
+    if (!days.has(week[start].value)) {
+      start += 1;
+      continue;
+    }
+    let end = start;
+    while (end + 1 < week.length && days.has(week[end + 1].value)) {
+      end += 1;
+    }
+    labels.push(start === end ? week[start].label : `${week[start].label}–${week[end].label}`);
+    start = end + 1;
+  }
+  if (days.size === week.length && labels.length === 1) {
+    return "Every day";
+  }
+  for (const day of days) {
+    if (!dayOptions.some((option) => option.value === day)) {
+      labels.push(String(day));
+    }
+  }
+  return labels.join(", ");
+}
+
 function buildRulesText(timeMap) {
-  return timeMap.rules
-    ?.map(
-      (rule) =>
-        `${dayOptions.find((day) => day.value === Number(rule.day))?.label || rule.day}: ${rule.startTime} - ${rule.endTime}${rule?.mode === TIME_MAP_RULE_MODE_FALLBACK ? TIME_MAP_RULE_FALLBACK_SUFFIX : ""}`
-    )
-    .join("; ") || "";
+  const rules = [...(timeMap.rules || [])].sort(
+    (a, b) => getWeekdayOffsetFromWeekStart(a.day) - getWeekdayOffsetFromWeekStart(b.day)
+  );
+  const daysByRange = new Map();
+  for (const rule of rules) {
+    const suffix = rule.mode === TIME_MAP_RULE_MODE_FALLBACK ? TIME_MAP_RULE_FALLBACK_SUFFIX : "";
+    const range = `${rule.startTime}–${rule.endTime}${suffix}`;
+    if (!daysByRange.has(range)) {
+      daysByRange.set(range, new Set());
+    }
+    daysByRange.get(range).add(Number(rule.day));
+  }
+  return [...daysByRange].map(([range, days]) => `${formatRuleDays(days)} ${range}`).join(" · ");
 }
 
 function buildTimeMapTitleBlock(timeMap, isDefault) {

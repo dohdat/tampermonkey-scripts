@@ -360,9 +360,10 @@ async function handleCompleteAction() {
   });
 }
 
-function handleZoomAction() {
+function handleZoomAction(event) {
   const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
+  event?.preventDefault();
   const targetTask = resolveCalendarEventZoomTargetTask(activeTask, state.tasksCache);
   const handled = triggerTaskButton(`[data-zoom-task="${targetTask.id}"]`);
   if (!handled) {
@@ -579,6 +580,11 @@ export function initCalendarEventModal() {
   });
   const calendarEventModalCloseButtons = getCalendarEventCloseButtons(calendarEventModal);
   const calendarEventModalActionButtons = getCalendarEventActionButtons(calendarEventModal);
+  const title = resolveCalendarModalRef(domRefs.calendarEventModalTitle, "calendar-event-modal-title");
+  if (title) {
+    title.addEventListener("dblclick", handleZoomAction);
+    calendarEventModalCleanupFns.push(() => title.removeEventListener("dblclick", handleZoomAction));
+  }
   const calendarEventModalComplete = resolveCalendarModalRef(
     domRefs.calendarEventModalComplete,
     "calendar-event-modal-complete-checkbox"

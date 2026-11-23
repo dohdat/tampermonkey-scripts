@@ -1,6 +1,5 @@
 import {
   dayOptions,
-  closeIconSvg,
   duplicateIconSvg,
   plusIconSvg,
   TIMEMAP_DUPLICATE_APPLY_LABEL,
@@ -102,8 +101,7 @@ function createDuplicateDayPickerHeader(day) {
 
   const cancelButton = buildIconButton({
     label: TIMEMAP_DUPLICATE_CANCEL_LABEL,
-    className: "modal-close-btn modal-close-btn--sm timemap-day-duplicate-picker__cancel",
-    iconSvg: closeIconSvg,
+    preset: "dialogClose",
     testId: "timemap-day-duplicate-picker-cancel",
     iconTestId: "timemap-day-duplicate-picker-cancel-icon",
     labelTestId: "timemap-day-duplicate-picker-cancel-label"

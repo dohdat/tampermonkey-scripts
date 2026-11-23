@@ -1,5 +1,6 @@
 import { getTaskImagesByTaskId } from "../../data/db.js";
 import {
+  DIALOG_CLOSE_BUTTON_CLASS,
   TASK_IMAGE_DELETED_ALL_LABEL,
   TASK_IMAGE_DELETED_LABEL,
   TASK_IMAGE_DELETE_ALL_LABEL,
@@ -17,6 +18,7 @@ import {
   removeAllIconSvg,
   removeIconSvg
 } from "../constants.js";
+import { applyDialogCloseButton } from "../icon-button.js";
 import { showUndoBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import {
@@ -154,7 +156,10 @@ function applyTaskImageViewerDomTestAttrs(dom) {
   dom.container.setAttribute("data-test-skedpal", "task-image-viewer");
   dom.panel.setAttribute("data-test-skedpal", "task-image-viewer-panel");
   dom.toolbar?.setAttribute("data-test-skedpal", "task-image-viewer-actions");
-  dom.closeBtn?.setAttribute("data-test-skedpal", "task-image-viewer-close");
+  if (dom.closeBtn && !dom.closeBtn.classList.contains(DIALOG_CLOSE_BUTTON_CLASS)) {
+    dom.closeBtn.setAttribute("data-test-skedpal", "task-image-viewer-close");
+    applyDialogCloseButton(dom.closeBtn, TASK_IMAGE_VIEWER_CLOSE_LABEL);
+  }
   dom.prevBtn?.setAttribute("data-test-skedpal", "task-image-viewer-prev");
   dom.nextBtn?.setAttribute("data-test-skedpal", "task-image-viewer-next");
   dom.zoomInBtn?.setAttribute("data-test-skedpal", "task-image-viewer-zoom-in");

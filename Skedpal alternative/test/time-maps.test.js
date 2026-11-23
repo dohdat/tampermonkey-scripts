@@ -527,7 +527,7 @@ describe("time maps", () => {
     assert.strictEqual(alertMessage, "Name is required.");
   });
 
-  it("handles missing form inputs and placeholder colors", () => {
+  it("handles missing form inputs and preserves a custom black color", () => {
     domRefs.timeMapColorInput = null;
     assert.strictEqual(getTimeMapFormData(), null);
 
@@ -544,8 +544,8 @@ describe("time maps", () => {
     domRefs.timeMapColorSwatch = null;
     const data = getTimeMapFormData();
     assert.strictEqual(data.name, "Focus");
-    assert.notStrictEqual(data.color, "#000000");
-    assert.notStrictEqual(elements.get("timemap-color").value, "#000000");
+    assert.strictEqual(data.color, "#000000");
+    assert.strictEqual(elements.get("timemap-color").value, "#000000");
   });
 
   it("assigns a default color when input is empty", () => {
@@ -565,7 +565,7 @@ describe("time maps", () => {
     const result = buildValidatedTimeMapFormData({
       id: "",
       name: "  Focus  ",
-      color: "#000000",
+      color: "",
       rules: [{ day: 1, startTime: "09:00", endTime: "10:00", mode: "regular" }],
       skipHolidays: true,
       holidayFallbackTimeMapId: "tm-personal",
@@ -918,7 +918,7 @@ describe("time maps", () => {
     assert.strictEqual(findByTestAttr(list.children[0], "timemap-delete")?.className, "settings-list-action settings-list-action--danger");
     assert.strictEqual(
       findByTestAttr(list.children[0], "timemap-rules")?.attributes["data-skedpal-tooltip"],
-      "Mon: 09:00 - 11:00"
+      "Mon 09:00–11:00"
     );
 
     renderTaskTimeMapOptions(timeMapsData, [], "tm-1");
@@ -1102,6 +1102,37 @@ describe("time maps", () => {
     );
   });
 
+  it("groups matching weekly hours and keeps fallback hours distinct", () => {
+    const weekdayRules = [5, 3, 1, 4, 2].map((day) => ({
+      day, startTime: "17:00", endTime: "23:00"
+    }));
+    const weekendRules = [0, 6].map((day) => ({
+      day, startTime: "07:00", endTime: "23:00"
+    }));
+    const fallbackRule = { ...weekendRules[0], mode: "fallback" };
+    const disjointRules = [1, 3].map((day) => ({
+      day, startTime: "10:00", endTime: "12:00"
+    }));
+
+    renderTimeMaps([
+      { id: "non-working", rules: [...weekendRules, ...weekdayRules, fallbackRule] },
+      { id: "daily", days: [0, 1, 2, 3, 4, 5, 6], startTime: "07:00", endTime: "22:00" },
+      { id: "disjoint", rules: [...disjointRules, disjointRules[0]] }
+    ]);
+
+    const cases = [
+      "Mon–Fri 17:00–23:00 · Sat–Sun 07:00–23:00 · Sun 07:00–23:00 (Fallback)",
+      "Every day 07:00–22:00",
+      "Mon, Wed 10:00–12:00"
+    ];
+    for (const [index, expected] of cases.entries()) {
+      const row = elements.get("timemap-list").children[index];
+      const summary = findByTestAttr(row, "timemap-rules");
+      assert.strictEqual(summary.textContent, expected);
+      assert.strictEqual(summary.attributes["data-skedpal-tooltip"], expected);
+    }
+  });
+
   it("renders holiday fallback TimeMap options defensively", () => {
     syncTimeMapHolidayFallbackOptions();
     const container = new FakeElement("div");
@@ -1221,6 +1252,7 @@ describe("time maps", () => {
     const toggle = elements.get("timemap-toggle");
     const dayRows = elements.get("timemap-day-rows");
     const sectionContent = elements.get("timemap-section-content");
+    sectionContent.appendChild(modal);
     const sectionToggle = elements.get("timemap-section-toggle");
     toggle.title = "New TimeMap";
     modal.classList.add("hidden");
@@ -1228,6 +1260,7 @@ describe("time maps", () => {
     sectionContent.classList.add("hidden");
     sectionToggle.textContent = "Expand";
     openTimeMapForm();
+    assert.strictEqual(modal.parentNode, document.body);
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(modal.attributes["aria-hidden"], "false");
     assert.strictEqual(formWrap.classList.contains("hidden"), false);
@@ -1238,6 +1271,7 @@ describe("time maps", () => {
     assert.strictEqual(toggle.title, "New TimeMap");
     assert.strictEqual(document.body.classList.contains("modal-open"), true);
     closeTimeMapForm();
+    assert.strictEqual(modal.parentNode, sectionContent);
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(modal.attributes["aria-hidden"], "true");
     assert.strictEqual(formWrap.classList.contains("hidden"), true);
@@ -2116,8 +2150,7 @@ describe("time maps", () => {
     assert.strictEqual(pickerApply.textContent, "Copy to 4 days");
     assert.strictEqual(pickerApply.disabled, false);
     assert.strictEqual(pickerApply.attributes["aria-disabled"], "false");
-    assert.ok(pickerCancel.className.includes("modal-close-btn"));
-    assert.ok(pickerCancel.className.includes("modal-close-btn--sm"));
+    assert.strictEqual(pickerCancel.className, "dialog-close-btn");
     assert.ok(pickerCancelIcon.innerHTML.includes("modal-close-icon"));
     assert.strictEqual(pickerCancel.attributes["aria-label"], "Close");
     assert.strictEqual(pickerDays.children.length, dayOptions.length);

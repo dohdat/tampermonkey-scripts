@@ -94,9 +94,9 @@ function createTimeEditorController() {
       ...createEditorHelpers(block, timeline)
     });
     timeline.appendChild(activeEditor.node);
-    const overrideBody = timeline.closest?.(".task-timemap-override-form");
-    positionTimeEditor(block, timeline, activeEditor.node, overrideBody?.getBoundingClientRect());
-    if (overrideBody) {
+    const form = timeline.closest?.(".task-modal__form");
+    positionTimeEditor(block, timeline, activeEditor.node, form?.getBoundingClientRect());
+    if (form) {
       activeEditor.node.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
   }

@@ -169,8 +169,8 @@ export const plusIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="1
 export const minusIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10h12" stroke-linecap="round"></path></svg>`;
 export const ICON_BUTTON_BASE_CLASS = "title-icon-btn";
 export const ICON_BUTTON_VARIANT_DEFAULT = "default";
-export const ICON_BUTTON_VARIANT_CLASS_BY_NAME = Object.freeze({ add: "title-icon-btn--add", edit: "title-icon-btn--edit", delete: "title-icon-btn--delete" });
-export const ICON_BUTTON_PRESET_BY_NAME = Object.freeze({ add: Object.freeze({ iconSvg: plusIconSvg, variant: "add" }), edit: Object.freeze({ iconSvg: editIconSvg, variant: "edit" }), delete: Object.freeze({ iconSvg: removeIconSvg, variant: "delete" }) });
+export const DIALOG_CLOSE_BUTTON_CLASS = "dialog-close-btn";
+export const ICON_BUTTON_VARIANT_CLASS_BY_NAME = Object.freeze({ add: "title-icon-btn--add", edit: "title-icon-btn--edit", delete: "title-icon-btn--delete", dialogClose: DIALOG_CLOSE_BUTTON_CLASS });
 export const searchIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="4.75"></circle><path d="m12 12 4 4"></path></svg>`;
 export const chatBubbleIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h5A3.5 3.5 0 0 1 16 5.5v3A3.5 3.5 0 0 1 12.5 12H10l-4 3v-3.2A3.5 3.5 0 0 1 4 8.5v-3Z"></path><path d="M7 6.4h6M7 9h3.5"></path></svg>`;
 export const sendIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 17 3l-4 14-3-6-7-1Z"></path><path d="m10 11 7-8"></path></svg>`;
@@ -179,6 +179,7 @@ export const priorityFlagIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" 
 export const priorityFlagFilledIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M4.75 2.75v13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M6 4h8.1c.45 0 .72.5.47.88L12.95 7.4l1.62 2.52c.25.39-.02.88-.47.88H6Z" fill="currentColor"></path></svg>`;
 export const moreHorizontalIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="currentColor"><circle cx="5" cy="10" r="1.5"></circle><circle cx="10" cy="10" r="1.5"></circle><circle cx="15" cy="10" r="1.5"></circle></svg>`;
 export const closeIconSvg = `<svg class="modal-close-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 17.94 6M18 18 6.06 6"></path></svg>`;
+export const ICON_BUTTON_PRESET_BY_NAME = Object.freeze({ add: Object.freeze({ iconSvg: plusIconSvg, variant: "add" }), edit: Object.freeze({ iconSvg: editIconSvg, variant: "edit" }), delete: Object.freeze({ iconSvg: removeIconSvg, variant: "delete" }), dialogClose: Object.freeze({ iconSvg: closeIconSvg, variant: "dialogClose", className: DIALOG_CLOSE_BUTTON_CLASS }) });
 export const deferIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="13" rx="2"></rect><path d="M6.5 2.5v3M13.5 2.5v3M3 8h14"></path><path d="M10 11v3m0 0 1.5-1.5M10 14l-1.5-1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const completionHistoryIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6.5A7 7 0 1 1 3.7 13" stroke-linecap="round"></path><path d="M3.8 3.8v3h3" stroke-linecap="round" stroke-linejoin="round"></path><path d="M10 6.7v3.6l2.5 1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const outOfRangeIconSvg = `<svg aria-hidden="true" viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4v6M6.5 4v6M10 4v6" stroke-linecap="round"></path><path d="M11.25 4.5 13 7 11.25 9.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
@@ -490,7 +491,7 @@ export const domRefs = {
   sectionList: document.getElementById("section-list"),
   sectionInput: document.getElementById("section-new-name"),
   sectionAddBtn: document.getElementById("section-add"),
-  sectionFormRow: document.getElementById("section-form-row"),
+  sectionModal: document.getElementById("section-modal"), sectionForm: document.getElementById("section-form"),
   sectionFormToggle: document.getElementById("section-form-toggle"),
   timeMapColorInput: document.getElementById("timemap-color"),
   timeMapColorSwatch: document.getElementById("timemap-color-swatch"),

@@ -18,6 +18,23 @@ class FakeElement {
     return child;
   }
 
+  get firstElementChild() {
+    return this.children[0];
+  }
+
+  set textContent(value) {
+    this.text = value;
+    this.children = [];
+  }
+
+  get textContent() {
+    return this.text;
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
+
   setAttribute(name, value) {
     const stringValue = String(value);
     this.attributes[name] = stringValue;
@@ -148,5 +165,38 @@ describe("icon button helper", () => {
 
     assert.strictEqual(button.style, undefined);
     assert.strictEqual(button.attributes["aria-label"], "No style");
+  });
+
+  it("upgrades a dialog close button in place using the shared icon", async () => {
+    global.document = { createElement: (tagName) => new FakeElement(tagName) };
+    const { buildIconButton, initDialogCloseButtons } = await import("../src/ui/icon-button.js");
+    const button = new FakeElement("button");
+    button.className = "dialog-close-btn date-picker-close";
+    button.setAttribute("aria-label", "Close date picker");
+    button.setAttribute("data-date-picker-close", "");
+    button.setAttribute("data-test-skedpal", "date-picker-close");
+    const icon = new FakeElement("span");
+    icon.setAttribute("data-test-skedpal", "date-picker-legacy-icon");
+    button.appendChild(icon);
+    const root = {
+      querySelectorAll(selector) {
+        assert.strictEqual(selector, "button.dialog-close-btn");
+        return [button];
+      }
+    };
+
+    initDialogCloseButtons(root);
+    initDialogCloseButtons(root);
+    assert.strictEqual(button.className, "dialog-close-btn date-picker-close");
+    assert.strictEqual(button.attributes["data-date-picker-close"], "");
+    assert.strictEqual(button.attributes["aria-label"], "Close date picker");
+    assert.strictEqual(button.attributes["data-skedpal-tooltip"], "Close date picker");
+    assert.strictEqual(button.children.length, 2);
+    assert.strictEqual(button.children[0].dataset.testSkedpal, "date-picker-legacy-icon");
+    assert.ok(button.children[0].innerHTML.includes("modal-close-icon"));
+
+    const created = buildIconButton({ label: "Close", preset: "dialogClose" });
+    assert.strictEqual(created.className, "dialog-close-btn");
+    assert.strictEqual(created.children[0].innerHTML, button.children[0].innerHTML);
   });
 });

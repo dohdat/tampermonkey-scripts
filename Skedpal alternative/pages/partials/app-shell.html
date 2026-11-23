@@ -619,14 +619,11 @@
             <button
               id="task-bulk-edit-close"
               type="button"
-              class="task-bulk-edit-panel__close-mark"
+              class="dialog-close-btn"
               aria-label="Close bulk edit"
               data-test-skedpal="task-bulk-edit-close"
             >
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" data-test-skedpal="task-bulk-edit-close-mark-icon">
-                <path d="M5 5 15 15"></path>
-                <path d="M15 5 5 15"></path>
-              </svg>
+              <span aria-hidden="true" data-test-skedpal="task-bulk-edit-close-mark-icon">&times;</span>
             </button>
             <span
               id="task-bulk-edit-count"
@@ -1157,7 +1154,7 @@
                   <h2 id="settings-sections-title" class="settings-panel-title" data-test-skedpal="nav-sections">Sections</h2>
                   <p class="settings-panel-description" data-test-skedpal="sections-subtitle">Group tasks into sections and subsections.</p>
                 </div>
-                <button id="section-form-toggle" type="button" class="settings-list-add" data-test-skedpal="section-form-toggle" aria-expanded="false" aria-controls="section-form-row">
+                <button id="section-form-toggle" type="button" class="settings-list-add" data-test-skedpal="section-form-toggle" aria-haspopup="dialog" aria-controls="section-modal">
                   <span aria-hidden="true" data-test-skedpal="section-form-toggle-icon">
                     <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" data-test-skedpal="section-form-toggle-svg">
                       <path d="M10 4v12M4 10h12" stroke-linecap="round"></path>
@@ -1166,10 +1163,6 @@
                   <span data-test-skedpal="section-form-toggle-label">Add section</span>
                 </button>
               </header>
-              <div id="section-form-row" class="hidden settings-section-form" data-test-skedpal="section-form-row">
-                <input id="section-new-name" class="field-input" placeholder="New section name" aria-label="New section name" data-test-skedpal="section-new-name" />
-                <button id="section-add" type="button" class="settings-list-add" data-test-skedpal="section-add">Add</button>
-              </div>
               <ul id="section-list" class="settings-list" data-test-skedpal="section-list"></ul>
             </section>
 
@@ -1243,25 +1236,11 @@
                     <button
                       id="chat-skill-cancel"
                       type="button"
-                      class="modal-close-btn"
+                      class="dialog-close-btn"
                       aria-label="Close skill editor"
                       data-test-skedpal="chat-skill-cancel"
                     >
-                      <svg
-                        class="modal-close-icon"
-                        aria-hidden="true"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        data-test-skedpal="chat-skill-cancel-icon"
-                      >
-                        <path
-                          stroke="currentColor"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M6 18 17.94 6M18 18 6.06 6"
-                        ></path>
-                      </svg>
+                      <span aria-hidden="true" data-test-skedpal="chat-skill-cancel-icon">&times;</span>
                       </button>
                   </div>
                   <div class="grid gap-2 md:grid-cols-2" data-test-skedpal="chat-skill-fields">
@@ -1526,8 +1505,8 @@
                 </div>
                 <div id="priority-color-modal" class="task-modal hidden" data-test-skedpal="priority-color-modal" data-priority-color-modal aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="priority-color-modal-title">
                   <div class="task-modal__panel task-modal__panel--surface priority-color-modal__panel" data-test-skedpal="priority-color-modal-panel">
-                    <div class="task-modal__header"><div><p class="task-modal__eyebrow">Priority color</p><h4 id="priority-color-modal-title" class="task-modal__title" data-test-skedpal="priority-color-modal-title">Priority 1</h4></div><button type="button" class="modal-close-btn" data-priority-color-modal-close data-test-skedpal="priority-color-modal-close" aria-label="Close priority color picker">×</button></div>
-                    <div class="priority-color-modal__body"><p class="settings-theme-panel__subtitle">Choose a common color, or enter a custom hex value.</p><div class="settings-theme-priority-presets" data-priority-color-preset-container="5" data-test-skedpal="priority-color-presets" aria-label="Common priority colors"></div><label class="settings-theme-priority-custom">Custom color<input type="color" value="#e41e40" data-priority-color="5" data-test-skedpal="priority-color-input" aria-label="Custom priority color" /></label><label class="settings-theme-priority-hex">Hex<input type="text" value="#e41e40" maxlength="7" spellcheck="false" data-priority-color-hex data-priority-color="5" data-test-skedpal="priority-color-hex" aria-label="Custom priority hex color" /></label><div class="task-modal__actions" data-test-skedpal="priority-color-modal-actions"><button type="button" class="btn muted" data-priority-color-modal-action="cancel" data-test-skedpal="priority-color-modal-cancel">Cancel</button><button type="button" class="btn primary" data-priority-color-modal-action="save" data-test-skedpal="priority-color-modal-save">Save</button></div></div>
+                    <div class="task-modal__header"><div><p class="task-modal__eyebrow">Color picker</p><h4 id="priority-color-modal-title" class="task-modal__title" data-test-skedpal="priority-color-modal-title">Priority 1</h4></div><button type="button" class="dialog-close-btn" data-priority-color-modal-close data-test-skedpal="priority-color-modal-close" aria-label="Close color picker"><span aria-hidden="true" data-test-skedpal="priority-color-modal-close-icon">&times;</span></button></div>
+                    <div class="priority-color-modal__body"><p class="settings-theme-panel__subtitle">Choose a common color, or enter a custom hex value.</p><div class="settings-theme-priority-presets" data-priority-color-preset-container="5" data-test-skedpal="priority-color-presets" aria-label="Common colors"></div><label class="settings-theme-priority-custom">Custom color<input type="color" value="#e41e40" data-priority-color="5" data-test-skedpal="priority-color-input" aria-label="Custom color" /></label><label class="settings-theme-priority-hex">Hex<input type="text" value="#e41e40" maxlength="7" spellcheck="false" data-priority-color-hex data-priority-color="5" data-test-skedpal="priority-color-hex" aria-label="Hex color" /></label><div class="task-modal__actions" data-test-skedpal="priority-color-modal-actions"><button type="button" class="btn muted" data-priority-color-modal-action="cancel" data-test-skedpal="priority-color-modal-cancel">Cancel</button><button type="button" class="btn primary" data-priority-color-modal-action="save" data-test-skedpal="priority-color-modal-save">Save</button></div></div>
                   </div>
                 </div>
               </div>
@@ -1589,24 +1568,14 @@
                       <h3 id="timemap-modal-title" class="task-modal__title" data-test-skedpal="timemap-form-title">New TimeMap</h3>
                       <div class="flex items-center gap-2" data-test-skedpal="timemap-form-header-actions">
                         <button
-                          class="modal-close-btn"
+                          class="dialog-close-btn"
                           type="button"
                           data-timemap-modal-close
                           data-test-skedpal="timemap-modal-close"
                           title="Close TimeMap editor"
                           aria-label="Close TimeMap editor"
                         >
-                          <svg
-                            class="modal-close-icon"
-                            viewBox="0 0 20 20"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.6"
-                            stroke-linecap="round"
-                            data-test-skedpal="timemap-modal-close-icon"
-                          >
-                            <path d="M5 5l10 10M15 5L5 15"></path>
-                          </svg>
+                          <span aria-hidden="true" data-test-skedpal="timemap-modal-close-icon">&times;</span>
                         </button>
                       </div>
                     </div>
@@ -1635,15 +1604,18 @@
                                 value="#a3e635"
                                 data-test-skedpal="timemap-color"
                               />
-                              <span
+                              <button
                                 id="timemap-color-swatch"
-                                class="h-10 w-16 rounded-lg border-slate-700 bg-slate-900"
+                                type="button"
                                 data-test-skedpal="timemap-color-swatch"
-                              ></span>
+                                aria-label="Choose TimeMap color"
+                                aria-haspopup="dialog"
+                                aria-controls="priority-color-modal"
+                              ></button>
                               <button
                                 id="timemap-color-auto-assign"
                                 type="button"
-                                class="btn ghost timemap-editor-color-button"
+                                class="timemap-editor-color-button"
                                 data-test-skedpal="timemap-color-auto-assign"
                                 title="Choose a color automatically"
                                 aria-label="Choose a color automatically"
@@ -1706,27 +1678,12 @@
                                 <span class="field-label" data-test-skedpal="timemap-holiday-fallback-label">Fill with</span>
                                 <button
                                   type="button"
-                                  class="modal-close-btn modal-close-btn--sm timemap-editor-fallback-close"
+                                  class="dialog-close-btn timemap-editor-fallback-close"
                                   data-timemap-holiday-fallback-close="true"
                                   data-test-skedpal="timemap-holiday-fallback-close"
                                   aria-label="Close holiday fallback options"
                                 >
-                                  <svg
-                                    class="modal-close-icon modal-close-icon--sm"
-                                    aria-hidden="true"
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    viewBox="0 0 24 24"
-                                    data-test-skedpal="timemap-holiday-fallback-close-icon"
-                                  >
-                                    <path
-                                      stroke="currentColor"
-                                      stroke-linecap="round"
-                                      stroke-linejoin="round"
-                                      stroke-width="2"
-                                      d="M6 18 17.94 6M18 18 6.06 6"
-                                    ></path>
-                                  </svg>
-                                  <span class="sr-only" data-test-skedpal="timemap-holiday-fallback-close-label">Close</span>
+                                  <span aria-hidden="true" data-test-skedpal="timemap-holiday-fallback-close-icon">&times;</span>
                                 </button>
                               </div>
                               <div
@@ -1898,10 +1855,8 @@
                 <form id="task-zone-form" class="task-modal__panel task-modal__panel--surface" data-test-skedpal="task-zone-form">
                   <div class="task-modal__header" data-test-skedpal="task-zone-modal-header">
                     <h4 id="task-zone-modal-title" class="task-modal__title" data-test-skedpal="task-zone-modal-title">Add zone</h4>
-                    <button type="button" class="modal-close-btn" data-task-zone-modal-close data-test-skedpal="task-zone-modal-close" aria-label="Close zone modal">
-                      <svg viewBox="0 0 20 20" aria-hidden="true" class="modal-close-icon" data-test-skedpal="task-zone-modal-close-icon">
-                        <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
-                      </svg>
+                    <button type="button" class="dialog-close-btn" data-task-zone-modal-close data-test-skedpal="task-zone-modal-close" aria-label="Close zone modal">
+                      <span aria-hidden="true" data-test-skedpal="task-zone-modal-close-icon">&times;</span>
                     </button>
                   </div>
                   <input id="task-zone-id" type="hidden" data-test-skedpal="task-zone-id" />
@@ -1965,10 +1920,8 @@
                   <form id="task-batch-form" class="task-modal__panel task-modal__panel--surface task-batch-dialog" data-test-skedpal="task-batch-form">
                     <div class="task-modal__header" data-test-skedpal="task-batch-modal-header">
                       <h4 id="task-batch-modal-title" class="task-modal__title" data-test-skedpal="task-batch-modal-title">Add task batch</h4>
-                      <button type="button" class="modal-close-btn" data-task-batch-modal-close data-test-skedpal="task-batch-modal-close" aria-label="Close task batch modal">
-                        <svg viewBox="0 0 20 20" aria-hidden="true" class="modal-close-icon" data-test-skedpal="task-batch-modal-close-icon">
-                          <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
-                        </svg>
+                      <button type="button" class="dialog-close-btn" data-task-batch-modal-close data-test-skedpal="task-batch-modal-close" aria-label="Close task batch modal">
+                        <span aria-hidden="true" data-test-skedpal="task-batch-modal-close-icon">&times;</span>
                       </button>
                     </div>
                     <input id="task-batch-id" type="hidden" data-test-skedpal="task-batch-id" />

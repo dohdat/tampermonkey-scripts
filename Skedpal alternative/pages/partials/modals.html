@@ -1,4 +1,36 @@
 <div
+  id="section-modal"
+  class="task-modal hidden"
+  data-task-property-layout="true"
+  data-test-skedpal="section-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  aria-labelledby="section-modal-title"
+>
+  <div class="task-modal__panel task-modal__panel--surface section-modal__panel" data-test-skedpal="section-modal-panel">
+    <div class="task-modal__header" data-test-skedpal="section-modal-header">
+      <h3 id="section-modal-title" class="task-modal__title" data-test-skedpal="section-modal-title">Add section</h3>
+      <button type="button" class="dialog-close-btn" data-section-modal-close aria-label="Close section form" data-test-skedpal="section-modal-close">
+        <span aria-hidden="true" data-test-skedpal="section-modal-close-icon">&times;</span>
+      </button>
+    </div>
+    <form id="section-form" class="task-modal__form" data-test-skedpal="section-form">
+      <div class="task-form-property-group" data-test-skedpal="section-properties">
+        <label class="field" data-test-skedpal="section-name-field">
+          <span class="field-label" data-test-skedpal="section-name-label">Name</span>
+          <input id="section-new-name" class="field-input" required data-test-skedpal="section-new-name" />
+        </label>
+      </div>
+    </form>
+    <div class="task-modal__actions" data-test-skedpal="section-modal-actions">
+      <button type="button" class="btn muted" data-section-modal-close data-test-skedpal="section-modal-cancel">Cancel</button>
+      <button id="section-add" type="submit" form="section-form" class="btn primary" data-test-skedpal="section-add">Add section</button>
+    </div>
+  </div>
+</div>
+
+<div
   id="task-form-wrap"
   class="task-modal hidden"
   role="dialog"
@@ -28,27 +60,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn"
+        class="dialog-close-btn"
         data-task-modal-close
         aria-label="Close task form"
         data-test-skedpal="modal-close-btn"
       >
-        <svg
-          class="modal-close-icon"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          data-test-skedpal="modal-close-icon"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18 17.94 6M18 18 6.06 6"
-          ></path>
-        </svg>
-        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+        <span aria-hidden="true" data-test-skedpal="modal-close-icon">&times;</span>
       </button>
     </div>
     <form id="task-form" class="task-modal__form task-modal__form--task" data-test-skedpal="task-modal-form">
@@ -1105,8 +1122,8 @@
         </div>
       </div>
     </form>
-    <div class="task-modal__actions task-modal__actions--spaced" data-test-skedpal="task-modal-actions">
-      <button type="button" class="btn muted" data-task-modal-close>Cancel</button>
+    <div class="task-modal__actions" data-test-skedpal="task-modal-actions">
+      <button type="button" class="btn muted" data-task-modal-close data-test-skedpal="task-modal-cancel">Cancel</button>
       <button type="submit" form="task-form" class="btn primary" data-test-skedpal="task-modal-submit">Save Task</button>
     </div>
   </div>
@@ -1134,14 +1151,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn"
+        class="dialog-close-btn"
         data-task-timemap-override-close
         data-test-skedpal="task-timemap-override-close"
         aria-label="Close TimeMap override editor"
       >
-        <svg class="modal-close-icon" viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="task-timemap-override-close-icon">
-          <path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
-        </svg>
+        <span aria-hidden="true" data-test-skedpal="task-timemap-override-close-icon">&times;</span>
       </button>
     </header>
     <div class="task-modal__form task-timemap-override-form" data-test-skedpal="task-timemap-override-form">
@@ -1169,11 +1184,15 @@
         </div>
       </section>
     </div>
-    <div class="task-modal__actions" data-test-skedpal="task-timemap-override-actions">
-      <button id="task-timemap-override-reset" type="button" class="btn ghost timemap-editor-reset" data-test-skedpal="task-timemap-override-reset">Use global</button>
-      <button type="button" class="btn muted" data-task-timemap-override-close data-test-skedpal="task-timemap-override-cancel">Cancel</button>
-      <button id="task-timemap-override-create-timemap" type="button" class="btn ghost" data-test-skedpal="task-timemap-override-create-timemap">Save as TimeMap</button>
-      <button id="task-timemap-override-save" type="button" class="btn primary" data-test-skedpal="task-timemap-override-save">Save override</button>
+    <div class="task-modal__actions timemap-override-footer" data-test-skedpal="task-timemap-override-actions">
+      <div class="timemap-override-footer__group" role="group" aria-label="TimeMap options" data-test-skedpal="task-timemap-override-options">
+        <button id="task-timemap-override-reset" type="button" class="btn ghost" data-test-skedpal="task-timemap-override-reset">Use global TimeMap</button>
+        <button id="task-timemap-override-create-timemap" type="button" class="btn ghost" data-test-skedpal="task-timemap-override-create-timemap">Save as TimeMap</button>
+      </div>
+      <div class="timemap-override-footer__group timemap-override-footer__group--confirm" data-test-skedpal="task-timemap-override-confirm">
+        <button type="button" class="btn muted" data-task-timemap-override-close data-test-skedpal="task-timemap-override-cancel">Cancel</button>
+        <button id="task-timemap-override-save" type="button" class="btn primary" data-test-skedpal="task-timemap-override-save">Save override</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1200,14 +1219,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn"
+        class="dialog-close-btn"
         data-calendar-create-close
         data-test-skedpal="calendar-create-close"
         aria-label="Close event form"
       >
-        <svg class="modal-close-icon" viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="calendar-create-close-icon">
-          <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
-        </svg>
+        <span aria-hidden="true" data-test-skedpal="calendar-create-close-icon">&times;</span>
       </button>
     </div>
     <form id="calendar-create-form" class="task-modal__form" data-test-skedpal="calendar-create-form">
@@ -1404,27 +1421,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn"
+        class="dialog-close-btn"
         data-repeat-complete-close
         aria-label="Close completion window"
         data-test-skedpal="modal-close-btn"
       >
-        <svg
-          class="modal-close-icon"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          data-test-skedpal="modal-close-icon"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18 17.94 6M18 18 6.06 6"
-          ></path>
-        </svg>
-        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+        <span aria-hidden="true" data-test-skedpal="modal-close-icon">&times;</span>
       </button>
     </div>
     <div class="task-modal__form repeat-complete-form" data-test-skedpal="repeat-complete-form">
@@ -1488,27 +1490,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn"
+        class="dialog-close-btn"
         data-task-organization-modal-close
         aria-label="Close placement review"
         data-test-skedpal="task-organization-modal-close"
       >
-        <svg
-          class="modal-close-icon"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          data-test-skedpal="modal-close-icon"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18 17.94 6M18 18 6.06 6"
-          ></path>
-        </svg>
-        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+        <span aria-hidden="true" data-test-skedpal="modal-close-icon">&times;</span>
       </button>
     </div>
     <div class="task-modal__form space-y-3" data-test-skedpal="task-organization-modal-form">
@@ -1557,27 +1544,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn"
+        class="dialog-close-btn"
         data-reminder-modal-close
         aria-label="Close reminder window"
         data-test-skedpal="task-reminder-close"
       >
-        <svg
-          class="modal-close-icon"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          data-test-skedpal="modal-close-icon"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18 17.94 6M18 18 6.06 6"
-          ></path>
-        </svg>
-        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+        <span aria-hidden="true" data-test-skedpal="modal-close-icon">&times;</span>
       </button>
     </div>
     <div class="task-modal__form" data-test-skedpal="task-reminder-form">
@@ -1640,10 +1612,8 @@
           ></button>
           <span data-test-skedpal="calendar-event-modal-more-control"></span>
         </div>
-        <button type="button" class="modal-close-btn" data-calendar-event-close aria-label="Close preview" data-test-skedpal="calendar-event-modal-close">
-          <svg class="modal-close-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" data-test-skedpal="modal-close-icon">
-            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 17.94 6M18 18 6.06 6"></path>
-          </svg>
+        <button type="button" class="dialog-close-btn" data-calendar-event-close aria-label="Close preview" data-test-skedpal="calendar-event-modal-close">
+          <span aria-hidden="true" data-test-skedpal="modal-close-icon">&times;</span>
         </button>
       </div>
       <div class="calendar-event-modal__title-row" data-test-skedpal="calendar-event-modal-title-row">
@@ -1700,27 +1670,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn date-picker-close"
+        class="dialog-close-btn date-picker-close"
         data-date-picker-close
         aria-label="Close date picker"
         data-test-skedpal="date-picker-close"
       >
-        <svg
-          class="modal-close-icon"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          data-test-skedpal="date-picker-close-icon"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18 17.94 6M18 18 6.06 6"
-          ></path>
-        </svg>
-        <span class="sr-only" data-test-skedpal="date-picker-close-label">Close date picker</span>
+        <span aria-hidden="true" data-test-skedpal="date-picker-close-icon">&times;</span>
       </button>
     </div>
     <div class="task-modal__form date-picker-body" data-test-skedpal="date-picker-body">
@@ -1921,27 +1876,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn"
+        class="dialog-close-btn"
         data-subsection-modal-close
         aria-label="Close subsection form"
         data-test-skedpal="modal-close-btn"
       >
-        <svg
-          class="modal-close-icon"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          data-test-skedpal="modal-close-icon"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18 17.94 6M18 18 6.06 6"
-          ></path>
-        </svg>
-        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+        <span aria-hidden="true" data-test-skedpal="modal-close-icon">&times;</span>
       </button>
     </div>
     <form id="subsection-form" class="task-modal__form subsection-modal__form" data-test-skedpal="subsection-form">
@@ -2716,27 +2656,12 @@
       </div>
       <button
         type="button"
-        class="modal-close-btn"
+        class="dialog-close-btn"
         data-repeat-modal-close
         aria-label="Close repeat settings"
         data-test-skedpal="modal-close-btn"
       >
-        <svg
-          class="modal-close-icon"
-          aria-hidden="true"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          data-test-skedpal="modal-close-icon"
-        >
-          <path
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M6 18 17.94 6M18 18 6.06 6"
-          ></path>
-        </svg>
-        <span class="sr-only" data-test-skedpal="modal-close-label">Close modal</span>
+        <span aria-hidden="true" data-test-skedpal="modal-close-icon">&times;</span>
       </button>
     </div>
     <div class="task-modal__form" id="task-repeat-custom" data-test-skedpal="repeat-modal-form">

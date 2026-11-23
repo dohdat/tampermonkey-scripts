@@ -248,15 +248,12 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header){display:flex;flex-direction:column}"));
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) > .task-modal__form{flex:1 1 auto;min-height:0;overflow-y:auto}"));
-    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions{position:sticky;bottom:0;z-index:1;align-items:flex-end;margin:calc(var(--space-0-55) * -1) calc(var(--space-0-85) * -1) calc(var(--space-0-85) * -1);padding:var(--space-0-6) var(--space-0-85) var(--space-0-85);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));"));
-    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) > .task-modal__form--task .task-modal__actions{min-height:var(--space-3);margin-right:calc(var(--space-0-85) * -1);margin-bottom:calc(var(--space-0-85) * -1);margin-left:calc(var(--space-0-85) * -1);padding-top:var(--space-0-75);padding-right:var(--space-0-85);padding-bottom:var(--space-0-85);padding-left:var(--space-0-85)}"));
+    assert.match(styles, /\.task-modal__panel:has\(> \.task-modal__header\) \.task-modal__actions\{\s*position:sticky;bottom:0;z-index:1;/);
     assert.ok(styles.includes(".task-modal__panel--task{width:min(var(--size-900px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-6))}"));
     assert.ok(styles.includes('#task-form-wrap>[data-test-skedpal="task-modal-panel"]{width:100%;min-width:0;max-width:var(--size-900px,900px)}'));
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section--setup[data-collapsed=\"false\"]:not(.task-modal__section--title){border-color:rgba(var(--color-slate-700-rgb),.5);background:rgba(var(--color-slate-900-rgb),.34);box-shadow:none;transform:none}"));
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section--setup[data-collapsed=\"false\"]:not(.task-modal__section--title)::before{opacity:0;transform:scaleY(.75)}"));
-    assert.ok(styles.includes(".task-modal__panel--task > .task-modal__actions{position:relative;bottom:auto;flex:0 0 auto;min-height:var(--space-3);margin:0;padding:var(--space-0-75) var(--space-0-85) var(--space-0-85);align-items:flex-end;background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));"));
-    assert.ok(styles.includes(".task-modal__panel.task-modal__panel--task:has(> .task-modal__header) > .task-modal__actions{position:relative;bottom:auto;z-index:auto;flex:0 0 auto;min-height:var(--space-3);margin:0;padding:var(--space-0-75) var(--space-0-85) var(--space-0-85);align-items:flex-end;background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));"));
-    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) .task-modal__actions--spaced{margin-top:calc(var(--space-0-55) * -1)}"));
+    assert.match(styles, /\.task-modal__panel--task:has\(> \.task-modal__header\) > \.task-modal__actions\{\s*position:relative;bottom:auto;z-index:auto;flex:0 0 auto;/);
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat{background:transparent;pointer-events:none}"));
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}"));
     assert.ok(styles.includes(".calendar-event-modal-overlay--under-date-picker{background:transparent;pointer-events:none}"));
@@ -270,6 +267,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__section,.settings-switch,.settings-switch--compact,.settings-general-card,[data-test-skedpal=\"settings-section-sidebar\"],[data-test-skedpal=\"settings-compact-card\"],[data-test-skedpal=\"settings-section-button\"],[data-test-skedpal=\"task-card-surface\"],[data-test-skedpal=\"task-template-card\"],[data-test-skedpal=\"task-template-subtask-row\"],[data-test-skedpal=\"timemap-card\"],.date-picker-panel,.date-picker-card,.date-picker-calendar,.date-picker-summary,.date-picker-quick-option,.priority-dropdown__menu,.priority-dropdown__option,.calendar-guest-picker__menu,.calendar-guest-picker__option,.notification-center__item,.calendar-grid,.calendar-event,.calendar-range-picker,.calendar-view-day-only,.calendar-month-day,.calendar-month-overflow-popover{border-radius:var(--radius-ui-sm)}"));
     assert.ok(styles.includes(".modal-close-btn{margin-left:auto;height:var(--size-35px);width:var(--size-35px);border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".modal-close-btn:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-slate-100)}"));
+    assert.match(styles, /\.dialog-close-btn,\.lg-toolbar \.dialog-close-btn\{[^}]*width:var\(--size-28px\);height:var\(--size-28px\);[^}]*background:transparent/);
     assert.ok(styles.includes(".btn.muted:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-white)}"));
     assert.ok(styles.includes(".btn.ghost:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-white)}"));
     assert.ok(styles.includes("button:hover {\n    border-color: transparent !important;\n    background-color: rgba(var(--color-slate-800-rgb), .72);\n  }"));
@@ -334,7 +332,10 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-schedule-group-panel--floating{position:fixed!important;right:auto!important;z-index:calc(var(--z-modal) + 6)}"));
     assert.ok(styles.includes(".btn:disabled{cursor:not-allowed;opacity:.5;box-shadow:none}"));
     assert.ok(styles.includes(".btn.primary:disabled{background:var(--color-slate-700);border-color:var(--color-slate-700);color:var(--color-slate-400)}"));
-    assert.ok(styles.includes(".task-modal__actions .btn{min-height:var(--size-35px);padding:var(--space-0-45) var(--space-0-75);font-size:var(--font-size-sm);line-height:var(--line-height-tight)}"));
+    assert.match(styles, /\.task-modal__actions\{\s*display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end/);
+    assert.match(styles, /\.task-modal__actions \.btn\{\s*min-height:var\(--size-30px\);[^}]+box-shadow:none/);
+    assert.match(styles, /\.task-modal__actions \.btn:is\(\.muted,\.ghost\)\{border-color:transparent;background:transparent/);
+    assert.match(styles, /\.task-modal__actions \.btn:focus-visible\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
   });
 
   it("keeps inline task title editing controls aligned", () => {
@@ -426,6 +427,7 @@ describe("task modal layout", () => {
         assert.ok(markup.includes('class="timemap-editor-config" data-test-skedpal="timemap-config-row"'));
         assert.ok(markup.includes('class="field timemap-editor-name-field" data-test-skedpal="timemap-name-field"'));
         assert.ok(markup.includes('class="field timemap-editor-color-field" data-test-skedpal="timemap-color-field"'));
+        assert.match(markup, /<button\s+id="timemap-color-swatch"\s+type="button"[^>]*aria-controls="priority-color-modal"/);
         assert.ok(markup.includes('class="task-form-property-group timemap-editor-options" data-test-skedpal="timemap-compact-options"'));
         assert.ok(markup.includes('class="timemap-editor-day-controls" data-test-skedpal="timemap-day-row"'));
         assert.ok(markup.includes('id="timemap-day-chips"'));
@@ -479,7 +481,8 @@ describe("task modal layout", () => {
       assert.ok(modalMarkup.includes('data-test-skedpal="task-timemap-override-legend-global">Global hours</span>'));
       assert.ok(modalMarkup.includes('data-test-skedpal="task-timemap-override-legend-editable">Editable hours</span>'));
       assert.ok(modalMarkup.includes('class="grid gap-2 timemap-editor-day-rows" data-test-skedpal="task-timemap-override-day-rows"'));
-      assert.match(modalMarkup, /<\/section>\s*<\/div>\s*<div class="task-modal__actions" data-test-skedpal="task-timemap-override-actions"/);
+      assert.match(modalMarkup, /<\/section>\s*<\/div>\s*<div class="task-modal__actions timemap-override-footer" data-test-skedpal="task-timemap-override-actions"/);
+      assert.match(modalMarkup, /data-test-skedpal="task-timemap-override-options">[\s\S]*id="task-timemap-override-reset"[\s\S]*id="task-timemap-override-create-timemap"[\s\S]*data-test-skedpal="task-timemap-override-confirm">/);
       assert.ok(modalMarkup.includes('class="btn primary" data-test-skedpal="task-timemap-override-save"'));
       assert.ok(rowsIndex !== -1);
       assert.ok(actionsIndex > rowsIndex);

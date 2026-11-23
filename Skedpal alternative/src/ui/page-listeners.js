@@ -17,7 +17,7 @@ import { initTaskReminderModal, cleanupTaskReminderModal } from "./tasks/task-re
 import { registerTaskFormHandlers } from "./page-task-listeners.js";
 import { renderTaskSubsectionOptions, openSectionForm, closeSectionForm, handleAddSection, closeSubsectionModal, handleSubsectionFormSubmit, handleSubsectionDeadlineModeChange, syncSubsectionDateClearButtons } from "./sections.js";
 import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
-import { handleSectionInputKeydown, handleSectionListClick } from "./section-inputs.js";
+import { handleSectionNameInput, handleSectionListClick } from "./section-inputs.js";
 import { applyNavigationFromUrl, handleNavigationShortcuts, handleNavigationMouseButtons, navigateToZoomFilter, switchView, goHome } from "./navigation.js";
 import { applyPrioritySelectColor } from "./utils.js";
 import { closeTaskForm } from "./ui.js";
@@ -53,8 +53,8 @@ const {
   timeMapModalCloseButtons,
   taskFormWrap,
   taskModalCloseButtons,
-  sectionAddBtn,
-  sectionFormRow,
+  sectionForm,
+  sectionModal,
   sectionFormToggle,
   sectionInput,
   sectionList,
@@ -102,15 +102,6 @@ function handleTimeMapToggleClick() {
 
 async function handleTimeMapListClickEvent(event) {
   await handleTimeMapListClick(event, state.tasksTimeMapsCache);
-}
-
-function handleSectionFormToggleClick() {
-  if (sectionFormToggle.classList.contains("hidden")) {return;}
-  if (!sectionFormRow || sectionFormRow.classList.contains("hidden")) {
-    openSectionForm();
-  } else {
-    closeSectionForm();
-  }
 }
 
 function handleTaskSectionSelectChange() {
@@ -357,19 +348,21 @@ function registerTimeMapHandlers() {
 
 function registerSectionHandlers() {
   const cleanupFns = [];
-  if (sectionAddBtn) {
-    sectionAddBtn.addEventListener("click", handleAddSection);
-    cleanupFns.push(() => sectionAddBtn.removeEventListener("click", handleAddSection));
+  if (sectionForm) {
+    sectionForm.addEventListener("submit", handleAddSection);
+    cleanupFns.push(() => sectionForm.removeEventListener("submit", handleAddSection));
   }
   if (sectionFormToggle) {
-    sectionFormToggle.addEventListener("click", handleSectionFormToggleClick);
-    cleanupFns.push(() =>
-      sectionFormToggle.removeEventListener("click", handleSectionFormToggleClick)
-    );
+    sectionFormToggle.addEventListener("click", openSectionForm);
+    cleanupFns.push(() => sectionFormToggle.removeEventListener("click", openSectionForm));
   }
+  sectionModal?.querySelectorAll("[data-section-modal-close]").forEach((button) => {
+    button.addEventListener("click", closeSectionForm);
+    cleanupFns.push(() => button.removeEventListener("click", closeSectionForm));
+  });
   if (sectionInput) {
-    sectionInput.addEventListener("keydown", handleSectionInputKeydown);
-    cleanupFns.push(() => sectionInput.removeEventListener("keydown", handleSectionInputKeydown));
+    sectionInput.addEventListener("input", handleSectionNameInput);
+    cleanupFns.push(() => sectionInput.removeEventListener("input", handleSectionNameInput));
   }
   if (sectionList) {
     sectionList.addEventListener("click", handleSectionListClick);

@@ -19,7 +19,9 @@ describe("settings accessibility", () => {
 
     assert.ok(markup.includes('data-test-skedpal="section-form-toggle"'));
     assert.ok(markup.includes('data-test-skedpal="section-form-toggle-label">Add section</span>'));
-    assert.ok(markup.includes('aria-expanded="false" aria-controls="section-form-row"'));
+    assert.ok(markup.includes('aria-haspopup="dialog" aria-controls="section-modal"'));
+    assert.match(modalsMarkup, /id="section-modal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="section-modal-title"/);
+    assert.match(modalsMarkup, /type="submit" form="section-form"[^>]*>Add section<\/button>/);
     assert.ok(markup.includes('data-test-skedpal="task-background-select"'));
     assert.ok(markup.includes('aria-labelledby="appearance-task-colors-title"'));
     assert.ok(markup.includes('data-test-skedpal="google-calendar-connect"'));

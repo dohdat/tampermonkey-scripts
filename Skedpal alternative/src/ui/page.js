@@ -30,6 +30,7 @@ import { applyTheme } from "./theme.js";
 import { registerEventListeners } from "./page-listeners.js";
 import { pinCurrentExtensionTabFromUrl } from "./tab-pin.js";
 import { initSidebarVersion } from "./app-version.js";
+import { initDialogCloseButtons } from "./icon-button.js";
 
 let newTaskIntentHandled = false;
 
@@ -129,6 +130,7 @@ function markPageBooted() {
 }
 
 applyTheme(document.documentElement, document.documentElement.dataset.themeId);
+initDialogCloseButtons();
 initSidebarVersion();
 pinCurrentExtensionTabFromUrl();
 initViewFromUrl(parseViewFromUrl);

@@ -203,7 +203,8 @@ function createScheduledTask(partial = {}, date = new Date()) {
 const elementIds = [
   "section-list",
   "section-new-name",
-  "section-form-row",
+  "section-modal",
+  "section-add",
   "section-form-toggle",
   "task-form-wrap",
   "task-section",
@@ -385,7 +386,7 @@ function installDomStubs() {
 installDomStubs();
 
 const { state } = await import("../src/ui/state/page-state.js");
-const { closeIconSvg, domRefs, plusIconSvg } = await import("../src/ui/constants.js");
+const { domRefs } = await import("../src/ui/constants.js");
 const { repeatStore } = await import("../src/ui/repeat.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const originalTaskFormDomRefs = {
@@ -437,7 +438,8 @@ function wireDomRefs() {
   domRefs.taskToggle = null;
   domRefs.sectionList = elementMap.get("section-list");
   domRefs.sectionInput = elementMap.get("section-new-name");
-  domRefs.sectionFormRow = elementMap.get("section-form-row");
+  domRefs.sectionModal = elementMap.get("section-modal");
+  domRefs.sectionAddBtn = elementMap.get("section-add");
   domRefs.sectionFormToggle = elementMap.get("section-form-toggle");
   domRefs.taskSectionSelect = elementMap.get("task-section");
   domRefs.taskSubsectionSelect = elementMap.get("task-subsection");
@@ -612,30 +614,22 @@ describe("sections ui", () => {
     assert.ok(customRemove.children[0].innerHTML.includes("<svg"));
   });
 
-  it("toggles section form visibility and clears input", () => {
-    const formRow = elementMap.get("section-form-row");
+  it("opens the Add section modal and restores focus when dismissed", () => {
+    const modal = elementMap.get("section-modal");
     const toggle = elementMap.get("section-form-toggle");
     const input = elementMap.get("section-new-name");
-    formRow.classList.add("hidden");
+    modal.classList.add("hidden");
     input.value = "New section";
-    const icon = new FakeElement("span");
-    icon.setAttribute("data-test-skedpal", "section-form-toggle-icon");
-    toggle.appendChild(icon);
-    const label = new FakeElement("span");
-    label.setAttribute("data-test-skedpal", "section-form-toggle-label");
-    toggle.appendChild(label);
 
     sectionsModule.openSectionForm();
-    assert.strictEqual(formRow.classList.contains("hidden"), false);
-    assert.strictEqual(icon.innerHTML, closeIconSvg);
-    assert.strictEqual(label.textContent, "Cancel");
-    assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(modal.attributes["aria-hidden"], "false");
+    assert.strictEqual(input._focused, true);
 
     sectionsModule.closeSectionForm();
-    assert.strictEqual(formRow.classList.contains("hidden"), true);
-    assert.strictEqual(icon.innerHTML, plusIconSvg);
-    assert.strictEqual(label.textContent, "Add section");
-    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(modal.attributes["aria-hidden"], "true");
+    assert.strictEqual(toggle._focused, true);
     assert.strictEqual(input.value, "");
   });
 
@@ -1069,7 +1063,8 @@ describe("sections ui", () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     sectionInput.value = "Work";
     await sectionsModule.handleAddSection();
-    assert.strictEqual(sectionInput.value, "");
+    assert.strictEqual(sectionInput.value, "Work");
+    assert.strictEqual(sectionInput.reportValidityCalled, true);
 
     global.confirm = () => false;
     await sectionsModule.handleRemoveSection("s1");
@@ -1438,14 +1433,21 @@ describe("sections ui", () => {
       loadCalls += 1;
     };
     const sectionInput = elementMap.get("section-new-name");
-    const formRow = elementMap.get("section-form-row");
+    const modal = elementMap.get("section-modal");
+    let prevented = false;
     sectionInput.value = "Focus";
 
-    await sectionsModule.handleAddSection();
+    const submitEvent = { preventDefault() { prevented = true; } };
+    await Promise.all([
+      sectionsModule.handleAddSection(submitEvent),
+      sectionsModule.handleAddSection(submitEvent)
+    ]);
 
+    assert.strictEqual(prevented, true);
     assert.strictEqual(state.settingsCache.sections.length, 1);
     assert.strictEqual(sectionInput.value, "");
-    assert.strictEqual(formRow.classList.contains("hidden"), true);
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(domRefs.sectionAddBtn.disabled, false);
     assert.strictEqual(loadCalls, 1);
   });
 
@@ -3428,7 +3430,8 @@ describe("sections ui", () => {
     sectionInput.value = "work";
     await sectionsModule.handleAddSection();
     assert.strictEqual(state.settingsCache.sections.length, 1);
-    assert.strictEqual(sectionInput.value, "");
+    assert.strictEqual(sectionInput.value, "work");
+    assert.strictEqual(sectionInput.validationMessage, "A section with this name already exists.");
   });
 
   it("skips adding duplicate subsections", async () => {

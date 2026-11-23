@@ -138,7 +138,7 @@ function createPriorityModal(root, priorityInput, priorityHexInput) {
     if (selector === "[data-priority-color-hex]") {return [priorityHexInput];}
     return selector === "[data-priority-color-preset-container]" ? [presetContainer] : [];
   };
-  return { modal, title };
+  return { modal, title, presetContainer };
 }
 
 FakeElement.prototype.appendChild = function appendChild(child) {
@@ -154,6 +154,7 @@ const { state } = await import("../src/ui/state/page-state.js");
 const {
   applyThemePreference,
   initThemeSettings,
+  openColorPicker,
   syncPriorityColorSettingUi,
   syncThemeSettingUi
 } = await import("../src/ui/settings-theme.js");
@@ -323,6 +324,51 @@ describe("settings theme", () => {
     root.listeners.click({ target: saveButton });
     assert.strictEqual(state.settingsCache.priorityColors[4], "#7c3aed");
     assert.ok(saved.some((partial) => partial.priorityColors?.[4] === "#7c3aed"));
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    cleanup();
+  });
+
+  it("uses the same palette for a draft color without saving priority settings", () => {
+    const priorityInput = createPriorityInput("5");
+    const hexInput = createPriorityHexInput("5");
+    const { modal, title, presetContainer } = createPriorityModal(root, priorityInput, hexInput);
+    root.priorityModal = modal;
+    root.priorityInputs = [priorityInput];
+    root.priorityHexInputs = [hexInput];
+    const prioritySaves = [];
+    const draftSaves = [];
+    let returnedFocus = false;
+    const trigger = { focus() { returnedFocus = true; } };
+    const cleanup = initThemeSettings((partial) => prioritySaves.push(partial), root);
+    const options = {
+      context: "timemap", title: "TimeMap color", value: "#abcdef",
+      trigger, onSave: (color) => draftSaves.push(color)
+    };
+    openColorPicker(options, root);
+    assert.strictEqual(title.textContent, "TimeMap color");
+    assert.strictEqual(hexInput.value, "#abcdef");
+    const preset = presetContainer.children[0].children[0];
+    preset.closest = (selector) => selector === "[data-priority-color-preset]" ? preset : null;
+    root.priorityPresetButtons = [preset];
+    root.listeners.click({ target: preset });
+    assert.strictEqual(hexInput.value, preset.dataset.priorityColorValue);
+    assert.deepStrictEqual(draftSaves, []);
+
+    root.listeners.keydown({ key: "Escape" });
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.strictEqual(returnedFocus, true);
+    assert.deepStrictEqual(draftSaves, []);
+
+    openColorPicker(options, root);
+    assert.strictEqual(hexInput.value, "#abcdef");
+    hexInput.value = "#000000";
+    root.listeners.input({ target: { closest: () => hexInput } });
+    const saveButton = new FakeElement();
+    saveButton.dataset.priorityColorModalAction = "save";
+    saveButton.closest = (selector) => selector === "[data-priority-color-modal-action]" ? saveButton : null;
+    root.listeners.click({ target: saveButton });
+    assert.deepStrictEqual(draftSaves, ["#000000"]);
+    assert.deepStrictEqual(prioritySaves, []);
     assert.strictEqual(modal.classList.contains("hidden"), true);
     cleanup();
   });

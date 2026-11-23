@@ -747,6 +747,39 @@ describe("calendar event modal", () => {
     assert.strictEqual(clicked, true);
   });
 
+  it("zooms into the task when the calendar popover title is double-clicked", () => {
+    document.querySelector = () => null;
+    state.zoomFilter = null;
+    initCalendarEventModal();
+    openCalendarEventModal({
+      taskId: "task-1",
+      start: new Date(2026, 0, 6, 9),
+      end: new Date(2026, 0, 6, 10)
+    });
+
+    refs.title.dispatchEvent({ type: "click" });
+    assert.strictEqual(state.zoomFilter, null);
+
+    let prevented = false;
+    refs.title.dispatchEvent({ type: "dblclick", preventDefault() { prevented = true; } });
+    assert.strictEqual(prevented, true);
+    assert.deepStrictEqual(state.zoomFilter, {
+      type: "task", taskId: "task-1", sectionId: "section-work", subsectionId: "subsection-1"
+    });
+    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+
+    state.zoomFilter = null;
+    openExternalEventModal({
+      id: "external-meeting", title: "External meeting",
+      start: new Date(2026, 0, 6, 9), end: new Date(2026, 0, 6, 10)
+    });
+    prevented = false;
+    refs.title.dispatchEvent({ type: "dblclick", preventDefault() { prevented = true; } });
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(state.zoomFilter, null);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
+  });
+
   it("falls back to modal zoom when task button is missing", () => {
     document.querySelector = () => null;
     state.tasksCache = [
@@ -1344,6 +1377,7 @@ describe("calendar event modal", () => {
     cleanupCalendarEventModal();
 
     assert.strictEqual(refs.close.listeners.click, undefined);
+    assert.strictEqual(refs.title.listeners.dblclick, undefined);
     assert.strictEqual(refs.actions[0].listeners.click, undefined);
     assert.strictEqual(refs.complete.listeners.change, undefined);
     assert.strictEqual(refs.defer.listeners.change, undefined);

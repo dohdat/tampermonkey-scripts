@@ -1,4 +1,5 @@
 import {
+  DIALOG_CLOSE_BUTTON_CLASS,
   ICON_BUTTON_BASE_CLASS,
   ICON_BUTTON_PRESET_BY_NAME,
   ICON_BUTTON_VARIANT_CLASS_BY_NAME,
@@ -19,6 +20,7 @@ function resolveIconButtonPreset({ iconSvg, preset, variant }) {
   const presetConfig = ICON_BUTTON_PRESET_BY_NAME[preset] || {};
   return {
     iconSvg: iconSvg || presetConfig.iconSvg || "",
+    className: presetConfig.className || "",
     variant: variant || presetConfig.variant || ICON_BUTTON_VARIANT_DEFAULT
   };
 }
@@ -72,14 +74,30 @@ export function buildIconButton({
   type = "button",
   color = "",
   preset = "",
-  variant = ""
+  variant = "",
+  button = document.createElement("button")
 }) {
   const resolved = resolveIconButtonPreset({ iconSvg, preset, variant });
-  const button = document.createElement("button");
   button.type = type;
-  button.className = resolveIconButtonClassName(className, resolved.variant);
+  button.className = resolveIconButtonClassName(className || button.className || resolved.className, resolved.variant);
   applyIconButtonAttributes(button, { label, testId, color, dataset });
   button.appendChild(buildIconSpan(resolved.iconSvg, iconTestId));
   button.appendChild(buildSrOnlyLabel(label, labelTestId));
   return button;
+}
+
+export function applyDialogCloseButton(button, label = button.getAttribute("aria-label")) {
+  const iconTestId = button.firstElementChild?.dataset?.testSkedpal || `${button.dataset.testSkedpal}-icon`;
+  button.textContent = "";
+  return buildIconButton({
+    button,
+    label,
+    preset: "dialogClose",
+    iconTestId,
+    labelTestId: `${button.dataset.testSkedpal}-label`
+  });
+}
+
+export function initDialogCloseButtons(root = document) {
+  root.querySelectorAll(`button.${DIALOG_CLOSE_BUTTON_CLASS}`).forEach((button) => applyDialogCloseButton(button));
 }

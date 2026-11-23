@@ -1,10 +1,7 @@
-import { handleAddSection, handleRemoveSection } from "./sections.js";
+import { handleRemoveSection } from "./sections.js";
 
-export function handleSectionInputKeydown(event) {
-  if (event.key === "Enter") {
-    event.preventDefault();
-    handleAddSection();
-  }
+export function handleSectionNameInput(event) {
+  event.currentTarget.setCustomValidity("");
 }
 
 export function handleSectionListClick(event) {

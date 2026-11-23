@@ -4,6 +4,8 @@ import { THEME_BOOTSTRAP_STORAGE_KEY } from "../core/constants.js";
 import { SIX } from "../constants.js";
 import { state } from "./state/page-state.js";
 
+const colorPickerSessions = new WeakMap();
+
 function getThemeButtons(root) {
   return root?.querySelectorAll ? [...root.querySelectorAll("[data-theme-option]")] : [];
 }
@@ -36,7 +38,7 @@ function getPriorityColorOpenButtons(root) {
   return root?.querySelectorAll ? [...root.querySelectorAll("[data-priority-color-open]")] : [];
 }
 
-function getPriorityColorModal(root) {
+function getColorPickerModal(root) {
   return root?.querySelector ? root.querySelector("[data-priority-color-modal]") : null;
 }
 
@@ -47,7 +49,8 @@ function getPriorityColorResetButtons(root) {
 export function syncPriorityColorSettingUi(priorityColors, root = globalThis.document) {
   const colors = normalizePriorityColors(priorityColors);
   [...getPriorityColorInputs(root), ...getPriorityColorHexInputs(root)].forEach((input) => {
-    input.value = colors[input.dataset.priorityColor] || TASK_PRIORITY_COLOR_HEX[input.dataset.priorityColor];
+    const value = colors[input.dataset.priorityColor];
+    if (value) {input.value = value;}
   });
   getPriorityColorOpenButtons(root).forEach((button) => {
     button.style.setProperty("--priority-color", colors[button.dataset.priorityColorOpen] || TASK_PRIORITY_COLOR_HEX[button.dataset.priorityColorOpen]);
@@ -55,11 +58,11 @@ export function syncPriorityColorSettingUi(priorityColors, root = globalThis.doc
   return colors;
 }
 
-function renderPriorityColorPresets(root) {
+function renderColorPresets(root) {
   const documentRoot = root?.createElement ? root : root?.ownerDocument;
   if (!documentRoot?.createElement) {return;}
   getPriorityColorPresetContainers(root).forEach((container) => {
-    const priority = container.dataset.priorityColorPresetContainer;
+    const context = container.dataset.priorityColorPresetContainer;
     let presetIndex = 0;
     const rows = PRIORITY_COLOR_PRESET_ROW_LENGTHS.map((rowLength, rowIndex) => {
       const row = documentRoot.createElement("div");
@@ -69,11 +72,11 @@ function renderPriorityColorPresets(root) {
         const button = documentRoot.createElement("button");
         button.type = "button";
         button.className = "settings-theme-priority-preset";
-        button.dataset.priorityColorPreset = priority;
+        button.dataset.priorityColorPreset = context;
         button.dataset.priorityColorValue = preset.value;
-        button.dataset.testSkedpal = `priority-color-preset-${priority}-${preset.id}`;
+        button.dataset.testSkedpal = `priority-color-preset-${context}-${preset.id}`;
         button.style.setProperty("--priority-preset-color", preset.value);
-        button.setAttribute("aria-label", `Set priority ${priority} to ${preset.label}`);
+        button.setAttribute("aria-label", `Use ${preset.label}`);
         button.title = preset.label;
         row.appendChild(button);
       });
@@ -90,65 +93,72 @@ function savePriorityColor(priority, value, persistSettingsSafely, root) {
   persistSettingsSafely({ priorityColors: colors }, "Failed to save priority colors.");
 }
 
-function syncPriorityColorModalInputs(modal, value) {
-  [...getPriorityColorInputs(modal), ...getPriorityColorHexInputs(modal)].forEach((input) => {
-    input.value = value;
-  });
+function openPriorityColorPicker(trigger, persistSettingsSafely, root) {
+  const priority = trigger.dataset.priorityColorOpen;
+  if (!TASK_PRIORITY_COLOR_HEX[priority]) {return;}
+  openColorPicker({
+    context: priority,
+    title: `Priority ${SIX - Number(priority)}`,
+    value: normalizePriorityColors(state.settingsCache?.priorityColors)[priority],
+    trigger,
+    onSave: (value) => savePriorityColor(priority, value, persistSettingsSafely, root)
+  }, root);
 }
 
-function setPendingPriorityColor(value, root) {
-  const modal = getPriorityColorModal(root);
-  if (!modal || !/^#[0-9a-f]{6}$/i.test(value)) {return false;}
-  modal.dataset.priorityColorPending = value.toLowerCase();
-  syncPriorityColorModalInputs(modal, modal.dataset.priorityColorPending);
+function setPendingColor(value, root) {
+  const modal = getColorPickerModal(root);
+  const session = colorPickerSessions.get(modal);
+  if (!session || !/^#[0-9a-f]{6}$/i.test(value)) {return false;}
+  session.value = value.toLowerCase();
+  [...getPriorityColorInputs(modal), ...getPriorityColorHexInputs(modal)].forEach((input) => {
+    input.value = session.value;
+  });
   return true;
 }
 
-function setPriorityColorModalState(priority, root) {
-  const modal = getPriorityColorModal(root);
-  if (!modal || !TASK_PRIORITY_COLOR_HEX[priority]) {return;}
-  modal.dataset.priorityColor = priority;
-  const title = modal.querySelector?.("[data-test-skedpal=\"priority-color-modal-title\"]");
-  if (title) {title.textContent = `Priority ${SIX - Number(priority)}`;}
+export function openColorPicker({ context, title, value, trigger, onSave }, root = globalThis.document) {
+  const modal = getColorPickerModal(root);
+  if (!modal) {return;}
+  colorPickerSessions.set(modal, { trigger, onSave });
+  const heading = modal.querySelector("[data-test-skedpal=\"priority-color-modal-title\"]");
+  if (heading) {heading.textContent = title;}
   [...getPriorityColorInputs(modal), ...getPriorityColorHexInputs(modal)].forEach((input) => {
-    input.dataset.priorityColor = priority;
+    input.dataset.priorityColor = context;
   });
   const presetContainer = getPriorityColorPresetContainers(modal)[0];
-  if (presetContainer) {presetContainer.dataset.priorityColorPresetContainer = priority;}
-  renderPriorityColorPresets(modal);
-  syncPriorityColorSettingUi(state.settingsCache?.priorityColors, root);
-  setPendingPriorityColor(normalizePriorityColors(state.settingsCache?.priorityColors)[priority], root);
+  if (presetContainer) {presetContainer.dataset.priorityColorPresetContainer = context;}
+  renderColorPresets(modal);
+  setPendingColor(value, root);
+  root.body?.appendChild(modal);
   modal.classList.remove("hidden");
   modal.setAttribute("aria-hidden", "false");
+  modal.querySelector("[data-priority-color-modal-close]")?.focus();
 }
 
-function savePendingPriorityColor(persistSettingsSafely, root) {
-  const modal = getPriorityColorModal(root);
-  const priority = modal?.dataset.priorityColor;
-  const value = modal?.dataset.priorityColorPending;
-  if (!TASK_PRIORITY_COLOR_HEX[priority] || !/^#[0-9a-f]{6}$/i.test(value)) {return;}
-  savePriorityColor(priority, value, persistSettingsSafely, root);
+export function isColorPickerOpen(root = globalThis.document) {
+  return colorPickerSessions.has(getColorPickerModal(root));
 }
 
-function handlePriorityColorModalAction(event, persistSettingsSafely, root) {
+function handleColorPickerAction(event, root) {
+  const session = colorPickerSessions.get(getColorPickerModal(root));
+  if (!session) {return false;}
   const modalAction = event.target?.closest?.("[data-priority-color-modal-action]");
-  if (modalAction?.dataset?.priorityColorModalAction !== undefined) {
-    if (modalAction.dataset.priorityColorModalAction === "save") {
-      savePendingPriorityColor(persistSettingsSafely, root);
-    }
-    hidePriorityColorModal(root);
-    return true;
-  }
   const closeButton = event.target?.closest?.("[data-priority-color-modal-close]");
-  if (closeButton?.dataset?.priorityColorModalClose === undefined) {return false;}
-  hidePriorityColorModal(root);
+  if (!modalAction && !closeButton) {return false;}
+  if (modalAction?.dataset.priorityColorModalAction === "save" && session.value) {
+    session.onSave(session.value);
+  }
+  closeColorPicker(root);
   return true;
 }
 
-function hidePriorityColorModal(root) {
-  const modal = getPriorityColorModal(root);
-  if (!modal) {return;}
+export function closeColorPicker(root = globalThis.document, trigger = null) {
+  const modal = getColorPickerModal(root);
+  const session = colorPickerSessions.get(modal);
+  if (!session || (trigger && session.trigger !== trigger)) {return;}
+  colorPickerSessions.delete(modal);
   modal.classList.add("hidden");
+  session.trigger?.focus?.({ preventScroll: true });
   modal.setAttribute("aria-hidden", "true");
 }
 
@@ -189,7 +199,7 @@ export function initThemeSettings(persistSettingsSafely, root = globalThis.docum
     button.style.setProperty("--theme-preview-panel", vars["--color-slate-800"] ?? themeVars["--color-slate-800"]);
     button.style.setProperty("--theme-preview-accent", vars["--color-lime-400"] ?? themeVars["--color-lime-400"]);
   });
-  renderPriorityColorPresets(root);
+  renderColorPresets(root);
   const selectedTheme = syncThemeSettingUi(state.settingsCache?.themeId, root);
   const priorityColors = syncPriorityColorSettingUi(state.settingsCache?.priorityColors, root);
   applyThemePreference(selectedTheme.id, root, priorityColors);
@@ -205,17 +215,17 @@ export function initThemeSettings(persistSettingsSafely, root = globalThis.docum
       persistSettingsSafely({ priorityColors }, "Failed to reset priority colors.");
       return true;
     }
-    if (handlePriorityColorModalAction(event, persistSettingsSafely, root)) {return true;}
+    if (handleColorPickerAction(event, root)) {return true;}
     const preset = event.target?.closest?.("[data-priority-color-preset]");
     if (preset && getPriorityColorPresetButtons(root).includes(preset)) {
-      if (!setPendingPriorityColor(preset.dataset.priorityColorValue, root)) {
+      if (!setPendingColor(preset.dataset.priorityColorValue, root)) {
         savePriorityColor(preset.dataset.priorityColorPreset, preset.dataset.priorityColorValue, persistSettingsSafely, root);
       }
       return true;
     }
     const priorityButton = event.target?.closest?.("[data-priority-color-open]");
     if (priorityButton && getPriorityColorOpenButtons(root).includes(priorityButton)) {
-      setPriorityColorModalState(priorityButton.dataset.priorityColorOpen, root);
+      openPriorityColorPicker(priorityButton, persistSettingsSafely, root);
       return true;
     }
     return false;
@@ -242,14 +252,15 @@ export function initThemeSettings(persistSettingsSafely, root = globalThis.docum
     const input = event.target?.closest?.("[data-priority-color],[data-priority-color-hex]");
     if (!input || ![...getPriorityColorInputs(root), ...getPriorityColorHexInputs(root)].includes(input)) {return;}
     if (!/^#[0-9a-f]{6}$/i.test(input.value)) {return;}
-    if (!setPendingPriorityColor(input.value, root)) {
+    if (!setPendingColor(input.value, root)) {
       savePriorityColor(input.dataset.priorityColor, input.value, persistSettingsSafely, root);
     }
   }
 
   function handlePriorityColorKeydown(event) {
-    if (event.key === "Escape" && !getPriorityColorModal(root)?.classList.contains("hidden")) {
-      hidePriorityColorModal(root);
+    if (event.key === "Escape" && isColorPickerOpen(root)) {
+      event.preventDefault?.();
+      closeColorPicker(root);
     }
   }
 
@@ -260,5 +271,6 @@ export function initThemeSettings(persistSettingsSafely, root = globalThis.docum
     root.removeEventListener("click", handleThemeOptionClick);
     root.removeEventListener("input", handlePriorityColorInput);
     root.removeEventListener("keydown", handlePriorityColorKeydown);
+    closeColorPicker(root);
   };
 }

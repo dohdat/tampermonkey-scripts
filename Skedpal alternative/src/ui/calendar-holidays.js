@@ -1,8 +1,7 @@
 import {
   CALENDAR_HOLIDAY_RANGE_MAX_DAYS,
   SIX,
-  calendarIconSvg,
-  closeIconSvg
+  calendarIconSvg
 } from "./constants.js";
 import { addCalendarDays, getDateFromDayKey, getDayKey } from "./calendar-utils.js";
 import { buildIconButton } from "./icon-button.js";
@@ -217,8 +216,7 @@ function createHolidayRangeAction(action, label, variant) {
 function createHolidayRangeCloseButton() {
   const closeButton = buildIconButton({
     label: "Close holiday options",
-    iconSvg: closeIconSvg,
-    className: "modal-close-btn calendar-holiday-range-popover__close",
+    preset: "dialogClose",
     dataset: { holidayRangeAction: "close" },
     testId: "calendar-holiday-range-close",
     iconTestId: "calendar-holiday-range-close-icon",

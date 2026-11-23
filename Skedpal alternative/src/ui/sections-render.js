@@ -1,9 +1,4 @@
-import {
-  closeIconSvg,
-  domRefs,
-  plusIconSvg,
-  removeIconSvg
-} from "./constants.js";
+import { domRefs, removeIconSvg } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { getSectionName } from "./sections-data.js";
 import { state } from "./state/page-state.js";
@@ -49,30 +44,26 @@ export function renderSections() {
   });
 }
 
-function syncSectionFormToggle(isOpen) {
-  const toggle = domRefs.sectionFormToggle;
-  if (!toggle) {return;}
-  const icon = toggle.querySelector('[data-test-skedpal="section-form-toggle-icon"]');
-  const label = toggle.querySelector('[data-test-skedpal="section-form-toggle-label"]');
-  if (icon) {icon.innerHTML = isOpen ? closeIconSvg : plusIconSvg;}
-  if (label) {label.textContent = isOpen ? "Cancel" : "Add section";}
-  toggle.setAttribute("aria-expanded", String(isOpen));
-}
-
 export function openSectionForm() {
-  if (domRefs.sectionFormRow) {
-    domRefs.sectionFormRow.classList.remove("hidden");
-  }
-  syncSectionFormToggle(true);
-  domRefs.sectionInput?.focus();
+  const { sectionModal, sectionInput, sectionAddBtn } = domRefs;
+  if (!sectionModal || sectionAddBtn?.disabled) {return;}
+  sectionModal.classList.remove("hidden");
+  sectionModal.setAttribute("aria-hidden", "false");
+  document.body?.classList?.add("modal-open");
+  sectionInput?.focus();
 }
 
 export function closeSectionForm() {
-  if (domRefs.sectionFormRow) {
-    domRefs.sectionFormRow.classList.add("hidden");
+  const { sectionModal, sectionInput, sectionFormToggle, sectionAddBtn } = domRefs;
+  if (sectionAddBtn?.disabled) {return;}
+  if (sectionModal && !sectionModal.classList.contains("hidden")) {
+    sectionModal.classList.add("hidden");
+    sectionModal.setAttribute("aria-hidden", "true");
+    document.body?.classList?.remove("modal-open");
+    sectionFormToggle?.focus();
   }
-  syncSectionFormToggle(false);
-  if (domRefs.sectionInput) {
-    domRefs.sectionInput.value = "";
+  if (sectionInput) {
+    sectionInput.value = "";
+    sectionInput.setCustomValidity?.("");
   }
 }

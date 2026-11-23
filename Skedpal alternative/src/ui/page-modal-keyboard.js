@@ -1,6 +1,6 @@
 import { domRefs } from "./constants.js";
 import { cancelRepeatModalChanges } from "./repeat.js";
-import { closeSubsectionModal } from "./sections.js";
+import { closeSectionForm, closeSubsectionModal } from "./sections.js";
 import { closeTaskForm } from "./ui.js";
 import { closeTaskOrganizationModal } from "./settings-task-organization.js";
 import { closeRepeatCompleteModal } from "./tasks/tasks-actions.js";
@@ -39,6 +39,10 @@ export function buildPageModalKeyboardConfigs() {
     {
       getModal: () => domRefs.taskOrganizationModal,
       onClose: closeTaskOrganizationModal
+    },
+    {
+      getModal: () => domRefs.sectionModal,
+      onClose: closeSectionForm
     },
     {
       getModal: () => domRefs.subsectionFormWrap,

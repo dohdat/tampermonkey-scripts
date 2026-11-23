@@ -61,7 +61,6 @@ export {
 } from "./subsection-hold-actions.js";
 export { closeSectionForm, openSectionForm, renderSections } from "./sections-render.js";
 const {
-  sectionInput,
   subsectionFormWrap,
   subsectionSectionIdInput,
   subsectionParentIdInput,
@@ -400,23 +399,35 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   focusSubsectionNameInput();
 }
 
-export async function handleAddSection() {
+export async function handleAddSection(event) {
+  event?.preventDefault();
+  const { sectionInput, sectionAddBtn } = domRefs;
+  if (!sectionInput || !sectionAddBtn || sectionAddBtn.disabled) {return;}
   const name = sectionInput.value.trim();
-  if (!name) {return;}
   const sections = state.settingsCache.sections || [];
-  if (sections.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
-    sectionInput.value = "";
+  const duplicate = sections.some((section) => section.name.toLowerCase() === name.toLowerCase());
+  if (!name || duplicate) {
+    sectionInput.setCustomValidity?.(name ? "A section with this name already exists." : "Enter a section name.");
+    sectionInput.reportValidity?.();
     return;
   }
   const newSection = { id: uuid(), name, favorite: false };
   const updated = [...sections, newSection];
   const subsections = { ...(state.settingsCache.subsections || {}), [newSection.id]: [] };
+  sectionAddBtn.disabled = true;
+  try {
+    await saveSettings({ ...state.settingsCache, sections: updated, subsections });
+  } catch (error) {
+    console.warn("Failed to save section.", error);
+    showNotificationBanner("Couldn't add the section.");
+    return;
+  } finally {
+    sectionAddBtn.disabled = false;
+  }
   state.settingsCache = { ...state.settingsCache, sections: updated, subsections };
-  await saveSettings(state.settingsCache);
   renderSections();
   renderFavoriteShortcuts();
   renderTaskSectionOptions(newSection.id);
-  sectionInput.value = "";
   closeSectionForm();
   await runLoadTasks();
 }

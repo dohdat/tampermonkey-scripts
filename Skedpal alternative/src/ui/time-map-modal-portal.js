@@ -21,7 +21,7 @@ export function registerClickListener(target, handler, cleanupFns) {
 
 export function portalTimeMapModalToBody(timeMapModal, body = document.body) {
   const originalParent = timeMapModal?.parentNode || null;
-  if (!timeMapModal || !body || originalParent === body) {return;}
+  if (!originalParent || !body || originalParent === body) {return;}
   restorePortaledTimeMapModal = () => {
     if (!timeMapModal.parentNode || timeMapModal.parentNode === originalParent) {return;}
     timeMapModal.parentNode.removeChild?.(timeMapModal);

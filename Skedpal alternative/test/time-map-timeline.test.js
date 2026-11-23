@@ -826,7 +826,7 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(timeline.children.includes(belowEditor), false);
 
     const closest = timeline.closest.bind(timeline);
-    timeline.closest = (selector) => selector === ".task-timemap-override-form"
+    timeline.closest = (selector) => selector === ".task-modal__form"
       ? { getBoundingClientRect: () => ({ top: 80, bottom: 250 }) }
       : closest(selector);
     pointerDown({
@@ -838,8 +838,9 @@ describe("time map timeline helpers", () => {
       preventDefault() {}
     });
     pointerUp()?.({ pointerId: 14 });
-    const overrideEditor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    assert.strictEqual(overrideEditor.dataset.editorPlacement, "above");
+    const modalEditor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
+    assert.strictEqual(modalEditor.dataset.editorPlacement, "above");
+    assert.strictEqual(modalEditor.style.bottom, "34px");
 
     cleanup();
     assert.strictEqual(documentListeners.has("pointerdown"), false);

@@ -7,7 +7,7 @@ function createTimeMapFormError(error) {
 
 function resolveValidatedTimeMapColor(color, timeMaps, pickColor, colorSeed) {
   const resolvedColor = String(color || "").trim();
-  if (!resolvedColor || resolvedColor.toLowerCase() === "#000000") {
+  if (!resolvedColor) {
     return pickColor?.(timeMaps, colorSeed) || resolvedColor;
   }
   return resolvedColor;

@@ -244,13 +244,13 @@ describe("app shell layout", () => {
       css.includes(".task-image-viewer-gallery .lg-zoomed .lg-current .lg-object{width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0}")
     );
     assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-toolbar .lg-icon,.task-image-viewer__custom-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;padding:0;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.7)!important;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.5)!important;color:var(--color-slate-300)!important;float:none;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,color var(--motion-base) ease,transform var(--motion-base) ease}")
+      css.includes(".task-image-viewer-gallery .lg-toolbar .lg-icon:not(.dialog-close-btn),.task-image-viewer__custom-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;padding:0;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.7)!important;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.5)!important;color:var(--color-slate-300)!important;float:none;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,color var(--motion-base) ease,transform var(--motion-base) ease}")
     );
     assert.ok(
       css.includes(".task-image-viewer-gallery .lg-next,.task-image-viewer-gallery .lg-prev{width:44px;height:44px;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.8);color:var(--color-slate-300);padding:0}")
     );
     assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-toolbar .lg-icon,.task-image-viewer__custom-btn{width:36px;height:36px;border-radius:var(--radius-ui-sm)}")
+      css.includes(".task-image-viewer-gallery .lg-toolbar .lg-icon:not(.dialog-close-btn),.task-image-viewer__custom-btn{width:36px;height:36px;border-radius:var(--radius-ui-sm)}")
     );
     assert.ok(!css.includes(".task-image-viewer-gallery .lg-backdrop{backdrop-filter"));
   });
@@ -372,7 +372,7 @@ describe("app shell layout", () => {
     assert.match(css, /\.calendar-event-modal__panel\{[^}]*max-width:var\(--size-360px\)/);
     assert.match(css, /\.calendar-event-modal__header\{[^}]*display:flex;flex-direction:column/);
     assert.match(css, /\.calendar-event-modal__actions,\.calendar-event-modal__toolbar\{[^}]*align-items:center/);
-    assert.ok(css.includes(".calendar-event-modal__actions :is(.calendar-event-modal__priority,.calendar-event-modal__icon-btn,.modal-close-btn){width:var(--size-28px);height:var(--size-28px)}"));
+    assert.ok(css.includes(".calendar-event-modal__actions :is(.calendar-event-modal__priority,.calendar-event-modal__icon-btn){width:var(--size-28px);height:var(--size-28px)}"));
     assert.match(css, /\.calendar-event-modal__title-row \.task-modal__title\{[^}]*overflow-wrap:anywhere/);
     assert.match(css, /\.calendar-event-modal__timing\{[^}]*display:grid/);
     assert.match(css, /\.calendar-event-modal__body\{[^}]*overflow-y:auto/);
@@ -936,9 +936,12 @@ describe("app shell layout", () => {
   it("styles the sidebar favorite context menu", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".favorite-context-menu{position:fixed;z-index:var(--z-tooltip);width:11rem;"));
-    assert.ok(css.includes(".favorite-context-menu__item{display:flex;align-items:center;gap:var(--space-0-45);width:100%;min-height:2rem;"));
-    assert.ok(css.includes(".favorite-context-menu__item:hover,.favorite-context-menu__item:focus-visible{background:rgba(var(--color-lime-400-rgb), .12);color:var(--color-lime-200);outline:none}"));
+    assert.match(css, /\.favorite-context-menu\{[^}]*width:max-content;/);
+    const row = css.match(/:is\(\.task-action-menu-item,\.favorite-context-menu__item\)\{([^}]*)\}/)?.[1] || "";
+    assert.match(row, /min-height:var\(--size-28px\)/);
+    assert.match(row, /color:var\(--color-slate-200\)/);
+    assert.match(row, /font-weight:400/);
+    assert.ok(css.includes(".favorite-context-menu__item:hover{background:var(--dropdown-hover)}"));
   });
 
   it("styles task action menu rows on hover and open submenu state", () => {
@@ -955,7 +958,7 @@ describe("app shell layout", () => {
       css.includes(".task-action-menu-item:focus-visible{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-sky-400-rgb),.45)}")
     );
     assert.ok(
-      css.includes(".task-action-menu-item>svg{width:var(--size-16px);height:var(--size-16px);flex:0 0 var(--size-16px);opacity:.78}")
+      css.includes(":is(.task-action-menu-item,.favorite-context-menu__item)>svg{width:var(--size-16px);height:var(--size-16px);flex:0 0 var(--size-16px);opacity:.78}")
     );
   });
 
@@ -1081,7 +1084,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('class="hidden settings-list-panel" aria-labelledby="settings-sections-title" data-test-skedpal="settings-sections" data-settings-panel="sections"'));
     assert.ok(markup.includes('class="workspace-panel-heading settings-list-heading" data-test-skedpal="settings-sections-header"'));
     assert.ok(markup.includes('<ul id="section-list" class="settings-list" data-test-skedpal="section-list">'));
-    assert.ok(markup.includes('class="settings-list-add" data-test-skedpal="section-form-toggle" aria-expanded="false" aria-controls="section-form-row"'));
+    assert.ok(markup.includes('class="settings-list-add" data-test-skedpal="section-form-toggle" aria-haspopup="dialog" aria-controls="section-modal"'));
     assert.ok(markup.includes('data-test-skedpal="task-background-title">Task colors</h3>'));
     assert.ok(markup.includes('data-test-skedpal="codex-features-title">Codex tools</h3>'));
     assert.ok(markup.includes('data-test-skedpal="settings-reschedule-panel"'));
@@ -1118,7 +1121,7 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('.hover\\:text-slate-100:hover{color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes('.bg-slate-950\\/60{background-color:rgba(var(--color-slate-980-rgb),.6)}'));
     assert.match(styles, /\.settings-section-row\{grid-template-columns:auto minmax\(0,1fr\) auto\}/);
-    assert.match(styles, /\.settings-section-form:not\(\.hidden\)\{display:flex;flex-wrap:wrap/);
+    assert.match(styles, /\.section-modal__panel\{width:min\(var\(--size-360px\),100%\)/);
   });
 
   it("labels the organizational report workspace consistently", () => {
@@ -1175,9 +1178,9 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('aria-hidden="true"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-header"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-close"'));
-    assert.ok(markup.includes('class="modal-close-btn modal-close-btn--sm timemap-editor-fallback-close"'));
+    assert.ok(markup.includes('class="dialog-close-btn timemap-editor-fallback-close"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-close-icon"'));
-    assert.ok(markup.includes('data-test-skedpal="timemap-holiday-fallback-close-label"'));
+    assert.match(markup, /data-test-skedpal="timemap-holiday-fallback-close"\s+aria-label="Close holiday fallback options"/);
     assert.ok(!markup.includes('title="Close holiday fallback options"'));
     assert.ok(markup.indexOf('data-test-skedpal="timemap-holiday-fallback-field"') > markup.indexOf('data-test-skedpal="timemap-skip-holidays-label"'));
     assert.ok(markup.indexOf('data-test-skedpal="timemap-holiday-fallback-field"') < markup.indexOf('data-test-skedpal="timemap-day-row"'));

@@ -41,21 +41,34 @@ export function resolveReminderAnchorFromEvent(event) {
   return { x: rect.left + rect.width * HALF, y: rect.top + rect.height * HALF };
 }
 
-export function applyReminderPanelPosition(anchor) {
+function getVisibleTaskToolbarBounds() {
+  const { taskBulkEditBanner, taskSelectionBanner } = domRefs;
+  return [taskBulkEditBanner, taskSelectionBanner]
+    .map((toolbar) => toolbar?.getBoundingClientRect?.())
+    .find((bounds) => bounds?.height && bounds.top > REMINDER_PANEL_PADDING_PX);
+}
+
+export function applyReminderPanelPosition(anchor, { avoidTaskToolbar = false } = {}) {
   const panel = getReminderPanel();
-  if (!panel || !anchor) {return;}
+  if (!panel) {return;}
+  const toolbarBounds = avoidTaskToolbar ? getVisibleTaskToolbarBounds() : null;
+  if (!anchor && !toolbarBounds) {return;}
   const rect = panel.getBoundingClientRect();
   const panelWidth = rect.width || REMINDER_PANEL_FALLBACK_WIDTH_PX;
   const panelHeight = rect.height || REMINDER_PANEL_FALLBACK_HEIGHT_PX;
   const maxLeft = window.innerWidth - panelWidth - REMINDER_PANEL_PADDING_PX;
-  const maxTop = window.innerHeight - panelHeight - REMINDER_PANEL_PADDING_PX;
+  const availableBottom = Math.min(window.innerHeight, toolbarBounds?.top ?? window.innerHeight) -
+    REMINDER_PANEL_PADDING_PX;
+  const maxTop = availableBottom - panelHeight;
+  const x = anchor?.x ?? (toolbarBounds.left + toolbarBounds.width * HALF);
+  const y = anchor?.y ?? toolbarBounds.top;
   const left = clamp(
-    anchor.x - panelWidth * HALF,
+    x - panelWidth * HALF,
     REMINDER_PANEL_PADDING_PX,
     Math.max(REMINDER_PANEL_PADDING_PX, maxLeft)
   );
   const top = clamp(
-    anchor.y - REMINDER_PANEL_ANCHOR_OFFSET_PX,
+    y - REMINDER_PANEL_ANCHOR_OFFSET_PX,
     REMINDER_PANEL_PADDING_PX,
     Math.max(REMINDER_PANEL_PADDING_PX, maxTop)
   );
@@ -65,7 +78,7 @@ export function applyReminderPanelPosition(anchor) {
   panel.style.right = "auto";
   panel.style.maxHeight = `${Math.max(
     REMINDER_PANEL_PADDING_PX,
-    window.innerHeight - top - REMINDER_PANEL_PADDING_PX
+    availableBottom - top
   )}px`;
   panel.style.transform = "translate(0, 0)";
   panel.style.margin = "0";

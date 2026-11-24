@@ -1140,6 +1140,37 @@ describe("repeat utils", () => {
     assert.strictEqual(domRefs.taskRepeatSelect.value, "custom");
   });
 
+  it("edits an existing repeat schedule and preserves the interval on cancel", async () => {
+    registerRepeatEventHandlers();
+    setRepeatFromSelection({ type: "custom", unit: "day", interval: 6, dayMode: "completion" });
+    const { taskRepeatSelect, taskRepeatInterval, repeatModal } = domRefs;
+    const editOption = taskRepeatSelect.querySelector('option[value="custom-new"]');
+    const currentOption = taskRepeatSelect.querySelector('option[value="custom"]');
+    assert.strictEqual(taskRepeatSelect.value, "custom");
+    assert.strictEqual(editOption.textContent, "Edit schedule...");
+    assert.strictEqual(editOption.hidden, false);
+    assert.strictEqual(editOption.disabled, false);
+
+    taskRepeatSelect.value = "custom-new";
+    taskRepeatSelect._handlers.change();
+    assert.strictEqual(repeatModal.classList.contains("hidden"), false);
+    assert.strictEqual(Number(taskRepeatInterval.value), 6);
+    taskRepeatInterval.value = "3";
+    taskRepeatInterval._handlers.input();
+    domRefs.repeatModalCloseBtns[0]._handlers.click();
+    assert.strictEqual(taskRepeatSelect.value, "custom");
+    assert.match(currentOption.textContent, /Every 6 days/);
+
+    taskRepeatSelect.value = "custom-new";
+    taskRepeatSelect._handlers.change();
+    taskRepeatInterval.value = "3";
+    taskRepeatInterval._handlers.input();
+    await domRefs.repeatModalSaveBtn._handlers.click();
+    assert.strictEqual(repeatModal.classList.contains("hidden"), true);
+    assert.strictEqual(taskRepeatSelect.value, "custom");
+    assert.match(currentOption.textContent, /Every 3 days, from last completed day/);
+  });
+
   it("updates repeat end count from the after toggle", () => {
     registerRepeatEventHandlers();
     domRefs.taskRepeatEndAfter.checked = true;
@@ -1245,7 +1276,7 @@ describe("repeat utils", () => {
     assert.ok(yearly.rrule.includes("BYMONTH=1"));
   });
 
-  it("syncs subsection labels for custom repeats", () => {
+  it("shows the edit action next to the current subsection repeat", () => {
     repeatStore.subsectionRepeatSelection = {
       type: "custom",
       unit: "week",
@@ -1260,8 +1291,9 @@ describe("repeat utils", () => {
     assert.strictEqual(customOpt.hidden, false);
     assert.strictEqual(customOpt.disabled, false);
     assert.strictEqual(customOpt.attributes["aria-hidden"], undefined);
-    assert.strictEqual(customNewOpt.hidden, true);
-    assert.strictEqual(customNewOpt.disabled, true);
+    assert.strictEqual(customNewOpt.textContent, "Edit schedule...");
+    assert.strictEqual(customNewOpt.hidden, false);
+    assert.strictEqual(customNewOpt.disabled, false);
     assert.strictEqual(customNewOpt.attributes["aria-hidden"], undefined);
   });
 
@@ -1331,9 +1363,9 @@ describe("repeat utils", () => {
     assert.ok(subsectionOptions[1].textContent.includes("Every"));
     assert.strictEqual(subsectionOptions[1].hidden, false);
     assert.strictEqual(subsectionOptions[1].disabled, false);
-    assert.strictEqual(subsectionOptions[2].textContent, "Custom...");
-    assert.strictEqual(subsectionOptions[2].hidden, true);
-    assert.strictEqual(subsectionOptions[2].disabled, true);
+    assert.strictEqual(subsectionOptions[2].textContent, "Edit schedule...");
+    assert.strictEqual(subsectionOptions[2].hidden, false);
+    assert.strictEqual(subsectionOptions[2].disabled, false);
 
     domRefs.taskRepeatSelect = originalTaskSelect;
     domRefs.subsectionTaskRepeatSelect = originalSubsectionSelect;

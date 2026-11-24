@@ -12,6 +12,7 @@ import {
   zoneIconSvg
 } from "../constants.js";
 import { openDatePickerForInput } from "../date-picker.js";
+import { handleDropdownKeydown, setDropdownOpen, setupAnchoredDropdown } from "../dropdown-menu.js";
 import { collectSelectedValues } from "../time-maps.js";
 import { formatDurationLong, parseMinutesInputValue } from "../duration-utils.js";
 import {
@@ -222,6 +223,7 @@ function createPopoverPanel(def) {
   panel.className = "task-bulk-edit-popover hidden";
   panel.setAttribute("data-bulk-edit-popover-panel", def.key);
   panel.setAttribute("data-test-skedpal", def.panelTestId);
+  if (MORE_FIELD_KEYS.has(def.key)) {setupAnchoredDropdown(panel);}
   return panel;
 }
 
@@ -415,11 +417,14 @@ export function ensureBulkEditPopoverUi(nodes) {
   ensureBulkEditMoreMenu(nodes);
 }
 
+function setBulkEditFieldPopoverOpen(nodes, def, isOpen) {
+  const panel = getPopoverPanel(nodes, def);
+  const trigger = getPopoverTrigger(nodes, def);
+  if (panel && trigger) {setDropdownOpen(panel, trigger, isOpen);}
+}
+
 export function closeBulkEditNestedFieldPopovers(nodes) {
-  FIELD_DEFS.forEach((def) => {
-    setHidden(getPopoverPanel(nodes, def), true);
-    getPopoverTrigger(nodes, def)?.setAttribute?.("aria-expanded", "false");
-  });
+  FIELD_DEFS.forEach((def) => setBulkEditFieldPopoverOpen(nodes, def, false));
 }
 
 export function closeBulkEditFieldPopovers(nodes) {
@@ -458,13 +463,10 @@ export function focusBulkEditFieldPill(nodes, fieldKey = "") {
 }
 
 function openBulkEditFieldPopover(nodes, def) {
+  closeBulkEditNestedFieldPopovers(nodes);
   closeBulkEditMovePopover(nodes);
   setBulkEditMoreOpen(nodes, MORE_FIELD_KEYS.has(def.key));
-  FIELD_DEFS.forEach((candidate) => {
-    const isOpen = candidate.key === def.key;
-    setHidden(getPopoverPanel(nodes, candidate), !isOpen);
-    getPopoverTrigger(nodes, candidate)?.setAttribute?.("aria-expanded", isOpen ? "true" : "false");
-  });
+  setBulkEditFieldPopoverOpen(nodes, def, true);
 }
 
 function handleTriggerClick(nodes, event) {
@@ -477,8 +479,7 @@ function handleTriggerClick(nodes, event) {
   if (willOpen) {
     openBulkEditFieldPopover(nodes, def);
   } else {
-    setHidden(panel, true);
-    trigger.setAttribute?.("aria-expanded", "false");
+    setBulkEditFieldPopoverOpen(nodes, def, false);
   }
   return true;
 }
@@ -617,12 +618,24 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
     syncBulkEditFieldPills(nodes);
   }
 
+  function handleMoreFieldEscape(event) {
+    if (event.key !== "Escape") {return;}
+    const key = event.target?.closest?.("[data-bulk-edit-popover]")?.dataset.bulkEditPopover;
+    if (!MORE_FIELD_KEYS.has(key)) {return;}
+    const def = FIELD_DEFS.find((candidate) => candidate.key === key);
+    handleDropdownKeydown(event, {
+      trigger: getPopoverTrigger(nodes, def),
+      close: () => setBulkEditFieldPopoverOpen(nodes, def, false)
+    });
+  }
+
   function handleDocumentMouseDown(event) {
     if (shouldKeepPopoverOpen(event?.target)) {return;}
     closeBulkEditFieldPopovers(nodes);
   }
 
   nodes?.banner?.addEventListener?.("click", handleBannerClick);
+  addBulkEditFieldListener(cleanupFns, nodes?.banner, "keydown", handleMoreFieldEscape);
   nodes?.banner?.addEventListener?.("input", handleBannerInput);
   nodes?.banner?.addEventListener?.("change", handleBannerInput);
   document.addEventListener("mousedown", handleDocumentMouseDown);
@@ -632,6 +645,7 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
   cleanupFns.push(() => document.removeEventListener("mousedown", handleDocumentMouseDown));
 
   return () => {
+    closeBulkEditFieldPopovers(nodes);
     cleanupFns.forEach((cleanup) => cleanup());
   };
 }

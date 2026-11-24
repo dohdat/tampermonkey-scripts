@@ -4,6 +4,7 @@ import {
   GOOGLE_CALENDAR_SKEDPAL_SYNC_NAME,
   GOOGLE_CALENDAR_SKEDPAL_TASKS_NAME
 } from "../constants.js";
+import { DEFAULT_SETTINGS } from "../data/db.js";
 
 function normalizeHorizonDays(value, min, max, fallback) {
   const parsed = Number(value);
@@ -95,6 +96,17 @@ export function normalizeCalendarTaskSetting(setting, maxSyncDays) {
       maxSyncDays,
       maxSyncDays
     )
+  };
+}
+
+export function resolveCalendarTaskDestination(settings, { sectionId, subsectionId }) {
+  const sections = settings?.sections;
+  if (sectionId && (!Array.isArray(sections) || sections.some((section) => section?.id === sectionId))) {
+    return { sectionId, subsectionId: subsectionId || "" };
+  }
+  return {
+    sectionId: sections?.find?.((section) => section?.id)?.id || DEFAULT_SETTINGS.sections[0].id,
+    subsectionId: ""
   };
 }
 

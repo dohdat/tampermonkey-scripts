@@ -1,19 +1,11 @@
 import { saveTask } from "../../data/db.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
+import { getBulkEditNodes } from "./task-bulk-edit-form.js";
+import { closeBulkEditFieldPopovers } from "./task-bulk-edit-popovers.js";
 import { openBulkTaskReminderModal } from "./task-reminders.js";
 import { duplicateTaskTrees } from "./task-duplicate-selected.js";
-
-function getDuplicateConfirmationMessage(taskIds = []) {
-  const count = [...new Set((taskIds || []).filter(Boolean))].length;
-  if (count <= 0) {return "Duplicate selected tasks?";}
-  return `Duplicate ${count} selected task${count === 1 ? "" : "s"}?`;
-}
-
-function confirmDuplicateAction(taskIds, confirmDuplicateFn) {
-  if (typeof confirmDuplicateFn !== "function") {return true;}
-  return confirmDuplicateFn(getDuplicateConfirmationMessage(taskIds));
-}
+import { promptForBulkDuplicate } from "./task-bulk-duplicate-dialog.js";
 
 async function resolveDuplicateActionDeps(deps = {}) {
   return {
@@ -21,7 +13,6 @@ async function resolveDuplicateActionDeps(deps = {}) {
     duplicateTaskTreesFn: deps.duplicateTaskTrees || duplicateTaskTrees,
     showNotificationBannerFn: deps.showNotificationBanner || showNotificationBanner,
     closeBulkEditBannerFn: deps.closeBulkEditBanner,
-    confirmDuplicateFn: deps.confirmDuplicate || window?.confirm,
     loadTasksFn: deps.loadTasks || (await import("./tasks-actions.js")).loadTasks,
     maybeAutoSortSubsectionOnAddFn:
       deps.maybeAutoSortSubsectionOnAdd ||
@@ -30,17 +21,22 @@ async function resolveDuplicateActionDeps(deps = {}) {
 }
 
 export async function runBulkEditDuplicateAction(taskIds, deps = {}) {
+  const selectedIds = [...new Set((taskIds || []).filter(Boolean))];
+  if (!selectedIds.length) {return false;}
+  const message = `Duplicate ${selectedIds.length} selected task${selectedIds.length === 1 ? "" : "s"}?`;
+  const confirmed = deps.confirmDuplicate
+    ? await deps.confirmDuplicate(message)
+    : await promptForBulkDuplicate(message, deps.triggerElement);
+  if (!confirmed) {return false;}
   const {
     saveTaskFn,
     duplicateTaskTreesFn,
     showNotificationBannerFn,
     closeBulkEditBannerFn,
-    confirmDuplicateFn,
     loadTasksFn,
     maybeAutoSortSubsectionOnAddFn
   } = await resolveDuplicateActionDeps(deps);
-  if (!confirmDuplicateAction(taskIds, confirmDuplicateFn)) {return false;}
-  const { rootIds } = await duplicateTaskTreesFn(taskIds, state.tasksCache, {
+  const { rootIds } = await duplicateTaskTreesFn(selectedIds, state.tasksCache, {
     saveTask: saveTaskFn,
     loadTasks: loadTasksFn,
     maybeAutoSortSubsectionOnAdd: maybeAutoSortSubsectionOnAddFn
@@ -59,7 +55,9 @@ export async function runBulkEditDuplicateAction(taskIds, deps = {}) {
 export function runBulkEditReminderAction(taskIds, event, deps = {}) {
   const openBulkTaskReminderModalFn =
     deps.openBulkTaskReminderModal || openBulkTaskReminderModal;
-  return openBulkTaskReminderModalFn(taskIds, { event });
+  const opened = openBulkTaskReminderModalFn(taskIds, { event });
+  if (opened) {closeBulkEditFieldPopovers(getBulkEditNodes());}
+  return opened;
 }
 
 export async function runBulkEditHoldAction(taskIds, holdUntil, deps = {}) {

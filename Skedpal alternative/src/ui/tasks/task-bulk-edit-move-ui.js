@@ -1,3 +1,4 @@
+import { setDropdownOpen, setupAnchoredDropdown } from "../dropdown-menu.js";
 import {
   filterBulkEditMovePanel,
   getBulkEditMoveSummaryText,
@@ -6,8 +7,8 @@ import {
 } from "./task-bulk-edit-move-panel.js";
 
 function setBulkEditMovePopoverOpen(nodes, isOpen) {
-  nodes?.moveToPanel?.classList?.toggle?.("hidden", !isOpen);
-  nodes?.moveToTrigger?.setAttribute?.("aria-expanded", isOpen ? "true" : "false");
+  if (!nodes?.moveToPanel || !nodes.moveToTrigger) {return;}
+  setDropdownOpen(nodes.moveToPanel, nodes.moveToTrigger, isOpen);
 }
 
 function resetBulkEditMoveSearch(nodes) {
@@ -61,6 +62,8 @@ export function focusBulkEditMoveUi(nodes, settings = {}) {
 }
 
 export function setupBulkEditMoveUi(nodes, getSettings, options = {}) {
+  const cleanupPopover = nodes?.moveToPanel && setupAnchoredDropdown(nodes.moveToPanel);
+
   const handleMoveTriggerClick = () => {
     const isOpen = nodes?.moveToTrigger?.getAttribute?.("aria-expanded") === "true";
     if (isOpen) {
@@ -104,13 +107,27 @@ export function setupBulkEditMoveUi(nodes, getSettings, options = {}) {
     closeBulkEditMovePopover(nodes);
   };
 
+  function handleMoveEscape(event) {
+    if (event.key !== "Escape" || nodes.moveToTrigger?.getAttribute("aria-expanded") !== "true") {return;}
+    event.preventDefault();
+    event.stopPropagation();
+    closeBulkEditMovePopover(nodes);
+    nodes.moveToTrigger.focus({ preventScroll: true });
+  }
+
   nodes?.moveToTrigger?.addEventListener("click", handleMoveTriggerClick);
+  nodes?.moveToTrigger?.addEventListener("keydown", handleMoveEscape);
+  nodes?.moveToPanel?.addEventListener("keydown", handleMoveEscape);
   nodes?.moveToSearchInput?.addEventListener("input", handleMoveSearchInput);
   nodes?.moveToOptions?.addEventListener("click", handleMoveOptionClick);
   document.addEventListener("mousedown", handleDocumentMouseDown);
 
   return () => {
+    closeBulkEditMovePopover(nodes);
+    cleanupPopover?.();
     nodes?.moveToTrigger?.removeEventListener("click", handleMoveTriggerClick);
+    nodes?.moveToTrigger?.removeEventListener("keydown", handleMoveEscape);
+    nodes?.moveToPanel?.removeEventListener("keydown", handleMoveEscape);
     nodes?.moveToSearchInput?.removeEventListener("input", handleMoveSearchInput);
     nodes?.moveToOptions?.removeEventListener("click", handleMoveOptionClick);
     document.removeEventListener("mousedown", handleDocumentMouseDown);

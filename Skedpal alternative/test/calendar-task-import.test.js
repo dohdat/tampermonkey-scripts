@@ -126,6 +126,23 @@ describe("calendar task import", () => {
     assert.strictEqual(tasksToSave[0].createdAt, now.toISOString());
   });
 
+  it("imports to the first section when the configured destination was deleted", () => {
+    const start = new Date("2026-01-10T09:00:00Z");
+    const end = new Date("2026-01-10T10:00:00Z");
+    const { tasksToSave } = buildCalendarTaskUpdates({
+      events: [{ id: "event", calendarId: "calendar", title: "Planning", start, end }],
+      settings: {
+        sections: [{ id: "work", name: "Work" }, { id: "personal", name: "Personal" }],
+        googleCalendarTaskSettings: {
+          calendar: { treatAsTasks: true, sectionId: "deleted", subsectionId: "stale" }
+        }
+      },
+      now: start
+    });
+    assert.strictEqual(tasksToSave[0].section, "work");
+    assert.strictEqual(tasksToSave[0].subsection, "");
+  });
+
   it("backfills missing creation timestamps on existing imported calendar tasks", () => {
     const taskId = buildGoogleCalendarTaskId("cal-1", "evt-existing-no-created");
     const now = new Date("2026-01-09T12:00:00Z");
@@ -697,7 +714,7 @@ describe("calendar task import", () => {
       startFrom: null,
       link: "",
       createdAt: "2026-01-16T08:00:00.000Z",
-      section: "",
+      section: "section-work-default",
       subsection: "",
       timeMapIds: [],
       scheduleStatus: "unscheduled"
@@ -737,7 +754,7 @@ describe("calendar task import", () => {
       startFrom: null,
       link: "",
       createdAt: "2026-01-17T08:00:00.000Z",
-      section: "",
+      section: "section-work-default",
       subsection: "",
       timeMapIds: null,
       scheduleStatus: "unscheduled"

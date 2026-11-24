@@ -3,6 +3,7 @@ import {
   ONE,
   TASK_REPEAT_DAY_MODE_DEFAULT,
   TASK_REPEAT_NONE,
+  TASK_REPEAT_SCHEDULE_LABELS,
   TEN,
   domRefs
 } from "./constants.js";
@@ -457,45 +458,28 @@ export function setRepeatFromSelection(
 ) {
   applyRepeatSelection(repeat, target, { commit: true });
 }
-export function syncRepeatSelectLabel() {
-  const { taskRepeatSelect } = getRepeatRefs();
-  if (!taskRepeatSelect) {return;}
-  const noneOpt = findSelectOption(taskRepeatSelect, TASK_REPEAT_NONE);
-  const customOpt = findSelectOption(taskRepeatSelect, "custom");
-  const customNewOpt = findSelectOption(taskRepeatSelect, "custom-new");
-  const hasSavedRepeat = repeatStore.lastRepeatSelection.type === "custom";
+function syncRepeatOptions(select, selection) {
+  const noneOpt = findSelectOption(select, TASK_REPEAT_NONE);
+  const customOpt = findSelectOption(select, "custom");
+  const editOption = findSelectOption(select, "custom-new");
+  const hasSavedRepeat = selection.type === "custom";
   if (noneOpt) {noneOpt.textContent = "Does not repeat";}
   if (customOpt) {
     setRepeatOptionAvailability(customOpt, hasSavedRepeat);
-    customOpt.textContent =
-      hasSavedRepeat
-        ? getRepeatSummary(repeatStore.lastRepeatSelection)
-        : "Saved pattern";
+    customOpt.textContent = hasSavedRepeat ? getRepeatSummary(selection) : "Saved pattern";
   }
-  if (customNewOpt) {
-    setRepeatOptionAvailability(customNewOpt, !hasSavedRepeat);
-    customNewOpt.textContent = "Custom...";
+  if (editOption) {
+    setRepeatOptionAvailability(editOption, true);
+    editOption.textContent = hasSavedRepeat ? TASK_REPEAT_SCHEDULE_LABELS.edit : TASK_REPEAT_SCHEDULE_LABELS.create;
   }
+}
+export function syncRepeatSelectLabel() {
+  const { taskRepeatSelect } = getRepeatRefs();
+  syncRepeatOptions(taskRepeatSelect, repeatStore.lastRepeatSelection);
 }
 export function syncSubsectionRepeatLabel() {
   const { subsectionTaskRepeatSelect } = getRepeatRefs();
-  if (!subsectionTaskRepeatSelect) {return;}
-  const noneOpt = findSelectOption(subsectionTaskRepeatSelect, TASK_REPEAT_NONE);
-  const customOpt = findSelectOption(subsectionTaskRepeatSelect, "custom");
-  const customNewOpt = findSelectOption(subsectionTaskRepeatSelect, "custom-new");
-  const hasSavedRepeat = repeatStore.subsectionRepeatSelection.type === "custom";
-  if (noneOpt) {noneOpt.textContent = "Does not repeat";}
-  if (customOpt) {
-    setRepeatOptionAvailability(customOpt, hasSavedRepeat);
-    customOpt.textContent =
-      hasSavedRepeat
-        ? getRepeatSummary(repeatStore.subsectionRepeatSelection)
-        : "Saved pattern";
-  }
-  if (customNewOpt) {
-    setRepeatOptionAvailability(customNewOpt, !hasSavedRepeat);
-    customNewOpt.textContent = "Custom...";
-  }
+  syncRepeatOptions(subsectionTaskRepeatSelect, repeatStore.subsectionRepeatSelection);
 }
 function buildDailyRule(interval) {
   return `FREQ=DAILY;INTERVAL=${interval}`;

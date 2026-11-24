@@ -468,7 +468,7 @@ describe("task menu action updates", () => {
     assert.strictEqual(updatedGrandchild?.subtaskParentId, child.id);
   });
 
-  it("supports moving a task to no section and rejects empty task ids", async () => {
+  it("rejects moves without a section and empty task ids", async () => {
     const task = {
       id: "task-menu-no-section",
       title: "Clear move",
@@ -483,13 +483,13 @@ describe("task menu action updates", () => {
     assert.strictEqual(await applyTaskMenuPriorityUpdate("", "5"), false);
     assert.strictEqual(
       await applyTaskMenuMoveUpdate(task.id, JSON.stringify(["", "ignored"])),
-      true
+      false
     );
 
     const saved = await getAllTasks();
     const updated = saved.find((entry) => entry.id === task.id);
-    assert.strictEqual(updated?.section, "");
-    assert.strictEqual(updated?.subsection, "");
+    assert.strictEqual(updated?.section, "section-a");
+    assert.strictEqual(updated?.subsection, "sub-1");
   });
 
   it("returns false for invalid menu update payloads", async () => {

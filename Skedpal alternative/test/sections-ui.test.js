@@ -1504,7 +1504,7 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections["section-work-default"], undefined);
     const tasks = await getAllTasks();
     const updated = tasks.find((task) => task.id === "task-1");
-    assert.strictEqual(updated.section, "");
+    assert.strictEqual(updated.section, remaining.id);
     assert.strictEqual(updated.subsection, "");
   });
 

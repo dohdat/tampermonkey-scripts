@@ -1285,9 +1285,12 @@ describe("task card", () => {
     assert.strictEqual(attachmentBtn.title || "", "");
     assert.strictEqual(attachmentBtn.attributes["data-skedpal-tooltip"], "View 1 attachment");
     assert.strictEqual(menuDeleteBtn.title || "", "");
-    assert.strictEqual(menuDeleteBtn.attributes["data-skedpal-tooltip"], "Delete (X)");
+    assert.strictEqual(menuDeleteBtn.attributes["data-skedpal-tooltip"], "Delete");
     assert.strictEqual(menuDeleteBtn.attributes["aria-keyshortcuts"], "X");
-    assert.strictEqual(findByTestAttr(menuDeleteBtn, "task-menu-delete-shortcut")?.textContent, "X");
+    assert.ok(!findByTestAttr(menuDeleteBtn, "task-menu-delete-shortcut"));
+    const addSubtaskBtn = findByTestAttr(card, "task-menu-add-subtask");
+    assert.strictEqual(addSubtaskBtn.attributes["data-skedpal-tooltip"], "Add subtask (A)");
+    assert.strictEqual(findByTestAttr(addSubtaskBtn, "task-menu-add-subtask-shortcut")?.textContent, "A");
   });
 
   it("shows a repeat streak badge and streak detail for active repeating tasks", () => {

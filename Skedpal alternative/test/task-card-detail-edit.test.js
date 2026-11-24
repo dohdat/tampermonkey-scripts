@@ -822,7 +822,7 @@ describe("task card detail edit builders", () => {
     const select = result.item.valueEl.children[0];
     assert.deepStrictEqual(
       select.options.map((option) => option.textContent),
-      ["Every week", "Custom..."]
+      ["Every week", "Edit schedule..."]
     );
     const clearButton = result.item.valueEl.children[1];
     assert.strictEqual(clearButton.children[0].innerHTML, closeIconSvg);
@@ -858,6 +858,7 @@ describe("task card detail edit builders", () => {
       }
     });
     const select = result.item.valueEl.children[0];
+    assert.deepStrictEqual(select.options.map((option) => option.textContent), ["Does not repeat", "Custom..."]);
     select.value = "__custom__";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();

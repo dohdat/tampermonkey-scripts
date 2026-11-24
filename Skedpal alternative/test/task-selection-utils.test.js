@@ -719,6 +719,24 @@ describe("task selection utils", () => {
     assert.deepStrictEqual(closeOptions, { restoreFocus: true, clearSelection: true });
   });
 
+  it("keeps bulk edit open when Escape belongs to the hold picker", () => {
+    state.bulkEditActive = true;
+    const originalQuerySelector = document.querySelector;
+    const options = {
+      closeBulkEditBanner() { assert.fail("Escape should only dismiss the hold picker"); }
+    };
+    try {
+      document.querySelector = (selector) =>
+        selector === '[data-test-skedpal="bulk-task-hold-date-input"]' ? {} : null;
+      handleTaskSelectionKeydown({ key: "Escape" }, options);
+
+      document.querySelector = () => null;
+      handleTaskSelectionKeydown({ key: "Escape", defaultPrevented: true }, options);
+    } finally {
+      document.querySelector = originalQuerySelector;
+    }
+  });
+
   it("clears task selection from Escape", () => {
     const cards = [createFakeCard("t1")];
     domRefs.taskList = createTaskList(cards);

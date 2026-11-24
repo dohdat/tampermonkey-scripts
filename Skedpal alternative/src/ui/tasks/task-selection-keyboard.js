@@ -1,5 +1,6 @@
 import { TASK_NOTES_INTERACTION_SELECTOR, domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
+import { isBulkEditHoldPickerOpen } from "./task-bulk-edit-hold.js";
 import {
   clearTaskSelection,
   hasTaskSelection,
@@ -71,7 +72,7 @@ export function handleTaskSelectionKeydown(event, options = {}) {
     syncTaskSelectionAfterShortcut();
     return;
   }
-  if (event?.key !== "Escape") {return;}
+  if (event?.key !== "Escape" || event.defaultPrevented || isBulkEditHoldPickerOpen()) {return;}
   if (state.bulkEditActive) {
     event.preventDefault?.();
     options.closeBulkEditBanner?.({ restoreFocus: true, clearSelection: true });

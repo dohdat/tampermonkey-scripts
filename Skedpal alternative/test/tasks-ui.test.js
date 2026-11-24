@@ -2,6 +2,7 @@ import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { after, beforeEach, describe, it } from "mocha";
 import fakeIndexedDbPkg from "fake-indexeddb";
+import { getAllTasks } from "../src/data/db.js";
 import { parseLocalDateInput } from "../src/ui/utils.js";
 import { createSequentialCrypto, restoreTestCrypto, setTestCrypto } from "./test-crypto.js";
 
@@ -744,6 +745,15 @@ describe("task migrations", () => {
     const result = await migrateSectionsAndTasks(tasks, settings);
     const names = result.settings.sections.map((s) => s.name);
     assert.ok(names.includes("NewSec"));
+  });
+
+  it("assigns unsectioned tasks to the first configured section", async () => {
+    const tasks = [{ id: "unsectioned-task", title: "Task", notes: "Keep my notes", section: "", subsection: "stale" }];
+    const settings = { sections: [{ id: "s1", name: "Work" }, { id: "s2", name: "Personal" }] };
+    const result = await migrateSectionsAndTasks(tasks, settings);
+    const reassigned = { ...tasks[0], section: "s1", subsection: "" };
+    assert.deepStrictEqual(result.tasks[0], reassigned);
+    assert.deepStrictEqual((await getAllTasks()).find((task) => task.id === reassigned.id), reassigned);
   });
 
   it("keeps existing section and subsection ids", async () => {

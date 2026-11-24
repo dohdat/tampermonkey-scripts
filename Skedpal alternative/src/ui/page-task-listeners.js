@@ -1,6 +1,7 @@
 import {
   GRAMMAR_FIX_SUCCESS_FEEDBACK_MS,
   REPORT_TIMEMAP_SEARCH_DEBOUNCE_MS,
+  TASK_BULK_DUPLICATE_DIALOG_ID,
   TASK_TITLE_MAX_LENGTH,
   domRefs,
   grammarSuccessIconSvg,
@@ -43,7 +44,7 @@ import {
   handleReschedule,
   startTaskInSection
 } from "./tasks/tasks-actions.js";
-import { closeBulkEditBanner, openBulkEditBanner } from "./tasks/task-bulk-edit.js";
+import { closeBulkEditBanner, openBulkEditBanner, openBulkEditHoldEditor, resolveBulkEditTargetIds } from "./tasks/task-bulk-edit.js";
 import { setZoomFilter } from "./navigation.js";
 import {
   applyPrioritySelectColor,
@@ -68,11 +69,7 @@ import { setupAutoOpenBulkEditOnTaskSelection } from "./tasks/task-selection-aut
 import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
 import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
 import { createSelectedTaskImagePasteController } from "./tasks/task-selection-image-paste.js";
-import {
-  runBulkEditDuplicateAction,
-  runBulkEditReminderAction
-} from "./tasks/task-bulk-edit-actions.js";
-import { openBulkEditHoldPicker } from "./tasks/task-bulk-edit-hold.js";
+import { runBulkEditDuplicateAction, runBulkEditReminderAction } from "./tasks/task-bulk-edit-actions.js";
 import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
 import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
 import { setupTaskScheduleGroupListeners } from "./tasks/task-schedule-group-listeners.js";
@@ -170,11 +167,9 @@ function handleTaskSelectionEditClick(event) {
   });
 }
 
-async function handleTaskSelectionDuplicateClick() {
-  await runBulkEditDuplicateAction(getSelectedTaskIds());
+function openBulkEditDuplicateEditor(event) {
+  return runBulkEditDuplicateAction(resolveBulkEditTargetIds(), { triggerElement: event?.currentTarget });
 }
-
-async function handleTaskSelectionHoldClick() { await openBulkEditHoldPicker(getSelectedTaskIds(), { closeBulkEditBanner }); }
 
 function handleTaskSelectionReminderClick(event) {
   runBulkEditReminderAction(getSelectedTaskIds(), event);
@@ -197,6 +192,7 @@ function handleDocumentTaskSelectionClick(event) {
 function handleDocumentTaskSelectionPaste(event) { void taskSelectionImagePasteController.handlePaste(event); }
 
 function handleDocumentTaskSelectionKeydown(event) {
+  if (document.getElementById(TASK_BULK_DUPLICATE_DIALOG_ID)?.open) {return;}
   handleTaskSelectionKeydown(event, { closeBulkEditBanner });
 }
 
@@ -492,13 +488,13 @@ function setupTaskSelectionBar(cleanupFns) {
   const selectionControls = [
     [domRefs.taskSelectionDateBtn, handleTaskSelectionDateClick], [domRefs.taskSelectionPriorityBtn, handleTaskSelectionPriorityClick],
     [domRefs.taskSelectionMoveToBtn, handleTaskSelectionMoveToClick],
-    [domRefs.taskSelectionDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskSelectionReminderBtn, handleTaskSelectionReminderClick],
+    [domRefs.taskSelectionDuplicateBtn, openBulkEditDuplicateEditor], [domRefs.taskSelectionReminderBtn, handleTaskSelectionReminderClick],
     [domRefs.taskSelectionScheduleGroupBtn, handleTaskSelectionScheduleGroupClick],
     [domRefs.taskSelectionEditBtn, handleTaskSelectionEditClick], [domRefs.taskSelectionCompleteBtn, handleTaskSelectionCompleteClick],
     [domRefs.taskSelectionDeleteBtn, handleTaskSelectionDeleteClick], [domRefs.taskSelectionClearBtn, handleTaskSelectionClearClick]
   ];
   const bulkEditControls = [
-    [domRefs.taskBulkEditDuplicateBtn, handleTaskSelectionDuplicateClick], [domRefs.taskBulkEditHoldBtn, handleTaskSelectionHoldClick], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
+    [domRefs.taskBulkEditDuplicateBtn, openBulkEditDuplicateEditor], [domRefs.taskBulkEditHoldBtn, openBulkEditHoldEditor], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
     [domRefs.taskBulkEditCompleteBtn, handleTaskSelectionCompleteClick], [domRefs.taskBulkEditDeleteBtn, handleTaskSelectionDeleteClick]
   ];
   [...selectionControls, ...bulkEditControls].forEach(([element, handler]) => {

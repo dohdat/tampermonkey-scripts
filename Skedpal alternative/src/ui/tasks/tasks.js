@@ -278,7 +278,8 @@ function normalizeTaskSections(tasks, sectionMaps, subsectionMaps) {
   const updatedTasks = [];
   const taskUpdates = [];
   tasks.forEach((task) => {
-    const newSectionId = resolveTaskSectionId(task, sectionIdMap, sectionNameMap, addSection);
+    const newSectionId = resolveTaskSectionId(task, sectionIdMap, sectionNameMap, addSection) ||
+      sectionMaps.sections[0].id;
     ensureSubsectionMaps(newSectionId);
     const newSubsectionId = resolveTaskSubsectionId(
       task,
@@ -315,7 +316,7 @@ function resolveTaskSubsectionId(
   subsectionNameMaps,
   subsections
 ) {
-  if (!task.subsection || !sectionId) {return "";}
+  if (!task.subsection || !task.section) {return "";}
   const idMap = subsectionIdMaps[sectionId];
   const nameMap = subsectionNameMaps[sectionId];
   if (idMap.has(task.subsection)) {return task.subsection;}

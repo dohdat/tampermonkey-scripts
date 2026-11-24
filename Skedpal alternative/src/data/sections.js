@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, openTransaction } from "./db.js";
 
-export async function deleteSectionAndUnassignTasks(sectionId) {
+export async function deleteSectionAndReassignTasks(sectionId) {
   const tx = await openTransaction(["settings", "tasks"], "readwrite");
   const settingsStore = tx.objectStore("settings");
   const tasksStore = tx.objectStore("tasks");
@@ -28,7 +28,7 @@ export async function deleteSectionAndUnassignTasks(sectionId) {
       tasksRequest.onsuccess = () => {
         (tasksRequest.result || []).forEach((task) => {
           if (task.section !== sectionId) {return;}
-          tasksStore.put({ ...task, section: "", subsection: "" });
+          tasksStore.put({ ...task, section: remaining[0].id, subsection: "" });
         });
       };
     };

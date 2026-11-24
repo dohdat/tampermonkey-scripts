@@ -87,11 +87,10 @@ function shouldDetachMovedTaskFromParent(task, section, subsection) {
 
 function buildTaskMoveUpdates(task, moveValue) {
   const decoded = decodeBulkEditMoveTarget(moveValue || "");
-  if (decoded.section === null || decoded.subsection === null) {
+  if (!decoded.section) {
     return null;
   }
-  const section = decoded.section || "";
-  const subsection = section ? decoded.subsection || "" : "";
+  const { section, subsection } = decoded;
   const updates = {
     section,
     subsection

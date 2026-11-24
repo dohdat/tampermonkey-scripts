@@ -182,9 +182,10 @@ describe("task card layout styles", () => {
     );
   });
 
-  it("darkens the selected task tint behind expanded properties and centers date clear buttons", () => {
+  it("uses the selected tint while an expanded task property or Notes editor is active", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    const selectedDetails = css.match(/\.task-card-shell\.sortable-selected>\.task-card-surface>\.task-details\{([^}]*)\}/)?.[1] || "";
+    const selectedDetails = css.match(/\.task-card-shell:is\(\.sortable-selected,[^\n]+>\.task-card-surface>\.task-details\{([^}]*)\}/)?.[1] || "";
+    assert.match(css, /\.task-card-shell:is\(\.sortable-selected,:has\(>\.task-card-surface>\.task-details :is\(:focus,select:open,:popover-open,\.ce-popover--opened\)\)\)/);
     assert.match(selectedDetails, /background-color:color-mix\(in srgb,var\(--task-card-selected-fill,var\(--color-slate-900\)\) 80%,rgb\(var\(--color-black-rgb\)\)\)/);
     assert.match(selectedDetails, /opacity:1/);
     assert.match(css, /\.task-details__value--date[^\n]*\{display:inline-flex;align-items:center;/);

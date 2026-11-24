@@ -1,5 +1,5 @@
 import { saveTask } from "../../data/db.js";
-import { PRIORITY_MAX, PRIORITY_MIN, TIME_MAP_MODE_KEEP, TIME_MAP_MODE_REPLACE, TASK_DURATION_STEP_MIN, TASK_SELECTED_CLASS, TASK_STATUS_UNSCHEDULED, domRefs } from "../constants.js";
+import { PRIORITY_MAX, PRIORITY_MIN, TIME_MAP_MODE_KEEP, TIME_MAP_MODE_REPLACE, TASK_BULK_DUPLICATE_DIALOG_ID, TASK_DURATION_STEP_MIN, TASK_SELECTED_CLASS, TASK_STATUS_UNSCHEDULED, domRefs } from "../constants.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { getNextOrder, getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
@@ -17,6 +17,7 @@ import { filterTaskTimeMapOverrides } from "./task-timemap-overrides-state.js";
 import { parseBulkEditZoneValue, renderBulkEditZoneOptions } from "./task-bulk-edit-zone.js";
 import { applyBulkEditTaskBatchUpdate, parseBulkEditTaskBatchValue, renderBulkEditTaskBatchOptions } from "./task-bulk-edit-task-batch.js";
 import { runBulkEditReminderAction } from "./task-bulk-edit-actions.js";
+import { openBulkEditHoldPicker } from "./task-bulk-edit-hold.js";
 import { getBulkEditDurationSyncIntent, getBulkEditUnlinkedMinBlock, syncBulkEditInitialDurationSyncState } from "./task-bulk-edit-duration.js";
 import { closeBulkEditFieldPopovers, closeBulkEditNestedFieldPopovers, ensureBulkEditPopoverUi, focusBulkEditFieldPill, resetBulkEditFieldPills, setBulkEditMoreOpen, setupBulkEditFieldControlListeners, setupBulkEditPopoverListeners } from "./task-bulk-edit-popovers.js";
 import { clearTaskSelection, getSelectedTaskCards, refreshTaskSelectionUi } from "./task-selection-utils.js";
@@ -25,7 +26,7 @@ import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
 import { hideTaskFloatingPanel, setTaskFloatingPanelAnchorRect, showTaskFloatingPanel, syncTaskFloatingPanelContainer } from "./task-floating-panel.js";
 
 let bulkEditFallbackId = "", bulkEditReturnFocusTarget = null;
-const BULK_EDIT_KEEP_OPEN_MODAL_IDS = Object.freeze(["date-picker-modal", "task-reminder-modal", "task-timemap-override-modal", "timemap-modal"]);
+const BULK_EDIT_KEEP_OPEN_MODAL_IDS = Object.freeze(["date-picker-modal", "task-reminder-modal", "task-timemap-override-modal", "timemap-modal", TASK_BULK_DUPLICATE_DIALOG_ID]);
 function isFocusableElement(node) {
   return Boolean(node && typeof node.focus === "function");
 }
@@ -81,6 +82,12 @@ export function resolveBulkEditTargetIds() {
 export function openBulkEditReminderEditor(event, deps = {}) {
   const runReminderActionFn = deps.runBulkEditReminderAction || runBulkEditReminderAction;
   return runReminderActionFn(resolveBulkEditTargetIds(), event);
+}
+
+export function openBulkEditHoldEditor() {
+  const taskIds = resolveBulkEditTargetIds();
+  closeBulkEditFieldPopovers(getBulkEditNodes());
+  return openBulkEditHoldPicker(taskIds, { closeBulkEditBanner });
 }
 
 function syncBulkEditDateClearButtons(nodes) {
@@ -244,20 +251,17 @@ function buildBulkEditMoveRootOrderById(tasks = [], rootIds = [], values = {}) {
   const nextSection = values.section;
   const nextSubsection = values.subsection;
   const orderById = new Map();
-  if (!rootIds.length || nextSection === undefined || nextSubsection === undefined) {return orderById;}
-  if (nextSection === null || nextSubsection === null) {return orderById;}
-  const normalizedSection = nextSection || "";
-  const normalizedSubsection = normalizedSection ? nextSubsection || "" : "";
+  if (!rootIds.length || !nextSection || typeof nextSubsection !== "string") {return orderById;}
   const byId = new Map(tasks.map((task) => [task.id, task]));
   const rootIdSet = new Set(rootIds);
   const workingTasks = tasks.filter((task) => !rootIdSet.has(task.id));
   rootIds.forEach((taskId) => {
     const task = byId.get(taskId);
     if (!task) {return;}
-    if ((task.section || "") === normalizedSection && (task.subsection || "") === normalizedSubsection) {return;}
-    const nextOrder = getNextOrder(normalizedSection, normalizedSubsection, workingTasks);
+    if (task.section === nextSection && (task.subsection || "") === nextSubsection) {return;}
+    const nextOrder = getNextOrder(nextSection, nextSubsection, workingTasks);
     orderById.set(taskId, nextOrder);
-    workingTasks.push({ ...task, section: normalizedSection, subsection: normalizedSubsection, subtaskParentId: null, order: nextOrder });
+    workingTasks.push({ ...task, section: nextSection, subsection: nextSubsection, subtaskParentId: null, order: nextOrder });
   });
   return orderById;
 }

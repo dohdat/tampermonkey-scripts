@@ -9,6 +9,7 @@ import { applyReminderPanelPosition, resetReminderPanelPosition, resolveReminder
 import { shouldEnableReminderAddButton, shouldEnableReminderSaveButton } from "./task-reminder-modal-state.js";
 import { formatReminderBannerMessage, getOverdueReminderCounts, getReminderCountTotal } from "./task-reminder-notification-summary.js";
 import { initModalKeyboardShortcuts } from "../modal-keyboard.js";
+import { isBulkEditHoldPickerOpen } from "./task-bulk-edit-hold.js";
 
 const SECONDS_PER_DAY = MS_PER_DAY / MS_PER_SECOND;
 const reminderDayButtons = new Map();
@@ -16,7 +17,7 @@ const selectedDays = new Set();
 const selectedRepeatDays = new Set();
 let reminderTargetIds = [];
 let reminderModalCleanup = null;
-let reminderAnchor = null;
+let reminderPanelPosition = null;
 let reminderZoomCleanup = null;
 let reminderZoomTarget = null;
 let reminderModalPersistenceOverrides = null;
@@ -362,12 +363,18 @@ function closeTaskReminderModal() {
   if (taskReminderModal) {taskReminderModal.classList.add("hidden");}
   document.body.classList.remove("modal-open");
   setReminderTargetIds([]);
-  reminderAnchor = null;
+  reminderPanelPosition = null;
   resetReminderPanelPosition();
   resetReminderSelection();
   setReminderModalCopy();
   syncReminderAddButtons();
   syncReminderSaveButton();
+}
+
+function syncReminderPanelPosition() {
+  if (!reminderPanelPosition) {return;}
+  resetReminderPanelPosition();
+  applyReminderPanelPosition(reminderPanelPosition.anchor, reminderPanelPosition);
 }
 
 function openReminderModalWithTargets(taskIds, options = {}) {
@@ -381,7 +388,10 @@ function openReminderModalWithTargets(taskIds, options = {}) {
   const tasks = (state.tasksCache || []).filter((entry) => targets.includes(entry.id));
   if (!tasks.length) {return false;}
   setReminderTargetIds(tasks.map((task) => task.id));
-  reminderAnchor = resolveReminderAnchorFromEvent(options.event);
+  reminderPanelPosition = {
+    anchor: resolveReminderAnchorFromEvent(options.event),
+    avoidTaskToolbar: options.avoidTaskToolbar
+  };
   ensureReminderButtons();
   resetReminderSelection();
   if (tasks.length > 1) {
@@ -402,9 +412,7 @@ function openReminderModalWithTargets(taskIds, options = {}) {
   taskReminderModal.classList.remove("hidden");
   document.body.classList.add("modal-open");
   resetReminderPanelPosition();
-  requestAnimationFrame(() => {
-    applyReminderPanelPosition(reminderAnchor);
-  });
+  requestAnimationFrame(syncReminderPanelPosition);
   setTimeout(() => {
     if (typeof taskReminderRepeatInput?.focus === "function") {
       taskReminderRepeatInput.focus();
@@ -417,7 +425,9 @@ function openReminderModalWithTargets(taskIds, options = {}) {
 
 export function openTaskReminderModal(taskId, options = {}) { return openReminderModalWithTargets([taskId], options); }
 
-export function openBulkTaskReminderModal(taskIds, options = {}) { return openReminderModalWithTargets(taskIds, options); }
+export function openBulkTaskReminderModal(taskIds, options = {}) {
+  return openReminderModalWithTargets(taskIds, { ...options, avoidTaskToolbar: true });
+}
 
 function handleReminderDayClick(event) {
   const btn = event.target.closest("[data-reminder-day], [data-reminder-seconds]");
@@ -580,10 +590,11 @@ export function initTaskReminderModal(options = {}) {
   taskReminderRepeatAdd?.addEventListener("click", handleReminderRepeatAdd);
   taskReminderExistingList?.addEventListener("click", handleReminderRemoveClick);
   taskReminderSaveBtn?.addEventListener("click", handleReminderSave);
+  window.addEventListener?.("resize", syncReminderPanelPosition);
   taskReminderCloseButtons.forEach((btn) => btn.addEventListener("click", closeTaskReminderModal));
   const cleanupKeyboardShortcuts = initModalKeyboardShortcuts([
     {
-      getModal: () => domRefs.taskReminderModal,
+      getModal: () => isBulkEditHoldPickerOpen() ? null : domRefs.taskReminderModal,
       onClose: closeTaskReminderModal,
       shortcuts: [
         {
@@ -605,6 +616,7 @@ export function initTaskReminderModal(options = {}) {
     taskReminderRepeatAdd?.removeEventListener("click", handleReminderRepeatAdd);
     taskReminderExistingList?.removeEventListener("click", handleReminderRemoveClick);
     taskReminderSaveBtn?.removeEventListener("click", handleReminderSave);
+    window.removeEventListener?.("resize", syncReminderPanelPosition);
     taskReminderCloseButtons.forEach((btn) =>
       btn.removeEventListener("click", closeTaskReminderModal)
     );

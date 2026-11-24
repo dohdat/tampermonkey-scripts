@@ -117,7 +117,10 @@ describe("app shell layout", () => {
       css.includes(".task-modal__panel--surface{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 28px 72px rgba(var(--color-black-rgb),.52),0 0 0 1px rgba(var(--color-slate-700-rgb),.55)}")
     );
     assert.ok(
-      css.includes(".task-reminder-modal{z-index:calc(var(--z-modal) + 5);justify-content:flex-end;align-items:flex-start}")
+      css.includes(".task-reminder-modal{z-index:calc(var(--z-modal) + 10);justify-content:flex-end;align-items:flex-start}")
+    );
+    assert.ok(
+      css.includes('body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-index:calc(var(--z-modal) + 11)}')
     );
     assert.ok(css.includes('.calendar-create-modal>.task-modal__panel{width:100%;min-width:0;max-width:var(--space-45,720px)}'));
     assert.ok(css.includes('.calendar-create-description-editor{min-height:var(--space-3);max-height:var(--space-8);line-height:var(--line-height-snug);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}'));
@@ -179,13 +182,28 @@ describe("app shell layout", () => {
     );
   });
 
-  it("keeps bulk edit compact and opens secondary editors in one panel", () => {
+  it("renders the same bulk duplicate dialog in both page templates", () => {
+    const dialogPattern = /<dialog[^>]+id="task-bulk-duplicate-dialog"[\s\S]*?<\/dialog>/;
+    const dialog = readProjectFile("pages", "partials", "modals.html").match(dialogPattern)?.[0];
+    assert.ok(dialog);
+    assert.strictEqual(readProjectFile("pages", "index.html").match(dialogPattern)?.[0], dialog);
+    assert.match(dialog, /<form method="dialog"/);
+    assert.match(dialog, /value="cancel"[^>]+autofocus/);
+    assert.match(dialog, /value="duplicate"/);
+  });
+
+  it("keeps bulk edit compact and opens More fields in separate panels", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.match(css, /\.task-bulk-edit-panel,[^{]+\{[^}]*width:fit-content;max-width:100%/);
     assert.match(css, /\.task-bulk-edit-panel__fields\{[^}]*flex-wrap:wrap/);
     assert.match(css, /@container \(max-width:680px\)\{\s*\.task-bulk-edit-panel\{width:100%\}/);
-    assert.match(css, /\.task-bulk-edit-more-panel :is\(\.task-bulk-edit-popover,\.task-bulk-edit-move-panel\)\{\s*position:static/);
-    assert.match(css, /\.task-bulk-edit-more-panel:has\(\[aria-expanded="true"\]\)>:not\(:has\(\[aria-expanded="true"\]\)\)\{display:none\}/);
+    assert.match(css, /\.task-bulk-edit-more-panel\{[^}]*anchor-name:--bulk-edit-more-panel/);
+    assert.match(css, /:is\(\.task-bulk-edit-popover,\.task-bulk-edit-move-panel\):popover-open\{[^}]*position:fixed;[^}]*position-anchor:--bulk-edit-more-panel;position-area:inline-end span-block-start;[^}]*position-try-fallbacks:flip-inline,block-start span-inline-start,--bulk-edit-more-overlap/);
+    assert.match(css, /@position-try --bulk-edit-more-overlap\{\s*position-area:span-block-start span-inline-start;justify-self:end/);
+    assert.match(css, /\.task-bulk-edit-move-panel:popover-open\{display:flex;flex-direction:column;overflow:hidden\}/);
+    assert.match(css, /\.task-bulk-edit-move-panel:popover-open>\.task-bulk-edit-move-search\{position:static;flex:none\}/);
+    assert.match(css, /\.task-bulk-edit-move-panel:popover-open>\[data-test-skedpal="task-bulk-edit-move-to-options"\]\{min-height:0;overflow-y:auto/);
+    assert.match(css, /\.task-bulk-edit-more-panel:not\(:has\(:popover-open\)\):has\(\[aria-expanded="true"\]\)>:not\(:has\(\[aria-expanded="true"\]\)\)\{display:none\}/);
     const markup = readProjectFile("pages", "partials", "app-shell.html");
     const fields = markup.indexOf('data-test-skedpal="task-bulk-edit-fields"');
     const apply = markup.indexOf('id="task-bulk-edit-apply"');

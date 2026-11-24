@@ -1,3 +1,9 @@
+import { BULK_EDIT_HOLD_DATE_INPUT_TEST_ID } from "../../constants.js";
+
+export function isBulkEditHoldPickerOpen() {
+  return Boolean(globalThis.document?.querySelector?.(`[data-test-skedpal="${BULK_EDIT_HOLD_DATE_INPUT_TEST_ID}"]`));
+}
+
 export async function openBulkEditHoldPicker(taskIds, deps = {}) {
   const promptForSchedulingHoldUntilFn =
     deps.promptForSchedulingHoldUntil ||
@@ -7,7 +13,7 @@ export async function openBulkEditHoldPicker(taskIds, deps = {}) {
     (await import("./task-bulk-edit-actions.js")).runBulkEditHoldAction;
   const holdUntil = await promptForSchedulingHoldUntilFn("", {
     ariaLabel: "Put selected tasks on hold until",
-    testId: "bulk-task-hold-date-input",
+    testId: BULK_EDIT_HOLD_DATE_INPUT_TEST_ID,
     className: "bulk-task-hold-date-input sr-only"
   });
   if (!holdUntil) {return false;}

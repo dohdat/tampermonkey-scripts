@@ -53,11 +53,12 @@ async function applyDeleteSubsection(action, context, deps) {
 }
 
 async function updateTasksForDeletedSection(sectionId, context, deps) {
+  const fallbackSectionId = context.settings.sections[0].id;
   await updateMatchingTasks(
     context,
     deps,
     (task) => task.section === sectionId,
-    (task) => ({ ...task, section: "", subsection: "" })
+    (task) => ({ ...task, section: fallbackSectionId, subsection: "" })
   );
 }
 

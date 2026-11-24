@@ -702,7 +702,7 @@ describe("codex chat actions", () => {
 
     assert.deepStrictEqual(deletedTaskIds, ["task-delete"]);
     assert.strictEqual(savedTasks.find((task) => task.id === "task-extra").subsection, "sub-parent");
-    assert.strictEqual(savedTasks.find((task) => task.id === "task-temp").section, "");
+    assert.strictEqual(savedTasks.find((task) => task.id === "task-temp").section, "section-personal-default");
     assert.strictEqual(savedSettings[0].subsections["section-personal-default"].some((sub) => sub.id === "sub-extra"), false);
     assert.strictEqual(savedSettings[0].subsections["section-personal-default"].find((sub) => sub.id === "sub-child").parentId, "sub-parent");
     assert.strictEqual(savedSettings[0].sections.some((section) => section.id === "section-temp"), false);

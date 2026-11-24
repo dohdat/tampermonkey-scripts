@@ -152,7 +152,12 @@ class FakeElement {
     return this.attributes[name] || null;
   }
 
+  showPopover() { this.popoverOpen = true; }
+
+  hidePopover() { this.popoverOpen = false; }
+
   matches(selector) {
+    if (selector === ":popover-open") {return Boolean(this.popoverOpen);}
     const attrMatch = selector.match(/^\[([^=\]]+)="([^"]+)"\]$/);
     if (attrMatch) {
       return this.attributes[attrMatch[1]] === attrMatch[2];
@@ -523,6 +528,48 @@ describe("task bulk edit popovers", () => {
     assert.strictEqual(timeMapTrigger.getAttribute("aria-expanded"), "false");
 
     cleanup();
+  });
+
+  it("opens More fields as native popovers and dismisses them independently", () => {
+    const originalCss = globalThis.CSS;
+    globalThis.CSS = { supports: () => true };
+    try {
+      const nodes = buildNodes();
+      nodes.zoneInput = new FakeElement("select");
+      nodes.taskBatchInput = new FakeElement("select");
+      appendField(nodes.banner, "task-bulk-edit-zone-field", nodes.zoneInput);
+      appendField(nodes.banner, "task-bulk-edit-task-batch-field", nodes.taskBatchInput);
+      ensureBulkEditPopoverUi(nodes);
+      const cleanup = setupBulkEditPopoverListeners(nodes);
+      nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-trigger"]').trigger("click");
+
+      let previousPanel;
+      for (const key of ["timeMap", "zone", "taskBatch"]) {
+        const trigger = nodes.banner.querySelector(`[data-bulk-edit-popover-trigger="${key}"]`);
+        const panel = nodes.banner.querySelector(`[data-bulk-edit-popover-panel="${key}"]`);
+        trigger.trigger("click");
+        assert.strictEqual(panel.getAttribute("popover"), "manual");
+        assert.ok(panel.matches(":popover-open"));
+        assert.ok(!previousPanel?.matches(":popover-open"));
+        previousPanel = panel;
+      }
+
+      previousPanel.trigger("keydown", { key: "Escape" });
+      assert.ok(!previousPanel.matches(":popover-open"));
+      const taskBatchTrigger = nodes.banner.querySelector('[data-bulk-edit-popover-trigger="taskBatch"]');
+      assert.strictEqual(taskBatchTrigger.focusCalls, 1);
+      assert.strictEqual(
+        nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-trigger"]').getAttribute("aria-expanded"),
+        "true"
+      );
+      taskBatchTrigger.trigger("click");
+      cleanup();
+      assert.ok(!previousPanel.matches(":popover-open"));
+      assert.strictEqual(nodes.banner.listeners.keydown, undefined);
+    } finally {
+      if (originalCss === undefined) {delete globalThis.CSS;}
+      else {globalThis.CSS = originalCss;}
+    }
   });
 
   it("keeps the more menu open and marks timemap replace when timemap options are changed", () => {

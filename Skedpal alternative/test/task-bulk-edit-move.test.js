@@ -175,7 +175,7 @@ describe("task bulk edit move helpers", () => {
     );
     assert.deepStrictEqual(
       decodeBulkEditMoveTarget(JSON.stringify(["", "ignored-subsection"])),
-      { section: "", subsection: "" }
+      { section: null, subsection: null }
     );
   });
 
@@ -198,19 +198,18 @@ describe("task bulk edit move helpers", () => {
     });
   });
 
-  it("renders no-section, section, and subsection destinations into the move panel", () => {
+  it("renders only section and subsection destinations into the move panel", () => {
     const refs = buildMovePanelRefs();
 
     assert.strictEqual(renderBulkEditMovePanel(refs, buildMoveSettings()), true);
-    assert.strictEqual(refs.optionsWrap.children.length, 6);
+    assert.strictEqual(refs.optionsWrap.children.length, 5);
     assert.notStrictEqual(refs.optionsWrap.children[0].dataset.moveValue, "");
-    assert.strictEqual(refs.optionsWrap.children[0].children[0].children[0].textContent, "No section");
-    assert.strictEqual(refs.optionsWrap.children[1].children[0].children[0].textContent, "Work");
-    assert.strictEqual(refs.optionsWrap.children[2].children[0].children[0].textContent, "Projects");
-    assert.strictEqual(refs.optionsWrap.children[2].disabled, true);
-    assert.strictEqual(refs.optionsWrap.children[3].children[0].children[0].textContent, "Planning");
-    assert.strictEqual(refs.optionsWrap.children[4].children[0].children[0].textContent, "Home");
-    assert.strictEqual(refs.optionsWrap.children[5].children[0].children[0].textContent, "Untitled subsection");
+    assert.strictEqual(refs.optionsWrap.children[0].children[0].children[0].textContent, "Work");
+    assert.strictEqual(refs.optionsWrap.children[1].children[0].children[0].textContent, "Projects");
+    assert.strictEqual(refs.optionsWrap.children[1].disabled, true);
+    assert.strictEqual(refs.optionsWrap.children[2].children[0].children[0].textContent, "Planning");
+    assert.strictEqual(refs.optionsWrap.children[3].children[0].children[0].textContent, "Home");
+    assert.strictEqual(refs.optionsWrap.children[4].children[0].children[0].textContent, "Untitled subsection");
     assert.strictEqual(refs.emptyState.classList.contains("hidden"), true);
   });
 
@@ -226,9 +225,9 @@ describe("task bulk edit move helpers", () => {
       }
     }), true);
 
-    assert.strictEqual(refs.optionsWrap.children[1].children[0].children[0].textContent, "Untitled section");
+    assert.strictEqual(refs.optionsWrap.children[0].children[0].children[0].textContent, "Untitled section");
     assert.strictEqual(
-      refs.optionsWrap.children[2].children[0].children[0].textContent,
+      refs.optionsWrap.children[1].children[0].children[0].textContent,
       "Untitled subsection"
     );
   });
@@ -237,11 +236,11 @@ describe("task bulk edit move helpers", () => {
     const refs = buildMovePanelRefs();
     renderBulkEditMovePanel(refs, buildMoveSettings());
 
-    refs.valueInput.value = refs.optionsWrap.children[4].dataset.moveValue;
+    refs.valueInput.value = refs.optionsWrap.children[3].dataset.moveValue;
     assert.strictEqual(filterBulkEditMovePanel(refs, "plan"), true);
 
+    assert.strictEqual(refs.optionsWrap.children[2].classList.contains("hidden"), false);
     assert.strictEqual(refs.optionsWrap.children[3].classList.contains("hidden"), false);
-    assert.strictEqual(refs.optionsWrap.children[4].classList.contains("hidden"), false);
     assert.strictEqual(refs.optionsWrap.children[0].classList.contains("hidden"), true);
     assert.strictEqual(refs.emptyState.classList.contains("hidden"), true);
   });
@@ -249,10 +248,10 @@ describe("task bulk edit move helpers", () => {
   it("treats missing move search text as an empty haystack", () => {
     const refs = buildMovePanelRefs();
     renderBulkEditMovePanel(refs, buildMoveSettings());
-    delete refs.optionsWrap.children[2].dataset.bulkEditMoveSearchText;
+    delete refs.optionsWrap.children[1].dataset.bulkEditMoveSearchText;
 
     assert.strictEqual(filterBulkEditMovePanel(refs, "work"), true);
-    assert.strictEqual(refs.optionsWrap.children[2].classList.contains("hidden"), true);
+    assert.strictEqual(refs.optionsWrap.children[1].classList.contains("hidden"), true);
   });
 
   it("shows the empty state when no move destinations match", () => {
@@ -274,13 +273,13 @@ describe("task bulk edit move helpers", () => {
     refs.searchInput.value = "home";
 
     assert.strictEqual(
-      setBulkEditMovePanelValue(refs, refs.optionsWrap.children[4].dataset.moveValue),
+      setBulkEditMovePanelValue(refs, refs.optionsWrap.children[3].dataset.moveValue),
       true
     );
-    assert.strictEqual(refs.valueInput.value, refs.optionsWrap.children[4].dataset.moveValue);
-    assert.strictEqual(refs.optionsWrap.children[4].attributes["aria-pressed"], "true");
-    assert.strictEqual(refs.optionsWrap.children[4].classList.contains("hidden"), false);
-    assert.strictEqual(refs.optionsWrap.children[1].classList.contains("hidden"), true);
+    assert.strictEqual(refs.valueInput.value, refs.optionsWrap.children[3].dataset.moveValue);
+    assert.strictEqual(refs.optionsWrap.children[3].attributes["aria-pressed"], "true");
+    assert.strictEqual(refs.optionsWrap.children[3].classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[0].classList.contains("hidden"), true);
   });
 
   it("updates panel filtering without a stored move value input", () => {
@@ -289,7 +288,7 @@ describe("task bulk edit move helpers", () => {
     refs.searchInput.value = "home";
 
     assert.strictEqual(setBulkEditMovePanelValue({ ...refs, valueInput: null }, "unused"), true);
-    assert.strictEqual(refs.optionsWrap.children[4].classList.contains("hidden"), false);
+    assert.strictEqual(refs.optionsWrap.children[3].classList.contains("hidden"), false);
   });
 
   it("clears stale move values when rendering the panel", () => {
@@ -355,14 +354,14 @@ describe("task bulk edit move helpers", () => {
 
     nodes.moveToSearchInput.value = "home";
     nodes.moveToSearchInput.listeners.input({ target: {} });
-    assert.strictEqual(nodes.moveToOptions.children[4].classList.contains("hidden"), false);
-    assert.strictEqual(nodes.moveToOptions.children[2].classList.contains("hidden"), false);
+    assert.strictEqual(nodes.moveToOptions.children[3].classList.contains("hidden"), false);
+    assert.strictEqual(nodes.moveToOptions.children[1].classList.contains("hidden"), false);
 
     nodes.moveToSearchInput.listeners.input({ target: nodes.moveToSearchInput });
-    assert.strictEqual(nodes.moveToOptions.children[4].classList.contains("hidden"), false);
-    assert.strictEqual(nodes.moveToOptions.children[2].classList.contains("hidden"), true);
+    assert.strictEqual(nodes.moveToOptions.children[3].classList.contains("hidden"), false);
+    assert.strictEqual(nodes.moveToOptions.children[1].classList.contains("hidden"), true);
 
-    const disabledOption = nodes.moveToOptions.children[2];
+    const disabledOption = nodes.moveToOptions.children[1];
     nodes.moveToOptions.listeners.click({
       target: {
         closest: () => disabledOption
@@ -371,7 +370,7 @@ describe("task bulk edit move helpers", () => {
     assert.strictEqual(nodes.moveToInput.value, "");
     assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "true");
 
-    const enabledOption = nodes.moveToOptions.children[4];
+    const enabledOption = nodes.moveToOptions.children[3];
     nodes.moveToOptions.listeners.click({
       target: {
         closest: () => enabledOption
@@ -400,9 +399,22 @@ describe("task bulk edit move helpers", () => {
     });
     assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "false");
 
+    nodes.moveToTrigger.listeners.click();
+    nodes.moveToPanel.listeners.keydown({ key: "Enter" });
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "true");
+    nodes.moveToPanel.listeners.keydown({
+      key: "Escape",
+      preventDefault() {},
+      stopPropagation() {}
+    });
+    assert.strictEqual(nodes.moveToTrigger.getAttribute("aria-expanded"), "false");
+    assert.strictEqual(nodes.moveToTrigger.focusCalls, 1);
+
     cleanup();
     assert.strictEqual(documentListeners.mousedown, undefined);
     assert.strictEqual(nodes.moveToTrigger.listeners.click, undefined);
+    assert.strictEqual(nodes.moveToTrigger.listeners.keydown, undefined);
+    assert.strictEqual(nodes.moveToPanel.listeners.keydown, undefined);
     assert.strictEqual(nodes.moveToSearchInput.listeners.input, undefined);
     assert.strictEqual(nodes.moveToOptions.listeners.click, undefined);
   });
@@ -485,29 +497,29 @@ describe("task bulk edit move helpers", () => {
     assert.strictEqual(moved.section, "section-b");
     assert.strictEqual(moved.subsection, "");
 
-    const cleared = { ...original };
+    const rejected = { ...original };
     assert.strictEqual(
-      applyBulkEditMoveUpdate(cleared, original, {
+      applyBulkEditMoveUpdate(rejected, original, {
         section: "",
         subsection: "ignored"
       }),
-      true
+      false
     );
-    assert.strictEqual(cleared.section, "");
-    assert.strictEqual(cleared.subsection, "");
+    assert.deepStrictEqual(rejected, original);
   });
 
-  it("treats missing current task section values as empty strings", () => {
+  it("assigns a section to an existing unsectioned task", () => {
     const task = {};
     const next = {};
 
     assert.strictEqual(
       applyBulkEditMoveUpdate(next, task, {
-        section: "",
+        section: "section-a",
         subsection: ""
       }),
-      false
+      true
     );
+    assert.deepStrictEqual(next, { section: "section-a", subsection: "" });
   });
 
   it("detaches moved root subtasks and assigns a destination order", () => {

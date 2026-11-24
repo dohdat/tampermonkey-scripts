@@ -6,7 +6,7 @@ import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { normalizeHorizonDays } from "./utils.js";
 import { refreshOpenTimeMapOptionUIs } from "./time-maps.js";
 import { buildCalendarListHeader, buildCalendarAdvancedToggle, buildCalendarOptionSwitch, buildCalendarRemoveButton, setCalendarAdvancedExpanded } from "./settings-google-calendar-layout.js";
-import { buildHiddenGoogleCalendarSettingsPatch, buildSkedpalSetupCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, formatSelectedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskSetting, resolveSkedpalSetupCalendarNeeds } from "./settings-google-calendar-task-settings.js";
+import { buildHiddenGoogleCalendarSettingsPatch, buildSkedpalSetupCalendarSettingsPatch, filterVisibleGoogleCalendars, formatLoadedCalendarStatus, formatSelectedCalendarStatus, getCalendarTaskSettingsById, resolveCalendarTaskDestination, resolveCalendarTaskSetting, resolveSkedpalSetupCalendarNeeds } from "./settings-google-calendar-task-settings.js";
 import { buildCalendarSyncDaysField, buildCalendarSyncToggle, getMaxSyncDays, handleCalendarSyncDaysChange, handleCalendarSyncToggleChange as handleCalendarSyncSettingToggleChange, setCalendarSyncControlsEnabled } from "./settings-google-calendar-sync.js";
 import { buildCalendarDefaultToggle, getDefaultCalendarId, handleCalendarDefaultToggleChange, updateDefaultCalendarToggles } from "./settings-google-calendar-default.js";
 import { initCalendarEventReminderSetting, syncBackgroundCalendarEventReminders } from "./settings-google-calendar-reminders.js";
@@ -35,7 +35,6 @@ function buildCalendarSectionSelect(calendarId, selectedSectionId = "") {
   select.title = "Choose the default section for imported calendar tasks";
   select.setAttribute("aria-label", "Default section for imported calendar tasks");
   const sections = state.settingsCache.sections || [];
-  select.appendChild(createSectionOption("", "No section", !selectedSectionId, "google-calendar-task-section-option"));
   sections.forEach((section) => {
     const label = getSectionName(section.id) || section.name || "Untitled section";
     const option = createSectionOption(
@@ -163,6 +162,7 @@ function buildCalendarTimeMapToggle(entry, calendarTaskSettings) {
 }
 
 function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
+  const { sectionId, subsectionId } = resolveCalendarTaskDestination(state.settingsCache, calendarTaskSettings);
   const selectRow = document.createElement("div");
   selectRow.className = "calendar-sync-task-fields";
   selectRow.setAttribute("data-test-skedpal", "google-calendar-task-selects");
@@ -176,7 +176,7 @@ function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
   sectionLabel.setAttribute("data-test-skedpal", "google-calendar-task-section-label");
   const sectionSelect = buildCalendarSectionSelect(
     entry.id || "",
-    calendarTaskSettings.sectionId || ""
+    sectionId
   );
   sectionField.appendChild(sectionLabel);
   sectionField.appendChild(sectionSelect);
@@ -189,8 +189,8 @@ function buildCalendarTaskSelectRow(entry, calendarTaskSettings) {
   subsectionLabel.setAttribute("data-test-skedpal", "google-calendar-task-subsection-label");
   const subsectionSelect = buildCalendarSubsectionSelect(
     entry.id || "",
-    calendarTaskSettings.sectionId || "",
-    calendarTaskSettings.subsectionId || ""
+    sectionId,
+    subsectionId
   );
   subsectionField.appendChild(subsectionLabel);
   subsectionField.appendChild(subsectionSelect);
@@ -389,7 +389,9 @@ function handleCalendarTaskSectionChange(target, updateCalendarTaskSettings) {
 }
 function handleCalendarTaskSubsectionChange(target, updateCalendarTaskSettings) {
   const calendarId = target?.dataset?.calendarId || "";
-  updateCalendarTaskSettings(calendarId, { subsectionId: target?.value || "" });
+  const row = target?.closest?.(GOOGLE_CALENDAR_SETTING_ROW_SELECTOR);
+  const sectionId = row?.querySelector?.("[data-calendar-task-section]")?.value;
+  updateCalendarTaskSettings(calendarId, { sectionId, subsectionId: target?.value || "" });
 }
 function handleCalendarRemoveClick(target, persistSettingsSafely) {
   const row = target?.closest?.(GOOGLE_CALENDAR_SETTING_ROW_SELECTOR);

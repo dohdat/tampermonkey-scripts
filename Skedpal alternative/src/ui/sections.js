@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, saveSettings } from "../data/db.js";
-import { deleteSectionAndUnassignTasks } from "../data/sections.js";
+import { deleteSectionAndReassignTasks } from "../data/sections.js";
 import { getSubsectionReferenceLinks } from "../core/subsection-reference-links.js";
 import {
   DEFAULT_TASK_DURATION_MIN,
@@ -451,10 +451,10 @@ export async function handleRemoveSection(id) {
   const sections = state.settingsCache.sections || [];
   const target = sections.find((s) => s.id === id);
   if (!target || sections.length <= 1) {return;}
-  if (!confirm(`Delete "${target.name || "Untitled section"}" and its subsections? Its tasks will move to No section.`)) {return;}
+  if (!confirm(`Delete "${target.name || "Untitled section"}" and its subsections? Its tasks will move to the first remaining section.`)) {return;}
   sectionDeletionPending = true;
   try {
-    const { settings, deleted } = await deleteSectionAndUnassignTasks(id);
+    const { settings, deleted } = await deleteSectionAndReassignTasks(id);
     state.settingsCache = settings;
     if (!deleted) {showNotificationBanner(LAST_SECTION_DELETE_BLOCKED_MESSAGE);}
     renderSections();

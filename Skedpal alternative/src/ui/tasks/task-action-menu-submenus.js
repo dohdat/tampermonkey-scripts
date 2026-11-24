@@ -505,8 +505,7 @@ export function buildDueTaskMenuItem(task) {
 }
 
 export function buildMoveTaskMenuItem(task, settings = {}) {
-  const moveOptionDefs = buildBulkEditMoveOptionDefs(settings)
-    .filter((optionDef) => optionDef.value !== "");
+  const moveOptionDefs = buildBulkEditMoveOptionDefs(settings);
   const currentMoveValue = encodeBulkEditMoveTarget(
     task.section || "",
     task.section ? task.subsection || "" : ""

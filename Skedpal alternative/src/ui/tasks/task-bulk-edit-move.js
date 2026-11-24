@@ -11,12 +11,10 @@ export function decodeBulkEditMoveTarget(value) {
   try {
     const parsed = JSON.parse(value);
     const [sectionValue, subsectionValue, extraValue] = Array.isArray(parsed) ? parsed : [];
-    if (sectionValue === undefined || subsectionValue === undefined || extraValue !== undefined) {
+    if (typeof sectionValue !== "string" || !sectionValue.trim() || typeof subsectionValue !== "string" || extraValue !== undefined) {
       return { section: null, subsection: null };
     }
-    const section = sectionValue || "";
-    const subsection = section ? subsectionValue || "" : "";
-    return { section, subsection };
+    return { section: sectionValue, subsection: subsectionValue };
   } catch (_error) {
     return { section: null, subsection: null };
   }
@@ -51,7 +49,7 @@ function buildSubsectionMoveOptionDefs(
     ]));
 }
 
-function buildSectionMoveOptionDefs(settings = {}) {
+export function buildBulkEditMoveOptionDefs(settings = {}) {
   const sections = Array.isArray(settings.sections) ? settings.sections : [];
   return sections.flatMap((section) => {
     if (!section?.id) {return [];}
@@ -63,26 +61,13 @@ function buildSectionMoveOptionDefs(settings = {}) {
       ),
       ...buildSubsectionMoveOptionDefs(settings?.subsections?.[section.id] || [], section.id)
     ];
-  }).filter(Boolean);
-}
-
-export function buildBulkEditMoveOptionDefs(settings = {}) {
-  return [
-    buildMoveOptionDef(
-      encodeBulkEditMoveTarget("", ""),
-      "No section",
-      "task-bulk-edit-move-to-option-no-section"
-    ),
-    ...buildSectionMoveOptionDefs(settings)
-  ];
+  });
 }
 
 export function applyBulkEditMoveUpdate(next, task, values) {
-  if (values.section === undefined && values.subsection === undefined) {
-    return false;
-  }
-  const nextSection = values.section || "";
-  const nextSubsection = nextSection ? values.subsection || "" : "";
+  if (!values.section || values.subsection === null) {return false;}
+  const nextSection = values.section;
+  const nextSubsection = values.subsection || "";
   const currentSection = task.section || "";
   const currentSubsection = task.subsection || "";
   if (currentSection === nextSection && currentSubsection === nextSubsection) {
@@ -120,7 +105,8 @@ export function applyBulkEditMoveMetadataUpdate(next, task, values, context = {}
 }
 
 export function validateBulkEditMoveTarget(values) {
-  if (values.section === null || values.subsection === null) {
+  if (values.section === undefined && values.subsection === undefined) {return "";}
+  if (!values.section || values.subsection === null) {
     return "Select a valid move destination.";
   }
   return "";

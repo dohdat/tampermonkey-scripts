@@ -90,6 +90,38 @@ describe("task reminder modal position", () => {
     assert.strictEqual(panel.style.maxHeight, "212px");
   });
 
+  it("keeps bulk reminders above the active toolbar, including keyboard opens on shorter screens", () => {
+    const originalBulkToolbar = domRefs.taskBulkEditBanner;
+    const originalSelectionToolbar = domRefs.taskSelectionBanner;
+    const modal = new FakeElement();
+    const panel = new FakeElement();
+    panel.attributes = { "data-test-skedpal": "task-reminder-panel" };
+    panel.getBoundingClientRect = () => ({ width: 360, height: 420 });
+    modal.appendChild(panel);
+    domRefs.taskReminderModal = modal;
+    domRefs.taskBulkEditBanner = {
+      getBoundingClientRect: () => ({ left: 300, top: 640, width: 680, height: 46 })
+    };
+    try {
+      applyReminderPanelPosition({ x: 700, y: 655 }, { avoidTaskToolbar: true });
+      assert.strictEqual(panel.style.top, "208px");
+      assert.strictEqual(panel.style.maxHeight, "420px");
+
+      window.innerHeight = 340;
+      domRefs.taskBulkEditBanner = { getBoundingClientRect: () => ({ height: 0 }) };
+      domRefs.taskSelectionBanner = {
+        getBoundingClientRect: () => ({ left: 300, top: 280, width: 680, height: 46 })
+      };
+      applyReminderPanelPosition(null, { avoidTaskToolbar: true });
+      assert.strictEqual(panel.style.left, "460px");
+      assert.strictEqual(panel.style.top, "12px");
+      assert.strictEqual(panel.style.maxHeight, "256px");
+    } finally {
+      domRefs.taskBulkEditBanner = originalBulkToolbar;
+      domRefs.taskSelectionBanner = originalSelectionToolbar;
+    }
+  });
+
   it("safely no-ops when the reminder panel is unavailable", () => {
     domRefs.taskReminderModal = new FakeElement();
 

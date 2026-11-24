@@ -13,6 +13,8 @@ import { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } 
 import { showTimeMapModal, hideTimeMapModal, initTimeMapModalInteractions } from "../time-map-modal.js";
 import { hideActiveTooltip } from "../tooltip.js";
 import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
+import { getBulkEditNodes } from "./task-bulk-edit-form.js";
+import { closeBulkEditNestedFieldPopovers } from "./task-bulk-edit-popovers.js";
 import { filterTaskTimeMapOverrides, readBulkEditTimeMapOverrides, readSubsectionTimeMapOverrides, readTaskTimeMapOverrides, writeBulkEditTimeMapOverrides, writeSubsectionTimeMapOverrides, writeTaskTimeMapOverrides } from "./task-timemap-overrides-state.js";
 
 let activeTimeMapId = "";
@@ -369,7 +371,9 @@ function handleBulkEditTimeMapOptionClick(event) {
   if (!button) {return;}
   event.preventDefault();
   event.stopPropagation();
-  openOverrideModal(button.dataset.taskBulkEditTimemapOverride, "bulk-edit");
+  if (openOverrideModal(button.dataset.taskBulkEditTimemapOverride, "bulk-edit")) {
+    closeBulkEditNestedFieldPopovers(getBulkEditNodes());
+  }
 }
 
 function handleBulkEditTimeMapOptionChange(event) {

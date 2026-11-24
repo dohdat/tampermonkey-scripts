@@ -56,6 +56,16 @@ function readTimeMapMarkupSources() {
 }
 
 describe("task modal layout", () => {
+  it("anchors modal close buttons and reserves space in their headers", () => {
+    const styles = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(styles.includes(".task-modal>.task-modal__panel:where(:has(.dialog-close-btn)){position:relative}"));
+    assert.match(styles, /\.task-modal__panel>:is\(\.task-modal__header,\[data-test-skedpal="chat-skill-modal-header"\]\) \.dialog-close-btn,[^{]*\{\s*position:absolute;top:var\(--space-0-75\);right:var\(--space-0-75\)/);
+    assert.match(styles, /:not\(\.calendar-event-modal__header\):has\(\.dialog-close-btn\),[^{]*\{[^}]*padding-inline-end:calc\(var\(--space-0-75\) \+ var\(--size-28px\) \+ var\(--space-0-55\)\)/);
+    assert.match(styles, /\.calendar-event-modal__actions\{[^}]*padding-inline-end:calc\(var\(--size-28px\) \+ var\(--space-0-15\)\)/);
+    assert.ok(styles.includes(".timemap-editor-fallback-header>.timemap-editor-fallback-close{position:absolute;top:0;right:0}"));
+  });
+
   it("gives quick-add saves a stable visual handoff", () => {
     const css = readProjectFile("styles", "tailwind.css");
     assert.ok(css.includes('.task-add-row--saving{opacity:.74;transition:opacity var(--motion-fast) ease}'));

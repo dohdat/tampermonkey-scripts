@@ -40,26 +40,29 @@ export function buildMenuToggleButton(taskId, menuId) {
   return menuToggleBtn;
 }
 
-function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color }) {
+function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color, showShortcutHint = true }) {
   const btn = document.createElement("button");
   const shortcut = Object.keys(TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS)
     .find((key) => TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS[key] === testAttr)?.toUpperCase();
+  const shortcutHint = showShortcutHint ? shortcut : "";
   btn.type = "button";
   Object.entries(dataset || {}).forEach(([key, value]) => {
     btn.dataset[key] = value;
   });
   btn.setAttribute("role", "menuitem");
   btn.className = "task-action-menu-item";
-  btn.setAttribute("data-skedpal-tooltip", shortcut ? `${label} (${shortcut})` : label);
+  btn.setAttribute("data-skedpal-tooltip", shortcutHint ? `${label} (${shortcutHint})` : label);
   btn.setAttribute("data-test-skedpal", testAttr);
   btn.innerHTML = `${iconSvg}<span data-test-skedpal="${testAttr}-label">${label}</span>`;
   if (shortcut) {
     btn.setAttribute("aria-keyshortcuts", shortcut);
+  }
+  if (shortcutHint) {
     const key = document.createElement("kbd");
     key.className = "task-action-menu-shortcut";
     key.setAttribute("aria-hidden", "true");
     key.setAttribute("data-test-skedpal", `${testAttr}-shortcut`);
-    key.textContent = shortcut;
+    key.textContent = shortcutHint;
     btn.appendChild(key);
   }
   if (color) {btn.style.color = color;}
@@ -167,7 +170,8 @@ export function buildTaskActionsMenu(task) {
       label: "Delete",
       dataset: { delete: task.id },
       iconSvg: removeIconSvg,
-      testAttr: "task-menu-delete"
+      testAttr: "task-menu-delete",
+      showShortcutHint: false
     })
   ].forEach((btn) => menu.appendChild(btn));
   return menu;

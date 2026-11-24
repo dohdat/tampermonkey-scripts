@@ -9,7 +9,7 @@ import {
   toDateInputValue,
   toDateTimeInputValue
 } from "./date-picker-utils.js";
-import { DATE_PICKER_UNTIL_RELEASE_LABEL, ENTER_KEY, ESC_KEY, NEXT_MONTH_OFFSET, SPACE_KEY } from "../constants.js";
+import { BULK_EDIT_HOLD_DATE_INPUT_TEST_ID, DATE_PICKER_UNTIL_RELEASE_LABEL, ENTER_KEY, ESC_KEY, NEXT_MONTH_OFFSET, SPACE_KEY } from "../constants.js";
 import { buildReportDelaySuggestions } from "./date-picker-suggestions.js";
 import {
   buildIndefiniteQuickPickOption,
@@ -584,6 +584,7 @@ function buildHandlers(state, nodes, quickPickMap, cleanup) {
   function onKeydown(event) {
     if (event.key !== ESC_KEY) {return;}
     if (nodes.modal.classList.contains("hidden")) {return;}
+    if (state.activeInput?.dataset?.testSkedpal === BULK_EDIT_HOLD_DATE_INPUT_TEST_ID) {event.preventDefault?.();}
     closeDatePicker(state, nodes);
   }
 

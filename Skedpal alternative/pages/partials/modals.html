@@ -1,3 +1,20 @@
+<dialog
+  id="task-bulk-duplicate-dialog"
+  class="task-modal__panel task-modal__panel--surface task-bulk-duplicate-dialog"
+  aria-labelledby="task-bulk-duplicate-title"
+  aria-describedby="task-bulk-duplicate-description"
+  data-test-skedpal="task-bulk-duplicate-dialog"
+>
+  <form method="dialog" data-test-skedpal="task-bulk-duplicate-form">
+    <h2 id="task-bulk-duplicate-title" data-test-skedpal="task-bulk-duplicate-title">Duplicate selected tasks?</h2>
+    <p id="task-bulk-duplicate-description" data-test-skedpal="task-bulk-duplicate-description">Subtasks are included in the copies.</p>
+    <div class="task-modal__actions" data-test-skedpal="task-bulk-duplicate-actions">
+      <button type="submit" value="cancel" class="btn muted" autofocus data-test-skedpal="task-bulk-duplicate-cancel">Cancel</button>
+      <button type="submit" value="duplicate" class="btn primary" data-test-skedpal="task-bulk-duplicate-confirm">Duplicate</button>
+    </div>
+  </form>
+</dialog>
+
 <div
   id="section-modal"
   class="task-modal hidden"

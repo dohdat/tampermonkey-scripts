@@ -315,6 +315,7 @@ describe("task bulk edit", () => {
     let closed = 0;
 
     const duplicated = await runBulkEditDuplicateAction(["task-1", "task-2"], {
+      confirmDuplicate: async () => true,
       duplicateTaskTrees: async () => ({
         rootIds: ["task-1", "task-2"],
         duplicates: [{ id: "copy-1" }, { id: "copy-2" }]
@@ -338,6 +339,7 @@ describe("task bulk edit", () => {
     const notices = [];
 
     const duplicated = await runBulkEditDuplicateAction(["task-1"], {
+      confirmDuplicate: async () => true,
       duplicateTaskTrees: async () => ({
         rootIds: [],
         duplicates: []
@@ -1489,20 +1491,19 @@ describe("task bulk edit", () => {
     assert.strictEqual(elements["task-bulk-edit-move-to-search"].value, "");
     assert.strictEqual(elements["task-bulk-edit-move-to-panel"].classList.contains("hidden"), true);
     assert.strictEqual(elements["task-bulk-edit-move-to-trigger"].getAttribute("aria-expanded"), "false");
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 5);
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 4);
     assert.notStrictEqual(elements["task-bulk-edit-move-to-options"].children[0].dataset.moveValue, "");
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[0].children[0].children[0].textContent, "No section");
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[1].children[0].children[0].textContent, "Work");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[0].children[0].children[0].textContent, "Work");
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[2].children[0].children[0].textContent,
+      elements["task-bulk-edit-move-to-options"].children[1].children[0].children[0].textContent,
       "Projects"
     );
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[2].disabled, true);
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[1].disabled, true);
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[3].children[0].children[0].textContent,
+      elements["task-bulk-edit-move-to-options"].children[2].children[0].children[0].textContent,
       "Planning"
     );
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[4].children[0].children[0].textContent, "Home");
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children[3].children[0].children[0].textContent, "Home");
 
     elements["task-bulk-edit-cancel"].click();
   });
@@ -1546,13 +1547,13 @@ describe("task bulk edit", () => {
       target: elements["task-bulk-edit-move-to-search"]
     });
 
-    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 5);
+    assert.strictEqual(elements["task-bulk-edit-move-to-options"].children.length, 4);
     assert.strictEqual(
       elements["task-bulk-edit-move-to-options"].children[0].classList.contains("hidden"),
       true
     );
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[3].classList.contains("hidden"),
+      elements["task-bulk-edit-move-to-options"].children[2].classList.contains("hidden"),
       false
     );
     assert.strictEqual(
@@ -1565,15 +1566,15 @@ describe("task bulk edit", () => {
     );
 
     elements["task-bulk-edit-move-to-options"].trigger("click", {
-      target: elements["task-bulk-edit-move-to-options"].children[3]
+      target: elements["task-bulk-edit-move-to-options"].children[2]
     });
 
     assert.strictEqual(
       elements["task-bulk-edit-move-to"].value,
-      elements["task-bulk-edit-move-to-options"].children[3].dataset.moveValue
+      elements["task-bulk-edit-move-to-options"].children[2].dataset.moveValue
     );
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[3].attributes["aria-pressed"],
+      elements["task-bulk-edit-move-to-options"].children[2].attributes["aria-pressed"],
       "true"
     );
     assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to · Planning");
@@ -1606,7 +1607,7 @@ describe("task bulk edit", () => {
 
     openBulkEditBanner("task-move-reset");
     elements["task-bulk-edit-move-to-options"].trigger("click", {
-      target: elements["task-bulk-edit-move-to-options"].children[3]
+      target: elements["task-bulk-edit-move-to-options"].children[2]
     });
     assert.strictEqual(elements["task-bulk-edit-move-to-summary"].textContent, "Move to · Planning");
 
@@ -1620,7 +1621,7 @@ describe("task bulk edit", () => {
       "false"
     );
     assert.strictEqual(
-      elements["task-bulk-edit-move-to-options"].children[3].attributes["aria-pressed"],
+      elements["task-bulk-edit-move-to-options"].children[2].attributes["aria-pressed"],
       "false"
     );
 

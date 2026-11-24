@@ -152,17 +152,54 @@ describe("task bulk edit actions", () => {
     assert.strictEqual(attempted, false);
   });
 
-  it("uses the default confirm prompt when no task ids are available", async () => {
-    let confirmationMessage = "";
-    global.window.confirm = (message) => {
-      confirmationMessage = message;
-      return false;
-    };
-
-    const duplicated = await runBulkEditDuplicateAction([]);
+  it("skips confirmation when no tasks are selected", async () => {
+    const duplicated = await runBulkEditDuplicateAction([], {
+      confirmDuplicate: () => assert.fail("No confirmation is needed")
+    });
 
     assert.strictEqual(duplicated, false);
-    assert.strictEqual(confirmationMessage, "Duplicate selected tasks?");
+  });
+
+  it("waits for the in-app duplicate dialog and copies only on confirmation", async () => {
+    const title = new FakeElement();
+    const listeners = new Map();
+    const dialog = {
+      open: false,
+      returnValue: "duplicate",
+      querySelector: () => title,
+      showModal() { this.open = true; },
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      removeEventListener: (type) => listeners.delete(type)
+    };
+    document.getElementById = (id) => id === "task-bulk-duplicate-dialog" ? dialog : null;
+    let copiedIds = null;
+    const duplicate = () => runBulkEditDuplicateAction(["task-1", "task-2", "task-1"], {
+      duplicateTaskTrees: async (taskIds) => {
+        copiedIds = taskIds;
+        return { rootIds: taskIds };
+      },
+      showNotificationBanner() {},
+      loadTasks: async () => {},
+      maybeAutoSortSubsectionOnAdd: async () => {}
+    });
+
+    const cancelled = duplicate();
+    assert.strictEqual(title.textContent, "Duplicate 2 selected tasks?");
+    assert.strictEqual(dialog.returnValue, "");
+    assert.strictEqual(await duplicate(), false);
+    assert.strictEqual(copiedIds, null);
+    dialog.open = false;
+    listeners.get("close")();
+    assert.strictEqual(await cancelled, false);
+    assert.strictEqual(listeners.size, 0);
+
+    const confirmed = duplicate();
+    dialog.open = false;
+    dialog.returnValue = "duplicate";
+    listeners.get("close")();
+    assert.strictEqual(await confirmed, true);
+    assert.deepStrictEqual(copiedIds, ["task-1", "task-2"]);
+    assert.strictEqual(listeners.size, 0);
   });
 
   it("uses the default notification banner when no override is supplied", async () => {
@@ -229,6 +266,29 @@ describe("task bulk edit actions", () => {
     assert.strictEqual(taskReminderModal.classList.contains("hidden"), false);
     assert.strictEqual(taskReminderTitle.textContent, "Add reminders");
     assert.strictEqual(taskReminderSaveBtn.textContent, "Add reminders");
+  });
+
+  it("dismisses the More menu when the bulk reminder opens", () => {
+    const originalBanner = domRefs.taskBulkEditBanner;
+    const morePanel = new FakeElement();
+    const moreTrigger = new FakeElement();
+    moreTrigger.setAttribute("aria-expanded", "true");
+    const menuNodes = {
+      '[data-test-skedpal="task-bulk-edit-more-panel"]': morePanel,
+      '[data-test-skedpal="task-bulk-edit-more-trigger"]': moreTrigger
+    };
+    domRefs.taskBulkEditBanner = {
+      querySelector: (selector) => menuNodes[selector] || null
+    };
+    try {
+      runBulkEditReminderAction([], null, { openBulkTaskReminderModal: () => false });
+      assert.strictEqual(morePanel.classList.contains("hidden"), false);
+      runBulkEditReminderAction(["task-1", "task-2"], null, { openBulkTaskReminderModal: () => true });
+      assert.strictEqual(morePanel.classList.contains("hidden"), true);
+      assert.strictEqual(moreTrigger.attributes["aria-expanded"], "false");
+    } finally {
+      domRefs.taskBulkEditBanner = originalBanner;
+    }
   });
 
   it("puts each selected task on hold and reports the updated count", async () => {

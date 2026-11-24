@@ -2324,7 +2324,7 @@ describe("task sortable", () => {
       path.join(projectRoot, "styles", "tailwind.input.css"),
       "utf8"
     );
-    const selectedRule = cssSource.match(/\.task-card-shell\.sortable-selected:not\([^\n]+\{[^}]+\}/)?.[0] || "";
+    const selectedRule = cssSource.match(/\.task-card-shell:is\(\.sortable-selected,[^\n]+:not\([^\n]+\{[^}]+\}/)?.[0] || "";
     assert.ok(selectedRule.includes("--task-card-selected-fill:var(--card-selection-fill)"));
     assert.ok(selectedRule.includes("background-color:var(--task-card-selected-fill)"));
     assert.ok(selectedRule.includes(".sortable-ghost,.sortable-chosen,.sortable-drag,:has(.task-title-row--editing)"));

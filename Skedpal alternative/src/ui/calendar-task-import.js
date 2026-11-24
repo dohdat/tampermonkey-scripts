@@ -11,6 +11,7 @@ import {
   getDeletedGoogleCalendarTaskTimestamp
 } from "../core/google-calendar-task-completions.js";
 import { getNextOrder, normalizeSubtaskScheduleMode } from "./utils.js";
+import { resolveCalendarTaskDestination } from "./settings-google-calendar-task-settings.js";
 import { sanitizeTaskNotesHtml } from "./tasks/task-notes.js";
 
 function getCalendarTaskSettingsMap(settings) {
@@ -403,6 +404,7 @@ function buildCalendarTaskUpdateForEvent(event, settings, tasksSnapshot, tasksBy
   if (!calendarId) {return null;}
   const taskSettings = getCalendarTaskSettings(settings, calendarId);
   if (!taskSettings.treatAsTasks) {return null;}
+  const destination = resolveCalendarTaskDestination(settings, taskSettings);
   const taskId = buildGoogleCalendarTaskId(calendarId, event.id);
   const { existingTask, effectiveExistingTask, skipCreate } = resolveImportedTaskState(
     taskId,
@@ -414,12 +416,11 @@ function buildCalendarTaskUpdateForEvent(event, settings, tasksSnapshot, tasksBy
   if (!existingTask && !shouldCreateTaskForEvent(event, now, taskSettings.taskLookbackDays)) {
     return null;
   }
-  const order = resolveTaskOrder(effectiveExistingTask, taskSettings, tasksSnapshot);
+  const order = resolveTaskOrder(effectiveExistingTask, destination, tasksSnapshot);
   const payload = buildCalendarTaskPayload({
     event,
     settings,
-    sectionId: taskSettings.sectionId || "",
-    subsectionId: taskSettings.subsectionId || "",
+    ...destination,
     existingTask: effectiveExistingTask,
     order,
     now

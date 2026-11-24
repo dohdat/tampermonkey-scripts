@@ -7,6 +7,7 @@ global.document = {
 };
 
 const { getCalendarEventStyles } = await import("../src/ui/calendar-render.js");
+const { applyTaskBackgroundStyle } = await import("../src/ui/tasks/task-card-styles.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { themeColors } = await import("../src/ui/theme.js");
 const { TASK_PRIORITY_COLOR_HEX } = await import("../src/core/constants.js");
@@ -60,6 +61,24 @@ describe("calendar event styles", () => {
       backgroundColor: `color-mix(in srgb, ${themeColors.slate400} var(--calendar-event-tint, 12%), var(--color-slate-800))`,
       borderColor: themeColors.slate400
     });
+  });
+
+  it("uses the calendar task fill on task rows for every background mode", () => {
+    const previousMode = state.settingsCache.taskBackgroundMode;
+    const timeMapColor = "#22c55e";
+    const task = { priority: 3, timeMapIds: ["tm-1"] };
+    const event = { priority: 3, timeMapId: "tm-1" };
+    try {
+      for (const mode of ["priority", "timemap", "none"]) {
+        state.settingsCache.taskBackgroundMode = mode;
+        const card = { style: {} };
+        applyTaskBackgroundStyle(card, task, new Map([["tm-1", { color: timeMapColor }]]));
+        const calendar = getCalendarEventStyles(event, new Map([["tm-1", timeMapColor]]));
+        assert.strictEqual(card.style.backgroundColor, calendar.backgroundColor, mode);
+      }
+    } finally {
+      state.settingsCache.taskBackgroundMode = previousMode;
+    }
   });
 
   it("assigns consistent styles for external calendar events", () => {

@@ -8,13 +8,11 @@ import {
   CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES,
   EIGHT,
   HOURS_PER_DAY,
-  REPORT_PRIORITY_RGB_VAR_BY_VALUE,
   MINUTES_PER_HOUR,
   ONE_TWENTY,
   SIXTEEN,
   TWENTY,
   TWO_FIFTY_FIVE,
-  TWELVE,
   removeIconSvg,
   pinActiveIconSvg,
   pinIconSvg,
@@ -26,6 +24,7 @@ import { GOOGLE_CALENDAR_EVENT_COLORS, SRGB_CONTRAST } from "../core/constants.j
 import { buildCalendarHeader } from "./calendar-header.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
+import { buildTintedCardBackground, getTaskBackgroundStyles } from "./task-background-styles.js";
 import { state } from "./state/page-state.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
 import { formatEventStartTime, formatEventTimeRange } from "./calendar-event-formatting.js";
@@ -66,27 +65,6 @@ const FALLBACK_EXTERNAL_RGB_VARS = [
   "--color-green-400-rgb",
   "--color-orange-400-rgb"
 ];
-
-function resolveTaskBackgroundMode() {
-  const mode = state.settingsCache?.taskBackgroundMode || "priority";
-  if (mode === "priority" || mode === "timemap" || mode === "none") {
-    return mode;
-  }
-  return "priority";
-}
-
-function resolvePriorityBackgroundColor(priorityValue) {
-  const rgbVar = REPORT_PRIORITY_RGB_VAR_BY_VALUE[priorityValue];
-  return rgbVar
-    ? `var(--calendar-priority-${priorityValue}-fill, ${buildOpaqueCalendarEventBackground(`rgb(var(${rgbVar}))`)})`
-    : "";
-}
-
-function buildOpaqueCalendarEventBackground(color) {
-  return color
-    ? `color-mix(in srgb, ${color} var(--calendar-event-tint, ${TWELVE}%), var(--color-slate-800))`
-    : "";
-}
 
 function getPaletteIndex(value, count) {
   if (!count) {return 0;}
@@ -131,7 +109,7 @@ function getExternalEventStyles(event, tintExternalFill) {
     normalizeHexColor(event.colorHex);
   if (colorHex) {
     return {
-      backgroundColor: tintExternalFill ? buildOpaqueCalendarEventBackground(colorHex) : colorHex,
+      backgroundColor: tintExternalFill ? buildTintedCardBackground(colorHex) : colorHex,
       borderColor: colorHex,
       color: colorHex,
       foregroundColor: tintExternalFill ? undefined : getExternalEventForeground(colorHex)
@@ -143,7 +121,7 @@ function getExternalEventStyles(event, tintExternalFill) {
   );
   const rgbVar = FALLBACK_EXTERNAL_RGB_VARS[fallbackIndex];
   return {
-    backgroundColor: buildOpaqueCalendarEventBackground(`rgb(var(${rgbVar}))`),
+    backgroundColor: buildTintedCardBackground(`rgb(var(${rgbVar}))`),
     borderColor: `rgb(var(${rgbVar}))`,
     color: `rgb(var(${rgbVar}))`
   };
@@ -153,27 +131,8 @@ export function getCalendarEventStyles(event, timeMapColorById, { tintExternalFi
   if (event?.source === "external") {
     return getExternalEventStyles(event, tintExternalFill);
   }
-  const backgroundMode = resolveTaskBackgroundMode();
-  if (backgroundMode === "priority") {
-    const color = resolvePriorityBackgroundColor(Number(event?.priority) || 0);
-    if (!color) {return null;}
-    return {
-      backgroundColor: color,
-      borderColor: `rgb(var(${REPORT_PRIORITY_RGB_VAR_BY_VALUE[Number(event?.priority) || 0]}))`
-    };
-  }
-  if (backgroundMode === "none") {
-    return {
-      backgroundColor: buildOpaqueCalendarEventBackground(themeColors.slate400),
-      borderColor: themeColors.slate400
-    };
-  }
-  const color = timeMapColorById?.get?.(event?.timeMapId || "");
-  if (!color) {return null;}
-  return {
-    backgroundColor: buildOpaqueCalendarEventBackground(color),
-    borderColor: color
-  };
+  const timeMapColor = timeMapColorById?.get?.(event?.timeMapId || "");
+  return getTaskBackgroundStyles(event?.priority, timeMapColor);
 }
 
 function formatHourLabel(hour) {

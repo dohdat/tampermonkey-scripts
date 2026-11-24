@@ -10,6 +10,7 @@ import {
   eyeOffIconSvg,
   removeIconSvg
 } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
 
 export const TASK_CALENDAR_EVENT_ACTION_VISIBILITY = Object.freeze({
   complete: true,
@@ -97,6 +98,17 @@ export function applyCalendarEventActionIcons(buttons = [], setTooltip) {
     const action = button?.dataset?.calendarEventAction;
     const config = action ? CALENDAR_EVENT_ACTION_ICON_MAP[action] : null;
     if (!button || !config) {return;}
+    if (action === "zoom") {
+      button.textContent = "";
+      buildIconButton({
+        button,
+        label: config.tooltip,
+        iconSvg: config.iconSvg,
+        iconTestId: "calendar-event-modal-zoom-icon",
+        labelTestId: "calendar-event-modal-zoom-label"
+      });
+      return;
+    }
     renderCalendarEventAction(button, getCalendarEventActionIconMarkup(action, config), config.tooltip, setTooltip);
   });
 }

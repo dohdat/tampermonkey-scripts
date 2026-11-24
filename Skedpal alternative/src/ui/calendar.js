@@ -551,7 +551,7 @@ export function cleanupCalendarView() {
   calendarViewInitialized = false;
 }
 
-export function initCalendarView() {
+export function initCalendarView(defaultViewMode = CALENDAR_DEFAULT_VIEW_MODE) {
   if (calendarViewInitialized) {
     return renderCalendar();
   }
@@ -559,7 +559,7 @@ export function initCalendarView() {
   state.calendarViewMode = resolveInitialCalendarViewMode(
     isCalendarSplitVisible(),
     CALENDAR_SPLIT_VIEW_MODE,
-    CALENDAR_DEFAULT_VIEW_MODE
+    defaultViewMode
   );
   const {
     calendarPrevBtn,

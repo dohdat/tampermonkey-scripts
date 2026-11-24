@@ -40,7 +40,6 @@ import {
   setCalendarModalValue
 } from "./calendar-event-modal-ui.js";
 import { showNotificationBanner } from "./notifications.js";
-import { getPriorityShortLabel } from "./tasks/task-priority-dropdown.js";
 import { deferScheduledTaskToDate } from "./calendar-event-modal-task-actions.js";
 import { clearTaskDateFromCalendarModal } from "./calendar-event-modal-date-actions.js";
 import {
@@ -150,17 +149,6 @@ function setDeferInputVisibility(visible) {
   if (!visible) {setCalendarEventModalDeferPickerContext(resolveCalendarModalRef(domRefs.calendarEventModalDeferInput, "calendar-event-modal-defer-date"), "");}
 }
 
-function setCalendarEventPriorityBadge(task) {
-  const badge = domRefs.calendarEventModalPriority;
-  if (!badge) {return;}
-  const value = Number(task?.priority) || 0;
-  const label = value ? getPriorityShortLabel(value) : "";
-  badge.textContent = label;
-  badge.dataset.priority = value ? String(value) : "";
-  badge.hidden = !label;
-  badge.classList?.toggle("hidden", !label);
-}
-
 function showCalendarEventModal(calendarEventModal) {
   if (calendarEventModal?.classList) {
     clearCalendarEventModalDatePickerSuspension(calendarEventModal);
@@ -209,7 +197,6 @@ async function triggerCalendarEventShortcutAction(action) {
 function applyCalendarEventModalFields(task, eventMeta) {
   const displayTask = { ...task, notes: getTaskNotesForRepeatOccurrence(task, eventMeta) };
   const model = buildTaskCalendarEventModalModel(displayTask, eventMeta);
-  setCalendarEventPriorityBadge(displayTask);
   setCalendarModalText(
     domRefs.calendarEventModalTitle,
     "calendar-event-modal-title",
@@ -307,7 +294,6 @@ export function openCalendarEventModal(eventMeta, anchorEl = null) {
   setSelectedCalendarEventAnchor(anchorEl);
   setActiveTaskCalendarEventModalState(task, eventMeta);
   setCalendarModalToolbarVisibility(domRefs.calendarEventModalToolbar, true);
-  setCalendarEventPriorityBadge(null);
   const actionButtons = getCalendarEventActionButtons(calendarEventModal);
   setActionButtonVisibility(actionButtons, TASK_CALENDAR_EVENT_ACTION_VISIBILITY);
   setDeferInputVisibility(true);
@@ -333,7 +319,6 @@ export function openExternalEventModal(event, anchorEl = null) {
   });
   setExternalCalendarEventCollapseButtonState(actionButtons, event.collapsed, setActionButtonTooltip);
   setDeferInputVisibility(false);
-  setCalendarEventPriorityBadge(null);
   const model = buildExternalCalendarEventModalModel(event);
   setCalendarModalText(
     domRefs.calendarEventModalTitle,
@@ -580,11 +565,6 @@ export function initCalendarEventModal() {
   });
   const calendarEventModalCloseButtons = getCalendarEventCloseButtons(calendarEventModal);
   const calendarEventModalActionButtons = getCalendarEventActionButtons(calendarEventModal);
-  const title = resolveCalendarModalRef(domRefs.calendarEventModalTitle, "calendar-event-modal-title");
-  if (title) {
-    title.addEventListener("dblclick", handleZoomAction);
-    calendarEventModalCleanupFns.push(() => title.removeEventListener("dblclick", handleZoomAction));
-  }
   const calendarEventModalComplete = resolveCalendarModalRef(
     domRefs.calendarEventModalComplete,
     "calendar-event-modal-complete-checkbox"

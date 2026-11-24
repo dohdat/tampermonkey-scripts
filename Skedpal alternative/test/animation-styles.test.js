@@ -86,14 +86,16 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:1;pointer-events:auto}"));
   });
 
-  it("changes the fill of selected calendar events without changing their visible bounds", () => {
+  it("uses a shared selection fill for calendar events and task cards", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const selectedRule = css.match(/\.calendar-event--selected\{[^}]+\}/)?.[0] || "";
 
-    assert.match(selectedRule, /background-color:color-mix\(in srgb,var\(--calendar-event-accent-color,var\(--color-sky-400\)\)/);
+    assert.match(selectedRule, /background-color:var\(--card-selection-fill\)!important/);
+    assert.match(css, /\.calendar-event,\.task-card-surface\{\s*--card-selection-base:rgb\(var\(--color-white-rgb\)\);\s*--card-selection-tint:48%;\s*--card-selection-fill:color-mix\(in srgb,var\(--calendar-event-accent-color,var\(--task-card-accent-color,var\(--color-sky-400\)\)\) var\(--card-selection-tint\),var\(--card-selection-base\)\)/);
+    assert.match(css, /:root\[data-theme-mode="dark"\] :is\(\.calendar-event:not\(\.calendar-event--external\),\.task-card-surface\)\{\s*--card-selection-base:var\(--color-slate-950\);\s*--card-selection-tint:38%/);
     assert.doesNotMatch(selectedRule, /\b(?:border[\w-]*|transform|padding[\w-]*|inset[\w-]*):/);
     assert.doesNotMatch(css, /(?:^|\n)\.calendar-event--selected::(?:before|after)\{/);
-    assert.match(css, /:root\[data-theme-mode="dark"\] \.calendar-event--selected:not\(\.calendar-event--external\)\{\s*--calendar-selection-ink:var\(--color-white-rgb\);\s*--calendar-selection-base:var\(--color-slate-950\)/);
+    assert.match(css, /:root\[data-theme-mode="dark"\] \.calendar-event--selected:not\(\.calendar-event--external\)\{\s*--calendar-selection-ink:var\(--color-white-rgb\)/);
     assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:enabled\{color:rgb\(var\(--calendar-selection-ink\)\)/);
     assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:enabled:is\(:hover,:focus-visible,\.calendar-event-complete--checked\)\{background:rgba\(var\(--calendar-selection-ink\),\.12\)/);
     assert.match(css, /\.calendar-day-col>\.calendar-event:not\(\.calendar-event--completed,\.calendar-event--draft\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
@@ -124,7 +126,8 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-drag-edge-indicator{position:fixed;z-index:calc(var(--z-toolbar) + 5);pointer-events:none;"));
     assert.ok(css.includes('[data-test-skedpal="calendar-grid"] .calendar-event--dragging .calendar-event-time{display:flex!important;white-space:nowrap}'));
     assert.ok(css.includes(".calendar-event--external{"));
-    assert.match(css, /\.calendar-event\{--calendar-event-tint:8%;/);
+    assert.ok(css.includes(".calendar-event,.task-card-surface{--calendar-event-tint:8%}"));
+    assert.ok(css.includes(':root[data-theme-mode="dark"] :is(.calendar-event,.task-card-surface){--calendar-event-tint:20%}'));
     assert.match(css, /\.calendar-day-col>\.calendar-event:not\([^)]*\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
     assert.ok(css.includes(".calendar-event--google-color{filter:none}"));
     assert.ok(css.includes(".calendar-event--all-day.calendar-event--collapsed.calendar-event--google-color{opacity:1}"));

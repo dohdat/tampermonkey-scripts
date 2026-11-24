@@ -2325,7 +2325,7 @@ describe("task sortable", () => {
       "utf8"
     );
     const selectedRule = cssSource.match(/\.task-card-shell\.sortable-selected:not\([^\n]+\{[^}]+\}/)?.[0] || "";
-    assert.ok(selectedRule.includes("--task-card-selected-fill:color-mix(in srgb,var(--task-card-accent-color"));
+    assert.ok(selectedRule.includes("--task-card-selected-fill:var(--card-selection-fill)"));
     assert.ok(selectedRule.includes("background-color:var(--task-card-selected-fill)"));
     assert.ok(selectedRule.includes(".sortable-ghost,.sortable-chosen,.sortable-drag,:has(.task-title-row--editing)"));
     assert.doesNotMatch(selectedRule, /(?:border|box-shadow|outline):/);

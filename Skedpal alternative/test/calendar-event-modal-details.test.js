@@ -208,7 +208,6 @@ describe("calendar event modal details", () => {
         id: "task-1",
         section: "section-1",
         subsection: "sub-1",
-        priority: 2,
         durationMin: 30
       },
       { timeMapId: "tm-1" },
@@ -257,6 +256,7 @@ describe("calendar event modal details", () => {
     );
     assert.strictEqual(findHierarchyItem(container, "Section")?.textContent, "Work");
     assert.strictEqual(findHierarchyItem(container, "Subsection")?.textContent, "Planning");
+    assert.strictEqual(findRowByLabel(container, "Priority")?.children?.[1]?.textContent, "P2");
     assert.strictEqual(findRowByLabel(container, "Task batch")?.children?.[1]?.textContent, "Parents errands");
     assert.strictEqual(
       findRowByLabel(container, "Task batch")?.children?.[1]?.dataset?.detailActionType,

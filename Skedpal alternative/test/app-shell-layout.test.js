@@ -298,7 +298,8 @@ describe("app shell layout", () => {
     const modals = readProjectFile("pages", "partials", "modals.html");
 
     for (const markup of [modals, readProjectFile("pages", "index.html")]) {
-      assert.match(markup, /data-test-skedpal="calendar-event-modal-actions">\s*<span id="calendar-event-modal-priority"/);
+      assert.match(markup, /data-test-skedpal="calendar-event-modal-toolbar">\s*<button[^>]+data-calendar-event-action="zoom"/);
+      assert.strictEqual([...markup.matchAll(/data-calendar-event-action="zoom"/g)].length, 1);
       assert.match(
         markup,
         /data-test-skedpal="calendar-event-modal-close"[\s\S]*data-test-skedpal="calendar-event-modal-title-row"[\s\S]*id="calendar-event-modal-title"[\s\S]*data-test-skedpal="calendar-event-modal-body">\s*<div id="calendar-event-modal-time"/
@@ -372,14 +373,14 @@ describe("app shell layout", () => {
     assert.match(css, /\.calendar-event-modal__panel\{[^}]*max-width:var\(--size-360px\)/);
     assert.match(css, /\.calendar-event-modal__header\{[^}]*display:flex;flex-direction:column/);
     assert.match(css, /\.calendar-event-modal__actions,\.calendar-event-modal__toolbar\{[^}]*align-items:center/);
-    assert.ok(css.includes(".calendar-event-modal__actions :is(.calendar-event-modal__priority,.calendar-event-modal__icon-btn){width:var(--size-28px);height:var(--size-28px)}"));
+    assert.ok(css.includes(".calendar-event-modal__actions .calendar-event-modal__icon-btn{width:var(--size-28px);height:var(--size-28px)}"));
     assert.match(css, /\.calendar-event-modal__title-row \.task-modal__title\{[^}]*overflow-wrap:anywhere/);
     assert.match(css, /\.calendar-event-modal__timing\{[^}]*display:grid/);
     assert.match(css, /\.calendar-event-modal__body\{[^}]*overflow-y:auto/);
     assert.match(css, /\.calendar-event-modal__detail-row--external-link>\.calendar-event-modal__detail-icon\{line-height:var\(--line-height-base\);block-size:1lh/);
     assert.match(css, /\.calendar-event-modal__detail-row--multiline>\.calendar-event-modal__detail-value\{grid-column:1\/-1/);
     assert.match(css, /\.calendar-event-modal__menu\{[^}]*position-try-fallbacks:flip-block/);
-    assert.match(css, /\.calendar-event-modal__menu \.task-drag-handle__dot\{[^}]*margin-inline:calc\(\(var\(--size-16px\) - var\(--size-6px\)\) \/ 2\)/);
+    assert.match(css, /\.calendar-event-modal__detail-value\.calendar-event-modal__priority\{display:inline-flex;[^}]*width:var\(--size-28px\);height:var\(--size-28px\)/);
     assert.ok(
       css.includes(".calendar-event-modal__icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:0;background:transparent;color:var(--color-slate-300);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}")
     );

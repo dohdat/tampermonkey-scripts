@@ -9,6 +9,7 @@ import {
 } from "./constants.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
 import { getTaskLinkItems } from "./tasks/task-links.js";
+import { getPriorityShortLabel } from "./tasks/task-priority-dropdown.js";
 import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 
 function getSectionLabel(sectionId) {
@@ -105,6 +106,12 @@ function pushDetailRow(rows, label, value, extra = {}) {
   rows.push({ label, value, ...extra });
 }
 
+function pushTaskPriorityRow(rows, value) {
+  const priority = Number(value);
+  if (!priority) {return;}
+  pushDetailRow(rows, "Priority", getPriorityShortLabel(priority), { priority });
+}
+
 function pushTaskLinkRows(rows, task) {
   const links = getTaskLinkItems(task, { includeInvalid: true });
   links.forEach((link, index) => {
@@ -133,6 +140,7 @@ export function buildTaskDetailRows(task, eventMeta) {
     zoomType: "task",
     taskId: rootParentTask?.id || ""
   });
+  pushTaskPriorityRow(rows, task.priority);
   pushDetailRow(rows, "TimeMap", getTimeMapLabel(eventMeta?.timeMapId), {
     actionType: CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
     timeMapId: eventMeta?.timeMapId || "",

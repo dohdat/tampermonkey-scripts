@@ -111,6 +111,18 @@ export function resolveZoomHistoryMode(currentView, updateUrl, historyMode) {
   return historyMode;
 }
 
+export function navigateBrowserHistoryFromCalendar(views, isBack) {
+  const onCalendar = getActiveViewId(views) === "calendar";
+  const returningToCalendar = isBack && history.state?.zoomOriginView === "calendar";
+  if (!onCalendar && !returningToCalendar) {return false;}
+  if (isBack) {
+    history.back();
+  } else {
+    history.forward();
+  }
+  return true;
+}
+
 export function shouldDockCalendarSidebarToggle(resolvedTarget) {
   return resolvedTarget === "calendar";
 }

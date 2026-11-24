@@ -1021,7 +1021,7 @@ describe("task card", () => {
     try {
       const card = renderTaskCard(task, context);
       const surface = findByTestAttr(card, "task-card-surface");
-      assert.strictEqual(surface.style.backgroundColor, "rgba(var(--color-priority-4-rgb), .1)");
+      assert.match(surface.style.backgroundColor, /^var\(--calendar-priority-4-fill,/);
     } finally {
       state.settingsCache.taskBackgroundMode = previousMode;
     }
@@ -1052,7 +1052,7 @@ describe("task card", () => {
     try {
       const card = renderTaskCard(task, context);
       const surface = findByTestAttr(card, "task-card-surface");
-      assert.strictEqual(surface.style.backgroundColor, `${themeColors.slate400}1a`);
+      assert.strictEqual(surface.style.backgroundColor, `color-mix(in srgb, ${themeColors.slate400} var(--calendar-event-tint, 12%), var(--color-slate-800))`);
     } finally {
       state.settingsCache.taskBackgroundMode = previousMode;
     }

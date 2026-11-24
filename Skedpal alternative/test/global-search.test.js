@@ -1971,7 +1971,7 @@ describe("global search", () => {
     assert.strictEqual(result?.attributes["data-global-search-task-priority"], "3");
     assert.ok(result?.className.includes("global-search-result--active"));
     assert.strictEqual(hoverActions?.className, "title-actions task-title-hover-actions");
-    assert.strictEqual(taskSurface?.style.backgroundColor, "rgba(var(--color-priority-3-rgb), .1)");
+    assert.match(taskSurface?.style.backgroundColor, /^var\(--calendar-priority-3-fill,/);
     assert.strictEqual(selectBtn?.dataset.completeTask, undefined);
     assert.strictEqual(selectBtn?.dataset.globalSearchSelectTask, "task-held");
     assert.strictEqual(selectBtn?.attributes["aria-label"], "Select task for bulk edit");

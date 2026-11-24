@@ -272,10 +272,16 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
   detailNotesEditorCleanups.push(cleanup);
   return cleanup;
 }
-function appendDetailDateValue(value, row, index) {
+function appendDetailValueText(value, row, index) {
   if (!row.clearDateField) {
     value.textContent = row.value;
-    value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+    value.setAttribute("data-test-skedpal", row.priority
+      ? "calendar-event-modal-priority"
+      : `calendar-event-modal-detail-value-${index}`);
+    if (row.priority) {
+      value.classList.add("calendar-event-modal__priority");
+      value.dataset.priority = String(row.priority);
+    }
     appendDetailInlineIndicators(value, row);
     return;
   }
@@ -359,7 +365,7 @@ function appendTaskDetailRow(container, row, index, context = {}) {
     value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
     mountCalendarEventNotesEditor({ task: context.task, value, occurrence: context.eventMeta });
   } else {
-    appendDetailDateValue(value, row, index);
+    appendDetailValueText(value, row, index);
     if (row.multiline) {
       value.classList.add("calendar-event-modal__detail-value--multiline");
     }
@@ -518,7 +524,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     {
       title: "Constraints",
       testId: "calendar-event-modal-constraints-section",
-      labels: new Set(["Duration", "Min duration", "Task batch", "Deadline", "Start from", "TimeMap", "Repeat schedule", "Track"])
+      labels: new Set(["Priority", "Duration", "Min duration", "Task batch", "Deadline", "Start from", "TimeMap", "Repeat schedule", "Track"])
     },
     {
       title: "Details",

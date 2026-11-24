@@ -384,6 +384,7 @@ describe("navigation", () => {
       },
       cancelAnimationFrame() {},
       scrollTo(args) {
+        this.scrollY = args.top;
         scrollCalls.push(args);
       },
       innerWidth: 1280,
@@ -396,11 +397,14 @@ describe("navigation", () => {
     global.document = documentStub;
     global.window = windowStub;
     global.history = {
-      replaceState(_state, _title, url) {
-        historyCalls.push({ method: "replaceState", url: String(url) });
+      state: null,
+      replaceState(nextState, _title, url) {
+        this.state = nextState;
+        historyCalls.push({ method: "replaceState", url: String(url), state: nextState });
         windowStub.location.href = String(url);
       },
-      pushState(_state, _title, url) {
+      pushState(nextState, _title, url) {
+        this.state = nextState;
         historyCalls.push({ method: "pushState", url: String(url) });
         windowStub.location.href = String(url);
       }
@@ -426,6 +430,8 @@ describe("navigation", () => {
     historyCalls.length = 0;
     scrollCalls.length = 0;
     dispatchedEvents.length = 0;
+    history.state = null;
+    windowStub.scrollY = 0;
     windowStub.location.href = "https://example.test/?view=tasks";
     resetTaskListElement();
     resetState();
@@ -739,6 +745,67 @@ describe("navigation", () => {
     assert.strictEqual(favoriteButton.getAttribute("aria-current"), "page");
   });
 
+  it("returns directly to the previous Calendar position on Back after task zoom", () => {
+    const refs = setupNavDom("tasks");
+    const subsection = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };
+    const task = { ...subsection, type: "task", taskId: "task-1" };
+    navigation.navigateToZoomFilter(subsection);
+    navigation.switchView("calendar", { focusCalendar: false });
+    const calendarUrl = windowStub.location.href;
+    const anchorDate = state.calendarAnchorDate.getTime();
+    state.calendarViewMode = "week";
+    state.tasksCalendarSplit = true;
+    windowStub.scrollY = 1120;
+    navigation.navigateToZoomFilter(task);
+    const taskUrl = windowStub.location.href;
+    const taskEntry = history.state;
+
+    assert.deepStrictEqual(state.navStack, [subsection, task]);
+    assert.deepStrictEqual(historyCalls.slice(-4).map(({ method }) => method), [
+      "pushState", "replaceState", "pushState", "replaceState"
+    ]);
+    const savedCalendarEntry = historyCalls.at(-3);
+    assert.strictEqual(savedCalendarEntry.url, calendarUrl);
+    assert.deepStrictEqual(savedCalendarEntry.state.calendarViewport, {
+      scrollTop: 1120, anchorDate, viewMode: "week"
+    });
+    assert.strictEqual(windowStub.scrollY, 0);
+    assert.notStrictEqual(state.calendarAnchorDate.getTime(), anchorDate);
+
+    const restoreBrowserEntry = (url, entry) => {
+      windowStub.location.href = url;
+      history.state = entry;
+      navigation.applyNavigationFromUrl();
+    };
+    history.back = () => restoreBrowserEntry(calendarUrl, savedCalendarEntry.state);
+    history.forward = () => restoreBrowserEntry(taskUrl, taskEntry);
+    const backMouse = {
+      button: 3,
+      target: new FakeElement("div"),
+      prevented: false,
+      preventDefault() { this.prevented = true; }
+    };
+    const forwardKey = { ...backMouse, key: "BrowserForward" };
+
+    try {
+      navigation.handleNavigationMouseButtons(backMouse);
+      assert.strictEqual(backMouse.prevented, true);
+      assert.strictEqual(refs.appShell.dataset.activeView, "calendar");
+      assert.strictEqual(state.zoomFilter, null);
+      assert.strictEqual(windowStub.scrollY, 1120);
+      assert.strictEqual(state.calendarAnchorDate.getTime(), anchorDate);
+      assert.strictEqual(state.calendarViewMode, "week");
+
+      navigation.handleNavigationShortcuts(forwardKey);
+      assert.strictEqual(forwardKey.prevented, true);
+      assert.strictEqual(refs.appShell.dataset.activeView, "tasks");
+      assert.deepStrictEqual(state.zoomFilter, task);
+    } finally {
+      delete history.back;
+      delete history.forward;
+    }
+  });
+
   it("highlights the selected favorite shortcut", () => {
     const refs = setupNavDom("tasks");
     const sectionButton = new FakeElement("button");
@@ -1016,6 +1083,21 @@ describe("navigation", () => {
     assert.strictEqual(refs.settingsView.classList.contains("hidden"), false);
     assert.strictEqual(refs.reportView.classList.contains("hidden"), true);
     assert.ok(refs.navBreadcrumb.childElementCount > 0);
+  });
+
+  it("focuses the current time when a Calendar history entry has no stored scroll position", () => {
+    const calendarGrid = new FakeElement("div");
+    const focusCalls = [];
+    const indicator = { scrollIntoView: (options) => focusCalls.push(options) };
+    calendarGrid.querySelector = (selector) => (
+      selector === '[data-test-skedpal="calendar-now-indicator"]' ? indicator : null
+    );
+    domRefs.calendarGrid = calendarGrid;
+    windowStub.location.href = "https://example.test/?view=calendar";
+
+    navigation.applyNavigationFromUrl();
+
+    assert.deepStrictEqual(focusCalls, [{ block: "center", inline: "nearest", behavior: "auto" }]);
   });
 
   it("clears URL-derived zoom state when no zoom is present or the URL targets another view", () => {

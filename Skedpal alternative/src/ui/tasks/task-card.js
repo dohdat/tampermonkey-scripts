@@ -96,7 +96,7 @@ function applyTaskCardBaseStyles(taskCard, task, depth, options = {}) {
 
 function buildTaskCardSurface(task, depth, timeMapById) {
   const taskCardSurface = document.createElement("div");
-  taskCardSurface.className = "task-card-surface rounded-2xl border-slate-800 bg-slate-900/70 shadow";
+  taskCardSurface.className = "task-card-surface rounded-2xl border-slate-800 bg-slate-900 shadow";
   taskCardSurface.setAttribute("data-test-skedpal", "task-card-surface");
   taskCardSurface.style.padding = "2px";
   if (depth > 0) {

@@ -38,7 +38,7 @@ describe("task card styles", () => {
     const task = { timeMapIds: ["tm-1"] };
     const timeMapById = new Map([["tm-1", { color: "#123456" }]]);
     applyTaskBackgroundStyle(card, task, timeMapById);
-    assert.strictEqual(card.style.backgroundColor, "#1234561a");
+    assert.strictEqual(card.style.backgroundColor, "color-mix(in srgb, #123456 var(--calendar-event-tint, 12%), var(--color-slate-800))");
     assert.strictEqual(card.style["--task-card-accent-color"], "#123456");
   });
 
@@ -48,7 +48,7 @@ describe("task card styles", () => {
     card.setAttribute("data-test-skedpal", "task-card");
     const task = { priority: 2 };
     applyTaskBackgroundStyle(card, task, new Map());
-    assert.strictEqual(card.style.backgroundColor, "rgba(var(--color-priority-2-rgb), .1)");
+    assert.strictEqual(card.style.backgroundColor, "var(--calendar-priority-2-fill, color-mix(in srgb, rgb(var(--color-priority-2-rgb)) var(--calendar-event-tint, 12%), var(--color-slate-800)))");
     assert.strictEqual(card.style["--task-card-accent-color"], "rgb(var(--color-priority-2-rgb))");
   });
 
@@ -58,7 +58,7 @@ describe("task card styles", () => {
     card.setAttribute("data-test-skedpal", "task-card");
     const task = { priority: 1 };
     applyTaskBackgroundStyle(card, task, new Map());
-    assert.strictEqual(card.style.backgroundColor, `${themeColors.slate400}1a`);
+    assert.strictEqual(card.style.backgroundColor, `color-mix(in srgb, ${themeColors.slate400} var(--calendar-event-tint, 12%), var(--color-slate-800))`);
     assert.strictEqual(card.style["--task-card-accent-color"], themeColors.slate400);
   });
 

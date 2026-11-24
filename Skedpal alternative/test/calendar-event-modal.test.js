@@ -111,6 +111,7 @@ function buildDomRefs() {
   ];
   actions[0].dataset.calendarEventAction = "complete";
   actions[1].dataset.calendarEventAction = "zoom";
+  actions[1].className = "calendar-event-modal__icon-btn";
   actions[2].dataset.calendarEventAction = "defer";
   actions[3].dataset.calendarEventAction = "history";
   actions[4].dataset.calendarEventAction = "edit";
@@ -122,7 +123,6 @@ function buildDomRefs() {
   return {
     modal,
     title: new FakeElement("h3"),
-    priority: new FakeElement("span"),
     time: new FakeElement("p"),
     details: new FakeElement("div"),
     complete: new FakeElement("input"),
@@ -223,7 +223,6 @@ describe("calendar event modal", () => {
       getElementById: (id) => {
         if (id === "calendar-event-modal") {return refs.modal;}
         if (id === "calendar-event-modal-title") {return refs.title;}
-        if (id === "calendar-event-modal-priority") {return refs.priority;}
         if (id === "calendar-event-modal-time") {return refs.time;}
         if (id === "calendar-event-modal-details") {return refs.details;}
         if (id === "calendar-event-modal-complete-checkbox") {return refs.complete;}
@@ -283,7 +282,6 @@ describe("calendar event modal", () => {
 
     domRefs.calendarEventModal = refs.modal;
     domRefs.calendarEventModalTitle = refs.title;
-    domRefs.calendarEventModalPriority = refs.priority;
     domRefs.calendarEventModalTime = refs.time;
     domRefs.calendarEventModalDetails = refs.details;
     domRefs.calendarEventModalComplete = refs.complete;
@@ -384,16 +382,19 @@ describe("calendar event modal", () => {
     const timeMapRow = findDetailRow(refs.details, "TimeMap");
     const timeMapValue = timeMapRow?.children?.[1];
     assert.strictEqual(timeMapValue?.style?.color, "#22c55e");
-    assert.strictEqual(refs.priority.textContent, "P3");
-    assert.strictEqual(refs.priority.dataset.priority, "3");
-    assert.strictEqual(refs.priority.hidden, false);
-    refs.actions.forEach((btn) => {
+    const priorityRow = findDetailRow(refs.details, "Priority");
+    const [priorityBadge] = findByTestId(priorityRow, "calendar-event-modal-priority");
+    assert.strictEqual(priorityBadge?.textContent, "P3");
+    assert.strictEqual(priorityBadge?.dataset.priority, "3");
+    const constraintRows = timeMapRow.parentElement.children;
+    assert.strictEqual(constraintRows[constraintRows.indexOf(timeMapRow) - 1], priorityRow);
+    refs.actions.filter((button) => button.dataset.calendarEventAction !== "zoom").forEach((btn) => {
       assert.ok(btn.innerHTML.length > 0);
     });
     assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-default"));
     assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-hover"));
-    assert.ok(refs.actions[1].innerHTML.includes("calendar-event-modal-zoom-dot"));
-    assert.ok(!refs.actions[1].innerHTML.includes("M9 4h2"));
+    const [zoomIcon] = findByTestId(refs.actions[1], "calendar-event-modal-zoom-icon");
+    assert.match(zoomIcon?.innerHTML, /class="task-drag-handle__dot"/);
     assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Complete");
     assert.strictEqual(refs.actions[1].attributes["data-skedpal-tooltip"], "Zoom in");
     assert.strictEqual(refs.actions[2].attributes["data-skedpal-tooltip"], "Defer");
@@ -747,7 +748,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(clicked, true);
   });
 
-  it("zooms into the task when the calendar popover title is double-clicked", () => {
+  it("keeps the modal open when the task title is double-clicked", () => {
     document.querySelector = () => null;
     state.zoomFilter = null;
     initCalendarEventModal();
@@ -757,23 +758,7 @@ describe("calendar event modal", () => {
       end: new Date(2026, 0, 6, 10)
     });
 
-    refs.title.dispatchEvent({ type: "click" });
-    assert.strictEqual(state.zoomFilter, null);
-
     let prevented = false;
-    refs.title.dispatchEvent({ type: "dblclick", preventDefault() { prevented = true; } });
-    assert.strictEqual(prevented, true);
-    assert.deepStrictEqual(state.zoomFilter, {
-      type: "task", taskId: "task-1", sectionId: "section-work", subsectionId: "subsection-1"
-    });
-    assert.strictEqual(refs.modal.classList.contains("hidden"), true);
-
-    state.zoomFilter = null;
-    openExternalEventModal({
-      id: "external-meeting", title: "External meeting",
-      start: new Date(2026, 0, 6, 9), end: new Date(2026, 0, 6, 10)
-    });
-    prevented = false;
     refs.title.dispatchEvent({ type: "dblclick", preventDefault() { prevented = true; } });
     assert.strictEqual(prevented, false);
     assert.strictEqual(state.zoomFilter, null);
@@ -1298,6 +1283,7 @@ describe("calendar event modal", () => {
       end: new Date(2026, 0, 8, 9, 0, 0)
     };
 
+    openCalendarEventModal({ taskId: "task-1", start: externalEvent.start, end: externalEvent.end });
     openExternalEventModal(externalEvent);
 
     assert.strictEqual(refs.toolbar.className.includes("hidden"), false);
@@ -1313,8 +1299,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(getActionButton(refs, "collapse").className.includes("hidden"), false);
     assert.strictEqual(getActionButton(refs, "collapse").attributes["data-skedpal-tooltip"], "Collapse on calendar");
     assert.strictEqual(refs.title.textContent, "External meeting");
-    assert.strictEqual(refs.priority.hidden, true);
-    assert.strictEqual(refs.priority.className.includes("hidden"), true);
+    assert.strictEqual(findDetailRow(refs.details, "Priority"), undefined);
     assert.ok(refs.details.children.length > 0);
   });
 
@@ -1377,7 +1362,6 @@ describe("calendar event modal", () => {
     cleanupCalendarEventModal();
 
     assert.strictEqual(refs.close.listeners.click, undefined);
-    assert.strictEqual(refs.title.listeners.dblclick, undefined);
     assert.strictEqual(refs.actions[0].listeners.click, undefined);
     assert.strictEqual(refs.complete.listeners.change, undefined);
     assert.strictEqual(refs.defer.listeners.change, undefined);

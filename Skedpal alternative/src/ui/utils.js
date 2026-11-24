@@ -45,7 +45,7 @@ function buildZoomParam(filter) {
 }
 
 export function updateUrlWithZoom(filter, options = {}) {
-  const { replace = true } = options;
+  const { replace = true, historyState = {} } = options;
   const url = new URL(window.location.href);
   const zoomValue = buildZoomParam(filter);
   if (zoomValue) {
@@ -54,7 +54,7 @@ export function updateUrlWithZoom(filter, options = {}) {
     url.searchParams.delete("zoom");
   }
   const action = replace ? "replaceState" : "pushState";
-  history[action]({}, "", url.toString());
+  history[action](historyState, "", url.toString());
 }
 
 export function parseZoomFromUrl() {

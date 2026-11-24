@@ -25,9 +25,7 @@ import {
   initCalendarView,
   syncCalendarViewRuntime
 } from "./calendar.js";
-import {
-  focusCalendarNowAfterRender
-} from "./navigation-calendar-scroll.js";
+import { focusCalendarNowAfterRender, prepareScrollForViewSwitch, restoreCalendarViewportScroll } from "./navigation-calendar-scroll.js";
 import { getActiveCalendarViewMode, updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
 import { buildTaskViewRenderSignature, markTasksViewNeedsRender } from "./tasks/task-view-signature.js";
@@ -35,13 +33,13 @@ import { guardPageOverflowDuringViewSwitch } from "./view-switch-overflow.js";
 import {
   dismissCalendarEventModalForNavigation,
   getActiveViewId,
+  navigateBrowserHistoryFromCalendar,
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
   shouldHideCalendarDuringViewSwitch,
   shouldResetCalendarRuntimeForLayoutChange,
   shouldReplayViewAnimation,
-  shouldResetScroll,
   shouldSuppressViewAnimation
 } from "./navigation-helpers.js";
 import { placeSplitToggleBeforeReschedule, syncSplitToggleButton } from "./navigation-split-toggle.js";
@@ -195,12 +193,6 @@ function updateSplitToggleLabel() {
   syncSplitToggleButton(domRefs.tasksCalendarToggleBtn, state.tasksCalendarSplit);
 }
 
-function maybeResetScroll(previousView, nextView) {
-  if (!shouldResetScroll(previousView, nextView)) {return;}
-  if (typeof window === "undefined" || typeof window.scrollTo !== "function") {return;}
-  window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-}
-
 function maybeRenderTasksViewOnEntry(resolvedTarget) {
   if (resolvedTarget !== "tasks") {return;}
   if (!state.tasksViewNeedsRender) {return;}
@@ -218,13 +210,13 @@ function maybeRenderTasksViewOnEntry(resolvedTarget) {
 
 function applyCalendarView(resolvedTarget, showCalendarSplit, calendarAnchorDate, focusCalendar) {
   if (!showCalendarSplit && resolvedTarget !== "calendar") {return;}
-  if (calendarAnchorDate) {
+  if (calendarAnchorDate !== null) {
     state.calendarAnchorDate = new Date(calendarAnchorDate);
   }
   const viewMode = getActiveCalendarViewMode(showCalendarSplit);
   updateViewToggle(viewMode);
   updateCalendarTitle(viewMode);
-  const renderPromise = initCalendarView();
+  const renderPromise = initCalendarView(viewMode);
   if (focusCalendar) {
     focusCalendarNowAfterRender(renderPromise, showCalendarSplit, { focusFn: focusCalendarNow });
   }
@@ -262,13 +254,13 @@ function maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode)
   }
 }
 
-function syncCalendarViewModeForTarget(resolvedTarget, showCalendarSplit) {
+function syncCalendarViewModeForTarget(resolvedTarget, showCalendarSplit, restoredMode) {
   if (showCalendarSplit) {
     state.calendarViewMode = CALENDAR_SPLIT_VIEW_MODE;
     return;
   }
   if (resolvedTarget === "calendar") {
-    state.calendarViewMode = CALENDAR_DEFAULT_VIEW_MODE;
+    state.calendarViewMode = restoredMode ?? CALENDAR_DEFAULT_VIEW_MODE;
   }
 }
 
@@ -294,7 +286,7 @@ export function switchView(target, options = {}) {
   const currentView = getActiveViewId(views);
   const isCalendarSplit = shouldShowCalendarSplit(resolvedTarget);
   guardPageOverflowDuringViewSwitch(currentView, resolvedTarget);
-  maybeResetScroll(currentView, resolvedTarget);
+  prepareScrollForViewSwitch(currentView, resolvedTarget, { updateUrl, historyMode });
   setActiveViewShell(resolvedTarget);
   renderReportIfVisible(state.tasksCache);
   const previousVisibility = buildViewVisibilityMap(views);
@@ -307,7 +299,7 @@ export function switchView(target, options = {}) {
     currentView
   );
   maybeClearZoomFilterForView(resolvedTarget);
-  syncCalendarViewModeForTarget(resolvedTarget, isCalendarSplit);
+  syncCalendarViewModeForTarget(resolvedTarget, isCalendarSplit, options.calendarViewMode);
   clearSuppressedViewAnimation(views);
   if (shouldSuppressViewAnimation(currentView, resolvedTarget)) {
     suppressNextViewAnimation(calendarView);
@@ -404,7 +396,13 @@ export function navigateToZoomFilter(filter, options = {}) {
     syncFavoriteShortcutActiveState();
     markTasksViewNeedsRender();
     switchView("tasks", { focusCalendar: false, updateUrl, historyMode });
-    if (updateUrl) {updateUrlWithZoom(filter, { replace: zoomHistoryMode === "replace" });}
+    if (updateUrl) {
+      const fromCalendar = currentView === "calendar" && historyMode === "push";
+      updateUrlWithZoom(filter, {
+        replace: zoomHistoryMode === "replace",
+        historyState: fromCalendar ? { zoomOriginView: currentView } : undefined
+      });
+    }
     renderBreadcrumb(); if (record) {pushNavigation(filter);}
     return;
   }
@@ -600,7 +598,15 @@ function handleBreadcrumbClick(event) {
 
 export function applyNavigationFromUrl() {
   const view = parseViewFromUrl("tasks");
-  switchView(view, { focusCalendar: false, updateUrl: false, historyMode: "replace" });
+  const calendarViewport = view === "calendar" ? history.state?.calendarViewport : null;
+  switchView(view, {
+    calendarAnchorDate: calendarViewport?.anchorDate,
+    calendarViewMode: calendarViewport?.viewMode,
+    focusCalendar: view === "calendar" && !calendarViewport,
+    updateUrl: false,
+    historyMode: "replace"
+  });
+  restoreCalendarViewportScroll(calendarViewport, getViews());
   if (view === "tasks") {
     const zoom = parseZoomFromUrl();
     if (zoom) {
@@ -613,26 +619,21 @@ export function applyNavigationFromUrl() {
   }
 }
 
-export function handleNavigationShortcuts(event) {
+function handleHistoryTraversal(event, isBack) {
   if (isTypingTarget(event.target)) {return;}
-  const key = event.key;
-  const isBack = key === "BrowserBack";
-  const isForward = key === "BrowserForward";
-  if (!isBack && !isForward) {return;}
-  if (isBack) {
-    if (goBackInNavigation()) {event.preventDefault();}
-  } else if (isForward) {
-    if (goForwardInNavigation()) {event.preventDefault();}
-  }
+  const moved = navigateBrowserHistoryFromCalendar(getViews(), isBack) ||
+    (isBack ? goBackInNavigation() : goForwardInNavigation());
+  if (moved) {event.preventDefault();}
+}
+
+export function handleNavigationShortcuts(event) {
+  const isBack = event.key === "BrowserBack";
+  if (isBack || event.key === "BrowserForward") {handleHistoryTraversal(event, isBack);}
 }
 
 export function handleNavigationMouseButtons(event) {
-  if (isTypingTarget(event.target)) {return;}
-  if (event.button === MOUSE_BUTTON_BACK) {
-    if (goBackInNavigation()) {event.preventDefault();}
-  } else if (event.button === MOUSE_BUTTON_FORWARD) {
-    if (goForwardInNavigation()) {event.preventDefault();}
-  }
+  const isBack = event.button === MOUSE_BUTTON_BACK;
+  if (isBack || event.button === MOUSE_BUTTON_FORWARD) {handleHistoryTraversal(event, isBack);}
 }
 
 export function initViewFromUrl(parseViewFromUrl) {

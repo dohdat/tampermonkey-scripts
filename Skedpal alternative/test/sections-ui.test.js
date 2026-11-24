@@ -204,6 +204,7 @@ const elementIds = [
   "section-list",
   "section-new-name",
   "section-modal",
+  "section-modal-title",
   "section-add",
   "section-form-toggle",
   "task-form-wrap",
@@ -388,7 +389,7 @@ installDomStubs();
 const { state } = await import("../src/ui/state/page-state.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { repeatStore } = await import("../src/ui/repeat.js");
-const { getAllTasks, saveTask } = await import("../src/data/db.js");
+const { getAllTasks, getSettings, saveSettings, saveTask } = await import("../src/data/db.js");
 const originalTaskFormDomRefs = {
   taskFormWrap: domRefs.taskFormWrap,
   taskToggle: domRefs.taskToggle,
@@ -532,6 +533,7 @@ function wireDomRefs() {
 
 wireDomRefs();
 const sectionsModule = await import("../src/ui/sections.js");
+const { handleSectionListClick } = await import("../src/ui/section-inputs.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
 const { formatTemplateDate, hasRequiredTimeMapSelection } = await import("../src/ui/sections-helpers.js");
@@ -592,7 +594,7 @@ describe("sections ui", () => {
     assert.strictEqual(sectionsDataModule.getSectionName("missing"), "");
   });
 
-  it("renders section chips and hides default remove buttons", () => {
+  it("renders rename and delete actions for every section when there are two", () => {
     state.settingsCache.sections = [
       { id: "section-work-default", name: "Work" },
       { id: "s1", name: "Projects" }
@@ -605,13 +607,45 @@ describe("sections ui", () => {
     const customRemove = findByTestAttr(sectionList.children[1], "section-remove-btn");
     assert.strictEqual(sectionList.children[0].tagName, "LI");
     assert.strictEqual(sectionList.children[1].className, "settings-list-row settings-section-row");
-    assert.strictEqual(defaultRemove, null);
+    assert.strictEqual(defaultRemove.disabled, false);
+    assert.strictEqual(findByTestAttr(sectionList.children[0], "section-rename-btn").dataset.editSection, "section-work-default");
     assert.strictEqual(customRemove.dataset.removeSection, state.settingsCache.sections[1].id);
     const swatch = findByTestAttr(sectionList.children[1], "settings-section-swatch");
     assert.strictEqual(swatch.attributes["aria-hidden"], "true");
     assert.match(swatch.style.backgroundColor, /^hsl\(/);
     assert.strictEqual(customRemove.attributes["data-skedpal-tooltip"], "Delete section");
     assert.ok(customRemove.children[0].innerHTML.includes("<svg"));
+  });
+
+  it("opens the rename dialog from a Settings row and preserves the section id and subsections", async () => {
+    state.settingsCache.sections = [
+      { id: "section-work-default", name: "Work", favorite: true },
+      { id: "s2", name: "Personal" }
+    ];
+    state.settingsCache.subsections = { "section-work-default": [{ id: "sub-1", name: "Projects" }] };
+    sectionsModule.renderSections();
+    const list = elementMap.get("section-list");
+    const renameButton = findByTestAttr(list.children[0], "section-rename-btn");
+    const input = elementMap.get("section-new-name");
+    const modal = elementMap.get("section-modal");
+
+    await handleSectionListClick({ target: { closest: () => renameButton } });
+    assert.strictEqual(elementMap.get("section-modal-title").textContent, "Rename section");
+    assert.strictEqual(elementMap.get("section-add").textContent, "Save");
+    assert.strictEqual(input.value, "Work");
+
+    input.value = "personal";
+    await sectionsModule.handleAddSection();
+    assert.strictEqual(input.validationMessage, "A section with this name already exists.");
+    assert.strictEqual(modal.classList.contains("hidden"), false);
+
+    input.value = "  Studio  ";
+    await sectionsModule.handleAddSection();
+    const settings = await getSettings();
+    assert.deepStrictEqual(settings.sections[0], { id: "section-work-default", name: "Studio", favorite: true });
+    assert.deepStrictEqual(settings.subsections["section-work-default"], [{ id: "sub-1", name: "Projects" }]);
+    assert.strictEqual(findByTestAttr(list.children[0], "settings-section-name").textContent, "Studio");
+    assert.strictEqual(modal.classList.contains("hidden"), true);
   });
 
   it("opens the Add section modal and restores focus when dismissed", () => {
@@ -1341,7 +1375,7 @@ describe("sections ui", () => {
     assert.strictEqual(nameById.get("section-personal-default"), "My Personal");
   });
 
-  it("fills missing defaults and subsection arrays", async () => {
+  it("repairs a remaining default section without recreating the deleted one", async () => {
     state.settingsCache = {
       ...state.settingsCache,
       sections: [{ id: "section-work-default", name: "" }],
@@ -1351,9 +1385,9 @@ describe("sections ui", () => {
     const sections = await sectionsModule.ensureDefaultSectionsPresent();
     const byId = new Map(sections.map((s) => [s.id, s]));
     assert.strictEqual(byId.get("section-work-default").name, "Work");
-    assert.ok(byId.has("section-personal-default"));
+    assert.strictEqual(byId.size, 1);
     assert.ok(Array.isArray(state.settingsCache.subsections["section-work-default"]));
-    assert.ok(Array.isArray(state.settingsCache.subsections["section-personal-default"]));
+    assert.strictEqual(state.settingsCache.subsections["section-personal-default"], undefined);
   });
 
   it("selects the default section option when no match exists", () => {
@@ -1451,14 +1485,23 @@ describe("sections ui", () => {
     assert.strictEqual(loadCalls, 1);
   });
 
-  it("removes a section and clears task section fields", async () => {
-    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
-    state.settingsCache.subsections = { s1: [] };
-    await saveTask({ id: "task-1", section: "s1", subsection: "sub1" });
+  it("deletes a default section, keeps tasks, and remembers the surviving section after reload", async () => {
+    const remaining = { id: "section-personal-default", name: "Personal" };
+    state.settingsCache.sections = [{ id: "section-work-default", name: "Work" }, remaining];
+    state.settingsCache.subsections = { "section-work-default": [{ id: "sub1", name: "Projects" }], [remaining.id]: [] };
+    await saveSettings(state.settingsCache);
+    await saveTask({ id: "task-1", section: "section-work-default", subsection: "sub1" });
 
-    await sectionsModule.handleRemoveSection("s1");
+    global.confirm = () => false;
+    await sectionsModule.handleRemoveSection("section-work-default");
+    assert.strictEqual((await getSettings()).sections.length, 2);
 
-    assert.strictEqual(state.settingsCache.sections.length, 0);
+    global.confirm = () => true;
+    await sectionsModule.handleRemoveSection("section-work-default");
+
+    state.settingsCache = await getSettings();
+    assert.deepStrictEqual(await sectionsModule.ensureDefaultSectionsPresent(), [remaining]);
+    assert.strictEqual(state.settingsCache.subsections["section-work-default"], undefined);
     const tasks = await getAllTasks();
     const updated = tasks.find((task) => task.id === "task-1");
     assert.strictEqual(updated.section, "");
@@ -3391,12 +3434,18 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections.s1[0].showWhenEmptyInFavorites, true);
   });
 
-  it("removes sections when confirmed", async () => {
+  it("disables deletion of the final section and explains why", async () => {
     state.settingsCache.sections = [{ id: "s1", name: "Work" }];
     state.settingsCache.subsections = { s1: [] };
-    global.confirm = () => true;
+    let asked = false;
+    global.confirm = () => { asked = true; return true; };
+    sectionsModule.renderSections();
+    const removeButton = findByTestAttr(elementMap.get("section-list"), "section-remove-btn");
+    assert.strictEqual(removeButton.disabled, true);
+    assert.strictEqual(removeButton.attributes["data-skedpal-tooltip"], "Keep at least one section.");
     await sectionsModule.handleRemoveSection("s1");
-    assert.strictEqual(state.settingsCache.sections.length, 0);
+    assert.strictEqual(state.settingsCache.sections.length, 1);
+    assert.strictEqual(asked, false);
   });
 
   it("renames sections when prompts return new values", async () => {

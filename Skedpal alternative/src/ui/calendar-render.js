@@ -8,12 +8,12 @@ import {
   CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES,
   EIGHT,
   HOURS_PER_DAY,
+  ICON_BUTTON_VARIANT_DEFAULT,
   MINUTES_PER_HOUR,
   ONE_TWENTY,
   SIXTEEN,
   TWENTY,
   TWO_FIFTY_FIVE,
-  removeIconSvg,
   pinActiveIconSvg,
   pinIconSvg,
   checkboxCheckedIconSvg,
@@ -22,6 +22,7 @@ import {
 } from "./constants.js";
 import { GOOGLE_CALENDAR_EVENT_COLORS, SRGB_CONTRAST } from "../core/constants.js";
 import { buildCalendarHeader } from "./calendar-header.js";
+import { buildIconButton } from "./icon-button.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { themeColors } from "./theme.js";
 import { buildTintedCardBackground, getTaskBackgroundStyles } from "./task-background-styles.js";
@@ -156,18 +157,21 @@ function buildCalendarTimeColumn() {
 }
 
 function buildExternalDeleteButton(event) {
-  const deleteBtn = document.createElement("button");
-  deleteBtn.type = "button";
-  deleteBtn.className = "calendar-event-delete title-icon-btn--delete";
-  deleteBtn.innerHTML = removeIconSvg;
-  setCalendarControlTooltip(deleteBtn, "Delete from Google Calendar");
-  deleteBtn.dataset.calendarEventDelete = "true";
-  deleteBtn.dataset.eventId = event.id || "";
-  deleteBtn.dataset.calendarId = event.calendarId || "";
-  deleteBtn.dataset.eventTitle = event.title || "";
-  deleteBtn.setAttribute("aria-label", "Delete from Google Calendar");
-  deleteBtn.setAttribute("data-test-skedpal", "calendar-event-external-delete");
-  return deleteBtn;
+  return buildIconButton({
+    label: "Delete from Google Calendar",
+    preset: "delete",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
+    className: "calendar-event-delete",
+    dataset: {
+      calendarEventDelete: "true",
+      eventId: event.id || "",
+      calendarId: event.calendarId || "",
+      eventTitle: event.title || ""
+    },
+    testId: "calendar-event-external-delete",
+    iconTestId: "calendar-event-external-delete-icon",
+    labelTestId: "calendar-event-external-delete-label"
+  });
 }
 
 function buildCalendarCompleteIcon(testId, iconSvg, extraClass = "") {

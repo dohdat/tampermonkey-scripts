@@ -263,10 +263,10 @@ describe("app shell layout", () => {
     );
   });
 
-  it("caps inline task TimeMap selects so long options do not stretch task cards", () => {
+  it("fits inline TimeMap selects to the chosen label and caps long names", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const detailRule = css.match(/^\.task-details__value\s*\{([^}]*)\}/m)?.[1];
-    const selectRule = css.match(/^\.task-timemap-select\s*\{([^}]*)\}/m)?.[1];
+    const selectRule = css.match(/^select\.task-detail-select\.task-timemap-select\s*\{([^}]*)\}/m)?.[1];
 
     assert.ok(detailRule, "Missing the task detail value rule");
     assert.ok(selectRule, "Missing the inline TimeMap select rule");
@@ -275,8 +275,8 @@ describe("app shell layout", () => {
 
     const selectDeclarations = selectRule.replace(/\s+/g, "").split(";");
     for (const declaration of [
-      "width:clamp(var(--size-110px),22ch,var(--size-210px))",
-      "max-width:100%",
+      "field-sizing:content",
+      "max-inline-size:min(100%,var(--size-210px))",
       "overflow:hidden",
       "text-overflow:ellipsis",
       "white-space:nowrap"
@@ -380,7 +380,9 @@ describe("app shell layout", () => {
     assert.match(css, /\.calendar-event-modal__detail-row--external-link>\.calendar-event-modal__detail-icon\{line-height:var\(--line-height-base\);block-size:1lh/);
     assert.match(css, /\.calendar-event-modal__detail-row--multiline>\.calendar-event-modal__detail-value\{grid-column:1\/-1/);
     assert.match(css, /\.calendar-event-modal__menu\{[^}]*position-try-fallbacks:flip-block/);
-    assert.match(css, /\.calendar-event-modal__detail-value\.calendar-event-modal__priority\{display:inline-flex;[^}]*width:var\(--size-28px\);height:var\(--size-28px\)/);
+    assert.match(css, /\.calendar-event-modal__detail-value\.calendar-event-modal__priority\{display:inline-flex;[^}]*min-inline-size:var\(--size-24px\);block-size:var\(--size-18px\);padding-inline:var\(--space-0-25\);border-radius:var\(--radius-ui-sm\)/);
+    assert.ok(css.includes('background:color-mix(in srgb,var(--calendar-event-modal-priority-color,var(--color-orange-500)) 28%,var(--color-slate-800))'));
+    assert.ok(css.includes('.calendar-event-modal__priority[data-priority="4"]{--calendar-event-modal-priority-color:var(--color-priority-4)}'));
     assert.ok(
       css.includes(".calendar-event-modal__icon-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-26px);height:var(--size-26px);border-radius:var(--radius-ui-sm);border:0;background:transparent;color:var(--color-slate-300);transition:background-color var(--motion-base) ease,color var(--motion-base) ease}")
     );
@@ -745,9 +747,11 @@ describe("app shell layout", () => {
     assert.ok(!indexMarkup.includes("M7 5h8"));
     assert.ok(indexMarkup.includes('data-skedpal-tooltip="Hide split calendar"'));
     assert.ok(!indexMarkup.includes('title="Toggle calendar split view"'));
-    assert.ok(indexMarkup.includes("text-slate-400"));
-    assert.ok(css.includes('[data-test-skedpal="view-calendar-btn"]{color:var(--color-slate-400);background:rgba(var(--color-slate-900-rgb),.94)}'));
-    assert.ok(css.includes('[data-test-skedpal="view-calendar-btn"][aria-pressed="true"]{color:var(--color-lime-300);background:rgba(var(--color-lime-400-rgb),.14);'));
+    assert.match(indexMarkup, /<button\s+class="nav-btn inline-flex h-9 w-9 shrink-0 items-center justify-center"\s+data-action="toggle-calendar-split"/);
+    const headerIcon = ':is(.notification-toggle,[data-test-skedpal="view-calendar-btn"])';
+    assert.ok(css.includes(`${headerIcon}{padding:0;border:0;border-radius:var(--radius-ui-sm);background:transparent;color:var(--color-slate-400);`));
+    assert.ok(css.includes(`${headerIcon}:is(:hover,[aria-pressed="true"]){background:rgba(var(--color-slate-400-rgb),.1);color:var(--color-slate-100)}`));
+    assert.ok(css.includes(`${headerIcon}:focus-visible{color:var(--color-slate-100);outline:`));
     assert.ok(indexMarkup.includes("bg-[color:var(--color-red-600)]"));
     assert.ok(indexMarkup.includes("hover:bg-[color:var(--color-red-400)]"));
   });
@@ -1110,8 +1114,7 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('[data-test-skedpal="settings-theme-panel"] .settings-theme-group.hidden{display:none!important}'));
     assert.ok(styles.includes(':where(:root[data-theme-mode="light"]) .calendar-event--external{background-color:color-mix(in srgb,var(--color-slate-800) 78%,var(--color-amber-400));color:var(--calendar-event-foreground,var(--color-amber-900))}'));
     assert.ok(styles.includes('.task-action-menu-item[data-priority-value="4"][aria-pressed="true"]{color:var(--color-priority-4)!important}'));
-    assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event-delete{background:rgba(var(--color-slate-980-rgb),.88);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-red-400-rgb),.18),0 var(--size-3px) var(--size-8px) rgba(var(--color-black-rgb),.12)}'));
-    assert.ok(styles.includes(':root[data-theme-mode="light"] .calendar-event-delete:hover{box-shadow:0 0 0 var(--size-1px) rgba(var(--color-red-400-rgb),.28),0 var(--size-4px) var(--size-10px) rgba(var(--color-black-rgb),.16)}'));
+    assert.doesNotMatch(styles, /:root\[data-theme-mode="light"\] \.calendar-event-delete\b/);
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:hover,:root[data-theme-mode="light"] [data-test-skedpal="task-title-link"]:focus-visible{color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] .task-actions-submenu .task-action-menu-item[aria-pressed="true"]{border-color:rgba(var(--color-lime-400-rgb),.64)!important;background-color:rgba(var(--color-lime-400-rgb),.14)!important;color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes(':root[data-theme-mode="light"] [data-test-skedpal="task-add-button"]{border-color:rgba(var(--color-slate-700-rgb),.32)!important;background-color:rgba(var(--color-slate-800-rgb),.72)!important;color:var(--color-slate-500)!important}'));
@@ -1121,7 +1124,8 @@ describe("app shell layout", () => {
     assert.ok(styles.includes('.bg-slate-950\\/50{background-color:rgba(var(--color-slate-980-rgb),.5)}'));
     assert.ok(styles.includes('.hover\\:text-slate-100:hover{color:var(--color-slate-100)!important}'));
     assert.ok(styles.includes('.bg-slate-950\\/60{background-color:rgba(var(--color-slate-980-rgb),.6)}'));
-    assert.match(styles, /\.settings-section-row\{grid-template-columns:auto minmax\(0,1fr\) auto\}/);
+    assert.match(styles, /\.settings-section-row\{grid-template-columns:auto minmax\(0,1fr\) auto auto\}/);
+    assert.match(styles, /@media \(hover:hover\)\{\s*:is\(#section-list,[^)]+\)>\.settings-list-row:not\(:hover,:focus-within\)>\.settings-list-action,[^}]+\{opacity:0;pointer-events:none\}/);
     assert.match(styles, /\.section-modal__panel\{width:min\(var\(--size-360px\),100%\)/);
   });
 

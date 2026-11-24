@@ -108,6 +108,7 @@ describe("tasks render helpers", () => {
     const defaultSectionButtons = buildSectionActionButtons({
       section: { id: "section-work-default", favorite: true },
       isCollapsed: true,
+      canDelete: false,
       icons
     });
     const dragHandle = buildDragHandleButton({
@@ -120,6 +121,7 @@ describe("tasks render helpers", () => {
     assert.strictEqual(sectionButtons.reviewSectionBtn, undefined);
     assert.strictEqual(subsectionButtons.reviewSubBtn, undefined);
     assert.strictEqual(defaultSectionButtons.removeSectionBtn.disabled, true);
+    assert.strictEqual(defaultSectionButtons.removeSectionBtn.attributes["data-skedpal-tooltip"], "Keep at least one section.");
     assert.ok(defaultSectionButtons.removeSectionBtn.classList.contains("cursor-not-allowed"));
     assert.ok(defaultSectionButtons.collapseBtn.innerHTML.includes("<svg>"));
     assert.strictEqual(

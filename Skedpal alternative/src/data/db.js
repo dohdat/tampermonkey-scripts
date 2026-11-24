@@ -151,7 +151,7 @@ function openDb() {
   return nextPromise;
 }
 
-async function openTransaction(storeNames, mode, retry = true) {
+export async function openTransaction(storeNames, mode, retry = true) {
   const db = await openDb();
   try {
     return db.transaction(storeNames, mode);

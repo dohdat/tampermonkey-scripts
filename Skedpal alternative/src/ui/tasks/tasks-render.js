@@ -93,6 +93,7 @@ function buildSectionHeader(section, options, getSectionName) {
   } = buildSectionActionButtons({
     section,
     isCollapsed,
+    canDelete: (state.settingsCache.sections || []).length > 1,
     icons: {
       caretDownIconSvg,
       caretRightIconSvg,

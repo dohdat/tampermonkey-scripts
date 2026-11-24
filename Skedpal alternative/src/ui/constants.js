@@ -170,6 +170,7 @@ export const minusIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="
 export const ICON_BUTTON_BASE_CLASS = "title-icon-btn";
 export const ICON_BUTTON_VARIANT_DEFAULT = "default";
 export const DIALOG_CLOSE_BUTTON_CLASS = "dialog-close-btn";
+export const LAST_SECTION_DELETE_BLOCKED_MESSAGE = "Keep at least one section.";
 export const ICON_BUTTON_VARIANT_CLASS_BY_NAME = Object.freeze({ add: "title-icon-btn--add", edit: "title-icon-btn--edit", delete: "title-icon-btn--delete", dialogClose: DIALOG_CLOSE_BUTTON_CLASS });
 export const searchIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="4.75"></circle><path d="m12 12 4 4"></path></svg>`;
 export const chatBubbleIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h5A3.5 3.5 0 0 1 16 5.5v3A3.5 3.5 0 0 1 12.5 12H10l-4 3v-3.2A3.5 3.5 0 0 1 4 8.5v-3Z"></path><path d="M7 6.4h6M7 9h3.5"></path></svg>`;

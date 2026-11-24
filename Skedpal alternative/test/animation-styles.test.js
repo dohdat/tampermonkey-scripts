@@ -75,15 +75,17 @@ describe("animation styles", () => {
     assert.doesNotMatch(highlight, /\b(?:transform|translate):/);
   });
 
-  it("keeps calendar event delete controls high contrast", () => {
+  it("styles calendar event delete as a flat control using the event foreground", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
+    const deleteStyle = css.match(/\.calendar-event-delete\{([^}]+)\}/)?.[1] || "";
 
-    assert.ok(css.includes(".calendar-event-delete{"));
-    assert.ok(css.includes("width:var(--size-20px);height:var(--size-20px)"));
-    assert.ok(css.includes("border:var(--size-1px) solid rgba(var(--color-red-400-rgb), .72)!important"));
-    assert.ok(css.includes("background:rgba(var(--color-slate-980-rgb), .92)"));
-    assert.ok(css.includes("color:var(--color-red-400)!important"));
-    assert.ok(css.includes(".calendar-event:hover .calendar-event-delete,.calendar-event:focus-within .calendar-event-delete,.calendar-event-delete:focus-visible{opacity:1;pointer-events:auto}"));
+    assert.match(deleteStyle, /width:var\(--size-20px\);height:var\(--size-20px\)/);
+    assert.match(deleteStyle, /border-radius:var\(--radius-ui-sm\);border:0;background:transparent;color:inherit;opacity:0;pointer-events:none/);
+    assert.doesNotMatch(deleteStyle, /box-shadow|--color-red-/);
+    assert.ok(css.includes(".calendar-event:is(:hover,:focus-within) .calendar-event-delete{opacity:.78;pointer-events:auto}"));
+    assert.ok(css.includes(".calendar-event .calendar-event-delete:is(:hover,:focus-visible){opacity:1;background:color-mix(in srgb,currentColor 12%,transparent)}"));
+    assert.ok(css.includes(".calendar-event-delete:focus-visible{outline:var(--size-1px) solid currentColor;"));
+    assert.ok(css.includes("@media (hover: none){.calendar-event-delete{opacity:1;pointer-events:auto}}"));
   });
 
   it("uses a shared selection fill for calendar events and task cards", () => {

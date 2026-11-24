@@ -1,16 +1,47 @@
-import { domRefs, removeIconSvg } from "./constants.js";
+import { domRefs, ICON_BUTTON_VARIANT_DEFAULT, LAST_SECTION_DELETE_BLOCKED_MESSAGE } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
-import { getSectionName } from "./sections-data.js";
+import { getSectionById, getSectionName } from "./sections-data.js";
 import { state } from "./state/page-state.js";
 import { getSectionColorMap } from "./utils.js";
 
+function appendSectionActions(row, section, canDelete) {
+  const rename = buildIconButton({
+    label: "Rename section",
+    preset: "edit",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
+    className: "settings-list-action",
+    dataset: { editSection: section.id },
+    testId: "section-rename-btn",
+    iconTestId: "section-rename-btn-icon",
+    labelTestId: "section-rename-btn-label"
+  });
+  rename.setAttribute("aria-haspopup", "dialog");
+  rename.setAttribute("aria-controls", "section-modal");
+  const remove = buildIconButton({
+    label: "Delete section",
+    preset: "delete",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
+    className: "settings-list-action settings-list-action--danger",
+    dataset: { removeSection: section.id },
+    testId: "section-remove-btn",
+    iconTestId: "section-remove-btn-icon",
+    labelTestId: "section-remove-btn-label"
+  });
+  if (!canDelete) {
+    remove.disabled = true;
+    remove.setAttribute("data-skedpal-tooltip", LAST_SECTION_DELETE_BLOCKED_MESSAGE);
+  }
+  row.appendChild(rename);
+  row.appendChild(remove);
+}
+
 export function renderSections() {
-  domRefs.sectionList.innerHTML = "";
+  const { sectionList } = domRefs;
+  if (!sectionList) {return;}
+  sectionList.innerHTML = "";
   const sections = state.settingsCache.sections || [];
   const colors = getSectionColorMap(sections);
   sections.forEach((section) => {
-    const isDefault =
-      section.id === "section-work-default" || section.id === "section-personal-default";
     const row = document.createElement("li");
     row.className = "settings-list-row settings-section-row";
     row.setAttribute("data-test-skedpal", "settings-section-row");
@@ -28,40 +59,52 @@ export function renderSections() {
     label.setAttribute("data-test-skedpal", "settings-section-name");
     row.appendChild(label);
 
-    if (!isDefault) {
-      const removeBtn = buildIconButton({
-        label: "Delete section",
-        iconSvg: removeIconSvg,
-        className: "settings-list-action settings-list-action--danger",
-        dataset: { removeSection: section.id },
-        testId: "section-remove-btn",
-        iconTestId: "section-remove-btn-icon",
-        labelTestId: "section-remove-btn-label"
-      });
-      row.appendChild(removeBtn);
-    }
-    domRefs.sectionList.appendChild(row);
+    appendSectionActions(row, section, sections.length > 1);
+    sectionList.appendChild(row);
   });
 }
 
-export function openSectionForm() {
+function showSectionForm(section = null) {
   const { sectionModal, sectionInput, sectionAddBtn } = domRefs;
-  if (!sectionModal || sectionAddBtn?.disabled) {return;}
+  if (!sectionModal || !sectionInput || !sectionAddBtn || sectionAddBtn.disabled) {return;}
+  sectionModal.dataset.editSectionId = section?.id || "";
+  const title = document.getElementById("section-modal-title");
+  if (title) {title.textContent = section ? "Rename section" : "Add section";}
+  sectionAddBtn.textContent = section ? "Save" : "Add section";
+  sectionInput.value = section?.name || "";
+  sectionInput.setCustomValidity?.("");
   sectionModal.classList.remove("hidden");
   sectionModal.setAttribute("aria-hidden", "false");
   document.body?.classList?.add("modal-open");
-  sectionInput?.focus();
+  sectionInput.focus();
+  sectionInput.select?.();
+}
+
+export function openSectionForm() {
+  showSectionForm();
+}
+
+export function openSectionRenameForm(sectionId) {
+  const section = getSectionById(sectionId);
+  if (section) {showSectionForm(section);}
+}
+
+function restoreSectionFormFocus(sectionId) {
+  const renameButtons = domRefs.sectionList?.querySelectorAll?.("button[data-edit-section]") || [];
+  const button = [...renameButtons].find((entry) => entry.dataset.editSection === sectionId);
+  (button || domRefs.sectionFormToggle)?.focus();
 }
 
 export function closeSectionForm() {
-  const { sectionModal, sectionInput, sectionFormToggle, sectionAddBtn } = domRefs;
+  const { sectionModal, sectionInput, sectionAddBtn } = domRefs;
   if (sectionAddBtn?.disabled) {return;}
   if (sectionModal && !sectionModal.classList.contains("hidden")) {
     sectionModal.classList.add("hidden");
     sectionModal.setAttribute("aria-hidden", "true");
     document.body?.classList?.remove("modal-open");
-    sectionFormToggle?.focus();
+    restoreSectionFormFocus(sectionModal.dataset.editSectionId);
   }
+  if (sectionModal) {delete sectionModal.dataset.editSectionId;}
   if (sectionInput) {
     sectionInput.value = "";
     sectionInput.setCustomValidity?.("");

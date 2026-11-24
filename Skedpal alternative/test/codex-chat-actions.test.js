@@ -709,7 +709,7 @@ describe("codex chat actions", () => {
     assert.ok(summary.applied.some((line) => line.includes("Deleted subsection")));
     assert.ok(summary.applied.some((line) => line.includes("Deleted task")));
     assert.ok(summary.applied.some((line) => line.includes("Deleted section")));
-    assert.ok(summary.skipped.some((line) => line.includes("Cannot delete default section")));
+    assert.ok(summary.skipped.some((line) => line.includes("Keep at least one section")));
     assert.deepStrictEqual(
       summary.undo.updatedTasks.map((task) => task.id).sort(),
       ["task-delete", "task-extra", "task-temp"]

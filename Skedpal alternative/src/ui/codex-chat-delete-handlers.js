@@ -1,4 +1,4 @@
-const DEFAULT_SECTION_IDS = new Set(["section-work-default", "section-personal-default"]);
+import { LAST_SECTION_DELETE_BLOCKED_MESSAGE } from "./constants.js";
 
 export function createCodexDeleteHandlers(deps) {
   return {
@@ -22,8 +22,8 @@ async function applyDeleteTask(action, context, deps) {
 async function applyDeleteSection(action, context, deps) {
   const section = deps.resolveSection(action, context.settings);
   if (!section) {return { skipped: "Could not find a matching section to delete." };}
-  if (DEFAULT_SECTION_IDS.has(section.id)) {
-    return { skipped: `Cannot delete default section "${section.name}".` };
+  if (context.settings.sections.length <= 1) {
+    return { skipped: LAST_SECTION_DELETE_BLOCKED_MESSAGE };
   }
   deps.capturePreviousSettings(context);
   context.settings.sections = (context.settings.sections || []).filter((entry) => entry.id !== section.id);

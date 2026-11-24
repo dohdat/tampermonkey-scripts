@@ -35,6 +35,7 @@ import {
   STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY
 } from "../src/constants.js";
 import FDBFactoryModule from "fake-indexeddb/build/FDBFactory.js";
+import { deleteSectionAndUnassignTasks } from "../src/data/sections.js";
 
 const FDBFactory = FDBFactoryModule.default;
 
@@ -287,6 +288,32 @@ describe("db", () => {
     assert.strictEqual(settings.taskBackgroundMode, DEFAULT_SETTINGS.taskBackgroundMode);
     assert.deepStrictEqual(settings.sections, DEFAULT_SETTINGS.sections);
     assert.deepStrictEqual(settings.subsections, DEFAULT_SETTINGS.subsections);
+  });
+
+  it("keeps one section when two deletions race and unassigns only the deleted section's tasks", async () => {
+    const work = { id: "work", name: "Work" };
+    const personal = { id: "personal", name: "Personal" };
+    await saveSettings({ sections: [work, personal], subsections: { work: [], personal: [] } });
+    await saveTasks([
+      { id: "task-work", section: "work", subsection: "work-sub" },
+      { id: "task-personal", section: "personal", subsection: "personal-sub" }
+    ]);
+
+    const results = await Promise.all([
+      deleteSectionAndUnassignTasks(work.id),
+      deleteSectionAndUnassignTasks(personal.id)
+    ]);
+
+    assert.strictEqual(results.filter(({ deleted }) => deleted).length, 1);
+    const { sections } = await getSettings();
+    assert.strictEqual(sections.length, 1);
+    const survivingId = sections[0].id;
+    const tasks = await getAllTasks();
+    assert.deepStrictEqual(tasks.find(({ id }) => id === `task-${survivingId}`), {
+      id: `task-${survivingId}`, section: survivingId, subsection: `${survivingId}-sub`
+    });
+    assert.strictEqual(tasks.find(({ id }) => id !== `task-${survivingId}`).section, "");
+    assert.strictEqual(tasks.find(({ id }) => id !== `task-${survivingId}`).subsection, "");
   });
 
   it("persists google calendar timemap visibility settings", async () => {

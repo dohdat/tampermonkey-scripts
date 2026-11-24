@@ -10,6 +10,7 @@ import {
   SUBSECTION_HOLD_UNTIL_RELEASE,
   UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
   ICON_BUTTON_VARIANT_DEFAULT,
+  LAST_SECTION_DELETE_BLOCKED_MESSAGE,
   dragHandleIconSvg
 } from "../constants.js";
 import { isOccurrenceWithinHorizon } from "./occurrence-horizon.js";
@@ -535,7 +536,7 @@ export function buildDragHandleButton({ label, datasetKey, datasetValue, testId 
   return dragHandle;
 }
 
-export function buildSectionActionButtons({ section, isCollapsed, icons }) {
+export function buildSectionActionButtons({ section, isCollapsed, canDelete = true, icons }) {
   const dragHandle = buildDragHandleButton({
     label: "Drag section",
     datasetKey: "sectionDragHandle",
@@ -573,8 +574,9 @@ export function buildSectionActionButtons({ section, isCollapsed, icons }) {
     dataset: { removeSection: section.id },
     testId: "section-remove-btn"
   });
-  if (isDefaultSection) {
+  if (!canDelete) {
     removeSectionBtn.disabled = true;
+    removeSectionBtn.setAttribute("data-skedpal-tooltip", LAST_SECTION_DELETE_BLOCKED_MESSAGE);
     removeSectionBtn.classList.add("opacity-50", "cursor-not-allowed");
   }
   const addSubsectionToggle = buildIconButton({

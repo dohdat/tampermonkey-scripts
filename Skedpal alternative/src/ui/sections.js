@@ -1,4 +1,5 @@
-import { getAllTasks, saveSettings, saveTask } from "../data/db.js";
+import { DEFAULT_SETTINGS, saveSettings } from "../data/db.js";
+import { deleteSectionAndUnassignTasks } from "../data/sections.js";
 import { getSubsectionReferenceLinks } from "../core/subsection-reference-links.js";
 import {
   DEFAULT_TASK_DURATION_MIN,
@@ -6,6 +7,7 @@ import {
   DEFAULT_TASK_PRIORITY,
   DEFAULT_TASK_REPEAT,
   DEFAULT_SUBSECTION_SHOW_WHEN_EMPTY_IN_FAVORITES,
+  LAST_SECTION_DELETE_BLOCKED_MESSAGE,
   TASK_REPEAT_NONE,
   domRefs
 } from "./constants.js";
@@ -83,6 +85,7 @@ const {
 
 let editingSubsectionId = "";
 let editingSectionId = "";
+let sectionDeletionPending = false;
 let subsectionMinuteHelperCleanup = null;
 async function runLoadTasks() {
   const testOverride = globalThis?.__skedpalTestLoadTasks;
@@ -95,23 +98,16 @@ async function runLoadTasks() {
 }
 
 export async function ensureDefaultSectionsPresent() {
-  const defaults = [
-    { id: "section-work-default", name: "Work", favorite: false },
-    { id: "section-personal-default", name: "Personal", favorite: false }
-  ];
-  let sections = [...(state.settingsCache.sections || [])];
+  const defaults = DEFAULT_SETTINGS.sections;
+  const existing = state.settingsCache.sections || [];
+  const sections = existing.length ? [...existing] : defaults.map((section) => ({ ...section, favorite: false }));
   const subsections = { ...(state.settingsCache.subsections || {}) };
-  let changed = false;
+  let changed = !existing.length;
   defaults.forEach((def) => {
     const idx = sections.findIndex((s) => s.id === def.id);
-    if (idx >= 0) {
-      const current = sections[idx];
-      if (!current.name) {
-        sections[idx] = { ...current, name: def.name };
-        changed = true;
-      }
-    } else {
-      sections.push(def);
+    if (idx < 0) {return;}
+    if (!sections[idx].name) {
+      sections[idx] = { ...sections[idx], name: def.name };
       changed = true;
     }
     if (!Array.isArray(subsections[def.id])) {
@@ -401,62 +397,76 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
 
 export async function handleAddSection(event) {
   event?.preventDefault();
-  const { sectionInput, sectionAddBtn } = domRefs;
-  if (!sectionInput || !sectionAddBtn || sectionAddBtn.disabled) {return;}
+  const { sectionInput, sectionAddBtn, sectionModal } = domRefs;
+  if (!sectionInput || !sectionAddBtn || sectionAddBtn.disabled || sectionDeletionPending) {return;}
+  const sectionId = sectionModal?.dataset.editSectionId;
   const name = sectionInput.value.trim();
-  const sections = state.settingsCache.sections || [];
-  const duplicate = sections.some((section) => section.name.toLowerCase() === name.toLowerCase());
-  if (!name || duplicate) {
-    sectionInput.setCustomValidity?.(name ? "A section with this name already exists." : "Enter a section name.");
+  const errorMessage = validateSectionName(name, sectionId);
+  if (errorMessage) {
+    sectionInput.setCustomValidity?.(errorMessage);
     sectionInput.reportValidity?.();
     return;
   }
-  const newSection = { id: uuid(), name, favorite: false };
-  const updated = [...sections, newSection];
-  const subsections = { ...(state.settingsCache.subsections || {}), [newSection.id]: [] };
   sectionAddBtn.disabled = true;
+  let saved = false;
   try {
-    await saveSettings({ ...state.settingsCache, sections: updated, subsections });
+    const savedId = await persistSectionName(name, sectionId);
+    saved = true;
+    renderSections();
+    renderFavoriteShortcuts();
+    renderTaskSectionOptions(savedId);
+    await runLoadTasks();
   } catch (error) {
     console.warn("Failed to save section.", error);
-    showNotificationBanner("Couldn't add the section.");
-    return;
+    showNotificationBanner(saved ? "Saved the section. Refresh to see the change." : "Couldn't save the section.");
   } finally {
     sectionAddBtn.disabled = false;
+    if (saved) {closeSectionForm();}
   }
+}
+
+function validateSectionName(name, sectionId) {
+  const sections = state.settingsCache.sections || [];
+  if (!name) {return "Enter a section name.";}
+  if (sectionId && !sections.some((section) => section.id === sectionId)) {return "This section no longer exists.";}
+  const duplicate = sections.some((section) => section.id !== sectionId && section.name.toLowerCase() === name.toLowerCase());
+  return duplicate ? "A section with this name already exists." : "";
+}
+
+async function persistSectionName(name, sectionId) {
+  const id = sectionId || uuid();
+  const sections = state.settingsCache.sections || [];
+  const updated = sectionId
+    ? sections.map((section) => (section.id === id ? { ...section, name } : section))
+    : [...sections, { id, name, favorite: false }];
+  const subsections = { ...state.settingsCache.subsections };
+  if (!sectionId) {subsections[id] = [];}
+  await saveSettings({ ...state.settingsCache, sections: updated, subsections });
   state.settingsCache = { ...state.settingsCache, sections: updated, subsections };
-  renderSections();
-  renderFavoriteShortcuts();
-  renderTaskSectionOptions(newSection.id);
-  closeSectionForm();
-  await runLoadTasks();
+  return id;
 }
 
 export async function handleRemoveSection(id) {
-  if (id === "section-work-default" || id === "section-personal-default") {return;}
+  if (sectionDeletionPending || domRefs.sectionAddBtn?.disabled) {return;}
   const sections = state.settingsCache.sections || [];
-  const nextSections = sections.filter((s) => s.id !== id);
-  if (nextSections.length === sections.length) {return;}
   const target = sections.find((s) => s.id === id);
-  const confirmRemove = confirm(
-    `Delete section "${target?.name || "Untitled section"}" and clear its tasks' section/subsection?`
-  );
-  if (!confirmRemove) {return;}
-  const subsections = { ...(state.settingsCache.subsections || {}) };
-  delete subsections[id];
-  state.settingsCache = { ...state.settingsCache, sections: nextSections, subsections };
-  await saveSettings(state.settingsCache);
-  const tasks = await getAllTasks();
-  const updates = tasks
-    .filter((t) => t.section === id)
-    .map((t) => saveTask({ ...t, section: "", subsection: "" }));
-  if (updates.length) {
-    await Promise.all(updates);
+  if (!target || sections.length <= 1) {return;}
+  if (!confirm(`Delete "${target.name || "Untitled section"}" and its subsections? Its tasks will move to No section.`)) {return;}
+  sectionDeletionPending = true;
+  try {
+    const { settings, deleted } = await deleteSectionAndUnassignTasks(id);
+    state.settingsCache = settings;
+    if (!deleted) {showNotificationBanner(LAST_SECTION_DELETE_BLOCKED_MESSAGE);}
+    renderSections();
+    renderFavoriteShortcuts();
+    renderTaskSectionOptions();
+    await runLoadTasks();
+  } catch (error) {
+    console.warn("Failed to delete section.", error);
+    showNotificationBanner("Couldn't update the section list.");
+  } finally {
+    sectionDeletionPending = false;
   }
-  renderSections();
-  renderFavoriteShortcuts();
-  renderTaskSectionOptions();
-  await runLoadTasks();
 }
 
 export async function handleAddSubsection(sectionId, value, parentSubsectionId = "", options = {}) {
@@ -485,17 +495,15 @@ export async function handleAddSubsection(sectionId, value, parentSubsectionId =
 }
 
 export async function handleRenameSection(sectionId) {
+  if (sectionDeletionPending || domRefs.sectionAddBtn?.disabled) {return;}
   const sections = state.settingsCache.sections || [];
   const section = sections.find((s) => s.id === sectionId);
   if (!section) {return;}
   const next = prompt("Rename section", section.name || "");
   if (next === null) {return;}
   const name = next.trim();
-  if (!name || name.toLowerCase() === section.name.toLowerCase()) {return;}
-  if (sections.some((s) => s.id !== sectionId && s.name.toLowerCase() === name.toLowerCase())) {return;}
-  const updatedSections = sections.map((s) => (s.id === sectionId ? { ...s, name } : s));
-  state.settingsCache = { ...state.settingsCache, sections: updatedSections };
-  await saveSettings(state.settingsCache);
+  if (validateSectionName(name, sectionId) || name.toLowerCase() === section.name.toLowerCase()) {return;}
+  await persistSectionName(name, sectionId);
   renderSections();
   renderTaskSectionOptions(sectionId);
   await runLoadTasks();

@@ -14,6 +14,7 @@ import { isStartFromInFuture } from "../utils.js";
 import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { hasTaskNotesContent } from "./task-notes.js";
+import { getTaskNotesTitleDisplayTask } from "./task-checklist-title.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
 import { prependTaskChild } from "./task-card-dom.js";
@@ -233,12 +234,8 @@ function buildTaskAttachmentsButton(task) {
   return button;
 }
 
-function hasTaskNotes(task) {
-  return hasTaskNotesContent(task?.notes || "");
-}
-
 function buildTaskNotesButton(task, detailsOpen) {
-  if (!hasTaskNotes(task)) {return null;}
+  if (!hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "")) {return null;}
   const tooltipText = detailsOpen ? "Hide notes" : "Show notes";
   const button = document.createElement("button");
   button.type = "button";

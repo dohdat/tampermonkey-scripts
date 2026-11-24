@@ -103,7 +103,9 @@ const { DB_NAME } = await import("../src/constants.js");
 const { domRefs, TASK_CACHE_UPDATED_EVENT } = await import("../src/ui/constants.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
+const { setupTaskNotesTitleDeferral } = await import("../src/ui/tasks/task-notes-title-deferral.js");
 const {
+  previewTaskNotesDraft,
   refreshCalendarViewFromCache,
   updateTaskDetailField,
   updateTaskNotesDraft
@@ -226,6 +228,47 @@ describe("task detail updates", () => {
     assert.strictEqual(titleActions.children[0], existingButton);
     assert.strictEqual(existingButton.attributes["aria-label"], "Show notes");
     assert.strictEqual(existingButton.attributes["aria-pressed"], "false");
+  });
+
+  it("defers notes icon changes across rendered cards until an outside click", async () => {
+    const task = { id: "notes-icon-deferred", title: "Notes draft", notes: "" };
+    const cards = [new FakeElement("div"), new FakeElement("div")];
+    for (const card of cards) {
+      card.dataset.taskId = task.id;
+      const titleActions = new FakeElement("div");
+      titleActions.setAttribute("data-test-skedpal", "task-title-actions");
+      card.appendChild(titleActions);
+    }
+    let handleClick;
+    const [editingCard] = cards;
+    editingCard.contains = (target) => target === editingCard;
+    editingCard.ownerDocument = {
+      addEventListener: (type, handler) => { handleClick = handler; },
+      removeEventListener: () => {}
+    };
+    global.document.querySelectorAll = () => cards;
+    state.tasksCache = [task];
+    const controller = setupTaskNotesTitleDeferral(task, editingCard);
+    const hasIcon = (card) => Boolean(findByDataset(card, "testSkedpal", "task-notes-btn"));
+    try {
+      previewTaskNotesDraft(task, "Typing notes", { deferTitleUpdates: controller.defer() });
+      await updateTaskNotesDraft(task, "Typing notes");
+      assert.strictEqual((await getAllTasks()).find((entry) => entry.id === task.id).notes, "Typing notes");
+      assert.ok(cards.every((card) => !hasIcon(card)));
+      handleClick({ target: editingCard });
+      assert.ok(cards.every((card) => !hasIcon(card)));
+      handleClick({ target: new FakeElement("div") });
+      assert.ok(cards.every(hasIcon));
+
+      handleClick({ target: editingCard });
+      previewTaskNotesDraft(task, "", { deferTitleUpdates: controller.defer() });
+      await updateTaskNotesDraft(task, "");
+      assert.ok(cards.every(hasIcon));
+      handleClick({ target: new FakeElement("div") });
+      assert.ok(cards.every((card) => !hasIcon(card)));
+    } finally {
+      controller.cleanup();
+    }
   });
 
   it("persists checklist changes while a calendar modal has deferred title updates", async () => {

@@ -1,12 +1,12 @@
 import { buildCustomTimeMapIndicator } from "../time-map-override-indicator.js";
 import { hasAnyTaskTimeMapOverride } from "./task-timemap-overrides-state.js";
-import { getTaskChecklistTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
+import { getTaskNotesTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
 
 export function buildTaskTitleText(task, titleMarkup, isSubtask) {
   const titleTextWrap = document.createElement("div");
   titleTextWrap.className = "task-title-text";
   titleTextWrap.setAttribute("data-test-skedpal", "task-title");
-  const displayTask = getTaskChecklistTitleDisplayTask(task);
+  const displayTask = getTaskNotesTitleDisplayTask(task);
   const titleText = getTaskChecklistTitleText(displayTask);
   if (task.title) {
     titleTextWrap.setAttribute("data-skedpal-tooltip", titleText);

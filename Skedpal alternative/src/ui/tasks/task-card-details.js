@@ -261,7 +261,7 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
     onNotesChange: (notes) => previewTaskNotesDraft(task, notes, { deferTitleUpdates: titleDeferral.defer() }),
     onSave: (notes) => {
       titleDeferral.defer();
-      return updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates: titleDeferral.isDeferred });
+      return updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates: titleDeferral.isChecklistTitleDeferred });
     },
     onChecklistTitleChange: async (checked) => {
       const previousValue = Boolean(task.checklistTitleEnabled);

@@ -136,7 +136,7 @@ describe("task card details", () => {
   it("publishes the latest checklist in the task title after clicking outside the card", async () => {
     installDomStubs();
     const { setupTaskNotesTitleDeferral } = await import("../src/ui/tasks/task-notes-title-deferral.js");
-    const { getTaskChecklistTitleDisplayTask } = await import("../src/ui/tasks/task-checklist-title.js");
+    const { getTaskNotesTitleDisplayTask } = await import("../src/ui/tasks/task-checklist-title.js");
     const task = { id: "task-title-click-out", title: "Test", notes: "[ ] Test 1", checklistTitleEnabled: true };
     const card = new FakeElement("div");
     const notes = new FakeElement("div");
@@ -147,11 +147,11 @@ describe("task card details", () => {
       assert.strictEqual(controller.defer(), true);
       task.notes = "[x] Test 1";
       card.ownerDocument.dispatchEvent({ type: "click", target: notes });
-      assert.strictEqual(controller.isDeferred(), true);
-      assert.strictEqual(getTaskChecklistTitleDisplayTask(task).notes, "[ ] Test 1");
+      assert.strictEqual(controller.isChecklistTitleDeferred(), true);
+      assert.strictEqual(getTaskNotesTitleDisplayTask(task).notes, "[ ] Test 1");
       card.ownerDocument.dispatchEvent({ type: "click", target: new FakeElement("div") });
-      assert.strictEqual(controller.isDeferred(), false);
-      assert.strictEqual(getTaskChecklistTitleDisplayTask(task).notes, "[x] Test 1");
+      assert.strictEqual(controller.isChecklistTitleDeferred(), false);
+      assert.strictEqual(getTaskNotesTitleDisplayTask(task).notes, "[x] Test 1");
       assert.strictEqual(controller.defer(), false);
       card.dispatchEvent({ type: "focusin" });
       assert.strictEqual(controller.defer(), true);
@@ -160,7 +160,7 @@ describe("task card details", () => {
     }
     assert.strictEqual(card.ownerDocument.listeners.click, undefined);
     assert.strictEqual(card.listeners.focusin, undefined);
-    assert.strictEqual(controller.isDeferred(), false);
+    assert.strictEqual(controller.isChecklistTitleDeferred(), false);
   });
 
   it("returns null when there are no active reminders", () => {

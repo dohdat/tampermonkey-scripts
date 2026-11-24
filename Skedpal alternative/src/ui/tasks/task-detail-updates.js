@@ -10,7 +10,7 @@ import { isTaskStartingInFuture } from "./task-future-start.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
-import { getTaskChecklistCompletionState, getTaskChecklistTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
+import { getTaskChecklistCompletionState, getTaskNotesTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
 
 function emitTaskCacheUpdated() {
   if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
@@ -38,10 +38,6 @@ function getTaskDetailSortUpdates(task, updates, updatedTask, tasks) {
     return computeFutureStartPrioritySortUpdates(tasks, section, subsection, now);
   }
   return [];
-}
-
-function getRenderedTaskCard(taskId) {
-  return getRenderedTaskCards(taskId)[0] || null;
 }
 
 function getRenderedTaskCards(taskId) {
@@ -84,26 +80,25 @@ function insertTaskNotesSummaryButton(taskCard, taskId, detailsOpen) {
   titleActions.appendChild(notesButton);
 }
 
-function syncTaskNotesSummaryButton(task) {
-  const taskId = task?.id || "";
-  const taskCard = getRenderedTaskCard(taskId);
-  if (!taskCard) {return;}
-  const existingButton = taskCard.querySelector?.('[data-test-skedpal="task-notes-btn"]') || null;
-  if (!hasTaskNotesContent(task?.notes || "")) {
-    existingButton?.remove?.();
-    return;
-  }
+export function syncTaskNotesSummaryButtons(task) {
+  const taskId = task.id;
+  const hasNotes = hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "");
   const detailsOpen = state.expandedTaskDetails?.has?.(taskId) === true;
-  if (existingButton) {
-    updateTaskNotesSummaryButtonState(existingButton, detailsOpen);
-    return;
-  }
-  insertTaskNotesSummaryButton(taskCard, taskId, detailsOpen);
+  getRenderedTaskCards(taskId).forEach((taskCard) => {
+    const existingButton = taskCard.querySelector?.('[data-test-skedpal="task-notes-btn"]');
+    if (!hasNotes) {
+      existingButton?.remove?.();
+    } else if (existingButton) {
+      updateTaskNotesSummaryButtonState(existingButton, detailsOpen);
+    } else {
+      insertTaskNotesSummaryButton(taskCard, taskId, detailsOpen);
+    }
+  });
 }
 
 export function syncTaskChecklistTitle(task) {
   if (!task) {return;}
-  const displayTask = getTaskChecklistTitleDisplayTask(task);
+  const displayTask = getTaskNotesTitleDisplayTask(task);
   getRenderedTaskCards(task?.id || "").forEach((taskCard) => {
     const title = taskCard?.querySelector?.('[data-test-skedpal="task-title"]') || null;
     if (!title) {return;}
@@ -183,7 +178,7 @@ export async function updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdate
   await saveTask(updatedTask);
   state.tasksCache = mergeTasksIntoCache(state.tasksCache, [updatedTask]);
   task.notes = updatedTask.notes;
-  syncTaskNotesSummaryButton(updatedTask);
+  syncTaskNotesSummaryButtons(updatedTask);
   syncTaskChecklistCompletionControl(updatedTask);
   if (!shouldDeferTitleUpdates?.()) {
     syncTaskChecklistTitle(updatedTask);

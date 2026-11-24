@@ -1,22 +1,22 @@
 import { TASK_CHECKLIST_TITLE_SEPARATOR } from "../constants.js";
 import { extractTaskNotesPlainText } from "./task-notes.js";
 
-const deferredTaskChecklistTitles = new Map();
+const deferredTaskNotesTitles = new Map();
 
-export function deferTaskChecklistTitle(task) {
+export function deferTaskNotesTitle(task) {
   const snapshot = { id: task.id, notes: task.notes };
-  deferredTaskChecklistTitles.set(task.id, snapshot);
+  deferredTaskNotesTitles.set(task.id, snapshot);
   return snapshot;
 }
 
-export function releaseTaskChecklistTitle(snapshot) {
-  if (deferredTaskChecklistTitles.get(snapshot.id) === snapshot) {
-    deferredTaskChecklistTitles.delete(snapshot.id);
+export function releaseTaskNotesTitle(snapshot) {
+  if (deferredTaskNotesTitles.get(snapshot.id) === snapshot) {
+    deferredTaskNotesTitles.delete(snapshot.id);
   }
 }
 
-export function getTaskChecklistTitleDisplayTask(task) {
-  const snapshot = deferredTaskChecklistTitles.get(task.id);
+export function getTaskNotesTitleDisplayTask(task) {
+  const snapshot = deferredTaskNotesTitles.get(task.id);
   return snapshot ? { ...task, notes: snapshot.notes } : task;
 }
 

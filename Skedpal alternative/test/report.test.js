@@ -143,7 +143,7 @@ describe("report", () => {
   it("keeps zones before repeats and task batches below reminders in the report navigation", () => {
     assert.deepStrictEqual(
       REPORT_SECTION_OPTIONS.map((option) => option.label),
-      ["TimeMaps", "Zones", "Repeats", "Reminders", "Task Batches"]
+      ["TimeMaps", "Zones", "Repeats", "Reminders", "Task batches"]
     );
   });
 

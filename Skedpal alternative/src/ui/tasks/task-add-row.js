@@ -553,7 +553,7 @@ export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = 
   button.dataset.addTaskParent = parentId;
   button.dataset.addTaskButton = "true";
   button.className =
-    "flex w-full items-center gap-2 rounded-lg border border-transparent bg-transparent px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500/80 hover:text-lime-300 hover:bg-slate-900/30";
+    "flex w-full items-center gap-2 rounded-lg border border-transparent bg-transparent px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-500/80 hover:text-lime-300 hover:bg-slate-900/30";
   button.setAttribute("data-test-skedpal", ADD_TASK_BUTTON_TEST_ID);
   const iconWrap = document.createElement("span");
   iconWrap.className = "inline-flex items-center text-slate-500/80 group-hover:text-lime-300";

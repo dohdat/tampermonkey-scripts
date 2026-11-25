@@ -13,6 +13,12 @@ function readProjectFile(...segments) {
 }
 
 describe("time map layout styles", () => {
+  it("keeps the copy schedule button steady as destination days change", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".timemap-day-duplicate-picker__footer>.btn{min-inline-size:var(--space-7);transition:none}"));
+  });
+
   it("uses the shared compact radius for timeline ranges and controls", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

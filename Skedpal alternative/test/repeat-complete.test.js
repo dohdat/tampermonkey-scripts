@@ -363,7 +363,7 @@ describe("repeat complete modal", () => {
       taskId: task.id,
       occurrenceIso: latest.toISOString()
     });
-    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Update Completion");
+    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Update completion");
     assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
 
     setRepeatCompleteEditTarget("", "");
@@ -371,7 +371,7 @@ describe("repeat complete modal", () => {
       taskId: "",
       occurrenceIso: ""
     });
-    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Mark Complete");
+    assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Mark complete");
   });
 
   it("opens the date picker when editing the latest completed entry", async () => {
@@ -402,7 +402,7 @@ describe("repeat complete modal", () => {
       assert.strictEqual(pickerInput.value, "2026-01-10");
       assert.strictEqual(pickerInput.dataset.repeatCompleteMoveTask, task.id);
       assert.strictEqual(pickerInput.dataset.repeatCompleteMoveFrom, latest.toISOString());
-      assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Mark Complete");
+      assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, "Mark complete");
     } finally {
       document.getElementById = originalGetElementById;
     }

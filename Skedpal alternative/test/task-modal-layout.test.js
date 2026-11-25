@@ -283,7 +283,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-organization-more__summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-0-45);min-height:var(--size-22px);padding:0;border:0;border-radius:0;background:transparent;color:var(--color-slate-500);cursor:pointer;user-select:none}"));
     assert.ok(styles.includes(".task-organization-more__summary:hover,.task-organization-more__summary:focus-visible{background:transparent;color:var(--color-slate-500);outline:none}"));
     assert.ok(styles.includes(".task-organization-more[open]>.task-organization-more__summary{background:transparent;color:var(--color-slate-500)}"));
-    assert.ok(styles.includes(".task-organization-more__label{font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);text-transform:uppercase;letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-500)}"));
+    assert.ok(styles.includes(".task-organization-more__label{font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);letter-spacing:var(--letter-spacing-wide);color:var(--color-slate-500)}"));
     assert.ok(styles.includes(".task-organization-more__hint{min-width:0;height:var(--size-1px);overflow:hidden;text-indent:-9999px;background:rgba(var(--color-slate-700-rgb),.42)}"));
     assert.ok(styles.includes(".task-organization-more__caret svg{width:var(--size-12px);height:var(--size-12px);transition:transform var(--motion-base) ease}"));
     assert.ok(styles.includes(".task-organization-more__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:var(--space-0-65);padding-top:var(--space-0-55)}"));

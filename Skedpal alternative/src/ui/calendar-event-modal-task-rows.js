@@ -168,7 +168,7 @@ export function buildTaskDetailRows(task, eventMeta) {
   pushDetailRow(rows, "Task batch", getTaskBatchLabel(task, eventMeta), {
     actionType: CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
     scheduleGroupId: task?.scheduleGroupId || eventMeta?.scheduleGroupId || "",
-    title: "Open Task Batches report"
+    title: "Open task batches report"
   });
   pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom), {
     clearDateField: "startFrom",

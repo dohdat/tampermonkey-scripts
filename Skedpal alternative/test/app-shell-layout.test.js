@@ -1253,8 +1253,9 @@ describe("app shell layout", () => {
     assert.match(styles, /\.timemap-row\{[^}]*align-items:start/);
     assert.match(styles, /\.timemap-row>\.settings-list-action\{margin-block-start:calc\(\(var\(--timemap-heading-line-height\) - var\(--size-28px\)\) \/ 2\)/);
     assert.ok(markup.includes('data-test-skedpal="timemap-toggle-label"'));
-    assert.ok(markup.includes('data-skedpal-tooltip="Create TimeMap"'));
-    assert.ok(!markup.includes('title="Create TimeMap"'));
+    assert.ok(markup.includes('data-skedpal-tooltip="Add TimeMap"'));
+    assert.ok(markup.includes('aria-label="Add TimeMap"'));
+    assert.ok(!markup.includes('title="Add TimeMap"'));
     assert.ok(markup.includes('data-test-skedpal="timemap-section-toggle"'));
     assert.ok(markup.includes('data-skedpal-tooltip="Show TimeMaps"'));
     assert.ok(!markup.includes('title="Show TimeMaps"'));

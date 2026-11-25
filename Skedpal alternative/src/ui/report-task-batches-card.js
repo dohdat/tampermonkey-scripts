@@ -101,7 +101,7 @@ function buildTaskBatchRow(row) {
 
 export function buildTaskBatchesCard(rows = []) {
   const card = buildReportAssignmentPanel(
-    "report-task-batches", "Task Batches", "Tasks in a batch can be scheduled together within the group window."
+    "report-task-batches", "Task batches", "Tasks in a batch can be scheduled together within the group window."
   );
 
   if (!rows.length) {

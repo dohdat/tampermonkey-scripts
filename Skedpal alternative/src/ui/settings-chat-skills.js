@@ -50,7 +50,7 @@ function resetForm(refs) {
   if (refs.name) {refs.name.value = "";}
   if (refs.trigger) {refs.trigger.value = "";}
   if (refs.instructions) {refs.instructions.value = "";}
-  if (refs.submit) {refs.submit.textContent = "Save Skill";}
+  if (refs.submit) {refs.submit.textContent = "Save skill";}
   if (refs.modalTitle) {refs.modalTitle.textContent = "Add skill";}
 }
 
@@ -59,7 +59,7 @@ function fillForm(refs, skill) {
   if (refs.name) {refs.name.value = skill?.name || "";}
   if (refs.trigger) {refs.trigger.value = skill?.trigger || "";}
   if (refs.instructions) {refs.instructions.value = skill?.instructions || "";}
-  if (refs.submit) {refs.submit.textContent = "Update Skill";}
+  if (refs.submit) {refs.submit.textContent = "Update skill";}
   if (refs.modalTitle) {refs.modalTitle.textContent = "Edit skill";}
 }
 

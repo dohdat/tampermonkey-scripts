@@ -93,7 +93,7 @@ const TASK_FORM_COPY = {
   eyebrow: "Task intake",
   title: "Plan a new task",
   subtitle: "Set deadline, duration, and allowed TimeMaps before scheduling.",
-  submit: "Save Task"
+  submit: "Save task"
 };
 const TEMPLATE_FORM_COPY = {
   eyebrow: "Task templates",

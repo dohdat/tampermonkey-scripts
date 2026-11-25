@@ -606,7 +606,7 @@ describe("task card detail edit builders", () => {
     assert.strictEqual(select.dataset.testSkedpal, "task-detail-subtask-schedule-select");
     assert.deepStrictEqual(
       select.options.map((option) => option.textContent),
-      ["Parallel", "Sequential", "Sequential (One at a time)"]
+      ["Parallel", "Sequential", "Sequential (one at a time)"]
     );
     select.value = "sequential";
     const handlers = [...(select._handlers.get("change") || [])];

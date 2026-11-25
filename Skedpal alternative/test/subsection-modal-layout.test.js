@@ -15,7 +15,7 @@ describe("subsection modal layout", () => {
     assert.match(markup, /id="subsection-name"\s+required\s+placeholder="Subsection name"/);
     assert.match(markup, /class="sr-only" data-test-skedpal="subsection-name-label">Subsection name/);
     assert.match(markup, /<\/form>\s*<div class="task-modal__actions" data-test-skedpal="subsection-modal-actions">/);
-    assert.match(markup, /type="submit" form="subsection-form"[^>]+>Save Subsection/);
+    assert.match(markup, /type="submit" form="subsection-form"[^>]+>Save subsection/);
     assert.doesNotMatch(markup, /<details\b|data-collapsible=/);
   });
 

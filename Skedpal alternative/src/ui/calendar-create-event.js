@@ -30,12 +30,14 @@ import { HOUR_HEIGHT } from "./calendar-render.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
 import { closeCalendarEventModal, isCalendarEventModalOpen } from "./calendar-event-modal.js";
 import { initModalKeyboardShortcuts, triggerModalFormSubmit } from "./modal-keyboard.js";
+import { formatTimePickerValue, parseTimePickerValue, setupTimePicker } from "./time-picker.js";
 
 const DEFAULT_DURATION_MIN = SIXTY;
 const MIN_DURATION_MIN = DEFAULT_TASK_MIN_BLOCK_MIN;
 const URL_PATTERN = /https?:\/\/\S+/g;
 const UID_PATTERN = /#?UID:[^\s]+/g;
 let calendarCreateCleanup = null;
+let calendarCreateTimePicker = null;
 let calendarRenderHandler = null;
 let draftBlock = null;
 let draftDayKey = "";
@@ -53,18 +55,6 @@ function toInputDate(date) {
 function getDayKeyFromDate(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {return "";}
   return toInputDate(date);
-}
-
-function toInputTime(minutes) {
-  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
-  const mins = Math.floor(minutes % MINUTES_PER_HOUR);
-  return `${`${hours}`.padStart(TWO, "0")}:${`${mins}`.padStart(TWO, "0")}`;
-}
-
-function parseTimeInput(value) {
-  const [hours, minutes] = String(value || "").split(":").map((part) => Number(part));
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) {return null;}
-  return hours * MINUTES_PER_HOUR + minutes;
 }
 
 function normalizeDuration(value) {
@@ -259,7 +249,7 @@ function updateDraftFromInputs() {
   const timeValue = domRefs.calendarCreateTime?.value || "";
   const durationValue = domRefs.calendarCreateDuration?.value || "";
   const dayKey = dateValue || draftDayKey;
-  const minutes = parseTimeInput(timeValue);
+  const minutes = parseTimePickerValue(timeValue);
   const durationMinutes = normalizeDuration(durationValue);
   if (!dayKey || !Number.isFinite(minutes)) {return;}
   const startMinutes = clampMinutes(
@@ -277,7 +267,7 @@ function applyModalDefaults(options) {
     calendarCreateDate.value = toInputDate(date);
   }
   if (calendarCreateTime) {
-    calendarCreateTime.value = toInputTime(options.startMinutes);
+    calendarCreateTime.value = formatTimePickerValue(options.startMinutes);
   }
   if (calendarCreateDuration) {
     setMinutesInputValue(calendarCreateDuration, DEFAULT_DURATION_MIN);
@@ -393,6 +383,7 @@ async function loadEditCalendarOptions(select, calendarId) {
 
 function closeCalendarCreateModal() {
   const { calendarCreateModal } = domRefs;
+  calendarCreateTimePicker?.close();
   editExternalEventMeta = null;
   setCalendarCreateMode(domRefs, "create");
   setCalendarSelectDisabled(false);
@@ -416,7 +407,7 @@ function buildCreatePayload() {
     domRefs,
     msPerMinute: MS_PER_MINUTE,
     normalizeDuration,
-    parseTimeInput
+    parseTimeInput: parseTimePickerValue
   });
 }
 
@@ -537,6 +528,10 @@ export function initCalendarCreateModal(options = {}) {
   calendarCreateForm.addEventListener("submit", handleCalendarCreateSubmit);
   calendarCreateDate?.addEventListener("change", updateDraftFromInputs);
   calendarCreateTime?.addEventListener("change", updateDraftFromInputs);
+  calendarCreateTimePicker = setupTimePicker(calendarCreateTime, document.getElementById("calendar-create-time-menu"), {
+    label: "Choose start time",
+    testId: "calendar-create-time"
+  });
   const cleanupDurationControls = setupMinutesFieldControls({
     input: domRefs.calendarCreateDuration,
     increaseBtn: domRefs.calendarCreateDurationIncreaseBtn,
@@ -552,6 +547,8 @@ export function initCalendarCreateModal(options = {}) {
     calendarCreateForm.removeEventListener("submit", handleCalendarCreateSubmit);
     calendarCreateDate?.removeEventListener("change", updateDraftFromInputs);
     calendarCreateTime?.removeEventListener("change", updateDraftFromInputs);
+    calendarCreateTimePicker?.cleanup();
+    calendarCreateTimePicker = null;
     cleanupDurationControls();
     cleanupGuestPicker();
     cleanupDescriptionLinks();

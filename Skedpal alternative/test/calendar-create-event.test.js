@@ -38,6 +38,20 @@ class FakeElement {
     return child;
   }
 
+  insertBefore(child, reference) {
+    child.parentElement = this;
+    this.children.splice(this.children.indexOf(reference), 0, child);
+  }
+
+  replaceChildren(fragment) {
+    this.children = [];
+    fragment?.children.forEach((child) => this.appendChild(child));
+  }
+
+  contains(node) {
+    return node === this || this.children.some((child) => child.contains(node));
+  }
+
   remove() {
     if (!this.parentElement) {return;}
     const index = this.parentElement.children.indexOf(this);
@@ -55,6 +69,10 @@ class FakeElement {
         .replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
       this.dataset[key] = value;
     }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
   }
 
   focus() {
@@ -234,7 +252,7 @@ describe("calendar create modal", () => {
   it("prefills date/time and default calendar", async () => {
     await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 540 });
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-08");
-    assert.strictEqual(domRefs.calendarCreateTime.value, "09:00");
+    assert.strictEqual(domRefs.calendarCreateTime.value, "9:00 AM");
     assert.strictEqual(domRefs.calendarCreateDuration.value, "1h");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateAvailabilitySelect.value, "opaque");
@@ -255,9 +273,9 @@ describe("calendar create modal", () => {
       id: "evt-edit-1",
       calendarId: "cal-1",
       title: "Planning sync",
-      start: new Date(2026, 0, 8, 13, 15, 0),
-      end: new Date(2026, 0, 8, 14, 0, 0),
-      attendees: [{ email: "actual@example.com" }],
+      start: new Date(2026, 0, 8, 13, 17, 0),
+      end: new Date(2026, 0, 8, 14, 2, 0),
+      attendees: [{ email: "actual@example.com" }, { email: "another.guest@example.com" }],
       isBlocking: false,
       description: "<h3><b>Planning notes</b></h3><br>Video link: https://zoom.us/j/123456"
     });
@@ -265,9 +283,9 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateHeading.textContent, "Edit event");
     assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Save changes");
     assert.strictEqual(domRefs.calendarCreateGuestsField.hidden, false);
-    assert.strictEqual(domRefs.calendarCreateGuests.value, "actual@example.com");
+    assert.strictEqual(domRefs.calendarCreateGuests.value, "actual@example.com, another.guest@example.com");
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-08");
-    assert.strictEqual(domRefs.calendarCreateTime.value, "13:15");
+    assert.strictEqual(domRefs.calendarCreateTime.value, "1:17 PM");
     assert.strictEqual(domRefs.calendarCreateDuration.value, "45m");
     assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
     assert.deepStrictEqual(elementMap.get("calendar-create-panel").style, {});
@@ -600,7 +618,7 @@ describe("calendar create modal", () => {
     const handled = openCalendarCreateFromClick({ target, clientY: 360 });
     assert.strictEqual(handled, true);
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-09");
-    assert.strictEqual(domRefs.calendarCreateTime.value, "06:00");
+    assert.strictEqual(domRefs.calendarCreateTime.value, "6:00 AM");
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
     assert.deepStrictEqual(elementMap.get("calendar-create-panel").style, {});
     cleanupCalendarCreateModal();
@@ -621,7 +639,7 @@ describe("calendar create modal", () => {
 
     const handled = openCalendarCreateFromClick({ target, clientY: 375 });
     assert.strictEqual(handled, true);
-    assert.strictEqual(domRefs.calendarCreateTime.value, "06:00");
+    assert.strictEqual(domRefs.calendarCreateTime.value, "6:00 AM");
     cleanupCalendarCreateModal();
   });
 
@@ -663,7 +681,7 @@ describe("calendar create modal", () => {
     assert.strictEqual(handled, true);
     assert.strictEqual(domRefs.calendarEventModal.classList.contains("hidden"), true);
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-10");
-    assert.strictEqual(domRefs.calendarCreateTime.value, "06:00");
+    assert.strictEqual(domRefs.calendarCreateTime.value, "6:00 AM");
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
   });
 
@@ -712,7 +730,7 @@ describe("calendar create modal", () => {
     const handled = openCalendarCreateFromClick({ target, clientY: 360 });
     assert.strictEqual(handled, true);
     assert.strictEqual(domRefs.calendarCreateDate.value, "2026-01-09");
-    assert.strictEqual(domRefs.calendarCreateTime.value, "06:00");
+    assert.strictEqual(domRefs.calendarCreateTime.value, "6:00 AM");
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
   });
 
@@ -831,6 +849,64 @@ describe("calendar create modal", () => {
     domRefs.calendarCreateDate.value = "invalid-date";
     domRefs.calendarCreateTime.value = "09:00";
     await domRefs.calendarCreateForm._listeners.submit(submitEvent);
+  });
+
+  it("accepts exact 12-hour and 24-hour times and rejects out-of-range times", async () => {
+    const { parseTimePickerValue } = await import("../src/ui/time-picker.js");
+    assert.strictEqual(parseTimePickerValue("12:00 AM"), 0);
+    assert.strictEqual(parseTimePickerValue("12:00 PM"), 720);
+    assert.strictEqual(parseTimePickerValue("1:17 pm"), 797);
+    assert.strictEqual(parseTimePickerValue("13:17"), 797);
+    ["", "0:15 PM", "13:15 AM", "24:00", "11:60 PM"].forEach((value) => {
+      assert.strictEqual(parseTimePickerValue(value), null);
+    });
+  });
+
+  it("opens and navigates the time dropdown, chooses a time, and cleans up", async () => {
+    const { setupTimePicker } = await import("../src/ui/time-picker.js");
+    const wrap = new FakeElement("div");
+    const input = wrap.appendChild(new FakeElement("input"));
+    const menu = wrap.appendChild(new FakeElement("div"));
+    menu.id = "calendar-create-time-menu";
+    menu.setAttribute("data-test-skedpal", "calendar-create-time-menu");
+    menu.classList.add("hidden");
+    document.createDocumentFragment = () => new FakeElement("fragment");
+    const changed = [];
+    input.dispatchEvent = (event) => {
+      input._listeners[event.type]?.(event);
+      changed.push(input.value);
+    };
+    input.value = "10:07 AM";
+    const picker = setupTimePicker(input, menu, { label: 'Choose start time', testId: 'calendar-create-time' });
+    const trigger = wrap.children[1];
+
+    const keydown = (key, target) => wrap._listeners.keydown({ key, target, preventDefault() {} });
+    keydown("ArrowDown", input);
+    assert.strictEqual(trigger.getAttribute("aria-expanded"), "true");
+    const [ten, tenFifteen] = menu.children.slice(40, 42);
+    assert.strictEqual(ten.textContent, "10:00 AM");
+    assert.strictEqual(ten._focused, true);
+    assert.strictEqual(input.value, "10:07 AM");
+    keydown("ArrowDown", ten);
+    assert.strictEqual(tenFifteen._focused, true);
+    menu._listeners.click({ target: { closest: () => tenFifteen } });
+    assert.deepStrictEqual(changed, ["10:15 AM"]);
+    assert.strictEqual(menu.classList.contains("hidden"), true);
+
+    trigger._listeners.click();
+    const selected = menu.children.find((option) => option.getAttribute("aria-selected") === "true");
+    assert.strictEqual(selected.textContent, "10:15 AM");
+    keydown("Escape", selected);
+    assert.strictEqual(trigger.getAttribute("aria-expanded"), "false");
+    assert.strictEqual(trigger._focused, true);
+
+    trigger._listeners.click();
+    wrap._listeners.focusout({ relatedTarget: null });
+    assert.strictEqual(trigger.getAttribute("aria-expanded"), "false");
+    picker.cleanup();
+    assert.deepStrictEqual(wrap.children, [input, menu]);
+    assert.deepStrictEqual(wrap._listeners, {});
+    assert.deepStrictEqual(menu._listeners, {});
   });
 
   it("adds created events and handles failures", async () => {
@@ -1012,7 +1088,7 @@ describe("calendar create modal", () => {
 
     domRefs.calendarCreateTitle.value = "Planning sync updated";
     domRefs.calendarCreateDate.value = "2026-01-08";
-    domRefs.calendarCreateTime.value = "14:30";
+    domRefs.calendarCreateTime.value = "2:31 PM";
     domRefs.calendarCreateDuration.value = "30";
     domRefs.calendarCreateAvailabilitySelect.value = "transparent";
     domRefs.calendarCreateGuests.value = "guest@example.com";
@@ -1044,11 +1120,11 @@ describe("calendar create modal", () => {
     assert.strictEqual(state.calendarExternalEvents[0].isBlocking, false);
     assert.strictEqual(
       state.calendarExternalEvents[0].start.toISOString(),
-      new Date("2026-01-08T14:30:00").toISOString()
+      new Date("2026-01-08T14:31:00").toISOString()
     );
     assert.strictEqual(
       state.calendarExternalEvents[0].end.toISOString(),
-      new Date("2026-01-08T15:00:00").toISOString()
+      new Date("2026-01-08T15:01:00").toISOString()
     );
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, false);

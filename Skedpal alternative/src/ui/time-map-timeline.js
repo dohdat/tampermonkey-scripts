@@ -562,9 +562,7 @@ export function setupTimeMapTimelineInteractions(container) {
       baseTaskTitle: String(container?.dataset?.titleOverrideBaseTaskTitle || ""),
       isFallback: () => normalizeTimeMapRuleMode(block.dataset.blockMode) === TIME_MAP_RULE_MODE_FALLBACK,
       onToggleFallback: () => toggleTimeBlockMode(block),
-      setTimeBlockMinutes,
-      minutesToTimeString,
-      timeStringToMinutes
+      setTimeBlockMinutes
     }),
     dragThresholdPx: TIME_MAP_DRAG_THRESHOLD_PX,
     resolveDragTarget

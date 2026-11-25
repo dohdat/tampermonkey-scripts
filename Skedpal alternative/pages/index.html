@@ -3563,16 +3563,26 @@
               data-test-skedpal="calendar-create-date-input"
             />
           </label>
-          <label class="field" data-test-skedpal="calendar-create-time-field">
-            <span class="field-label">Start</span>
-            <input
-              id="calendar-create-time"
-              class="field-input"
-              type="time"
-              step="900"
-              data-test-skedpal="calendar-create-time-input"
-            />
-          </label>
+          <div class="field" data-test-skedpal="calendar-create-time-field">
+            <label class="field-label" for="calendar-create-time" id="calendar-create-time-label" data-test-skedpal="calendar-create-time-label">Start</label>
+            <div class="field-input-wrap priority-dropdown time-picker" data-test-skedpal="calendar-create-time-picker">
+              <input
+                id="calendar-create-time"
+                class="field-input"
+                type="text"
+                autocomplete="off"
+                placeholder="Set time"
+                data-test-skedpal="calendar-create-time-input"
+              />
+              <div
+                id="calendar-create-time-menu"
+                class="priority-dropdown__menu hidden"
+                role="listbox"
+                aria-labelledby="calendar-create-time-label"
+                data-test-skedpal="calendar-create-time-menu"
+              ></div>
+            </div>
+          </div>
           <label class="field" data-test-skedpal="calendar-create-duration-field">
             <span class="field-label">Duration</span>
             <div class="field-input-wrap" data-test-skedpal="calendar-create-duration-wrap">
@@ -3634,7 +3644,7 @@
               data-test-skedpal="calendar-create-video-link-input"
             />
           </label>
-          <label
+          <div
             id="calendar-create-guests-field"
             class="field hidden"
             data-test-skedpal="calendar-create-guests-field"
@@ -3672,7 +3682,7 @@
                 data-test-skedpal="calendar-create-guests-menu"
               ></div>
             </div>
-          </label>
+          </div>
         </section>
       </div>
       <div class="field calendar-create-description-field" data-test-skedpal="calendar-create-description-field">

@@ -13,6 +13,16 @@ function readProjectFile(...segments) {
 }
 
 describe("app shell layout", () => {
+  it("uses the shared time menu and lets calendar guest emails wrap", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "modals.html")]) {
+      assert.match(markup, /id="calendar-create-time"\s+class="field-input"\s+type="text"/);
+      assert.match(markup, /id="calendar-create-time-menu"\s+class="priority-dropdown__menu hidden"/);
+    }
+    assert.match(css, /\.calendar-create-modal \.task-guest-picker \.calendar-guest-picker__chips\{[^}]*flex-wrap:wrap/);
+    assert.match(css, /\.calendar-create-modal \.task-guest-picker \.calendar-guest-picker__chip-label\{[^}]*overflow-wrap:anywhere/);
+  });
+
   it("reveals the task calendar jump button when the task card is hovered", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

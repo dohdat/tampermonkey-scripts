@@ -126,6 +126,25 @@ class FakeElement {
     }
   }
 
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
+
+  replaceChildren(fragment) {
+    this.children = [];
+    [...(fragment?.children || [])].forEach((child) => this.appendChild(child));
+  }
+
+  focus() {
+    global.document.activeElement = this;
+  }
+
+  blur() {
+    if (global.document.activeElement !== this) {return;}
+    global.document.activeElement = null;
+    this.dispatchEvent({ type: "change" });
+  }
+
   querySelector(selector) {
     if (selector === "[data-block-label]") {
       return this.children.find((child) => child?.dataset?.blockLabel) || null;
@@ -653,6 +672,7 @@ describe("time map timeline helpers", () => {
     const documentListeners = new Map();
     global.document = {
       createElement: (tag) => new FakeElement(tag),
+      createDocumentFragment: () => new FakeElement("fragment"),
       getElementById: () => null,
       addEventListener(type, handler) {
         documentListeners.set(type, handler);
@@ -710,16 +730,16 @@ describe("time map timeline helpers", () => {
     const fields = editor.children[0];
     const titleField = editor.children[1];
     const actions = editor.children[2];
-    const startInput = fields.children[0].children[1];
-    const endInput = fields.children[1].children[1];
+    const [startInput, startTrigger, startMenu] = fields.children[0].children[1].children;
+    const [endInput, endTrigger, endMenu] = fields.children[1].children[1].children;
     const titleInput = titleField.children[1].children[0];
     const titleClear = titleField.children[1].children[1];
     const fallbackField = actions.children[0];
     const fallbackInput = fallbackField.children[0].children[0];
     const doneButton = actions.children[1];
     assert.strictEqual(block.dataset.blockCompact, "true");
-    assert.strictEqual(startInput.value, "16:30");
-    assert.strictEqual(endInput.value, "16:45");
+    assert.strictEqual(startInput.value, "4:30 PM");
+    assert.strictEqual(endInput.value, "4:45 PM");
     assert.strictEqual(startInput.attributes.title, undefined);
     assert.strictEqual(endInput.attributes.title, undefined);
     assert.strictEqual(editor.style.left, "310px");
@@ -776,11 +796,31 @@ describe("time map timeline helpers", () => {
     pointerUp()?.({ pointerId: 14 });
     assert.strictEqual(timeline.children.find((child) => child.dataset?.blockTimeEditor), editor);
 
-    startInput.value = "16:15";
-    startInput.dispatchEvent({ type: "input" });
+    endTrigger.dispatchEvent({ type: "click" });
+    const lastOption = endMenu.children.at(-1);
+    assert.strictEqual(lastOption.textContent, "24:00");
+    documentListeners.get("pointerdown")({ target: lastOption });
+    assert.strictEqual(timeline.children.includes(editor), true);
+    endMenu.dispatchEvent({ type: "click", target: { closest: () => lastOption } });
+    assert.strictEqual(block.dataset.endMinute, String(TIME_MAP_MINUTES_IN_DAY));
+    assert.strictEqual(endInput.value, "24:00");
+
+    startTrigger.dispatchEvent({ type: "click" });
+    assert.strictEqual(startMenu.children.at(-1).textContent, "11:45 PM");
+    startTrigger.dispatchEvent({ type: "click" });
+    startInput.value = "24:00";
+    startInput.dispatchEvent({ type: "change" });
+    assert.strictEqual(startInput.value, "4:30 PM");
+
+    startInput.focus();
+    startInput.value = "4:15 PM";
+    startInput.dispatchEvent({ type: "keydown", key: "Enter", currentTarget: startInput, preventDefault() {} });
     assert.strictEqual(block.dataset.startMinute, "975");
+    endInput.value = "invalid";
+    endInput.dispatchEvent({ type: "change" });
+    assert.strictEqual(endInput.value, "24:00");
     endInput.value = "17:00";
-    endInput.dispatchEvent({ type: "input" });
+    endInput.dispatchEvent({ type: "change" });
     assert.strictEqual(block.dataset.endMinute, "1020");
 
     startInput.dispatchEvent({ type: "wheel", deltaY: ZERO, preventDefault() {} });
@@ -822,8 +862,12 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(belowEditor.dataset.editorPlacement, "below");
     documentListeners.get("pointerdown")({ target: belowEditor.children[0].children[0].children[1] });
     assert.strictEqual(timeline.children.includes(belowEditor), true);
+    const belowStart = belowEditor.children[0].children[0].children[1].children[0];
+    belowStart.focus();
+    belowStart.value = "4:00 PM";
     documentListeners.get("pointerdown")({ target: new FakeElement("button") });
     assert.strictEqual(timeline.children.includes(belowEditor), false);
+    assert.strictEqual(block.dataset.startMinute, "960");
 
     const closest = timeline.closest.bind(timeline);
     timeline.closest = (selector) => selector === ".task-modal__form"

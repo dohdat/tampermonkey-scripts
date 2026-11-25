@@ -33,6 +33,7 @@ import {
   triggerTaskImageDownload
 } from "./task-image-viewer-helpers.js";
 import { buildTaskImageViewerGalleryItems } from "./task-image-viewer-render.js";
+import { setupTaskImageViewerWheelZoom } from "./task-image-viewer-wheel-zoom.js";
 import {
   removeAllTaskImageAttachments,
   removeTaskImageAttachment,
@@ -121,6 +122,7 @@ function getTaskImageViewerDom() {
   const container = containers[containers.length - 1] || null;
   const overlay = findTaskImageViewerNodeByClass(container, "lg-backdrop");
   const panel = findTaskImageViewerNodeByClass(container, "lg-outer");
+  const stage = findTaskImageViewerNodeByClass(panel, "lg-content");
   const toolbar = findTaskImageViewerNodeByClass(panel, "lg-toolbar");
   const counter = findTaskImageViewerNodeByClass(toolbar, "lg-counter");
   const closeBtn = findTaskImageViewerNodeByClass(toolbar, "lg-close");
@@ -138,6 +140,7 @@ function getTaskImageViewerDom() {
     container,
     overlay,
     panel,
+    stage,
     toolbar,
     counter,
     closeBtn,
@@ -155,6 +158,7 @@ function applyTaskImageViewerDomTestAttrs(dom) {
   if (!dom) {return;}
   dom.container.setAttribute("data-test-skedpal", "task-image-viewer");
   dom.panel.setAttribute("data-test-skedpal", "task-image-viewer-panel");
+  dom.stage?.setAttribute("data-test-skedpal", "task-image-viewer-stage");
   dom.toolbar?.setAttribute("data-test-skedpal", "task-image-viewer-actions");
   if (dom.closeBtn && !dom.closeBtn.classList.contains(DIALOG_CLOSE_BUTTON_CLASS)) {
     dom.closeBtn.setAttribute("data-test-skedpal", "task-image-viewer-close");
@@ -217,6 +221,7 @@ function teardownTaskImageViewerControls() {
   refs.downloadBtn?.removeEventListener("click", handleTaskImageViewerDownloadClick);
   refs.deleteBtn?.removeEventListener("click", handleTaskImageViewerDeleteClick);
   refs.deleteAllBtn?.removeEventListener("click", handleTaskImageViewerDeleteAllClick);
+  refs.cleanupWheelZoom?.();
   viewerState.controlRefs = null;
 }
 
@@ -226,8 +231,8 @@ function cleanupTaskImageViewerToolbar(toolbar) {
     findTaskImageViewerNodesByTestAttr(toolbar, testId).forEach((node) => node.remove?.());
   });
 }
-function hasAttachedTaskImageViewerControls(toolbar, refs) {
-  return Boolean(toolbar && refs && refs.toolbar === toolbar &&
+function hasAttachedTaskImageViewerControls({ toolbar, stage }, refs) {
+  return Boolean(toolbar && refs && refs.toolbar === toolbar && refs.stage === stage &&
     refs.downloadBtn?.parentElement === toolbar &&
     refs.deleteBtn?.parentElement === toolbar &&
     refs.deleteAllBtn?.parentElement === toolbar &&
@@ -238,7 +243,7 @@ function ensureTaskImageViewerControls(dom) {
   const toolbar = dom?.toolbar;
   if (!toolbar) {return null;}
 
-  if (hasAttachedTaskImageViewerControls(toolbar, viewerState.controlRefs)) {
+  if (hasAttachedTaskImageViewerControls(dom, viewerState.controlRefs)) {
     return viewerState.controlRefs;
   }
 
@@ -280,6 +285,8 @@ function ensureTaskImageViewerControls(dom) {
 
   viewerState.controlRefs = {
     toolbar,
+    stage: dom.stage,
+    cleanupWheelZoom: setupTaskImageViewerWheelZoom(dom, viewerState.instance),
     separator,
     downloadBtn: downloadControl.button,
     downloadLabel: downloadControl.srLabel,

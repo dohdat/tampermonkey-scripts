@@ -17,6 +17,7 @@ import { filterTaskTimeMapOverrides } from "./task-timemap-overrides-state.js";
 import { parseBulkEditZoneValue, renderBulkEditZoneOptions } from "./task-bulk-edit-zone.js";
 import { applyBulkEditTaskBatchUpdate, parseBulkEditTaskBatchValue, renderBulkEditTaskBatchOptions } from "./task-bulk-edit-task-batch.js";
 import { runBulkEditReminderAction } from "./task-bulk-edit-actions.js";
+import { applyTaskTitleGrammarFix } from "./task-title-grammar-actions.js";
 import { openBulkEditHoldPicker } from "./task-bulk-edit-hold.js";
 import { getBulkEditDurationSyncIntent, getBulkEditUnlinkedMinBlock, syncBulkEditInitialDurationSyncState } from "./task-bulk-edit-duration.js";
 import { closeBulkEditFieldPopovers, closeBulkEditNestedFieldPopovers, ensureBulkEditPopoverUi, focusBulkEditFieldPill, resetBulkEditFieldPills, setBulkEditMoreOpen, setupBulkEditFieldControlListeners, setupBulkEditPopoverListeners } from "./task-bulk-edit-popovers.js";
@@ -88,6 +89,14 @@ export function openBulkEditHoldEditor() {
   const taskIds = resolveBulkEditTargetIds();
   closeBulkEditFieldPopovers(getBulkEditNodes());
   return openBulkEditHoldPicker(taskIds, { closeBulkEditBanner });
+}
+
+export function applyBulkEditGrammarFix() {
+  const taskIds = resolveBulkEditTargetIds();
+  const nodes = getBulkEditNodes();
+  closeBulkEditFieldPopovers(nodes);
+  nodes.banner?.querySelector?.('[data-test-skedpal="task-bulk-edit-more-trigger"]')?.focus?.();
+  return applyTaskTitleGrammarFix(taskIds, { bulk: true });
 }
 
 function syncBulkEditDateClearButtons(nodes) {

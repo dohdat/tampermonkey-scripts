@@ -1,4 +1,35 @@
 <dialog
+  id="fix-grammar-prompt-dialog"
+  class="task-modal__panel task-modal__panel--surface fix-grammar-prompt-dialog"
+  aria-labelledby="fix-grammar-prompt-title"
+  data-test-skedpal="fix-grammar-prompt-dialog"
+>
+  <div class="task-modal__header" data-test-skedpal="fix-grammar-prompt-header">
+    <h2 id="fix-grammar-prompt-title" class="task-modal__title" data-test-skedpal="fix-grammar-prompt-title">Fix grammar prompt</h2>
+    <button type="button" class="dialog-close-btn" data-fix-grammar-prompt-close aria-label="Close prompt editor" data-test-skedpal="fix-grammar-prompt-close"></button>
+  </div>
+  <form id="fix-grammar-prompt-form" method="dialog" class="task-modal__form" data-test-skedpal="fix-grammar-prompt-form">
+    <div class="fix-grammar-prompt-dialog__body" data-test-skedpal="fix-grammar-prompt-body">
+      <label for="fix-grammar-prompt" class="sr-only" data-test-skedpal="fix-grammar-prompt-label">Prompt</label>
+      <textarea
+        id="fix-grammar-prompt"
+        class="field-input"
+        rows="6"
+        autofocus
+        aria-describedby="fix-grammar-prompt-hint"
+        data-test-skedpal="fix-grammar-prompt-input"
+      ></textarea>
+      <p id="fix-grammar-prompt-hint" class="settings-general-field-help" data-test-skedpal="fix-grammar-prompt-hint">Applies to task titles and notes. Leave blank to restore the default.</p>
+      <p class="fix-grammar-prompt-dialog__status" role="status" data-test-skedpal="fix-grammar-prompt-status"></p>
+    </div>
+  </form>
+  <div class="task-modal__actions task-modal__actions--fixed" data-test-skedpal="fix-grammar-prompt-modal-actions">
+    <button type="button" class="btn muted" data-fix-grammar-prompt-close data-test-skedpal="fix-grammar-prompt-cancel">Cancel</button>
+    <button type="submit" form="fix-grammar-prompt-form" class="btn primary" data-test-skedpal="fix-grammar-prompt-save">Save prompt</button>
+  </div>
+</dialog>
+
+<dialog
   id="task-bulk-duplicate-dialog"
   class="task-modal__panel task-modal__panel--surface task-bulk-duplicate-dialog"
   aria-labelledby="task-bulk-duplicate-title"

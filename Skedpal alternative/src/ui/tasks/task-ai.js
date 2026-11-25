@@ -4,11 +4,12 @@ import {
   GROQ_MODEL,
   GROQ_TASK_LIST_MAX_COMPLETION_TOKENS,
   GROQ_TASK_LIST_TEMPERATURE,
-  GROQ_TASK_NOTES_GRAMMAR_MAX_COMPLETION_TOKENS,
+  GROQ_GRAMMAR_JSON_MAX_COMPLETION_TOKENS,
   GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS,
   GROQ_TASK_TITLE_GRAMMAR_REQUEST_ATTEMPTS,
   GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
   INDEX_NOT_FOUND,
+  TASK_TITLE_GRAMMAR_BATCH_SIZE,
   TWO,
   domRefs
 } from "../constants.js";
@@ -291,7 +292,7 @@ export async function requestTaskNotesGrammar(groups) {
     model,
     messages,
     temperature: GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
-    maxCompletionTokens: GROQ_TASK_NOTES_GRAMMAR_MAX_COMPLETION_TOKENS
+    maxCompletionTokens: GROQ_GRAMMAR_JSON_MAX_COMPLETION_TOKENS
   }));
   if (result.finishReason === "length") {throw new Error("Notes grammar response was truncated.");}
   try {
@@ -299,6 +300,48 @@ export async function requestTaskNotesGrammar(groups) {
   } catch {
     throw new Error("Notes grammar response was not valid JSON.");
   }
+}
+
+async function requestTaskTitleGrammarBatch(apiKey, prompt, titles) {
+  const entries = Object.fromEntries(titles.map((title, index) => [index, title]));
+  const messages = [
+    {
+      role: "system",
+      content: `${prompt}\n\nThe user message contains task titles in a JSON object. ` +
+        "Edit each title independently. Return only a JSON object with the same keys and one concise plain-text title for each key."
+    },
+    { role: "user", content: JSON.stringify(entries) }
+  ];
+  const result = await requestGroqWithRateLimitFallback((model) => requestGroqChatCompletionForModel({
+    apiKey, model, messages,
+    temperature: GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
+    maxCompletionTokens: GROQ_GRAMMAR_JSON_MAX_COMPLETION_TOKENS
+  }));
+  if (result.finishReason === "length") {throw new Error("Bulk grammar response was truncated.");}
+  const corrections = JSON.parse(extractGrammarResponseCandidate(result.content));
+  if (!corrections || typeof corrections !== "object" || Array.isArray(corrections) || Object.keys(corrections).length !== titles.length) {
+    throw new Error("Bulk grammar response did not match the titles.");
+  }
+  return titles.map((_title, index) => {
+    const correction = corrections[index];
+    if (typeof correction !== "string" || !correction.trim()) {
+      throw new Error("Bulk grammar response was missing a title.");
+    }
+    return normalizeTaskTitleText(correction);
+  });
+}
+
+export async function fixTaskTitlesGrammar(titles) {
+  if (!titles.length) {return titles;}
+  const apiKey = await ensureGroqApiKey();
+  if (!apiKey) {return titles;}
+  const prompt = resolveFixGrammarPrompt(state.settingsCache?.fixGrammarPrompt);
+  const corrections = [];
+  for (let offset = 0; offset < titles.length; offset += TASK_TITLE_GRAMMAR_BATCH_SIZE) {
+    const batch = titles.slice(offset, offset + TASK_TITLE_GRAMMAR_BATCH_SIZE);
+    corrections.push(...await requestTaskTitleGrammarBatch(apiKey, prompt, batch));
+  }
+  return corrections;
 }
 
 function extractJsonCandidate(text) {

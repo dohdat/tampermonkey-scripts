@@ -35,6 +35,12 @@ class FakeElement {
     return child;
   }
 
+  querySelector(selector) {
+    const match = selector.match(/^\[data-test-skedpal="(.+)"\]$/);
+    if (!match) {return null;}
+    return this.children.map((child) => findByTestAttr(child, match[1])).find(Boolean) || null;
+  }
+
   replaceChildren(...children) {
     this.children = children;
   }
@@ -53,6 +59,10 @@ class FakeElement {
 
   setAttribute(name, value) {
     this.attributes[name] = value;
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
   }
 
   addEventListener(type, handler) {
@@ -103,13 +113,17 @@ function installDomStubs() {
 
 installDomStubs();
 
+const { initTaskTitleActions, mountTaskTitleActions } = await import("../src/ui/tasks/task-title-actions.js");
+const {
+  buildTaskViewportRow, destroyTaskViewportRows, flushTaskViewportRows, shouldUseTaskViewportRows
+} = await import("../src/ui/tasks/task-viewport-rows.js");
 const { renderTaskCard } = await import("../src/ui/tasks/task-card.js");
 const { buildTaskActionsMenu, mountTaskActionMenuItems } = await import("../src/ui/tasks/task-card-actions-menu.js");
 const { closeTaskActionMenus, openTaskActionMenu } = await import("../src/ui/tasks/task-list-menu.js");
 const { drainTaskDetailCleanupMap } = await import("../src/ui/tasks/task-card-details-panel.js");
 const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-updates.js");
 const {
-  caretRightIconSvg,
+  caretRightIconSvg, domRefs,
   EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
   SUBSECTION_HOLD_UNTIL_RELEASE
 } = await import("../src/ui/constants.js");
@@ -118,8 +132,10 @@ const { parseLocalDateInput } = await import("../src/ui/utils.js");
 const { buildSequentialFutureBlockedReasonMap } = await import("../src/ui/report-sequential.js");
 const { saveTask, getAllTasks } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
+const { createTaskTemplatePanelSync } = await import("../src/ui/task-template-panel.js");
 
 function openCardMenu(card) {
+  mountTaskTitleActions(card);
   const menu = findByTestAttr(card, "task-actions-menu");
   const toggleBtn = findByTestAttr(card, "task-actions-menu-toggle");
   assert.strictEqual(menu.children.length, 0);
@@ -210,6 +226,150 @@ describe("task card", () => {
     assert.strictEqual(surface.children[0].children[1], actionsWrap);
   });
 
+  it("buffers viewport rows and keeps their shell and height through drag", () => {
+    const originalObserver = global.IntersectionObserver;
+    const previousDraggingTask = state.draggingTaskId;
+    let notify;
+    let observed;
+    let disconnected = false;
+    global.IntersectionObserver = class {
+      constructor(callback) {notify = callback;}
+      observe(node) {observed = node;}
+      disconnect() {disconnected = true;}
+    };
+    const task = { id: "viewport-task", title: "Task", durationMin: 15 };
+    const context = {
+      tasks: [task], timeMapById: new Map(), computeTotalDuration: () => 15,
+      getTaskDepthById: () => 0
+    };
+    try {
+      assert.strictEqual(shouldUseTaskViewportRows(12), false);
+      assert.strictEqual(shouldUseTaskViewportRows(13), true);
+      const card = buildTaskViewportRow(task, context);
+      card.isConnected = true;
+      card.matches = () => false;
+      const surface = card.children[0];
+      surface.getBoundingClientRect = () => ({ height: 30 });
+      assert.strictEqual(observed, card);
+      assert.strictEqual(card.dataset.taskViewportPlaceholder, "true");
+      assert.strictEqual(findByTestAttr(card, "task-title-row"), null);
+
+      card.hidden = true;
+      notify([{ target: card, isIntersecting: true }]);
+      assert.strictEqual(findByTestAttr(card, "task-title-row"), null);
+      card.hidden = false;
+      notify([{ target: card, isIntersecting: true }]);
+      assert.ok(findByTestAttr(card, "task-title-row"));
+
+      state.draggingTaskId = task.id;
+      notify([{ target: card, isIntersecting: false }]);
+      flushTaskViewportRows();
+      assert.ok(findByTestAttr(card, "task-title-row"));
+      state.draggingTaskId = null;
+      flushTaskViewportRows();
+      assert.strictEqual(card.children[0], surface);
+      assert.strictEqual(surface.style.minHeight, "30px");
+      assert.strictEqual(findByTestAttr(card, "task-title-row"), null);
+      assert.strictEqual(card.dataset.taskViewportPlaceholder, "true");
+
+      notify([{ target: card, isIntersecting: true }]);
+      assert.ok(findByTestAttr(card, "task-title-row"));
+      assert.strictEqual(surface.style.minHeight, "");
+      destroyTaskViewportRows();
+      assert.strictEqual(disconnected, true);
+    } finally {
+      destroyTaskViewportRows();
+      global.IntersectionObserver = originalObserver;
+      state.draggingTaskId = previousDraggingTask;
+    }
+  });
+
+  it("mounts title actions on focus and releases them after leaving the card", async () => {
+    const root = new FakeElement();
+    const task = { id: "focused-task", title: "Task", durationMin: 15 };
+    const card = renderTaskCard(task, {
+      tasks: [task], timeMapById: new Map(), computeTotalDuration: () => 15,
+      deferTitleActions: true, collapsedTasks: new Set(), expandedTaskDetails: new Set(), getTaskDepthById: () => 0
+    });
+    const header = findByTestAttr(card, "task-title-row");
+    card.closest = () => card;
+    header.closest = (selector) => selector.includes("task-title-row") ? header : card;
+    header.contains = () => false;
+    header.matches = () => false;
+    const cleanup = initTaskTitleActions(root);
+    try {
+      assert.strictEqual(findByTestAttr(card, "task-title-hover-actions"), null);
+      root.dispatchEvent({ type: "pointerover", target: header });
+      const actions = findByTestAttr(card, "task-title-hover-actions");
+      assert.ok(actions);
+      const slot = findByTestAttr(card, "task-title-actions");
+      actions.remove = () => slot.replaceChildren();
+      root.dispatchEvent({ type: "pointerout", target: header });
+      await Promise.resolve();
+      assert.strictEqual(findByTestAttr(card, "task-title-hover-actions"), null);
+      root.dispatchEvent({ type: "focusin", target: card });
+      assert.ok(findByTestAttr(card, "task-title-hover-actions"));
+    } finally {
+      cleanup();
+    }
+    assert.deepStrictEqual(root.listeners, {});
+  });
+
+  it("mounts the templates panel on entry and releases it when left", () => {
+    const savedRefs = { list: domRefs.taskTemplateList, shell: domRefs.appShell, wrap: domRefs.taskTemplateListWrap };
+    const templates = state.taskTemplatesCache;
+    const section = state.settingsActiveSection;
+    const shell = new FakeElement();
+    const list = { innerHTML: "" };
+    const wrap = new FakeElement();
+    const syncPanel = createTaskTemplatePanelSync(
+      () => {list.innerHTML = "mounted";},
+      () => {teardowns += 1;}
+    );
+    let teardowns = 0;
+    domRefs.taskTemplateList = list;
+    domRefs.appShell = shell;
+    domRefs.taskTemplateListWrap = wrap;
+    const initialTemplates = [{ id: "template-1" }];
+    try {
+      state.taskTemplatesCache = initialTemplates;
+      state.settingsActiveSection = "templates";
+      shell.dataset.activeView = "tasks";
+      syncPanel();
+      assert.strictEqual(list.innerHTML, "");
+
+      shell.dataset.activeView = "settings";
+      syncPanel();
+      assert.strictEqual(list.innerHTML, "mounted");
+      list.innerHTML = "focused";
+      syncPanel();
+      assert.strictEqual(list.innerHTML, "focused");
+
+      state.taskTemplatesCache = [{ id: "updated" }];
+      syncPanel();
+      assert.strictEqual(list.innerHTML, "mounted");
+
+      state.settingsActiveSection = "general";
+      syncPanel();
+      assert.strictEqual(list.innerHTML, "");
+      assert.strictEqual(teardowns, 1);
+
+      state.settingsActiveSection = "templates";
+      syncPanel();
+      assert.strictEqual(list.innerHTML, "mounted");
+      wrap.classList.add("hidden");
+      syncPanel();
+      assert.strictEqual(list.innerHTML, "");
+      assert.strictEqual(teardowns, 2);
+    } finally {
+      domRefs.taskTemplateList = savedRefs.list;
+      domRefs.appShell = savedRefs.shell;
+      domRefs.taskTemplateListWrap = savedRefs.wrap;
+      state.taskTemplatesCache = templates;
+      state.settingsActiveSection = section;
+    }
+  });
+
   it("renders an attachment button when the task has stored images", () => {
     const task = {
       id: "t-attachments",
@@ -224,7 +384,7 @@ describe("task card", () => {
     const context = {
       tasks: [task],
       timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
-      collapsedTasks: new Set(),
+      deferTitleActions: true, collapsedTasks: new Set(),
       expandedTaskDetails: new Set(),
       computeTotalDuration: () => 0,
       getTaskDepthById: () => 0,
@@ -236,6 +396,8 @@ describe("task card", () => {
     const attachmentsBtn = findByTestAttr(card, "task-attachments-btn");
     const attachmentsCount = findByTestAttr(card, "task-attachments-count");
     const titleActions = findByTestAttr(card, "task-title-actions");
+    assert.strictEqual(findByTestAttr(card, "task-title-hover-actions"), null);
+    mountTaskTitleActions(card);
     const hoverActions = findByTestAttr(card, "task-title-hover-actions");
     assert.ok(attachmentsBtn);
     assert.ok(attachmentsCount);
@@ -261,7 +423,7 @@ describe("task card", () => {
     const context = {
       tasks: [task],
       timeMapById: new Map([["tm-1", { id: "tm-1", name: "Focus" }]]),
-      collapsedTasks: new Set(),
+      deferTitleActions: true, collapsedTasks: new Set(),
       expandedTaskDetails: new Set(),
       computeTotalDuration: () => 0,
       getTaskDepthById: () => 0,
@@ -273,6 +435,8 @@ describe("task card", () => {
     const notesBtn = findByTestAttr(card, "task-notes-btn");
     const notesIcon = findByTestAttr(card, "task-notes-icon");
     const titleActions = findByTestAttr(card, "task-title-actions");
+    assert.strictEqual(findByTestAttr(card, "task-title-hover-actions"), null);
+    mountTaskTitleActions(card);
     const hoverActions = findByTestAttr(card, "task-title-hover-actions");
 
     assert.ok(notesBtn);
@@ -338,6 +502,7 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(task, context);
+    mountTaskTitleActions(card);
     const menuToggle = findByTestAttr(card, "task-actions-menu-toggle");
     const detailsToggle = findByTestAttr(card, "task-details-toggle");
     const completeBtn = findByTestAttr(card, "task-complete-btn");
@@ -932,7 +1097,7 @@ describe("task card", () => {
 
     const card = renderTaskCard(task, context);
     const surface = findByTestAttr(card, "task-card-surface");
-    assert.strictEqual(card.style.marginLeft, "6px");
+    assert.strictEqual(card.style.marginLeft, state.tasksCalendarSplit ? "6px" : "10px");
     assert.strictEqual(surface.style.borderStyle, "dashed");
     const scheduleText = findByTestAttr(card, "task-detail-schedule-value")?.textContent || "";
     assert.match(scheduleText, / · /);

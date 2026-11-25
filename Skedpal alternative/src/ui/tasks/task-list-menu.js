@@ -1,3 +1,5 @@
+import { syncTaskViewportRow } from "./task-viewport-rows.js";
+import { mountTaskTitleActions, releaseInactiveTaskTitleActions } from "./task-title-actions.js";
 import { state } from "../state/page-state.js";
 import {
   caretDownIconSvg,
@@ -173,6 +175,7 @@ function resolveTaskContextMenuTarget(event) {
   const taskCard = event?.target?.closest?.('[data-test-skedpal="task-card"]') || null;
   const taskId = taskCard?.dataset?.taskId || "";
   if (!taskId) {return null;}
+  mountTaskTitleActions(taskCard);
   const menu = taskCard.querySelector?.(`[data-task-menu="${taskId}"]`) || null;
   const toggleBtn = taskCard.querySelector?.(`[data-task-menu-toggle="${taskId}"]`) || null;
   if (!menu || !toggleBtn) {return null;}
@@ -313,12 +316,24 @@ function setupTaskMenuListeners(taskId, options = {}) {
     setTaskMenuOpenState(menu, false);
     toggleBtn?.setAttribute("aria-expanded", "false");
     releaseItems?.();
+    const header = menu.closest?.('[data-test-skedpal="task-title-row"]');
+    const card = header?.closest('[data-test-skedpal="task-card"]');
+    queueMicrotask(() => {
+      releaseInactiveTaskTitleActions(header);
+      syncTaskViewportRow(card);
+    });
   };
   state.taskMenuOpenId = taskId;
 }
 
 function resolveTaskMenuElements(taskId, options = {}) {
-  const menu = options.menu || document.querySelector?.(`[data-task-menu="${taskId}"]`);
+  const selector = `[data-task-menu="${taskId}"]`;
+  let menu = options.menu || document.querySelector?.(selector);
+  if (!menu) {
+    const card = document.querySelector?.(`[data-test-skedpal="task-card"][data-task-id="${taskId}"]`);
+    mountTaskTitleActions(card);
+    menu = card?.querySelector?.(selector);
+  }
   const toggleSelector = `[data-task-menu-toggle="${taskId}"]`;
   return {
     menu,

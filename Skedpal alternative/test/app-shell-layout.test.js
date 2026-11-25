@@ -244,43 +244,27 @@ describe("app shell layout", () => {
     assert.match(picker, /<\/section>\s*<\/div>\s*<div class="task-modal__actions" data-test-skedpal="date-picker-footer"/);
   });
 
-  it("uses a dark image viewer backdrop without blur", () => {
+  it("keeps the image viewer canvas and controls quiet while preserving zoom sizing", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-backdrop{background:rgba(var(--color-slate-980-rgb), .82)}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-outer{background:rgba(var(--color-slate-980-rgb), .82);box-shadow:0 28px 96px rgba(var(--color-black-rgb),.52)}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-object{display:block;width:94%!important;height:94%!important;max-width:94%!important;max-height:94%!important;margin:auto;border-radius:var(--radius-ui-sm);object-fit:contain;box-shadow:0 20px 48px rgba(var(--color-black-rgb),.3);transition-duration:0ms!important}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-item,.task-image-viewer-gallery .lg-img-wrap,.task-image-viewer-gallery .lg-image,.task-image-viewer-gallery .lg-inner{transition-duration:80ms!important}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-item.lg-complete.lg-zoomable .lg-dummy-img,.task-image-viewer-gallery .lg-item.lg-complete.lg-zoomable .lg-image{transition:none!important;transition-duration:0ms!important}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-zoomed .lg-current{overflow:auto!important;scrollbar-gutter:stable both-edges}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-zoomed .lg-current .lg-img-wrap{align-items:flex-start!important;justify-content:flex-start!important;overflow:visible!important}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-zoomed .lg-current .lg-object{width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;margin:0}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-toolbar .lg-icon:not(.dialog-close-btn),.task-image-viewer__custom-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;padding:0;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.7)!important;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-900-rgb),.5)!important;color:var(--color-slate-300)!important;float:none;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,color var(--motion-base) ease,transform var(--motion-base) ease}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-next,.task-image-viewer-gallery .lg-prev{width:44px;height:44px;border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.72);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.8);color:var(--color-slate-300);padding:0}")
-    );
-    assert.ok(
-      css.includes(".task-image-viewer-gallery .lg-toolbar .lg-icon:not(.dialog-close-btn),.task-image-viewer__custom-btn{width:36px;height:36px;border-radius:var(--radius-ui-sm)}")
-    );
-    assert.ok(!css.includes(".task-image-viewer-gallery .lg-backdrop{backdrop-filter"));
+    assert.match(css, /\.task-image-viewer-gallery \.lg-backdrop\{background:rgba\(var\(--color-slate-980-rgb\),\.98\)\}/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-outer,\.task-image-viewer-gallery \.lg-item\{background:transparent\}/);
+    assert.doesNotMatch(css, /\.task-image-viewer-gallery \.lg-content\{[^}]*border:/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-object\{[^}]*max-width:100%!important;max-height:100%!important/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-img-wrap,[^{]+\{[^}]*align-items:center!important;justify-content:center!important/);
+    assert.doesNotMatch(css, /\.task-image-viewer-gallery \.lg-zoomed \.lg-current/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-toolbar\{[^}]*justify-content:flex-end[^}]*background:none\}/);
+    assert.match(css, /--viewer-toolbar-control-size:calc\(var\(--size-24px\) \+ var\(--size-20px\)\)/);
+    assert.match(css, /\.lg-toolbar \.lg-icon\{\s*width:var\(--viewer-toolbar-control-size\);height:var\(--viewer-toolbar-control-size\)/);
+    assert.match(css, /--viewer-toolbar-icon-size:calc\(var\(--size-20px\) \+ var\(--size-2px\)\)/);
+    assert.match(css, /\.task-image-viewer__custom-btn-icon svg\{\s*width:var\(--viewer-toolbar-icon-size\);height:var\(--viewer-toolbar-icon-size\)/);
+    assert.match(css, /\.lg-content\{top:calc\(var\(--viewer-toolbar-control-size\) \+ 2 \* var\(--viewer-toolbar-padding-block\)/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-single-item :is\(\.lg-counter,\.lg-toolbar \.task-image-viewer__custom-btn--delete-all\)\{display:none\}/);
+    assert.match(css, /--viewer-arrow-size:var\(--size-60px\)/);
+    assert.match(css, /--viewer-arrow-icon-size:var\(--size-30px\)/);
+    assert.match(css, /:is\(\.lg-prev,\.lg-next\)\{[^}]*width:var\(--viewer-arrow-size\);height:var\(--viewer-arrow-size\)[^}]*font-size:var\(--viewer-arrow-icon-size\)/);
+    assert.match(css, /\.lg-single-item :is\(\.lg-prev,\.lg-next\)\{display:none\}/);
+    assert.doesNotMatch(css, /\.task-image-viewer-gallery \.lg-backdrop\{[^}]*backdrop-filter/);
   });
 
   it("keeps notes code blocks at the compact corner radius", () => {
@@ -658,6 +642,11 @@ describe("app shell layout", () => {
     assert.ok(!bulkEditPopoversSource.includes('label: "Task batch",\n    iconSvg: bulletIconSvg'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-footer"'));
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-date-action"'));
+    for (const source of [markup, indexMarkup]) {
+      assert.match(source, /data-test-skedpal="task-bulk-edit-footer-actions">\s*<button\s+id="task-bulk-edit-fix-grammar"[^>]*\bhidden\b/);
+    }
+    assert.ok(css.includes(".task-bulk-edit-panel__footer-button[hidden]{display:none}"));
+    assert.ok(css.includes(".task-bulk-edit-panel__footer-button:not(:disabled):is(:hover,:focus-visible){background:var(--dropdown-hover);color:var(--color-slate-100)}"));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-duplicate"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-hold"'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-reminder"'));

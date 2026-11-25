@@ -1,3 +1,4 @@
+import { registerReportOverflow } from "./report-overflow.js";
 import { REPORT_ZONE_TASK_PREVIEW_COUNT } from "./constants.js";
 import { buildReportAssignmentMeta, buildReportAssignmentPanel, buildReportAssignmentTask } from "./report-assignment-list.js";
 
@@ -155,8 +156,8 @@ function buildZoneRow(row) {
     const moreList = document.createElement("div");
     moreList.className = "report-assignment-task-fragment hidden";
     moreList.setAttribute("data-test-skedpal", "report-zone-more-list");
-    hiddenTasks.forEach((task) => {
-      moreList.appendChild(buildZoneTaskChip(task));
+    registerReportOverflow(moreList, (list) => {
+      hiddenTasks.forEach((task) => list.appendChild(buildZoneTaskChip(task)));
     });
 
     const toggleBtn = document.createElement("button");

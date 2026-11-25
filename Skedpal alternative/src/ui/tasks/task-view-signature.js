@@ -22,7 +22,7 @@ function serializeSet(set) {
   return `${set.size}:${[...set].map(String).sort().join(",")}`;
 }
 
-function serializeZoomFilter(filter) {
+export function serializeZoomFilter(filter) {
   if (!filter) {return "";}
   return [
     filter.type || "",

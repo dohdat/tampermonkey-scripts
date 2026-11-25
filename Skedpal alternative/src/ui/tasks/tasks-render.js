@@ -1,4 +1,4 @@
-import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS, caretDownIconSvg, caretRightIconSvg, favoriteIconSvg, sortIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
+import { TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS, THREE, caretDownIconSvg, caretRightIconSvg, favoriteIconSvg, sortIconSvg, scheduleDisabledIconSvg, holdIconSvg, releaseHoldIconSvg, domRefs } from "../constants.js";
 import {
   buildSchedulingOnHoldSubsectionInfoMap,
   isSubsectionSchedulingOnHold
@@ -14,15 +14,15 @@ import { clearQuickAddTasksForAnimation } from "./task-add-row-animation.js";
 import { buildSectionSubsectionInput } from "./task-section-input.js";
 import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
-import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
+import { buildTaskViewRenderSignature, syncRenderedTasksViewSignature } from "./task-view-signature.js";
 import {
   buildSubsectionChildrenIndex,
   getSafeSectionLabel,
   getSafeSubsectionLabel
 } from "./task-render-indexes.js";
-import { buildTaskViewRenderSignature } from "./task-view-signature.js";
 import { buildTaskRenderModel } from "./task-render-model.js";
 import { prewarmTaskRenderMeasurements } from "./task-render-prewarm.js";
+import { prepareTaskViewportRefresh, restoreTaskViewportRows } from "./task-viewport-rows.js";
 import { drainTaskDetailCleanupMap } from "./task-card-details-panel.js";
 import {
   buildCollapsedSubsectionTaskCount,
@@ -512,9 +512,10 @@ function renderSectionBatch(batch, context, options) {
   taskList.appendChild(fragment);
 }
 
-function finalizeSectionRender(renderToken) {
+function finalizeSectionRender(renderToken, scrollTop) {
   const taskList = getTaskList(); if (!taskList) {return;}
   if (renderToken !== taskRenderToken) {return;}
+  restoreTaskViewportRows(scrollTop);
   initializeTaskVirtualizers();
   setupTaskSortables();
   setupSectionSortables(taskList);
@@ -527,13 +528,14 @@ function renderEmptyTasksState() {
     '<div class="flex items-center justify-center rounded-xl border-dashed border-slate-700 bg-slate-900/60 px-3 py-4 text-sm text-slate-400">No sections yet. Add a section to begin.</div>';
 }
 
-function renderTaskZoomView(baseTasks, filteredTasks, context, renderToken, wasTaskZoomRendered) {
+function renderTaskZoomView(baseTasks, filteredTasks, context, renderToken, wasTaskZoomRendered, scrollTop) {
   const zoomTask = baseTasks.find((task) => task.id === state.zoomFilter?.taskId) || null;
   renderZoomTasks(filteredTasks, context, renderToken, {
     sectionId: state.zoomFilter.sectionId || zoomTask?.section || "",
     subsectionId: state.zoomFilter.subsectionId || zoomTask?.subsection || "",
     parentId: state.zoomFilter.taskId || ""
   }, shouldAnimateTaskZoomView(wasTaskZoomRendered));
+  restoreTaskViewportRows(scrollTop);
   initializeTaskVirtualizers();
   setupTaskSortables();
 }
@@ -584,16 +586,17 @@ export function releaseTaskList() {
 
 export function renderTasks(tasks, timeMaps) {
   const taskList = getTaskList(); if (!taskList) {return;}
-  cleanupTaskListRuntime();
-  const wasTaskZoomRendered = hasRenderedTaskZoomView(taskList);
-  taskList.innerHTML = "";
   const renderSignature = syncRenderedTasksViewSignature(tasks, timeMaps);
   const taskAddAnimationIds = new Set(state.taskAddAnimationIds);
   const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps, { taskAddAnimationIds });
   if (model.context) {model.context.taskAddAnimationIds = taskAddAnimationIds;}
+  const scrollTop = prepareTaskViewportRefresh(taskList, model.context);
+  cleanupTaskListRuntime();
+  const wasTaskZoomRendered = hasRenderedTaskZoomView(taskList);
+  taskList.innerHTML = "";
   const renderToken = ++taskRenderToken;
   if (state.zoomFilter?.type === "task") {
-    renderTaskZoomView(model.baseTasks, model.filteredTasks, model.context, renderToken, wasTaskZoomRendered);
+    renderTaskZoomView(model.baseTasks, model.filteredTasks, model.context, renderToken, wasTaskZoomRendered, scrollTop);
     clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
     return;
   }
@@ -612,9 +615,9 @@ export function renderTasks(tasks, timeMaps) {
   };
   renderInBatches({
     items: model.allSections,
-    batchSize: 3,
+    batchSize: model.context.renderViewportRowsImmediately ? model.allSections.length : THREE,
     shouldCancel: () => renderToken !== taskRenderToken,
     renderBatch: (batch) => renderSectionBatch(batch, model.context, sectionRenderOptions),
-    onComplete: () => finalizeSectionRender(renderToken)
+    onComplete: () => finalizeSectionRender(renderToken, scrollTop)
   });
 }

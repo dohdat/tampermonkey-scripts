@@ -457,7 +457,16 @@ function renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible) {
   return signature;
 }
 
+let calendarFrameReleased = false;
+
+export function releaseCalendarFrame() {
+  cleanupCalendarView();
+  calendarFrameReleased = true;
+  if (domRefs.calendarGrid) {domRefs.calendarGrid.innerHTML = "";}
+}
+
 export async function renderCalendar(tasks = state.tasksCache) {
+  if (calendarFrameReleased) {return;}
   const splitVisible = isCalendarSplitVisible();
   const request = buildCalendarRenderRequest({
     anchorDate: state.calendarAnchorDate,
@@ -554,6 +563,7 @@ export function cleanupCalendarView() {
 }
 
 export function initCalendarView(defaultViewMode = CALENDAR_DEFAULT_VIEW_MODE) {
+  calendarFrameReleased = false;
   if (calendarViewInitialized) {
     return renderCalendar();
   }

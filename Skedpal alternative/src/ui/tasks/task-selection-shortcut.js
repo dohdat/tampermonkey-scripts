@@ -1,3 +1,4 @@
+import { mountTaskTitleActions } from "./task-title-actions.js";
 import {
   TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS,
   TASK_NOTES_INTERACTION_SELECTOR,
@@ -58,6 +59,7 @@ function resolveShortcutDependencies(deps = {}) {
 function clickSingleSelectionActionButton(card, taskId, key, openTaskActionMenuFn) {
   const testAttr = TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS[key] || "";
   if (!testAttr) {return false;}
+  mountTaskTitleActions(card);
   const menu = card?.querySelector?.(`[data-task-menu="${taskId}"]`) || null;
   const toggleBtn = card?.querySelector?.(`[data-task-menu-toggle="${taskId}"]`) || null;
   if (!menu || !toggleBtn || !openTaskActionMenuFn(taskId, { menu, toggleBtn })) {return false;}

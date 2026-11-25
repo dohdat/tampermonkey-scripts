@@ -1,3 +1,4 @@
+import { destroyTaskViewportRows, flushTaskViewportRows } from "./task-viewport-rows.js";
 import { renderTaskCard } from "./task-card.js";
 import { sortTasksByOrder } from "../utils.js";
 import { state } from "../state/page-state.js";
@@ -391,6 +392,7 @@ export function initializeTaskVirtualizers() {
 }
 
 export function destroyTaskVirtualizers() {
+  destroyTaskViewportRows();
   pendingVirtualizers.splice(0, pendingVirtualizers.length);
   activeVirtualizers.forEach((virtualizer) => virtualizer.destroy());
   activeVirtualizers.clear();
@@ -406,5 +408,6 @@ export function shouldVirtualizeTaskList(taskCount) {
 }
 
 export function scheduleTaskVirtualizationUpdate() {
+  flushTaskViewportRows();
   scheduleGlobalUpdate();
 }

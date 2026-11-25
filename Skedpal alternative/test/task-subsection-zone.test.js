@@ -77,6 +77,8 @@ const {
   shouldRenderSubsectionTaskZone
 } = await import("../src/ui/tasks/task-subsection-zone.js");
 
+const { destroyTaskViewportRows } = await import("../src/ui/tasks/task-viewport-rows.js");
+
 const { state } = await import("../src/ui/state/page-state.js");
 
 function buildContext(tasks) {
@@ -130,6 +132,33 @@ describe("task subsection zone", () => {
     assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
     assert.strictEqual(zone.children[0].children[0].dataset.taskId, "task-1");
     assert.strictEqual(zone.children[0].children[1].attributes["data-test-skedpal"], "task-add-row");
+  });
+
+  it("keeps flat task groups in order as lightweight viewport rows", () => {
+    const originalObserver = global.IntersectionObserver;
+    const observed = [];
+    global.IntersectionObserver = class {
+      observe(node) {observed.push(node);}
+      disconnect() {}
+    };
+    const tasks = Array.from({ length: 14 }, (_, index) => ({
+      id: `flat-${index + 1}`, title: "Task", order: index, subsection: "sub-1"
+    })).reverse();
+    try {
+      const zone = buildSubsectionZone(
+        { id: "sub-1", name: "Subsection" }, "section-1", false, tasks,
+        { ...buildContext(tasks), viewportTaskCount: tasks.length }, false, 1,
+        { enableVirtualization: true, isCollapsed: false, showAddTaskRow: true }
+      );
+      const rows = zone.children[0].children;
+      assert.deepStrictEqual(observed, rows.slice(0, -1));
+      assert.deepStrictEqual(observed.map((row) => row.dataset.taskId), [...tasks].reverse().map((task) => task.id));
+      assert.ok(observed.every((row) => row.dataset.taskViewportPlaceholder === "true" && row.children.length === 1));
+      assert.strictEqual(rows.at(-1).attributes["data-test-skedpal"], "task-add-row");
+    } finally {
+      destroyTaskViewportRows();
+      global.IntersectionObserver = originalObserver;
+    }
   });
 
   it("renders the quick add row above the future-start separator", () => {

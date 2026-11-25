@@ -36,6 +36,7 @@ import {
 } from "./task-title-elements.js";
 import { state } from "../state/page-state.js";
 import { buildMenuToggleButton, buildTaskActionsMenu } from "./task-card-actions-menu.js";
+import { registerTaskTitleActions } from "./task-title-actions.js";
 import { getTaskChecklistCompletionState } from "./task-checklist-title.js";
 
 function escapeHtmlAttribute(value) {
@@ -252,10 +253,7 @@ function buildTaskNotesButton(task, detailsOpen) {
   return button;
 }
 
-function buildTaskTitleActions(task, detailsOpen) {
-  const titleActions = document.createElement("div");
-  titleActions.className = "task-title-actions";
-  titleActions.setAttribute("data-test-skedpal", "task-title-actions");
+function buildTaskTitleHoverActions(task, detailsOpen) {
   const hoverActions = document.createElement("div");
   hoverActions.className = "title-actions task-title-hover-actions";
   hoverActions.setAttribute("data-test-skedpal", "task-title-hover-actions");
@@ -263,21 +261,31 @@ function buildTaskTitleActions(task, detailsOpen) {
   menuWrap.className = "relative inline-flex";
   menuWrap.setAttribute("data-test-skedpal", "task-actions-menu-wrap");
   const menu = buildTaskActionsMenu(task);
-  const menuToggleBtn = buildMenuToggleButton(task.id, menu.id);
-  const attachmentsBtn = buildTaskAttachmentsButton(task);
-  const notesBtn = buildTaskNotesButton(task, detailsOpen);
-  const detailsToggleBtn = buildDetailsToggleButton(task.id, detailsOpen);
-  menuWrap.appendChild(menuToggleBtn);
+  menuWrap.appendChild(buildMenuToggleButton(task.id, menu.id));
   menuWrap.appendChild(menu);
   hoverActions.appendChild(menuWrap);
-  if (attachmentsBtn) {
-    titleActions.appendChild(attachmentsBtn);
+  hoverActions.appendChild(buildDetailsToggleButton(task.id, detailsOpen));
+  return hoverActions;
+}
+
+function buildTaskTitleActions(task, detailsOpen, deferTitleActions) {
+  const titleActions = document.createElement("div");
+  titleActions.className = "task-title-actions";
+  titleActions.setAttribute("data-test-skedpal", "task-title-actions");
+  const attachmentsBtn = buildTaskAttachmentsButton(task);
+  const notesBtn = buildTaskNotesButton(task, detailsOpen);
+  if (attachmentsBtn) {titleActions.appendChild(attachmentsBtn);}
+  if (notesBtn) {titleActions.appendChild(notesBtn);}
+  if (deferTitleActions) {
+    registerTaskTitleActions(titleActions, () =>
+      buildTaskTitleHoverActions(task, titleActions.closest
+        ? Boolean(titleActions.closest('[data-test-skedpal="task-card-surface"]')
+          ?.querySelector('[data-test-skedpal="task-details"]'))
+        : detailsOpen)
+    );
+  } else {
+    titleActions.appendChild(buildTaskTitleHoverActions(task, detailsOpen));
   }
-  if (notesBtn) {
-    titleActions.appendChild(notesBtn);
-  }
-  hoverActions.appendChild(detailsToggleBtn);
-  titleActions.appendChild(hoverActions);
   return titleActions;
 }
 
@@ -311,7 +319,7 @@ function buildTaskHeader(task, options) {
   const titleCluster = document.createElement("div");
   titleCluster.className = "task-title-cluster";
   titleCluster.setAttribute("data-test-skedpal", "task-title-cluster");
-  const titleActions = buildTaskTitleActions(task, detailsOpen);
+  const titleActions = buildTaskTitleActions(task, detailsOpen, options.deferTitleActions);
   let summaryRow = null;
   if (!options.hideSummaryRow) {
     summaryRow = buildTaskSummaryRow(task, {
@@ -468,6 +476,7 @@ export function renderTaskCard(task, context, existingCard) {
     missedTaskRow: context.missedTaskRowById?.get(task.id),
     streak,
     hideSummaryRow,
+    deferTitleActions: context.deferTitleActions,
     showFutureStartIcon,
     futureStartTooltip,
     showOutOfRangeIcon,

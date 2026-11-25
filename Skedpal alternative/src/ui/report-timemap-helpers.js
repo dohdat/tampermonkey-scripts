@@ -1,3 +1,4 @@
+import { registerReportOverflow } from "./report-overflow.js";
 import {
   END_OF_DAY_HOUR,
   END_OF_DAY_MINUTE,
@@ -435,8 +436,8 @@ export function buildTimeMapAssignedTasksBlock(row) {
     const moreList = document.createElement("div");
     moreList.className = "mt-1 hidden flex flex-wrap items-center gap-1.5";
     moreList.setAttribute("data-test-skedpal", "report-timemap-assigned-more-list");
-    hiddenTasks.forEach((task) => {
-      moreList.appendChild(buildAssignedTaskButton(task, timeMapId));
+    registerReportOverflow(moreList, (list) => {
+      hiddenTasks.forEach((task) => list.appendChild(buildAssignedTaskButton(task, timeMapId)));
     });
     moreWrap.appendChild(moreList);
     moreWrap.appendChild(toggleBtn);

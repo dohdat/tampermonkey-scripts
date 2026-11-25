@@ -1,3 +1,4 @@
+import { registerReportOverflow } from "./report-overflow.js";
 import {
   REPORT_PRIORITY_RGB_VAR_BY_VALUE,
   REPORT_REPEAT_TASK_PREVIEW_COUNT
@@ -49,10 +50,7 @@ function buildReminderSummaryGroups(tasks = []) {
   return groups;
 }
 
-function buildReminderMoreList(tasksToGroup) {
-  const moreList = document.createElement("div");
-  moreList.className = "mt-2 hidden grid gap-2";
-  moreList.setAttribute("data-test-skedpal", "report-reminder-more-list");
+function populateReminderMoreList(moreList, tasksToGroup) {
   buildReminderSummaryGroups(tasksToGroup).forEach((group) => {
     const groupWrap = document.createElement("div");
     groupWrap.className = "grid gap-1";
@@ -71,7 +69,6 @@ function buildReminderMoreList(tasksToGroup) {
     groupWrap.appendChild(tasks);
     moreList.appendChild(groupWrap);
   });
-  return moreList;
 }
 
 function buildReminderScheduleRow(row) {
@@ -121,8 +118,10 @@ function buildReminderScheduleRow(row) {
     toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
     toggleBtn.dataset.hiddenCount = String(hiddenTasks.length);
     toggleBtn.textContent = isExpanded ? "Show less" : `+${hiddenTasks.length} more`;
-    const moreList = buildReminderMoreList(row.tasks);
-    moreList.classList.toggle("hidden", !isExpanded);
+    const moreList = document.createElement("div");
+    moreList.className = "mt-2 hidden grid gap-2";
+    moreList.setAttribute("data-test-skedpal", "report-reminder-more-list");
+    registerReportOverflow(moreList, (list) => populateReminderMoreList(list, row.tasks), isExpanded);
     previewList.classList.toggle("hidden", isExpanded);
     moreWrap.appendChild(moreList);
     moreWrap.appendChild(toggleBtn);

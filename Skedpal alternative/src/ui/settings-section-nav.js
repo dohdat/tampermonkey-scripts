@@ -11,6 +11,8 @@ import { state } from "./state/page-state.js";
 import { isChatSkillsEnabled } from "./codex-chat-feature.js";
 import { syncSectionNavButton } from "./section-nav-button.js";
 
+const panelSyncCallbacks = new WeakMap();
+
 function normalizeSettingsSectionId(sectionId = "") {
   return sectionId === SETTINGS_SECTION_COLORS ? SETTINGS_SECTION_THEME : sectionId;
 }
@@ -38,6 +40,10 @@ export function setActiveSettingsSection(sectionId) {
   return didChange;
 }
 
+export function syncActiveSettingsPanel(settingsView = domRefs.settingsView) {
+  panelSyncCallbacks.get(settingsView)?.();
+}
+
 export function syncSettingsSectionNav(settingsView = domRefs.settingsView) {
   if (!settingsView?.querySelectorAll) {return;}
   const activeSection = getActiveSettingsSection();
@@ -63,9 +69,10 @@ export function syncSettingsSectionNav(settingsView = domRefs.settingsView) {
     panel.hidden = !isAvailable || !isActive;
     panel.classList.toggle("hidden", !isAvailable || !isActive);
   });
+  syncActiveSettingsPanel(settingsView);
 }
 
-export function initSettingsSectionNav() {
+export function initSettingsSectionNav(syncPanels) {
   const settingsView = domRefs.settingsView;
   if (!settingsView) {return () => {};}
 
@@ -77,9 +84,11 @@ export function initSettingsSectionNav() {
     syncSettingsSectionNav(settingsView);
   }
 
+  panelSyncCallbacks.set(settingsView, syncPanels);
   syncSettingsSectionNav(settingsView);
   settingsView.addEventListener("click", handleSettingsSectionClick);
   return () => {
     settingsView.removeEventListener("click", handleSettingsSectionClick);
+    panelSyncCallbacks.delete(settingsView);
   };
 }

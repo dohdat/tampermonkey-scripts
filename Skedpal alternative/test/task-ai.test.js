@@ -147,7 +147,7 @@ function installDomStubs() {
 installDomStubs();
 
 const taskAiModule = await import("../src/ui/tasks/task-ai.js");
-const { parseTaskListResponse, fixTaskTitleGrammar, requestTaskNotesGrammar } = taskAiModule;
+const { parseTaskListResponse, fixTaskTitleGrammar, fixTaskTitlesGrammar, requestTaskNotesGrammar } = taskAiModule;
 const { state } = await import("../src/ui/state/page-state.js");
 const { DEFAULT_FIX_GRAMMAR_PROMPT, domRefs } = await import("../src/ui/constants.js");
 
@@ -322,6 +322,33 @@ describe("task ai parser", () => {
     state.settingsCache.fixGrammarPrompt = " \n ";
     await requestTaskNotesGrammar([["Teh note"]]);
     assert.ok(requests[3][0].content.startsWith(DEFAULT_FIX_GRAMMAR_PROMPT));
+  });
+
+  it("groups bulk title corrections into bounded requests using the saved prompt", async () => {
+    state.settingsCache = { groqApiKey: "test-key", fixGrammarPrompt: "Use sentence case." };
+    const titles = Array.from({ length: 17 }, (_, index) => `Teh report ${index}`);
+    const batchSizes = [];
+    global.fetch = async (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      assert.match(messages[0].content, /^Use sentence case\./);
+      const entries = Object.entries(JSON.parse(messages[1].content));
+      batchSizes.push(entries.length);
+      const corrections = Object.fromEntries(entries.map(([key, title]) => [key, title.replace("Teh", "The")]));
+      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(corrections) } }] }) };
+    };
+    assert.deepStrictEqual(await fixTaskTitlesGrammar(titles), titles.map((title) => title.replace("Teh", "The")));
+    assert.deepStrictEqual(batchSizes, [16, 1]);
+  });
+
+  it("rejects bulk grammar results that cannot be matched to all titles", async () => {
+    state.settingsCache = { groqApiKey: "test-key" };
+    let content;
+    global.fetch = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content } }] }) });
+    const titles = ["First", "Second"];
+    content = '{"0":"First"}';
+    await assert.rejects(fixTaskTitlesGrammar(titles), /did not match the titles/);
+    content = '{"0":"First","extra":"Second"}';
+    await assert.rejects(fixTaskTitlesGrammar(titles), /missing a title/);
   });
 
   it("builds lists, removes items, and cleans up listeners", async () => {

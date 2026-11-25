@@ -44,7 +44,7 @@ import {
   handleReschedule,
   startTaskInSection
 } from "./tasks/tasks-actions.js";
-import { closeBulkEditBanner, openBulkEditBanner, openBulkEditHoldEditor, resolveBulkEditTargetIds } from "./tasks/task-bulk-edit.js";
+import { applyBulkEditGrammarFix, closeBulkEditBanner, openBulkEditBanner, openBulkEditHoldEditor, resolveBulkEditTargetIds } from "./tasks/task-bulk-edit.js";
 import { setZoomFilter } from "./navigation.js";
 import {
   applyPrioritySelectColor,
@@ -495,7 +495,8 @@ function setupTaskSelectionBar(cleanupFns) {
   ];
   const bulkEditControls = [
     [domRefs.taskBulkEditDuplicateBtn, openBulkEditDuplicateEditor], [domRefs.taskBulkEditHoldBtn, openBulkEditHoldEditor], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
-    [domRefs.taskBulkEditCompleteBtn, handleTaskSelectionCompleteClick], [domRefs.taskBulkEditDeleteBtn, handleTaskSelectionDeleteClick]
+    [domRefs.taskBulkEditCompleteBtn, handleTaskSelectionCompleteClick], [domRefs.taskBulkEditDeleteBtn, handleTaskSelectionDeleteClick],
+    [domRefs.taskBulkEditGrammarBtn, applyBulkEditGrammarFix]
   ];
   [...selectionControls, ...bulkEditControls].forEach(([element, handler]) => {
     if (!element) {return;}

@@ -10,6 +10,7 @@ import {
   caretRightIconSvg,
   domRefs
 } from "./constants.js";
+import { createTaskTemplatePanelSync } from "./task-template-panel.js";
 import { buildIconButton } from "./icon-button.js";
 import { formatDurationShort } from "./duration-utils.js";
 import { state } from "./state/page-state.js";
@@ -18,8 +19,6 @@ import { buildTaskCardShell } from "./tasks/task-card.js";
 import {
   buildTemplateAttachImageButton,
   buildTemplateAttachmentCountButton,
-  cleanupTemplateAttachmentInput,
-  createTemplateImagePasteController,
   getTemplateImageCount,
   openTemplateAttachmentPicker,
   openTemplateAttachments
@@ -372,7 +371,7 @@ function buildTemplateSubtaskList(template, isExpanded) {
   subtaskList.dataset.parentSubtaskId = "";
   subtaskList.setAttribute("data-template-subtask-container", "true");
   subtaskList.setAttribute("data-test-skedpal", "task-template-subtask-list");
-  renderSubtaskTree(subtaskList, template.id, template.subtasks);
+  if (isExpanded) {renderSubtaskTree(subtaskList, template.id, template.subtasks);}
   return subtaskList;
 }
 
@@ -421,11 +420,11 @@ export function renderTaskTemplates() {
   const list = domRefs.taskTemplateList;
   if (!list) {return;}
   const expandedIds = state.expandedTaskTemplateIds instanceof Set ? state.expandedTaskTemplateIds : new Set();
+  destroyTemplateSortables();
   list.innerHTML = "";
   const templates = sortTemplates(state.taskTemplatesCache || []);
   if (!templates.length) {
     renderEmptyTemplateList(list);
-    destroyTemplateSortables();
     return;
   }
   const fragment = document.createDocumentFragment();
@@ -437,10 +436,15 @@ export function renderTaskTemplates() {
   setupTemplateSortables(list);
 }
 
+export const syncTaskTemplatePanel = createTaskTemplatePanelSync(
+  renderTaskTemplates,
+  destroyTemplateSortables
+);
+
 export async function loadTaskTemplates() {
   const templates = await getAllTaskTemplates();
   state.taskTemplatesCache = Array.isArray(templates) ? templates : [];
-  renderTaskTemplates();
+  syncTaskTemplatePanel();
   window.dispatchEvent(new CustomEvent("skedpal:templates-loaded"));
 }
 
@@ -489,11 +493,17 @@ const templateClickHandlers = [
       const templateId = btn.dataset.templateToggleSubtasks || card?.dataset?.templateId || "";
       if (!templateId) {return;}
       if (!(state.expandedTaskTemplateIds instanceof Set)) {state.expandedTaskTemplateIds = new Set();}
+      const list = card?.querySelector?.("[data-template-subtask-list]");
       if (isExpanded) {
         state.expandedTaskTemplateIds.add(templateId);
+        const template = findTemplateById(templateId);
+        if (list && template) {renderSubtaskTree(list, templateId, template.subtasks || []);}
       } else {
         state.expandedTaskTemplateIds.delete(templateId);
+        destroyTemplateSortables();
+        if (list) {list.innerHTML = "";}
       }
+      setupTemplateSortables(domRefs.taskTemplateList);
     }
   },
   {
@@ -567,7 +577,7 @@ const templateClickHandlers = [
   }
 ];
 
-function handleTemplateListClick(event) {
+export function handleTemplateListClick(event) {
   const btn = event.target.closest("button");
   if (!btn) {return;}
   const match = templateClickHandlers.find((handler) => handler.when(btn));
@@ -575,61 +585,4 @@ function handleTemplateListClick(event) {
   match.run(btn);
 }
 
-export function initTaskTemplates() {
-  const { taskTemplateNewBtn, taskTemplateList, taskTemplateToggleBtn, taskTemplateListWrap } = domRefs;
-  const cleanupFns = [];
-  const templateImagePasteController = createTemplateImagePasteController();
-  const handleNewClick = () => openTemplateEditor(null);
-  if (taskTemplateNewBtn) {
-    taskTemplateNewBtn.addEventListener("click", handleNewClick);
-    cleanupFns.push(() => taskTemplateNewBtn.removeEventListener("click", handleNewClick));
-  }
-  const handleToggleClick = () => {
-    if (!taskTemplateListWrap || !taskTemplateToggleBtn) {return;}
-    const isHidden = taskTemplateListWrap.classList.toggle("hidden");
-    setDisclosureButtonState(taskTemplateToggleBtn, !isHidden, {
-      expandedLabel: "Collapse templates",
-      collapsedLabel: "Expand templates"
-    });
-  };
-  if (taskTemplateToggleBtn) {
-    setDisclosureButtonState(taskTemplateToggleBtn, !taskTemplateListWrap?.classList.contains("hidden"), {
-      expandedLabel: "Collapse templates",
-      collapsedLabel: "Expand templates"
-    });
-    taskTemplateToggleBtn.addEventListener("click", handleToggleClick);
-    cleanupFns.push(() => taskTemplateToggleBtn.removeEventListener("click", handleToggleClick));
-  }
-  if (taskTemplateList) {
-    taskTemplateList.addEventListener("click", handleTemplateListClick);
-    cleanupFns.push(() => taskTemplateList.removeEventListener("click", handleTemplateListClick));
-    const handleTemplatePasteTargetFocus = (event) => {
-      templateImagePasteController.setActiveTargetFromNode(event.target);
-    };
-    const handleTemplatePasteTargetPointerDown = (event) => {
-      templateImagePasteController.setActiveTargetFromNode(event.target);
-    };
-    taskTemplateList.addEventListener("focusin", handleTemplatePasteTargetFocus);
-    taskTemplateList.addEventListener("pointerdown", handleTemplatePasteTargetPointerDown);
-    cleanupFns.push(() => taskTemplateList.removeEventListener("focusin", handleTemplatePasteTargetFocus));
-    cleanupFns.push(() =>
-      taskTemplateList.removeEventListener("pointerdown", handleTemplatePasteTargetPointerDown)
-    );
-  }
-  const handleTemplateImagePaste = (event) => {
-    void templateImagePasteController.handlePaste(event);
-  };
-  document.addEventListener("paste", handleTemplateImagePaste);
-  cleanupFns.push(() => document.removeEventListener("paste", handleTemplateImagePaste));
-  const handleTemplatesUpdated = () => {
-    void loadTaskTemplates();
-  };
-  window.addEventListener("skedpal:templates-updated", handleTemplatesUpdated);
-  cleanupFns.push(() => window.removeEventListener("skedpal:templates-updated", handleTemplatesUpdated));
-  return () => {
-    destroyTemplateSortables();
-    cleanupTemplateAttachmentInput();
-    templateImagePasteController.clearActiveTarget();
-    cleanupFns.forEach((cleanup) => cleanup());
-  };
-}
+export { initTaskTemplates } from "./task-template-listeners.js";

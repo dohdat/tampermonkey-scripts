@@ -206,6 +206,8 @@ describe("navigation", () => {
   let domRefs;
   let state;
   let navigation;
+  let viewRetention;
+  let releaseDelay;
   let buildTaskViewRenderSignature;
   let taskListElement;
 
@@ -412,13 +414,15 @@ describe("navigation", () => {
     global.requestAnimationFrame = windowStub.requestAnimationFrame;
     global.cancelAnimationFrame = windowStub.cancelAnimationFrame;
 
-    ({ domRefs } = await import("../src/ui/constants.js"));
+    ({ domRefs, INACTIVE_VIEW_RELEASE_DELAY_MS: releaseDelay } = await import("../src/ui/constants.js"));
     ({ state } = await import("../src/ui/state/page-state.js"));
     navigation = await import("../src/ui/navigation.js");
+    viewRetention = await import("../src/ui/navigation-view-retention.js");
     ({ buildTaskViewRenderSignature } = await import("../src/ui/tasks/task-view-signature.js"));
   });
 
   after(() => {
+    viewRetention.clearViewRetention();
     global.window = originalWindow;
     global.document = originalDocument;
     global.history = originalHistory;
@@ -427,6 +431,7 @@ describe("navigation", () => {
   });
 
   beforeEach(() => {
+    viewRetention.clearViewRetention();
     historyCalls.length = 0;
     scrollCalls.length = 0;
     dispatchedEvents.length = 0;
@@ -650,22 +655,47 @@ describe("navigation", () => {
     ]);
   });
 
-  it("releases the task list on full Calendar and rebuilds it on return", () => {
+  it("keeps a warm task list for quick switches and releases it after the grace period", function () {
     const refs = setupNavDom("tasks");
-    taskListElement.innerHTML = "existing tasks";
+    taskListElement.appendChild(new FakeElement("div"));
     state.tasksViewRenderSignature = buildTaskViewRenderSignature([], []);
+    const realSetTimeout = global.setTimeout;
+    const realClearTimeout = global.clearTimeout;
+    const timers = new Map();
+    global.setTimeout = (callback, delay, ...args) => {
+      if (delay !== releaseDelay) {return realSetTimeout(callback, delay, ...args);}
+      const timer = Symbol();
+      timers.set(timer, callback);
+      return timer;
+    };
+    global.clearTimeout = (timer) => {
+      if (!timers.delete(timer)) {realClearTimeout(timer);}
+    };
+    try {
+      navigation.switchView("settings", { updateUrl: false });
+      assert.strictEqual(taskListElement.childElementCount, 1);
+      navigation.switchView("tasks", { updateUrl: false });
+      assert.strictEqual(timers.size, 0);
+      assert.strictEqual(taskListElement.childElementCount, 1);
 
-    navigation.switchView("settings", { updateUrl: false });
-    assert.strictEqual(taskListElement.innerHTML, "existing tasks");
-    navigation.switchView("calendar", { focusCalendar: false, updateUrl: false });
-    assert.strictEqual(refs.tasksView.classList.contains("hidden"), true);
-    assert.strictEqual(taskListElement.innerHTML, "");
-    assert.strictEqual(state.tasksViewNeedsRender, true);
+      navigation.switchView("calendar", { focusCalendar: false, updateUrl: false });
+      assert.strictEqual(refs.tasksView.classList.contains("hidden"), true);
+      assert.strictEqual(taskListElement.childElementCount, 1);
+      assert.strictEqual(timers.size, 1);
+      [...timers.values()].forEach((callback) => callback());
+      timers.clear();
+      assert.strictEqual(taskListElement.childElementCount, 0);
+      assert.strictEqual(state.tasksViewNeedsRender, true);
 
-    navigation.switchView("tasks", { focusCalendar: false, updateUrl: false });
-    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
-    assert.ok(taskListElement.childElementCount > 0 || taskListElement.innerHTML !== "");
-    assert.strictEqual(state.tasksViewNeedsRender, false);
+      navigation.switchView("tasks", { focusCalendar: false, updateUrl: false });
+      assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+      assert.ok(taskListElement.childElementCount > 0 || taskListElement.innerHTML !== "");
+      assert.strictEqual(state.tasksViewNeedsRender, false);
+    } finally {
+      viewRetention.clearViewRetention();
+      global.setTimeout = realSetTimeout;
+      global.clearTimeout = realClearTimeout;
+    }
   });
 
   it("switches to report and replays tasks view entry rendering when needed", () => {

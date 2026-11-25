@@ -1,3 +1,5 @@
+import { initTaskTitleActions } from "./tasks/task-title-actions.js";
+import { clearViewRetention } from "./navigation-view-retention.js";
 import { DEFAULT_TASK_REPEAT, domRefs } from "./constants.js";
 import { CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, handleTimeMapListClick, openTimeMapForm, closeTimeMapForm } from "./time-maps.js";
@@ -275,6 +277,7 @@ export function registerEventListeners() {
   const cleanupFns = [
     registerTimeMapHandlers(),
     registerTaskFormHandlers(),
+    initTaskTitleActions(),
     registerSectionHandlers(),
     registerNavigationHandlers(),
     initSidebarToggle(),
@@ -291,6 +294,7 @@ export function registerEventListeners() {
     registerRepeatEventHandlers(),
     registerTaskCompletionSoundPriming(),
     cleanupCalendarView,
+    clearViewRetention,
     cleanupTaskImageViewer,
     cleanupTasksUpdatedListener
   ];

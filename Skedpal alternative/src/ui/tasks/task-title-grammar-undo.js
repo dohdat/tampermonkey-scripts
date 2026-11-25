@@ -67,9 +67,9 @@ export function restoreTitleInputSnapshot({
   restoreTitleSelection(input, snapshot);
 }
 
-export function showTaskTitleGrammarUndoBanner(undoHandler) {
+export function showTaskTitleGrammarUndoBanner(undoHandler, message = TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE) {
   if (typeof undoHandler !== "function") {return;}
-  showUndoBanner(TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE, undoHandler, {
+  showUndoBanner(message, undoHandler, {
     trackActivity: false
   });
 }

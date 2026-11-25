@@ -224,6 +224,16 @@ function renderFakeLightGallery(instance, body) {
   });
   filmstrip.appendChild(thumbs);
 
+  content.clientWidth = 800;
+  content.clientHeight = 600;
+  const zoomableImage = {
+    naturalWidth: 2400,
+    getBoundingClientRect() {
+      const scale = instance.plugins[0].scale;
+      return { width: 800 * scale, height: 360 * scale };
+    }
+  };
+  content.querySelector = (selector) => selector === ".lg-current .lg-image" ? zoomableImage : null;
   outer.appendChild(content);
   outer.appendChild(toolbar);
   outer.appendChild(components);
@@ -251,6 +261,20 @@ function createFakeLightGalleryFactory(body) {
       container: null,
       zoomInCount: 0,
       zoomOutCount: 0,
+      plugins: [{
+        containerRect: {},
+        scale: 1,
+        left: 0,
+        top: 0,
+        beginZoom(scale) {
+          if (scale > 1) {return true;}
+          this.scale = 1;
+          this.left = 0;
+          this.top = 0;
+          return false;
+        },
+        setZoomStyles({ scale }) {this.scale = scale;}
+      }],
       refresh(items) {
         this.galleryItems = items || this.galleryItems;
         if (this.isOpen) {
@@ -360,7 +384,8 @@ function countByTestAttr(root, value) {
 }
 
 installDomStubs();
-const { domRefs } = await import("../src/ui/constants.js");
+const { domRefs, TASK_IMAGE_VIEWER_SLIDE_MOTION_MS } = await import("../src/ui/constants.js");
+const { buildTaskImageViewerSettings } = await import("../src/ui/tasks/task-image-viewer-helpers.js");
 
 const {
   attachTaskImages,
@@ -1019,7 +1044,7 @@ describe("task image viewer", () => {
     nextBtn.dispatchEvent({ type: "click" });
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "second.png");
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,second");
-    assert.ok(findByTestAttr(body, "task-image-viewer-subtitle").textContent.includes("2 of 2"));
+    assert.doesNotMatch(findByTestAttr(body, "task-image-viewer-subtitle").textContent, /2 of 2/);
     assert.strictEqual(countByTestAttr(body, "task-image-viewer-download"), 1);
     assert.strictEqual(countByTestAttr(body, "task-image-viewer-delete"), 1);
     assert.strictEqual(countByTestAttr(body, "task-image-viewer-delete-all"), 1);
@@ -1061,7 +1086,10 @@ describe("task image viewer", () => {
     });
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
-    assert.strictEqual(global.window.__lastLightGalleryInstance.settings.speed, 80);
+    const { settings } = global.window.__lastLightGalleryInstance;
+    assert.strictEqual(settings.mode, "lg-fade");
+    assert.strictEqual(settings.easing, "ease-out");
+    assert.strictEqual(settings.speed, TASK_IMAGE_VIEWER_SLIDE_MOTION_MS);
     assert.strictEqual(global.window.__lastLightGalleryInstance.settings.slideDelay, 0);
     assert.strictEqual(global.window.__lastLightGalleryInstance.settings.zoomFromOrigin, false);
     assert.strictEqual(global.window.__lastLightGalleryInstance.settings.scale, 1.3);
@@ -1081,6 +1109,23 @@ describe("task image viewer", () => {
 
     nextBtn.dispatchEvent({ type: "click" });
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "zoom-second.png");
+  });
+
+  it("respects the animation setting and system reduced motion when switching attachments", () => {
+    const previousMedia = globalThis.matchMedia;
+    const previousDocumentElement = global.document.documentElement;
+    try {
+      global.document.documentElement = { dataset: { animationsEnabled: "false" } };
+      assert.strictEqual(buildTaskImageViewerSettings({}).speed, 0);
+      global.document.documentElement.dataset.animationsEnabled = "true";
+      globalThis.matchMedia = () => ({ matches: true });
+      assert.strictEqual(buildTaskImageViewerSettings({}).speed, 0);
+      globalThis.matchMedia = () => ({ matches: false });
+      assert.strictEqual(buildTaskImageViewerSettings({}).speed, TASK_IMAGE_VIEWER_SLIDE_MOTION_MS);
+    } finally {
+      globalThis.matchMedia = previousMedia;
+      global.document.documentElement = previousDocumentElement;
+    }
   });
 
   it("downloads the active attachment from the viewer", async () => {
@@ -1230,7 +1275,7 @@ describe("task image viewer", () => {
 
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "second.png");
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,second");
-    assert.ok(findByTestAttr(body, "task-image-viewer-subtitle").textContent.includes("1 of 1"));
+    assert.doesNotMatch(findByTestAttr(body, "task-image-viewer-subtitle").textContent, /1 of 1/);
     assert.ok(findByTestAttr(body, "task-image-viewer-subtitle").textContent.includes("Delete attachment"));
     assert.deepStrictEqual(state.tasksCache[0].imageIds, ["img-delete-2"]);
     assert.strictEqual(domRefs.notificationMessage.textContent, "Attachment deleted.");
@@ -2044,14 +2089,14 @@ describe("task image viewer", () => {
     const prevBtn = findByTestAttr(body, "task-image-viewer-prev");
     const nextBtn = findByTestAttr(body, "task-image-viewer-next");
 
-    assert.ok(subtitle.textContent.includes("1 of 1"));
+    assert.doesNotMatch(subtitle.textContent, /1 of 1/);
     assert.ok(subtitle.textContent.includes("Single step"));
     prevBtn.dispatchEvent({ type: "click" });
     nextBtn.dispatchEvent({ type: "click" });
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,single-step");
   });
 
-  it("leaves wheel input available for scrolling instead of zooming", async () => {
+  it("zooms the current attachment with vertical wheel input", async () => {
     const { body } = installDomStubs();
     const task = {
       id: "task-wheel-zoom",
@@ -2076,34 +2121,67 @@ describe("task image viewer", () => {
 
     assert.strictEqual(await openTaskImageViewer(task.id), true);
 
-    const panel = findByTestAttr(body, "task-image-viewer-panel");
+    const stage = findByTestAttr(body, "task-image-viewer-stage");
     const instance = global.window.__lastLightGalleryInstance;
+    const [zoom] = instance.plugins;
+    let pendingFrame = null;
+    global.window.requestAnimationFrame = (callback) => {
+      pendingFrame = callback;
+      return 1;
+    };
+    global.window.cancelAnimationFrame = () => {pendingFrame = null;};
+    function advanceFrame() {
+      const callback = pendingFrame;
+      pendingFrame = null;
+      callback?.();
+    }
+    function finishZoom() {
+      for (let frame = 0; pendingFrame && frame < 40; frame += 1) {advanceFrame();}
+      assert.strictEqual(pendingFrame, null);
+    }
+
     let prevented = 0;
+    function scroll(overrides) {
+      stage.dispatchEvent({
+        type: "wheel", deltaX: 0, deltaY: -120,
+        preventDefault() {prevented += 1;},
+        ...overrides
+      });
+    }
 
-    assert.strictEqual(panel.listeners.wheel, undefined);
-    panel.dispatchEvent({
-      type: "wheel",
-      deltaY: -120,
-      preventDefault() {
-        prevented += 1;
-      }
-    });
-    panel.dispatchEvent({
-      type: "wheel",
-      deltaY: 120,
-      preventDefault() {
-        prevented += 1;
-      }
-    });
+    assert.strictEqual(instance.settings.mousewheel, false);
+    scroll({ deltaX: 120, deltaY: 0 });
+    scroll({ ctrlKey: true });
+    assert.strictEqual(pendingFrame, null);
+    scroll({});
+    scroll({});
+    assert.strictEqual(zoom.scale, 1);
+    advanceFrame();
+    assert.ok(zoom.scale > 1 && zoom.scale < 1.2);
+    finishZoom();
+    assert.ok(zoom.scale > 1.3 && zoom.scale < 1.4);
+    assert.strictEqual(zoom.left, 0);
+    assert.strictEqual(zoom.top, 0);
 
+    scroll({ deltaY: 240 });
+    finishZoom();
+    assert.strictEqual(zoom.scale, 1);
     assert.strictEqual(instance.index, 0);
-    assert.strictEqual(instance.zoomInCount, 0);
-    assert.strictEqual(instance.zoomOutCount, 0);
-    assert.strictEqual(prevented, 0);
+    assert.strictEqual(prevented, 3);
     assert.strictEqual(findByTestAttr(body, "task-image-viewer-image").src, "data:image/png;base64,wheel-1");
+
+    scroll({ deltaMode: 1, deltaY: -3 });
+    assert.strictEqual(typeof pendingFrame, "function");
+    instance.slide(1);
+    assert.strictEqual(pendingFrame, null);
+    assert.strictEqual(stage.listeners.wheel, undefined);
+    const nextStage = findByTestAttr(body, "task-image-viewer-stage");
+    assert.strictEqual(typeof nextStage.listeners.wheel, "function");
+    instance.closeGallery();
+    assert.strictEqual(nextStage.listeners.wheel, undefined);
   });
 
-  it("leaves zoomed image mouse drag available while scrollbars stay on the slide", async () => {
+  it("leaves zoomed image mouse drag to the gallery", async () => {
     const { body } = installDomStubs();
     const task = {
       id: "task-zoom-drag",
@@ -2159,9 +2237,11 @@ describe("task image viewer", () => {
     assert.strictEqual(fullPageBtn.disabled, true);
     assert.strictEqual(downloadBtn.disabled, true);
     assert.strictEqual(placeholderThumb.attributes["data-task-image-viewer-placeholder"], "true");
-    findByTestAttr(body, "task-image-viewer-panel").dispatchEvent({
+    findByTestAttr(body, "task-image-viewer-stage").dispatchEvent({
       type: "wheel",
+      deltaX: 0,
       deltaY: -120,
+      timeStamp: 100,
       preventDefault() {
         throw new Error("wheel should not zoom placeholder previews");
       }
@@ -2181,17 +2261,16 @@ describe("task image viewer", () => {
 
     assert.strictEqual(buildTaskImageViewerSubtitle(null, viewer), "No attachments");
     assert.strictEqual(
-      buildTaskImageViewerSubtitle({ createdAt: "invalid-date" }, viewer, 1),
-      "2 of 2 - Task attachment"
+      buildTaskImageViewerSubtitle({ createdAt: "invalid-date" }, viewer),
+      "Task attachment"
     );
 
     const subtitleWithTimestamp = buildTaskImageViewerSubtitle(
       { createdAt: "2026-04-13T08:45:00.000Z" },
-      { ...viewer, taskTitle: "Caption task" },
-      0
+      { ...viewer, taskTitle: "Caption task" }
     );
 
-    assert.ok(subtitleWithTimestamp.startsWith("1 of 2 - Caption task - "));
+    assert.ok(subtitleWithTimestamp.startsWith("Caption task · "));
   });
 
   it("builds escaped caption markup and placeholder gallery items", () => {
@@ -2205,8 +2284,7 @@ describe("task image viewer", () => {
         name: '<draft & "quoted".png>',
         createdAt: ""
       },
-      viewer,
-      1
+      viewer
     );
     const galleryItems = buildTaskImageViewerGalleryItems(
       [
@@ -2227,7 +2305,7 @@ describe("task image viewer", () => {
     );
 
     assert.ok(captionHtml.includes("&lt;draft &amp; &quot;quoted&quot;.png&gt;"));
-    assert.ok(captionHtml.includes("2 of 2 - Render viewer"));
+    assert.ok(captionHtml.includes(">Render viewer</div>"));
     assert.ok(galleryItems[0].src.startsWith("data:image/svg+xml"));
     assert.ok(galleryItems[0].thumb.startsWith("data:image/svg+xml"));
     assert.strictEqual(galleryItems[0].download, false);

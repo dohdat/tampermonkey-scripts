@@ -1,25 +1,12 @@
-import { DEFAULT_FIX_GRAMMAR_PROMPT, domRefs } from "./constants.js";
+import { domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { syncCodexChatbotFeature } from "./codex-chat-feature.js";
 import { syncSettingsSectionNav } from "./settings-section-nav.js";
-import { resolveFixGrammarPrompt, syncTaskGrammarFeature } from "./tasks/task-grammar-feature.js";
+import { syncTaskGrammarFeature } from "./tasks/task-grammar-feature.js";
+
+import { initFixGrammarPromptDialog } from "./settings-fix-grammar-prompt.js";
 
 const { codexChatEnabledCheckbox, fixGrammarEnabledCheckbox } = domRefs;
-
-function initFixGrammarPromptSetting(persistSettingsSafely) {
-  const input = domRefs.fixGrammarPromptInput;
-  if (!input) {return () => {};}
-  function handlePromptChange() {
-    const prompt = resolveFixGrammarPrompt(input.value);
-    input.value = prompt;
-    persistSettingsSafely(
-      { fixGrammarPrompt: prompt === DEFAULT_FIX_GRAMMAR_PROMPT ? "" : prompt },
-      "Failed to save the Fix grammar prompt."
-    );
-  }
-  input.addEventListener("change", handlePromptChange);
-  return () => input.removeEventListener("change", handlePromptChange);
-}
 
 export function updateCodexFeatureToggles() {
   if (codexChatEnabledCheckbox) {
@@ -28,17 +15,14 @@ export function updateCodexFeatureToggles() {
   if (fixGrammarEnabledCheckbox) {
     fixGrammarEnabledCheckbox.checked = state.settingsCache.fixGrammarEnabled === true;
   }
-  if (domRefs.fixGrammarPromptInput) {
-    domRefs.fixGrammarPromptInput.value = resolveFixGrammarPrompt(state.settingsCache?.fixGrammarPrompt);
-  }
   syncTaskGrammarFeature(state.settingsCache);
   syncSettingsSectionNav();
 }
 
-export function initCodexFeatureSettings(persistSettingsSafely) {
+export function initCodexFeatureSettings(persistSettingsSafely, persistSettings) {
   updateCodexFeatureToggles();
   syncCodexChatbotFeature(state.settingsCache);
-  const cleanupFns = [initFixGrammarPromptSetting(persistSettingsSafely)];
+  const cleanupFns = [initFixGrammarPromptDialog(persistSettings)];
   if (codexChatEnabledCheckbox) {
     const handleCodexChatChange = () => {
       const enabled = Boolean(codexChatEnabledCheckbox.checked);

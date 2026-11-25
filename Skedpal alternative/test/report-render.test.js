@@ -1,3 +1,4 @@
+import { setReportOverflowExpanded } from "../src/ui/report-overflow.js";
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
 import FDBFactory from "fake-indexeddb/build/FDBFactory.js";
@@ -367,7 +368,11 @@ describe("report render", () => {
     assert.ok(moreList);
     assert.ok(moreToggle);
     assert.strictEqual(previewList.children.length, 3);
+    assert.strictEqual(moreList.children.length, 0);
+    setReportOverflowExpanded(moreList, true);
     assert.strictEqual(moreList.children.length, 1);
+    setReportOverflowExpanded(moreList, false);
+    assert.strictEqual(moreList.children.length, 0);
     assert.strictEqual(moreToggle.textContent, "+1 more");
     assert.strictEqual(moreToggle.attributes["aria-expanded"], "false");
 
@@ -645,8 +650,6 @@ describe("report render", () => {
     const more = findByTestAttr(domRefs.reportList, "report-repeat-more");
     const moreToggle = findByTestAttr(domRefs.reportList, "report-repeat-more-toggle");
     const moreList = findByTestAttr(domRefs.reportList, "report-repeat-more-list");
-    const moreGroupLabels = findAllByTestAttr(domRefs.reportList, "report-repeat-more-group-label");
-    const moreGroupLists = findAllByTestAttr(domRefs.reportList, "report-repeat-more-group-list");
     assert.ok(repeatCard);
     assert.strictEqual(schedulerLabels.length, 2);
     assert.strictEqual(schedulerLabels[0].textContent, "From last completed day");
@@ -683,6 +686,10 @@ describe("report render", () => {
     assert.ok(moreList);
     assert.strictEqual(moreToggle.textContent, "+3 more");
     assert.ok((moreList.className || "").includes("hidden"));
+    assert.strictEqual(moreList.children.length, 0);
+    setReportOverflowExpanded(moreList, true);
+    const moreGroupLabels = findAllByTestAttr(moreList, "report-repeat-more-group-label");
+    const moreGroupLists = findAllByTestAttr(moreList, "report-repeat-more-group-list");
     assert.deepStrictEqual(
       moreGroupLabels.map((group) => group.textContent),
       [
@@ -727,6 +734,7 @@ describe("report render", () => {
         ]
       }
     ]);
+    setReportOverflowExpanded(findByTestAttr(card, "report-repeat-more-list"), true);
     const chips = findAllByTestAttr(card, "report-repeat-task");
     const labels = findAllByTestAttr(card, "report-repeat-task-label");
     const groupLabels = findAllByTestAttr(card, "report-repeat-more-group-label");
@@ -1019,7 +1027,6 @@ describe("report render", () => {
     const previewChips = findAllByTestAttr(previews[0], "report-reminder-task");
     const moreToggle = findByTestAttr(domRefs.reportList, "report-reminder-more-toggle");
     const moreList = findByTestAttr(domRefs.reportList, "report-reminder-more-list");
-    const moreGroupLabels = findAllByTestAttr(domRefs.reportList, "report-reminder-more-group-label");
     assert.ok(reminderCard);
     assert.deepStrictEqual(
       schedulerLabels.map((item) => item.textContent),
@@ -1040,6 +1047,9 @@ describe("report render", () => {
     assert.ok(moreToggle);
     assert.ok(moreList);
     assert.strictEqual(moreToggle.textContent, "+1 more");
+    assert.strictEqual(moreList.children.length, 0);
+    setReportOverflowExpanded(moreList, true);
+    const moreGroupLabels = findAllByTestAttr(moreList, "report-reminder-more-group-label");
     assert.deepStrictEqual(
       moreGroupLabels.map((item) => item.textContent),
       ["In 1 day", "In 2 days", "In 3 days", "In 5 days"]

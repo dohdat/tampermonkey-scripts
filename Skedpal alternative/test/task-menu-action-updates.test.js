@@ -20,10 +20,23 @@ function installDomStubs() {
   };
   global.document = {
     createElement: fakeElement,
+    addEventListener: () => {},
+    removeEventListener: () => {},
     querySelectorAll: () => [],
     getElementById: () => null,
     querySelector: () => null
   };
+}
+
+function installGrammarNotificationStubs() {
+  const nodes = new Map([
+    ["notification-banner", document.createElement("div")],
+    ["notification-message", document.createElement("span")],
+    ["notification-undo", document.createElement("button")]
+  ]);
+  document.getElementById = (id) => nodes.get(id) || null;
+  globalThis.window = { setTimeout: () => 1 };
+  return nodes;
 }
 
 installDomStubs();
@@ -55,14 +68,18 @@ function clearDb() {
 }
 
 describe("task menu action updates", () => {
+  let originalWindow;
   beforeEach(async () => {
     await clearDb();
     installDomStubs();
+    originalWindow = globalThis.window;
+    globalThis.window = { ...originalWindow, addEventListener: () => {}, removeEventListener: () => {} };
     globalThis.chrome = undefined;
     state.tasksCache = [];
   });
 
   afterEach(async () => {
+    globalThis.window = originalWindow;
     globalThis.chrome = originalChrome;
     await clearDb();
   });
@@ -78,13 +95,7 @@ describe("task menu action updates", () => {
       durationMin: 30
     };
     const previous = { settings: state.settingsCache, fetch: globalThis.fetch, window: globalThis.window };
-    const notificationNodes = new Map([
-      ["notification-banner", document.createElement("div")],
-      ["notification-message", document.createElement("span")],
-      ["notification-undo", document.createElement("button")]
-    ]);
-    document.getElementById = (id) => notificationNodes.get(id) || null;
-    globalThis.window = { setTimeout: () => 1 };
+    const notificationNodes = installGrammarNotificationStubs();
     state.settingsCache = { ...previous.settings, fixGrammarEnabled: true, fixGrammarPrompt: "Use sentence case.", groqApiKey: "test" };
     globalThis.fetch = async (_url, options) => {
       const { messages } = JSON.parse(options.body);
@@ -153,6 +164,58 @@ describe("task menu action updates", () => {
       state.settingsCache = previousSettings;
       globalThis.fetch = previousFetch;
       globalThis.window = previousWindow;
+    }
+  });
+
+  it("fixes selected titles together and undoes the batch without overwriting newer edits", async () => {
+    const { applyBulkEditGrammarFix } = await import("../src/ui/tasks/task-bulk-edit.js");
+    const previous = { settings: state.settingsCache, selection: state.bulkEditSelectionIds, fetch: globalThis.fetch, window: globalThis.window };
+    const notifications = installGrammarNotificationStubs();
+    const first = { id: "first", title: "Teh report", notes: "Notes", scheduledStart: "2026-11-25T15:00:00.000Z" };
+    const second = { id: "second", title: "Teh meeting" };
+    const third = { id: "third", title: "Teh plan" };
+    const child = { id: "child", title: "Teh subtask", subtaskParentId: first.id };
+    state.tasksCache = [first, second, third, child];
+    state.settingsCache = { ...previous.settings, fixGrammarEnabled: true, groqApiKey: "test" };
+    state.bulkEditSelectionIds = [first.id, second.id, third.id, first.id];
+    let respond;
+    globalThis.fetch = (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      assert.deepStrictEqual(JSON.parse(messages[1].content), { 0: first.title, 1: second.title, 2: third.title });
+      return new Promise((resolve) => { respond = resolve; });
+    };
+    const readTasksById = async () => new Map((await getAllTasks()).map((task) => [task.id, task]));
+    try {
+      await Promise.all(state.tasksCache.map(saveTask));
+      const request = applyBulkEditGrammarFix();
+      assert.equal(await applyTaskMenuGrammarFix(first.id), false);
+      const manualPlan = { ...third, title: "New plan" };
+      state.tasksCache = [first, second, manualPlan, child];
+      state.bulkEditSelectionIds = [child.id];
+      await saveTask(manualPlan);
+      respond({ ok: true, json: async () => ({ choices: [{ message: { content: '{"0":"The report","1":"The meeting","2":"The plan"}' } }] }) });
+      assert.equal(await request, true);
+      const fixed = await readTasksById();
+      assert.deepStrictEqual(fixed.get(first.id), { ...first, title: "The report" });
+      assert.deepStrictEqual(fixed.get(second.id), { ...second, title: "The meeting" });
+      assert.deepStrictEqual(fixed.get(third.id), manualPlan);
+      assert.deepStrictEqual(fixed.get(child.id), child);
+      assert.equal(notifications.get("notification-message").textContent, "Grammar fixed for 2 tasks");
+
+      const renamedMeeting = { ...second, title: "My meeting" };
+      state.tasksCache = [fixed.get(first.id), renamedMeeting, manualPlan, child];
+      await saveTask(renamedMeeting);
+      await notifications.get("notification-undo").onclick();
+      const undone = await readTasksById();
+      assert.deepStrictEqual(undone.get(first.id), first);
+      assert.deepStrictEqual(undone.get(second.id), renamedMeeting);
+    } finally {
+      hideNotificationBanner();
+      state.notificationRestoreHandler = null;
+      state.settingsCache = previous.settings;
+      state.bulkEditSelectionIds = previous.selection;
+      globalThis.fetch = previous.fetch;
+      globalThis.window = previous.window;
     }
   });
 

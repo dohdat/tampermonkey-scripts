@@ -114,16 +114,25 @@ describe("settings accessibility", () => {
     assert.match(alert.description, /unscheduled one-time task.*backlog/);
   });
 
-  it("labels the Fix grammar prompt and its default behavior in both settings templates", () => {
-    const check = (markup) => {
-      const row = markup.match(/data-test-skedpal="fix-grammar-prompt-row"[\s\S]*?<\/textarea>/)?.[0];
-      assert.ok(row);
-      assert.match(row, /<label for="fix-grammar-prompt"/);
-      assert.match(row, /<textarea\s+id="fix-grammar-prompt"[\s\S]*?aria-describedby="fix-grammar-prompt-hint"/);
-      assert.match(row, /id="fix-grammar-prompt-hint"[^>]*>[^<]*restore the default/);
-      return row;
-    };
-    assert.strictEqual(check(readProjectFile("pages", "index.html")), check(readProjectFile("pages", "partials", "app-shell.html")));
+  it("opens the labeled Fix grammar prompt dialog from an edit icon beside the switch", () => {
+    const index = readProjectFile("pages", "index.html");
+    const app = readProjectFile("pages", "partials", "app-shell.html");
+    const modals = readProjectFile("pages", "partials", "modals.html");
+    const actions = /data-test-skedpal="fix-grammar-actions"[\s\S]*?data-test-skedpal="fix-grammar-enabled-checkbox"/;
+    const edit = /id="fix-grammar-prompt-edit"[\s\S]*?aria-label="Edit Fix grammar prompt"[\s\S]*?aria-haspopup="dialog"[\s\S]*?aria-controls="fix-grammar-prompt-dialog"/;
+    for (const markup of [index, app]) {
+      assert.match(markup.match(actions)?.[0] || "", edit);
+      assert.doesNotMatch(markup, /fix-grammar-prompt-row/);
+    }
+    const dialog = /<dialog\s+id="fix-grammar-prompt-dialog"[\s\S]*?<\/dialog>/;
+    const markup = modals.match(dialog)?.[0] || "";
+    assert.strictEqual(index.match(dialog)?.[0], markup);
+    assert.match(markup, /aria-labelledby="fix-grammar-prompt-title"/);
+    assert.match(markup, /class="task-modal__header"[^>]*>[\s\S]*?class="dialog-close-btn"[\s\S]*?<\/div>\s*<form id="fix-grammar-prompt-form"/);
+    assert.match(markup, /<\/form>\s*<div class="task-modal__actions task-modal__actions--fixed"[^>]*>[\s\S]*?<button type="submit" form="fix-grammar-prompt-form"/);
+    assert.match(markup, /<label for="fix-grammar-prompt"/);
+    assert.match(markup, /<textarea\s+id="fix-grammar-prompt"[\s\S]*?aria-describedby="fix-grammar-prompt-hint"/);
+    assert.match(markup, /id="fix-grammar-prompt-hint"[^>]*>[^<]*restore the default/);
   });
 
   it("explains planning, batching, and automatic scheduling in both sources", () => {

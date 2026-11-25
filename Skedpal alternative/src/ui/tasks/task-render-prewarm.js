@@ -1,3 +1,4 @@
+import { shouldUseTaskViewportRows } from "./task-viewport-rows.js";
 import { domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { getSubsectionDescendantIds, sortTasksByOrder } from "../utils.js";
@@ -105,6 +106,7 @@ function collectSectionPrewarmGroups(section, model) {
 }
 
 export function prewarmTaskRenderMeasurements(model, taskList) {
+  if (shouldUseTaskViewportRows(model.context?.viewportTaskCount)) {return 0;}
   const groups = model.allSections.flatMap((section) => collectSectionPrewarmGroups(section, model));
   if (!groups.length) {return 0;}
   return prewarmTaskVirtualizerHeights(groups, {

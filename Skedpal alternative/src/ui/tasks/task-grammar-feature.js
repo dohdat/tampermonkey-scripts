@@ -26,7 +26,7 @@ export function setGrammarButtonEnabled(button, enabled) {
 export function syncTaskGrammarFeature(settings = state.settingsCache, root = document) {
   const enabled = isGrammarFixEnabled(settings);
   root?.querySelectorAll?.(
-    "[data-test-skedpal='task-title-grammar-btn'], [data-test-skedpal='task-title-inline-grammar-btn'], [data-add-task-grammar-button], " +
+    "[data-test-skedpal='task-title-grammar-btn'], [data-test-skedpal='task-title-inline-grammar-btn'], [data-add-task-grammar-button], [data-test-skedpal='task-bulk-edit-fix-grammar'], " +
       `[data-test-skedpal='${TASK_NOTES_GRAMMAR.buttonTestId}']`
   )?.forEach((button) => setGrammarButtonEnabled(button, enabled));
   return enabled;

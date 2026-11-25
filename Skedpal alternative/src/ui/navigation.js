@@ -1,10 +1,10 @@
-﻿import {
+import { syncActiveSettingsPanel } from "./settings-section-nav.js";
+import {
   MOUSE_BUTTON_BACK,
   MOUSE_BUTTON_FORWARD,
   domRefs,
   homeIconSvg
 } from "./constants.js";
-import { CALENDAR_DEFAULT_VIEW_MODE, CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import { state } from "./state/page-state.js";
 import { saveSettings } from "../data/db.js";
 import { renderReportIfVisible } from "./report.js";
@@ -15,7 +15,7 @@ import {
   updateUrlWithView,
   updateUrlWithZoom
 } from "./utils.js";
-import { releaseTaskList, renderTasks } from "./tasks/tasks-render.js";
+import { renderTasks } from "./tasks/tasks-render.js";
 import { clearTaskSelection } from "./tasks/task-selection-utils.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { closeNotificationCenter, isTypingTarget, openNotificationCenter } from "./notifications.js";
@@ -43,6 +43,9 @@ import {
   shouldReplayViewAnimation,
   shouldSuppressViewAnimation
 } from "./navigation-helpers.js";
+import {
+  prepareViewRetention, syncCalendarViewModeForTarget
+} from "./navigation-view-retention.js";
 import { placeSplitToggleBeforeReschedule, syncSplitToggleButton } from "./navigation-split-toggle.js";
 export { focusCalendarNowAfterRender } from "./navigation-calendar-scroll.js";
 export { pushNavigation } from "./navigation-helpers.js";
@@ -196,7 +199,6 @@ function updateSplitToggleLabel() {
 }
 
 function syncTaskListForView(resolvedTarget) {
-  if (resolvedTarget === "calendar") {releaseTaskList();}
   if (resolvedTarget !== "tasks") {return;}
   if (!state.tasksViewNeedsRender || !domRefs.taskList) {return;}
   const nextSignature = buildTaskViewRenderSignature(state.tasksCache, state.tasksTimeMapsCache);
@@ -256,16 +258,6 @@ function maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode)
   }
 }
 
-function syncCalendarViewModeForTarget(resolvedTarget, showCalendarSplit, restoredMode) {
-  if (showCalendarSplit) {
-    state.calendarViewMode = CALENDAR_SPLIT_VIEW_MODE;
-    return;
-  }
-  if (resolvedTarget === "calendar") {
-    state.calendarViewMode = restoredMode ?? CALENDAR_DEFAULT_VIEW_MODE;
-  }
-}
-
 export function switchView(target, options = {}) {
   const {
     calendarAnchorDate = null,
@@ -280,21 +272,24 @@ export function switchView(target, options = {}) {
   const resolvedTarget = allowedViews.includes(target) ? target : "tasks";
   const currentView = getActiveViewId(views);
   const isCalendarSplit = shouldShowCalendarSplit(resolvedTarget);
+  const retention = prepareViewRetention(currentView, resolvedTarget, isCalendarSplit, {
+    calendarAnchorDate, calendarViewMode: options.calendarViewMode, updateUrl, focusCalendar
+  });
+  const previousSplit = retention.currentSplit;
   guardPageOverflowDuringViewSwitch(currentView, resolvedTarget);
   prepareScrollForViewSwitch(currentView, resolvedTarget, { updateUrl, historyMode });
   setActiveViewShell(resolvedTarget);
   renderReportIfVisible(state.tasksCache);
   const previousVisibility = buildViewVisibilityMap(views);
-  const previousSplit = domRefs.tasksCalendarSplitWrap?.dataset?.split === "true";
   const calendarView = views.find((view) => view.id === "calendar") || null;
   const nextCalendarAnchor = resolveCalendarAnchorDate(
-    calendarAnchorDate,
+    retention.anchorDate,
     resolvedTarget,
     isCalendarSplit,
     currentView
   );
   maybeClearZoomFilterForView(resolvedTarget);
-  syncCalendarViewModeForTarget(resolvedTarget, isCalendarSplit, options.calendarViewMode);
+  syncCalendarViewModeForTarget(resolvedTarget, isCalendarSplit, retention.calendarMode, currentView);
   clearSuppressedViewAnimation(views);
   if (shouldSuppressViewAnimation(currentView, resolvedTarget)) {
     suppressNextViewAnimation(calendarView);
@@ -313,22 +308,18 @@ export function switchView(target, options = {}) {
   updateSplitControls(resolvedTarget, isCalendarSplit);
   updateSplitToggleLabel();
   if (resolvedTarget !== "calendar") {renderBreadcrumb();}
-  if (
-    shouldResetCalendarRuntimeForLayoutChange(
-      currentView,
-      resolvedTarget,
-      previousSplit,
-      isCalendarSplit,
-      previousVisibility.get("calendar")
-    )
-  ) {
+  if (shouldResetCalendarRuntimeForLayoutChange(
+    currentView, resolvedTarget, previousSplit, isCalendarSplit, previousVisibility.get("calendar")
+  )) {
     cleanupCalendarView();
   }
   maybeUpdateViewUrl(updateUrl, currentView, resolvedTarget, historyMode);
   const shouldFocusCalendar = shouldFocusCalendarOnEntry(focusCalendar, currentView, resolvedTarget, isCalendarSplit);
-  applyCalendarView(resolvedTarget, isCalendarSplit, nextCalendarAnchor, shouldFocusCalendar);
+  applyCalendarView(resolvedTarget, isCalendarSplit, nextCalendarAnchor, retention.shouldFocusCalendar(shouldFocusCalendar));
   applyViewVisibility(views, resolvedTarget, isCalendarSplit);
+  syncActiveSettingsPanel();
   syncTaskListForView(resolvedTarget);
+  retention.restore();
   const targetView = views.find((view) => view.id === resolvedTarget) || null;
   if (
     shouldReplayViewAnimation(
@@ -436,7 +427,8 @@ export function clearZoomFilter(options = {}) {
 }
 
 export function goHome() {
-  clearZoomFilter();
+  if (getActiveViewId(getViews()) === "tasks") {clearZoomFilter();}
+  else {pushNavigation(null);}
   switchView("tasks");
 }
 

@@ -3,6 +3,7 @@ import {
   caretRightIconSvg,
   clockIconSvg,
   holdIconSvg,
+  sparklesIconSvg,
   linkIconSvg,
   priorityFlagFilledIconSvg,
   priorityFlagIconSvg,
@@ -382,6 +383,8 @@ function ensureBulkEditMoreMenu(nodes) {
   appendToMorePanel(panel, nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-footer-actions"]'));
   const holdIcon = nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-hold-icon"]');
   if (holdIcon) {holdIcon.innerHTML = holdIconSvg;}
+  const grammarIcon = nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-fix-grammar-icon"]');
+  if (grammarIcon) {grammarIcon.innerHTML = sparklesIconSvg;}
 }
 
 function syncFieldPill(nodes, def) {

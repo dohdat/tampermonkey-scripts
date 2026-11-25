@@ -86,7 +86,7 @@ export const REPORT_PREWARM_DELAY_MS = FAVORITE_PREWARM_DELAY_MS;
 export const DEFAULT_SUBSECTION_SHOW_WHEN_EMPTY_IN_FAVORITES = true;
 export const CALENDAR_VIEW_MODE_ANIMATION_MS = 120, CALENDAR_SCROLL_PERFORMANCE_DEBOUNCE_MS = 140;
 export const TASK_FLOATING_PANEL_ANIMATION_MS = 110;
-export const TASK_VIRTUALIZATION_THRESHOLD = TWELVE;
+export const TASK_VIRTUALIZATION_THRESHOLD = TWELVE, TASK_VIEWPORT_ROW_BUFFER_PX = 240, INACTIVE_VIEW_RELEASE_DELAY_MS = 1500;
 export const TASK_VIRTUALIZATION_BUFFER_MULTIPLIER = 0.35;
 export const TASK_TITLE_INLINE_FALLBACK_FONT_SIZE_PX = FOURTEEN, TASK_TITLE_INLINE_FALLBACK_LINE_HEIGHT_RATIO = 1.25;
 export const TASK_CHILD_SPLIT_INDENT_PX = SIX;
@@ -222,19 +222,19 @@ export const TASK_LINK_ATTACHING_LABEL = "Attaching link...";
 export const TASK_LINK_ATTACHED_LABEL = "Link attached.";
 export const TASK_LINK_ATTACH_ERROR_LABEL = "Couldn't attach link.";
 export const TASK_LINK_ATTACH_SINGLE_SELECT_LABEL = "Select one task to paste a link.";
-export const TASK_IMAGE_VIEWER_GALLERY_CLASS = "task-image-viewer-gallery";
+export const TASK_IMAGE_VIEWER_GALLERY_CLASS = "task-image-viewer-gallery", TASK_IMAGE_VIEWER_SLIDE_MOTION_MS = 220;
 export const TASK_IMAGE_VIEWER_CLOSE_LABEL = "Close attachment viewer";
 export const TASK_IMAGE_VIEWER_FULLSCREEN_LABEL = "Toggle fullscreen";
 export const TASK_IMAGE_VIEWER_PREVIOUS_LABEL = "Previous attachment";
 export const TASK_IMAGE_VIEWER_NEXT_LABEL = "Next attachment";
 export const TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL = "No preview available";
 export const TASK_IMAGE_VIEWER_MEDIA_LOAD_ERROR_LABEL = "Failed to load attachment preview.";
-export const TASK_IMAGE_VIEWER_DEFAULT_ZOOM = ONE;
-export const TASK_IMAGE_VIEWER_ZOOM_STEP = 0.25;
-export const TASK_IMAGE_VIEWER_MIN_ZOOM = 0.5;
-export const TASK_IMAGE_VIEWER_MAX_ZOOM = 1.5;
-export const TASK_IMAGE_VIEWER_ZOOM_PRECISION = TWO;
-export const TASK_IMAGE_VIEWER_PERCENT_SCALE = 100;
+export const TASK_IMAGE_VIEWER_WHEEL_PIXELS_PER_SCALE = 800;
+export const TASK_IMAGE_VIEWER_WHEEL_LINE_PIXELS = 16;
+export const TASK_IMAGE_VIEWER_WHEEL_PAGE_PIXELS = 120;
+export const TASK_IMAGE_VIEWER_WHEEL_EASING = 0.4;
+export const TASK_IMAGE_VIEWER_WHEEL_EPSILON = 0.001;
+export const TASK_IMAGE_VIEWER_WHEEL_MAX_SCALE = TWELVE;
 export const TASK_IMAGE_DOWNLOAD_LABEL = "Download attachment";
 export const TASK_IMAGE_ZOOM_OUT_LABEL = "Zoom out";
 export const TASK_IMAGE_ZOOM_IN_LABEL = "Zoom in";
@@ -281,7 +281,7 @@ export const domRefs = {
   settingsToggleBtn: document.getElementById("settings-toggle-btn"),
   settingsView: document.getElementById("settings"),
   codexChatEnabledCheckbox: document.getElementById("codex-chat-enabled"),
-  fixGrammarEnabledCheckbox: document.getElementById("fix-grammar-enabled"), fixGrammarPromptInput: document.getElementById("fix-grammar-prompt"),
+  fixGrammarEnabledCheckbox: document.getElementById("fix-grammar-enabled"), fixGrammarPromptInput: document.getElementById("fix-grammar-prompt"), fixGrammarPromptEditButton: document.getElementById("fix-grammar-prompt-edit"), fixGrammarPromptDialog: document.getElementById("fix-grammar-prompt-dialog"),
   timeMapList: document.getElementById("timemap-list"),
   timeMapDayRows: document.getElementById("timemap-day-rows"),
   timeMapDayChips: document.getElementById("timemap-day-chips"),
@@ -331,7 +331,7 @@ export const domRefs = {
   taskBulkEditCount: document.getElementById("task-bulk-edit-count"),
   taskBulkEditApplyBtn: document.getElementById("task-bulk-edit-apply"),
   taskBulkEditCancelBtn: document.getElementById("task-bulk-edit-cancel"), taskBulkEditCloseBtn: document.getElementById("task-bulk-edit-close"),
-  taskBulkEditDuplicateBtn: document.getElementById("task-bulk-edit-duplicate"),
+  taskBulkEditDuplicateBtn: document.getElementById("task-bulk-edit-duplicate"), taskBulkEditGrammarBtn: document.getElementById("task-bulk-edit-fix-grammar"),
   taskBulkEditHoldBtn: document.getElementById("task-bulk-edit-hold"),
   taskBulkEditReminderBtn: document.getElementById("task-bulk-edit-reminder"),
   taskBulkEditScheduleGroupBtn: document.getElementById("task-bulk-edit-schedule-group"),

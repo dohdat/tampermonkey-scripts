@@ -1,3 +1,4 @@
+import { setReportOverflowExpanded } from "./report-overflow.js";
 import {
   REPORT_REPEAT_DRAG_SOURCE_OPACITY,
   REPORT_REPEAT_DROP_TARGET_OUTLINE,
@@ -112,7 +113,7 @@ export function handleReportTimeMapMoreToggleClick(event) {
   const nextExpanded = !isExpanded;
   btn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
   btn.textContent = nextExpanded ? "Show less" : `+${hiddenCount} more`;
-  moreList.classList.toggle("hidden", !nextExpanded);
+  setReportOverflowExpanded(moreList, nextExpanded);
   return true;
 }
 
@@ -147,7 +148,7 @@ export function handleReportRepeatMoreToggleClick(event) {
   btn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
   btn.textContent = nextExpanded ? "Show less" : `+${hiddenCount} more`;
   previewList?.classList.toggle("hidden", nextExpanded);
-  moreList.classList.toggle("hidden", !nextExpanded);
+  setReportOverflowExpanded(moreList, nextExpanded);
   if (scheduleLabel) {
     if (nextExpanded) {
       state.reportExpandedRepeatSchedules.add(scheduleLabel);
@@ -173,7 +174,7 @@ export function handleReportReminderMoreToggleClick(event) {
   btn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
   btn.textContent = nextExpanded ? "Show less" : `+${hiddenCount} more`;
   previewList?.classList.toggle("hidden", nextExpanded);
-  moreList.classList.toggle("hidden", !nextExpanded);
+  setReportOverflowExpanded(moreList, nextExpanded);
   if (scheduleLabel) {
     if (nextExpanded) {
       state.reportExpandedReminderSchedules.add(scheduleLabel);

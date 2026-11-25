@@ -5,11 +5,12 @@ import {
   TASK_IMAGE_VIEWER_GALLERY_CLASS,
   TASK_IMAGE_VIEWER_MEDIA_LOAD_ERROR_LABEL,
   TASK_IMAGE_VIEWER_NEXT_LABEL,
-  TASK_IMAGE_VIEWER_PREVIOUS_LABEL
+  TASK_IMAGE_VIEWER_PREVIOUS_LABEL,
+  TASK_IMAGE_VIEWER_SLIDE_MOTION_MS
 } from "../constants.js";
+import { areAnimationsEnabled } from "../theme.js";
 
 const TASK_IMAGE_VIEWER_LICENSE_KEY = "0000-0000-000-0000";
-const TASK_IMAGE_VIEWER_MOTION_MS = 80;
 const TASK_IMAGE_VIEWER_ZOOM_SCALE = 1.3;
 
 function buildTaskImageViewerStrings() {
@@ -29,6 +30,8 @@ function sanitizeTaskImageDownloadName(name) {
 }
 
 export function buildTaskImageViewerSettings(globals) {
+  const animate = areAnimationsEnabled() &&
+    !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   return {
     licenseKey: TASK_IMAGE_VIEWER_LICENSE_KEY,
     dynamic: true,
@@ -52,7 +55,9 @@ export function buildTaskImageViewerSettings(globals) {
     showCloseIcon: true,
     mousewheel: false,
     showZoomInOutIcons: true,
-    speed: TASK_IMAGE_VIEWER_MOTION_MS,
+    mode: "lg-fade",
+    easing: "ease-out",
+    speed: animate ? TASK_IMAGE_VIEWER_SLIDE_MOTION_MS : 0,
     slideDelay: 0,
     zoomFromOrigin: false,
     scale: TASK_IMAGE_VIEWER_ZOOM_SCALE,

@@ -962,6 +962,17 @@
           <div class="task-bulk-edit-panel__footer" data-test-skedpal="task-bulk-edit-footer">
             <div class="task-bulk-edit-panel__footer-actions" data-test-skedpal="task-bulk-edit-footer-actions">
               <button
+                id="task-bulk-edit-fix-grammar"
+                type="button"
+                class="task-bulk-edit-panel__footer-button"
+                data-test-skedpal="task-bulk-edit-fix-grammar"
+                hidden
+                disabled
+              >
+                <span aria-hidden="true" data-test-skedpal="task-bulk-edit-fix-grammar-icon"></span>
+                <span data-test-skedpal="task-bulk-edit-fix-grammar-label">Fix grammar</span>
+              </button>
+              <button
                 id="task-bulk-edit-duplicate"
                 type="button"
                 class="task-bulk-edit-panel__footer-button"
@@ -1399,33 +1410,31 @@
                       ></button>
                     </span>
                   </span>
-                  <span class="settings-switch__control" data-test-skedpal="fix-grammar-enabled-control">
-                    <input
-                      id="fix-grammar-enabled"
-                      type="checkbox"
-                      class="settings-switch__input"
-                      role="switch"
-                      data-test-skedpal="fix-grammar-enabled-checkbox"
-                      title="Enable Fix grammar"
-                      aria-label="Enable Fix grammar"
-                    />
-                    <span class="settings-switch__track" data-test-skedpal="fix-grammar-enabled-track">
-                      <span class="settings-switch__thumb" data-test-skedpal="fix-grammar-enabled-thumb"></span>
+                  <span class="settings-general-switch__actions" data-test-skedpal="fix-grammar-actions">
+                    <button
+                      id="fix-grammar-prompt-edit"
+                      type="button"
+                      class="settings-list-action"
+                      aria-label="Edit Fix grammar prompt"
+                      aria-haspopup="dialog"
+                      aria-controls="fix-grammar-prompt-dialog"
+                      data-test-skedpal="fix-grammar-prompt-edit"
+                    ></button>
+                    <span class="settings-switch__control" data-test-skedpal="fix-grammar-enabled-control">
+                      <input
+                        id="fix-grammar-enabled"
+                        type="checkbox"
+                        class="settings-switch__input"
+                        role="switch"
+                        data-test-skedpal="fix-grammar-enabled-checkbox"
+                        title="Enable Fix grammar"
+                        aria-label="Enable Fix grammar"
+                      />
+                      <span class="settings-switch__track" data-test-skedpal="fix-grammar-enabled-track">
+                        <span class="settings-switch__thumb" data-test-skedpal="fix-grammar-enabled-thumb"></span>
+                      </span>
                     </span>
                   </span>
-                </div>
-                <div class="settings-general-editor-row" data-test-skedpal="fix-grammar-prompt-row">
-                  <div class="settings-general-field-copy" data-test-skedpal="fix-grammar-prompt-copy">
-                    <label for="fix-grammar-prompt" class="settings-general-field-label" data-test-skedpal="fix-grammar-prompt-label">Fix grammar prompt</label>
-                    <span id="fix-grammar-prompt-hint" class="settings-general-field-help" data-test-skedpal="fix-grammar-prompt-hint">Applies to task titles and notes. Clear the field to restore the default.</span>
-                  </div>
-                  <textarea
-                    id="fix-grammar-prompt"
-                    class="field-input"
-                    rows="3"
-                    aria-describedby="fix-grammar-prompt-hint"
-                    data-test-skedpal="fix-grammar-prompt-input"
-                  ></textarea>
                 </div>
               </div>
             </section>
@@ -2282,6 +2291,37 @@
     </main>
   </div>
 </div>
+
+<dialog
+  id="fix-grammar-prompt-dialog"
+  class="task-modal__panel task-modal__panel--surface fix-grammar-prompt-dialog"
+  aria-labelledby="fix-grammar-prompt-title"
+  data-test-skedpal="fix-grammar-prompt-dialog"
+>
+  <div class="task-modal__header" data-test-skedpal="fix-grammar-prompt-header">
+    <h2 id="fix-grammar-prompt-title" class="task-modal__title" data-test-skedpal="fix-grammar-prompt-title">Fix grammar prompt</h2>
+    <button type="button" class="dialog-close-btn" data-fix-grammar-prompt-close aria-label="Close prompt editor" data-test-skedpal="fix-grammar-prompt-close"></button>
+  </div>
+  <form id="fix-grammar-prompt-form" method="dialog" class="task-modal__form" data-test-skedpal="fix-grammar-prompt-form">
+    <div class="fix-grammar-prompt-dialog__body" data-test-skedpal="fix-grammar-prompt-body">
+      <label for="fix-grammar-prompt" class="sr-only" data-test-skedpal="fix-grammar-prompt-label">Prompt</label>
+      <textarea
+        id="fix-grammar-prompt"
+        class="field-input"
+        rows="6"
+        autofocus
+        aria-describedby="fix-grammar-prompt-hint"
+        data-test-skedpal="fix-grammar-prompt-input"
+      ></textarea>
+      <p id="fix-grammar-prompt-hint" class="settings-general-field-help" data-test-skedpal="fix-grammar-prompt-hint">Applies to task titles and notes. Leave blank to restore the default.</p>
+      <p class="fix-grammar-prompt-dialog__status" role="status" data-test-skedpal="fix-grammar-prompt-status"></p>
+    </div>
+  </form>
+  <div class="task-modal__actions task-modal__actions--fixed" data-test-skedpal="fix-grammar-prompt-modal-actions">
+    <button type="button" class="btn muted" data-fix-grammar-prompt-close data-test-skedpal="fix-grammar-prompt-cancel">Cancel</button>
+    <button type="submit" form="fix-grammar-prompt-form" class="btn primary" data-test-skedpal="fix-grammar-prompt-save">Save prompt</button>
+  </div>
+</dialog>
 
 <dialog
   id="task-bulk-duplicate-dialog"

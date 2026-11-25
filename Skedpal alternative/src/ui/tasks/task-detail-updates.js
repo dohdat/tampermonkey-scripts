@@ -167,8 +167,8 @@ export async function updateTaskDetailField(task, updates) {
   await saveTaskDetailChanges(mergeTasksIntoCache(cachedUpdates, sortUpdates));
 }
 
-export async function updateTaskTitle(task, title) {
-  await saveTaskDetailChanges([{ ...task, title }]);
+export async function updateTaskTitles(updates) {
+  await saveTaskDetailChanges(updates.map(({ task, title }) => ({ ...task, title })));
 }
 
 async function saveTaskDetailChanges(tasks) {

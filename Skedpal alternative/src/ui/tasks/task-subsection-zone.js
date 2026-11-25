@@ -1,3 +1,4 @@
+import { shouldUseTaskViewportRows } from "./task-viewport-rows.js";
 import {
   TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS,
   TASK_FUTURE_START_SEPARATOR_TEST_ID,
@@ -108,24 +109,23 @@ function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
     renderToken,
     shouldCancel
   } = options;
-  const shouldShowFutureStartSeparator = getFutureTaskSeparatorIndex(subTasks) > 0;
-  const futureStartZoneId = buildFutureTaskZoneId(context.sectionId, context.subsectionId);
-  const futureStartCollapsed = state.collapsedFutureTaskZones.has(futureStartZoneId);
-  if (shouldVirtualizeSubsectionTaskList({ enableVirtualization, isCollapsed, tasks: subTasks })) {
+  const usesViewportRows = shouldUseTaskViewportRows(context.viewportTaskCount ?? subTasks.length);
+  if (!usesViewportRows && shouldVirtualizeSubsectionTaskList({ enableVirtualization, isCollapsed, tasks: subTasks })) {
     registerTaskVirtualizer({ listEl: subZoneList, tasks: subTasks, context, footerElements });
     onComplete?.();
-    return shouldShowFutureStartSeparator;
+    return;
   }
+  const futureStartZoneId = buildFutureTaskZoneId(context.sectionId, context.subsectionId);
+  const futureStartCollapsed = state.collapsedFutureTaskZones.has(futureStartZoneId);
   renderTaskCards(subZoneList, subTasks, context, {
     renderToken,
     batchSize: 30,
     shouldCancel,
-    showFutureStartSeparator: shouldShowFutureStartSeparator,
+    showFutureStartSeparator: true,
     futureStartZoneId,
     futureStartCollapsed,
     onComplete
   });
-  return shouldShowFutureStartSeparator;
 }
 
 function placeSubsectionAddTaskRow(subZoneList, addTaskRow) {

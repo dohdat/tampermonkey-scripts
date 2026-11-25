@@ -183,6 +183,22 @@ describe("task render prewarm", () => {
     assert.strictEqual(documentStub.body.children.length, 0);
   });
 
+  it("skips layout work when the task view uses viewport rows", () => {
+    const originalObserver = global.IntersectionObserver;
+    global.IntersectionObserver = class {};
+    const tasks = Array.from({ length: 14 }, (_, index) => createTask(`viewport-prewarm-${index + 1}`));
+    const model = createModel(tasks);
+    model.context.viewportTaskCount = tasks.length;
+    const taskList = new FakeElement("div");
+    taskList.getBoundingClientRect = () => {assert.fail("Layout is not needed to prewarm viewport rows");};
+    try {
+      assert.strictEqual(prewarmTaskRenderMeasurements(model, taskList), 0);
+      assert.strictEqual(documentStub.body.children.length, 0);
+    } finally {
+      global.IntersectionObserver = originalObserver;
+    }
+  });
+
   it("skips collapsed subsection prewarm work", () => {
     state.collapsedSubsections = new Set(["subsection-1"]);
     const tasks = Array.from({ length: 14 }, (_, index) => createTask(`collapsed-${index + 1}`));

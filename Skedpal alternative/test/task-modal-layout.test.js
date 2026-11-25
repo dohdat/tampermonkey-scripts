@@ -301,7 +301,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-form-attachments__attach{order:0;display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);min-width:var(--size-28px);height:var(--size-28px);min-height:var(--size-28px);padding:0;"));
     assert.ok(styles.includes(".task-link-editor--embedded{margin-bottom:var(--space-0-75);padding-bottom:var(--space-0-65);border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);overflow:visible}"));
     assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--radius-ui-sm);"));
-    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header){display:flex;flex-direction:column}"));
+    assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header):where(:not(dialog),[open]){display:flex;flex-direction:column}"));
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) > .task-modal__form{flex:1 1 auto;min-height:0;overflow-y:auto}"));
     assert.match(styles, /\.task-modal__panel:has\(> \.task-modal__header\) \.task-modal__actions\{\s*position:sticky;bottom:0;z-index:1;/);
     assert.ok(styles.includes(".task-modal__panel--task{width:min(var(--size-900px),calc(100vw - var(--space-2)));max-height:calc(100vh - var(--space-6))}"));
@@ -309,6 +309,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section--setup[data-collapsed=\"false\"]:not(.task-modal__section--title){border-color:rgba(var(--color-slate-700-rgb),.5);background:rgba(var(--color-slate-900-rgb),.34);box-shadow:none;transform:none}"));
     assert.ok(styles.includes(".task-modal__panel--task .task-modal__section--setup[data-collapsed=\"false\"]:not(.task-modal__section--title)::before{opacity:0;transform:scaleY(.75)}"));
     assert.match(styles, /\.task-modal__panel--task:has\(> \.task-modal__header\) > \.task-modal__actions\{\s*position:relative;bottom:auto;z-index:auto;flex:0 0 auto;/);
+    assert.match(styles, /\.task-modal__panel:has\(> \.task-modal__header\) > \.task-modal__actions--fixed,\s*\.task-modal__panel--task > \.task-modal__actions,/);
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat{background:transparent;pointer-events:none}"));
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}"));
     assert.ok(styles.includes(".calendar-event-modal-overlay--under-date-picker{background:transparent;pointer-events:none}"));

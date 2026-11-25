@@ -96,6 +96,10 @@ class FakeElement {
     }
   }
 
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+
   addEventListener() {}
 
   removeEventListener() {}
@@ -202,7 +206,7 @@ installDomStubs();
 
 const { domRefs, TASK_ZONE_CLASS, TASK_ZOOM_ENTER_CLASS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
-const { cancelTaskZoomPrewarm, prewarmTaskZoomFilter, renderTasks } =
+const { cancelTaskZoomPrewarm, prewarmTaskZoomFilter, releaseTaskList, renderTasks } =
   await import("../src/ui/tasks/tasks-render.js");
 
 describe("tasks render flow", () => {
@@ -235,6 +239,55 @@ describe("tasks render flow", () => {
     renderTasks([], []);
 
     assert.ok(taskList.innerHTML.includes("No sections yet"));
+  });
+
+  it("mounts the visible rows during a large task list refresh without waiting for observers or batches", () => {
+    const previousObserver = global.IntersectionObserver;
+    const previousTasks = state.tasksCache;
+    const frames = [];
+    global.requestAnimationFrame = (callback) => frames.push(callback);
+    document.documentElement.clientHeight = 500;
+    document.scrollingElement = { scrollTop: 0 };
+    global.IntersectionObserver = class {
+      observe(card) {
+        const index = Number(card.dataset.taskId);
+        card.isConnected = true;
+        card.getBoundingClientRect = () => {
+          const top = index * 34 - document.scrollingElement.scrollTop;
+          return { top, bottom: top + 30, height: 30 };
+        };
+      }
+      disconnect() {}
+    };
+    state.settingsCache.sections = Array.from({ length: 5 }, (_, index) => ({ id: `section-${index}`, name: `Section ${index}` }));
+    const tasks = Array.from({ length: 65 }, (_, index) => ({
+      id: String(index), title: `Task ${index}`, section: "section-4", order: index, timeMapIds: [], durationMin: 30
+    }));
+    try {
+      state.tasksCache = tasks;
+      renderTasks(tasks, []);
+      assert.ok(frames.length, "initial navigation still batches rendering");
+      while (frames.length) {frames.shift()();}
+      document.scrollingElement.scrollTop = 1600;
+
+      const editedTasks = tasks.map((task) => task.id === "52" ? { ...task, title: "Edited title" } : task);
+      state.tasksCache = editedTasks;
+      renderTasks(editedTasks, []);
+
+      const cards = taskList.querySelectorAll("[data-test-skedpal='task-card']");
+      assert.strictEqual(cards.length, tasks.length);
+      assert.strictEqual(document.scrollingElement.scrollTop, 1600);
+      assert.strictEqual(frames.length, 0);
+      assert.ok(findByTestAttr(cards[52], "task-title-row"));
+      assert.ok(findByTestAttr(cards[52], "task-title").innerHTML.includes("Edited title"));
+      assert.strictEqual(cards[0].dataset.taskViewportPlaceholder, "true");
+      assert.strictEqual(findByTestAttr(cards[0], "task-title-row"), null);
+    } finally {
+      releaseTaskList();
+      global.IntersectionObserver = previousObserver;
+      global.requestAnimationFrame = global.window.requestAnimationFrame;
+      state.tasksCache = previousTasks;
+    }
   });
 
   it("renders section and subsection containers for visible tasks", () => {

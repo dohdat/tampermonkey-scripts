@@ -80,6 +80,7 @@ function buildTaskCardContext(
     timeMaps
   );
   return {
+    deferTitleActions: true,
     tasks: baseTasks,
     childrenByParent,
     timeMapById,
@@ -129,6 +130,8 @@ export function buildTaskRenderModel(tasks, timeMaps, options = {}) {
     timeMaps,
     options.taskAddAnimationIds || new Set()
   );
+  // A large view can contain many small task zones, each needing the same viewport buffer.
+  context.viewportTaskCount = filteredTasks.length;
   const suppressPlaceholders = Boolean(state.zoomFilter);
   const sections = [...(state.settingsCache.sections || [])];
   const allSections = buildRenderSectionsList(sections, filteredTasks, state.zoomFilter);

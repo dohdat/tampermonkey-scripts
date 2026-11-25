@@ -33,29 +33,16 @@ function formatTaskImageViewerTimestamp(value) {
   });
 }
 
-export function buildTaskImageViewerSubtitle(
-  taskImage,
-  viewerState,
-  slideIndex = viewerState.activeIndex
-) {
+export function buildTaskImageViewerSubtitle(taskImage, viewerState) {
   if (!taskImage) {return "No attachments";}
-  const countLabel = `${slideIndex + 1} of ${viewerState.taskImages.length}`;
   const titleLabel = viewerState.taskTitle || "Task attachment";
   const timestampLabel = formatTaskImageViewerTimestamp(taskImage.createdAt);
-  return timestampLabel
-    ? `${countLabel} - ${titleLabel} - ${timestampLabel}`
-    : `${countLabel} - ${titleLabel}`;
+  return timestampLabel ? `${titleLabel} · ${timestampLabel}` : titleLabel;
 }
 
-export function buildTaskImageViewerCaptionHtml(
-  taskImage,
-  viewerState,
-  slideIndex = viewerState.activeIndex
-) {
+export function buildTaskImageViewerCaptionHtml(taskImage, viewerState) {
   const title = escapeTaskImageViewerHtml(taskImage?.name || "Attachment");
-  const subtitle = escapeTaskImageViewerHtml(
-    buildTaskImageViewerSubtitle(taskImage, viewerState, slideIndex)
-  );
+  const subtitle = escapeTaskImageViewerHtml(buildTaskImageViewerSubtitle(taskImage, viewerState));
 
   return [
     '<div class="task-image-viewer__caption" data-test-skedpal="task-image-viewer-caption">',
@@ -85,14 +72,14 @@ export function buildTaskImageViewerPlaceholderDataUrl(taskImage) {
 }
 
 export function buildTaskImageViewerGalleryItems(taskImages, viewerState) {
-  return taskImages.map((taskImage, index) => {
+  return taskImages.map((taskImage) => {
     const hasPreview = Boolean(taskImage?.dataUrl);
     const placeholderDataUrl = buildTaskImageViewerPlaceholderDataUrl(taskImage);
 
     return {
       src: hasPreview ? taskImage.dataUrl : placeholderDataUrl,
       thumb: hasPreview ? taskImage.dataUrl : placeholderDataUrl,
-      subHtml: buildTaskImageViewerCaptionHtml(taskImage, viewerState, index),
+      subHtml: buildTaskImageViewerCaptionHtml(taskImage, viewerState),
       download: hasPreview ? taskImage.name || "attachment" : false,
       downloadUrl: hasPreview ? taskImage.dataUrl : false,
       taskImageId: taskImage?.id || "",

@@ -1,3 +1,4 @@
+import { buildTaskViewportRow, shouldUseTaskViewportRows } from "./task-viewport-rows.js";
 import { buildDeferredTaskCard, renderTaskCard } from "./task-card.js";
 import { sortTasksByHierarchy, renderInBatches } from "../utils.js";
 import { groupTasksByFutureStart } from "./task-future-start.js";
@@ -16,9 +17,7 @@ export function buildFutureTaskZoneId(sectionId = "", subsectionId = "") {
   return `section:${safeSectionId}|subsection:${safeSubsectionId}`;
 }
 
-function partitionTasksByFutureStart(tasks, now = new Date()) {
-  const safeTasks = Array.isArray(tasks) ? tasks.filter(Boolean) : [];
-  const sorted = sortTasksByHierarchy(safeTasks);
+function partitionTasksByFutureStart(sorted, now = new Date()) {
   if (sorted.length < TWO) {
     return {
       orderedTasks: sorted,
@@ -47,12 +46,15 @@ function partitionTasksByFutureStart(tasks, now = new Date()) {
 }
 
 export function getFutureTaskSeparatorIndex(tasks, now = new Date()) {
-  return partitionTasksByFutureStart(tasks, now).separatorIndex;
+  const safeTasks = Array.isArray(tasks) ? tasks.filter(Boolean) : [];
+  return partitionTasksByFutureStart(sortTasksByHierarchy(safeTasks), now).separatorIndex;
 }
 
-function renderDisclosureTaskCard(task, context, collapsed, startsLater) {
-  if (!collapsed && !startsLater) {return renderTaskCard(task, context);}
-  const card = buildDeferredTaskCard(task, context);
+function renderDisclosureTaskCard(task, context, collapsed, startsLater, viewportRows) {
+  const hidden = collapsed || startsLater;
+  if (!hidden && !viewportRows) {return renderTaskCard(task, context);}
+  const card = viewportRows ? buildTaskViewportRow(task, context) : buildDeferredTaskCard(task, context);
+  if (!hidden) {return card;}
   card.hidden = true;
   card.setAttribute("aria-hidden", "true");
   card.classList.add("hidden");
@@ -105,7 +107,8 @@ function appendRenderedTaskBatch(
   const {
     futureStartZoneId = "",
     futureStartCollapsed = false,
-    futureTaskCount = 0
+    futureTaskCount = 0,
+    viewportRows
   } = options;
   tasks.forEach((task, batchIndex) => {
     const taskIndex = offset + batchIndex;
@@ -116,7 +119,7 @@ function appendRenderedTaskBatch(
     }
     const collapsed = context?.hasCollapsedAncestor?.(task.id);
     const startsLater = separatorIndex !== INDEX_NOT_FOUND && taskIndex >= separatorIndex && futureStartCollapsed;
-    const card = renderDisclosureTaskCard(task, context, collapsed, startsLater);
+    const card = renderDisclosureTaskCard(task, context, collapsed, startsLater, viewportRows);
     target.appendChild(card);
   });
 }
@@ -147,11 +150,13 @@ export function renderTaskCards(container, tasks, context, options = {}) {
   const separatorIndex = partition.separatorIndex > 0
     ? partition.separatorIndex
     : INDEX_NOT_FOUND;
-  if (partition.orderedTasks.length <= batchSize) {
+  const viewportRows = shouldUseTaskViewportRows(context?.viewportTaskCount ?? partition.orderedTasks.length);
+  if (partition.orderedTasks.length <= batchSize || context?.renderViewportRowsImmediately) {
     appendRenderedTaskBatch(container, partition.orderedTasks, context, separatorIndex, 0, {
       futureStartZoneId,
       futureStartCollapsed,
-      futureTaskCount: partition.futureTaskCount
+      futureTaskCount: partition.futureTaskCount,
+      viewportRows
     });
     onComplete?.();
     return;
@@ -166,7 +171,8 @@ export function renderTaskCards(container, tasks, context, options = {}) {
       appendRenderedTaskBatch(fragment, batch, context, separatorIndex, renderedCount, {
         futureStartZoneId,
         futureStartCollapsed,
-        futureTaskCount: partition.futureTaskCount
+        futureTaskCount: partition.futureTaskCount,
+        viewportRows
       });
       renderedCount += batch.length;
       container.appendChild(fragment);

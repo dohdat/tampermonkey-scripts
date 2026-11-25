@@ -1,5 +1,8 @@
 import assert from "assert";
+import { clearTimeout as clearTimer, setTimeout as setTimer } from "node:timers";
+import { setTimeout as wait } from "node:timers/promises";
 import { beforeEach, describe, it } from "mocha";
+import { CALENDAR_PATTERN_SEARCH_DEBOUNCE_MS } from "../src/core/constants.js";
 import { setCalendarPatternSelectValue } from "../src/ui/tasks/task-calendar-pattern.js";
 
 class FakeClassList {
@@ -129,6 +132,14 @@ class FakeElement {
 
   getAttribute(name) {
     return this.attributes[name] || null;
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+
+  focus() {
+    document.activeElement = this;
   }
 
   addEventListener(type, handler) {
@@ -292,6 +303,91 @@ describe("task custom select", () => {
     assert.strictEqual(label.textContent, "None");
     assert.strictEqual(label.children.length, 0);
     cleanup();
+  });
+
+  it("debounces swatch search and applies the latest query for keyboard selection", async () => {
+    const { select } = buildSelect();
+    const { parent: nativeParent, select: nativeSelect } = buildSelect();
+    select.ownerDocument = document;
+    select.id = "task-calendar-pattern";
+    select.setAttribute("data-test-skedpal", "task-calendar-pattern-select");
+    select.setAttribute("data-task-select-search", "Search patterns");
+    select.setAttribute("aria-labelledby", "task-calendar-pattern-label");
+    select.innerHTML = "";
+    const none = new FakeElement("option");
+    none.textContent = "None";
+    select.appendChild(none);
+    setCalendarPatternSelectValue(select, "warning");
+    selects = [nativeSelect, select];
+    const originalCss = globalThis.CSS;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    globalThis.CSS = { supports: () => true };
+    globalThis.setTimeout = setTimer;
+    globalThis.clearTimeout = clearTimer;
+
+    try {
+      initTaskCustomSelects();
+      assert.strictEqual(nativeSelect.parentNode, nativeParent);
+      const wrap = select.parentNode;
+      const [, trigger, menu] = wrap.children;
+      const [search, options, emptyState] = menu.children;
+      trigger.listeners.click[0]();
+      assert.strictEqual(document.activeElement, search);
+      assert.strictEqual(search.getAttribute("aria-controls"), options.id);
+
+      search.value = "zzz";
+      search.listeners.input[0]();
+      assert.ok(options.children.every((option) => !option.hidden));
+      await wait(CALENDAR_PATTERN_SEARCH_DEBOUNCE_MS);
+      assert.ok(options.children.every((option) => option.hidden));
+      assert.strictEqual(emptyState.hidden, false);
+
+      for (const [query, value] of [["lunch", "eating"], ["  DINNER  ", "eating"], ["groceries", "shopping"], ["road trip", "travelling"]]) {
+        search.value = query;
+        search.listeners.input[0]();
+        wrap.listeners.keydown[0]({ key: "ArrowDown", target: search });
+        assert.deepStrictEqual(options.children.filter((option) => !option.hidden).map((option) => option.dataset.value), [value]);
+      }
+
+      search.value = " SHOP ";
+      search.listeners.input[0]();
+      wrap.listeners.keydown[0]({ key: "ArrowDown", target: search });
+      const [shopping] = options.children.filter((option) => !option.hidden);
+      assert.strictEqual(shopping.dataset.value, "shopping");
+      assert.strictEqual(shopping.children[0].dataset.calendarPattern, "shopping");
+      assert.strictEqual(emptyState.hidden, true);
+      assert.strictEqual(document.activeElement, shopping);
+
+      search.value = "dinner";
+      search.listeners.input[0]();
+      const eating = options.children.find((option) => option.dataset.value === "eating");
+      assert.strictEqual(eating.hidden, true);
+      eating.click = () => menu.listeners.click[0]({ target: eating });
+      wrap.listeners.keydown[0]({ key: "Enter", target: search, preventDefault() {}, stopPropagation() {} });
+      assert.strictEqual(select.value, "eating");
+      assert.strictEqual(document.activeElement, trigger);
+      assert.strictEqual(trigger.getAttribute("aria-expanded"), "false");
+
+      trigger.listeners.click[0]();
+      assert.strictEqual(search.value, "");
+      assert.ok(options.children.every((option) => !option.hidden));
+      search.value = "zzz";
+      search.listeners.input[0]();
+      wrap.listeners.keydown[0]({ key: "Escape", target: search });
+      await wait(CALENDAR_PATTERN_SEARCH_DEBOUNCE_MS);
+      assert.strictEqual(emptyState.hidden, true);
+      assert.strictEqual(document.activeElement, trigger);
+      assert.strictEqual(trigger.getAttribute("aria-expanded"), "false");
+      cleanupTaskCustomSelects();
+      assert.strictEqual(search.listeners.input, undefined);
+      assert.strictEqual(wrap.listeners.keydown, undefined);
+    } finally {
+      cleanupTaskCustomSelects();
+      globalThis.CSS = originalCss;
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+    }
   });
 
   it("enhances replacement Settings selects and detaches listeners from removed rows", () => {

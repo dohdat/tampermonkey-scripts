@@ -57,7 +57,7 @@ describe("subsection modal layout", () => {
     assert.match(markup, /id="subsection-task-duration-sync"[^>]+aria-labelledby="subsection-duration-sync-label"/);
     assert.match(markup, /id="subsection-duration-sync-label"[^>]+>Sync with duration<\/span>/);
     assert.match(markup, /id="subsection-task-deadline"[^>]+aria-labelledby="subsection-task-deadline-label"/);
-    assert.match(markup, /<select id="subsection-task-calendar-pattern"[^>]+aria-labelledby="subsection-task-calendar-pattern-label"[^>]*>\s*<button[^>]*><selectedcontent[^>]*><\/selectedcontent><\/button>\s*<option value=""[^>]*>None<\/option>/);
+    assert.match(markup, /<select id="subsection-task-calendar-pattern"[^>]+aria-labelledby="subsection-task-calendar-pattern-label"[^>]+data-task-select-search="Search patterns"[^>]*>\s*<button[^>]*><selectedcontent[^>]*><\/selectedcontent><\/button>\s*<option value=""[^>]*>None<\/option>/);
     assert.match(markup, /id="subsection-timemap-options"[^>]+role="group"[^>]+aria-labelledby="subsection-allowed-timemaps-label"/);
   });
 
@@ -114,6 +114,7 @@ describe("subsection modal layout", () => {
     assert.ok(styles.includes('[data-test-skedpal="subsection-task-guests-picker"]:has(.calendar-guest-picker__input[aria-expanded="true"]){z-index:calc(var(--z-modal) + 2)}'));
     assert.ok(styles.includes(".calendar-guest-picker__chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"));
     assert.ok(styles.includes(".task-guest-picker .calendar-guest-picker__remove{flex:0 0 var(--size-16px)}"));
+    assert.match(styles, /@media \(hover:hover\)\{\s*\.calendar-guest-picker__chip:not\(:hover\) \.calendar-guest-picker__remove:not\(:focus-visible\)\{opacity:0;pointer-events:none\}/);
     assert.ok(styles.includes('#subsection-timemap-options [data-test-skedpal="timemap-regular-heading"]{margin-block-start:var(--size-4px)}'));
     assert.ok(styles.includes(".timemap-pills label:has(input:checked){opacity:1;filter:none;"));
     assert.ok(styles.includes(".field-clear-btn.hidden{display:none!important}"));

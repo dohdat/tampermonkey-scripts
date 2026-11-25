@@ -1,4 +1,4 @@
-import { CALENDAR_TASK_PATTERNS } from "../../core/constants.js";
+import { CALENDAR_PATTERN_SEARCH_TERMS, CALENDAR_TASK_PATTERNS } from "../../core/constants.js";
 import { normalizeTaskCalendarPattern } from "../../core/task-calendar-pattern.js";
 
 const preloadedPatternImages = new Map();
@@ -28,6 +28,7 @@ export function setCalendarPatternSelectValue(select, value, { preloadPreviews =
       option.setAttribute("data-test-skedpal", `${testId}-option-${pattern}`);
       option.value = pattern;
       option.textContent = label;
+      option.setAttribute("data-search-dropdown-text", `${label}, ${CALENDAR_PATTERN_SEARCH_TERMS[pattern] || ""}`);
       const preview = select.ownerDocument.createElement("span");
       preview.className = "task-calendar-pattern-preview";
       preview.setAttribute("data-calendar-pattern", pattern);

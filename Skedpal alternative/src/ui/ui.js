@@ -2,6 +2,7 @@ import { FIFTY, domRefs } from "./constants.js";
 import { expandTaskModalNotesSection, expandTaskModalSection, resetTaskModalSections } from "./task-modal-sections.js";
 import { setTaskFormPropertyLayout } from "./task-form-property-layout.js";
 import { focusTaskNotesEditor } from "./tasks/task-notes.js";
+import { closeTaskCustomSelectMenus } from "./tasks/task-custom-select.js";
 
 function getTaskFormRefs() {
   return {
@@ -116,6 +117,7 @@ export function openTaskForm(options = {}) {
 export function closeTaskForm() {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
+  closeTaskCustomSelectMenus();
   const skippedBodyLock = taskFormWrap.dataset.taskFormSkipBodyScrollLock === "true";
   taskFormWrap.classList.add("hidden");
   setTaskFormPropertyLayout(taskFormWrap, false);

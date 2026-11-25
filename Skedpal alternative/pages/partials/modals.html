@@ -177,7 +177,7 @@
             <section
               class="task-form-property-group"
               aria-labelledby="task-form-organization-title"
-              data-task-property-fields="task-section-field task-subsection-field task-schedule-group-wrap task-zone-field"
+              data-task-property-fields="task-section-field task-subsection-field task-schedule-group-wrap task-zone-field task-calendar-pattern-field"
               data-test-skedpal="task-form-organization"
             >
               <h4 id="task-form-organization-title" class="task-form-property-group__title" data-test-skedpal="task-form-organization-title">Organization</h4>
@@ -187,7 +187,7 @@
             <section
               class="task-form-property-group"
               aria-labelledby="task-form-scheduling-title"
-              data-task-property-fields="task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps task-calendar-pattern-field"
+              data-task-property-fields="task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"
               data-test-skedpal="task-form-scheduling"
             >
               <h4 id="task-form-scheduling-title" class="task-form-property-group__title" data-test-skedpal="task-form-scheduling-title">Scheduling</h4>
@@ -864,7 +864,7 @@
                       <button
                         id="task-schedule-group-clear"
                         type="button"
-                        class="modal-close-btn field-clear-btn hidden"
+                        class="modal-close-btn field-clear-btn field-clear-btn--compact hidden"
                         aria-label="Clear task batch"
                         data-test-skedpal="task-schedule-group-clear"
                       >
@@ -963,7 +963,7 @@
                   <div class="field task-modal__optional-field task-organization-control hidden" data-test-skedpal="task-calendar-pattern-field">
                     <label id="task-calendar-pattern-label" for="task-calendar-pattern" class="field-label" data-test-skedpal="task-calendar-pattern-label">Calendar pattern</label>
                     <div class="task-calendar-pattern-control" data-test-skedpal="task-calendar-pattern-control">
-                      <select id="task-calendar-pattern" class="field-input" aria-labelledby="task-calendar-pattern-label" data-test-skedpal="task-calendar-pattern-select">
+                      <select id="task-calendar-pattern" class="field-input" aria-labelledby="task-calendar-pattern-label" data-task-select-search="Search patterns" data-test-skedpal="task-calendar-pattern-select">
                         <button type="button" data-test-skedpal="task-calendar-pattern-trigger"><selectedcontent data-test-skedpal="task-calendar-pattern-selection"></selectedcontent></button>
                         <option value="" data-test-skedpal="task-calendar-pattern-option-none">None</option>
                       </select>
@@ -2350,7 +2350,7 @@
             <div class="field" data-test-skedpal="subsection-task-calendar-pattern-field">
               <label id="subsection-task-calendar-pattern-label" for="subsection-task-calendar-pattern" class="field-label" data-test-skedpal="subsection-task-calendar-pattern-label">Calendar pattern</label>
               <div class="task-calendar-pattern-control" data-test-skedpal="subsection-task-calendar-pattern-control">
-                <select id="subsection-task-calendar-pattern" class="field-input" aria-labelledby="subsection-task-calendar-pattern-label" data-test-skedpal="subsection-task-calendar-pattern-select">
+                <select id="subsection-task-calendar-pattern" class="field-input" aria-labelledby="subsection-task-calendar-pattern-label" data-task-select-search="Search patterns" data-test-skedpal="subsection-task-calendar-pattern-select">
                   <button type="button" data-test-skedpal="subsection-task-calendar-pattern-trigger"><selectedcontent data-test-skedpal="subsection-task-calendar-pattern-selection"></selectedcontent></button>
                   <option value="" data-test-skedpal="subsection-task-calendar-pattern-option-none">None</option>
                 </select>
@@ -2408,7 +2408,7 @@
                 <button
                   id="subsection-task-schedule-group-clear"
                   type="button"
-                  class="modal-close-btn field-clear-btn hidden"
+                  class="modal-close-btn field-clear-btn field-clear-btn--compact hidden"
                   aria-label="Clear task batch"
                   data-test-skedpal="subsection-task-schedule-group-clear"
                 >

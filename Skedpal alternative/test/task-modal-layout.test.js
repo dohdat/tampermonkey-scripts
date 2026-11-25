@@ -79,10 +79,10 @@ describe("task modal layout", () => {
     assert.deepStrictEqual(rows, [
       [
         ["task-form-effort", "task-form-effort-title", "task-duration-field task-min-block-field task-priority-field"],
-        ["task-form-organization", "task-form-organization-title", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field"]
+        ["task-form-organization", "task-form-organization-title", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field task-calendar-pattern-field"]
       ],
       [
-        ["task-form-scheduling", "task-form-scheduling-title", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps task-calendar-pattern-field"],
+        ["task-form-scheduling", "task-form-scheduling-title", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"],
         ["task-form-setup", "task-form-setup-title", "task-template-field task-subtask-schedule-wrap task-guests-field"]
       ]
     ]);
@@ -91,11 +91,13 @@ describe("task modal layout", () => {
         assert.match(markup, new RegExp(`<h4 id="${title}"[^>]*>\\s*[^<]+</h4>`));
       }
       assert.match(markup, /id="task-timemap-options"[^>]+role="group"[^>]+aria-labelledby="task-modal-section-timemaps-title"/);
-      assert.match(markup, /<select id="task-calendar-pattern"[^>]+aria-labelledby="task-calendar-pattern-label"[^>]*>\s*<button[^>]*><selectedcontent[^>]*><\/selectedcontent><\/button>\s*<option value=""[^>]*>None<\/option>/);
+      assert.match(markup, /<select id="task-calendar-pattern"[^>]+aria-labelledby="task-calendar-pattern-label"[^>]+data-task-select-search="Search patterns"[^>]*>\s*<button[^>]*><selectedcontent[^>]*><\/selectedcontent><\/button>\s*<option value=""[^>]*>None<\/option>/);
       assert.doesNotMatch(markup, /<\/select>\s*<span class="task-calendar-pattern-preview"/);
     }
     const styles = readProjectFile("styles", "tailwind.input.css");
     assert.match(styles, /\.task-form-property-row\+\.task-form-property-row\s*\{[^}]*border-top:[^}]*var\(--task-form-divider\)/);
+    assert.match(styles, /\.task-custom-select__option\[hidden\]\{display:none\}/);
+    assert.match(styles, /#task-title:focus-visible,\s*\[data-task-property-layout="true"\] #subsection-name:focus-visible\{\s*box-shadow:0 var\(--size-1px\) 0 rgba\(var\(--color-lime-400-rgb\),\.65\)/);
   });
 
   it("anchors modal close buttons and reserves space in their headers", () => {
@@ -108,13 +110,13 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".timemap-editor-fallback-header>.timemap-editor-fallback-close{position:absolute;top:0;right:0}"));
   });
 
-  it("uses the placeholder color for unassigned batch, zone, and template fields in both editors", () => {
+  it("uses the placeholder color for unassigned batches, zones, templates, and patterns in both editors", () => {
     for (const markup of readTaskModalMarkupSources()) {
       assert.match(markup, /id="task-schedule-group-summary"\s+class="truncate task-schedule-group-summary--placeholder"/);
       assert.match(markup, /id="subsection-task-schedule-group-summary"\s+class="truncate task-schedule-group-summary--placeholder"/);
     }
     const styles = readProjectFile("styles", "tailwind.input.css");
-    const emptySelect = ':is(#task-zone,#task-template-select,#subsection-task-zone,#subsection-task-template,#subsection-task-calendar-pattern):has(option[value=""]:checked)';
+    const emptySelect = ':is(#task-zone,#task-template-select,#subsection-task-zone,#subsection-task-template,#task-calendar-pattern,#subsection-task-calendar-pattern):has(option[value=""]:checked)';
     assert.ok(styles.includes(`${emptySelect},`));
     assert.ok(styles.includes(`${emptySelect}+.task-custom-select__trigger,`));
     assert.match(styles, /\.task-schedule-group-summary--placeholder\s*\{\s*color:var\(--color-slate-400\)/);
@@ -192,10 +194,9 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('placeholder="Search..."'));
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch"'));
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch search"'));
-      assert.ok(sourceMarkup.includes('class="modal-close-btn field-clear-btn hidden"'));
       assert.deepStrictEqual(
         [...sourceMarkup.matchAll(/class="modal-close-btn field-clear-btn field-clear-btn--compact hidden"\s+aria-label="[^"]+"\s+data-test-skedpal="([^"]+)"/g)].map(([, id]) => id),
-        ["task-start-from-clear", "task-deadline-clear", "subsection-task-deadline-clear", "subsection-task-deadline-days-clear", "subsection-task-start-from-clear"]
+        ["task-start-from-clear", "task-deadline-clear", "task-schedule-group-clear", "subsection-task-schedule-group-clear", "subsection-task-deadline-clear", "subsection-task-deadline-days-clear", "subsection-task-start-from-clear"]
       );
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));

@@ -1,11 +1,8 @@
 import { TASK_SCHEDULE_GROUP_MODE_SAME_DAY } from "../constants.js";
 import { positionFloatingDropdown, resetFloatingDropdown } from "../floating-dropdown.js";
 import { collectTaskBatches } from "../task-batches.js";
-import {
-  buildTaskSearchDropdownOptionButton,
-  filterTaskSearchDropdownOptions,
-  normalizeTaskSearchDropdownText
-} from "./task-subsection-search.js";
+import { buildTaskSearchDropdownOptionButton } from "./task-subsection-search.js";
+import { filterTaskSearchDropdownOptions, normalizeTaskSearchDropdownText } from "./task-search-dropdown-filter.js";
 
 const floatingClass = "task-schedule-group-panel--floating";
 

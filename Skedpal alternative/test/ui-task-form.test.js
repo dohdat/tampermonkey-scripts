@@ -340,7 +340,7 @@ describe("task form ui", () => {
     const fields = add(form, "task-modal-section-time");
     const groups = [
       [primaryProperties, "task-form-effort", "task-duration-field task-min-block-field task-priority-field"],
-      [primaryProperties, "task-form-organization", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field"],
+      [primaryProperties, "task-form-organization", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field task-calendar-pattern-field"],
       [moreProperties, "task-form-scheduling", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"],
       [moreProperties, "task-form-setup", "task-template-field task-subtask-schedule-wrap task-guests-field"]
     ].map(([column, testId, propertyFields]) => {

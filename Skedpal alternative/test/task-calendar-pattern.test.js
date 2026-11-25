@@ -119,6 +119,7 @@ describe("task calendar pattern picker", () => {
       eating: "var(--color-orange-400)",
       exercise: "var(--color-green-300)",
       cleaning: "var(--color-cyan-400)",
+      shopping: "var(--color-green-500)",
       study: "var(--color-purple-500)",
       celebration: "color-mix(in srgb,var(--color-yellow-400) 74%,rgb(var(--color-white-rgb)))"
     };
@@ -156,6 +157,7 @@ describe("task calendar pattern picker", () => {
   it("reveals more motifs as wide event cards grow taller", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
     assert.match(css, /\.calendar-event-pattern-motif--extra\{display:none;position:absolute/);
+    assert.match(css, /@container calendar-pattern\s*\(min-height:6\.5rem\) and \(max-height:8rem\) and \(width\s*>\s*13rem\)\{\s*\.calendar-event\[data-calendar-pattern=shopping\] \.calendar-event-pattern-motif--extra\[data-calendar-pattern-extra-tier=tall\]\s*\{display:block;scale:\.84/);
     assert.match(css, /@container calendar-pattern\s*\(min-height:8rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\[data-calendar-pattern-extra-tier=tall\]\{display:block\}/);
     assert.match(css, /@container calendar-pattern\s*\(min-height:13rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\[data-calendar-pattern-extra-tier=very-tall\]\{display:block\}/);
     assert.match(css, /@container calendar-pattern\s*\(min-height:22rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\[data-calendar-pattern-extra-tier=long\]\{display:block\}/);

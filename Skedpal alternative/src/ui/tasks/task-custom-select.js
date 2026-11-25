@@ -1,3 +1,9 @@
+import { ENTER_KEY, ESC_KEY } from "../../constants.js";
+import { CALENDAR_PATTERN_SEARCH_DEBOUNCE_MS } from "../../core/constants.js";
+import { debounce } from "../debounce.js";
+import { handleDropdownKeydown } from "../dropdown-menu.js";
+import { filterTaskSearchDropdownOptions } from "./task-search-dropdown-filter.js";
+
 let taskCustomSelectCleanup = null;
 let taskCustomSelectNodes = [];
 const TASK_CUSTOM_SELECT_QUERY = [
@@ -21,6 +27,7 @@ function getSelectKey(select) {
 }
 
 function closeSelect(nodes) {
+  nodes.scheduleSearch?.cancel();
   if (nodes.usePopover && nodes.menu.matches(":popover-open")) {
     nodes.menu.hidePopover();
   }
@@ -29,12 +36,14 @@ function closeSelect(nodes) {
 }
 
 function openSelect(nodes) {
+  if (nodes.searchInput) {nodes.searchInput.value = "";}
   syncCustomSelect(nodes);
   nodes.menu.classList.remove("hidden");
   if (nodes.usePopover) {
     nodes.menu.showPopover();
   }
   nodes.trigger.setAttribute("aria-expanded", "true");
+  nodes.searchInput?.focus?.({ preventScroll: true });
 }
 
 function setSelectOpen(nodes, isOpen) {
@@ -56,6 +65,7 @@ function buildOptionButton(nodes, option) {
   button.setAttribute("role", "option");
   button.setAttribute("aria-selected", isSelected ? "true" : "false");
   button.textContent = option.textContent || "";
+  button.dataset.searchDropdownText = option.getAttribute?.("data-search-dropdown-text") || button.textContent;
   appendOptionPreview(button, option);
   if (isSelected) {
     button.classList.add("priority-dropdown__option--active");
@@ -90,11 +100,47 @@ function syncCustomSelect(nodes) {
   if (accessibleName) {
     nodes.trigger.setAttribute("aria-label", valueLabel ? `${accessibleName}, ${valueLabel}` : accessibleName);
   }
-  nodes.menu.innerHTML = "";
+  nodes.optionsWrap.innerHTML = "";
   Array.from(nodes.select.options || []).forEach((option) => {
     if (option.hidden) {return;}
-    nodes.menu.appendChild(buildOptionButton(nodes, option));
+    nodes.optionsWrap.appendChild(buildOptionButton(nodes, option));
   });
+  if (nodes.searchInput) {filterTaskSearchDropdownOptions(nodes, nodes.searchInput.value);}
+}
+
+function configureMenu({ menu, menuId, key, prompt, labelledBy, wrap, trigger, select }) {
+  if (!prompt) {
+    menu.setAttribute("role", "listbox");
+    return { optionsWrap: menu };
+  }
+  const searchInput = document.createElement("input");
+  searchInput.type = "search";
+  searchInput.className = "field-input task-custom-select__search";
+  searchInput.placeholder = prompt;
+  searchInput.setAttribute("autocomplete", "off");
+  searchInput.setAttribute("aria-label", prompt);
+  searchInput.setAttribute("data-test-skedpal", `${key}-search`);
+
+  const optionsWrap = document.createElement("div");
+  optionsWrap.className = "task-custom-select__options";
+  optionsWrap.id = `${menuId}-options`;
+  optionsWrap.setAttribute("role", "listbox");
+  optionsWrap.setAttribute("aria-labelledby", labelledBy);
+  optionsWrap.setAttribute("data-test-skedpal", `${key}-options`);
+  searchInput.setAttribute("aria-controls", optionsWrap.id);
+
+  const emptyState = document.createElement("div");
+  emptyState.className = "dropdown-empty hidden";
+  emptyState.hidden = true;
+  emptyState.textContent = "No matching patterns";
+  emptyState.setAttribute("role", "status");
+  emptyState.setAttribute("data-test-skedpal", `${key}-empty`);
+  menu.append(searchInput, optionsWrap, emptyState);
+  wrap.classList.add("task-custom-select--searchable");
+  trigger.setAttribute("aria-controls", optionsWrap.id);
+  select.setAttribute("tabindex", "-1");
+  select.setAttribute("aria-hidden", "true");
+  return { searchInput, optionsWrap, emptyState };
 }
 
 function enhanceSelect(select) {
@@ -107,7 +153,8 @@ function enhanceSelect(select) {
   const caret = document.createElement("span");
   const menu = document.createElement("div");
   const menuId = `${select.id || key}-custom-menu`;
-  const usePopover = Boolean(select.closest?.("#repeat-modal")) &&
+  const searchPrompt = select.getAttribute("data-task-select-search");
+  const usePopover = Boolean(searchPrompt || select.closest?.("#repeat-modal")) &&
     typeof menu.showPopover === "function" &&
     globalThis.CSS?.supports("position-area", "block-end span-inline-end");
 
@@ -133,7 +180,7 @@ function enhanceSelect(select) {
   menu.id = menuId;
   menu.className = "task-custom-select__menu priority-dropdown__menu hidden";
   menu.setAttribute("data-test-skedpal", `${key}-custom-menu`);
-  menu.setAttribute("role", "listbox");
+  const menuControls = configureMenu({ menu, menuId, key, prompt: searchPrompt, labelledBy, wrap, trigger, select });
   if (usePopover) {
     menu.setAttribute("popover", "manual");
   }
@@ -145,7 +192,7 @@ function enhanceSelect(select) {
   select.classList.add("sr-only", "task-custom-select__native");
   select.dataset.taskCustomSelectEnhanced = "true";
 
-  const nodes = { caret, key, menu, select, trigger, triggerLabel, usePopover, wrap };
+  const nodes = { caret, key, menu, select, trigger, triggerLabel, usePopover, wrap, ...menuControls };
   syncCustomSelect(nodes);
   return nodes;
 }
@@ -171,24 +218,70 @@ function setupCustomSelect(nodes) {
 
   function handleMenuClick(event) {
     const option = event.target?.closest?.(".task-custom-select__option");
-    if (!option || option.disabled) {return;}
+    if (!option || option.disabled || option.hidden) {return;}
     nodes.select.value = option.dataset.value || "";
     nodes.select.dispatchEvent(new Event("change", { bubbles: true }));
     syncCustomSelect(nodes);
     closeSelect(nodes);
+    if (nodes.searchInput) {nodes.trigger.focus?.({ preventScroll: true });}
   }
 
   function handleSelectChange() {
     syncCustomSelect(nodes);
   }
 
+  function updateSearchResults() {
+    filterTaskSearchDropdownOptions(nodes, nodes.searchInput.value);
+  }
+
+  function handleSearchInput() {
+    nodes.scheduleSearch();
+  }
+
+  function handleSearchKeydown(event) {
+    const options = Array.from(nodes.optionsWrap.children);
+    if (event.target === nodes.searchInput) {
+      if (event.key === "Home" || event.key === "End") {return;}
+      const selectsFirstMatch = event.key === ENTER_KEY && !event.ctrlKey && !event.metaKey;
+      if (selectsFirstMatch || event.key === "ArrowDown" || event.key === "ArrowUp") {
+        nodes.scheduleSearch.cancel();
+        updateSearchResults();
+      }
+      if (selectsFirstMatch) {
+        event.preventDefault();
+        event.stopPropagation();
+        const firstMatch = options.find((option) => !option.hidden && !option.disabled);
+        firstMatch?.click();
+        return;
+      }
+    }
+    handleDropdownKeydown(event, { trigger: nodes.trigger, options, close: () => closeSelect(nodes) });
+  }
+
+  function handleSearchFocusOut(event) {
+    if (event.relatedTarget && !nodes.wrap.contains(event.relatedTarget)) {closeSelect(nodes);}
+  }
+
   nodes.trigger.addEventListener("click", handleTriggerClick);
   nodes.menu.addEventListener("click", handleMenuClick);
   nodes.select.addEventListener("change", handleSelectChange);
+  if (nodes.searchInput) {
+    nodes.scheduleSearch = debounce(updateSearchResults, CALENDAR_PATTERN_SEARCH_DEBOUNCE_MS);
+    nodes.searchInput.addEventListener("input", handleSearchInput);
+    nodes.wrap.addEventListener("keydown", handleSearchKeydown);
+    nodes.wrap.addEventListener("focusout", handleSearchFocusOut);
+  }
   nodes.cleanup = () => {
     nodes.trigger.removeEventListener("click", handleTriggerClick);
     nodes.menu.removeEventListener("click", handleMenuClick);
     nodes.select.removeEventListener("change", handleSelectChange);
+    if (nodes.searchInput) {
+      nodes.searchInput.removeEventListener("input", handleSearchInput);
+      nodes.wrap.removeEventListener("keydown", handleSearchKeydown);
+      nodes.wrap.removeEventListener("focusout", handleSearchFocusOut);
+      nodes.select.removeAttribute("tabindex");
+      nodes.select.removeAttribute("aria-hidden");
+    }
     closeSelect(nodes);
     nodes.select.classList.remove("sr-only", "task-custom-select__native");
     delete nodes.select.dataset.taskCustomSelectEnhanced;
@@ -197,7 +290,10 @@ function setupCustomSelect(nodes) {
 }
 
 function addCustomSelects(root) {
+  const useNativePicker = globalThis.CSS?.supports?.("appearance", "base-select") &&
+    globalThis.CSS.supports("selector(select::picker(select))");
   resolveNativeTaskSelects(root).forEach((select) => {
+    if (useNativePicker && !select.getAttribute("data-task-select-search")) {return;}
     const nodes = enhanceSelect(select);
     if (!nodes) {return;}
     setupCustomSelect(nodes);
@@ -217,8 +313,6 @@ export function refreshTaskCustomSelects(root) {
 
 export function initTaskCustomSelects() {
   if (taskCustomSelectCleanup) {return taskCustomSelectCleanup;}
-  if (globalThis.CSS?.supports?.("appearance", "base-select")
-    && globalThis.CSS.supports("selector(select::picker(select))")) {return () => {};}
   addCustomSelects();
   if (!taskCustomSelectNodes.length) {return () => {};}
 
@@ -230,7 +324,7 @@ export function initTaskCustomSelects() {
   }
 
   function handleDocumentKeydown(event) {
-    if (event.key !== "Escape") {return;}
+    if (event.key !== ESC_KEY) {return;}
     closeOtherSelects(taskCustomSelectNodes);
   }
 

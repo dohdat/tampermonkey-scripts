@@ -25,9 +25,24 @@ export const CALENDAR_TASK_PATTERNS = Object.freeze({
   eating: "Eating",
   exercise: "Exercise",
   cleaning: "Cleaning",
+  shopping: "Shopping",
   study: "Study",
   celebration: "Celebration",
   church: "Church"
+});
+
+export const CALENDAR_PATTERN_SEARCH_DEBOUNCE_MS = 180;
+export const CALENDAR_PATTERN_SEARCH_TERMS = Object.freeze({
+  warning: "caution, hazard, danger, alert, safety",
+  important: "urgent, critical, priority, must do, high priority",
+  travelling: "travel, travelling, traveling, car, commute, road trip, ride",
+  eating: "food, meal, breakfast, brunch, lunch, dinner, supper, snack, restaurant, coffee, takeout",
+  exercise: "workout, gym, fitness, sport, soccer, run, walk, training",
+  cleaning: "clean, chore, tidy, vacuum, sweep, mop, dust, laundry, dishes, wash",
+  shopping: "grocery, groceries, supermarket, market, produce, buy, store, errands",
+  study: "school, homework, class, reading, learn, exam, revision",
+  celebration: "party, birthday, anniversary, celebrate, holiday, congratulations",
+  church: "mass, worship, prayer, service, chapel, Sunday"
 });
 
 export const CALENDAR_PATTERN_TILE = Object.freeze({ width: 576, height: 192 });
@@ -39,6 +54,7 @@ export const CALENDAR_PATTERN_SPRITE_CUTS = Object.freeze({
   eating: Object.freeze({ first: 215, second: 387 }),
   exercise: Object.freeze({ first: 184, second: 384 }),
   cleaning: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
+  shopping: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   study: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   celebration: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   church: CALENDAR_PATTERN_EVEN_SPRITE_CUTS

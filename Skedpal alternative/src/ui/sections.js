@@ -41,7 +41,7 @@ import {
 import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate, getInputValue, getMinutesInputValue, getNumberInputValue, getReminderDayValues, resolveSubsectionRepeatSelection, resolveSubsectionTemplateTimeMapIds, setInputValue } from "./sections-helpers.js";
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 import { collectSubsectionTimeMapOverrides, renderSubsectionTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
-import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
+import { closeTaskCustomSelectMenus, syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 import { setCalendarPatternSelectValue } from "./tasks/task-calendar-pattern.js";
 import { removeSubsectionWithUndo } from "./section-subsection-delete-undo.js";
 import { closeSectionForm, renderSections } from "./sections-render.js";
@@ -574,6 +574,7 @@ export async function handleToggleSubsectionFavorite(sectionId, subsectionId) {
 }
 
 export function closeSubsectionModal() {
+  closeTaskCustomSelectMenus();
   if (subsectionFormWrap) {subsectionFormWrap.classList.add("hidden");}
   setSubsectionNameValidity("");
   cleanupSubsectionMinuteHelperListeners();

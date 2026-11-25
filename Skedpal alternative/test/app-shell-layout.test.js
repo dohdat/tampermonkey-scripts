@@ -930,7 +930,8 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".sidebar-fav-group{display:grid;min-width:0}"));
     assert.match(css, /\.sidebar-link,\.sidebar-fav-group-header,\.sidebar-fav-item\{[^}]*background:transparent;font-size:var\(--font-size-tw-sm\)/);
     assert.doesNotMatch(css, /\.sidebar-fav-group-header\{[^}]*font-size:/);
-    assert.match(css, /\.sidebar-fav-item\{display:grid;grid-template-columns:var\(--size-16px\) minmax\(0,1fr\) max-content var\(--size-20px\);[^}]*min-height:var\(--size-28px\)/);
+    assert.match(css, /\.sidebar-fav-group-header,\.sidebar-fav-item\{min-height:var\(--size-28px\)\}/);
+    assert.match(css, /\.sidebar-fav-item\{display:grid;grid-template-columns:var\(--size-16px\) minmax\(0,1fr\) max-content var\(--size-20px\);/);
     assert.match(css, /\.sidebar-fav-count\{[^}]*text-align:right;[^}]*font-variant-numeric:tabular-nums/);
     assert.ok(
       css.includes(":is(.sidebar-link,.sidebar-fav-item,.sidebar-fav-group-header).is-active{background:color-mix(in srgb,var(--color-slate-100) 12%,transparent);color:var(--color-slate-100)}")

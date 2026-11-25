@@ -34,6 +34,7 @@ import {
   dismissCalendarEventModalForNavigation,
   getActiveViewId,
   navigateBrowserHistoryFromCalendar,
+  pushNavigation,
   resolveCalendarAnchorDate,
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
@@ -44,6 +45,7 @@ import {
 } from "./navigation-helpers.js";
 import { placeSplitToggleBeforeReschedule, syncSplitToggleButton } from "./navigation-split-toggle.js";
 export { focusCalendarNowAfterRender } from "./navigation-calendar-scroll.js";
+export { pushNavigation } from "./navigation-helpers.js";
 function getViews() { return domRefs.views || []; }
 function getNavButtons() { return domRefs.navButtons || []; }
 function getAllowedViewIds(views, navButtons) {
@@ -262,13 +264,6 @@ function syncCalendarViewModeForTarget(resolvedTarget, showCalendarSplit, restor
   if (resolvedTarget === "calendar") {
     state.calendarViewMode = restoredMode ?? CALENDAR_DEFAULT_VIEW_MODE;
   }
-}
-
-export function pushNavigation(filter) {
-  state.navStack = state.navStack.slice(0, state.navIndex + 1);
-  const snapshot = filter ? { ...filter } : null;
-  state.navStack.push(snapshot);
-  state.navIndex = state.navStack.length - 1;
 }
 
 export function switchView(target, options = {}) {

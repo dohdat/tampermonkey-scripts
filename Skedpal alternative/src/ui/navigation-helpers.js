@@ -1,5 +1,5 @@
 import { state } from "./state/page-state.js";
-import { CALENDAR_EVENT_MODAL_NAVIGATION_EVENT } from "./constants.js";
+import { CALENDAR_EVENT_MODAL_NAVIGATION_EVENT, TASK_NAVIGATION_HISTORY_LIMIT } from "./constants.js";
 
 export function dismissCalendarEventModalForNavigation() {
   if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") {return;}
@@ -109,6 +109,14 @@ export function resolveZoomHistoryMode(currentView, updateUrl, historyMode) {
     return "replace";
   }
   return historyMode;
+}
+
+export function pushNavigation(filter) {
+  const historyEnd = state.navIndex + 1;
+  const historyStart = Math.max(0, historyEnd + 1 - TASK_NAVIGATION_HISTORY_LIMIT);
+  state.navStack = state.navStack.slice(historyStart, historyEnd);
+  state.navStack.push(filter ? { ...filter } : null);
+  state.navIndex = state.navStack.length - 1;
 }
 
 export function navigateBrowserHistoryFromCalendar(views, isBack) {

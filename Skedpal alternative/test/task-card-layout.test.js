@@ -356,6 +356,5 @@ describe("task card layout styles", () => {
     assert.ok(css.includes(`${menus} .ce-popover{--width:min(var(--size-240px),calc(100vw - var(--space-2)))`));
     assert.ok(css.includes(`${menus} .ce-popover-item__title{font-size:var(--font-size-sm-plus);font-weight:400}`));
     assert.ok(css.includes(`${menus} .cdx-search-field__input::placeholder{color:var(--color-slate-400)!important}`));
-    assert.ok(css.includes('.ce-popover-item--confirmation[data-item-name="delete"]{background:rgba(var(--color-red-400-rgb),.14)!important}'));
   });
 });

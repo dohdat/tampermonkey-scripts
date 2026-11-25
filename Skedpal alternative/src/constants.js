@@ -115,6 +115,7 @@ export const TASK_TITLE_MAX_LENGTH = TWO_FIFTY;
 export const TASK_TITLE_LONG_THRESHOLD = EIGHTY;
 export const MOUSE_BUTTON_BACK = THREE;
 export const MOUSE_BUTTON_FORWARD = FOUR;
+export const TASK_NAVIGATION_HISTORY_LIMIT = FIFTY;
 export const TASK_REPEAT_NONE = "none";
 export const DEFAULT_TASK_REPEAT = Object.freeze({ type: TASK_REPEAT_NONE });
 export const TASK_STATUS_SCHEDULED = "scheduled";

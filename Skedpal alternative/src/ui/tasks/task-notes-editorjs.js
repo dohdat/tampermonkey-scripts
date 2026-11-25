@@ -6,6 +6,7 @@ import {
 } from "./task-notes-editorjs-data.js";
 import { setupTaskNotesChecklistSelection } from "./task-notes-checklist-selection.js";
 import {
+  closeIconSvg,
   grammarSuccessIconSvg,
   TASK_CHECKLIST_TITLE_CONTROL_LABEL,
   TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR
@@ -173,6 +174,24 @@ async function loadEditorJsModules() {
   return { EditorJS, Header, EditorjsList, Code };
 }
 
+class TaskNotesDeleteTune {
+  static isTune = true;
+
+  constructor({ api }) {
+    this.api = api;
+  }
+
+  render() {
+    return {
+      name: "delete",
+      title: this.api.i18n.t("Delete"),
+      icon: closeIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-delete-block-icon" '),
+      closeOnActivate: true,
+      onActivate: () => this.api.blocks.delete()
+    };
+  }
+}
+
 function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange) {
   class TaskNotesHeaderTool extends Header {
     setLevel(level) {
@@ -223,6 +242,7 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleCh
   }
 
   return {
+    delete: { class: TaskNotesDeleteTune },
     header: {
       class: TaskNotesHeaderTool,
       inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
@@ -402,7 +422,7 @@ function buildTaskNotesEditorConfig({
     i18n: {
       messages: {
         ui: { popover: { Filter: "Find an action" } },
-        blockTunes: { delete: { Delete: "Delete block", "Click to delete": "Confirm deletion" } }
+        blockTunes: { delete: { Delete: "Delete block" } }
       }
     },
     inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
@@ -421,6 +441,17 @@ function queueNotesPreview(editor, onNotesChange, isCurrentPreview) {
   }).catch((error) => {
     console.warn("Failed to preview task notes.", error);
   });
+}
+
+function destroyTaskNotesEditor(editor) {
+  if (typeof editor?.destroy === "function") {
+    editor.destroy();
+  } else if (editor?.isReady) {
+    // Editor.js exposes destroy only once its public API is ready.
+    void editor.isReady
+      .then(() => editor.destroy?.())
+      .catch((error) => console.warn("Failed to tear down task notes editor.", error));
+  }
 }
 
 export function mountTaskNotesEditorJs(options) {
@@ -445,7 +476,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
   }
   const enqueueSave = createNotesSaveQueue(flushSave);
   function queueSave() {
-    if (clearing || renderingNormalizedNotes) {return;}
+    if (destroyed || clearing || renderingNormalizedNotes) {return;}
     const saveImmediately = shouldFlushNextChange; shouldFlushNextChange = false;
     setHolderState(holder, "dirty");
     notesPreviewVersion += 1;
@@ -474,7 +505,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
         Code,
         task,
         onChecklistTitleChange,
-        onReady: () => setHolderState(holder, "ready"),
+        onReady: () => !destroyed && setHolderState(holder, "ready"),
         onChange: queueSave
       }));
     } catch (error) {
@@ -499,7 +530,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
     destroyed = true;
     cleanupChecklistSelection();
     cleanupHolderEvents();
-    editor?.destroy?.();
+    destroyTaskNotesEditor(editor);
     editor = null;
   }
   cleanup.flushPendingChanges = async function flushPendingChanges() { clearPendingSaveTimer(); await enqueueSave(editor, notesPreviewVersion); };

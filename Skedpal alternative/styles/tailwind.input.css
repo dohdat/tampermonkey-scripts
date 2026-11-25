@@ -455,7 +455,6 @@ body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-
 .task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover-item:hover,.task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover-item--focused{background:rgba(var(--color-slate-400-rgb),.13)!important;color:var(--color-slate-100)!important}
 .task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover-item-separator{padding-block:var(--size-3px)}
 .task-notes-editorjs .ce-settings .ce-popover-item[data-item-name="delete"] :is(.ce-popover-item__title,.ce-popover-item__icon){color:color-mix(in srgb,var(--color-red-400) 68%,var(--color-slate-100))}
-.task-notes-editorjs .ce-settings .ce-popover-item--confirmation[data-item-name="delete"]{background:rgba(var(--color-red-400-rgb),.14)!important}
 [data-test-skedpal="task-notes-strikethrough-tool"]{display:inline-flex;align-items:center;justify-content:center}
 [data-test-skedpal="task-notes-underline-tool"]{display:inline-flex;align-items:center;justify-content:center}
 [data-test-skedpal="task-notes-underline-icon"]{font-weight:var(--font-weight-bold);text-decoration:underline;text-underline-offset:var(--size-2px)}

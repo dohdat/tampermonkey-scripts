@@ -448,6 +448,17 @@ describe("navigation", () => {
     assert.strictEqual(state.navIndex, 1);
   });
 
+  it("keeps only the latest 50 task navigation entries", () => {
+    for (let i = 0; i < 60; i += 1) {
+      navigation.pushNavigation({ type: "section", sectionId: `section-${i}` });
+    }
+
+    assert.strictEqual(state.navStack.length, 50);
+    assert.strictEqual(state.navStack[0].sectionId, "section-10");
+    assert.strictEqual(state.navStack[state.navIndex].sectionId, "section-59");
+    assert.strictEqual(state.navIndex, 49);
+  });
+
   it("switches from calendar to tasks and resets scroll", () => {
     const refs = setupNavDom("calendar");
 

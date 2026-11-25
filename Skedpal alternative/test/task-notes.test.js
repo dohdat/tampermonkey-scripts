@@ -940,6 +940,20 @@ describe("task notes", () => {
       assert.strictEqual(editorConfig.i18n.messages.ui.popover.Filter, "Find an action");
       assert.strictEqual(editorConfig.i18n.messages.blockTunes.delete.Delete, "Delete block");
       assert.deepEqual(editorConfig.tunes, ["moveUp", "moveDown", "delete"]);
+      const DeleteTune = editorConfig.tools.delete.class;
+      let deletes = 0;
+      const deleteAction = new DeleteTune({
+        api: {
+          i18n: { t: (key) => editorConfig.i18n.messages.blockTunes.delete[key] },
+          blocks: { delete: () => { deletes += 1; } }
+        }
+      }).render();
+      assert.strictEqual(DeleteTune.isTune, true);
+      assert.strictEqual(deleteAction.title, "Delete block");
+      assert.strictEqual(deleteAction.confirmation, undefined);
+      assert.strictEqual(deleteAction.closeOnActivate, true);
+      deleteAction.onActivate();
+      assert.strictEqual(deletes, 1);
       assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "underline", "strikethrough"]);
       assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
@@ -1232,6 +1246,48 @@ describe("task notes", () => {
       global.Element = originalElement;
       global.setTimeout = originalSetTimeout;
       global.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("destroys an Editor.js instance that becomes ready after its holder closes", async () => {
+    const originalElement = global.Element;
+    class FakeBrowserElement {}
+    const holder = new FakeBrowserElement();
+    holder.dataset = { editorState: "loading" };
+    let finishReady;
+    let destroyCalls = 0;
+    class PendingEditor {
+      constructor(config) {
+        this.isReady = new Promise((resolve) => {
+          finishReady = () => {
+            this.destroy = () => { destroyCalls += 1; };
+            config.onReady();
+            config.onChange();
+            resolve();
+          };
+        });
+      }
+    }
+    global.Element = FakeBrowserElement;
+    try {
+      const cleanup = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task: { id: "pending-editor" },
+        initialHtml: "",
+        onSave: async () => assert.fail("Closed editor must not save")
+      }, async () => ({ EditorJS: PendingEditor, Header: class {}, EditorjsList: class {}, Code: class {} }));
+      await Promise.resolve();
+
+      cleanup();
+      assert.strictEqual(destroyCalls, 0);
+      finishReady();
+      await Promise.resolve();
+      assert.strictEqual(destroyCalls, 1);
+      assert.strictEqual(holder.dataset.editorState, "loading");
+      cleanup();
+      assert.strictEqual(destroyCalls, 1);
+    } finally {
+      global.Element = originalElement;
     }
   });
 

@@ -49,10 +49,17 @@ export const CALENDAR_PATTERN_MOTIF_LAYOUT = Object.freeze([
   { scale: 0.91, offset: 0.16 },
   { scale: 0.64, offset: -0.34 }
 ]);
-export const CALENDAR_CHURCH_EXTRA_MOTIFS = Object.freeze([
-  { slot: 1, scale: 0.65, offset: 0.40, nudge: -0.11 },
-  { slot: 3, scale: 0.76, offset: 0.36, nudge: 0.13 },
-  { slot: 5, scale: 0.59, offset: 0.42, nudge: -0.06 }
+export const CALENDAR_PATTERN_EXTRA_MOTIFS = Object.freeze([
+  { slot: 1, scale: 0.65, offset: 0.40, nudge: -0.11, tier: "tall" },
+  { slot: 3, scale: 0.76, offset: 0.36, nudge: 0.13, tier: "tall" },
+  { slot: 5, scale: 0.59, offset: 0.42, nudge: -0.06, tier: "tall" },
+  { slot: 0, scale: 0.74, offset: 0.34, nudge: 0.06, tier: "very-tall" },
+  { slot: 2, scale: 0.57, offset: 0.41, nudge: -0.10, tier: "very-tall" },
+  { slot: 4, scale: 0.70, offset: 0.38, nudge: 0.08, tier: "very-tall" }
+]);
+export const CALENDAR_PATTERN_INNER_MOTIFS = Object.freeze([
+  { progress: 0.35, scaleFactor: 0.88, nudge: -0.012, tier: "long" },
+  { progress: 0.67, scaleFactor: 0.82, nudge: 0.01, tier: "very-long" }
 ]);
 
 export const TASK_PRIORITY_COLOR_HEX = Object.freeze({

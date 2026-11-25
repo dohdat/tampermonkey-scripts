@@ -1,5 +1,6 @@
 import {
-  CALENDAR_CHURCH_EXTRA_MOTIFS,
+  CALENDAR_PATTERN_EXTRA_MOTIFS,
+  CALENDAR_PATTERN_INNER_MOTIFS,
   CALENDAR_PATTERN_MOTIF_LAYOUT,
   CALENDAR_PATTERN_SPRITE_CUTS,
   CALENDAR_PATTERN_TILE
@@ -7,7 +8,7 @@ import {
 import { HALF, ONE, ONE_HUNDRED, TWO, ZERO } from "./constants.js";
 import { hashString } from "./utils.js";
 
-function buildPatternMotif(edges, { sprite, scale, offset, inlineFraction }) {
+function buildPatternMotif(edges, { sprite, scale, offset, inlineFraction, tier }) {
   const { width: tileWidth, height: tileHeight } = CALENDAR_PATTERN_TILE;
   const start = edges[sprite];
   const width = edges[sprite + ONE] - start;
@@ -21,20 +22,34 @@ function buildPatternMotif(edges, { sprite, scale, offset, inlineFraction }) {
   motif.style.setProperty("--calendar-pattern-sprite-position", `${start / (tileWidth - width) * ONE_HUNDRED}%`);
   if (inlineFraction !== undefined) {
     motif.classList.add("calendar-event-pattern-motif--extra");
+    motif.setAttribute("data-calendar-pattern-extra-tier", tier);
     motif.style.setProperty("--calendar-pattern-motif-inline-fraction", String(inlineFraction));
   }
   return motif;
 }
 
-function appendChurchExtras(overlay, edges, layout) {
-  CALENDAR_CHURCH_EXTRA_MOTIFS.forEach(({ slot, scale, offset, nudge }) => {
+function appendExtraMotifs(overlay, edges, layout) {
+  CALENDAR_PATTERN_EXTRA_MOTIFS.forEach(({ slot, scale, offset, nudge, tier }) => {
     const nearby = layout[slot];
-    overlay.appendChild(buildPatternMotif(edges, {
-      sprite: (nearby.sprite + ONE) % (edges.length - ONE),
+    const spriteCount = edges.length - ONE;
+    const opposite = {
+      sprite: (nearby.sprite + ONE) % spriteCount,
       scale,
       offset: nearby.offset < ZERO ? offset : -offset,
-      inlineFraction: (slot + HALF + nudge) / layout.length
-    }));
+      inlineFraction: (slot + HALF + nudge) / layout.length,
+      tier
+    };
+    overlay.appendChild(buildPatternMotif(edges, opposite));
+
+    CALENDAR_PATTERN_INNER_MOTIFS.forEach(({ progress, scaleFactor, nudge, tier }, index) => {
+      overlay.appendChild(buildPatternMotif(edges, {
+        sprite: (opposite.sprite + ONE + index) % spriteCount,
+        scale: (nearby.scale + (opposite.scale - nearby.scale) * progress) * scaleFactor,
+        offset: nearby.offset + (opposite.offset - nearby.offset) * progress,
+        inlineFraction: opposite.inlineFraction + nudge,
+        tier
+      }));
+    });
   });
 }
 
@@ -53,7 +68,7 @@ function appendPatternMotifs(overlay, event, cuts) {
     return { sprite: (spriteSeed + slot) % spriteCount, scale, offset };
   });
   layout.forEach((placement) => overlay.appendChild(buildPatternMotif(edges, placement)));
-  if (event.calendarPattern === "church") {appendChurchExtras(overlay, edges, layout);}
+  appendExtraMotifs(overlay, edges, layout);
 }
 
 export function appendCalendarEventPattern(block, event) {

@@ -270,11 +270,31 @@ describe("calendar render", () => {
       position: style["--calendar-pattern-sprite-position"]
     }));
     const layout = readMotifLayout(event);
-    assert.strictEqual(layout.length, 6);
+    assert.strictEqual(layout.length, 24);
     assert.ok(new Set(layout.map(({ scale }) => scale)).size > 1);
     assert.ok(layout.some(({ offset }) => offset < 0));
     assert.ok(layout.some(({ offset }) => offset > 0));
     assert.strictEqual(new Set(layout.map(({ position }) => position)).size, 3);
+    const extraMotifs = findByTestId(pattern, "calendar-event-pattern-motif")
+      .filter(({ className }) => className.includes("calendar-event-pattern-motif--extra"));
+    const tierCounts = { tall: 3, "very-tall": 3, long: 6, "very-long": 6 };
+    for (const [tier, count] of Object.entries(tierCounts)) {
+      assert.strictEqual(extraMotifs.filter(({ attributes }) => attributes["data-calendar-pattern-extra-tier"] === tier).length, count);
+    }
+    const nearbySlots = [1, 3, 5, 0, 2, 4];
+    extraMotifs.forEach(({ style }) => {
+      const inlineFraction = Number(style["--calendar-pattern-motif-inline-fraction"]);
+      assert.ok(inlineFraction > 0 && inlineFraction < 1);
+    });
+    nearbySlots.forEach((slot, index) => {
+      const [opposite, firstInner, secondInner] = extraMotifs.slice(index * 3, index * 3 + 3)
+        .map(({ style }) => Number(style["--calendar-pattern-motif-offset"]));
+      const original = layout[slot].offset;
+      const firstProgress = (firstInner - original) / (opposite - original);
+      const secondProgress = (secondInner - original) / (opposite - original);
+      assert.ok(original * opposite < 0);
+      assert.ok(firstProgress > 0 && firstProgress < secondProgress && secondProgress < 1);
+    });
 
     state.calendarViewMode = "month";
     await renderCalendar([patternedTask]);
@@ -284,16 +304,7 @@ describe("calendar render", () => {
 
     await renderCalendar([{ ...patternedTask, calendarPattern: "church" }]);
     const [churchMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
-    const churchMotifs = findByTestId(churchMonthEvent, "calendar-event-pattern-motif");
-    assert.strictEqual(churchMotifs.length, 9);
-    const churchExtras = churchMotifs.filter(({ className }) => className.includes("calendar-event-pattern-motif--extra"));
-    assert.strictEqual(churchExtras.length, 3);
-    churchExtras.forEach(({ style }, index) => {
-      const inlineFraction = Number(style["--calendar-pattern-motif-inline-fraction"]);
-      assert.ok(inlineFraction > 0 && inlineFraction < 1);
-      const nearby = churchMotifs[index * 2 + 1];
-      assert.ok(Number(style["--calendar-pattern-motif-offset"]) * Number(nearby.style["--calendar-pattern-motif-offset"]) < 0);
-    });
+    assert.strictEqual(readMotifLayout(churchMonthEvent).length, layout.length);
 
     await renderCalendar([{ ...patternedTask, calendarPattern: "important" }]);
     const [importantMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");

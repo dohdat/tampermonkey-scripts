@@ -59,6 +59,25 @@ describe("task calendar pattern picker", () => {
     assert.match(css, /\.calendar-month-event \.calendar-event-pattern,\.task-calendar-pattern-preview\{--calendar-pattern-tile-height:var\(--size-38px\)/);
   });
 
+  it("blends the themed backgrounds with the event color in calendar cards and previews", () => {
+    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
+    const artwork = css.match(/\.calendar-event-pattern::?before,\.task-calendar-pattern-preview::?before\{[^}]+\}/)?.[0];
+    assert.ok(artwork);
+    assert.match(artwork, /background-color:var\(--calendar-pattern-surface,color-mix\(in srgb,var\(--calendar-pattern-fill,var\(--color-slate-800\)\) 36%,var\(--calendar-pattern-tint,var\(--color-slate-800\)\)\)\)/);
+
+    const tints = {
+      travelling: "var(--color-blue-400)",
+      eating: "var(--color-orange-400)",
+      exercise: "var(--color-green-300)",
+      study: "var(--color-purple-500)",
+      celebration: "color-mix(in srgb,var(--color-yellow-400) 74%,rgb(var(--color-white-rgb)))"
+    };
+    for (const [pattern, tint] of Object.entries(tints)) {
+      const rule = css.match(new RegExp(`\\.calendar-event\\[data-calendar-pattern=${pattern}\\],\\.task-calendar-pattern-control:has\\(option\\[value=${pattern}\\]:checked\\)\\{[^}]+\\}`))?.[0];
+      assert.ok(rule?.includes(`--calendar-pattern-tint:${tint}`), `${pattern} should use its themed background`);
+    }
+  });
+
   it("ships a wide transparent cartoon tile for every pattern in the calendar and picker", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
     const revisions = { warning: "cartoon", important: "cartoon", church: "gold-line-art" };
@@ -82,14 +101,21 @@ describe("task calendar pattern picker", () => {
   it("uses a white surface behind Church artwork on events and in the picker", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
     assert.match(css, /\.calendar-event\[data-calendar-pattern=church\],\.task-calendar-pattern-control:has\(option\[value=church\]:checked\)\{[^}]*--calendar-pattern-surface:rgb\(var\(--color-white-rgb\)\);--calendar-pattern-opacity:1\}/);
+  });
+
+  it("reveals more motifs as wide event cards grow taller", () => {
+    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
     assert.match(css, /\.calendar-event-pattern-motif--extra\{display:none;position:absolute/);
-    assert.match(css, /@container calendar-pattern\s*\(min-height:8rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\{display:block\}/);
+    assert.match(css, /@container calendar-pattern\s*\(min-height:8rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\[data-calendar-pattern-extra-tier=tall\]\{display:block\}/);
+    assert.match(css, /@container calendar-pattern\s*\(min-height:13rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\[data-calendar-pattern-extra-tier=very-tall\]\{display:block\}/);
+    assert.match(css, /@container calendar-pattern\s*\(min-height:22rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\[data-calendar-pattern-extra-tier=long\]\{display:block\}/);
+    assert.match(css, /@container calendar-pattern\s*\(min-height:29rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\[data-calendar-pattern-extra-tier=very-long\]\{display:block\}/);
   });
 
   it("layers the Warning stickers over black and yellow safety stripes", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
     assert.match(css, /\.calendar-event\[data-calendar-pattern=warning\][^{]*\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-warning\.png\?v=cartoon\);--calendar-pattern-backdrop:repeating-linear-gradient\(45deg,color-mix\(in srgb,var\(--color-yellow-400\) 76%,var\(--color-warning-stripe-dark\)\) 0 10px,var\(--color-warning-stripe-dark\) 10px 20px\)/);
-    assert.match(css, /\.calendar-event-pattern--scattered::?before\{background-image:var\(--calendar-pattern-backdrop,none\)\}/);
+    assert.match(css, /\.calendar-event-pattern--scattered::?before\{background-image:var\(--calendar-pattern-backdrop,none\);background-size:100% 100%\}/);
   });
 
   it("uses a single row of Important badges on a red surface", () => {

@@ -155,7 +155,7 @@ function findByTestAttr(root, value) {
   return null;
 }
 
-function setupTaskTemplateLayout() {
+function setupTaskPropertyLayout() {
   const wrap = elementMap.get("task-form-wrap");
   const add = (testId, parent = wrap) => {
     const node = new FakeElement();
@@ -2920,6 +2920,7 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-template-select").value, "tpl-1");
     assert.strictEqual(elementMap.get("task-subtask-schedule").value, "sequential");
 
+    const { wrap, properties, group, zone, related, links } = setupTaskPropertyLayout();
     startSubtaskFromTask({
       id: "parent-1",
       section: "s1",
@@ -2935,6 +2936,11 @@ describe("sections ui", () => {
       subtaskScheduleMode: "sequential-single"
     }, { switchView: false });
 
+    assert.strictEqual(elementMap.get("task-modal-title").textContent, "Add subtask");
+    assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
+    assert.strictEqual(properties.hidden, false);
+    assert.strictEqual(zone.parentNode, group);
+    assert.strictEqual(links.parentNode, related);
     assert.strictEqual(elementMap.get("task-id").value, "");
     assert.strictEqual(elementMap.get("task-parent-id").value, "parent-1");
     assert.strictEqual(elementMap.get("task-title").value, "");
@@ -2959,6 +2965,9 @@ describe("sections ui", () => {
     startSubtaskFromTask({ id: "parent-3", durationMin: 30 }, { switchView: false });
     assert.strictEqual(elementMap.get("task-section").value, "");
     assert.strictEqual(elementMap.get("task-subsection").value, "");
+    resetTaskForm(true);
+    assert.strictEqual(wrap.dataset.taskPropertyLayout, undefined);
+    assert.strictEqual(elementMap.get("task-modal-title").textContent, "Plan a new task");
   });
 
   it("opens task edit directly and by task id", async () => {
@@ -3140,7 +3149,7 @@ describe("sections ui", () => {
   });
 
   it("uses the task property layout for new and existing templates and their subtasks", () => {
-    const { wrap, properties, group, zone, related, links, templateField } = setupTaskTemplateLayout();
+    const { wrap, properties, group, zone, related, links, templateField } = setupTaskPropertyLayout();
     const template = { id: "tpl-1" };
 
     for (const openEditor of [

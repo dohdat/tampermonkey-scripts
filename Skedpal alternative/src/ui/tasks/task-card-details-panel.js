@@ -11,6 +11,13 @@ import { state } from "../state/page-state.js";
 import { buildTaskCreatedHelper, buildTaskNotesDetails } from "./task-card-details.js";
 import { buildDetailItemElement, buildTaskMeta } from "./task-card-detail-meta.js";
 
+export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
+  if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
+  const cleanupEntries = [...cleanupMap.values()];
+  cleanupMap.clear();
+  cleanupEntries.forEach((cleanup) => cleanup?.());
+}
+
 function resolveExternalCalendarLabel(timeMapId) {
   const calendarId = String(timeMapId || "").slice(EXTERNAL_CALENDAR_TIMEMAP_PREFIX.length);
   if (!calendarId) {return "External calendar";}

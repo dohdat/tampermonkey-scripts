@@ -273,6 +273,38 @@ describe("task list menu", () => {
     assert.strictEqual(handleTaskMenuToggle({}, toggle), false);
   });
 
+  it("cleans up when the open task card is removed", () => {
+    const { root, toggle, menu } = buildTaskMenuDom();
+    const listeners = installDomStub(root);
+    let onMutation;
+    let disconnected = false;
+    menu.isConnected = true;
+    menu.ownerDocument = {
+      body: root,
+      defaultView: {
+        MutationObserver: class {
+          constructor(callback) {onMutation = callback;}
+          observe(target, options) {
+            assert.strictEqual(target, root);
+            assert.deepStrictEqual(options, { childList: true, subtree: true });
+          }
+          disconnect() {disconnected = true;}
+        }
+      }
+    };
+
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }, toggle), true);
+    onMutation();
+    assert.strictEqual(state.taskMenuOpenId, "task-1");
+
+    menu.isConnected = false;
+    onMutation();
+    assert.strictEqual(state.taskMenuOpenId, "");
+    assert.strictEqual(listeners.size, 0);
+    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
+    assert.strictEqual(disconnected, true);
+  });
+
   it("positions the menu above a low toggle so actions stay visible", () => {
     const { root, toggle, menu } = buildTaskMenuDom();
     toggle.getBoundingClientRect = () => ({

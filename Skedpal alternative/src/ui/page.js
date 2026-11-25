@@ -30,13 +30,15 @@ import { applyTheme } from "./theme.js";
 import { registerEventListeners } from "./page-listeners.js";
 import { pinCurrentExtensionTabFromUrl } from "./tab-pin.js";
 import { initSidebarVersion } from "./app-version.js";
-import { initDialogCloseButtons } from "./icon-button.js";
+import { initDialogCloseButtons, initFieldHelpButtons } from "./icon-button.js";
+import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 
 let newTaskIntentHandled = false;
 
 async function hydrate() {
   renderDayRows(domRefs.timeMapDayRows);
   await initSettings();
+  syncTaskCustomSelects();
   const initialZoom = parseZoomFromUrl();
   if (initialZoom) {
     state.zoomFilter = initialZoom;
@@ -131,6 +133,7 @@ function markPageBooted() {
 
 applyTheme(document.documentElement, document.documentElement.dataset.themeId);
 initDialogCloseButtons();
+initFieldHelpButtons();
 initSidebarVersion();
 pinCurrentExtensionTabFromUrl();
 initViewFromUrl(parseViewFromUrl);

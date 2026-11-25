@@ -102,7 +102,7 @@ describe("task selection shortcut", () => {
   });
 
   it("reuses the selected card menu actions for single-task shortcuts", async () => {
-    const selectedCard = createFakeCard("task-1", ["task-menu-edit"]);
+    const selectedCard = createFakeCard("task-1");
     let openedMenuTaskId = "";
 
     const event = createKeyboardEvent("e");
@@ -110,6 +110,7 @@ describe("task selection shortcut", () => {
       getSelectedTaskCards: () => [selectedCard],
       openTaskActionMenu: (taskId) => {
         openedMenuTaskId = taskId;
+        selectedCard.buttons.set("task-menu-edit", createFakeActionButton());
         return true;
       }
     });

@@ -7,6 +7,7 @@ import {
   caretDownIconSvg
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
+import { registerCalendarOverflowContent } from "./calendar-overflow-content.js";
 
 function isAllDayExternalEvent(event) {
   return event?.source === "external" && Boolean(event?.allDay);
@@ -80,11 +81,11 @@ function buildAllDayOverflow(hiddenEvents, buildEventBlock) {
   const popover = document.createElement("div");
   popover.className = "calendar-all-day-overflow-popover";
   popover.setAttribute("data-test-skedpal", "calendar-all-day-overflow-popover");
-  hiddenEvents.forEach((event) => {
+  registerCalendarOverflowContent(details, popover, () => hiddenEvents.map((event) => {
     const block = buildEventBlock(event);
     block.classList.add("calendar-event--all-day-overflow-item");
-    popover.appendChild(block);
-  });
+    return block;
+  }));
   details.appendChild(popover);
   return details;
 }

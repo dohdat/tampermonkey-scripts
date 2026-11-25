@@ -448,13 +448,15 @@ export function openNewTaskWithDefaults(options = {}) {
 
 export function startSubtaskFromTask(task, options = {}) {
   resetTaskFormMode();
+  setTaskFormCopy({ ...TASK_FORM_COPY, title: "Add subtask" });
   repeatStore.repeatTarget = "task";
   setTaskFormBasics(buildSubtaskFormValues(task));
   setTaskFormSectionFields(task.section || "", task.subsection || "");
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], task.timeMapIds || []);
   renderTaskZoneOptions(task.zoneId || "");
   setTaskSubtaskScheduleMode(resolveInheritedSubtaskScheduleMode(task));
-  openTaskForm();
+  syncTaskCustomSelects();
+  openTaskForm({ propertyLayout: true });
   if (options.switchView !== false) {
     switchView("tasks");
   }

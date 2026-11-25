@@ -15,7 +15,7 @@ import {
   updateUrlWithView,
   updateUrlWithZoom
 } from "./utils.js";
-import { renderTasks } from "./tasks/tasks-render.js";
+import { releaseTaskList, renderTasks } from "./tasks/tasks-render.js";
 import { clearTaskSelection } from "./tasks/task-selection-utils.js";
 import { getSectionName, getSubsectionsFor } from "./sections-data.js";
 import { closeNotificationCenter, isTypingTarget, openNotificationCenter } from "./notifications.js";
@@ -195,10 +195,10 @@ function updateSplitToggleLabel() {
   syncSplitToggleButton(domRefs.tasksCalendarToggleBtn, state.tasksCalendarSplit);
 }
 
-function maybeRenderTasksViewOnEntry(resolvedTarget) {
+function syncTaskListForView(resolvedTarget) {
+  if (resolvedTarget === "calendar") {releaseTaskList();}
   if (resolvedTarget !== "tasks") {return;}
-  if (!state.tasksViewNeedsRender) {return;}
-  if (!domRefs.taskList) {return;}
+  if (!state.tasksViewNeedsRender || !domRefs.taskList) {return;}
   const nextSignature = buildTaskViewRenderSignature(state.tasksCache, state.tasksTimeMapsCache);
   const hasRenderedTaskDom = domRefs.taskList.childElementCount > 0;
   if (hasRenderedTaskDom && nextSignature === state.tasksViewRenderSignature) {
@@ -328,7 +328,7 @@ export function switchView(target, options = {}) {
   const shouldFocusCalendar = shouldFocusCalendarOnEntry(focusCalendar, currentView, resolvedTarget, isCalendarSplit);
   applyCalendarView(resolvedTarget, isCalendarSplit, nextCalendarAnchor, shouldFocusCalendar);
   applyViewVisibility(views, resolvedTarget, isCalendarSplit);
-  maybeRenderTasksViewOnEntry(resolvedTarget);
+  syncTaskListForView(resolvedTarget);
   const targetView = views.find((view) => view.id === resolvedTarget) || null;
   if (
     shouldReplayViewAnimation(
@@ -374,7 +374,10 @@ export function setZoomFilter(filter, options = {}) {
   state.zoomFilter = filter;
   syncFavoriteShortcutActiveState();
   if (updateUrl) {updateUrlWithZoom(filter, { replace: historyMode === "replace" });}
-  const renderZoom = () => {renderTasks(state.tasksCache, state.tasksTimeMapsCache); renderBreadcrumb(); if (record) {pushNavigation(filter);}};
+  const renderZoom = () => {
+    if (getActiveViewId(getViews()) !== "tasks") {return;}
+    renderTasks(state.tasksCache, state.tasksTimeMapsCache); renderBreadcrumb(); if (record) {pushNavigation(filter);}
+  };
   if (deferRender && typeof requestAnimationFrame === "function") {requestAnimationFrame(renderZoom); return;}
   renderZoom();
 }

@@ -88,6 +88,11 @@ export const GOOGLE_CALENDAR_EVENT_COLORS = Object.freeze([
 
 export const GOOGLE_CALENDAR_SYNC_LOOKBACK_DAYS = 3;
 export const GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS = 7;
+export const GOOGLE_CALENDAR_SETTING_HELP = Object.freeze({
+  sync: "Copies scheduled SkedPal tasks to this Google Calendar as events. The Sync window controls how far ahead to copy.",
+  tasks: "Imports events from this calendar as SkedPal tasks. Use the calendar’s advanced settings to choose their default section and subsection.",
+  timemaps: "Shows this calendar under Allowed TimeMaps. Choosing it for a task lets that task overlap events on this calendar."
+});
 export const CALENDAR_DEFAULT_VIEW_MODE = "three";
 export const CALENDAR_SPLIT_VIEW_MODE = "day";
 export const BACKUP_AUTO_INTERVAL_DAYS = FOURTEEN;

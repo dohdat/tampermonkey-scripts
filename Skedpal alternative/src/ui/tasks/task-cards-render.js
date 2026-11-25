@@ -1,4 +1,4 @@
-import { renderTaskCard } from "./task-card.js";
+import { buildDeferredTaskCard, renderTaskCard } from "./task-card.js";
 import { sortTasksByHierarchy, renderInBatches } from "../utils.js";
 import { groupTasksByFutureStart } from "./task-future-start.js";
 import {
@@ -50,21 +50,15 @@ export function getFutureTaskSeparatorIndex(tasks, now = new Date()) {
   return partitionTasksByFutureStart(tasks, now).separatorIndex;
 }
 
-function hideFutureTaskCard(card) {
-  if (!card?.dataset?.taskId) {return;}
-  if (card.hidden) {return;}
+function renderDisclosureTaskCard(task, context, collapsed, startsLater) {
+  if (!collapsed && !startsLater) {return renderTaskCard(task, context);}
+  const card = buildDeferredTaskCard(task, context);
   card.hidden = true;
   card.setAttribute("aria-hidden", "true");
   card.classList.add("hidden");
-  card.dataset.taskFutureStartHidden = "true";
-}
-
-function hideCollapsedTaskCard(card) {
-  if (!card?.dataset?.taskId) {return;}
-  card.hidden = true;
-  card.setAttribute("aria-hidden", "true");
-  card.classList.add("hidden");
-  card.dataset.taskCollapsedHidden = "true";
+  if (collapsed) {card.dataset.taskCollapsedHidden = "true";}
+  if (startsLater) {card.dataset.taskFutureStartHidden = "true";}
+  return card;
 }
 
 function buildFutureTaskSeparator(zoneId, futureTaskCount, isCollapsed) {
@@ -120,13 +114,9 @@ function appendRenderedTaskBatch(
         buildFutureTaskSeparator(futureStartZoneId, futureTaskCount, futureStartCollapsed)
       );
     }
-    const card = renderTaskCard(task, context);
-    if (context?.hasCollapsedAncestor?.(task.id)) {
-      hideCollapsedTaskCard(card);
-    }
-    if (separatorIndex !== INDEX_NOT_FOUND && taskIndex >= separatorIndex && futureStartCollapsed) {
-      hideFutureTaskCard(card);
-    }
+    const collapsed = context?.hasCollapsedAncestor?.(task.id);
+    const startsLater = separatorIndex !== INDEX_NOT_FOUND && taskIndex >= separatorIndex && futureStartCollapsed;
+    const card = renderDisclosureTaskCard(task, context, collapsed, startsLater);
     target.appendChild(card);
   });
 }

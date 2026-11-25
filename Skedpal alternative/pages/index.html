@@ -1154,9 +1154,18 @@
             <div data-test-skedpal="settings-compact-rows">
             <section class="hidden settings-general-card" aria-labelledby="general-task-preferences-title" data-test-skedpal="settings-task-organization" data-settings-panel="general">
               <h3 id="general-task-preferences-title" class="settings-general-card__title" data-test-skedpal="general-task-preferences-title">Tasks & navigation</h3>
-              <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="auto-sort-new-tasks-label">
+              <div class="settings-general-field-row settings-general-field-row--switch settings-general-switch--with-help" data-test-skedpal="auto-sort-new-tasks-label">
                 <span class="settings-general-field-copy" data-test-skedpal="auto-sort-new-tasks-copy">
-                  <span class="settings-general-field-label" data-test-skedpal="auto-sort-new-tasks-text">Auto-sort new tasks</span>
+                  <span class="field-label--with-help" data-test-skedpal="general-auto-sort-new-tasks-label-row">
+                    <label class="settings-general-field-label" for="auto-sort-new-tasks" data-test-skedpal="auto-sort-new-tasks-text">Auto-sort new tasks</label>
+                    <button
+                      type="button"
+                      data-field-help
+                      data-test-skedpal="general-auto-sort-new-tasks-help"
+                      aria-label="About auto-sort new tasks"
+                      aria-description="After you add a task, sorts the destination list’s top-level tasks by priority, with tasks that start later kept below current tasks."
+                    ></button>
+                  </span>
                   <span class="settings-general-field-help" data-test-skedpal="auto-sort-new-tasks-help">
                     Place new tasks in order after they are created
                   </span>
@@ -1174,7 +1183,7 @@
                     <span class="settings-switch__thumb" data-test-skedpal="auto-sort-new-tasks-thumb"></span>
                   </span>
                 </span>
-              </label>
+              </div>
               <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="sidebar-always-open-label">
                 <span class="settings-general-field-copy" data-test-skedpal="sidebar-always-open-copy">
                   <span class="settings-general-field-label" data-test-skedpal="sidebar-always-open-text">Always keep side panel open</span>
@@ -1349,9 +1358,18 @@
                 <h3 id="general-codex-features-title" class="settings-general-card__title" data-test-skedpal="codex-features-title">Codex tools</h3>
               </div>
               <div class="settings-general-switch-list" data-test-skedpal="codex-feature-controls">
-                <label class="settings-general-switch" data-test-skedpal="codex-chat-enabled-label">
+                <div class="settings-general-switch settings-general-switch--with-help" data-test-skedpal="codex-chat-enabled-label">
                   <span class="settings-switch__text-wrap" data-test-skedpal="codex-chat-enabled-copy">
-                    <span class="settings-switch__label" data-test-skedpal="codex-chat-enabled-text">Codex Chat & Skills</span>
+                    <span class="field-label--with-help" data-test-skedpal="general-codex-chat-label-row">
+                      <label class="settings-switch__label" for="codex-chat-enabled" data-test-skedpal="codex-chat-enabled-text">Codex Chat &amp; Skills</label>
+                      <button
+                        type="button"
+                        data-field-help
+                        data-test-skedpal="general-codex-chat-help"
+                        aria-label="About codex chat &amp; skills"
+                        aria-description="Shows the Codex chat panel and enables Chat Skills in Settings, where you can manage reusable instructions for chat."
+                      ></button>
+                    </span>
                   </span>
                   <span class="settings-switch__control" data-test-skedpal="codex-chat-enabled-control">
                     <input
@@ -1367,10 +1385,19 @@
                       <span class="settings-switch__thumb" data-test-skedpal="codex-chat-enabled-thumb"></span>
                     </span>
                   </span>
-                </label>
-                <label class="settings-general-switch" data-test-skedpal="fix-grammar-enabled-label">
+                </div>
+                <div class="settings-general-switch settings-general-switch--with-help" data-test-skedpal="fix-grammar-enabled-label">
                   <span class="settings-switch__text-wrap" data-test-skedpal="fix-grammar-enabled-copy">
-                    <span class="settings-switch__label" data-test-skedpal="fix-grammar-enabled-text">Fix grammar</span>
+                    <span class="field-label--with-help" data-test-skedpal="general-fix-grammar-label-row">
+                      <label class="settings-switch__label" for="fix-grammar-enabled" data-test-skedpal="fix-grammar-enabled-text">Fix grammar</label>
+                      <button
+                        type="button"
+                        data-field-help
+                        data-test-skedpal="general-fix-grammar-help"
+                        aria-label="About fix grammar"
+                        aria-description="Shows the Fix grammar button on task titles. It rewrites the title when you use the button."
+                      ></button>
+                    </span>
                   </span>
                   <span class="settings-switch__control" data-test-skedpal="fix-grammar-enabled-control">
                     <input
@@ -1386,7 +1413,7 @@
                       <span class="settings-switch__thumb" data-test-skedpal="fix-grammar-enabled-thumb"></span>
                     </span>
                   </span>
-                </label>
+                </div>
               </div>
             </section>
 
@@ -1396,7 +1423,16 @@
               </div>
               <div class="settings-general-editor-row" data-test-skedpal="notepad-auto-open-label">
                 <div class="settings-general-field-copy" data-test-skedpal="notepad-auto-open-copy">
-                  <label for="notepad-auto-open-patterns" class="settings-general-field-label" data-test-skedpal="notepad-auto-open-label-text">Website URL patterns</label>
+                  <span class="field-label--with-help" data-test-skedpal="general-notepad-patterns-label-row">
+                    <label for="notepad-auto-open-patterns" class="settings-general-field-label" data-test-skedpal="notepad-auto-open-label-text">Website URL patterns</label>
+                    <button
+                      type="button"
+                      data-field-help
+                      data-test-skedpal="general-notepad-patterns-help"
+                      aria-label="About website url patterns"
+                      aria-description="Matches patterns against the full page URL. For example, ^https://example\.com/ matches HTTPS pages on example.com. Leave the list empty to turn off auto-open."
+                    ></button>
+                  </span>
                   <span id="notepad-auto-open-hint" class="settings-general-field-help" data-test-skedpal="notepad-auto-open-hint">Enter one regular expression per line. Matching websites open Notepad beside them.</span>
                 </div>
                 <textarea
@@ -1410,7 +1446,16 @@
               </div>
               <div class="settings-general-editor-row" data-test-skedpal="notepad-auto-open-page-url-label">
                 <div class="settings-general-field-copy" data-test-skedpal="notepad-auto-open-page-url-copy">
-                  <label for="notepad-auto-open-page-url" class="settings-general-field-label" data-test-skedpal="notepad-auto-open-page-url-label-text">Notepad page URL</label>
+                  <span class="field-label--with-help" data-test-skedpal="general-notepad-page-url-label-row">
+                    <label for="notepad-auto-open-page-url" class="settings-general-field-label" data-test-skedpal="notepad-auto-open-page-url-label-text">Notepad page URL</label>
+                    <button
+                      type="button"
+                      data-field-help
+                      data-test-skedpal="general-notepad-page-url-help"
+                      aria-label="About notepad page url"
+                      aria-description="Sets the page opened by matching websites and by the Open Notepad right-click action."
+                    ></button>
+                  </span>
                   <span id="notepad-auto-open-page-url-hint" class="settings-general-field-help" data-test-skedpal="notepad-auto-open-page-url-hint">Leave blank to use the default Notepad page.</span>
                 </div>
                 <input
@@ -1469,9 +1514,18 @@
                 </label>
                 <div class="settings-general-field-row" data-test-skedpal="stale-one-off-task-days-label">
                   <div class="settings-general-field-copy" data-test-skedpal="stale-one-off-task-days-copy">
-                    <label class="settings-general-field-label" for="stale-one-off-task-days" data-test-skedpal="stale-one-off-task-days-text">One-off task alerts</label>
+                    <span class="field-label--with-help" data-test-skedpal="general-one-off-task-alerts-label-row">
+                      <label class="settings-general-field-label" for="stale-one-off-task-days" data-test-skedpal="stale-one-off-task-days-text">One-off task alerts</label>
+                      <button
+                        type="button"
+                        data-field-help
+                        data-test-skedpal="general-one-off-task-alerts-help"
+                        aria-label="About one-off task alerts"
+                        aria-description="Shows a notification when an unfinished, unscheduled one-time task has been in the backlog for this many days."
+                      ></button>
+                    </span>
                     <span id="stale-one-off-task-days-help" class="settings-general-field-help" data-test-skedpal="stale-one-off-task-days-help">
-                      Alert before one-time tasks are due
+                      Flag old, unscheduled one-time tasks
                     </span>
                   </div>
                   <span class="settings-general-inline-input" data-test-skedpal="stale-one-off-task-days-input-row">
@@ -1482,7 +1536,7 @@
                       max="365"
                       class="settings-general-number-input"
                       data-test-skedpal="stale-one-off-task-days-input"
-                      aria-label="Days before a one-off task is marked stale"
+                      aria-label="Days in backlog before a one-off task alert"
                       aria-describedby="stale-one-off-task-days-help"
                     />
                     <span class="settings-general-unit" data-test-skedpal="stale-one-off-task-days-suffix">days</span>
@@ -2065,7 +2119,16 @@
                 <div class="settings-general-form" data-test-skedpal="settings-reschedule">
                   <div class="settings-general-field-row" data-test-skedpal="reschedule-grid">
                     <div class="settings-general-field-copy" data-test-skedpal="horizon-copy">
-                      <label class="settings-general-field-label" for="horizon" data-test-skedpal="horizon-label">Planning window</label>
+                      <span class="field-label--with-help" data-test-skedpal="scheduling-planning-window-label-row">
+                        <label class="settings-general-field-label" for="horizon" data-test-skedpal="horizon-label">Planning window</label>
+                        <button
+                          type="button"
+                          data-field-help
+                          data-test-skedpal="scheduling-planning-window-help"
+                          aria-label="About planning window"
+                          aria-description="Sets how many days ahead SkedPal looks for available time on each scheduling run. Later tasks can be scheduled as the window moves forward."
+                        ></button>
+                      </span>
                       <span class="settings-general-field-help" data-test-skedpal="horizon-help">
                         Tasks beyond this are counted outside the horizon
                       </span>
@@ -2085,7 +2148,16 @@
                   </div>
                   <div class="settings-general-field-row" data-test-skedpal="schedule-group-window-row">
                     <div class="settings-general-field-copy" data-test-skedpal="schedule-group-window-copy">
-                      <label class="settings-general-field-label" for="schedule-group-window-days" data-test-skedpal="schedule-group-window-label">Group window</label>
+                      <span class="field-label--with-help" data-test-skedpal="scheduling-group-window-label-row">
+                        <label class="settings-general-field-label" for="schedule-group-window-days" data-test-skedpal="schedule-group-window-label">Group window</label>
+                        <button
+                          type="button"
+                          data-field-help
+                          data-test-skedpal="scheduling-group-window-help"
+                          aria-label="About group window"
+                          aria-description="Uses the dates tasks in a batch would land on individually. A 4-day window starting Monday includes Monday through Thursday. If the tasks fit, SkedPal tries to place them on the same day."
+                        ></button>
+                      </span>
                       <span class="settings-general-field-help" data-test-skedpal="schedule-group-window-help">
                         Grouped tasks are pulled together when their natural dates land within this many days
                       </span>
@@ -2104,9 +2176,18 @@
                     </span>
                   </div>
                   <div class="settings-general-separator" data-test-skedpal="planning-automation-separator"></div>
-                  <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="auto-reschedule-enabled-label">
+                  <div class="settings-general-field-row settings-general-field-row--switch settings-general-switch--with-help" data-test-skedpal="auto-reschedule-enabled-label">
                     <span class="settings-general-field-copy" data-test-skedpal="auto-reschedule-enabled-copy">
-                      <span class="settings-general-field-label" data-test-skedpal="auto-reschedule-enabled-text">Turn on automatic scheduling</span>
+                      <span class="field-label--with-help" data-test-skedpal="scheduling-automatic-scheduling-label-row">
+                        <label class="settings-general-field-label" for="auto-reschedule-enabled" data-test-skedpal="auto-reschedule-enabled-text">Turn on automatic scheduling</label>
+                        <button
+                          type="button"
+                          data-field-help
+                          data-test-skedpal="scheduling-automatic-scheduling-help"
+                          aria-label="About turn on automatic scheduling"
+                          aria-description="Runs scheduling in the background at the interval below. You can also reschedule manually at any time."
+                        ></button>
+                      </span>
                       <span class="settings-general-field-help" data-test-skedpal="auto-reschedule-enabled-help">
                         Run scheduling algorithm periodically
                       </span>
@@ -2124,11 +2205,20 @@
                         <span class="settings-switch__thumb" data-test-skedpal="auto-reschedule-enabled-thumb"></span>
                       </span>
                     </span>
-                  </label>
+                  </div>
                   <div class="settings-general-nested" data-test-skedpal="auto-reschedule-label">
                     <div class="settings-general-field-row" data-test-skedpal="auto-reschedule-row">
                       <div class="settings-general-field-copy" data-test-skedpal="auto-reschedule-copy">
-                        <label class="settings-general-field-label" for="auto-reschedule-hours" data-test-skedpal="auto-reschedule-text">Run every</label>
+                        <span class="field-label--with-help" data-test-skedpal="scheduling-run-every-label-row">
+                          <label class="settings-general-field-label" for="auto-reschedule-hours" data-test-skedpal="auto-reschedule-text">Run every</label>
+                          <button
+                            type="button"
+                            data-field-help
+                            data-test-skedpal="scheduling-run-every-help"
+                            aria-label="About run every"
+                            aria-description="Sets the time between automatic runs in whole hours. Enter 2 to schedule a run every two hours. Last run shows when automation most recently finished."
+                          ></button>
+                        </span>
                         <span class="settings-general-field-help" data-test-skedpal="auto-reschedule-help">
                           <span data-test-skedpal="auto-reschedule-help-text">Reschedule tasks automatically</span>
                           <span data-test-skedpal="auto-reschedule-last-run-inline">
@@ -4425,25 +4515,52 @@
           </section>
           <section class="task-form-property-group" aria-labelledby="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults">
             <h4 class="task-form-property-group__title" id="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults-title">Task defaults</h4>
-            <label class="field" data-test-skedpal="subsection-modal-title-field">
-              <span class="field-label">Default task title</span>
+            <div class="field" data-test-skedpal="subsection-modal-title-field">
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-default-title-label-row">
+                <label for="subsection-task-title" data-test-skedpal="subsection-default-title-label">Default task title</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-default-title-help"
+                  aria-label="About default task title"
+                  aria-description="Prefills the title in the Add Task form for this subsection and can prefix a title you already supplied."
+                ></button>
+              </div>
               <input
                 id="subsection-task-title"
                 placeholder="Optional task title prefix"
                 class="field-input"
                 data-test-skedpal="subsection-task-title-input"
               />
-            </label>
-            <label class="field" data-test-skedpal="subsection-modal-template-field">
-              <span class="field-label">Default template</span>
+            </div>
+            <div class="field" data-test-skedpal="subsection-modal-template-field">
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-default-template-label-row">
+                <label for="subsection-task-template" data-test-skedpal="subsection-default-template-label">Default template</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-default-template-help"
+                  aria-label="About default template"
+                  aria-description="Applies a saved template to new top-level tasks in this subsection, including the template’s subtasks."
+                ></button>
+              </div>
               <select
                 id="subsection-task-template"
                 class="field-input"
                 data-test-skedpal="subsection-task-template-select"
               ></select>
-            </label>
-            <label class="field" data-test-skedpal="subsection-modal-zone-field">
-              <span class="field-label">Default zone</span>
+            </div>
+            <div class="field" data-test-skedpal="subsection-modal-zone-field">
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-default-zone-label-row">
+                <label for="subsection-task-zone" data-test-skedpal="subsection-default-zone-label">Default zone</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-default-zone-help"
+                  aria-label="About default zone"
+                  aria-description="Assigns new tasks here to a zone so they share its daily or weekly scheduling limit."
+                ></button>
+              </div>
               <select
                 id="subsection-task-zone"
                 class="field-input"
@@ -4453,9 +4570,18 @@
                   No zone
                 </option>
               </select>
-            </label>
+            </div>
             <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">
-              <span class="field-label" data-test-skedpal="subsection-task-schedule-group-label">Task batch</span>
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-task-batch-label-row">
+                <label for="subsection-task-schedule-group-trigger" data-test-skedpal="subsection-task-schedule-group-label">Task batch</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-task-batch-help"
+                  aria-label="About task batch"
+                  aria-description="Adds new tasks here to a batch. The scheduler tries to place tasks in the same batch on the same day."
+                ></button>
+              </div>
               <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="subsection-task-schedule-group-input-wrap">
                 <input
                   id="subsection-task-schedule-group-name"
@@ -4474,7 +4600,7 @@
                 >
                   <span
                     id="subsection-task-schedule-group-summary"
-                    class="truncate"
+                    class="truncate task-schedule-group-summary--placeholder"
                     data-test-skedpal="subsection-task-schedule-group-summary"
                   >No task batch</span>
                   <span
@@ -4794,11 +4920,20 @@
                 <option value="sequential-single">Sequential (One at a time)</option>
               </select>
             </label>
-            <label
+            <div
               class="field subsection-switch-row"
               data-test-skedpal="subsection-scheduling-disabled-field"
             >
-              <span class="field-label" data-test-skedpal="subsection-task-scheduling-disabled-label">Exclude from scheduling</span>
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-exclude-from-scheduling-label-row">
+                <label for="subsection-task-scheduling-disabled" data-test-skedpal="subsection-task-scheduling-disabled-label">Exclude from scheduling</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-exclude-from-scheduling-help"
+                  aria-label="About exclude from scheduling"
+                  aria-description="Keeps tasks in this subsection and its child subsections out of automatic scheduling."
+                ></button>
+              </div>
               <span class="settings-switch__control" data-test-skedpal="subsection-task-scheduling-disabled-control">
                 <input
                   type="checkbox"
@@ -4811,12 +4946,21 @@
                   <span class="settings-switch__thumb" data-test-skedpal="subsection-task-scheduling-disabled-thumb"></span>
                 </span>
               </span>
-            </label>
-            <label
+            </div>
+            <div
               class="field subsection-switch-row"
               data-test-skedpal="subsection-show-empty-favorite-field"
             >
-              <span class="field-label" data-test-skedpal="subsection-show-empty-favorite-label">Show empty in Favorites</span>
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-show-empty-in-favorites-label-row">
+                <label for="subsection-show-empty-favorite" data-test-skedpal="subsection-show-empty-favorite-label">Show empty in Favorites</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-show-empty-in-favorites-help"
+                  aria-label="About show empty in favorites"
+                  aria-description="Keeps this subsection visible in Favorites when it has no tasks to show, if it is marked as a favorite."
+                ></button>
+              </div>
               <span class="settings-switch__control" data-test-skedpal="subsection-show-empty-favorite-control">
                 <input
                   type="checkbox"
@@ -4829,7 +4973,7 @@
                   <span class="settings-switch__thumb" data-test-skedpal="subsection-show-empty-favorite-thumb"></span>
                 </span>
               </span>
-            </label>
+            </div>
             <div data-test-skedpal="subsection-allowed-timemaps">
               <span class="field-label" id="subsection-allowed-timemaps-label" data-test-skedpal="subsection-allowed-timemaps-label">Allowed TimeMaps</span>
               <div

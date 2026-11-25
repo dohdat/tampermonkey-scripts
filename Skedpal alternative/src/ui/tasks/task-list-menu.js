@@ -12,6 +12,7 @@ import {
   UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX
 } from "../constants.js";
+import { mountTaskActionMenuItems } from "./task-card-actions-menu.js";
 import { resetTaskMenuMovePanelFilter } from "./task-menu-move-search.js";
 import { selectSingleTask } from "./task-selection-utils.js";
 
@@ -179,10 +180,10 @@ function resolveTaskContextMenuTarget(event) {
 }
 
 function cleanupTaskMenuListeners() {
-  if (typeof state.taskMenuCleanup !== "function") {return;}
-  state.taskMenuCleanup();
+  const cleanup = state.taskMenuCleanup;
   state.taskMenuCleanup = null;
   state.taskMenuOpenId = "";
+  cleanup?.();
 }
 
 function setTaskActionSubmenuToggleState(toggleBtn, isOpen) {
@@ -289,23 +290,40 @@ function createTaskMenuHandlers(taskId, options = {}) {
 }
 
 function setupTaskMenuListeners(taskId, options = {}) {
-  if (!taskId) {return;}
-  cleanupTaskMenuListeners();
+  const { menu, toggleBtn, releaseItems } = options;
   const { onTaskMenuPointerDown, onTaskMenuKeyDown } = createTaskMenuHandlers(taskId, options);
   document.addEventListener("pointerdown", onTaskMenuPointerDown, true);
   document.addEventListener("keydown", onTaskMenuKeyDown);
+  const ownerDocument = menu.ownerDocument;
+  const ownerWindow = ownerDocument?.defaultView;
+  let observer;
+  if (ownerDocument?.body && typeof ownerWindow?.MutationObserver === "function") {
+    observer = new ownerWindow.MutationObserver(function onTaskMenuRemoved() {
+      if (!menu.isConnected) {cleanupTaskMenuListeners();}
+    });
+    observer.observe(ownerDocument.body, { childList: true, subtree: true });
+  }
   state.taskMenuCleanup = () => {
     document.removeEventListener("pointerdown", onTaskMenuPointerDown, true);
     document.removeEventListener("keydown", onTaskMenuKeyDown);
+    observer?.disconnect();
+    closeTaskActionSubmenus(menu);
+    menu.classList.add("hidden");
+    resetTaskActionMenuPosition(menu);
+    setTaskMenuOpenState(menu, false);
+    toggleBtn?.setAttribute("aria-expanded", "false");
+    releaseItems?.();
   };
   state.taskMenuOpenId = taskId;
 }
 
 function resolveTaskMenuElements(taskId, options = {}) {
+  const menu = options.menu || document.querySelector?.(`[data-task-menu="${taskId}"]`);
+  const toggleSelector = `[data-task-menu-toggle="${taskId}"]`;
   return {
-    menu: options.menu || document.querySelector?.(`[data-task-menu="${taskId}"]`),
-    toggleBtn:
-      options.toggleBtn || document.querySelector?.(`[data-task-menu-toggle="${taskId}"]`)
+    menu,
+    toggleBtn: options.toggleBtn || menu?.parentElement?.querySelector?.(toggleSelector) ||
+      document.querySelector?.(toggleSelector)
   };
 }
 
@@ -313,7 +331,8 @@ export function openTaskActionMenu(taskId, options = {}) {
   if (!taskId) {return false;}
   const { menu, toggleBtn } = resolveTaskMenuElements(taskId, options);
   if (!menu) {return false;}
-  closeTaskActionMenus(taskId);
+  closeTaskActionMenus();
+  const releaseItems = mountTaskActionMenuItems(menu);
   closeTaskActionSubmenus(menu);
   menu.classList.remove("hidden");
   applyTaskActionMenuPosition(
@@ -322,7 +341,7 @@ export function openTaskActionMenu(taskId, options = {}) {
   );
   setTaskMenuOpenState(menu, true);
   toggleBtn?.setAttribute("aria-expanded", "true");
-  setupTaskMenuListeners(taskId, { ...options, menu, toggleBtn });
+  setupTaskMenuListeners(taskId, { menu, toggleBtn, releaseItems });
   return true;
 }
 
@@ -355,19 +374,8 @@ export function handleTaskContextMenu(event) {
 }
 
 export function closeTaskActionMenus(exceptTaskId = "") {
-  const menus = document.querySelectorAll?.("[data-task-menu]") || [];
-  menus.forEach((menu) => {
-    if (exceptTaskId && menu.dataset.taskMenu === exceptTaskId) {return;}
-    closeTaskActionSubmenus(menu);
-    menu.classList.add("hidden");
-    resetTaskActionMenuPosition(menu);
-    setTaskMenuOpenState(menu, false);
-    const toggleBtn = document.querySelector?.(`[data-task-menu-toggle="${menu.dataset.taskMenu}"]`);
-    toggleBtn?.setAttribute("aria-expanded", "false");
-  });
-  if (!exceptTaskId || state.taskMenuOpenId !== exceptTaskId) {
-    cleanupTaskMenuListeners();
-  }
+  if (exceptTaskId && state.taskMenuOpenId === exceptTaskId) {return;}
+  cleanupTaskMenuListeners();
 }
 
 function handleMenuToggleAction(action) {

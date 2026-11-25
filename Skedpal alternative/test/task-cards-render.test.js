@@ -62,6 +62,7 @@ function installDomStubs() {
 
 installDomStubs();
 
+const { applyCollapsedTaskDomState } = await import("../src/ui/tasks/task-collapse-dom.js");
 const {
   buildFutureTaskZoneId,
   getFutureTaskSeparatorIndex,
@@ -189,7 +190,7 @@ describe("task cards render", () => {
     assert.strictEqual(container.children[1].dataset.taskId, "t2");
   });
 
-  it("keeps collapsed descendant cards mounted but hidden", () => {
+  it("builds collapsed descendant card contents only when disclosed", () => {
     const container = new FakeElement();
     const tasks = [
       { id: "parent", title: "Parent" },
@@ -207,6 +208,19 @@ describe("task cards render", () => {
     assert.strictEqual(childCard.attributes["aria-hidden"], "true");
     assert.strictEqual(childCard.classList.contains("hidden"), true);
     assert.strictEqual(childCard.dataset.taskCollapsedHidden, "true");
+    const surface = childCard.children[0];
+    assert.strictEqual(surface.children.length, 0);
+
+    global.document.querySelectorAll = () => [childCard];
+    applyCollapsedTaskDomState({
+      tasksCache: tasks,
+      tasksTimeMapsCache: [],
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set()
+    });
+    assert.strictEqual(container.children[1], childCard);
+    assert.strictEqual(childCard.hidden, false);
+    assert.ok(surface.children.length > 0);
   });
 
   it("renders tasks in batches when above the batch size", () => {

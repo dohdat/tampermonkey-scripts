@@ -261,6 +261,7 @@ describe("tooltip controller", () => {
 
     global.document._dispatch("pointerdown", { target: button });
     global.document._dispatch("focusin", { target: button });
+    global.document._dispatch("click", { target: button });
 
     const tooltip = global.document.getElementById("skedpal-ui-tooltip");
     assert.ok(tooltip);
@@ -271,6 +272,29 @@ describe("tooltip controller", () => {
 
     assert.strictEqual(tooltip.children[0].textContent, "Sort tasks");
     assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
+  it("shows click-enabled help after pointer focus suppression and hides it on blur", () => {
+    const cleanup = initTooltipController();
+    const button = global.document.createElement("button");
+    const icon = global.document.createElement("span");
+    button.setAttribute("data-skedpal-tooltip", "Sets the zone for new tasks.");
+    button.setAttribute("data-skedpal-tooltip-on-click", "true");
+    button.appendChild(icon);
+    global.document.body.appendChild(button);
+    global.document._dispatch("pointerdown", { target: icon });
+    global.document._dispatch("focusin", { target: button });
+    global.document._dispatch("click", { target: icon });
+
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.strictEqual(tooltip.children[0].textContent, "Sets the zone for new tasks.");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    global.document._dispatch("focusout", { target: button, relatedTarget: null });
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    cleanup();
+    global.document._dispatch("click", { target: icon });
+    assert.strictEqual(global.document.getElementById("skedpal-ui-tooltip"), null);
   });
 
   it("clears click focus suppression when focus lands on a non-tooltip target", () => {

@@ -1,4 +1,5 @@
 import { buildAllDayEventBlock, buildCalendarEventBlock } from "./calendar-render.js";
+import { registerCalendarOverflowContent } from "./calendar-overflow-content.js";
 import {
   addCalendarDays,
   getDayKey,
@@ -140,9 +141,9 @@ function buildMonthOverflow(hiddenEvents, dayStart, timeMapColorById) {
   const popover = document.createElement("div");
   popover.className = "calendar-month-overflow-popover";
   popover.setAttribute("data-test-skedpal", "calendar-month-overflow-popover");
-  hiddenEvents.forEach((event) => {
-    popover.appendChild(buildMonthEventBlock(event, dayStart, timeMapColorById));
-  });
+  registerCalendarOverflowContent(details, popover, () =>
+    hiddenEvents.map((event) => buildMonthEventBlock(event, dayStart, timeMapColorById))
+  );
   details.appendChild(popover);
   return details;
 }

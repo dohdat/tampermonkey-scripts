@@ -1,6 +1,7 @@
 import { TASK_FUTURE_START_SEPARATOR_TEST_ID } from "../constants.js";
 import { buildCollapsedAncestorChecker, buildParentMap } from "./tasks-render-helpers.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
+import { mountDeferredTaskCard } from "./task-card.js";
 
 function getFutureStartSeparators(zoneId = "") {
   const documentRef = globalThis.document;
@@ -16,7 +17,7 @@ function setFutureStartCardHidden(card, hidden, hasCollapsedAncestor) {
   if (!card?.dataset?.taskId) {return;}
   if (hidden) {
     if (card.dataset.taskFutureStartHidden === "true") {return;}
-    if (card.hidden) {return;}
+    if (card.hidden && card.dataset.taskCollapsedHidden !== "true") {return;}
     card.hidden = true;
     card.setAttribute("aria-hidden", "true");
     card.classList.add("hidden");
@@ -51,6 +52,7 @@ export function applyFutureStartCollapseDomState(state, zoneId = "") {
     separator.setAttribute("aria-expanded", collapsed ? "false" : "true");
     getFutureStartCards(separator).forEach((card) => {
       setFutureStartCardHidden(card, collapsed, hasCollapsedAncestor);
+      mountDeferredTaskCard(card, state);
     });
   });
   syncRenderedTasksViewSignature(state.tasksCache, state.tasksTimeMapsCache);

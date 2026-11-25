@@ -389,9 +389,42 @@ function prependTaskCardControls(taskCard, task, taskCardSurface, context, hasCh
   }
 }
 
-export function renderTaskCard(task, context) {
+const deferredTaskCards = new WeakMap();
+
+export function buildDeferredTaskCard(task, context) {
+  const card = buildTaskCardShell(task, {
+    depth: context.getTaskDepthById(task.id),
+    timeMapById: context.timeMapById
+  });
+  deferredTaskCards.set(card, { task, context });
+  return card;
+}
+
+export function mountDeferredTaskCard(card, state) {
+  const deferred = deferredTaskCards.get(card);
+  if (!deferred || card.hidden) {return;}
+  deferredTaskCards.delete(card);
+  renderTaskCard(deferred.task, {
+    ...deferred.context,
+    collapsedTasks: state.collapsedTasks,
+    expandedTaskDetails: state.expandedTaskDetails
+  }, card);
+}
+
+function getChildTasks(task, context) {
+  if (context.childrenByParent) {return context.childrenByParent.get(task.id) || [];}
+  return context.tasks.filter((candidate) => candidate.subtaskParentId === task.id);
+}
+
+function prepareTaskCardShell(task, context, existingCard, depth, hasChildren) {
+  const showCollapseHandle = hasChildren && !context.suppressCollapseTaskHandleIds?.has?.(task.id);
+  const card = existingCard || buildTaskCardShell(task, { depth, timeMapById: context.timeMapById });
+  if (showCollapseHandle) {card.classList.add("task-card-shell--has-collapse");}
+  return card;
+}
+
+export function renderTaskCard(task, context, existingCard) {
   const {
-    tasks,
     timeMapById,
     collapsedTasks,
     expandedTaskDetails,
@@ -400,19 +433,14 @@ export function renderTaskCard(task, context) {
     hideSummaryRow
   } = context;
   const now = new Date();
-  const childTasks = tasks.filter((t) => t.subtaskParentId === task.id);
+  const childTasks = getChildTasks(task, context);
   const hasChildren = childTasks.length > 0;
   const isCollapsed = collapsedTasks.has(task.id);
   const depth = getTaskDepthById(task.id);
   const baseDurationMin = Number(task.durationMin) || 0;
   const displayDurationMin = hasChildren ? computeTotalDuration(task) : baseDurationMin;
   const streak = getRepeatStreak(task);
-  const shouldSuppressCollapseHandle = context.suppressCollapseTaskHandleIds?.has?.(task.id);
-  const taskCard = buildTaskCardShell(task, {
-    depth,
-    timeMapById,
-    hasChildren: hasChildren && !shouldSuppressCollapseHandle
-  });
+  const taskCard = prepareTaskCardShell(task, context, existingCard, depth, hasChildren);
   applyTaskAddAnimation(taskCard, task, context.taskAddAnimationIds);
   const taskCardSurface = taskCard.children[0];
   prependTaskCardControls(taskCard, task, taskCardSurface, context, hasChildren, isCollapsed);

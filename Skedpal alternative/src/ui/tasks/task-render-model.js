@@ -62,7 +62,7 @@ function filterTasksByZoom(baseTasks) {
 function buildTaskCardContext(
   baseTasks,
   timeMapById,
-  computeTotalDuration,
+  childrenByParent,
   getTaskDepthById,
   hasCollapsedAncestor,
   nameLookups,
@@ -81,11 +81,12 @@ function buildTaskCardContext(
   );
   return {
     tasks: baseTasks,
+    childrenByParent,
     timeMapById,
     collapsedTasks: state.collapsedTasks,
     expandedTaskDetails: state.expandedTaskDetails,
     taskAddAnimationIds,
-    computeTotalDuration,
+    computeTotalDuration: buildDurationCalculator(childrenByParent),
     getTaskDepthById,
     hasCollapsedAncestor,
     firstOccurrenceOutOfRangeByTaskId: buildFirstOccurrenceOutOfRangeMap(baseTasks, state.settingsCache),
@@ -112,7 +113,6 @@ export function buildTaskRenderModel(tasks, timeMaps, options = {}) {
   const getTaskDepthById = buildTaskDepthGetter(parentById);
   const hasCollapsedAncestor = buildCollapsedAncestorChecker(parentById, state.collapsedTasks);
   const childrenByParent = buildChildrenByParent(baseTasks);
-  const computeTotalDuration = buildDurationCalculator(childrenByParent);
   const filteredTasks = filterTasksByZoom(baseTasks);
   const nameLookups = {
     section: buildSectionNameLookup(state.settingsCache.sections || []),
@@ -122,7 +122,7 @@ export function buildTaskRenderModel(tasks, timeMaps, options = {}) {
   const context = buildTaskCardContext(
     baseTasks,
     timeMapById,
-    computeTotalDuration,
+    childrenByParent,
     getTaskDepthById,
     hasCollapsedAncestor,
     nameLookups,

@@ -12,6 +12,14 @@ function readProjectFile(...segments) {
   return fs.readFileSync(path.join(projectRoot, ...segments), "utf8");
 }
 
+function readSettingsHelpRows(markup, section) {
+  const rows = markup.matchAll(
+    /data-test-skedpal="(?:general|scheduling)-[^"]+-label-row">\s*<label[^>]*\bfor="([^"]+)"[^>]*>[^<]+<\/label>\s*<button\s+type="button"\s+data-field-help\s+data-test-skedpal="([^"]+)"\s+aria-label="([^"]+)"\s+aria-description="([^"]+)"/g
+  );
+  return Array.from(rows, ([, control, testId, label, description]) => ({ control, testId, label, description }))
+    .filter(({ testId }) => testId.startsWith(`${section}-`));
+}
+
 describe("settings accessibility", () => {
   it("includes accessible titles and live status regions in settings markup", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
@@ -44,7 +52,7 @@ describe("settings accessibility", () => {
     assert.ok(markup.includes('data-test-skedpal="schedule-group-window-input"'));
     assert.ok(markup.includes('aria-label="Schedule group window, in days"'));
     assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input"'));
-    assert.ok(markup.includes('aria-label="Days before a one-off task is marked stale"'));
+    assert.ok(markup.includes('aria-label="Days in backlog before a one-off task alert"'));
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-checkbox"'));
     assert.ok(markup.includes('data-test-skedpal="auto-sort-new-tasks-track"'));
     assert.ok(markup.includes('aria-label="Automatically sort new tasks"'));
@@ -87,6 +95,38 @@ describe("settings accessibility", () => {
     assert.ok(modalsMarkup.includes('data-test-skedpal="task-organization-modal-status"'));
     assert.ok(modalsMarkup.includes('role="status"'));
     assert.ok(modalsMarkup.includes('aria-live="polite"'));
+  });
+
+  it("gives ambiguous General settings accessible help beside their labels in both sources", () => {
+    const partial = readSettingsHelpRows(readProjectFile("pages", "partials", "app-shell.html"), "general");
+    const index = readSettingsHelpRows(readProjectFile("pages", "index.html"), "general");
+
+    assert.deepEqual(index, partial);
+    assert.deepEqual(partial.map(({ control }) => control), [
+      "auto-sort-new-tasks",
+      "codex-chat-enabled",
+      "fix-grammar-enabled",
+      "notepad-auto-open-patterns",
+      "notepad-auto-open-page-url",
+      "stale-one-off-task-days"
+    ]);
+    const alert = partial.find(({ control }) => control === "stale-one-off-task-days");
+    assert.match(alert.description, /unscheduled one-time task.*backlog/);
+  });
+
+  it("explains planning, batching, and automatic scheduling in both sources", () => {
+    const partial = readSettingsHelpRows(readProjectFile("pages", "partials", "app-shell.html"), "scheduling");
+    const index = readSettingsHelpRows(readProjectFile("pages", "index.html"), "scheduling");
+
+    assert.deepEqual(index, partial);
+    assert.deepEqual(partial.map(({ control }) => control), [
+      "horizon", "schedule-group-window-days", "auto-reschedule-enabled", "auto-reschedule-hours"
+    ]);
+    const [planning, group, enabled, interval] = partial;
+    assert.match(planning.description, /days ahead.*scheduling run/);
+    assert.match(group.description, /4-day window.*Monday through Thursday.*same day/);
+    assert.match(enabled.description, /in the background.*reschedule manually/);
+    assert.match(interval.description, /every two hours.*Last run/);
   });
 
   it("keeps dynamic settings controls labeled in source", () => {

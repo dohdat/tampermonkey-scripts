@@ -3,7 +3,8 @@ let taskCustomSelectNodes = [];
 const TASK_CUSTOM_SELECT_QUERY = [
   ".task-modal__panel--task select.field-input:not(.sr-only)",
   ".subsection-modal__form select.field-input:not(.sr-only)",
-  "#repeat-modal select.field-input:not(.sr-only)"
+  "#repeat-modal select.field-input:not(.sr-only)",
+  "#settings select.field-input:not(.sr-only)"
 ].join(", ");
 
 function getSelectLabel(select) {
@@ -75,7 +76,13 @@ function buildCaretIcon(key) {
 }
 
 function syncCustomSelect(nodes) {
-  nodes.triggerLabel.textContent = getSelectLabel(nodes.select);
+  const valueLabel = getSelectLabel(nodes.select);
+  nodes.triggerLabel.textContent = valueLabel;
+  nodes.trigger.disabled = nodes.select.disabled;
+  const accessibleName = nodes.select.getAttribute("aria-label");
+  if (accessibleName) {
+    nodes.trigger.setAttribute("aria-label", valueLabel ? `${accessibleName}, ${valueLabel}` : accessibleName);
+  }
   nodes.menu.innerHTML = "";
   Array.from(nodes.select.options || []).forEach((option) => {
     if (option.hidden) {return;}
@@ -106,7 +113,12 @@ function enhanceSelect(select) {
   trigger.setAttribute("aria-expanded", "false");
   trigger.setAttribute("aria-controls", menuId);
   triggerLabel.className = "task-custom-select__label";
+  triggerLabel.id = `${menuId}-value`;
   triggerLabel.setAttribute("data-test-skedpal", `${key}-custom-label`);
+  const labelledBy = select.getAttribute("aria-labelledby");
+  if (labelledBy) {
+    trigger.setAttribute("aria-labelledby", `${labelledBy} ${triggerLabel.id}`);
+  }
   caret.className = "priority-dropdown__caret task-custom-select__caret";
   caret.setAttribute("data-test-skedpal", `${key}-custom-caret`);
   caret.setAttribute("aria-hidden", "true");
@@ -131,9 +143,9 @@ function enhanceSelect(select) {
   return nodes;
 }
 
-function resolveNativeTaskSelects() {
-  if (typeof document?.querySelectorAll !== "function") {return [];}
-  return [...document.querySelectorAll(TASK_CUSTOM_SELECT_QUERY)];
+function resolveNativeTaskSelects(root = document) {
+  if (typeof root?.querySelectorAll !== "function") {return [];}
+  return [...root.querySelectorAll(TASK_CUSTOM_SELECT_QUERY)];
 }
 
 function closeOtherSelects(nodesList, activeNodes = null) {
@@ -143,46 +155,68 @@ function closeOtherSelects(nodesList, activeNodes = null) {
   });
 }
 
+function setupCustomSelect(nodes) {
+  function handleTriggerClick() {
+    const isOpen = nodes.trigger.getAttribute("aria-expanded") === "true";
+    closeOtherSelects(taskCustomSelectNodes, isOpen ? null : nodes);
+    setSelectOpen(nodes, !isOpen);
+  }
+
+  function handleMenuClick(event) {
+    const option = event.target?.closest?.(".task-custom-select__option");
+    if (!option || option.disabled) {return;}
+    nodes.select.value = option.dataset.value || "";
+    nodes.select.dispatchEvent(new Event("change", { bubbles: true }));
+    syncCustomSelect(nodes);
+    closeSelect(nodes);
+  }
+
+  function handleSelectChange() {
+    syncCustomSelect(nodes);
+  }
+
+  nodes.trigger.addEventListener("click", handleTriggerClick);
+  nodes.menu.addEventListener("click", handleMenuClick);
+  nodes.select.addEventListener("change", handleSelectChange);
+  nodes.cleanup = () => {
+    nodes.trigger.removeEventListener("click", handleTriggerClick);
+    nodes.menu.removeEventListener("click", handleMenuClick);
+    nodes.select.removeEventListener("change", handleSelectChange);
+    closeSelect(nodes);
+    nodes.select.classList.remove("sr-only", "task-custom-select__native");
+    delete nodes.select.dataset.taskCustomSelectEnhanced;
+    nodes.wrap.replaceWith(nodes.select);
+  };
+}
+
+function addCustomSelects(root) {
+  resolveNativeTaskSelects(root).forEach((select) => {
+    const nodes = enhanceSelect(select);
+    if (!nodes) {return;}
+    setupCustomSelect(nodes);
+    taskCustomSelectNodes.push(nodes);
+  });
+}
+
+export function refreshTaskCustomSelects(root) {
+  if (!taskCustomSelectCleanup) {return;}
+  taskCustomSelectNodes = taskCustomSelectNodes.filter((nodes) => {
+    if (nodes.select.isConnected) {return true;}
+    nodes.cleanup();
+    return false;
+  });
+  addCustomSelects(root);
+}
+
 export function initTaskCustomSelects() {
   if (taskCustomSelectCleanup) {return taskCustomSelectCleanup;}
   if (globalThis.CSS?.supports?.("appearance", "base-select")
     && globalThis.CSS.supports("selector(select::picker(select))")) {return () => {};}
-  const nodesList = resolveNativeTaskSelects().map(enhanceSelect).filter(Boolean);
-  if (!nodesList.length) {return () => {};}
-  taskCustomSelectNodes = nodesList;
-  const cleanupFns = [];
-
-  nodesList.forEach((nodes) => {
-    function handleTriggerClick() {
-      const isOpen = nodes.trigger.getAttribute("aria-expanded") === "true";
-      closeOtherSelects(nodesList, isOpen ? null : nodes);
-      setSelectOpen(nodes, !isOpen);
-    }
-
-    function handleMenuClick(event) {
-      const option = event.target?.closest?.(".task-custom-select__option");
-      if (!option || option.disabled) {return;}
-      nodes.select.value = option.dataset.value || "";
-      nodes.select.dispatchEvent(new Event("change", { bubbles: true }));
-      syncCustomSelect(nodes);
-      closeSelect(nodes);
-    }
-
-    function handleSelectChange() {
-      syncCustomSelect(nodes);
-    }
-
-    nodes.trigger.addEventListener("click", handleTriggerClick);
-    cleanupFns.push(() => nodes.trigger.removeEventListener("click", handleTriggerClick));
-    nodes.menu.addEventListener("click", handleMenuClick);
-    cleanupFns.push(() => nodes.menu.removeEventListener("click", handleMenuClick));
-    nodes.select.addEventListener("change", handleSelectChange);
-    cleanupFns.push(() => nodes.select.removeEventListener("change", handleSelectChange));
-
-  });
+  addCustomSelects();
+  if (!taskCustomSelectNodes.length) {return () => {};}
 
   function handleDocumentClick(event) {
-    nodesList.forEach((nodes) => {
+    taskCustomSelectNodes.forEach((nodes) => {
       if (nodes.wrap.contains(event.target)) {return;}
       closeSelect(nodes);
     });
@@ -190,22 +224,16 @@ export function initTaskCustomSelects() {
 
   function handleDocumentKeydown(event) {
     if (event.key !== "Escape") {return;}
-    closeOtherSelects(nodesList);
+    closeOtherSelects(taskCustomSelectNodes);
   }
 
   document.addEventListener("click", handleDocumentClick);
-  cleanupFns.push(() => document.removeEventListener("click", handleDocumentClick));
   document.addEventListener("keydown", handleDocumentKeydown);
-  cleanupFns.push(() => document.removeEventListener("keydown", handleDocumentKeydown));
 
   taskCustomSelectCleanup = () => {
-    cleanupFns.forEach((cleanup) => cleanup());
-    nodesList.forEach((nodes) => {
-      closeSelect(nodes);
-      nodes.select.classList.remove("sr-only", "task-custom-select__native");
-      delete nodes.select.dataset.taskCustomSelectEnhanced;
-      nodes.wrap.replaceWith(nodes.select);
-    });
+    document.removeEventListener("click", handleDocumentClick);
+    document.removeEventListener("keydown", handleDocumentKeydown);
+    taskCustomSelectNodes.forEach((nodes) => nodes.cleanup());
     taskCustomSelectNodes = [];
     taskCustomSelectCleanup = null;
   };

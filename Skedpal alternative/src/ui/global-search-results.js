@@ -1,6 +1,7 @@
 import { checkboxCheckedIconSvg, checkboxIconSvg, closeIconSvg, searchIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { renderTaskCard } from "./tasks/task-card.js";
+import { setTaskActionMenuExtraAction } from "./tasks/task-card-actions-menu.js";
 import {
   buildFirstOccurrenceOutOfRangeMap,
   buildFirstOccurrenceUnscheduledMaps
@@ -218,12 +219,6 @@ function buildGlobalSearchHideResultMenuButton(entry) {
   return button;
 }
 
-function appendGlobalSearchHideResultAction(taskCard, entry) {
-  const menu = taskCard.querySelector?.("[data-task-menu]") || null;
-  if (!menu) {return;}
-  menu.appendChild(buildGlobalSearchHideResultMenuButton(entry));
-}
-
 function createGlobalSearchTaskCardNode(entry, active, taskCardContext) {
   const task = findGlobalSearchTaskById(entry?.payload?.taskId || "");
   if (!task) {
@@ -232,7 +227,8 @@ function createGlobalSearchTaskCardNode(entry, active, taskCardContext) {
   const taskCard = renderTaskCard(task, taskCardContext || buildGlobalSearchTaskCardContext());
   taskCard.className = `${taskCard.className} global-search-result-task-card`;
   configureGlobalSearchTaskSelectionButton(taskCard, task);
-  appendGlobalSearchHideResultAction(taskCard, entry);
+  const menu = taskCard.querySelector("[data-task-menu]");
+  setTaskActionMenuExtraAction(menu, () => buildGlobalSearchHideResultMenuButton(entry));
   const surface = taskCard.querySelector('[data-test-skedpal="task-card-surface"]');
   surface.dataset.globalSearchResultTaskSurface = "true";
   surface.setAttribute("data-global-search-result-task-surface", "true");

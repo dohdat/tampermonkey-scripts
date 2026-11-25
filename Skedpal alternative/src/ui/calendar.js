@@ -6,6 +6,7 @@ import {
 } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { handleCalendarAllDayToggle } from "./calendar-all-day-events.js";
+import { handleCalendarOverflowToggle } from "./calendar-overflow-content.js";
 import { persistGoogleCalendarTaskCompletionSettings } from "./google-calendar-task-completion-settings.js";
 import { addCalendarDays, addCalendarMonths, getCalendarRange, getDayKey } from "./calendar-utils.js";
 import {
@@ -538,6 +539,7 @@ export function cleanupCalendarView() {
   calendarToolbarTitleWrap?.removeEventListener?.("keydown", handleCalendarToolbarTitleKeydown);
   domRefs.calendarGrid?.removeEventListener?.("change", handleCalendarGridChange);
   domRefs.calendarGrid?.removeEventListener?.("keydown", handleCalendarGridKeydown);
+  domRefs.calendarGrid?.removeEventListener?.("toggle", handleCalendarOverflowToggle, true);
   calendarRenderVersion += 1;
   stopNowIndicatorTimer();
   cancelExternalEventsPrefetch();
@@ -578,6 +580,7 @@ export function initCalendarView(defaultViewMode = CALENDAR_DEFAULT_VIEW_MODE) {
   calendarToolbarTitleWrap?.addEventListener?.("keydown", handleCalendarToolbarTitleKeydown);
   domRefs.calendarGrid?.addEventListener?.("change", handleCalendarGridChange);
   domRefs.calendarGrid?.addEventListener?.("keydown", handleCalendarGridKeydown);
+  domRefs.calendarGrid?.addEventListener?.("toggle", handleCalendarOverflowToggle, true);
   const renderPromise = renderCalendar();
   initCalendarCreateModal({ onRender: renderCalendar });
   initCalendarEventModal();

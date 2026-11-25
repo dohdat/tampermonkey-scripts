@@ -2241,25 +2241,52 @@
           </section>
           <section class="task-form-property-group" aria-labelledby="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults">
             <h4 class="task-form-property-group__title" id="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults-title">Task defaults</h4>
-            <label class="field" data-test-skedpal="subsection-modal-title-field">
-              <span class="field-label">Default task title</span>
+            <div class="field" data-test-skedpal="subsection-modal-title-field">
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-default-title-label-row">
+                <label for="subsection-task-title" data-test-skedpal="subsection-default-title-label">Default task title</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-default-title-help"
+                  aria-label="About default task title"
+                  aria-description="Prefills the title in the Add Task form for this subsection and can prefix a title you already supplied."
+                ></button>
+              </div>
               <input
                 id="subsection-task-title"
                 placeholder="Optional task title prefix"
                 class="field-input"
                 data-test-skedpal="subsection-task-title-input"
               />
-            </label>
-            <label class="field" data-test-skedpal="subsection-modal-template-field">
-              <span class="field-label">Default template</span>
+            </div>
+            <div class="field" data-test-skedpal="subsection-modal-template-field">
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-default-template-label-row">
+                <label for="subsection-task-template" data-test-skedpal="subsection-default-template-label">Default template</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-default-template-help"
+                  aria-label="About default template"
+                  aria-description="Applies a saved template to new top-level tasks in this subsection, including the template’s subtasks."
+                ></button>
+              </div>
               <select
                 id="subsection-task-template"
                 class="field-input"
                 data-test-skedpal="subsection-task-template-select"
               ></select>
-            </label>
-            <label class="field" data-test-skedpal="subsection-modal-zone-field">
-              <span class="field-label">Default zone</span>
+            </div>
+            <div class="field" data-test-skedpal="subsection-modal-zone-field">
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-default-zone-label-row">
+                <label for="subsection-task-zone" data-test-skedpal="subsection-default-zone-label">Default zone</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-default-zone-help"
+                  aria-label="About default zone"
+                  aria-description="Assigns new tasks here to a zone so they share its daily or weekly scheduling limit."
+                ></button>
+              </div>
               <select
                 id="subsection-task-zone"
                 class="field-input"
@@ -2269,9 +2296,18 @@
                   No zone
                 </option>
               </select>
-            </label>
+            </div>
             <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">
-              <span class="field-label" data-test-skedpal="subsection-task-schedule-group-label">Task batch</span>
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-task-batch-label-row">
+                <label for="subsection-task-schedule-group-trigger" data-test-skedpal="subsection-task-schedule-group-label">Task batch</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-task-batch-help"
+                  aria-label="About task batch"
+                  aria-description="Adds new tasks here to a batch. The scheduler tries to place tasks in the same batch on the same day."
+                ></button>
+              </div>
               <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="subsection-task-schedule-group-input-wrap">
                 <input
                   id="subsection-task-schedule-group-name"
@@ -2290,7 +2326,7 @@
                 >
                   <span
                     id="subsection-task-schedule-group-summary"
-                    class="truncate"
+                    class="truncate task-schedule-group-summary--placeholder"
                     data-test-skedpal="subsection-task-schedule-group-summary"
                   >No task batch</span>
                   <span
@@ -2610,11 +2646,20 @@
                 <option value="sequential-single">Sequential (One at a time)</option>
               </select>
             </label>
-            <label
+            <div
               class="field subsection-switch-row"
               data-test-skedpal="subsection-scheduling-disabled-field"
             >
-              <span class="field-label" data-test-skedpal="subsection-task-scheduling-disabled-label">Exclude from scheduling</span>
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-exclude-from-scheduling-label-row">
+                <label for="subsection-task-scheduling-disabled" data-test-skedpal="subsection-task-scheduling-disabled-label">Exclude from scheduling</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-exclude-from-scheduling-help"
+                  aria-label="About exclude from scheduling"
+                  aria-description="Keeps tasks in this subsection and its child subsections out of automatic scheduling."
+                ></button>
+              </div>
               <span class="settings-switch__control" data-test-skedpal="subsection-task-scheduling-disabled-control">
                 <input
                   type="checkbox"
@@ -2627,12 +2672,21 @@
                   <span class="settings-switch__thumb" data-test-skedpal="subsection-task-scheduling-disabled-thumb"></span>
                 </span>
               </span>
-            </label>
-            <label
+            </div>
+            <div
               class="field subsection-switch-row"
               data-test-skedpal="subsection-show-empty-favorite-field"
             >
-              <span class="field-label" data-test-skedpal="subsection-show-empty-favorite-label">Show empty in Favorites</span>
+              <div class="field-label field-label--with-help" data-test-skedpal="subsection-show-empty-in-favorites-label-row">
+                <label for="subsection-show-empty-favorite" data-test-skedpal="subsection-show-empty-favorite-label">Show empty in Favorites</label>
+                <button
+                  type="button"
+                  data-field-help
+                  data-test-skedpal="subsection-show-empty-in-favorites-help"
+                  aria-label="About show empty in favorites"
+                  aria-description="Keeps this subsection visible in Favorites when it has no tasks to show, if it is marked as a favorite."
+                ></button>
+              </div>
               <span class="settings-switch__control" data-test-skedpal="subsection-show-empty-favorite-control">
                 <input
                   type="checkbox"
@@ -2645,7 +2699,7 @@
                   <span class="settings-switch__thumb" data-test-skedpal="subsection-show-empty-favorite-thumb"></span>
                 </span>
               </span>
-            </label>
+            </div>
             <div data-test-skedpal="subsection-allowed-timemaps">
               <span class="field-label" id="subsection-allowed-timemaps-label" data-test-skedpal="subsection-allowed-timemaps-label">Allowed TimeMaps</span>
               <div

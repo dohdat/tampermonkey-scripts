@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach } from "mocha";
+import { handleCalendarOverflowToggle } from "../src/ui/calendar-overflow-content.js";
 
 let state = null;
 let getCalendarRange = null;
@@ -57,6 +58,11 @@ class FakeElement {
     child.parentElement = this;
     this.children.push(child);
     return child;
+  }
+
+  replaceChildren(...children) {
+    this.children = [];
+    children.forEach((child) => this.appendChild(child));
   }
 
   prepend(child) {
@@ -1259,12 +1265,19 @@ describe("calendar render", () => {
     assert.strictEqual(dayCells[0].dataset.day, "2026-07-26");
     assert.ok(dayCells[0].className.includes("calendar-month-day--outside"));
     assert.strictEqual(dayLabels[6].textContent, "Aug 1");
-    assert.strictEqual(monthEvents.length, 5);
-    assert.strictEqual(monthEventDots.length, 4);
+    assert.strictEqual(monthEvents.length, 3);
+    assert.strictEqual(monthEventDots.length, 2);
     assert.strictEqual(monthEventTimes[0].textContent, "9am");
     assert.strictEqual(monthEvents[1].style.height, "");
     assert.strictEqual(overflowTriggers.length, 1);
     assert.strictEqual(overflowTriggers[0].textContent, "2 more");
+    const overflow = overflowTriggers[0].parentElement;
+    overflow.open = true;
+    handleCalendarOverflowToggle({ target: overflow });
+    assert.strictEqual(findByTestId(overflow, "calendar-month-event").length, 2);
+    overflow.open = false;
+    handleCalendarOverflowToggle({ target: overflow });
+    assert.strictEqual(findByTestId(overflow, "calendar-month-event").length, 0);
     assert.strictEqual(domRefs.calendarRangePicker.value, "month");
   });
 
@@ -1317,14 +1330,17 @@ describe("calendar render", () => {
 
     const [shelf] = findByTestId(calendarGrid, "calendar-all-day-row");
     const [toggle] = findByTestId(shelf, "calendar-all-day-label");
-    const [first, second, overflow] = findByTestId(shelf, "calendar-event");
+    const [first, second] = findByTestId(shelf, "calendar-event");
     assert.strictEqual(first.dataset.eventExternalId, "A");
     assert.strictEqual(first.style.gridColumn, "2 / 4");
     assert.strictEqual(first.style.gridRow, "1");
     assert.strictEqual(second.dataset.eventExternalId, "B");
     assert.strictEqual(second.style.gridColumn, "3 / 6");
     assert.strictEqual(second.style.gridRow, "2");
-    assert.strictEqual(overflow.dataset.eventExternalId, "C");
+    const [overflow] = findByTestId(shelf, "calendar-all-day-overflow");
+    overflow.open = true;
+    handleCalendarOverflowToggle({ target: overflow });
+    assert.strictEqual(findByTestId(overflow, "calendar-event")[0].dataset.eventExternalId, "C");
     assert.strictEqual(findByTestId(shelf, "calendar-all-day-col")[0].dataset.day, "2026-01-07");
     assert.strictEqual(toggle.attributes["aria-expanded"], "true");
     assert.strictEqual(toggle.attributes["aria-label"], "All day");
@@ -1384,11 +1400,17 @@ describe("calendar render", () => {
     const overflow = findByTestId(allDayCols[0], "calendar-all-day-overflow");
     const overflowTriggers = findByTestId(allDayCols[0], "calendar-all-day-overflow-trigger");
     const popovers = findByTestId(allDayCols[0], "calendar-all-day-overflow-popover");
+    assert.strictEqual(popovers[0].children.length, 0);
+    overflow[0].open = true;
+    handleCalendarOverflowToggle({ target: overflow[0] });
     const popoverEvents = findByTestId(popovers[0], "calendar-event");
     assert.strictEqual(visibleEvents.length, 2);
     assert.strictEqual(overflow.length, 1);
     assert.strictEqual(overflowTriggers[0].textContent, "+2 more");
     assert.strictEqual(popoverEvents.length, 2);
+    overflow[0].open = false;
+    handleCalendarOverflowToggle({ target: overflow[0] });
+    assert.strictEqual(popovers[0].children.length, 0);
   });
 
   it("uses a tighter all-day overflow cap in split view", async () => {
@@ -1416,6 +1438,9 @@ describe("calendar render", () => {
     );
     const overflowTriggers = findByTestId(allDayCols[0], "calendar-all-day-overflow-trigger");
     const popovers = findByTestId(allDayCols[0], "calendar-all-day-overflow-popover");
+    const overflow = overflowTriggers[0].parentElement;
+    overflow.open = true;
+    handleCalendarOverflowToggle({ target: overflow });
     const popoverEvents = findByTestId(popovers[0], "calendar-event");
     assert.strictEqual(visibleEvents.length, 1);
     assert.strictEqual(overflowTriggers[0].textContent, "+2 more");

@@ -1,5 +1,6 @@
+import { GOOGLE_CALENDAR_SETTING_HELP } from "../core/constants.js";
 import { GOOGLE_CALENDAR_SETTING_COLUMNS, caretDownIconSvg, removeIconSvg } from "./constants.js";
-import { buildIconButton } from "./icon-button.js";
+import { buildFieldHelpButton, buildIconButton } from "./icon-button.js";
 import { buildSwitchControl } from "./switch-control.js";
 
 export function buildCalendarOptionSwitch({ testId, calendarId, datasetKey, column, label, checked }) {
@@ -38,7 +39,22 @@ export function buildCalendarListHeader() {
   header.setAttribute("data-test-skedpal", "google-calendar-list-header");
   header.appendChild(buildCalendarColumnHeader("Calendar", "google-calendar-header-source"));
   for (const [column, label] of Object.entries(GOOGLE_CALENDAR_SETTING_COLUMNS)) {
-    header.appendChild(buildCalendarColumnHeader(label, `google-calendar-header-${column}`));
+    const columnLabel = buildCalendarColumnHeader(label, `google-calendar-header-${column}`);
+    const description = GOOGLE_CALENDAR_SETTING_HELP[column];
+    if (!description) {
+      header.appendChild(columnLabel);
+      continue;
+    }
+    const helpColumn = document.createElement("div");
+    helpColumn.className = "calendar-sync-column-help";
+    helpColumn.setAttribute("data-test-skedpal", `google-calendar-header-${column}-help-column`);
+    helpColumn.appendChild(columnLabel);
+    helpColumn.appendChild(buildFieldHelpButton({
+      label: `About ${label}`,
+      description,
+      testId: `google-calendar-header-${column}-help`
+    }));
+    header.appendChild(helpColumn);
   }
   return header;
 }

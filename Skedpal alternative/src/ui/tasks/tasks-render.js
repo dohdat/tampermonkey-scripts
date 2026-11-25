@@ -23,6 +23,7 @@ import {
 import { buildTaskViewRenderSignature } from "./task-view-signature.js";
 import { buildTaskRenderModel } from "./task-render-model.js";
 import { prewarmTaskRenderMeasurements } from "./task-render-prewarm.js";
+import { drainTaskDetailCleanupMap } from "./task-card-details-panel.js";
 import {
   buildCollapsedSubsectionTaskCount,
   countSubsectionTasks,
@@ -31,13 +32,6 @@ import {
   buildSectionActionButtons
 } from "./tasks-render-helpers.js";
 const getTaskList = () => domRefs.taskList; let taskRenderToken = 0; let prewarmedTaskRender = null; let lastTaskZoomAnimationKey = "";
-export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
-  if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
-  const cleanupEntries = [...cleanupMap.values()];
-  cleanupMap.clear();
-  cleanupEntries.forEach((cleanup) => cleanup?.());
-}
-
 function buildShouldCancel(renderToken) { return Number.isFinite(renderToken) ? () => renderToken !== taskRenderToken : null; }
 function getTaskZoomAnimationKey() {
   const filter = state.zoomFilter;
@@ -571,12 +565,26 @@ export function prewarmTaskZoomFilter(filter, tasks = state.tasksCache, timeMaps
   }
 }
 
-export function renderTasks(tasks, timeMaps) {
-  const taskList = getTaskList(); if (!taskList) {return;}
+function cleanupTaskListRuntime() {
   destroyTaskSortables();
   destroySectionSortables();
   destroyTaskVirtualizers();
   drainTaskDetailCleanupMap();
+}
+
+export function releaseTaskList() {
+  const taskList = getTaskList(); if (!taskList) {return;}
+  taskRenderToken += 1;
+  cleanupTaskListRuntime();
+  cancelTaskZoomPrewarm();
+  taskList.innerHTML = "";
+  state.tasksViewRenderSignature = "";
+  state.tasksViewNeedsRender = true;
+}
+
+export function renderTasks(tasks, timeMaps) {
+  const taskList = getTaskList(); if (!taskList) {return;}
+  cleanupTaskListRuntime();
   const wasTaskZoomRendered = hasRenderedTaskZoomView(taskList);
   taskList.innerHTML = "";
   const renderSignature = syncRenderedTasksViewSignature(tasks, timeMaps);

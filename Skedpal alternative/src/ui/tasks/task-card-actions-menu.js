@@ -24,6 +24,8 @@ import {
   buildStartFromTaskMenuItem
 } from "./task-action-menu-submenus.js";
 
+const taskActionMenus = new WeakMap();
+
 export function buildMenuToggleButton(taskId, menuId) {
   const menuToggleBtn = document.createElement("button");
   menuToggleBtn.type = "button";
@@ -134,7 +136,17 @@ export function buildTaskActionsMenu(task) {
   menu.id = `task-actions-menu-${task.id}`;
   menu.setAttribute("role", "menu");
   menu.setAttribute("data-test-skedpal", "task-actions-menu");
-  [
+  taskActionMenus.set(menu, { task });
+  return menu;
+}
+
+export function setTaskActionMenuExtraAction(menu, buildAction) {
+  const menuData = taskActionMenus.get(menu);
+  if (menuData) {menuData.buildExtraAction = buildAction;}
+}
+
+function buildTaskActionMenuItems(task) {
+  return [
     buildTaskActionButton({
       taskId: task.id,
       label: "Add subtask",
@@ -173,6 +185,14 @@ export function buildTaskActionsMenu(task) {
       testAttr: "task-menu-delete",
       showShortcutHint: false
     })
-  ].forEach((btn) => menu.appendChild(btn));
-  return menu;
+  ];
+}
+
+export function mountTaskActionMenuItems(menu) {
+  const menuData = taskActionMenus.get(menu);
+  if (!menuData) {return undefined;}
+  const items = buildTaskActionMenuItems(menuData.task);
+  if (menuData.buildExtraAction) {items.push(menuData.buildExtraAction());}
+  menu.replaceChildren(...items);
+  return () => menu.replaceChildren();
 }

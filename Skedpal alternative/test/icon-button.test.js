@@ -48,6 +48,44 @@ class FakeElement {
 }
 
 describe("icon button helper", () => {
+  it("adds distinct help to the three calendar settings columns", async () => {
+    global.document = { createElement: (tagName) => new FakeElement(tagName) };
+    const { buildCalendarListHeader } = await import("../src/ui/settings-google-calendar-layout.js");
+    const [calendar, defaultColumn, ...helpColumns] = buildCalendarListHeader().children;
+    assert.strictEqual(calendar.textContent, "Calendar");
+    assert.strictEqual(defaultColumn.textContent, "Default");
+    assert.deepEqual(helpColumns.map((column) => column.children[0].textContent), ["Sync", "Tasks", "TimeMaps"]);
+    const helpButtons = helpColumns.map((column) => column.children[1]);
+    const expected = [/scheduled SkedPal tasks.*as events/, /Imports events.*as SkedPal tasks/, /Allowed TimeMaps.*overlap events/];
+    helpButtons.forEach((button, index) => {
+      assert.strictEqual(button.type, "button");
+      assert.strictEqual(button.className, "title-icon-btn field-help-btn");
+      assert.strictEqual(button.dataset.skedpalTooltipOnClick, "true");
+      assert.match(button.getAttribute("aria-description"), expected[index]);
+      assert.strictEqual(button.getAttribute("data-skedpal-tooltip"), button.getAttribute("aria-description"));
+    });
+  });
+
+  it("initializes field help buttons with their own accessible name and tooltip text", async () => {
+    global.document = { createElement: (tagName) => new FakeElement(tagName) };
+    const { initFieldHelpButtons } = await import("../src/ui/icon-button.js");
+    const button = new FakeElement("button");
+    button.setAttribute("data-test-skedpal", "default-zone-help");
+    button.setAttribute("aria-label", "About default zone");
+    button.setAttribute("aria-description", "Sets the zone for new tasks.");
+
+    const root = { querySelectorAll: () => [button] };
+    initFieldHelpButtons(root);
+    initFieldHelpButtons(root);
+    assert.strictEqual(button.type, "button");
+    assert.strictEqual(button.className, "title-icon-btn field-help-btn");
+    assert.strictEqual(button.getAttribute("aria-label"), "About default zone");
+    assert.strictEqual(button.getAttribute("data-skedpal-tooltip"), "Sets the zone for new tasks.");
+    assert.strictEqual(button.dataset.skedpalTooltipOnClick, "true");
+    assert.strictEqual(button.children.length, 2);
+    assert.match(button.firstElementChild.innerHTML, /field-help-icon-svg/);
+  });
+
   it("builds accessible icon buttons with dataset and test ids", async () => {
     global.document = {
       createElement: (tagName) => new FakeElement(tagName)

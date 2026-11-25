@@ -80,10 +80,31 @@ describe("subsection modal layout", () => {
     );
   });
 
+  it("pairs each requested field label with accessible help for its setting", () => {
+    const markup = readSubsectionModal("index.html");
+    const rows = [...markup.matchAll(/class="field-label field-label--with-help"[^>]*>\s*<label for="([^"]+)"[^>]*>([^<]+)<\/label>\s*(<button[\s\S]*?<\/button>)/g)];
+    const expected = [
+      ["subsection-task-title", "Default task title", "prefix"],
+      ["subsection-task-template", "Default template", "subtasks"],
+      ["subsection-task-zone", "Default zone", "daily or weekly"],
+      ["subsection-task-schedule-group-trigger", "Task batch", "same day"],
+      ["subsection-task-scheduling-disabled", "Exclude from scheduling", "child subsections"],
+      ["subsection-show-empty-favorite", "Show empty in Favorites", "marked as a favorite"]
+    ];
+    assert.deepEqual(rows.map(([, control, label]) => [control, label]), expected.map(([control, label]) => [control, label]));
+    rows.forEach(([, , label, button], index) => {
+      assert.match(button, /type="button"\s+data-field-help\s+data-test-skedpal="subsection-[^"]+-help"/);
+      assert.ok(button.includes(`aria-label="About ${label.toLowerCase()}"`));
+      assert.match(button, new RegExp(`aria-description="[^"]*${expected[index][2]}[^"]*"`));
+    });
+  });
+
   it("reuses the responsive property styles and preserves inline control affordances", () => {
     const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
 
     assert.match(styles, /\.task-form-property-row\s*\{\s*display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+    assert.match(styles, /\.field-label--with-help\s*\{[^}]*align-items:center;gap:var\(--space-0-25\)/);
+    assert.match(styles, /\.subsection-modal__form \.field-label--with-help>\.field-help-btn\s*\{translate:0 calc\(var\(--size-1px\) \* 1\.5\)\}/);
     assert.match(styles, /@media \(max-width:767px\)\s*\{[^@]+\.task-form-property-row\s*\{grid-template-columns:minmax\(0,1fr\)/);
     assert.match(styles, /:is\([^)]*#subsection-name\b[^)]*\)\s*\{[^}]+font-size:var\(--font-size-tw-2xl\)/);
     assert.match(styles, /\[data-task-property-layout="true"\]>\.task-modal__panel:has\(>\.task-modal__header\)>\.task-modal__actions\s*\{[^}]+flex:0 0 auto/);

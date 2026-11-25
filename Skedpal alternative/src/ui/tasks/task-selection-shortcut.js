@@ -5,7 +5,7 @@ import {
   domRefs
 } from "../constants.js";
 import { state } from "../state/page-state.js";
-import { openTaskActionMenu } from "./task-list-menu.js";
+import { closeTaskActionMenus, openTaskActionMenu } from "./task-list-menu.js";
 import { getSelectedTaskCards, getSelectedTaskIds } from "./task-selection-utils.js";
 import { openBulkEditBanner } from "./task-bulk-edit.js";
 import {
@@ -58,12 +58,13 @@ function resolveShortcutDependencies(deps = {}) {
 function clickSingleSelectionActionButton(card, taskId, key, openTaskActionMenuFn) {
   const testAttr = TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS[key] || "";
   if (!testAttr) {return false;}
-  const actionButton = card?.querySelector?.(`[data-test-skedpal="${testAttr}"]`) || null;
-  if (!actionButton || typeof actionButton.click !== "function") {return false;}
   const menu = card?.querySelector?.(`[data-task-menu="${taskId}"]`) || null;
   const toggleBtn = card?.querySelector?.(`[data-task-menu-toggle="${taskId}"]`) || null;
-  if (menu && toggleBtn) {
-    openTaskActionMenuFn(taskId, { menu, toggleBtn });
+  if (!menu || !toggleBtn || !openTaskActionMenuFn(taskId, { menu, toggleBtn })) {return false;}
+  const actionButton = card.querySelector(`[data-test-skedpal="${testAttr}"]`);
+  if (typeof actionButton?.click !== "function") {
+    closeTaskActionMenus();
+    return false;
   }
   actionButton.click();
   return true;

@@ -439,6 +439,13 @@ function handleDocumentPointerDown() {
   hideTooltip();
 }
 
+function handleDocumentClick(event) {
+  const anchor = findTooltipTarget(event?.target);
+  if (anchor?.getAttribute("data-skedpal-tooltip-on-click") === "true") {
+    showTooltip(anchor, "focus");
+  }
+}
+
 function handleDocumentKeydown(event) {
   tooltipState.suppressNextFocusTooltip = false;
   if (event?.key === "Escape") {
@@ -478,6 +485,7 @@ export function initTooltipController() {
   document.addEventListener("focusin", handleDocumentFocusIn);
   document.addEventListener("focusout", handleDocumentFocusOut);
   document.addEventListener("pointerdown", handleDocumentPointerDown);
+  document.addEventListener("click", handleDocumentClick);
   document.addEventListener("keydown", handleDocumentKeydown);
   window.addEventListener("resize", handleViewportChange);
   window.addEventListener("scroll", handleViewportChange, true);
@@ -489,6 +497,7 @@ export function initTooltipController() {
     document.removeEventListener("focusin", handleDocumentFocusIn);
     document.removeEventListener("focusout", handleDocumentFocusOut);
     document.removeEventListener("pointerdown", handleDocumentPointerDown);
+    document.removeEventListener("click", handleDocumentClick);
     document.removeEventListener("keydown", handleDocumentKeydown);
     window.removeEventListener("resize", handleViewportChange);
     window.removeEventListener("scroll", handleViewportChange, true);

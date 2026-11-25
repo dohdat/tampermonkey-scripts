@@ -1,6 +1,7 @@
 import { caretDownIconSvg, caretRightIconSvg } from "../constants.js";
 import { buildParentMap, buildCollapsedAncestorChecker } from "./tasks-render-helpers.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
+import { mountDeferredTaskCard } from "./task-card.js";
 
 function getTaskCards() {
   const cards = globalThis.document?.querySelectorAll?.("[data-test-skedpal='task-card'][data-task-id]") || [];
@@ -11,7 +12,7 @@ function setCardCollapsedHidden(card, hidden) {
   if (!card) {return;}
   if (hidden) {
     if (card.dataset?.taskCollapsedHidden === "true") {return;}
-    if (card.hidden) {return;}
+    if (card.hidden && card.dataset.taskFutureStartHidden !== "true") {return;}
     card.hidden = true;
     card.setAttribute?.("aria-hidden", "true");
     card.classList?.add?.("hidden");
@@ -19,10 +20,11 @@ function setCardCollapsedHidden(card, hidden) {
     return;
   }
   if (card.dataset?.taskCollapsedHidden === "true") {
+    delete card.dataset.taskCollapsedHidden;
+    if (card.dataset.taskFutureStartHidden === "true") {return;}
     card.hidden = false;
     card.removeAttribute?.("aria-hidden");
     card.classList?.remove?.("hidden");
-    delete card.dataset.taskCollapsedHidden;
   }
 }
 
@@ -42,6 +44,7 @@ export function applyCollapsedTaskDomState(state) {
   const hasCollapsedAncestor = buildCollapsedAncestorChecker(parentById, state.collapsedTasks);
   getTaskCards().forEach((card) => {
     setCardCollapsedHidden(card, hasCollapsedAncestor(card.dataset.taskId));
+    mountDeferredTaskCard(card, state);
     const btn = card.querySelector?.("[data-toggle-task-collapse]");
     if (btn) {
       setTaskCollapseButtonExpanded(btn, !state.collapsedTasks.has(card.dataset.taskId));

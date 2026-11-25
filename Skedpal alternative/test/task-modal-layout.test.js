@@ -99,14 +99,16 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".timemap-editor-fallback-header>.timemap-editor-fallback-close{position:absolute;top:0;right:0}"));
   });
 
-  it("uses the placeholder color for unassigned task batch, zone, and template fields", () => {
+  it("uses the placeholder color for unassigned batch, zone, and template fields in both editors", () => {
     for (const markup of readTaskModalMarkupSources()) {
       assert.match(markup, /id="task-schedule-group-summary"\s+class="truncate task-schedule-group-summary--placeholder"/);
+      assert.match(markup, /id="subsection-task-schedule-group-summary"\s+class="truncate task-schedule-group-summary--placeholder"/);
     }
     const styles = readProjectFile("styles", "tailwind.input.css");
-    assert.match(styles, /:is\(#task-zone,#task-template-select\):has\(option\[value=""\]:checked\),/);
-    assert.match(styles, /:has\(option\[value=""\]:checked\)\+\.task-custom-select__trigger,/);
-    assert.match(styles, /#task-schedule-group-summary\.task-schedule-group-summary--placeholder\s*\{\s*color:var\(--color-slate-400\)/);
+    const emptySelect = ':is(#task-zone,#task-template-select,#subsection-task-zone,#subsection-task-template):has(option[value=""]:checked)';
+    assert.ok(styles.includes(`${emptySelect},`));
+    assert.ok(styles.includes(`${emptySelect}+.task-custom-select__trigger,`));
+    assert.match(styles, /\.task-schedule-group-summary--placeholder\s*\{\s*color:var\(--color-slate-400\)/);
   });
 
   it("gives quick-add saves a stable visual handoff", () => {

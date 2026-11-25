@@ -4001,7 +4001,7 @@ describe("global search", () => {
     const attachedTaskMenu = findByTestAttr(attachedTaskResult?.parentElement, "task-actions-menu");
     assert.ok(attachedTaskResult);
     assert.ok(attachedTaskMenu);
-    assert.ok(findByTestAttr(attachedTaskMenu, "task-menu-edit"));
+    assert.strictEqual(attachedTaskMenu.children.length, 0);
     let contextPrevented = false;
     results.listeners.contextmenu({
       target: attachedTaskResult,
@@ -4015,6 +4015,7 @@ describe("global search", () => {
     });
     assert.strictEqual(contextPrevented, true);
     assert.strictEqual(state.taskMenuOpenId, "task-p3");
+    assert.ok(findByTestAttr(attachedTaskMenu, "task-menu-edit"));
     assert.strictEqual(attachedTaskMenu.style.position, "fixed");
     assert.strictEqual(attachedTaskMenu.style.left, "304px");
     assert.strictEqual(attachedTaskMenu.style.top, "124px");
@@ -4036,6 +4037,7 @@ describe("global search", () => {
       target: hideResult
     });
     assert.strictEqual(state.taskMenuOpenId, "");
+    assert.strictEqual(attachedTaskMenu.children.length, 0);
     assert.deepStrictEqual([...state.taskSelectionIds], []);
     assert.strictEqual(matchCount.textContent, "0 matches");
     assert.strictEqual(findByTestAttr(results, "global-search-empty")?.textContent, "No matching results.");

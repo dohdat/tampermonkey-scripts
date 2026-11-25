@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
-import { describe, it, beforeEach } from "mocha";
+import { describe, it, beforeEach, afterEach } from "mocha";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -33,6 +33,10 @@ class FakeElement {
   appendChild(child) {
     this.children.push(child);
     return child;
+  }
+
+  replaceChildren(...children) {
+    this.children = children;
   }
 
   remove() {
@@ -100,7 +104,8 @@ function installDomStubs() {
 installDomStubs();
 
 const { renderTaskCard } = await import("../src/ui/tasks/task-card.js");
-const { drainTaskDetailCleanupMap } = await import("../src/ui/tasks/tasks-render.js");
+const { closeTaskActionMenus, openTaskActionMenu } = await import("../src/ui/tasks/task-list-menu.js");
+const { drainTaskDetailCleanupMap } = await import("../src/ui/tasks/task-card-details-panel.js");
 const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-updates.js");
 const {
   caretRightIconSvg,
@@ -113,10 +118,18 @@ const { buildSequentialFutureBlockedReasonMap } = await import("../src/ui/report
 const { saveTask, getAllTasks } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
+function openCardMenu(card) {
+  const menu = findByTestAttr(card, "task-actions-menu");
+  const toggleBtn = findByTestAttr(card, "task-actions-menu-toggle");
+  assert.strictEqual(menu.children.length, 0);
+  assert.strictEqual(openTaskActionMenu(menu.dataset.taskMenu, { menu, toggleBtn }), true);
+}
+
 describe("task card", () => {
   beforeEach(() => {
     installDomStubs();
   });
+  afterEach(() => closeTaskActionMenus());
   it("renders core task fields and duration", () => {
     const task = {
       id: "t1",
@@ -1272,6 +1285,7 @@ describe("task card", () => {
     const title = findByTestAttr(card, "task-title");
     const collapseBtn = findByTestAttr(card, "task-collapse-btn");
     const attachmentBtn = findByTestAttr(card, "task-attachments-btn");
+    openCardMenu(card);
     const menuDeleteBtn = findByTestAttr(card, "task-menu-delete");
 
     assert.ok(title);
@@ -1742,6 +1756,7 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(task, context);
+    openCardMenu(card);
     const remindBtn = findByTestAttr(card, "task-menu-remind");
     const priorityBtn = findByTestAttr(card, "task-menu-priority");
     const priorityPanel = findByTestAttr(card, "task-menu-priority-panel");
@@ -1828,6 +1843,10 @@ describe("task card", () => {
       ]
     );
     assert.strictEqual(card.classList.contains("task-card--reminder-alert"), true);
+    closeTaskActionMenus();
+    assert.strictEqual(menu.children.length, 0);
+    openCardMenu(card);
+    assert.notStrictEqual(findByTestAttr(card, "task-menu-edit"), editMenuBtn);
   });
 
   it("renders release hold action for individually held tasks", () => {
@@ -1857,6 +1876,7 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(task, context);
+    openCardMenu(card);
     const holdBtn = findByTestAttr(card, "task-menu-hold");
     assert.strictEqual(holdBtn.dataset.setTaskHold, task.id);
     assert.strictEqual(holdBtn.dataset.taskHoldActive, "true");
@@ -2012,6 +2032,7 @@ describe("task card", () => {
 
     try {
       const card = renderTaskCard(task, context);
+      openCardMenu(card);
       const moveBtn = findByTestAttr(card, "task-menu-move");
       const firstMoveSubsection = findByTestAttr(card, "task-bulk-edit-move-to-option-subsection");
       const currentMoveCheck = findByTestAttr(card, "task-bulk-edit-move-to-option-subsection-check");
@@ -2047,6 +2068,7 @@ describe("task card", () => {
     };
 
     const card = renderTaskCard(task, context);
+    openCardMenu(card);
     const moveBtn = findByTestAttr(card, "task-menu-move");
     const durationPanel = findByTestAttr(card, "task-menu-duration-panel");
     const minDurationPanel = findByTestAttr(card, "task-menu-min-duration-panel");

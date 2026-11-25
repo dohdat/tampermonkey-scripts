@@ -101,3 +101,30 @@ export function applyDialogCloseButton(button, label = button.getAttribute("aria
 export function initDialogCloseButtons(root = document) {
   root.querySelectorAll(`button.${DIALOG_CLOSE_BUTTON_CLASS}`).forEach((button) => applyDialogCloseButton(button));
 }
+
+export function buildFieldHelpButton({ button, label, description, testId }) {
+  if (button) {
+    button.textContent = "";
+  }
+  const help = buildIconButton({
+    button,
+    label,
+    testId,
+    preset: "fieldHelp",
+    dataset: { skedpalTooltipOnClick: true },
+    iconTestId: `${testId}-icon`,
+    labelTestId: `${testId}-accessible-label`
+  });
+  help.setAttribute("aria-description", description);
+  help.setAttribute("data-skedpal-tooltip", description);
+  return help;
+}
+
+export function initFieldHelpButtons(root = document) {
+  root.querySelectorAll("button[data-field-help]").forEach((button) => buildFieldHelpButton({
+    button,
+    label: button.getAttribute("aria-label"),
+    description: button.getAttribute("aria-description"),
+    testId: button.dataset.testSkedpal
+  }));
+}

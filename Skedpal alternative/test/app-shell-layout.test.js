@@ -1306,7 +1306,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes("Reschedule tasks automatically"));
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-last-run-inline"'));
     assert.ok(markup.includes("Last run:"));
-    assert.ok(markup.includes("Alert before one-time tasks are due"));
+    assert.ok(markup.includes("Flag old, unscheduled one-time tasks"));
     assert.ok(markup.includes("Task status"));
     assert.ok(!markup.includes('data-test-skedpal="auto-reschedule-tooltip"'));
 
@@ -1616,9 +1616,8 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".calendar-event-icon svg{display:block;width:100%;height:100%}")
     );
-    assert.ok(
-      css.includes(".calendar-event-icon--notes{color:var(--color-amber-300);opacity:1;line-height:1;vertical-align:-0.125em}")
-    );
+    assert.match(css, /\.calendar-event-icon--notes,\.task-notes-btn>span\s*\{color:var\(--color-amber-300\)\}/);
+    assert.ok(css.includes(".calendar-event-icon--notes{opacity:1;line-height:1;vertical-align:-0.125em}"));
     assert.ok(
       css.includes(".calendar-event-title-main--with-inline-icons .calendar-event-icon--notes{margin-left:var(--space-0-25);margin-right:0}")
     );
@@ -1800,9 +1799,11 @@ describe("app shell layout", () => {
 
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.match(css, /\.calendar-sync-columns\s*\{[^}]*grid-template-columns/);
-    assert.match(css, /\.calendar-sync-reminder select\.field-input\{min-inline-size:min\(11rem,100%\)/);
+    assert.match(css, /\.calendar-sync-reminder>:is\(select\.field-input:not\(\.sr-only\),\.task-custom-select\)\{min-inline-size:min\(11rem,100%\)/);
     assert.ok(css.includes('.calendar-sync-row-actions .hidden{display:none}'));
-    assert.match(css, /@container \(max-width:30rem\)\s*\{\s*\.calendar-sync-columns--heading\{display:none\}/);
+    assert.match(css, /\.calendar-sync-column-help\s*\{[^}]*align-items:center[^}]*white-space:nowrap/);
+    assert.match(css, /@container \(max-width:30rem\)\s*\{\s*\.calendar-sync-columns--heading\{grid-template-columns:repeat\(3,minmax\(max-content,1fr\)\)\}/);
+    assert.ok(css.includes(".calendar-sync-columns--heading>:not(.calendar-sync-column-help){display:none}"));
     assert.ok(css.includes(".calendar-sync-setting-caption{display:block;"));
   });
 
@@ -1820,6 +1821,14 @@ describe("app shell layout", () => {
 
     assert.match(css, /\[data-test-skedpal="settings-theme-panel"\]\s*\{[^}]*margin-inline:var\(--space-1\)/);
     assert.match(css, /\.settings-theme-grid\s*\{[^}]*repeat\(auto-fit,minmax\(min\(100%,max\(10rem,30%\)\),1fr\)\)/);
+  });
+
+  it("shares the task property dropdown trigger style with Settings", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.task-form-property-group :is\(\.field-input,\.priority-dropdown__trigger,\.task-guest-picker\),\s*:where\(#settings\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\)\s*\{[^}]*min-height:var\(--size-30px\)[^}]*border-width:0!important/);
+    assert.match(css, /:where\(#settings\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\):is\(:hover,:open,\[aria-expanded="true"\]\)\s*\{[^}]*background-color:var\(--task-form-value-hover,var\(--dropdown-hover\)\)/);
+    assert.match(css, /:where\(#settings\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\):focus-within\s*\{[^}]*background-color:var\(--task-form-value-hover,var\(--dropdown-hover\)\)/);
+    assert.match(css, /\.settings-property-row>:is\(select\.field-input:not\(\.sr-only\),\.task-custom-select\)\s*\{[^}]*width:fit-content/);
   });
 
   it("shares the compact Settings switch and its full click area", () => {

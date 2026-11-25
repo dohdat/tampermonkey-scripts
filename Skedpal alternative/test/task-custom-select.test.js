@@ -183,6 +183,7 @@ const {
   cleanupTaskCustomSelects,
   closeTaskCustomSelectMenus,
   initTaskCustomSelects,
+  refreshTaskCustomSelects,
   syncTaskCustomSelects
 } = await import("../src/ui/tasks/task-custom-select.js");
 
@@ -215,6 +216,7 @@ describe("task custom select", () => {
     assert.ok(querySelectorSelector.includes(".task-modal__panel--task select.field-input:not(.sr-only)"));
     assert.ok(querySelectorSelector.includes(".subsection-modal__form select.field-input:not(.sr-only)"));
     assert.ok(querySelectorSelector.includes("#repeat-modal select.field-input:not(.sr-only)"));
+    assert.ok(querySelectorSelector.includes("#settings select.field-input:not(.sr-only)"));
     assert.strictEqual(trigger.attributes["data-test-skedpal"], "task-repeat-select-custom-trigger");
     assert.strictEqual(trigger.children[0].textContent, "Does not repeat");
 
@@ -230,6 +232,45 @@ describe("task custom select", () => {
 
     cleanup();
     assert.strictEqual(select.classList.contains("sr-only"), false);
+  });
+
+  it("enhances replacement Settings selects and detaches listeners from removed rows", () => {
+    const { select: taskSelect } = buildSelect();
+    const { select: oldCalendarSelect } = buildSelect();
+    taskSelect.isConnected = true;
+    oldCalendarSelect.isConnected = true;
+    selects = [taskSelect, oldCalendarSelect];
+    const cleanup = initTaskCustomSelects();
+    const oldTrigger = oldCalendarSelect.parentNode.children[1];
+    oldCalendarSelect.isConnected = false;
+
+    const { select: reminderSelect } = buildSelect();
+    reminderSelect.isConnected = true;
+    reminderSelect.disabled = true;
+    reminderSelect.setAttribute("aria-label", "Default reminder");
+    const { select: colorSelect } = buildSelect();
+    colorSelect.isConnected = true;
+    colorSelect.setAttribute("aria-labelledby", "task-colors-title");
+    const root = { querySelectorAll: () => [reminderSelect, colorSelect] };
+    refreshTaskCustomSelects(root);
+
+    const reminderTrigger = reminderSelect.parentNode.children[1];
+    const colorTrigger = colorSelect.parentNode.children[1];
+    assert.strictEqual(oldTrigger.listeners.click, undefined);
+    assert.strictEqual(oldCalendarSelect.classList.contains("sr-only"), false);
+    assert.strictEqual(taskSelect.classList.contains("sr-only"), true);
+    assert.strictEqual(reminderTrigger.disabled, true);
+    assert.strictEqual(reminderTrigger.getAttribute("aria-label"), "Default reminder, Does not repeat");
+    assert.strictEqual(colorTrigger.getAttribute("aria-labelledby"), `task-colors-title ${colorTrigger.children[0].id}`);
+    reminderSelect.disabled = false;
+    reminderSelect.value = "custom";
+    syncTaskCustomSelects();
+    assert.strictEqual(reminderTrigger.disabled, false);
+    assert.strictEqual(reminderTrigger.getAttribute("aria-label"), "Default reminder, Saved pattern");
+
+    cleanup();
+    assert.strictEqual(colorTrigger.listeners.click, undefined);
+    assert.strictEqual(reminderSelect.classList.contains("sr-only"), false);
   });
 
   it("ignores unavailable or already enhanced selects", () => {

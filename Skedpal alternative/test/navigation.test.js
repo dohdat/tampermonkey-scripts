@@ -650,6 +650,24 @@ describe("navigation", () => {
     ]);
   });
 
+  it("releases the task list on full Calendar and rebuilds it on return", () => {
+    const refs = setupNavDom("tasks");
+    taskListElement.innerHTML = "existing tasks";
+    state.tasksViewRenderSignature = buildTaskViewRenderSignature([], []);
+
+    navigation.switchView("settings", { updateUrl: false });
+    assert.strictEqual(taskListElement.innerHTML, "existing tasks");
+    navigation.switchView("calendar", { focusCalendar: false, updateUrl: false });
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), true);
+    assert.strictEqual(taskListElement.innerHTML, "");
+    assert.strictEqual(state.tasksViewNeedsRender, true);
+
+    navigation.switchView("tasks", { focusCalendar: false, updateUrl: false });
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.ok(taskListElement.childElementCount > 0 || taskListElement.innerHTML !== "");
+    assert.strictEqual(state.tasksViewNeedsRender, false);
+  });
+
   it("switches to report and replays tasks view entry rendering when needed", () => {
     const refs = setupNavDom("report");
     refs.tasksView.classList.remove("hidden");

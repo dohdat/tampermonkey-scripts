@@ -4,6 +4,7 @@ import {
   GROQ_MODEL,
   GROQ_TASK_LIST_MAX_COMPLETION_TOKENS,
   GROQ_TASK_LIST_TEMPERATURE,
+  GROQ_TASK_NOTES_GRAMMAR_MAX_COMPLETION_TOKENS,
   GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS,
   GROQ_TASK_TITLE_GRAMMAR_REQUEST_ATTEMPTS,
   GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
@@ -15,6 +16,7 @@ import { formatGroqErrorStatus } from "../groq-error-status.js";
 import { requestGroqWithRateLimitFallback } from "../groq-model-fallback.js";
 import { buildIconButton } from "../icon-button.js";
 import { state } from "../state/page-state.js";
+import { resolveFixGrammarPrompt } from "./task-grammar-feature.js";
 
 const {
   taskAiButton,
@@ -61,19 +63,14 @@ function buildTaskListMessages(title) {
 }
 
 function buildTaskTitleGrammarMessages(title) {
+  const prompt = resolveFixGrammarPrompt(state.settingsCache?.fixGrammarPrompt);
   return [
     {
       role: "system",
-      content:
-        "You rewrite task titles for grammar only. Keep original meaning. Return only the corrected title as plain text."
+      content: `${prompt}\n\nThe user message contains the task title. ` +
+        "Return a single concise title as plain text, without bullets, quotes, or explanations."
     },
-    {
-      role: "user",
-      content:
-        `Fix grammar and punctuation for this task title without changing its intent. ` +
-        `Keep it concise. Do not add context, bullets, quotes, or explanations. ` +
-        `Return a single corrected title only: "${title}"`
-    }
+    { role: "user", content: title }
   ];
 }
 
@@ -81,7 +78,7 @@ function normalizeTaskTitleText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
 }
 
-function extractTaskTitleGrammarCandidate(text) {
+function extractGrammarResponseCandidate(text) {
   if (!text) {return "";}
   const raw = String(text).trim();
   if (!raw) {return "";}
@@ -134,7 +131,7 @@ function parseTaskTitleGrammarFromText(candidate) {
 
 function parseTaskTitleGrammarResponse(text, fallbackTitle = "") {
   const normalizedFallback = normalizeTaskTitleText(fallbackTitle);
-  const candidate = extractTaskTitleGrammarCandidate(text);
+  const candidate = extractGrammarResponseCandidate(text);
   if (!candidate) {return normalizedFallback;}
   const fromJson = parseTaskTitleGrammarFromJson(candidate);
   if (fromJson) {return fromJson;}
@@ -274,6 +271,34 @@ export async function fixTaskTitleGrammar(title, options = {}) {
     return fallbackTitle;
   }
   return parseTaskTitleGrammarResponse(result.content, fallbackTitle);
+}
+
+export async function requestTaskNotesGrammar(groups) {
+  const apiKey = await ensureGroqApiKey();
+  if (!apiKey) {return groups;}
+  const prompt = resolveFixGrammarPrompt(state.settingsCache?.fixGrammarPrompt);
+  const messages = [
+    {
+      role: "system",
+      content: `${prompt}\n\nThe user message contains task notes as JSON. ` +
+        "Each inner array contains editable text fragments from the same note block or list item. Use nearby fragments as context. " +
+        "Keep line breaks, order, count, and grouping. Return only the corrected JSON array."
+    },
+    { role: "user", content: JSON.stringify(groups) }
+  ];
+  const result = await requestGroqWithRateLimitFallback((model) => requestGroqChatCompletionForModel({
+    apiKey,
+    model,
+    messages,
+    temperature: GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE,
+    maxCompletionTokens: GROQ_TASK_NOTES_GRAMMAR_MAX_COMPLETION_TOKENS
+  }));
+  if (result.finishReason === "length") {throw new Error("Notes grammar response was truncated.");}
+  try {
+    return JSON.parse(extractGrammarResponseCandidate(result.content));
+  } catch {
+    throw new Error("Notes grammar response was not valid JSON.");
+  }
 }
 
 function extractJsonCandidate(text) {

@@ -200,7 +200,19 @@ export const ADD_TASK_INPUT_TEST_ID = "task-add-input";
 export const ADD_TASK_GRAMMAR_WRAP_TEST_ID = "task-add-grammar-wrap";
 export const ADD_TASK_GRAMMAR_BUTTON_TEST_ID = "task-add-grammar-btn";
 export const ADD_TASK_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
+export const DEFAULT_FIX_GRAMMAR_PROMPT = "Correct grammar, spelling, and punctuation while preserving the original meaning.";
 export const TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE = "Grammar fixed.";
+export const TASK_NOTES_GRAMMAR = Object.freeze({
+  buttonTestId: "task-notes-grammar",
+  textSelector: ":is(.ce-paragraph,.ce-header,.cdx-list__item-content)[contenteditable='true']",
+  protectedSelector: "a, code, [contenteditable='false']",
+  label: ADD_TASK_GRAMMAR_DEFAULT_LABEL,
+  busyLabel: "Fixing grammar…",
+  successLabel: "Grammar fixed",
+  undoLabel: "Undo grammar fix",
+  unchangedLabel: "No grammar changes",
+  errorLabel: "Could not fix grammar"
+});
 export const APP_VERSION_LABEL_PREFIX = "v";
 export const TIME_MAP_MODE_KEEP = "keep";
 export const TIME_MAP_MODE_REPLACE = "replace";
@@ -237,6 +249,7 @@ export const GROQ_TASK_LIST_MAX_COMPLETION_TOKENS = 700;
 export const GROQ_TASK_TITLE_GRAMMAR_TEMPERATURE = 0.2;
 export const GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS = TWO_FIFTY;
 export const GROQ_TASK_TITLE_GRAMMAR_REQUEST_ATTEMPTS = TWO;
+export const GROQ_TASK_NOTES_GRAMMAR_MAX_COMPLETION_TOKENS = 4096;
 export const GROQ_RATE_LIMIT_FALLBACK_MODELS = Object.freeze([
   "openai/gpt-oss-20b",
   "qwen/qwen3-32b"

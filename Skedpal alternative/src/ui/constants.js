@@ -281,7 +281,7 @@ export const domRefs = {
   settingsToggleBtn: document.getElementById("settings-toggle-btn"),
   settingsView: document.getElementById("settings"),
   codexChatEnabledCheckbox: document.getElementById("codex-chat-enabled"),
-  fixGrammarEnabledCheckbox: document.getElementById("fix-grammar-enabled"),
+  fixGrammarEnabledCheckbox: document.getElementById("fix-grammar-enabled"), fixGrammarPromptInput: document.getElementById("fix-grammar-prompt"),
   timeMapList: document.getElementById("timemap-list"),
   timeMapDayRows: document.getElementById("timemap-day-rows"),
   timeMapDayChips: document.getElementById("timemap-day-chips"),

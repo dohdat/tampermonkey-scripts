@@ -147,9 +147,9 @@ function installDomStubs() {
 installDomStubs();
 
 const taskAiModule = await import("../src/ui/tasks/task-ai.js");
-const { parseTaskListResponse, fixTaskTitleGrammar } = taskAiModule;
+const { parseTaskListResponse, fixTaskTitleGrammar, requestTaskNotesGrammar } = taskAiModule;
 const { state } = await import("../src/ui/state/page-state.js");
-const { domRefs } = await import("../src/ui/constants.js");
+const { DEFAULT_FIX_GRAMMAR_PROMPT, domRefs } = await import("../src/ui/constants.js");
 
 describe("task ai parser", () => {
   beforeEach(() => {
@@ -294,6 +294,34 @@ describe("task ai parser", () => {
     global.window.prompt = () => "";
     const result = await fixTaskTitleGrammar("fix grammar pls");
     assert.strictEqual(result, "fix grammar pls");
+  });
+
+  it("uses the current grammar prompt for titles and notes while keeping their response formats", async () => {
+    const requests = [];
+    global.fetch = async (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      requests.push(messages);
+      const content = messages[0].content.includes("corrected JSON array") ? '[["The note"]]' : "The title";
+      return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
+    };
+    state.settingsCache = { groqApiKey: "test-key" };
+    assert.strictEqual(await fixTaskTitleGrammar("Teh title"), "The title");
+    assert.ok(requests[0][0].content.startsWith(DEFAULT_FIX_GRAMMAR_PROMPT));
+
+    const customPrompt = "Use sentence case.\nKeep technical abbreviations.";
+    state.settingsCache.fixGrammarPrompt = ` ${customPrompt} `;
+    assert.strictEqual(await fixTaskTitleGrammar("Teh title"), "The title");
+    assert.deepStrictEqual(await requestTaskNotesGrammar([["Teh note"]]), [["The note"]]);
+    assert.ok(requests[1][0].content.startsWith(`${customPrompt}\n\n`));
+    assert.match(requests[1][0].content, /single concise title as plain text/);
+    assert.deepStrictEqual(requests[1][1], { role: "user", content: "Teh title" });
+    assert.ok(requests[2][0].content.startsWith(`${customPrompt}\n\n`));
+    assert.match(requests[2][0].content, /line breaks, order, count, and grouping/);
+    assert.deepStrictEqual(JSON.parse(requests[2][1].content), [["Teh note"]]);
+
+    state.settingsCache.fixGrammarPrompt = " \n ";
+    await requestTaskNotesGrammar([["Teh note"]]);
+    assert.ok(requests[3][0].content.startsWith(DEFAULT_FIX_GRAMMAR_PROMPT));
   });
 
   it("builds lists, removes items, and cleans up listeners", async () => {

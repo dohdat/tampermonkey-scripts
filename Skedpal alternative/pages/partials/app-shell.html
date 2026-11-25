@@ -1345,7 +1345,7 @@
                         data-field-help
                         data-test-skedpal="general-fix-grammar-help"
                         aria-label="About fix grammar"
-                        aria-description="Shows the Fix grammar button on task titles. It rewrites the title when you use the button."
+                        aria-description="Shows the Fix grammar button when editing task titles or notes."
                       ></button>
                     </span>
                   </span>
@@ -1363,6 +1363,19 @@
                       <span class="settings-switch__thumb" data-test-skedpal="fix-grammar-enabled-thumb"></span>
                     </span>
                   </span>
+                </div>
+                <div class="settings-general-editor-row" data-test-skedpal="fix-grammar-prompt-row">
+                  <div class="settings-general-field-copy" data-test-skedpal="fix-grammar-prompt-copy">
+                    <label for="fix-grammar-prompt" class="settings-general-field-label" data-test-skedpal="fix-grammar-prompt-label">Fix grammar prompt</label>
+                    <span id="fix-grammar-prompt-hint" class="settings-general-field-help" data-test-skedpal="fix-grammar-prompt-hint">Applies to task titles and notes. Clear the field to restore the default.</span>
+                  </div>
+                  <textarea
+                    id="fix-grammar-prompt"
+                    class="field-input"
+                    rows="3"
+                    aria-describedby="fix-grammar-prompt-hint"
+                    data-test-skedpal="fix-grammar-prompt-input"
+                  ></textarea>
                 </div>
               </div>
             </section>

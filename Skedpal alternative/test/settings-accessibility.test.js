@@ -114,6 +114,18 @@ describe("settings accessibility", () => {
     assert.match(alert.description, /unscheduled one-time task.*backlog/);
   });
 
+  it("labels the Fix grammar prompt and its default behavior in both settings templates", () => {
+    const check = (markup) => {
+      const row = markup.match(/data-test-skedpal="fix-grammar-prompt-row"[\s\S]*?<\/textarea>/)?.[0];
+      assert.ok(row);
+      assert.match(row, /<label for="fix-grammar-prompt"/);
+      assert.match(row, /<textarea\s+id="fix-grammar-prompt"[\s\S]*?aria-describedby="fix-grammar-prompt-hint"/);
+      assert.match(row, /id="fix-grammar-prompt-hint"[^>]*>[^<]*restore the default/);
+      return row;
+    };
+    assert.strictEqual(check(readProjectFile("pages", "index.html")), check(readProjectFile("pages", "partials", "app-shell.html")));
+  });
+
   it("explains planning, batching, and automatic scheduling in both sources", () => {
     const partial = readSettingsHelpRows(readProjectFile("pages", "partials", "app-shell.html"), "scheduling");
     const index = readSettingsHelpRows(readProjectFile("pages", "index.html"), "scheduling");

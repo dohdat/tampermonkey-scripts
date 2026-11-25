@@ -50,6 +50,10 @@ class FakeElement {
       this.dataset[key] = stringValue;
     }
   }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
 }
 
 const originalDocument = global.document;
@@ -91,6 +95,64 @@ describe("task card details", () => {
     });
     global.setTimeout = originalSetTimeout;
     global.clearTimeout = originalClearTimeout;
+  });
+
+  it("wires the shared notes grammar button to its editor and the feature setting", async () => {
+    installDomStubs();
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { syncTaskGrammarFeature } = await import("../src/ui/tasks/task-grammar-feature.js");
+    const { hideNotificationBanner } = await import("../src/ui/notifications.js");
+    const previousSettings = state.settingsCache;
+    const previousWindow = globalThis.window;
+    globalThis.window = { setTimeout: () => 1, clearTimeout() {} };
+    let resetFeedback;
+    globalThis.setTimeout = (callback) => { resetFeedback = callback; return 1; };
+    globalThis.clearTimeout = () => {};
+    let finishRequest;
+    let calls = 0;
+    state.settingsCache = { ...previousSettings, fixGrammarEnabled: false };
+    const { actions, cleanup } = buildTaskNotesActions({
+      task: { notes: "A note" },
+      editorActions: {
+        fixGrammar: () => {
+          calls += 1;
+          return new Promise((resolve) => { finishRequest = resolve; });
+        }
+      }
+    });
+    const button = actions.children.find((child) => child.attributes["data-test-skedpal"] === "task-notes-grammar");
+    const event = { type: "click", preventDefault() {}, stopPropagation() {} };
+    try {
+      assert.equal(button.hidden, true);
+      await button.dispatchEvent(event);
+      assert.equal(calls, 0);
+      state.settingsCache.fixGrammarEnabled = true;
+      syncTaskGrammarFeature(state.settingsCache, {
+        querySelectorAll(selector) {
+          assert.ok(selector.includes("task-notes-grammar"));
+          return [button];
+        }
+      });
+      assert.equal(button.hidden, false);
+      assert.equal(button.attributes["aria-label"], "Fix grammar");
+      const pending = button.dispatchEvent(event);
+      assert.equal(button.attributes["aria-busy"], "true");
+      await button.dispatchEvent(event);
+      assert.equal(calls, 1);
+      finishRequest(() => {});
+      await pending;
+      assert.equal(button.attributes["aria-label"], "Grammar fixed");
+      assert.equal(button.attributes["aria-busy"], undefined);
+      assert.equal(button.disabled, false);
+      resetFeedback();
+      assert.equal(button.attributes["aria-label"], "Fix grammar");
+    } finally {
+      cleanup();
+      hideNotificationBanner();
+      globalThis.window = previousWindow;
+      state.settingsCache = previousSettings;
+    }
+    assert.equal(button.listeners.click, undefined);
   });
 
   it("expands and restores the same task notes editor and cleans up the Escape handler", async () => {

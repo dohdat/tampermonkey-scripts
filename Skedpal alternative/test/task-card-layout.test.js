@@ -231,10 +231,10 @@ describe("task card layout styles", () => {
     assert.ok(css.includes(".task-notes-editorjs .ce-paragraph{padding-block:0;line-height:var(--task-notes-paragraph-line-height,2.4em)}"));
   });
 
-  it("centers the empty notes toolbar using the same line height as the paragraph", () => {
-    const css = readProjectFile("styles", "tailwind.input.css");
+  it("only overrides Editor.js toolbar positioning for a single empty notes paragraph", () => {
+    const css = readProjectFile("styles", "tailwind.input.css").replace(/\s*([>{}])\s*/g, "$1");
     assert.ok(
-      css.includes(':is(.task-notes-section__body,.notes-focus-panel:popover-open)>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc((var(--task-notes-paragraph-line-height,2.4em) - var(--size-24px)) / 2)!important}')
+      css.includes(':is(.task-notes-section__body,.notes-focus-panel:popover-open)>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty:has(>.codex-editor__redactor>.ce-block:only-child>.ce-block__content>.ce-paragraph)>.ce-toolbar{top:calc((var(--task-notes-paragraph-line-height,2.4em) - var(--size-24px)) / 2)!important}')
     );
   });
 

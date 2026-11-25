@@ -38,6 +38,7 @@ import {
 import {
   applyTaskMenuDurationUpdate,
   applyTaskMenuDeadlineUpdate,
+  applyTaskMenuGrammarFix,
   applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
   applyTaskMenuPriorityUpdate,
@@ -588,11 +589,13 @@ async function handleTaskActionsWithClose(action, options = {}) {
 }
 
 export async function handleTaskListClick(event, options = {}) {
-  const btn =
-    event.target.closest?.("[data-view-task-attachments]") ||
-    event.target.closest?.("button") ||
-    null;
+  const { target } = event;
+  const btn = target.closest?.("[data-view-task-attachments]") || target.closest?.("button");
   if (!btn) {return false;}
+  if (btn.dataset.fixTaskGrammar) {
+    closeTaskActionMenus();
+    return applyTaskMenuGrammarFix(btn.dataset.fixTaskGrammar).then(() => true);
+  }
   const action = parseTaskListClick(btn);
   const handlers = [
     () => handleAddTaskRowClick(btn),

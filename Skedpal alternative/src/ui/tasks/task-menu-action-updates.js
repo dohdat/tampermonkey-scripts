@@ -1,10 +1,14 @@
 import { saveTask } from "../../data/db.js";
-import { SUBSECTION_HOLD_UNTIL_RELEASE } from "../../constants.js";
+import { SIX_THOUSAND_FIVE_HUNDRED, SUBSECTION_HOLD_UNTIL_RELEASE, TASK_TITLE_MAX_LENGTH } from "../../constants.js";
 import { state } from "../state/page-state.js";
 import { requestCalendarSyncJobStart } from "../calendar-sync-request.js";
 import { getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
 import { resolveMergedDateRange } from "../title-date-utils.js";
-import { updateTaskDetailField } from "./task-detail-updates.js";
+import { showNotificationBanner } from "../notifications.js";
+import { updateTaskDetailField, updateTaskTitle } from "./task-detail-updates.js";
+import { fixTaskTitleGrammar } from "./task-ai.js";
+import { isGrammarFixEnabled } from "./task-grammar-feature.js";
+import { showTaskTitleGrammarUndoBanner } from "./task-title-grammar-undo.js";
 import { decodeBulkEditMoveTarget } from "./task-bulk-edit-move.js";
 import { clearSchedulesForActiveHolds } from "./scheduling-hold-clear.js";
 import {
@@ -12,10 +16,48 @@ import {
   buildMinBlockUpdatePayload
 } from "./task-duration-rules.js";
 
+const pendingGrammarFixes = new Set();
+
 function findTaskInCache(taskId) {
   if (!taskId) {return null;}
   const tasks = Array.isArray(state.tasksCache) ? state.tasksCache : [];
   return tasks.find((task) => task.id === taskId) || null;
+}
+
+function showGrammarStatus(message) {
+  showNotificationBanner(message, { autoHideMs: SIX_THOUSAND_FIVE_HUNDRED, trackActivity: false });
+}
+
+export async function applyTaskMenuGrammarFix(taskId) {
+  const originalTitle = findTaskInCache(taskId)?.title;
+  if (!isGrammarFixEnabled() || typeof originalTitle !== "string" || !originalTitle.trim() || pendingGrammarFixes.has(taskId)) {
+    return false;
+  }
+  pendingGrammarFixes.add(taskId);
+  try {
+    showGrammarStatus("Fixing grammar…");
+    const correctedTitle = (await fixTaskTitleGrammar(originalTitle)).trim().slice(0, TASK_TITLE_MAX_LENGTH);
+    const latestTask = findTaskInCache(taskId);
+    if (latestTask?.title !== originalTitle || !isGrammarFixEnabled()) {return false;}
+    if (!correctedTitle || correctedTitle === originalTitle) {
+      showGrammarStatus("No grammar changes");
+      return false;
+    }
+    await updateTaskTitle(latestTask, correctedTitle);
+    showTaskTitleGrammarUndoBanner(async () => {
+      const currentTask = findTaskInCache(taskId);
+      if (currentTask?.title === correctedTitle && !pendingGrammarFixes.has(taskId)) {
+        await updateTaskTitle(currentTask, originalTitle);
+      }
+    });
+    return true;
+  } catch (error) {
+    console.warn("Failed to fix grammar from the task menu.", error);
+    showGrammarStatus("Could not fix grammar");
+    return false;
+  } finally {
+    pendingGrammarFixes.delete(taskId);
+  }
 }
 
 async function updateTaskFromMenu(taskId, updates) {

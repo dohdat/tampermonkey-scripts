@@ -1,10 +1,16 @@
 import { state } from "../state/page-state.js";
+import { DEFAULT_FIX_GRAMMAR_PROMPT, TASK_NOTES_GRAMMAR } from "../constants.js";
 
 export function isGrammarFixEnabled(settings = state.settingsCache) {
   return settings?.fixGrammarEnabled === true;
 }
 
-function setGrammarButtonEnabled(button, enabled) {
+export function resolveFixGrammarPrompt(value) {
+  const prompt = typeof value === "string" ? value.trim() : "";
+  return prompt || DEFAULT_FIX_GRAMMAR_PROMPT;
+}
+
+export function setGrammarButtonEnabled(button, enabled) {
   if (!button) {return;}
   button.hidden = !enabled;
   button.classList?.toggle?.("hidden", !enabled);
@@ -20,7 +26,8 @@ function setGrammarButtonEnabled(button, enabled) {
 export function syncTaskGrammarFeature(settings = state.settingsCache, root = document) {
   const enabled = isGrammarFixEnabled(settings);
   root?.querySelectorAll?.(
-    "[data-test-skedpal='task-title-grammar-btn'], [data-test-skedpal='task-title-inline-grammar-btn'], [data-add-task-grammar-button]"
+    "[data-test-skedpal='task-title-grammar-btn'], [data-test-skedpal='task-title-inline-grammar-btn'], [data-add-task-grammar-button], " +
+      `[data-test-skedpal='${TASK_NOTES_GRAMMAR.buttonTestId}']`
   )?.forEach((button) => setGrammarButtonEnabled(button, enabled));
   return enabled;
 }

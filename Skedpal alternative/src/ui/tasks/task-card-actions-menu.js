@@ -1,4 +1,5 @@
 import {
+  ADD_TASK_GRAMMAR_DEFAULT_LABEL,
   TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS,
   completionHistoryIconSvg,
   duplicateIconSvg,
@@ -9,7 +10,8 @@ import {
   plusIconSvg,
   reminderIconSvg,
   removeIconSvg,
-  releaseHoldIconSvg
+  releaseHoldIconSvg,
+  sparklesIconSvg
 } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { themeColors } from "../theme.js";
@@ -23,6 +25,7 @@ import {
   buildPriorityTaskMenuItem,
   buildStartFromTaskMenuItem
 } from "./task-action-menu-submenus.js";
+import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 
 const taskActionMenus = new WeakMap();
 
@@ -161,6 +164,12 @@ function buildTaskActionMenuItems(task) {
       iconSvg: editIconSvg,
       testAttr: "task-menu-edit"
     }),
+    ...(isGrammarFixEnabled() ? [buildTaskActionButton({
+      label: ADD_TASK_GRAMMAR_DEFAULT_LABEL,
+      dataset: { fixTaskGrammar: task.id },
+      iconSvg: sparklesIconSvg,
+      testAttr: "task-menu-fix-grammar"
+    })] : []),
     buildTaskActionButton({
       taskId: task.id,
       label: task.favorite ? "Remove favorite" : "Favorite",

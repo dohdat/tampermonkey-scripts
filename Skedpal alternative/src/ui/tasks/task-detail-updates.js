@@ -164,9 +164,16 @@ export async function updateTaskDetailField(task, updates) {
   }
   const nextCache = mergeTasksIntoCache(state.tasksCache, cachedUpdates);
   const sortUpdates = getTaskDetailSortUpdates(task, updates, updatedTask, nextCache);
-  const tasksToSave = mergeTasksIntoCache(cachedUpdates, sortUpdates);
-  await saveTasks(tasksToSave);
-  state.tasksCache = mergeTasksIntoCache(state.tasksCache, tasksToSave);
+  await saveTaskDetailChanges(mergeTasksIntoCache(cachedUpdates, sortUpdates));
+}
+
+export async function updateTaskTitle(task, title) {
+  await saveTaskDetailChanges([{ ...task, title }]);
+}
+
+async function saveTaskDetailChanges(tasks) {
+  await saveTasks(tasks);
+  state.tasksCache = mergeTasksIntoCache(state.tasksCache, tasks);
   renderFavoriteShortcuts();
   await refreshTaskViewsFromCache();
   emitTaskCacheUpdated();

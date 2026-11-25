@@ -43,4 +43,9 @@ describe("custom recurrence modal layout", () => {
     assert.match(styles, /#repeat-modal \.task-modal__panel\{[^}]*;height:/);
     assert.match(styles, /#task-repeat-custom\{scrollbar-width:none\}/);
   });
+
+  it("aligns the minimum gap input and hours label on the same text baseline", () => {
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    assert.match(styles, /#repeat-modal \[data-test-skedpal="task-repeat-weekly-minimum-gap-value"\]\{align-items:baseline\}/);
+  });
 });

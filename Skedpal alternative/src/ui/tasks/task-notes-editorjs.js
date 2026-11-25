@@ -5,6 +5,8 @@ import {
   serializeTaskNotesEditorJsData
 } from "./task-notes-editorjs-data.js";
 import { setupTaskNotesChecklistSelection } from "./task-notes-checklist-selection.js";
+import { fixTaskNotesGrammar } from "./task-notes-grammar.js";
+import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 import {
   closeIconSvg,
   grammarSuccessIconSvg,
@@ -467,14 +469,11 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
     if (!saveTimer) {return;}
     clearTimeout(saveTimer); saveTimer = null;
   }
-  function flushSave(editorToSave, saveVersion) {
-    return flushEditorNotesSave({
-      editor: editorToSave, task, onSave, isCurrent: () => saveVersion === notesPreviewVersion,
-      holder, isDestroyed: () => destroyed,
-      setRenderingNormalized: (value) => { renderingNormalizedNotes = value; }
-    });
-  }
-  const enqueueSave = createNotesSaveQueue(flushSave);
+  const enqueueSave = createNotesSaveQueue((editorToSave, saveVersion) => flushEditorNotesSave({
+    editor: editorToSave, task, onSave, isCurrent: () => saveVersion === notesPreviewVersion,
+    holder, isDestroyed: () => destroyed,
+    setRenderingNormalized: (value) => { renderingNormalizedNotes = value; }
+  }));
   function queueSave() {
     if (destroyed || clearing || renderingNormalizedNotes) {return;}
     const saveImmediately = shouldFlushNextChange; shouldFlushNextChange = false;
@@ -492,7 +491,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
       void enqueueSave(editor, previewVersion);
     }, TASK_NOTES_EDITOR_SAVE_DELAY_MS);
   }
-  async function initEditor() {
+  void (async function initEditor() {
     try {
       const { EditorJS, Header, EditorjsList, Code } = await loadModules();
       if (destroyed) {return;}
@@ -512,8 +511,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
       setHolderState(holder, "error");
       console.warn("Failed to load task notes editor.", error);
     }
-  }
-  void initEditor();
+  })();
   const actions = buildMountedTaskNotesEditorActions({
     holder,
     task,
@@ -534,7 +532,11 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
     editor = null;
   }
   cleanup.flushPendingChanges = async function flushPendingChanges() { clearPendingSaveTimer(); await enqueueSave(editor, notesPreviewVersion); };
-  cleanup.getNotesText = actions.getNotesText;
-  cleanup.clearNotes = actions.clearNotes;
-  return cleanup;
+  return Object.assign(cleanup, actions, {
+    fixGrammar: () => fixTaskNotesGrammar({
+      holder,
+      canApply: () => Boolean(editor?.save) && !destroyed && !clearing && !renderingNormalizedNotes && isGrammarFixEnabled(),
+      onApply: () => { shouldFlushNextChange = true; queueSave(); }
+    })
+  });
 }

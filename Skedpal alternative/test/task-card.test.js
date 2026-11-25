@@ -104,6 +104,7 @@ function installDomStubs() {
 installDomStubs();
 
 const { renderTaskCard } = await import("../src/ui/tasks/task-card.js");
+const { buildTaskActionsMenu, mountTaskActionMenuItems } = await import("../src/ui/tasks/task-card-actions-menu.js");
 const { closeTaskActionMenus, openTaskActionMenu } = await import("../src/ui/tasks/task-list-menu.js");
 const { drainTaskDetailCleanupMap } = await import("../src/ui/tasks/task-card-details-panel.js");
 const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-updates.js");
@@ -130,6 +131,26 @@ describe("task card", () => {
     installDomStubs();
   });
   afterEach(() => closeTaskActionMenus());
+  it("puts Fix grammar immediately below Edit when grammar fixes are enabled", () => {
+    const previousSettings = state.settingsCache;
+    const menu = buildTaskActionsMenu({ id: "menu-grammar", title: "Task title" });
+    try {
+      state.settingsCache = { ...previousSettings, fixGrammarEnabled: false };
+      const unmount = mountTaskActionMenuItems(menu);
+      assert.equal(findByTestAttr(menu, "task-menu-fix-grammar"), null);
+      unmount();
+
+      state.settingsCache.fixGrammarEnabled = true;
+      mountTaskActionMenuItems(menu);
+      const action = findByTestAttr(menu, "task-menu-fix-grammar");
+      assert.equal(action.dataset.fixTaskGrammar, "menu-grammar");
+      assert.equal(action.attributes.role, "menuitem");
+      assert.match(action.innerHTML, /Fix grammar/);
+      assert.equal(menu.children[menu.children.indexOf(action) - 1].attributes["data-test-skedpal"], "task-menu-edit");
+    } finally {
+      state.settingsCache = previousSettings;
+    }
+  });
   it("renders core task fields and duration", () => {
     const task = {
       id: "t1",

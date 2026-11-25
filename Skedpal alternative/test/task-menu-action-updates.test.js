@@ -3,13 +3,21 @@ import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 
 function installDomStubs() {
-  const fakeElement = () => ({
-    appendChild: () => {},
-    classList: { add: () => {}, remove: () => {}, toggle: () => {} },
-    dataset: {},
-    setAttribute: () => {},
-    style: {}
-  });
+  const fakeElement = () => {
+    const classes = new Set();
+    return {
+      appendChild: () => {},
+      classList: {
+        add: (value) => classes.add(value),
+        remove: (value) => classes.delete(value),
+        contains: (value) => classes.has(value),
+        toggle: () => {}
+      },
+      dataset: {},
+      setAttribute: () => {},
+      style: {}
+    };
+  };
   global.document = {
     createElement: fakeElement,
     querySelectorAll: () => [],
@@ -25,9 +33,11 @@ const originalChrome = globalThis.chrome;
 const { DB_NAME, SUBSECTION_HOLD_UNTIL_RELEASE } = await import("../src/constants.js");
 const { getAllTasks, saveTask } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
+const { hideNotificationBanner } = await import("../src/ui/notifications.js");
 const {
   applyTaskMenuDeadlineUpdate,
   applyTaskMenuDurationUpdate,
+  applyTaskMenuGrammarFix,
   applyTaskMenuHoldUpdate,
   applyTaskMenuMinDurationUpdate,
   applyTaskMenuMoveUpdate,
@@ -55,6 +65,95 @@ describe("task menu action updates", () => {
   afterEach(async () => {
     globalThis.chrome = originalChrome;
     await clearDb();
+  });
+
+  it("handles the menu click, saves just the title with the configured prompt, and offers Undo", async () => {
+    const { handleTaskListClick } = await import("../src/ui/tasks/task-list-actions.js");
+    const task = {
+      id: "task-menu-grammar",
+      title: "Teh report",
+      notes: "Existing notes",
+      scheduledStart: "2026-11-25T15:00:00.000Z",
+      repeat: { type: "weekly", interval: 1 },
+      durationMin: 30
+    };
+    const previous = { settings: state.settingsCache, fetch: globalThis.fetch, window: globalThis.window };
+    const notificationNodes = new Map([
+      ["notification-banner", document.createElement("div")],
+      ["notification-message", document.createElement("span")],
+      ["notification-undo", document.createElement("button")]
+    ]);
+    document.getElementById = (id) => notificationNodes.get(id) || null;
+    globalThis.window = { setTimeout: () => 1 };
+    state.settingsCache = { ...previous.settings, fixGrammarEnabled: true, fixGrammarPrompt: "Use sentence case.", groqApiKey: "test" };
+    globalThis.fetch = async (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      assert.match(messages[0].content, /^Use sentence case\./);
+      assert.equal(messages[1].content, task.title);
+      return { ok: true, json: async () => ({ choices: [{ message: { content: "The report" } }] }) };
+    };
+    state.tasksCache = [task];
+    try {
+      await saveTask(task);
+      let closed = false;
+      state.taskMenuOpenId = task.id;
+      state.taskMenuCleanup = () => { closed = true; };
+      const button = { dataset: { fixTaskGrammar: task.id }, getAttribute: () => null };
+      const event = { target: { closest: (selector) => selector === "button" ? button : null } };
+      assert.strictEqual(await handleTaskListClick(event), true);
+      assert.strictEqual(closed, true);
+      assert.deepStrictEqual((await getAllTasks()).find((entry) => entry.id === task.id), { ...task, title: "The report" });
+      assert.equal(notificationNodes.get("notification-message").textContent, "Grammar fixed.");
+
+      const withNewNotes = { ...state.tasksCache[0], notes: "Edited while the Undo banner was visible" };
+      state.tasksCache = [withNewNotes];
+      await saveTask(withNewNotes);
+      await notificationNodes.get("notification-undo").onclick();
+      assert.deepStrictEqual((await getAllTasks()).find((entry) => entry.id === task.id), { ...withNewNotes, title: task.title });
+    } finally {
+      hideNotificationBanner();
+      state.notificationRestoreHandler = null;
+      state.settingsCache = previous.settings;
+      globalThis.fetch = previous.fetch;
+      globalThis.window = previous.window;
+    }
+  });
+
+  it("ignores duplicate clicks and the result of a request superseded by a title edit", async () => {
+    const previousSettings = state.settingsCache;
+    const previousFetch = globalThis.fetch;
+    const previousWindow = globalThis.window;
+    const task = { id: "task-menu-grammar-stale", title: "Teh original" };
+    state.tasksCache = [task];
+    state.settingsCache = { ...previousSettings, fixGrammarEnabled: false, groqApiKey: "test" };
+    globalThis.window = { setTimeout: () => 1 };
+    let respond;
+    let requests = 0;
+    globalThis.fetch = () => {
+      requests += 1;
+      return new Promise((resolve) => { respond = resolve; });
+    };
+    try {
+      assert.strictEqual(await applyTaskMenuGrammarFix(task.id), false);
+      assert.equal(requests, 0);
+      state.settingsCache.fixGrammarEnabled = true;
+      const pending = applyTaskMenuGrammarFix(task.id);
+      assert.strictEqual(await applyTaskMenuGrammarFix(task.id), false);
+      assert.equal(requests, 1);
+      const editedTask = { ...task, title: "Manual edit" };
+      state.tasksCache = [editedTask];
+      await saveTask(editedTask);
+      respond({ ok: true, json: async () => ({ choices: [{ message: { content: "The original" } }] }) });
+      assert.strictEqual(await pending, false);
+      assert.equal(state.tasksCache[0].title, editedTask.title);
+      assert.equal((await getAllTasks()).find((entry) => entry.id === task.id).title, editedTask.title);
+    } finally {
+      hideNotificationBanner();
+      state.notificationRestoreHandler = null;
+      state.settingsCache = previousSettings;
+      globalThis.fetch = previousFetch;
+      globalThis.window = previousWindow;
+    }
   });
 
   it("updates task priority, duration, and min duration directly from the menu", async () => {

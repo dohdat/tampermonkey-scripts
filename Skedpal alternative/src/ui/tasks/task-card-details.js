@@ -20,6 +20,7 @@ import { previewTaskNotesDraft, updateTaskDetailField, updateTaskNotesDraft } fr
 import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
 import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
 import { setupTaskNotesFocus } from "./task-notes-focus.js";
+import { addTaskNotesGrammarButton } from "./task-notes-grammar.js";
 
 function getTaskCreatedHelperText(task) {
   if (!task.createdAt) {return "";}
@@ -226,6 +227,7 @@ export function buildTaskNotesActions({ task, editorActions }) {
   copyButton.addEventListener("click", handleCopyNotesClick);
   clearButton.addEventListener("click", handleClearNotesClick);
   actions.addEventListener("keydown", handleActionsKeydown);
+  const cleanupGrammar = addTaskNotesGrammarButton(actions, editorActions.fixGrammar);
   actions.appendChild(copyButton);
   actions.appendChild(trigger);
   actions.appendChild(menu);
@@ -233,6 +235,7 @@ export function buildTaskNotesActions({ task, editorActions }) {
   return {
     actions,
     cleanup: () => {
+      cleanupGrammar();
       if (copyResetTimer) {
         clearTimeout(copyResetTimer);
         copyResetTimer = null;

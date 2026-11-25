@@ -45,7 +45,7 @@ const DEFAULT_SETTINGS = {
   deletedGoogleCalendarTasks: {},
   googleCalendarEventOverrides: {},
   lastCalendarGuestEmails: [],
-  codexChatEnabled: false, fixGrammarEnabled: false, globalSearchSavedFilters: [],
+  codexChatEnabled: false, fixGrammarEnabled: false, fixGrammarPrompt: "", globalSearchSavedFilters: [],
   favoriteGroupExpanded: {},
   collapsedSections: [],
   collapsedSubsections: [],

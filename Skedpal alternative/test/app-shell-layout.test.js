@@ -281,6 +281,14 @@ describe("app shell layout", () => {
     );
   });
 
+  it("hides search in shared notes menus with ten or fewer actions", () => {
+    const css = readProjectFile("styles", "tailwind.css");
+
+    assert.ok(css.includes(
+      ".task-notes-editorjs .ce-popover__container:not(:has(>.ce-popover__items>:nth-child(11 of .ce-popover-item)))>.ce-popover__search{display:none}"
+    ));
+  });
+
   it("fits inline TimeMap selects to the chosen label and caps long names", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const detailRule = css.match(/^\.task-details__value\s*\{([^}]*)\}/m)?.[1];
@@ -384,9 +392,6 @@ describe("app shell layout", () => {
     );
     assert.ok(
       css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open)>.calendar-event-modal__notes-editor>.codex-editor:has(.ce-popover--opened){z-index:var(--z-toolbar)}")
-    );
-    assert.ok(
-      css.includes(".calendar-event-modal__notes-editor .ce-popover__container:not(:has(>.ce-popover__items>:nth-child(11 of .ce-popover-item)))>.ce-popover__search{display:none}")
     );
     assert.ok(
       css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open) :is(.ce-settings,.ce-toolbox)>.ce-popover>.ce-popover__container{left:0;top:auto;bottom:calc(100% + var(--offset-from-target))}")

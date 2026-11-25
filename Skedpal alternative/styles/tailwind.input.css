@@ -438,6 +438,7 @@ body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-
 .task-notes-editorjs .ce-popover__search,.task-notes-editorjs .cdx-search-field{background:rgba(var(--color-slate-950-rgb),.42)!important;border-color:rgba(var(--color-slate-700-rgb),.82)!important;color:var(--color-slate-100)!important}
 .task-notes-editorjs .ce-popover__search input,.task-notes-editorjs .cdx-search-field__input{color:var(--color-slate-100)!important}
 .task-notes-editorjs .ce-popover__search input::placeholder,.task-notes-editorjs .cdx-search-field__input::placeholder{color:var(--color-slate-500)!important;opacity:1}
+.task-notes-editorjs .ce-popover__container:not(:has(>.ce-popover__items>:nth-child(11 of .ce-popover-item)))>.ce-popover__search{display:none}
 .task-notes-editorjs .ce-settings,.task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover{background:transparent!important}
 .task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover{--width:min(var(--size-240px),calc(100vw - var(--space-2)));--border-radius:var(--size-8px);--color-border:rgba(var(--color-slate-400-rgb),.22)}
 .task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover__container{background:var(--color-slate-900)!important;border-color:rgba(var(--color-slate-400-rgb),.25)!important;box-shadow:var(--shadow-tooltip)}
@@ -2726,7 +2727,6 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__detail-value--notes-editor:not(:popover-open)>.task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}
 .calendar-event-modal__detail-value--notes-editor:not(:popover-open) .ce-toolbar__actions{right:auto!important;left:calc(var(--calendar-event-notes-toolbar-gutter) * -1)!important}
 .calendar-event-modal__detail-value--notes-editor:not(:popover-open)>.calendar-event-modal__notes-editor>.codex-editor:has(.ce-popover--opened){z-index:var(--z-toolbar)}
-.calendar-event-modal__notes-editor .ce-popover__container:not(:has(>.ce-popover__items>:nth-child(11 of .ce-popover-item)))>.ce-popover__search{display:none}
 @media (min-width:651px){
   .calendar-event-modal__detail-value--notes-editor:not(:popover-open){container-type:inline-size}
   .calendar-event-modal__detail-value--notes-editor:not(:popover-open) .ce-settings .ce-popover{--width:50cqi}

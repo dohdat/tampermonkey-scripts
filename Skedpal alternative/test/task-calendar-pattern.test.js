@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "mocha";
-import { CALENDAR_TASK_PATTERNS } from "../src/core/constants.js";
+import { CALENDAR_PATTERN_TILE, CALENDAR_TASK_PATTERNS } from "../src/core/constants.js";
 import { setTaskCalendarPatternPicker } from "../src/ui/tasks/task-calendar-pattern.js";
 
 function buildPatternSelect() {
@@ -56,77 +56,60 @@ describe("task calendar pattern picker", () => {
     assert.match(css, /background-color:var\(--calendar-pattern-surface,color-mix\(in srgb,var\(--calendar-pattern-fill,/);
     assert.match(css, /\.calendar-event--selected \.calendar-event-pattern\{--calendar-pattern-fill:var\(--card-selection-fill\)\}/);
 
-    const images = Object.keys(CALENDAR_TASK_PATTERNS).map((value) => {
+    assert.match(css, /\.calendar-month-event \.calendar-event-pattern,\.task-calendar-pattern-preview\{--calendar-pattern-tile-height:var\(--size-38px\)/);
+  });
+
+  it("ships a wide transparent cartoon tile for every pattern in the calendar and picker", () => {
+    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
+    const revisions = { warning: "cartoon", important: "cartoon", church: "gold-line-art" };
+
+    for (const value of Object.keys(CALENDAR_TASK_PATTERNS)) {
+      const assetName = value === "travelling" ? "driving" : value;
+      const path = `../icons/calendar-pattern-${assetName}.png`;
+      const revision = revisions[value] || "sparse";
       const selector = new RegExp(`\\.calendar-event\\[data-calendar-pattern=["']?${value}["']?\\][^{]+option\\[value=["']?${value}["']?\\]:checked\\)\\{--calendar-pattern-image:([^;}]+)`);
       const patternImage = css.match(selector)?.[1];
-      assert.match(patternImage || "", /(?:gradient|url)\(/, `Missing pattern image in stylesheet for ${value}`);
-      return patternImage;
-    });
-    assert.equal(new Set(images).size, images.length);
+      assert.ok(patternImage?.startsWith(`url(${path}?v=${revision})`), `Missing cartoon tile for ${value}`);
+
+      const tile = readFileSync(new URL(path, import.meta.url));
+      assert.equal(tile.subarray(1, 4).toString(), "PNG", `${value} should be a PNG`);
+      assert.equal(tile[25], 6, `${value} should use RGBA`);
+      assert.equal(tile.readUInt32BE(16), CALENDAR_PATTERN_TILE.width, `${value} tile width`);
+      assert.equal(tile.readUInt32BE(20), CALENDAR_PATTERN_TILE.height, `${value} tile height`);
+    }
   });
 
-  it("uses fixed yellow and dark stripes for the Warning pattern", () => {
+  it("uses a white surface behind Church artwork on events and in the picker", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=warning\][^{]*\{--calendar-pattern-image:repeating-linear-gradient\(45deg,var\(--color-yellow-400\) 0 10px,var\(--color-warning-stripe-dark\) 10px 20px\);--calendar-pattern-opacity:1\}/);
+    assert.match(css, /\.calendar-event\[data-calendar-pattern=church\],\.task-calendar-pattern-control:has\(option\[value=church\]:checked\)\{[^}]*--calendar-pattern-surface:rgb\(var\(--color-white-rgb\)\);--calendar-pattern-opacity:1\}/);
+    assert.match(css, /\.calendar-event-pattern-motif--extra\{display:none;position:absolute/);
+    assert.match(css, /@container calendar-pattern\s*\(min-height:8rem\) and \(width\s*>\s*13rem\)\{\.calendar-event-pattern-motif--extra\{display:block\}/);
   });
 
-  it("uses a non-repeating red warning tile strip for Important", () => {
+  it("layers the Warning stickers over black and yellow safety stripes", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=important\][^{]*option\[value=important\]:checked\)\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-important\.png\?v=3\);[^}]*--calendar-pattern-image-repeat:no-repeat;[^}]*--calendar-pattern-surface:color-mix\(in srgb,var\(--color-red-600\)/);
-    const tile = readFileSync(new URL("../icons/calendar-pattern-important.png", import.meta.url));
-    assert.equal(tile.subarray(1, 4).toString(), "PNG");
-    assert.ok(tile.readUInt32BE(16) > tile.readUInt32BE(20) * 20);
+    assert.match(css, /\.calendar-event\[data-calendar-pattern=warning\][^{]*\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-warning\.png\?v=cartoon\);--calendar-pattern-backdrop:repeating-linear-gradient\(45deg,color-mix\(in srgb,var\(--color-yellow-400\) 76%,var\(--color-warning-stripe-dark\)\) 0 10px,var\(--color-warning-stripe-dark\) 10px 20px\)/);
+    assert.match(css, /\.calendar-event-pattern--scattered::?before\{background-image:var\(--calendar-pattern-backdrop,none\)\}/);
   });
 
-  it("shows the saved Travelling pattern as Driving and uses a car tile", () => {
+  it("uses a single row of Important badges on a red surface", () => {
+    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
+    assert.match(css, /\.calendar-event\[data-calendar-pattern=important\][^{]*\{[^}]*--calendar-pattern-surface:color-mix\(in srgb,var\(--color-red-600\)/);
+    assert.match(css, /\.calendar-event\[data-calendar-pattern=important\] \.calendar-event-pattern::?before,\.task-calendar-pattern-control:has\(option\[value=important\]:checked\) \.task-calendar-pattern-preview::?before\{background-position:(?:center|50%);background-size:auto var\(--calendar-pattern-tile-height\)\}/);
+  });
+
+  it("previews the full tile and limits the number of motifs on narrow cards", () => {
+    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
+    const artwork = css.match(/\.calendar-event-pattern::?before,\.task-calendar-pattern-preview::?before\{[^}]+\}/)?.[0];
+    assert.ok(artwork);
+    assert.match(artwork, /background-position:(?:right center|100%);background-size:auto min\(100%,var\(--calendar-pattern-tile-height\)\),100% 100%;background-repeat:repeat-x/);
+    assert.match(css, /@container calendar-pattern\s*\(max-width:13rem\)\{\.calendar-event-pattern-motif:nth-child\(n\+4\)\{display:none\}/);
+  });
+
+  it("shows the saved Travelling pattern as Driving", () => {
     const select = buildPatternSelect();
     setTaskCalendarPatternPicker({ calendarPattern: "travelling" }, select);
     assert.equal(select.value, "travelling");
     assert.equal(select.options.find(({ value }) => value === "travelling").textContent, "Driving");
-
-    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=travelling\][^{]*option\[value=travelling\]:checked\)\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-driving\.png\)/);
-    const tile = readFileSync(new URL("../icons/calendar-pattern-driving.png", import.meta.url));
-    assert.equal(tile.subarray(1, 4).toString(), "PNG");
-  });
-
-  it("uses the food illustration tile for Eating in the calendar and picker", () => {
-    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=eating\][^{]*option\[value=eating\]:checked\)\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-eating\.png\)/);
-    const tile = readFileSync(new URL("../icons/calendar-pattern-eating.png", import.meta.url));
-    assert.equal(tile.subarray(1, 4).toString(), "PNG");
-  });
-
-  it("uses the soccer illustration tile for Exercise in the calendar and picker", () => {
-    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=exercise\][^{]*option\[value=exercise\]:checked\)\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-exercise\.png\?v=2\);[^}]*--calendar-pattern-image-position:center top/);
-    const tile = readFileSync(new URL("../icons/calendar-pattern-exercise.png", import.meta.url));
-    assert.equal(tile.subarray(1, 4).toString(), "PNG");
-  });
-
-  it("offers Church and uses its illustration tile in the calendar and picker", () => {
-    const select = buildPatternSelect();
-    setTaskCalendarPatternPicker({ calendarPattern: "church" }, select);
-    assert.equal(select.value, "church");
-    assert.equal(select.options.find(({ value }) => value === "church").textContent, "Church");
-
-    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=church\][^{]*option\[value=church\]:checked\)\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-church\.png\)/);
-    const tile = readFileSync(new URL("../icons/calendar-pattern-church.png", import.meta.url));
-    assert.equal(tile.subarray(1, 4).toString(), "PNG");
-  });
-
-  it("uses the school doodle tile for Study in the calendar and picker", () => {
-    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=study\][^{]*option\[value=study\]:checked\)\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-study\.png\)/);
-    const tile = readFileSync(new URL("../icons/calendar-pattern-study.png", import.meta.url));
-    assert.equal(tile.subarray(1, 4).toString(), "PNG");
-  });
-
-  it("uses the party popper tile for Celebration in the calendar and picker", () => {
-    const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=celebration\][^{]*option\[value=celebration\]:checked\)\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-celebration\.png\)/);
-    const tile = readFileSync(new URL("../icons/calendar-pattern-celebration.png", import.meta.url));
-    assert.equal(tile.subarray(1, 4).toString(), "PNG");
   });
 });

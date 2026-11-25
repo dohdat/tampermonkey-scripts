@@ -48,6 +48,19 @@ describe("task add row layout", () => {
     assert.ok(css.includes('[data-test-skedpal="task-add-input"]{height:var(--size-30px);padding-block:0}'));
   });
 
+  it("centers the quick-add preview on the input text baseline", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const previewRule = css.match(/\.task-title-parser-preview--add\{([^}]+)\}/)?.[1];
+    assert.ok(previewRule?.includes("align-content:center"));
+    assert.ok(previewRule.includes("bottom:calc(var(--size-1px) * -1)"));
+  });
+
+  it("keeps quick-add text visible in the input while previewing highlight backgrounds", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.task-title-parser-preview--add\{[^}]*-webkit-text-fill-color:transparent[;}]/);
+    assert.match(css, /\.task-title-parser-input--highlighted:not\(\[data-test-skedpal="task-add-input"\]\)\{color:transparent!important[;}]/);
+  });
+
   it("aligns the quick-add label glyphs with the plus icon", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.match(css, /\[data-test-skedpal="task-add-label"\]\{[^}]*transform:translateY\(calc\(var\(--size-1px\) \* -1\)\)/);

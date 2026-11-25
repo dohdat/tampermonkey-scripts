@@ -578,7 +578,7 @@ export function getSubsectionDescendantIds(subsections = [], rootId = "") {
   return visited;
 }
 
-function hashString(value) {
+export function hashString(value) {
   let hash = 0;
   for (let i = 0; i < value.length; i += 1) {
     hash = (hash * THIRTY_ONE + value.charCodeAt(i)) >>> 0;

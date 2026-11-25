@@ -264,11 +264,41 @@ describe("calendar render", () => {
     assert.strictEqual(event.style["--calendar-pattern-base-fill"], event.style.backgroundColor);
     const [pattern] = findByTestId(event, "calendar-event-pattern");
     assert.strictEqual(pattern.attributes["aria-hidden"], "true");
+    const readMotifLayout = (card) => findByTestId(card, "calendar-event-pattern-motif").map(({ style }) => ({
+      scale: Number(style["--calendar-pattern-motif-scale"]),
+      offset: Number(style["--calendar-pattern-motif-offset"]),
+      position: style["--calendar-pattern-sprite-position"]
+    }));
+    const layout = readMotifLayout(event);
+    assert.strictEqual(layout.length, 6);
+    assert.ok(new Set(layout.map(({ scale }) => scale)).size > 1);
+    assert.ok(layout.some(({ offset }) => offset < 0));
+    assert.ok(layout.some(({ offset }) => offset > 0));
+    assert.strictEqual(new Set(layout.map(({ position }) => position)).size, 3);
 
     state.calendarViewMode = "month";
     await renderCalendar([patternedTask]);
     const [monthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
     assert.strictEqual(monthEvent.dataset.calendarPattern, "travelling");
+    assert.deepStrictEqual(readMotifLayout(monthEvent), layout);
+
+    await renderCalendar([{ ...patternedTask, calendarPattern: "church" }]);
+    const [churchMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
+    const churchMotifs = findByTestId(churchMonthEvent, "calendar-event-pattern-motif");
+    assert.strictEqual(churchMotifs.length, 9);
+    const churchExtras = churchMotifs.filter(({ className }) => className.includes("calendar-event-pattern-motif--extra"));
+    assert.strictEqual(churchExtras.length, 3);
+    churchExtras.forEach(({ style }, index) => {
+      const inlineFraction = Number(style["--calendar-pattern-motif-inline-fraction"]);
+      assert.ok(inlineFraction > 0 && inlineFraction < 1);
+      const nearby = churchMotifs[index * 2 + 1];
+      assert.ok(Number(style["--calendar-pattern-motif-offset"]) * Number(nearby.style["--calendar-pattern-motif-offset"]) < 0);
+    });
+
+    await renderCalendar([{ ...patternedTask, calendarPattern: "important" }]);
+    const [importantMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
+    assert.strictEqual(importantMonthEvent.dataset.calendarPattern, "important");
+    assert.deepStrictEqual(readMotifLayout(importantMonthEvent), []);
 
     await renderCalendar([{ ...patternedTask, calendarPattern: "" }]);
     const [clearedMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");

@@ -428,7 +428,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-title-parser-preview--inline [data-test-skedpal=\"task-title-conversion-highlight\"]{position:absolute;display:block;overflow:hidden;color:transparent;box-shadow:none}"));
     assert.ok(styles.includes(".task-title-parser-preview{position:absolute;inset:0;z-index:3;display:block;min-width:0;overflow:hidden;white-space:pre;text-align:left;color:var(--color-slate-100);pointer-events:none}"));
     assert.ok(styles.includes(".task-title-parser-preview [data-test-skedpal=\"task-title-conversion-highlight\"]{border-radius:0;"));
-    assert.ok(styles.includes(".task-title-parser-input--highlighted{color:transparent!important;caret-color:var(--color-slate-100)}"));
+    assert.ok(styles.includes('.task-title-parser-input--highlighted:not([data-test-skedpal="task-add-input"]){color:transparent!important;caret-color:var(--color-slate-100)}'));
   });
 
   it("keeps open priority dropdowns above neighboring task modal section controls", () => {

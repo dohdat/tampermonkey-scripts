@@ -29,6 +29,32 @@ export const CALENDAR_TASK_PATTERNS = Object.freeze({
   church: "Church"
 });
 
+export const CALENDAR_PATTERN_TILE = Object.freeze({ width: 576, height: 192 });
+const CALENDAR_PATTERN_EVEN_SPRITE_CUTS = Object.freeze({ first: 192, second: 384 });
+// Column positions between the three illustrations in each tile.
+export const CALENDAR_PATTERN_SPRITE_CUTS = Object.freeze({
+  warning: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
+  travelling: Object.freeze({ first: 176, second: 367 }),
+  eating: Object.freeze({ first: 215, second: 387 }),
+  exercise: Object.freeze({ first: 184, second: 384 }),
+  study: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
+  celebration: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
+  church: CALENDAR_PATTERN_EVEN_SPRITE_CUTS
+});
+export const CALENDAR_PATTERN_MOTIF_LAYOUT = Object.freeze([
+  { scale: 0.83, offset: -0.37 },
+  { scale: 0.59, offset: 0.28 },
+  { scale: 0.96, offset: -0.23 },
+  { scale: 0.73, offset: 0.39 },
+  { scale: 0.91, offset: 0.16 },
+  { scale: 0.64, offset: -0.34 }
+]);
+export const CALENDAR_CHURCH_EXTRA_MOTIFS = Object.freeze([
+  { slot: 1, scale: 0.65, offset: 0.40, nudge: -0.11 },
+  { slot: 3, scale: 0.76, offset: 0.36, nudge: 0.13 },
+  { slot: 5, scale: 0.59, offset: 0.42, nudge: -0.06 }
+]);
+
 export const TASK_PRIORITY_COLOR_HEX = Object.freeze({
   1: "#22c55f",
   2: "#a3e635",

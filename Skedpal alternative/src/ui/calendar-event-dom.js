@@ -1,18 +1,9 @@
 import { isOptimisticCreateEvent } from "./calendar-create-state.js";
-
-function appendCalendarEventPattern(block, pattern) {
-  if (!pattern) {return;}
-  block.dataset.calendarPattern = pattern;
-  const overlay = document.createElement("span");
-  overlay.className = "calendar-event-pattern";
-  overlay.setAttribute("aria-hidden", "true");
-  overlay.setAttribute("data-test-skedpal", "calendar-event-pattern");
-  block.appendChild(overlay);
-}
+import { appendCalendarEventPattern } from "./calendar-event-pattern.js";
 
 function applyTaskEventDataset(block, event) {
   block.dataset.eventTaskId = event.taskId;
-  appendCalendarEventPattern(block, event.calendarPattern);
+  appendCalendarEventPattern(block, event);
   block.dataset.eventOccurrenceId = event.occurrenceId || "";
   block.dataset.eventTitleOverride = event.titleOverride || "";
   block.dataset.eventTimeMapId = event.timeMapId || "";

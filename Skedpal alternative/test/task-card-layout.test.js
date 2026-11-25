@@ -220,18 +220,28 @@ describe("task card layout styles", () => {
     const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not(:popover-open)';
     assert.ok(css.includes(".task-title-text--subtask{font-size:var(--font-size-sm)}"));
     assert.ok(!css.includes('[data-test-skedpal="tasks-view"] .task-title-text'));
-    assert.ok(css.includes(`${inlineNotes} :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);`));
+    assert.match(css, /\.task-notes-editorjs\{[^}]*font-size:var\(--font-size-sm\)/);
+    assert.ok(css.includes(`${inlineNotes} .task-notes-rich{font-size:var(--font-size-sm);`));
   });
 
-  it("centers the empty notes toolbar using the same line height and padding as the paragraph", () => {
+  it("uses the same spacing for note line breaks and separate paragraph blocks", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not(:popover-open)';
-    assert.ok(css.includes(`${inlineNotes}{--task-notes-paragraph-line-height:1.5em;--task-notes-paragraph-padding:var(--space-0-2)}`));
-    assert.ok(css.includes(`${inlineNotes} :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);line-height:var(--task-notes-paragraph-line-height)}`));
-    assert.ok(css.includes(`${inlineNotes} .ce-paragraph{padding-block:var(--task-notes-paragraph-padding)}`));
+    assert.ok(css.includes(`${inlineNotes}{--task-notes-paragraph-line-height:calc(1.5em + var(--space-0-2) * 2)}`));
+    assert.ok(css.includes(".task-notes-editorjs .ce-paragraph{padding-block:0;line-height:var(--task-notes-paragraph-line-height,2.4em)}"));
+  });
+
+  it("centers the empty notes toolbar using the same line height as the paragraph", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
-      css.includes(':is(.task-notes-section__body,.notes-focus-panel:popover-open)>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc(var(--task-notes-paragraph-padding,.4em) + (var(--task-notes-paragraph-line-height,1.6em) - var(--size-24px)) / 2)!important}')
+      css.includes(':is(.task-notes-section__body,.notes-focus-panel:popover-open)>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc((var(--task-notes-paragraph-line-height,2.4em) - var(--size-24px)) / 2)!important}')
     );
+  });
+
+  it("limits checklist hover backgrounds to unselected blocks and rows", () => {
+    const css = readProjectFile("styles", "tailwind.input.css").replace(/\s+/g, " ");
+    const hoverRow = '.cdx-list__item:not(:has(>[data-test-skedpal="task-notes-checklist-selection"])):has(>.cdx-list__checkbox:hover,>.cdx-list__item-content:hover)::after';
+    assert.ok(css.includes(`.task-notes-editorjs .ce-block:not(.ce-block--selected) .cdx-list-checklist ${hoverRow}{content:"";background:rgba(var(--color-white-rgb),.04)}`));
   });
 
   it("uses themed styles for Editor.js notes and note actions", () => {

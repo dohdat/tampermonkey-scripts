@@ -407,22 +407,23 @@ body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-
 .task-notes-editorjs .codex-editor__redactor{padding-bottom:0!important}
 .task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-toolbar__content{max-width:var(--size-900px);margin:0}
 .task-notes-editorjs .ce-paragraph,.task-notes-editorjs .ce-header,.task-notes-editorjs .cdx-list,.task-notes-editorjs .ce-code__textarea{color:var(--color-slate-100)}
+/* Keep the existing paragraph height and give soft line breaks the same spacing. */
+.task-notes-editorjs .ce-paragraph{padding-block:0;line-height:var(--task-notes-paragraph-line-height,2.4em)}
 .task-notes-editorjs a{color:var(--color-lime-300);text-decoration:underline;text-decoration-color:var(--color-lime-400);text-underline-offset:2px;word-break:break-word}
 .task-notes-editorjs a:hover,.task-notes-editorjs a:focus-visible{color:var(--color-lime-200);text-decoration-color:var(--color-lime-300)}
 .task-notes-editorjs h1.ce-header,.task-notes-rich h1{font-size:var(--font-size-lg);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}
 .task-notes-editorjs h2.ce-header,.task-notes-rich h2{font-size:var(--font-size-base-plus);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight)}
 .task-notes-editorjs h3.ce-header,.task-notes-rich h3{font-size:var(--font-size-base);font-weight:var(--font-weight-bold);line-height:var(--line-height-snug)}
 [data-test-skedpal="task-notes-section-body"]:not(:popover-open) :is(.ce-paragraph,.cdx-list,.ce-header,.task-notes-rich,.task-notes-rich h1){color:color-mix(in srgb,var(--color-slate-100) 83%,var(--color-slate-400))}
-[data-test-skedpal="task-notes-section-body"]:not(:popover-open){--task-notes-paragraph-line-height:1.5em;--task-notes-paragraph-padding:var(--space-0-2)}
-[data-test-skedpal="task-notes-section-body"]:not(:popover-open) :is(.ce-paragraph,.task-notes-rich){font-size:var(--font-size-sm);line-height:var(--task-notes-paragraph-line-height)}
-[data-test-skedpal="task-notes-section-body"]:not(:popover-open) .ce-paragraph{padding-block:var(--task-notes-paragraph-padding)}
+[data-test-skedpal="task-notes-section-body"]:not(:popover-open){--task-notes-paragraph-line-height:calc(1.5em + var(--space-0-2) * 2)}
+[data-test-skedpal="task-notes-section-body"]:not(:popover-open) .task-notes-rich{font-size:var(--font-size-sm);line-height:1.5em}
 .task-notes-editorjs .ce-code__textarea{border-color:rgba(var(--color-slate-700-rgb),.9);background:rgba(var(--color-slate-950-rgb),.72);color-scheme:dark}
 .task-notes-editorjs ::selection{background:rgba(var(--color-slate-600-rgb),.72);color:var(--color-white)}
 .task-notes-editorjs ::-moz-selection{background:rgba(var(--color-slate-600-rgb),.72);color:var(--color-white)}
 .task-notes-editorjs .ce-block--selected .ce-block__content{border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-700-rgb),.28)}
 .task-notes-editorjs .ce-paragraph[data-placeholder]:empty::before{color:var(--color-slate-500);opacity:1}
-/* Center the plus button on the first text line. Expanded notes use Editor.js paragraph spacing. */
-@media (min-width:651px){:is(.task-notes-section__body,.notes-focus-panel:popover-open)>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc(var(--task-notes-paragraph-padding,.4em) + (var(--task-notes-paragraph-line-height,1.6em) - var(--size-24px)) / 2)!important}}
+/* Center the plus button on the first text line in both notes views. */
+@media (min-width:651px){:is(.task-notes-section__body,.notes-focus-panel:popover-open)>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty>.ce-toolbar{top:calc((var(--task-notes-paragraph-line-height,2.4em) - var(--size-24px)) / 2)!important}}
 .task-notes-editorjs .ce-toolbar__plus,.task-notes-editorjs .ce-toolbar__settings-btn{width:var(--size-24px);height:var(--size-24px);border:0;border-radius:var(--radius-ui-sm);background:transparent;color:var(--color-slate-400);box-shadow:none}
 .task-notes-editorjs .ce-toolbar__plus:hover,.task-notes-editorjs .ce-toolbar__plus:focus-visible,.task-notes-editorjs .ce-toolbar__settings-btn:hover,.task-notes-editorjs .ce-toolbar__settings-btn:focus-visible{background:rgba(var(--color-sky-400-rgb),.12);color:var(--color-slate-200);opacity:1}
 .task-notes-editorjs .ce-toolbar__plus svg,.task-notes-editorjs .ce-toolbar__settings-btn svg{width:var(--size-14px);height:var(--size-14px)}
@@ -479,8 +480,10 @@ body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-
 .task-notes-editorjs .cdx-list-checklist .cdx-list__item-content{min-width:0;padding-inline:var(--space-0-2) var(--space-0-5)}
 .task-notes-editorjs .cdx-list__checkbox--checked+.cdx-list__item-content{color:var(--color-slate-400);text-decoration:line-through;text-decoration-color:rgba(var(--color-slate-400-rgb),.65);text-decoration-thickness:var(--size-1px)}
 .task-notes-editorjs .cdx-list-checklist .cdx-list__item{isolation:isolate}
-.task-notes-editorjs .cdx-list-checklist .cdx-list__item:not(:has(>[data-test-skedpal="task-notes-checklist-selection"])):has(>.cdx-list__checkbox:hover,>.cdx-list__item-content:hover)::after,.task-notes-editorjs [data-test-skedpal="task-notes-checklist-selection"]{grid-area:1/1/2/-1;z-index:-1;pointer-events:none;border-radius:var(--radius-ui-sm)}
-.task-notes-editorjs .cdx-list-checklist .cdx-list__item:not(:has(>[data-test-skedpal="task-notes-checklist-selection"])):has(>.cdx-list__checkbox:hover,>.cdx-list__item-content:hover)::after{content:"";background:rgba(var(--color-white-rgb),.04)}
+.task-notes-editorjs .cdx-list-checklist .cdx-list__item::after,
+.task-notes-editorjs [data-test-skedpal="task-notes-checklist-selection"]{grid-area:1/1/2/-1;z-index:-1;pointer-events:none;border-radius:var(--radius-ui-sm)}
+.task-notes-editorjs .ce-block:not(.ce-block--selected) .cdx-list-checklist
+  .cdx-list__item:not(:has(>[data-test-skedpal="task-notes-checklist-selection"])):has(>.cdx-list__checkbox:hover,>.cdx-list__item-content:hover)::after{content:"";background:rgba(var(--color-white-rgb),.04)}
 .task-notes-editorjs [data-test-skedpal="task-notes-checklist-selection"]{background:rgba(var(--color-sky-400-rgb),.16)}
 .task-modal__section-grid{display:grid;gap:var(--space-0-75)}
 .task-modal__section-grid--two{grid-template-columns:repeat(auto-fit,minmax(var(--size-240px),1fr))}

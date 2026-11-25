@@ -814,15 +814,13 @@ describe("app shell layout", () => {
       css.includes(".global-search-saved-filter-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:var(--size-26px)}")
     );
     assert.ok(
-      css.includes(".global-search-saved-filter-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-0-5);width:100%;min-width:0}")
+      css.includes(".global-search-saved-filter-actions{display:flex;align-items:center;gap:var(--space-0-5);margin-inline-start:auto}")
     );
-    assert.ok(css.includes(".global-search-saved-filter-actions .global-search-saved-filter-save{grid-column:2}"));
+    assert.ok(css.includes(".global-search-saved-filters-title{display:flex;align-items:center;min-height:var(--size-35px)}"));
     assert.ok(
       css.includes(".global-search-saved-filters{display:grid;gap:var(--space-0-45);align-content:start;min-width:0;padding:0 var(--space-0-75) 0 0;border-right:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72)}")
     );
-    assert.ok(
-      css.includes(".global-search-saved-filter-save{min-height:var(--size-30px);padding:0 var(--space-0-65);border:var(--size-1px) solid transparent!important;border-radius:var(--radius-ui-sm);background:var(--color-lime-400);")
-    );
+    assert.ok(css.includes(".global-search-saved-filter-actions .btn{min-height:var(--size-35px)}"));
     assert.ok(css.includes('.global-search-saved-filter-row[draggable="true"]{cursor:grab}'));
     assert.ok(css.includes('.global-search-saved-filter-row--dragging{opacity:.58}'));
     assert.ok(
@@ -852,9 +850,6 @@ describe("app shell layout", () => {
       css.includes(".global-search-filters.hidden+.global-search-main{grid-column:1/-1}")
     );
     assert.ok(
-      css.includes(".global-search-filter-deadline-options{display:flex;flex-wrap:wrap;gap:var(--space-0-3)}")
-    );
-    assert.ok(
       css.includes(".global-search-filter-date-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-0-35);min-width:0}")
     );
     assert.ok(
@@ -868,12 +863,10 @@ describe("app shell layout", () => {
     );
     assert.ok(!css.includes("global-search-filter-duration-rail"));
     assert.ok(!css.includes("global-search-filter-duration-range"));
-    assert.ok(
-      css.includes(".global-search-filter-popover .priority-dropdown__option.global-search-filter-option--selected,.global-search-filter-popover .priority-dropdown__option.global-search-filter-option--selected:hover,.global-search-filter-popover .priority-dropdown__option.global-search-filter-option--selected:focus-visible{border-color:transparent!important;background:rgba(var(--color-lime-400-rgb),.12);")
-    );
-    assert.ok(
-      css.includes(".global-search-filter-popover .priority-dropdown__option.global-search-filter-option{box-sizing:border-box;")
-    );
+    assert.ok(css.includes(".global-search-filter-options{display:flex;flex-direction:column;gap:var(--size-2px);min-width:0}"));
+    assert.ok(css.includes(".global-search-active-filter-chip__group{color:var(--color-slate-400)}"));
+    assert.ok(css.includes(":where(#settings,#global-search-filters) :is(select.field-input:not(.sr-only),.task-custom-select__trigger)"));
+    assert.doesNotMatch(css, /\.global-search-filter-option--selected/);
     assert.ok(
       css.includes(".global-search-results{min-height:0;overflow:hidden auto;")
     );
@@ -1823,11 +1816,11 @@ describe("app shell layout", () => {
     assert.match(css, /\.settings-theme-grid\s*\{[^}]*repeat\(auto-fit,minmax\(min\(100%,max\(10rem,30%\)\),1fr\)\)/);
   });
 
-  it("shares the task property dropdown trigger style with Settings", () => {
+  it("shares the task property dropdown trigger style with Settings and Search filters", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.match(css, /\.task-form-property-group :is\(\.field-input,\.priority-dropdown__trigger,\.task-guest-picker\),\s*:where\(#settings\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\)\s*\{[^}]*min-height:var\(--size-30px\)[^}]*border-width:0!important/);
-    assert.match(css, /:where\(#settings\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\):is\(:hover,:open,\[aria-expanded="true"\]\)\s*\{[^}]*background-color:var\(--task-form-value-hover,var\(--dropdown-hover\)\)/);
-    assert.match(css, /:where\(#settings\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\):focus-within\s*\{[^}]*background-color:var\(--task-form-value-hover,var\(--dropdown-hover\)\)/);
+    assert.match(css, /\.task-form-property-group :is\(\.field-input,\.priority-dropdown__trigger,\.task-guest-picker\),\s*:where\(#settings,#global-search-filters\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\)\s*\{[^}]*min-height:var\(--size-30px\)[^}]*border-width:0!important/);
+    assert.match(css, /:where\(#settings,#global-search-filters\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\):is\(:hover,:open,\[aria-expanded="true"\]\)\s*\{[^}]*background-color:var\(--task-form-value-hover,var\(--dropdown-hover\)\)/);
+    assert.match(css, /:where\(#settings,#global-search-filters\) :is\(select\.field-input:not\(\.sr-only\),\.task-custom-select__trigger\):focus-within\s*\{[^}]*background-color:var\(--task-form-value-hover,var\(--dropdown-hover\)\)/);
     assert.match(css, /\.settings-property-row>:is\(select\.field-input:not\(\.sr-only\),\.task-custom-select\)\s*\{[^}]*width:fit-content/);
   });
 

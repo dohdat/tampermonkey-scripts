@@ -10,6 +10,7 @@ import {
   handleGlobalSearchSavedFilterKeydown
 } from "./global-search-saved-filters.js";
 import { openDatePickerForInput } from "./date-picker.js";
+import { handleDropdownKeydown } from "./dropdown-menu.js";
 import { ENTER_KEY, ESC_KEY, SPACE_KEY } from "../constants.js";
 
 function getGlobalSearchFilterOptionId(option) {
@@ -28,6 +29,24 @@ function getGlobalSearchFilterCategoryId(node) {
 
 function getClosestGlobalSearchFilterCategoryId(target) {
   return getGlobalSearchFilterCategoryId(target?.closest?.("[data-global-search-filter-category]"));
+}
+
+function findGlobalSearchFilterToggle(controller, categoryId) {
+  const toggles = controller.nodes?.filters?.querySelectorAll?.("[data-global-search-filter-category-toggle]") || [];
+  return [...toggles].find((node) => getGlobalSearchFilterCategoryId(node) === categoryId);
+}
+
+function getOpenGlobalSearchFilterOptions(controller) {
+  const selector = `[data-global-search-filter-category-popover="${controller.openFilterCategoryId}"]`;
+  const popover = controller.nodes?.filters?.querySelector?.(selector);
+  return [...(popover?.querySelectorAll?.("[data-global-search-filter-value]") || [])];
+}
+
+function focusGlobalSearchFilterOption(controller, filterId, value) {
+  const option = getOpenGlobalSearchFilterOptions(controller).find((node) =>
+    getGlobalSearchFilterOptionId(node) === filterId && getGlobalSearchFilterOptionValue(node) === value
+  );
+  option?.focus?.({ preventScroll: true });
 }
 
 function getGlobalSearchMultiFilterValues(value) {
@@ -112,6 +131,7 @@ function selectGlobalSearchFilterOption(controller, option, event, deps) {
   }
   deps.consumeEvent(event);
   deps.applyFilterState(controller, nextFilters, { focusInput: false });
+  focusGlobalSearchFilterOption(controller, filterId, value);
   return true;
 }
 
@@ -139,9 +159,13 @@ function toggleGlobalSearchFilterCategory(controller, toggle, event, deps) {
   deps.syncFilterSurfaces(controller);
   if (opening) {
     const searchInput = controller.nodes?.filters?.querySelector?.(`[data-global-search-filter-option-search-input-category="${categoryId}"]`);
-    searchInput?.focus?.({ preventScroll: true });
-    searchInput?.select?.();
+    if (searchInput) {
+      searchInput.focus?.({ preventScroll: true });
+      searchInput.select?.();
+      return true;
+    }
   }
+  findGlobalSearchFilterToggle(controller, categoryId)?.focus?.({ preventScroll: true });
   return true;
 }
 
@@ -314,6 +338,24 @@ export function handleGlobalSearchFiltersChange(event, controller, deps) {
   handleGlobalSearchFiltersInput(event, controller, deps);
 }
 
+function handleGlobalSearchFilterMenuKeydown(event, controller, deps) {
+  const categoryId = controller.openFilterCategoryId;
+  if (!categoryId) {return;}
+  const trigger = findGlobalSearchFilterToggle(controller, categoryId);
+  const onDropdown = event.target === trigger || event.target?.closest?.("[data-global-search-filter-value]");
+  if (event.key !== ESC_KEY && !onDropdown) {return;}
+  handleDropdownKeydown(event, {
+    trigger,
+    options: getOpenGlobalSearchFilterOptions(controller),
+    close() {
+      controller.openFilterCategoryId = "";
+      deps.syncFilterSurfaces(controller);
+      findGlobalSearchFilterToggle(controller, categoryId)?.focus?.({ preventScroll: true });
+    }
+  });
+  if (event.defaultPrevented) {event.stopPropagation?.();}
+}
+
 export function handleGlobalSearchFiltersKeydown(event, controller, deps) {
   if (handleGlobalSearchSavedFilterKeydown(event, controller, deps.createSavedFilterActions())) {return;}
   const deadlineRange = event.target?.closest?.("[data-global-search-deadline-range-field]");
@@ -321,8 +363,9 @@ export function handleGlobalSearchFiltersKeydown(event, controller, deps) {
     openGlobalSearchDeadlineRangePicker(controller, deadlineRange, event, deps);
     return;
   }
-  if (event.key !== ESC_KEY || !controller.openFilterCategoryId) {return;}
-  controller.openFilterCategoryId = "";
-  deps.consumeEvent(event);
-  deps.syncFilterSurfaces(controller);
+  if (event.key === ENTER_KEY && event.target?.tagName === "BUTTON") {
+    event.stopPropagation?.();
+    return;
+  }
+  handleGlobalSearchFilterMenuKeydown(event, controller, deps);
 }

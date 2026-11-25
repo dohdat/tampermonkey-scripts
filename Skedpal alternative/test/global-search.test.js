@@ -345,6 +345,8 @@ global.document = {
 
 const {
   domRefs,
+  SETTINGS_SECTION_ICON_BY_ID,
+  SETTINGS_SECTION_OPTIONS,
   SUBSECTION_HOLD_UNTIL_RELEASE,
   SUBTASK_SCHEDULE_PARALLEL,
   SUBTASK_SCHEDULE_SEQUENTIAL,
@@ -495,7 +497,13 @@ describe("global search", () => {
     assert.ok(entries.some((entry) => entry.kind === "task" && entry.title === "Laundry"));
     assert.ok(entries.some((entry) => entry.kind === "template" && entry.title === "Weekly review"));
     assert.ok(entries.some((entry) => entry.kind === "timemap" && entry.title === "Deep Work"));
-    assert.ok(entries.some((entry) => entry.kind === "settings-section" && entry.title === "Templates"));
+    for (const { id, label } of SETTINGS_SECTION_OPTIONS) {
+      const entry = entries.find((candidate) => candidate.id === `settings:${id}`);
+      assert.strictEqual(entry?.kind, "settings-section");
+      assert.strictEqual(entry.title, label);
+      assert.ok(SETTINGS_SECTION_ICON_BY_ID[id]);
+      assert.strictEqual(entry.iconSvg, SETTINGS_SECTION_ICON_BY_ID[id]);
+    }
     assert.ok(entries.some((entry) => entry.id === "command:reschedule" && entry.title === "Reschedule"));
   });
 
@@ -3260,7 +3268,7 @@ describe("global search", () => {
     assert.ok(moreOptionsGroup);
     assert.ok(moreOptionsGroup.className.includes("priority-dropdown"));
     const moreOptionsToggle = findByTestAttr(moreOptionsGroup, "global-search-filter-category-toggle");
-    assert.ok(moreOptionsToggle?.className.includes("priority-dropdown__trigger"));
+    assert.ok(moreOptionsToggle?.className.includes("task-custom-select__trigger"));
     assert.strictEqual(moreOptionsToggle?.attributes["aria-expanded"], "false");
     assert.strictEqual(moreOptionsToggle?.attributes["aria-label"], "Task data");
     assert.strictEqual(moreOptionsToggle?.dataset.globalSearchFilterActiveCount, "0");
@@ -3285,10 +3293,32 @@ describe("global search", () => {
     );
     const deadlineToggle = findByTestAttr(findFilterGroup(filters, "deadline"), "global-search-filter-category-toggle");
     assert.ok(deadlineToggle);
+    const deadlineOptions = findByTestAttr(findFilterGroup(filters, "deadline"), "global-search-filter-options");
+    assert.strictEqual(deadlineToggle.attributes["aria-controls"], deadlineOptions.id);
+    assert.strictEqual(deadlineToggle.attributes["aria-haspopup"], "listbox");
+    assert.strictEqual(deadlineOptions.attributes["aria-multiselectable"], "true");
+    let filterEnterStopped = false;
+    filters.listeners.keydown(createHandledEvent({
+      key: "Enter",
+      target: deadlineToggle,
+      stopPropagation() {filterEnterStopped = true;}
+    }));
+    assert.strictEqual(filterEnterStopped, true);
     filters.listeners.click({
       ...createHandledEvent(),
       target: deadlineToggle
     });
+    const openedDeadline = findFilterGroup(filters, "deadline");
+    const openedDeadlineToggle = findByTestAttr(openedDeadline, "global-search-filter-category-toggle");
+    const firstDeadlineOption = findByTestAttr(openedDeadline, "global-search-filter-option");
+    const arrowDown = createHandledEvent({
+      key: "ArrowDown",
+      target: openedDeadlineToggle,
+      preventDefault() {this.defaultPrevented = true;}
+    });
+    filters.listeners.keydown(arrowDown);
+    assert.strictEqual(arrowDown.defaultPrevented, true);
+    assert.strictEqual(global.document.activeElement, firstDeadlineOption);
     filters.listeners.click({
       ...createHandledEvent(),
       target: moreOptionsToggle
@@ -3340,6 +3370,8 @@ describe("global search", () => {
       .find((node) => node.dataset.globalSearchFilter === "priority" && node.dataset.globalSearchFilterValue === "3");
     const priorityMarker = findByTestAttr(priorityP3Option, "global-search-filter-option-marker");
     assert.ok(priorityMarker?.className.includes("global-search-filter-option-marker--priority"));
+    assert.ok(priorityMarker?.className.includes("priority-dropdown__icon"));
+    assert.strictEqual(priorityP3Option.attributes["data-priority"], "3");
     assert.strictEqual(priorityMarker?.innerHTML, priorityFlagFilledIconSvg);
     const holdStatusOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) => node.dataset.globalSearchFilter === "status" && node.dataset.globalSearchFilterValue === "on-hold");
@@ -3720,10 +3752,14 @@ describe("global search", () => {
     assert.strictEqual(matchCount.textContent, "1 match");
     assert.ok(!matchCount.classList.contains("hidden"));
     assert.ok(findByTestAttr(filters, "global-search-filter-clear"));
-    assert.strictEqual(findByTestAttr(findByTestAttr(filters, "global-search-filter-panel-header"), "global-search-filter-clear"), null);
-    assert.ok(findByTestAttr(findByTestAttr(filters, "global-search-saved-filter-header"), "global-search-filter-clear"));
+    const filterHeader = findByTestAttr(filters, "global-search-filter-panel-header");
+    const filterActions = findByTestAttr(filterHeader, "global-search-saved-filter-actions");
+    assert.ok(filterActions);
+    assert.match(findByTestAttr(filterActions, "global-search-filter-clear").className, /\bbtn muted\b/);
+    assert.match(findByTestAttr(filterActions, "global-search-saved-filter-save").className, /\bbtn primary\b/);
+    assert.strictEqual(findByTestAttr(filters, "global-search-saved-filters"), null);
     assert.deepStrictEqual(
-      Array.from(findByTestAttr(filters, "global-search-saved-filter-actions").children).map((child) => child.attributes["data-test-skedpal"]),
+      Array.from(filterActions.children).map((child) => child.attributes["data-test-skedpal"]),
       ["global-search-filter-clear", "global-search-saved-filter-save"]
     );
     assert.strictEqual(findByTestAttr(filters, "global-search-filter-option-check"), null);
@@ -3754,13 +3790,14 @@ describe("global search", () => {
     assert.strictEqual(matchCount.textContent, "1 match");
     assert.ok(filterToggle.className.includes("global-search-filter-toggle--active"));
     const saveCurrentFilter = findByTestAttr(filters, "global-search-saved-filter-save");
-    assert.ok(saveCurrentFilter);
+    assert.strictEqual(saveCurrentFilter?.textContent, "Save filter");
     filters.listeners.click({
       ...createHandledEvent(),
       target: saveCurrentFilter
     });
     await state.pendingSettingsSave;
     const savedFilter = findByTestAttr(filters, "global-search-saved-filter");
+    assert.strictEqual(findByTestAttr(filters, "global-search-saved-filters-title")?.textContent, "Saved filters");
     assert.strictEqual(findByTestAttr(savedFilter, "global-search-saved-filter-label")?.textContent, "P1");
     assert.strictEqual(savedFilter?.attributes["aria-pressed"], "true");
     assert.strictEqual(findByTestAttr(filters, "global-search-saved-filter-save")?.disabled, true);
@@ -3830,6 +3867,8 @@ describe("global search", () => {
     });
 
     assert.strictEqual(findByTestAttr(filters, "global-search-filter-clear"), null);
+    assert.strictEqual(findByTestAttr(filters, "global-search-saved-filter-save"), null);
+    assert.ok(findByTestAttr(filters, "global-search-saved-filters-title"));
     assert.ok(matchCount.classList.contains("hidden"));
     assert.ok(
       findAllGlobalSearchResults(results)
@@ -4755,23 +4794,37 @@ describe("global search", () => {
   });
 
   it("closes an open filter dropdown on escape", () => {
+    const filters = new FakeElement("div");
+    const trigger = new FakeElement("button");
+    trigger.setAttribute("data-global-search-filter-category-toggle", "true");
+    trigger.setAttribute("data-global-search-filter-category", "priority");
+    trigger.setAttribute("aria-expanded", "true");
+    let restoredFocus = false;
+    trigger.focus = () => {restoredFocus = true;};
+    filters.appendChild(trigger);
     const controller = {
-      openFilterCategoryId: "priority"
+      openFilterCategoryId: "priority",
+      nodes: { filters }
     };
     const calls = [];
 
     handleGlobalSearchFiltersKeydown(
-      { ...createHandledEvent({ key: "Escape" }), target: new FakeElement("button") },
+      createHandledEvent({
+        key: "Escape",
+        target: trigger,
+        preventDefault: () => calls.push("prevent"),
+        stopPropagation: () => calls.push("stop")
+      }),
       controller,
       {
-        consumeEvent: () => calls.push("consume"),
         createSavedFilterActions: () => ({}),
         syncFilterSurfaces: () => calls.push("sync")
       }
     );
 
     assert.strictEqual(controller.openFilterCategoryId, "");
-    assert.deepStrictEqual(calls, ["consume", "sync"]);
+    assert.deepStrictEqual(calls, ["prevent", "stop", "sync"]);
+    assert.strictEqual(restoredFocus, true);
   });
 
   it("closes an open filter dropdown when clicking outside its category", () => {

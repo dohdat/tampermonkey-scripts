@@ -1,5 +1,6 @@
 import {
   REPORT_SECTION_OPTIONS,
+  SETTINGS_SECTION_ICON_BY_ID,
   SETTINGS_SECTION_OPTIONS,
   SUBSECTION_HOLD_UNTIL_RELEASE,
   TIME_MAP_RULE_MODE_FALLBACK,
@@ -235,6 +236,7 @@ function buildSettingsEntries() {
       group: "Settings",
       title: option.label,
       subtitle: "Settings section",
+      iconSvg: SETTINGS_SECTION_ICON_BY_ID[option.id],
       keywords: SETTINGS_KEYWORDS[option.id] || option.label,
       weight: SEARCH_WEIGHT_BASE.settings - index,
       payload: { sectionId: option.id }

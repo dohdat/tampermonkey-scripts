@@ -388,9 +388,9 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".btn:disabled{cursor:not-allowed;opacity:.5;box-shadow:none}"));
     assert.ok(styles.includes(".btn.primary:disabled{background:var(--color-slate-700);border-color:var(--color-slate-700);color:var(--color-slate-400)}"));
     assert.match(styles, /\.task-modal__actions\{\s*display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end/);
-    assert.match(styles, /\.task-modal__actions \.btn\{\s*min-height:var\(--size-30px\);[^}]+box-shadow:none/);
-    assert.match(styles, /\.task-modal__actions \.btn:is\(\.muted,\.ghost\)\{border-color:transparent;background:transparent/);
-    assert.match(styles, /\.task-modal__actions \.btn:focus-visible\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
+    assert.match(styles, /:is\(\.task-modal__actions,\.global-search-saved-filter-actions\) \.btn\{\s*min-height:var\(--size-30px\);[^}]+box-shadow:none/);
+    assert.match(styles, /:is\(\.task-modal__actions,\.global-search-saved-filter-actions\) \.btn:is\(\.muted,\.ghost\)\{border-color:transparent;background:transparent/);
+    assert.match(styles, /:is\(\.task-modal__actions,\.global-search-saved-filter-actions\) \.btn:focus-visible\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
   });
 
   it("keeps inline task title editing controls aligned", () => {

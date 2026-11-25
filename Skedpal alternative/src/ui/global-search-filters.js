@@ -13,7 +13,10 @@ import {
   filterGlobalSearchFilterCategoryOptions,
   normalizeGlobalSearchFilterOptionSearchText
 } from "./global-search-filter-search.js";
-import { createGlobalSearchSavedFiltersSection } from "./global-search-filter-saved-section.js";
+import {
+  createGlobalSearchSavedFilterActions,
+  createGlobalSearchSavedFiltersSection
+} from "./global-search-filter-saved-section.js";
 import { toDateInputValue } from "./date-picker-utils.js";
 
 export { getGlobalSearchSavedFilterName } from "./global-search-filter-options.js";
@@ -62,9 +65,6 @@ function getGlobalSearchActiveFilterCount(filters = {}) {
 }
 
 function getGlobalSearchFilterOptionTone(definitionId = "", value = "") {
-  if (definitionId === "priority") {
-    return { 0: "none", 5: "urgent", 4: "high", 3: "medium", 2: "low", 1: "lowest" }[value] || "";
-  }
   if (definitionId === "status") {
     return { scheduled: "scheduled", unscheduled: "unscheduled", "on-hold": "hold" }[value] || "";
   }
@@ -109,6 +109,7 @@ function appendGlobalSearchFilterOptionMarker(button, iconType) {
   } else if (iconType === "hold") {
     appendGlobalSearchHoldMarker(marker);
   } else if (iconType === "priority") {
+    marker.className += " priority-dropdown__icon";
     appendGlobalSearchPriorityMarker(marker);
   }
   button.appendChild(marker);
@@ -120,22 +121,20 @@ function getGlobalSearchFilterOptionSearchText(option) {
 
 function createGlobalSearchFilterOptionButton(definition, option, selectedValue) {
   const button = document.createElement("button");
+  const isPriority = definition.id === "priority";
   const selected = Array.isArray(selectedValue)
     ? selectedValue.map((entry) => String(entry || "")).includes(String(option.value || ""))
     : option.value === selectedValue;
   const tone = getGlobalSearchFilterOptionTone(definition.id, option.value);
   button.type = "button";
   button.className = selected
-    ? "priority-dropdown__option task-custom-select__option global-search-filter-option global-search-filter-option--selected priority-dropdown__option--active"
+    ? "priority-dropdown__option task-custom-select__option global-search-filter-option priority-dropdown__option--active"
     : "priority-dropdown__option task-custom-select__option global-search-filter-option";
   if (tone) {
     button.className += ` global-search-filter-option--${tone}`;
   }
-  if (option.meta) {
-    button.className += " global-search-filter-option--has-meta";
-  }
-  if (option.wide) {
-    button.className += " global-search-filter-option--wide";
+  if (isPriority) {
+    button.setAttribute("data-priority", option.value);
   }
   const tooltip = getGlobalSearchFilterOptionTooltip(definition.id, option.value);
   if (tooltip) {
@@ -144,7 +143,9 @@ function createGlobalSearchFilterOptionButton(definition, option, selectedValue)
   appendGlobalSearchFilterOptionMarker(button, getGlobalSearchFilterOptionIcon(definition.id, option.value));
 
   const text = document.createElement("span");
-  text.className = "global-search-filter-option-text";
+  text.className = isPriority
+    ? "global-search-filter-option-text priority-dropdown__label"
+    : "global-search-filter-option-text";
   text.textContent = option.label;
   text.setAttribute("data-test-skedpal", "global-search-filter-option-text");
   button.appendChild(text);
@@ -278,15 +279,15 @@ function countGlobalSearchFilterCategorySelections(controller, category) {
 function createGlobalSearchFilterCategoryToggle(category, activeCount, open) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = activeCount
-    ? "priority-dropdown__trigger task-custom-select__trigger field-input global-search-filter-category-toggle global-search-filter-category-toggle--active"
-    : "priority-dropdown__trigger task-custom-select__trigger field-input global-search-filter-category-toggle";
+  button.className = "task-custom-select__trigger field-input global-search-filter-category-toggle";
   button.dataset.globalSearchFilterCategory = category.id;
   button.dataset.globalSearchFilterActiveCount = String(activeCount);
   button.setAttribute("data-global-search-filter-category", category.id);
   button.setAttribute("data-global-search-filter-active-count", String(activeCount));
   button.setAttribute("data-global-search-filter-category-toggle", "true");
   button.setAttribute("data-test-skedpal", "global-search-filter-category-toggle");
+  button.setAttribute("aria-haspopup", "listbox");
+  button.setAttribute("aria-controls", `global-search-filter-${category.id}-options`);
   button.setAttribute("aria-expanded", open ? "true" : "false");
   button.setAttribute("aria-label", activeCount ? `${category.label}, ${activeCount} active` : category.label);
 
@@ -365,6 +366,7 @@ function createGlobalSearchFilterCategorySearch(category) {
 function createGlobalSearchFilterCategoryOptions(category, controller) {
   const options = getGlobalSearchVisibleCategoryOptions(category);
   const list = document.createElement("div");
+  list.id = `global-search-filter-${category.id}-options`;
   list.className = "global-search-filter-options";
   list.setAttribute("data-test-skedpal", "global-search-filter-options");
   list.setAttribute("role", "listbox");
@@ -390,7 +392,8 @@ function createGlobalSearchFilterCategoryPopover(category, controller, open) {
   const showCustomRange = category.definition.id === "deadline";
   const optionsList = createGlobalSearchFilterCategoryOptions(category, controller);
   if (!optionsList.children.length && !showCustomRange) {
-    popover.appendChild(createGlobalSearchFilterEmptyState());
+    optionsList.appendChild(createGlobalSearchFilterEmptyState());
+    popover.appendChild(optionsList);
     return popover;
   }
   if (open && isGlobalSearchSearchableFilterCategory(category)) {
@@ -533,7 +536,7 @@ function createGlobalSearchActiveFiltersBar(controller, categories) {
   return bar;
 }
 
-function createGlobalSearchFilterHeader(activeCount) {
+function createGlobalSearchFilterHeader(controller, activeCount) {
   const header = document.createElement("div");
   header.className = "global-search-filter-panel-header";
   header.setAttribute("data-test-skedpal", "global-search-filter-panel-header");
@@ -543,6 +546,7 @@ function createGlobalSearchFilterHeader(activeCount) {
   title.textContent = activeCount > 0 ? `Filters (${activeCount})` : "Filters";
   title.setAttribute("data-test-skedpal", "global-search-filter-panel-title");
   header.appendChild(title);
+  if (activeCount > 0) {header.appendChild(createGlobalSearchSavedFilterActions(controller));}
   return header;
 }
 
@@ -567,8 +571,8 @@ export function syncGlobalSearchFilters(controller) {
   filtersNode.classList?.toggle("hidden", !controller.filtersOpen);
   filtersNode.setAttribute("aria-hidden", controller.filtersOpen ? "false" : "true");
   clearElementChildren(filtersNode);
-  filtersNode.appendChild(createGlobalSearchFilterHeader(activeCount));
-  const savedFiltersSection = createGlobalSearchSavedFiltersSection(controller, activeCount);
+  filtersNode.appendChild(createGlobalSearchFilterHeader(controller, activeCount));
+  const savedFiltersSection = createGlobalSearchSavedFiltersSection(controller);
   const content = document.createElement("div");
   content.className = savedFiltersSection
     ? "global-search-filter-content global-search-filter-content--with-saved"

@@ -302,6 +302,8 @@ describe("settings theme", () => {
     cancelButton.closest = (selector) => selector === "[data-priority-color-modal-action]" ? cancelButton : null;
     root = new FakeDocument(buttons, [priorityInput], [], [], [priorityHexInput], [openButton]);
     const { modal, title } = createPriorityModal(root, priorityInput, priorityHexInput);
+    const titleFocus = [];
+    title.focus = (options) => titleFocus.push(options);
     root.priorityModal = modal;
     state.settingsCache = { themeId: "dark-graphite", priorityColors: {} };
     const saved = [];
@@ -311,6 +313,7 @@ describe("settings theme", () => {
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.strictEqual(modal.attributes["aria-hidden"], "false");
     assert.strictEqual(title.textContent, "Priority 2");
+    assert.deepStrictEqual(titleFocus, [{ preventScroll: true }]);
 
     priorityHexInput.value = "#7c3aed";
     root.listeners.input({ target: priorityHexInput });

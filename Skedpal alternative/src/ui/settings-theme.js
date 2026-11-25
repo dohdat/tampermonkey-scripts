@@ -132,7 +132,7 @@ export function openColorPicker({ context, title, value, trigger, onSave }, root
   root.body?.appendChild(modal);
   modal.classList.remove("hidden");
   modal.setAttribute("aria-hidden", "false");
-  modal.querySelector("[data-priority-color-modal-close]")?.focus();
+  heading?.focus?.({ preventScroll: true });
 }
 
 export function isColorPickerOpen(root = globalThis.document) {

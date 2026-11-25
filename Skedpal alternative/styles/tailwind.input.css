@@ -2613,6 +2613,7 @@ button.global-search-result--active{background:rgba(var(--color-slate-400-rgb),.
 .calendar-event-title-link{color:var(--color-blue-400);text-decoration:none}
 .calendar-event-title-link:hover{color:var(--color-blue-300)}
 .calendar-event-title-link-text{display:inline;line-height:1.08;padding-bottom:0;border-bottom:0;background:none;text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}
+.calendar-event--external .calendar-event-title-link-text{text-decoration:none}
 .calendar-event--task .calendar-event-title-link{color:var(--color-lime-300);text-decoration-color:var(--color-lime-400)}
 .calendar-event--task .calendar-event-title-link:hover,.calendar-event--task .calendar-event-title-link:focus-visible{color:var(--color-lime-200)}
 .calendar-event-action-link{opacity:0;pointer-events:none;transition:opacity var(--motion-base) ease}

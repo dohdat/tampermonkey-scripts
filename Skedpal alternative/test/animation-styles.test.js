@@ -115,6 +115,11 @@ describe("animation styles", () => {
     assert.doesNotMatch(css, /\.calendar-event[^{}]*\{[^}]*inset\s+var\(--size-3px\)\s+0\s+0/);
   });
 
+  it("removes the underline from external calendar event titles with action links", () => {
+    const css = readProjectFile("styles", "tailwind.css");
+    assert.ok(css.includes(".calendar-event--external .calendar-event-title-link-text{text-decoration:none}"));
+  });
+
   it("keeps calendar event cursors clear for click and drag states", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

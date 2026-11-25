@@ -1,5 +1,6 @@
 import { caretDownIconSvg, caretRightIconSvg } from "../constants.js";
 import { appendTaskDetailsToSurface } from "./task-card-details-panel.js";
+import { updateTaskNotesButtonState } from "./task-notes-button.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
 
 function getTaskCards() {
@@ -48,16 +49,12 @@ function removeTaskDetailsPanel(state, taskId, detailsPanel) {
 
 function setTaskDetailsButtonState(button, open) {
   if (!button) {return;}
-  const isNotesButton = button.getAttribute?.("data-test-skedpal") === "task-notes-btn";
-  const hiddenLabel = isNotesButton ? "Hide notes" : "Hide details";
-  const shownLabel = isNotesButton ? "Show notes" : "Show details";
-  const label = open ? hiddenLabel : shownLabel;
-  button.setAttribute?.("aria-label", label);
-  button.setAttribute?.("aria-pressed", open ? "true" : "false");
-  if (isNotesButton) {
-    button.setAttribute?.("data-skedpal-tooltip", label);
+  if (button.getAttribute?.("data-test-skedpal") === "task-notes-btn") {
+    updateTaskNotesButtonState(button, open);
     return;
   }
+  button.setAttribute?.("aria-label", open ? "Hide details" : "Show details");
+  button.setAttribute?.("aria-pressed", open ? "true" : "false");
   button.innerHTML = open ? caretDownIconSvg : caretRightIconSvg;
 }
 

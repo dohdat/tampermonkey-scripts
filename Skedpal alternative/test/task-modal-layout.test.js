@@ -91,7 +91,8 @@ describe("task modal layout", () => {
         assert.match(markup, new RegExp(`<h4 id="${title}"[^>]*>\\s*[^<]+</h4>`));
       }
       assert.match(markup, /id="task-timemap-options"[^>]+role="group"[^>]+aria-labelledby="task-modal-section-timemaps-title"/);
-      assert.match(markup, /<select id="task-calendar-pattern"[^>]+aria-labelledby="task-calendar-pattern-label"[^>]*>\s*<option value=""[^>]*>None<\/option>/);
+      assert.match(markup, /<select id="task-calendar-pattern"[^>]+aria-labelledby="task-calendar-pattern-label"[^>]*>\s*<button[^>]*><selectedcontent[^>]*><\/selectedcontent><\/button>\s*<option value=""[^>]*>None<\/option>/);
+      assert.doesNotMatch(markup, /<\/select>\s*<span class="task-calendar-pattern-preview"/);
     }
     const styles = readProjectFile("styles", "tailwind.input.css");
     assert.match(styles, /\.task-form-property-row\+\.task-form-property-row\s*\{[^}]*border-top:[^}]*var\(--task-form-divider\)/);

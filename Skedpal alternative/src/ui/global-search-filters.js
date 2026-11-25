@@ -295,6 +295,10 @@ function createGlobalSearchFilterCategoryToggle(category, activeCount, open) {
   text.className = "task-custom-select__label global-search-filter-category-label";
   text.textContent = category.label;
   text.setAttribute("data-test-skedpal", "global-search-filter-category-label");
+  button.setAttribute("data-skedpal-tooltip-overflow-target", '[data-test-skedpal="global-search-filter-category-label"]');
+  if (open) {
+    button.setAttribute("data-skedpal-tooltip-ignore", "true");
+  }
   button.appendChild(text);
 
   if (activeCount) {

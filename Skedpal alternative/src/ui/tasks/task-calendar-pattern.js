@@ -1,7 +1,25 @@
 import { CALENDAR_TASK_PATTERNS } from "../../core/constants.js";
 import { normalizeTaskCalendarPattern } from "../../core/task-calendar-pattern.js";
 
-export function setCalendarPatternSelectValue(select, value) {
+const preloadedPatternImages = new Map();
+
+function preloadCalendarPatternPreviews(select) {
+  const view = select.ownerDocument?.defaultView;
+  if (!view?.Image) {return;}
+
+  for (const preview of select.querySelectorAll("option > .task-calendar-pattern-preview")) {
+    const { backgroundImage } = view.getComputedStyle(preview, "::before");
+    const url = backgroundImage.match(/^url\("([^"]+)"\)/)?.[1];
+    if (!url || preloadedPatternImages.has(url)) {continue;}
+
+    const image = new view.Image();
+    preloadedPatternImages.set(url, image);
+    image.src = url;
+    image.decode().catch(() => preloadedPatternImages.delete(url));
+  }
+}
+
+export function setCalendarPatternSelectValue(select, value, { preloadPreviews = true } = {}) {
   if (!select) {return;}
   if (select.options.length === 1) {
     const testId = select.id || "task-calendar-pattern";
@@ -10,14 +28,21 @@ export function setCalendarPatternSelectValue(select, value) {
       option.setAttribute("data-test-skedpal", `${testId}-option-${pattern}`);
       option.value = pattern;
       option.textContent = label;
+      const preview = select.ownerDocument.createElement("span");
+      preview.className = "task-calendar-pattern-preview";
+      preview.setAttribute("data-calendar-pattern", pattern);
+      preview.setAttribute("data-test-skedpal", `${testId}-option-${pattern}-preview`);
+      preview.setAttribute("aria-hidden", "true");
+      option.appendChild(preview);
       select.appendChild(option);
     }
   }
   select.value = normalizeTaskCalendarPattern(value);
+  if (preloadPreviews) {preloadCalendarPatternPreviews(select);}
 }
 
 export function setTaskCalendarPatternPicker(task = null, select = document.getElementById("task-calendar-pattern")) {
   const field = select?.closest('[data-test-skedpal="task-calendar-pattern-field"]');
   field?.classList.toggle("hidden", !task);
-  setCalendarPatternSelectValue(select, task?.calendarPattern);
+  setCalendarPatternSelectValue(select, task?.calendarPattern, { preloadPreviews: Boolean(task) });
 }

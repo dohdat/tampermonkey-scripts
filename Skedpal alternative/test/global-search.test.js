@@ -1,5 +1,6 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
+import { CALENDAR_TASK_PATTERNS } from "../src/core/constants.js";
 
 class FakeClassList {
   constructor() {
@@ -409,6 +410,7 @@ const {
   cleanupTooltipController,
   initTooltipController
 } = await import("../src/ui/tooltip.js");
+const { syncGlobalSearchFilters } = await import("../src/ui/global-search-filters.js");
 
 describe("global search", () => {
   beforeEach(() => {
@@ -564,6 +566,26 @@ describe("global search", () => {
 
     assert.strictEqual(filtered[0].title, "Laundry");
     assert.strictEqual(groups[0].group, "Tasks");
+  });
+
+  it("matches all supported calendar patterns and excludes unset or retired patterns", () => {
+    const patterns = Object.keys(CALENDAR_TASK_PATTERNS);
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        ...patterns.map((pattern) => ({ id: pattern, title: pattern, calendarPattern: pattern })),
+        { id: "unset", title: "Unset" },
+        { id: "none", title: "None", calendarPattern: "" },
+        { id: "retired", title: "Retired", calendarPattern: "meeting" },
+        { id: "invalid", title: "Invalid", calendarPattern: "unknown" },
+        { id: "completed", title: "Completed", calendarPattern: "church", completed: true }
+      ]
+    });
+
+    const filters = { moreOptions: ["has-calendar-pattern"] };
+    const matches = filterGlobalSearchEntries(entries, "", 40, filters);
+    assert.deepStrictEqual(matches.map((entry) => entry.id).sort(), patterns.map((pattern) => `task:${pattern}`).sort());
+    const completed = filterGlobalSearchEntries(entries, "", 40, { ...filters, completed: "any" });
+    assert.deepStrictEqual(completed.map((entry) => entry.id), ["task:completed"]);
   });
 
   it("filters task results by selected filter values", () => {
@@ -3155,6 +3177,39 @@ describe("global search", () => {
     }
   });
 
+  it("shows filter label tooltips only when the closed trigger's label is clipped", () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    const filters = fakeDocument.createElement("div");
+    const controller = { nodes: { filters }, filters: {}, filtersOpen: true };
+    syncGlobalSearchFilters(controller);
+    initTooltipController();
+
+    const tooltip = findByTestAttr(fakeDocument.body, "ui-tooltip");
+    const priorityToggle = findByTestAttr(findFilterGroup(filters, "priority"), "global-search-filter-category-toggle");
+    const label = findByTestAttr(priorityToggle, "global-search-filter-category-label");
+    label.clientWidth = 50;
+    label.scrollWidth = 50;
+    fakeDocument.listeners.focusin({ target: priorityToggle });
+    assert.strictEqual(tooltip.getAttribute("aria-hidden"), "true");
+
+    label.clientWidth = 30;
+    fakeDocument.listeners.focusin({ target: priorityToggle });
+    assert.strictEqual(tooltip.getAttribute("aria-hidden"), "false");
+    fakeDocument.listeners.focusout({ target: priorityToggle });
+
+    controller.openFilterCategoryId = "priority";
+    syncGlobalSearchFilters(controller);
+    const openedToggle = findByTestAttr(findFilterGroup(filters, "priority"), "global-search-filter-category-toggle");
+    const openedLabel = findByTestAttr(openedToggle, "global-search-filter-category-label");
+    openedLabel.clientWidth = 30;
+    openedLabel.scrollWidth = 50;
+    assert.strictEqual(openedToggle.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(openedToggle.getAttribute("aria-label"), "Priority");
+    fakeDocument.listeners.focusin({ target: openedToggle });
+    assert.strictEqual(tooltip.getAttribute("aria-hidden"), "true");
+  });
+
   it("renders dropdown task filters and applies them without typing", async () => {
     const toDateKey = (date) =>
       `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -3174,6 +3229,7 @@ describe("global search", () => {
         deadline: todayKey,
         imageIds: ["image-p3"],
         notes: "<p>Washer settings</p>",
+        calendarPattern: "warning",
         timeMapIds: ["timemap-1"],
         timeMapOverrides: {
           "timemap-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
@@ -3331,6 +3387,14 @@ describe("global search", () => {
     );
     assert.ok(openedTaskDataGroup.className.includes("global-search-filter-group--open"));
     assert.ok(findByTestAttr(openedTaskDataGroup, "global-search-filter-popover")?.className.includes("priority-dropdown__menu"));
+    const calendarPatternOption = findAllByTestAttr(openedTaskDataGroup, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilterValue === "has-calendar-pattern");
+    assert.strictEqual(findByTestAttr(calendarPatternOption, "global-search-filter-option-text")?.textContent, "Has calendar pattern");
+    filters.listeners.click({ target: calendarPatternOption });
+    assert.deepStrictEqual(findAllGlobalSearchResults(results).map((node) => node.dataset.globalSearchEntryId), ["task:task-p3"]);
+    const calendarPatternChip = findActiveFilterChip(filters, "Task data", "Has calendar pattern");
+    assert.ok(calendarPatternChip);
+    filters.listeners.click({ target: calendarPatternChip });
     const searchedFallbackOption = findAllByTestAttr(openedTaskDataGroup, "global-search-filter-option")
       .find((node) =>
         node.dataset.globalSearchFilter === "moreOptions" &&

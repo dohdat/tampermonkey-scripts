@@ -1,5 +1,6 @@
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
+import { setCalendarPatternSelectValue } from "../src/ui/tasks/task-calendar-pattern.js";
 
 class FakeClassList {
   constructor(values = []) {
@@ -51,6 +52,15 @@ class FakeElement {
     return this.options.filter((option) => option.value === this.value);
   }
 
+  set textContent(value) {
+    this._textContent = value;
+    this.children = [];
+  }
+
+  get textContent() {
+    return this._textContent;
+  }
+
   set innerHTML(value) {
     this._innerHTML = String(value);
     this.children = [];
@@ -68,6 +78,18 @@ class FakeElement {
     child.parentNode = this;
     this.children.push(child);
     return child;
+  }
+
+  querySelector(selector) {
+    return this.children.find((child) => child.classList.contains(selector.slice(1))) || null;
+  }
+
+  cloneNode() {
+    const clone = new FakeElement(this.tagName);
+    clone.className = this.className;
+    clone.textContent = this.textContent;
+    Object.entries(this.attributes).forEach(([name, value]) => clone.setAttribute(name, value));
+    return clone;
   }
 
   insertBefore(child) {
@@ -232,6 +254,44 @@ describe("task custom select", () => {
 
     cleanup();
     assert.strictEqual(select.classList.contains("sr-only"), false);
+  });
+
+  it("shows calendar swatches in the fallback menu and updates the selected swatch", () => {
+    const { select } = buildSelect();
+    select.id = "task-calendar-pattern";
+    select.setAttribute("data-test-skedpal", "task-calendar-pattern-select");
+    select.ownerDocument = document;
+    select.innerHTML = "";
+    const none = new FakeElement("option");
+    none.textContent = "None";
+    select.appendChild(none);
+    setCalendarPatternSelectValue(select, "warning");
+    selects = [select];
+    const cleanup = initTaskCustomSelects();
+    const [, trigger, menu] = select.parentNode.children;
+    const [label] = trigger.children;
+
+    assert.strictEqual(label.textContent, "Warning");
+    assert.strictEqual(label.children[0].dataset.calendarPattern, "warning");
+    trigger.listeners.click[0]();
+    assert.strictEqual(menu.children[0].children.length, 0);
+    assert.deepStrictEqual(menu.children.slice(1).map(({ children }) => children[0].dataset.calendarPattern),
+      select.options.slice(1).map(({ value }) => value));
+
+    const eating = menu.children.find(({ dataset }) => dataset.value === "eating");
+    const [swatch] = eating.children;
+    assert.strictEqual(swatch.getAttribute("aria-hidden"), "true");
+    menu.listeners.click[0]({ target: swatch });
+    assert.strictEqual(select.value, "eating");
+    assert.strictEqual(label.textContent, "Eating");
+    assert.strictEqual(label.children[0].dataset.calendarPattern, "eating");
+
+    trigger.listeners.click[0]();
+    menu.listeners.click[0]({ target: menu.children[0] });
+    assert.strictEqual(select.value, "");
+    assert.strictEqual(label.textContent, "None");
+    assert.strictEqual(label.children.length, 0);
+    cleanup();
   });
 
   it("enhances replacement Settings selects and detaches listeners from removed rows", () => {

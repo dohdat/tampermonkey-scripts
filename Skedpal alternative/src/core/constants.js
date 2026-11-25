@@ -24,6 +24,7 @@ export const CALENDAR_TASK_PATTERNS = Object.freeze({
   travelling: "Driving",
   eating: "Eating",
   exercise: "Exercise",
+  cleaning: "Cleaning",
   study: "Study",
   celebration: "Celebration",
   church: "Church"
@@ -37,6 +38,7 @@ export const CALENDAR_PATTERN_SPRITE_CUTS = Object.freeze({
   travelling: Object.freeze({ first: 176, second: 367 }),
   eating: Object.freeze({ first: 215, second: 387 }),
   exercise: Object.freeze({ first: 184, second: 384 }),
+  cleaning: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   study: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   celebration: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   church: CALENDAR_PATTERN_EVEN_SPRITE_CUTS

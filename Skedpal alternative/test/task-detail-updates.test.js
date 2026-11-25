@@ -162,12 +162,12 @@ describe("task detail updates", () => {
     const taskCard = new FakeElement("div");
     taskCard.setAttribute("data-test-skedpal", "task-card");
     taskCard.dataset.taskId = task.id;
-    const titleActions = new FakeElement("div");
-    titleActions.setAttribute("data-test-skedpal", "task-title-actions");
-    const hoverActions = new FakeElement("div");
-    hoverActions.setAttribute("data-test-skedpal", "task-title-hover-actions");
-    titleActions.appendChild(hoverActions);
-    taskCard.appendChild(titleActions);
+    const titleWrap = new FakeElement("h3");
+    titleWrap.setAttribute("data-test-skedpal", "task-title-wrap");
+    const timeMapIcon = new FakeElement("span");
+    timeMapIcon.setAttribute("data-test-skedpal", "task-title-modified-timemap");
+    titleWrap.appendChild(timeMapIcon);
+    taskCard.appendChild(titleWrap);
     global.document.querySelectorAll = () => [taskCard];
     state.tasksCache = [task];
     state.expandedTaskDetails = new Set([task.id]);
@@ -192,8 +192,7 @@ describe("task detail updates", () => {
     assert.strictEqual(notesButton.attributes["aria-label"], "Hide notes");
     assert.strictEqual(notesButton.attributes["aria-pressed"], "true");
     assert.strictEqual(findByDataset(taskCard, "testSkedpal", "task-notes-icon").innerHTML.includes("<svg"), true);
-    assert.strictEqual(titleActions.children[0], notesButton);
-    assert.strictEqual(titleActions.children[1], hoverActions);
+    assert.deepStrictEqual(titleWrap.children, [timeMapIcon, notesButton]);
 
     await updateTaskNotesDraft(task, "");
     assert.strictEqual(task.notes, "");
@@ -210,13 +209,13 @@ describe("task detail updates", () => {
     const taskCard = new FakeElement("div");
     taskCard.setAttribute("data-test-skedpal", "task-card");
     taskCard.dataset.taskId = task.id;
-    const titleActions = new FakeElement("div");
-    titleActions.setAttribute("data-test-skedpal", "task-title-actions");
+    const titleWrap = new FakeElement("h3");
+    titleWrap.setAttribute("data-test-skedpal", "task-title-wrap");
     const existingButton = new FakeElement("button");
     existingButton.setAttribute("data-test-skedpal", "task-notes-btn");
     existingButton.setAttribute("aria-label", "Hide notes");
-    titleActions.appendChild(existingButton);
-    taskCard.appendChild(titleActions);
+    titleWrap.appendChild(existingButton);
+    taskCard.appendChild(titleWrap);
     global.document.querySelectorAll = () => [taskCard];
     state.tasksCache = [task];
     state.expandedTaskDetails = new Set();
@@ -224,8 +223,8 @@ describe("task detail updates", () => {
 
     await updateTaskNotesDraft(task, "Updated notes");
 
-    assert.strictEqual(titleActions.children.length, 1);
-    assert.strictEqual(titleActions.children[0], existingButton);
+    assert.strictEqual(titleWrap.children.length, 1);
+    assert.strictEqual(titleWrap.children[0], existingButton);
     assert.strictEqual(existingButton.attributes["aria-label"], "Show notes");
     assert.strictEqual(existingButton.attributes["aria-pressed"], "false");
   });
@@ -235,9 +234,9 @@ describe("task detail updates", () => {
     const cards = [new FakeElement("div"), new FakeElement("div")];
     for (const card of cards) {
       card.dataset.taskId = task.id;
-      const titleActions = new FakeElement("div");
-      titleActions.setAttribute("data-test-skedpal", "task-title-actions");
-      card.appendChild(titleActions);
+      const titleWrap = new FakeElement("h3");
+      titleWrap.setAttribute("data-test-skedpal", "task-title-wrap");
+      card.appendChild(titleWrap);
     }
     let handleClick;
     const [editingCard] = cards;
@@ -320,29 +319,29 @@ describe("task detail updates", () => {
   });
 
   it("handles inline notes button sync when rendered targets are missing", async () => {
-    const noActionsTask = { id: "notes-no-actions", title: "No actions", notes: "" };
+    const noTitleTask = { id: "notes-no-title", title: "No title element", notes: "" };
     const appendTask = { id: "notes-append", title: "Append", notes: "" };
-    const noActionsCard = new FakeElement("div");
-    noActionsCard.setAttribute("data-test-skedpal", "task-card");
-    noActionsCard.dataset.taskId = noActionsTask.id;
+    const noTitleCard = new FakeElement("div");
+    noTitleCard.setAttribute("data-test-skedpal", "task-card");
+    noTitleCard.dataset.taskId = noTitleTask.id;
     const appendCard = new FakeElement("div");
     appendCard.setAttribute("data-test-skedpal", "task-card");
     appendCard.dataset.taskId = appendTask.id;
-    const titleActions = new FakeElement("div");
-    titleActions.setAttribute("data-test-skedpal", "task-title-actions");
-    appendCard.appendChild(titleActions);
-    global.document.querySelectorAll = () => [noActionsCard, appendCard];
-    state.tasksCache = [noActionsTask, appendTask];
+    const titleWrap = new FakeElement("h3");
+    titleWrap.setAttribute("data-test-skedpal", "task-title-wrap");
+    appendCard.appendChild(titleWrap);
+    global.document.querySelectorAll = () => [noTitleCard, appendCard];
+    state.tasksCache = [noTitleTask, appendTask];
     state.expandedTaskDetails = new Set();
-    await Promise.all([saveTask(noActionsTask), saveTask(appendTask)]);
+    await Promise.all([saveTask(noTitleTask), saveTask(appendTask)]);
 
-    await updateTaskNotesDraft(noActionsTask, "Notes");
+    await updateTaskNotesDraft(noTitleTask, "Notes");
     await updateTaskNotesDraft(appendTask, "Notes");
 
-    assert.strictEqual(findByDataset(noActionsCard, "testSkedpal", "task-notes-btn"), null);
+    assert.strictEqual(findByDataset(noTitleCard, "testSkedpal", "task-notes-btn"), null);
     const notesButton = findByDataset(appendCard, "testSkedpal", "task-notes-btn");
     assert.ok(notesButton);
-    assert.strictEqual(titleActions.children[0], notesButton);
+    assert.strictEqual(titleWrap.children[0], notesButton);
     assert.strictEqual(notesButton.attributes["aria-label"], "Show notes");
   });
 

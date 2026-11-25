@@ -302,9 +302,12 @@ describe("calendar render", () => {
     assert.strictEqual(monthEvent.dataset.calendarPattern, "travelling");
     assert.deepStrictEqual(readMotifLayout(monthEvent), layout);
 
-    await renderCalendar([{ ...patternedTask, calendarPattern: "church" }]);
-    const [churchMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
-    assert.strictEqual(readMotifLayout(churchMonthEvent).length, layout.length);
+    for (const calendarPattern of ["church", "cleaning"]) {
+      await renderCalendar([{ ...patternedTask, calendarPattern }]);
+      const [patternedMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
+      assert.strictEqual(patternedMonthEvent.dataset.calendarPattern, calendarPattern);
+      assert.strictEqual(readMotifLayout(patternedMonthEvent).length, layout.length);
+    }
 
     await renderCalendar([{ ...patternedTask, calendarPattern: "important" }]);
     const [importantMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");

@@ -128,6 +128,13 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event--external .calendar-event-title-link-text{text-decoration:none}"));
   });
 
+  it("keeps resting calendar events flat in light mode", () => {
+    const css = readProjectFile("styles", "tailwind.css");
+
+    assert.match(css, /:root\[data-theme-mode=light\] \.calendar-event:not\(\.calendar-event--dragging\)\{box-shadow:none\}/);
+    assert.match(css, /\.calendar-event--grouped\{box-shadow:0 var\(--size-2px\) var\(--size-6px\)/);
+  });
+
   it("keeps calendar event cursors clear for click and drag states", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

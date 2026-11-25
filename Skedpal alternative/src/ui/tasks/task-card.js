@@ -3,7 +3,6 @@ import {
   caretRightIconSvg,
   checkboxCheckedIconSvg,
   checkboxIconSvg,
-  noteIconSvg,
   openInNewTabIconSvg,
   paperclipIconSvg,
   TASK_CHILD_INDENT_PX,
@@ -14,6 +13,7 @@ import { isStartFromInFuture } from "../utils.js";
 import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { hasTaskNotesContent } from "./task-notes.js";
+import { buildTaskNotesButton } from "./task-notes-button.js";
 import { getTaskNotesTitleDisplayTask } from "./task-checklist-title.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
@@ -193,6 +193,9 @@ function buildTitleWrap(task, options) {
   if (modifiedTimeMapIcon) {
     titleWrap.appendChild(modifiedTimeMapIcon);
   }
+  if (hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "")) {
+    titleWrap.appendChild(buildTaskNotesButton(task.id, detailsOpen));
+  }
   return { titleWrap, displayDurationMin, detailsOpen };
 }
 
@@ -235,24 +238,6 @@ function buildTaskAttachmentsButton(task) {
   return button;
 }
 
-function buildTaskNotesButton(task, detailsOpen) {
-  if (!hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "")) {return null;}
-  const tooltipText = detailsOpen ? "Hide notes" : "Show notes";
-  const button = document.createElement("button");
-  button.type = "button";
-  button.dataset.toggleTaskDetails = task.id;
-  button.className = "title-icon-btn task-notes-btn";
-  button.setAttribute("data-skedpal-tooltip", tooltipText);
-  button.setAttribute("aria-label", tooltipText);
-  button.setAttribute("aria-pressed", detailsOpen ? "true" : "false");
-  button.setAttribute("data-test-skedpal", "task-notes-btn");
-  const icon = document.createElement("span");
-  icon.setAttribute("data-test-skedpal", "task-notes-icon");
-  icon.innerHTML = noteIconSvg;
-  button.appendChild(icon);
-  return button;
-}
-
 function buildTaskTitleHoverActions(task, detailsOpen) {
   const hoverActions = document.createElement("div");
   hoverActions.className = "title-actions task-title-hover-actions";
@@ -273,9 +258,7 @@ function buildTaskTitleActions(task, detailsOpen, deferTitleActions) {
   titleActions.className = "task-title-actions";
   titleActions.setAttribute("data-test-skedpal", "task-title-actions");
   const attachmentsBtn = buildTaskAttachmentsButton(task);
-  const notesBtn = buildTaskNotesButton(task, detailsOpen);
   if (attachmentsBtn) {titleActions.appendChild(attachmentsBtn);}
-  if (notesBtn) {titleActions.appendChild(notesBtn);}
   if (deferTitleActions) {
     registerTaskTitleActions(titleActions, () =>
       buildTaskTitleHoverActions(task, titleActions.closest

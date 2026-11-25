@@ -7,9 +7,13 @@ const TASK_CUSTOM_SELECT_QUERY = [
   "#settings select.field-input:not(.sr-only)"
 ].join(", ");
 
-function getSelectLabel(select) {
-  const option = select?.selectedOptions?.[0] || Array.from(select?.options || []).find((entry) => entry.value === select.value);
-  return option?.textContent?.trim() || "";
+function getSelectedOption(select) {
+  return select?.selectedOptions?.[0] || Array.from(select?.options || []).find((entry) => entry.value === select.value);
+}
+
+function appendOptionPreview(target, option) {
+  const preview = option?.querySelector?.(".task-calendar-pattern-preview");
+  if (preview) {target.appendChild(preview.cloneNode(true));}
 }
 
 function getSelectKey(select) {
@@ -52,6 +56,7 @@ function buildOptionButton(nodes, option) {
   button.setAttribute("role", "option");
   button.setAttribute("aria-selected", isSelected ? "true" : "false");
   button.textContent = option.textContent || "";
+  appendOptionPreview(button, option);
   if (isSelected) {
     button.classList.add("priority-dropdown__option--active");
   }
@@ -76,8 +81,10 @@ function buildCaretIcon(key) {
 }
 
 function syncCustomSelect(nodes) {
-  const valueLabel = getSelectLabel(nodes.select);
+  const selectedOption = getSelectedOption(nodes.select);
+  const valueLabel = selectedOption?.textContent?.trim() || "";
   nodes.triggerLabel.textContent = valueLabel;
+  appendOptionPreview(nodes.triggerLabel, selectedOption);
   nodes.trigger.disabled = nodes.select.disabled;
   const accessibleName = nodes.select.getAttribute("aria-label");
   if (accessibleName) {

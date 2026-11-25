@@ -2,16 +2,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "mocha";
 import { CALENDAR_PATTERN_TILE, CALENDAR_TASK_PATTERNS } from "../src/core/constants.js";
-import { setTaskCalendarPatternPicker } from "../src/ui/tasks/task-calendar-pattern.js";
+import { setCalendarPatternSelectValue, setTaskCalendarPatternPicker } from "../src/ui/tasks/task-calendar-pattern.js";
 
 function buildPatternSelect() {
   const field = { classList: { toggle: (className, enabled) => { field[className] = enabled; } } };
   return {
     field,
     value: "",
-    options: [{ value: "", textContent: "None" }],
+    options: [{ value: "", textContent: "None", children: [] }],
     closest: () => field,
-    ownerDocument: { createElement: () => ({ setAttribute() {} }) },
+    ownerDocument: { createElement: () => ({
+      attributes: {},
+      children: [],
+      setAttribute(name, value) { this.attributes[name] = value; },
+      appendChild(child) { this.children.push(child); }
+    }) },
     appendChild(option) {this.options.push(option);}
   };
 }
@@ -27,6 +32,14 @@ describe("task calendar pattern picker", () => {
       select.options.map(({ value, textContent }) => [value, textContent]),
       [["", "None"], ...Object.entries(CALENDAR_TASK_PATTERNS)]
     );
+    assert.deepEqual(select.options[0].children, []);
+    for (const option of select.options.slice(1)) {
+      const [preview] = option.children;
+      assert.equal(preview.className, "task-calendar-pattern-preview");
+      assert.equal(preview.attributes["data-calendar-pattern"], option.value);
+      assert.equal(preview.attributes["data-test-skedpal"], `task-calendar-pattern-option-${option.value}-preview`);
+      assert.equal(preview.attributes["aria-hidden"], "true");
+    }
 
     setTaskCalendarPatternPicker({}, select);
     assert.equal(select.value, "");
@@ -43,6 +56,42 @@ describe("task calendar pattern picker", () => {
       assert.equal(select.value, "");
       assert.ok(!select.options.some(({ value }) => value === calendarPattern));
     }
+  });
+
+  it("starts decoding each preview when a modal opens and shares the images across pickers", () => {
+    const decoded = [];
+    const view = {
+      Image: class {
+        decode() {
+          decoded.push(this.src);
+          return Promise.resolve();
+        }
+      },
+      getComputedStyle(preview, pseudo) {
+        assert.equal(pseudo, "::before");
+        return { backgroundImage: `url("${getImageUrl(preview.attributes["data-calendar-pattern"])}"), none` };
+      }
+    };
+    function getImageUrl(pattern) {
+      return `chrome-extension://fixture/icons/calendar-pattern-${pattern}.png?v=fixture`;
+    }
+    function buildPreloadSelect() {
+      const select = buildPatternSelect();
+      select.ownerDocument.defaultView = view;
+      select.querySelectorAll = () => select.options.flatMap(({ children }) => children);
+      return select;
+    }
+
+    const taskSelect = buildPreloadSelect();
+    setTaskCalendarPatternPicker(null, taskSelect);
+    assert.deepEqual(decoded, []);
+
+    setTaskCalendarPatternPicker({}, taskSelect);
+    const expected = Object.keys(CALENDAR_TASK_PATTERNS).map(getImageUrl);
+    assert.deepEqual(decoded, expected);
+
+    setCalendarPatternSelectValue(buildPreloadSelect(), "church");
+    assert.deepEqual(decoded, expected);
   });
 
   it("ships distinct calendar patterns with a tinted preview and diagonal right-side fade", () => {
@@ -69,11 +118,12 @@ describe("task calendar pattern picker", () => {
       travelling: "var(--color-blue-400)",
       eating: "var(--color-orange-400)",
       exercise: "var(--color-green-300)",
+      cleaning: "var(--color-cyan-400)",
       study: "var(--color-purple-500)",
       celebration: "color-mix(in srgb,var(--color-yellow-400) 74%,rgb(var(--color-white-rgb)))"
     };
     for (const [pattern, tint] of Object.entries(tints)) {
-      const rule = css.match(new RegExp(`\\.calendar-event\\[data-calendar-pattern=${pattern}\\],\\.task-calendar-pattern-control:has\\(option\\[value=${pattern}\\]:checked\\)\\{[^}]+\\}`))?.[0];
+      const rule = css.match(new RegExp(`\\.calendar-event\\[data-calendar-pattern=${pattern}\\],\\.task-calendar-pattern-preview\\[data-calendar-pattern=${pattern}\\]\\{[^}]+\\}`))?.[0];
       assert.ok(rule?.includes(`--calendar-pattern-tint:${tint}`), `${pattern} should use its themed background`);
     }
   });
@@ -86,7 +136,7 @@ describe("task calendar pattern picker", () => {
       const assetName = value === "travelling" ? "driving" : value;
       const path = `../icons/calendar-pattern-${assetName}.png`;
       const revision = revisions[value] || "sparse";
-      const selector = new RegExp(`\\.calendar-event\\[data-calendar-pattern=["']?${value}["']?\\][^{]+option\\[value=["']?${value}["']?\\]:checked\\)\\{--calendar-pattern-image:([^;}]+)`);
+      const selector = new RegExp(`\\.calendar-event\\[data-calendar-pattern=${value}\\],\\.task-calendar-pattern-preview\\[data-calendar-pattern=${value}\\]\\{--calendar-pattern-image:([^;}]+)`);
       const patternImage = css.match(selector)?.[1];
       assert.ok(patternImage?.startsWith(`url(${path}?v=${revision})`), `Missing cartoon tile for ${value}`);
 
@@ -100,7 +150,7 @@ describe("task calendar pattern picker", () => {
 
   it("uses a white surface behind Church artwork on events and in the picker", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=church\],\.task-calendar-pattern-control:has\(option\[value=church\]:checked\)\{[^}]*--calendar-pattern-surface:rgb\(var\(--color-white-rgb\)\);--calendar-pattern-opacity:1\}/);
+    assert.match(css, /\.calendar-event\[data-calendar-pattern=church\],\.task-calendar-pattern-preview\[data-calendar-pattern=church\]\{[^}]*--calendar-pattern-surface:rgb\(var\(--color-white-rgb\)\);--calendar-pattern-opacity:1\}/);
   });
 
   it("reveals more motifs as wide event cards grow taller", () => {
@@ -121,7 +171,7 @@ describe("task calendar pattern picker", () => {
   it("uses a single row of Important badges on a red surface", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
     assert.match(css, /\.calendar-event\[data-calendar-pattern=important\][^{]*\{[^}]*--calendar-pattern-surface:color-mix\(in srgb,var\(--color-red-600\)/);
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=important\] \.calendar-event-pattern::?before,\.task-calendar-pattern-control:has\(option\[value=important\]:checked\) \.task-calendar-pattern-preview::?before\{background-position:(?:center|50%);background-size:auto var\(--calendar-pattern-tile-height\)\}/);
+    assert.match(css, /\.calendar-event\[data-calendar-pattern=important\] \.calendar-event-pattern::?before,\.task-calendar-pattern-preview\[data-calendar-pattern=important\]::?before\{background-position:(?:center|50%);background-size:auto var\(--calendar-pattern-tile-height\)\}/);
   });
 
   it("previews the full tile and limits the number of motifs on narrow cards", () => {

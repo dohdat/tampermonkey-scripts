@@ -187,6 +187,7 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "has-reminders": (payload = {}) => Boolean(payload.hasReminders),
   "has-notes": (payload = {}) => Boolean(payload.hasNotes),
   "has-links": (payload = {}) => Boolean(payload.hasLinks),
+  "has-calendar-pattern": (payload = {}) => Boolean(payload.hasCalendarPattern),
   "has-timemap-overrides": (payload = {}) => Boolean(payload.hasTimeMapOverrides),
   "has-timemap-title-overrides": (payload = {}) => Boolean(payload.hasTimeMapTitleOverrides),
   "multi-timemap": (payload = {}) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.length > 1,

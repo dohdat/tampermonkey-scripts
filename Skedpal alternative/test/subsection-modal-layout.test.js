@@ -57,7 +57,7 @@ describe("subsection modal layout", () => {
     assert.match(markup, /id="subsection-task-duration-sync"[^>]+aria-labelledby="subsection-duration-sync-label"/);
     assert.match(markup, /id="subsection-duration-sync-label"[^>]+>Sync with duration<\/span>/);
     assert.match(markup, /id="subsection-task-deadline"[^>]+aria-labelledby="subsection-task-deadline-label"/);
-    assert.match(markup, /id="subsection-task-calendar-pattern"[^>]+aria-labelledby="subsection-task-calendar-pattern-label"/);
+    assert.match(markup, /<select id="subsection-task-calendar-pattern"[^>]+aria-labelledby="subsection-task-calendar-pattern-label"[^>]*>\s*<button[^>]*><selectedcontent[^>]*><\/selectedcontent><\/button>\s*<option value=""[^>]*>None<\/option>/);
     assert.match(markup, /id="subsection-timemap-options"[^>]+role="group"[^>]+aria-labelledby="subsection-allowed-timemaps-label"/);
   });
 

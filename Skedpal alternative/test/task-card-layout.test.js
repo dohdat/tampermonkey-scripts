@@ -147,6 +147,8 @@ describe("task card layout styles", () => {
     const customTimeMapIcon = css.match(/\.custom-timemap-indicator\{([^}]+)\}/)?.[1] || "";
     assert.match(customTimeMapIcon, /width:var\(--size-12px\);height:var\(--size-12px\);color:var\(--color-lime-200\)/);
     assert.doesNotMatch(customTimeMapIcon, /border|background|shadow/);
+    assert.match(css, /\.task-notes-btn,\.task-notes-btn:hover\{background:transparent\}/);
+    assert.match(css, /\.task-notes-btn svg\{display:block;width:var\(--size-12px\);height:var\(--size-12px\)\}/);
     assert.ok(
       css.includes(".task-attachments-btn{width:auto;min-width:var(--size-26px);padding:0 var(--space-0-35);gap:var(--space-0-25);border-color:transparent!important;background:transparent;color:rgba(var(--color-slate-300-rgb),.64);opacity:.6;box-shadow:none}")
     );

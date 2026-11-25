@@ -416,6 +416,7 @@ describe("task card", () => {
       durationMin: 30,
       minBlockMin: 30,
       timeMapIds: ["tm-1"],
+      timeMapOverrides: { "tm-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] } },
       notes: "Remember the edge cases",
       completed: false,
       scheduleStatus: "unscheduled"
@@ -435,6 +436,8 @@ describe("task card", () => {
     const notesBtn = findByTestAttr(card, "task-notes-btn");
     const notesIcon = findByTestAttr(card, "task-notes-icon");
     const titleActions = findByTestAttr(card, "task-title-actions");
+    const titleWrap = findByTestAttr(card, "task-title-wrap");
+    const timeMapIcon = findByTestAttr(card, "task-title-modified-timemap");
     assert.strictEqual(findByTestAttr(card, "task-title-hover-actions"), null);
     mountTaskTitleActions(card);
     const hoverActions = findByTestAttr(card, "task-title-hover-actions");
@@ -446,8 +449,9 @@ describe("task card", () => {
     assert.strictEqual(notesBtn.dataset.toggleTaskDetails, task.id);
     assert.strictEqual(notesBtn.attributes["aria-label"], "Show notes");
     assert.strictEqual(notesBtn.attributes["aria-pressed"], "false");
-    assert.strictEqual(titleActions.children[0], notesBtn);
-    assert.strictEqual(titleActions.children[1], hoverActions);
+    assert.ok(timeMapIcon);
+    assert.deepStrictEqual(titleWrap.children.slice(-2), [timeMapIcon, notesBtn]);
+    assert.strictEqual(titleActions.children[0], hoverActions);
   });
 
   it("keeps the notes button pressed when details are expanded", () => {

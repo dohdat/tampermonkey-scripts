@@ -14,7 +14,7 @@
       body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;pointer-events:none;}
     </style>
     <link rel="stylesheet" href="../vendor/lightgallery/css/lightgallery-bundle.min.css" />
-    <link rel="stylesheet" href="../styles/tailwind.css?v=section-modal-v1" />
+    <link rel="stylesheet" href="../styles/tailwind.css?v=calendar-pattern-diagonal-fade" />
   </head>
   <body
     class="min-h-screen bg-zinc-950 text-slate-100 font-body"
@@ -2481,7 +2481,7 @@
             <section
               class="task-form-property-group"
               aria-labelledby="task-form-scheduling-title"
-              data-task-property-fields="task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"
+              data-task-property-fields="task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps task-calendar-pattern-field"
               data-test-skedpal="task-form-scheduling"
             >
               <h4 id="task-form-scheduling-title" class="task-form-property-group__title" data-test-skedpal="task-form-scheduling-title">Scheduling</h4>
@@ -3255,6 +3255,15 @@
                       </option>
                     </select>
                   </label>
+                  <div class="field task-modal__optional-field task-organization-control hidden" data-test-skedpal="task-calendar-pattern-field">
+                    <label id="task-calendar-pattern-label" for="task-calendar-pattern" class="field-label" data-test-skedpal="task-calendar-pattern-label">Calendar pattern</label>
+                    <div class="task-calendar-pattern-control" data-test-skedpal="task-calendar-pattern-control">
+                      <select id="task-calendar-pattern" class="field-input" aria-labelledby="task-calendar-pattern-label" data-test-skedpal="task-calendar-pattern-select">
+                        <option value="" data-test-skedpal="task-calendar-pattern-option-none">None</option>
+                      </select>
+                      <span class="task-calendar-pattern-preview" aria-hidden="true" data-test-skedpal="task-calendar-pattern-preview"></span>
+                    </div>
+                  </div>
                   <label
                     class="field task-modal__optional-field task-organization-control"
                     data-test-skedpal="task-guests-field"
@@ -4633,6 +4642,15 @@
                   No zone
                 </option>
               </select>
+            </div>
+            <div class="field" data-test-skedpal="subsection-task-calendar-pattern-field">
+              <label id="subsection-task-calendar-pattern-label" for="subsection-task-calendar-pattern" class="field-label" data-test-skedpal="subsection-task-calendar-pattern-label">Calendar pattern</label>
+              <div class="task-calendar-pattern-control" data-test-skedpal="subsection-task-calendar-pattern-control">
+                <select id="subsection-task-calendar-pattern" class="field-input" aria-labelledby="subsection-task-calendar-pattern-label" data-test-skedpal="subsection-task-calendar-pattern-select">
+                  <option value="" data-test-skedpal="subsection-task-calendar-pattern-option-none">None</option>
+                </select>
+                <span class="task-calendar-pattern-preview" aria-hidden="true" data-test-skedpal="subsection-task-calendar-pattern-preview"></span>
+              </div>
             </div>
             <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">
               <div class="field-label field-label--with-help" data-test-skedpal="subsection-task-batch-label-row">

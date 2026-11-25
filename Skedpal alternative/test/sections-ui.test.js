@@ -564,6 +564,12 @@ describe("sections ui", () => {
   beforeEach(() => {
     installDomStubs();
     resetElements();
+    const patternSelect = new FakeElement("select");
+    patternSelect.id = "subsection-task-calendar-pattern";
+    patternSelect.ownerDocument = document;
+    patternSelect.options = patternSelect.children;
+    patternSelect.appendChild(new FakeElement("option"));
+    elementMap.set(patternSelect.id, patternSelect);
     wireDomRefs();
     globalThis.__skedpalTestLoadTasks = async () => {};
     state.settingsCache = {
@@ -1536,6 +1542,7 @@ describe("sections ui", () => {
         name: "Deep",
         parentId: "",
         template: {
+          calendarPattern: "church",
           timeMapIds: ["tm-work"],
           timeMapOverrides: {
             "tm-work": { rules: [{ day: 1, startTime: "09:00", endTime: "11:00" }] }
@@ -1544,6 +1551,10 @@ describe("sections ui", () => {
       }]
     };
     sectionsModule.openSubsectionModal("s1", "", "sub1");
+    const calendarPatternSelect = elementMap.get("subsection-task-calendar-pattern");
+    assert.strictEqual(calendarPatternSelect.value, "church");
+    assert.strictEqual(calendarPatternSelect.options.find(({ value }) => value === "church").textContent, "Church");
+    calendarPatternSelect.value = "warning";
     assert.strictEqual(
       elementMap.get("subsection-timemap-overrides").value,
       "{\"tm-work\":{\"rules\":[{\"day\":1,\"startTime\":\"09:00\",\"endTime\":\"11:00\"}]}}"
@@ -1571,6 +1582,7 @@ describe("sections ui", () => {
     assert.strictEqual(state.settingsCache.subsections.s1[0].showWhenEmptyInFavorites, true);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.taskTemplateId, "tpl-1");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.zoneId, "zone-admin");
+    assert.strictEqual(state.settingsCache.subsections.s1[0].template.calendarPattern, "warning");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.deadlineMode, "days");
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.deadlineDays, 14);
     assert.strictEqual(state.settingsCache.subsections.s1[0].template.deadline, "");

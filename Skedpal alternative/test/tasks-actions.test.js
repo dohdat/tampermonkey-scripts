@@ -464,6 +464,36 @@ describe("task action state", () => {
     assert.strictEqual(parsed.values.startFrom, startFrom);
   });
 
+  it("saves and clears calendar patterns without rescheduling the task", () => {
+    const existingTask = {
+      id: "task-1",
+      title: "Office",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: [],
+      calendarPattern: "important",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [{ start: "2026-05-04T16:30:00Z", end: "2026-05-04T17:00:00Z" }]
+    };
+    const { calendarPattern, ...values } = existingTask;
+    const buildPayload = (formValues, priorTask = existingTask) => buildTaskActionPayload({
+      values: formValues,
+      existingTask: priorTask,
+      subsectionCalendarPattern: "church",
+      parseLocalDateInput: () => null,
+      resolveRepeatAnchor: () => null
+    });
+
+    const patterned = buildPayload({ ...values, calendarPattern: "travelling" });
+    assert.strictEqual(patterned.calendarPattern, "travelling");
+    assert.deepStrictEqual(patterned.scheduledInstances, existingTask.scheduledInstances);
+    assert.strictEqual(buildPayload(values).calendarPattern, calendarPattern);
+    assert.strictEqual(buildPayload(values, null).calendarPattern, "church");
+    assert.strictEqual(buildPayload({ ...values, calendarPattern: "" }, null).calendarPattern, "church");
+    assert.strictEqual(buildPayload({ ...values, calendarPattern: "" }).calendarPattern, "");
+    assert.strictEqual(buildPayload({ ...values, calendarPattern: "toString" }).calendarPattern, "");
+  });
+
   it("builds task payloads with notes reminders time maps and schedule resets", () => {
     const payload = buildTaskActionPayload({
       values: {
@@ -984,7 +1014,7 @@ describe("tasks actions", () => {
     scheduleSummary.innerHTML = "";
   });
 
-  it("reads normalized guest emails from the task form", () => {
+  it("reads normalized guest emails and the calendar pattern from the task form", () => {
     elementMap.get("task-id").value = "task-1";
     elementMap.get("task-title").value = "  Focus block  ";
     elementMap.get("task-duration").value = "45";
@@ -994,19 +1024,27 @@ describe("tasks actions", () => {
     minBlockInput.value = "15";
     taskGuestsInput.value = "Guest@example.com, guest@example.com; owner@example.com";
     const originalQuerySelectorAll = timeMapOptions.querySelectorAll;
+    const originalCalendarPatternSelect = elementMap.get("task-calendar-pattern");
     timeMapOptions.querySelectorAll = () => [{ value: "tm-1" }];
 
     let values;
     try {
+      elementMap.set("task-calendar-pattern", { value: "eating" });
       values = getTaskFormValues();
     } finally {
       timeMapOptions.querySelectorAll = originalQuerySelectorAll;
+      if (originalCalendarPatternSelect) {
+        elementMap.set("task-calendar-pattern", originalCalendarPatternSelect);
+      } else {
+        elementMap.delete("task-calendar-pattern");
+      }
     }
 
     assert.strictEqual(values.id, "task-1");
     assert.strictEqual(values.title, "Focus block");
     assert.deepStrictEqual(values.timeMapIds, ["tm-1"]);
     assert.deepStrictEqual(values.guestEmails, ["guest@example.com", "owner@example.com"]);
+    assert.strictEqual(values.calendarPattern, "eating");
   });
 
   it("defaults optional task guest fields when refs are absent", () => {

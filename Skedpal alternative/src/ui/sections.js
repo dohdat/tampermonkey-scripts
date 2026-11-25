@@ -1,6 +1,7 @@
 import { DEFAULT_SETTINGS, saveSettings } from "../data/db.js";
 import { deleteSectionAndReassignTasks } from "../data/sections.js";
 import { getSubsectionReferenceLinks } from "../core/subsection-reference-links.js";
+import { normalizeTaskCalendarPattern } from "../core/task-calendar-pattern.js";
 import {
   DEFAULT_TASK_DURATION_MIN,
   DEFAULT_TASK_MIN_BLOCK_MIN,
@@ -41,6 +42,7 @@ import { DEFAULT_SUBSECTION_TEMPLATE, formatReminderDayValue, formatTemplateDate
 import { clearSubsectionTimeMapValidation, collectRequiredSubsectionTimeMapIds, validateSubsectionTimeMapContainer } from "./subsection-timemap-validation.js";
 import { collectSubsectionTimeMapOverrides, renderSubsectionTimeMapOverrides } from "./tasks/task-timemap-overrides.js";
 import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
+import { setCalendarPatternSelectValue } from "./tasks/task-calendar-pattern.js";
 import { removeSubsectionWithUndo } from "./section-subsection-delete-undo.js";
 import { closeSectionForm, renderSections } from "./sections-render.js";
 import { applySubsectionGuestEmails, getSubsectionGuestEmails, hasInvalidSubsectionGuests } from "./sections-guests.js";
@@ -189,6 +191,7 @@ function buildSubsectionTemplateFromInputs() {
     link: getSubsectionReferenceLinks(getInputValue(subsectionTaskLinkInput, "")).join(", "),
     taskTemplateId: getInputValue(subsectionTaskTemplateSelect, ""),
     zoneId: getInputValue(subsectionTaskZoneSelect, ""),
+    calendarPattern: normalizeTaskCalendarPattern(document.getElementById("subsection-task-calendar-pattern")?.value),
     durationMin: getMinutesInputValue(subsectionTaskDurationInput, DEFAULT_TASK_DURATION_MIN),
     minBlockMin: getMinutesInputValue(subsectionTaskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN),
     priority: getNumberInputValue(subsectionTaskPriorityInput, DEFAULT_TASK_PRIORITY),
@@ -282,6 +285,7 @@ function applySubsectionTemplateFields(template, existing = null) {
   setInputValue(subsectionTaskLinkInput, getSubsectionReferenceLinks(template.link).join("\n"));
   renderSubsectionTaskTemplateOptions(subsectionTaskTemplateSelect, template.taskTemplateId || "");
   renderZoneOptions(subsectionTaskZoneSelect, template.zoneId || "");
+  setCalendarPatternSelectValue(document.getElementById("subsection-task-calendar-pattern"), template.calendarPattern);
   setMinutesInputValue(subsectionTaskDurationInput, template.durationMin || DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(subsectionTaskMinBlockInput, template.minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   setTaskDurationSyncButtonState(subsectionTaskDurationSyncBtn, shouldSyncSubsectionDuration(template));

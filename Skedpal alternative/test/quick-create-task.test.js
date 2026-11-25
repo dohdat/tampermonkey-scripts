@@ -62,6 +62,7 @@ describe("quick create task", () => {
                 durationMin: 45,
                 minBlockMin: 30,
                 priority: 2,
+                calendarPattern: "study",
                 deadline: "2026-05-10",
                 startFrom: "2026-05-08",
                 repeat: { type: "none" },
@@ -89,6 +90,7 @@ describe("quick create task", () => {
     assert.strictEqual(task.durationMin, 45);
     assert.strictEqual(task.minBlockMin, 30);
     assert.strictEqual(task.priority, 2);
+    assert.strictEqual(task.calendarPattern, "study");
     assert.strictEqual(task.deadline, new Date(2026, 4, 10).toISOString());
     assert.strictEqual(task.startFrom, new Date(2026, 4, 8).toISOString());
     assert.deepStrictEqual(task.timeMapIds, ["tm-review"]);

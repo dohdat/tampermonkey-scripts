@@ -65,7 +65,7 @@ describe("calendar task import", () => {
           {
             id: "sub-1",
             name: "Sub",
-            template: { timeMapIds: ["tm-template"], priority: 4, durationMin: 45 }
+            template: { timeMapIds: ["tm-template"], priority: 4, durationMin: 45, calendarPattern: "important" }
           }
         ]
       }
@@ -92,6 +92,7 @@ describe("calendar task import", () => {
     const task = tasksToSave[0];
     assert.strictEqual(task.section, "sec-1");
     assert.strictEqual(task.subsection, "sub-1");
+    assert.strictEqual(task.calendarPattern, "important");
     assert.deepStrictEqual(task.timeMapIds, ["tm-template"]);
     assert.strictEqual(task.title, "Planning");
     assert.strictEqual(task.externalTitle, "Planning");

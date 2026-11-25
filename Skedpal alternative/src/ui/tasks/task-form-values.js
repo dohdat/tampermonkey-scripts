@@ -33,6 +33,7 @@ export function getTaskFormValues() {
     startFrom: domRefs.taskStartFromInput.value,
     guestEmails: normalizeGuestEmails(getTaskGuestsValue()),
     link: normalizeTaskLinksInputValue(domRefs.taskLinkInput.value || ""),
+    calendarPattern: document.getElementById("task-calendar-pattern")?.value,
     notes: getTaskNotesEditorValue(),
     timeMapIds,
     availabilityRules: collectTaskAvailabilityRules(),

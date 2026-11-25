@@ -193,6 +193,7 @@ export function renderTaskTimeMapOptions(
       name: tm.name,
       color: tm.color,
       testIdPrefix: "task-timemap",
+      colorName: false,
       actionNode: buildTaskTimeMapOverrideAction(tm, isSelected)
     });
   });

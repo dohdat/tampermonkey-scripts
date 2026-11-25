@@ -1,7 +1,18 @@
 import { isOptimisticCreateEvent } from "./calendar-create-state.js";
 
+function appendCalendarEventPattern(block, pattern) {
+  if (!pattern) {return;}
+  block.dataset.calendarPattern = pattern;
+  const overlay = document.createElement("span");
+  overlay.className = "calendar-event-pattern";
+  overlay.setAttribute("aria-hidden", "true");
+  overlay.setAttribute("data-test-skedpal", "calendar-event-pattern");
+  block.appendChild(overlay);
+}
+
 function applyTaskEventDataset(block, event) {
   block.dataset.eventTaskId = event.taskId;
+  appendCalendarEventPattern(block, event.calendarPattern);
   block.dataset.eventOccurrenceId = event.occurrenceId || "";
   block.dataset.eventTitleOverride = event.titleOverride || "";
   block.dataset.eventTimeMapId = event.timeMapId || "";
@@ -41,6 +52,9 @@ export function applyCalendarEventDataset(block, item) {
 export function applyCalendarEventStyles(block, styles) {
   if (!styles) {return;}
   block.style.backgroundColor = styles.backgroundColor;
+  if (block.dataset.calendarPattern) {
+    block.style.setProperty?.("--calendar-pattern-base-fill", styles.backgroundColor);
+  }
   block.style.setProperty?.("--calendar-event-accent-color", styles.borderColor);
   block.style["--calendar-event-accent-color"] = styles.borderColor;
   if (styles.foregroundColor) {

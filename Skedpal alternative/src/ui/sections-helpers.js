@@ -33,6 +33,7 @@ export const DEFAULT_SUBSECTION_TEMPLATE = {
   timeMapIds: [],
   timeMapOverrides: {},
   zoneId: "",
+  calendarPattern: "",
   subtaskScheduleMode: SUBTASK_SCHEDULE_PARALLEL
 };
 

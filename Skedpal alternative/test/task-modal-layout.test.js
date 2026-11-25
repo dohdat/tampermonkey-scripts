@@ -56,6 +56,13 @@ function readTimeMapMarkupSources() {
 }
 
 describe("task modal layout", () => {
+  it("locks the document and contains scroll gestures while the task form is open", () => {
+    const styles = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(styles.includes("html{overflow-y:scroll;scrollbar-gutter:stable}"));
+    assert.ok(styles.includes("html:has(#task-form-wrap:not(.hidden)){overflow:hidden}"));
+    assert.ok(styles.includes("#task-form,#task-form .task-custom-select__menu{overscroll-behavior:contain}"));
+  });
+
   it("pairs the four property groups in two shared rows in both copies of the modal", () => {
     const [index, partial] = readTaskModalMarkupSources().map((markup) =>
       markup.match(/data-test-skedpal="task-form-properties"[\s\S]*?(?=<div class="task-form-related")/)?.[0]
@@ -75,7 +82,7 @@ describe("task modal layout", () => {
         ["task-form-organization", "task-form-organization-title", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field"]
       ],
       [
-        ["task-form-scheduling", "task-form-scheduling-title", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"],
+        ["task-form-scheduling", "task-form-scheduling-title", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps task-calendar-pattern-field"],
         ["task-form-setup", "task-form-setup-title", "task-template-field task-subtask-schedule-wrap task-guests-field"]
       ]
     ]);
@@ -84,6 +91,7 @@ describe("task modal layout", () => {
         assert.match(markup, new RegExp(`<h4 id="${title}"[^>]*>\\s*[^<]+</h4>`));
       }
       assert.match(markup, /id="task-timemap-options"[^>]+role="group"[^>]+aria-labelledby="task-modal-section-timemaps-title"/);
+      assert.match(markup, /<select id="task-calendar-pattern"[^>]+aria-labelledby="task-calendar-pattern-label"[^>]*>\s*<option value=""[^>]*>None<\/option>/);
     }
     const styles = readProjectFile("styles", "tailwind.input.css");
     assert.match(styles, /\.task-form-property-row\+\.task-form-property-row\s*\{[^}]*border-top:[^}]*var\(--task-form-divider\)/);
@@ -105,7 +113,7 @@ describe("task modal layout", () => {
       assert.match(markup, /id="subsection-task-schedule-group-summary"\s+class="truncate task-schedule-group-summary--placeholder"/);
     }
     const styles = readProjectFile("styles", "tailwind.input.css");
-    const emptySelect = ':is(#task-zone,#task-template-select,#subsection-task-zone,#subsection-task-template):has(option[value=""]:checked)';
+    const emptySelect = ':is(#task-zone,#task-template-select,#subsection-task-zone,#subsection-task-template,#subsection-task-calendar-pattern):has(option[value=""]:checked)';
     assert.ok(styles.includes(`${emptySelect},`));
     assert.ok(styles.includes(`${emptySelect}+.task-custom-select__trigger,`));
     assert.match(styles, /\.task-schedule-group-summary--placeholder\s*\{\s*color:var\(--color-slate-400\)/);

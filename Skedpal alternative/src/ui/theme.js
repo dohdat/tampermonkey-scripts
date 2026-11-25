@@ -118,6 +118,8 @@ export const themeVars = {
   "--color-amber-400": themeColors.amber400,
   "--color-amber-300": themeColors.amber400,
   "--color-amber-900": themeColors.amber900,
+  "--color-yellow-400": themeColors.yellow400,
+  "--color-warning-stripe-dark": themeColors.slate950,
   "--color-amber-400-rgb": "251, 191, 36",
   "--color-amber-300-rgb": "251, 191, 36",
   "--color-orange-500": themeColors.orange500,

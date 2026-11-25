@@ -237,6 +237,45 @@ describe("calendar render", () => {
     assert.strictEqual(links[0].attributes.title, undefined);
   });
 
+  it("renders and clears the selected calendar pattern on an existing scheduled task", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    state.settingsCache.taskBackgroundMode = "timemap";
+    state.tasksTimeMapsCache = [{ id: "travel-map", color: "#22c55e" }];
+    const task = {
+      id: "pattern-task",
+      title: "Head to the office",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [{
+        start: new Date(2026, 0, 6, 9).toISOString(),
+        end: new Date(2026, 0, 6, 10).toISOString(),
+        timeMapId: "travel-map"
+      }]
+    };
+    const getEvent = () => findByTestId(domRefs.calendarGrid, "calendar-event")[0];
+
+    await renderCalendar([task]);
+    assert.strictEqual(getEvent().dataset.calendarPattern, undefined);
+
+    const patternedTask = { ...task, calendarPattern: "travelling" };
+    await renderCalendar([patternedTask]);
+    const event = getEvent();
+    assert.strictEqual(event.dataset.calendarPattern, "travelling");
+    assert.match(event.style.backgroundColor, /#22c55e/);
+    assert.strictEqual(event.style["--calendar-pattern-base-fill"], event.style.backgroundColor);
+    const [pattern] = findByTestId(event, "calendar-event-pattern");
+    assert.strictEqual(pattern.attributes["aria-hidden"], "true");
+
+    state.calendarViewMode = "month";
+    await renderCalendar([patternedTask]);
+    const [monthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
+    assert.strictEqual(monthEvent.dataset.calendarPattern, "travelling");
+
+    await renderCalendar([{ ...patternedTask, calendarPattern: "" }]);
+    const [clearedMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
+    assert.strictEqual(clearedMonthEvent.dataset.calendarPattern, undefined);
+    assert.deepStrictEqual(findByTestId(clearedMonthEvent, "calendar-event-pattern"), []);
+  });
+
   it("uses an inline start time for task cards shorter than 30 minutes", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 9, 0, 0);

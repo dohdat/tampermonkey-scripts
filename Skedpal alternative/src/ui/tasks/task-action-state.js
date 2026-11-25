@@ -14,6 +14,7 @@ import {
   preserveOrClearTaskSchedule
 } from "./task-schedule-preservation.js";
 import { normalizeGuestEmails } from "../calendar-create-guests.js";
+import { normalizeTaskCalendarPattern } from "../../core/task-calendar-pattern.js";
 
 function formatParsedTaskDateValue(value, formatLocalDateInputValue) {
   const date = new Date(value);
@@ -150,10 +151,18 @@ function resolveChecklistTitleEnabled(values, existingTask) {
   return Boolean(values.checklistTitleEnabled ?? existingTask?.checklistTitleEnabled);
 }
 
+function resolveTaskActionCalendarPattern(values, existingTask, subsectionCalendarPattern) {
+  if (existingTask) {
+    return normalizeTaskCalendarPattern(values.calendarPattern, existingTask.calendarPattern);
+  }
+  return normalizeTaskCalendarPattern(values.calendarPattern || subsectionCalendarPattern);
+}
+
 export function buildTaskActionPayload(options = {}) {
   const {
     values,
     existingTask,
+    subsectionCalendarPattern,
     parentTask,
     order,
     reminders,
@@ -185,6 +194,7 @@ export function buildTaskActionPayload(options = {}) {
     guestEmails: resolveTaskGuestEmails(values),
     subtaskParentId: resolveTaskParentId(values, parentTask),
     link: values.link || "",
+    calendarPattern: resolveTaskActionCalendarPattern(values, existingTask, subsectionCalendarPattern),
     notes: values.notes || "",
     checklistTitleEnabled: resolveChecklistTitleEnabled(values, existingTask),
     templateId: resolveTaskTemplateId(values, existingTask),

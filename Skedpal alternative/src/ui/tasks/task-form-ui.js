@@ -48,6 +48,7 @@ import { renderTaskLinkEditor } from "./task-link-editor.js";
 import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
 import { syncTaskCustomSelects } from "./task-custom-select.js";
 import { renderTaskFormAttachments } from "./task-form-attachments.js";
+import { setTaskCalendarPatternPicker } from "./task-calendar-pattern.js";
 import { getTaskScheduleGroupEditValues, renderTaskScheduleGroupOptions, setTaskScheduleGroupValue } from "./task-schedule-group-form.js";
 import { setTaskTitleValue } from "./task-title-field.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
@@ -187,6 +188,7 @@ function setTaskFormMode(mode) {
 export function resetTaskFormMode() {
   state.taskTitleNeedsSubsectionPrefix = false;
   renderTaskFormAttachments(null);
+  setTaskCalendarPatternPicker();
   setTaskFormMode(null);
 }
 
@@ -463,6 +465,7 @@ export function startSubtaskFromTask(task, options = {}) {
 }
 
 function populateTaskEditBasics(task) {
+  setTaskCalendarPatternPicker(task);
   setTaskFormBasics({
     id: task.id,
     parentId: task.subtaskParentId || "",

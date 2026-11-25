@@ -15,6 +15,7 @@ import {
   THIRTY_SIX,
   TWO
 } from "../constants.js";
+import { normalizeTaskCalendarPattern } from "../core/task-calendar-pattern.js";
 import {
   getAllTasks,
   getAllTaskTemplates,
@@ -321,6 +322,7 @@ export function buildQuickCreateTask({
     notes: template?.notes || "",
     timeMapIds: resolveDefaultTimeMapIds(settings, timeMaps, template),
     zoneId: template?.zoneId || "",
+    calendarPattern: normalizeTaskCalendarPattern(template?.calendarPattern),
     availabilityRules: cloneArray(template?.availabilityRules),
     timeMapOverrides: { ...(template?.timeMapOverrides || {}) },
     ...resolveTemplateScheduleGroup(template),

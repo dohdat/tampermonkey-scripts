@@ -6,6 +6,7 @@ import {
   TASK_STATUS_UNSCHEDULED
 } from "./constants.js";
 import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../core/constants.js";
+import { normalizeTaskCalendarPattern } from "../core/task-calendar-pattern.js";
 import {
   getCompletedGoogleCalendarTaskTimestamp,
   getDeletedGoogleCalendarTaskTimestamp
@@ -116,6 +117,7 @@ function buildCalendarTaskDefaults(settings, sectionId, subsectionId) {
   return {
     durationMin: resolveNumber(template?.durationMin, null),
     priority: resolveNumber(template?.priority, DEFAULT_TASK_PRIORITY),
+    calendarPattern: template?.calendarPattern,
     minBlockMin: resolveNumber(template?.minBlockMin, null),
     timeMapIds: resolveTemplateTimeMapIds(settings, template),
     repeat: template?.repeat ? { ...template.repeat } : { ...DEFAULT_TASK_REPEAT },
@@ -317,6 +319,7 @@ export function buildCalendarTaskPayload({
     durationMin,
     minBlockMin,
     priority,
+    calendarPattern: normalizeTaskCalendarPattern(existingTask ? existingTask.calendarPattern : defaults.calendarPattern),
     deadline: resolveImportedTaskDate(existingTask, "deadline"),
     startFrom: resolveImportedTaskDate(existingTask, "startFrom"),
     link: resolveImportedTaskLink(existingTask),

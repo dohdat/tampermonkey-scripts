@@ -11,6 +11,7 @@ import { getSubsectionTemplate } from "../sections.js";
 import { normalizeGuestEmails } from "../calendar-create-guests.js";
 import { normalizeSubtaskScheduleMode, parseLocalDateInput } from "../utils.js";
 import { resolveSubsectionDeadline } from "../../core/subsection-deadline.js";
+import { normalizeTaskCalendarPattern } from "../../core/task-calendar-pattern.js";
 
 function resolveTemplateForLocation(sectionId, subsectionId, templateOverride) {
   if (templateOverride) {return templateOverride;}
@@ -70,6 +71,7 @@ export function resolveQuickAddDefaults(resolvedTemplate, settings, now = new Da
     availabilityRules: normalizeAvailabilityRules(resolvedTemplate?.availabilityRules),
     timeMapOverrides: normalizeTimeMapOverrides(resolvedTemplate?.timeMapOverrides),
     zoneId: resolvedTemplate?.zoneId || "",
+    calendarPattern: normalizeTaskCalendarPattern(resolvedTemplate?.calendarPattern),
     guestEmails: normalizeGuestEmails(resolvedTemplate?.guestEmails || []),
     streakEnabled: Boolean(resolvedTemplate?.streakEnabled),
     repeat: resolveTemplateRepeat(resolvedTemplate),

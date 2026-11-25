@@ -82,6 +82,7 @@ describe("task add row helpers", () => {
       durationMin: 45,
       minBlockMin: 30,
       priority: 5,
+      calendarPattern: "church",
       deadline: "2026-01-10",
       startFrom: "2026-01-09",
       reminderDays: [3],
@@ -112,6 +113,7 @@ describe("task add row helpers", () => {
     });
 
     assert.strictEqual(payload.durationMin, 45);
+    assert.strictEqual(payload.calendarPattern, "church");
     assert.strictEqual(payload.minBlockMin, 30);
     assert.strictEqual(payload.priority, 5);
     assert.strictEqual(payload.link, "");

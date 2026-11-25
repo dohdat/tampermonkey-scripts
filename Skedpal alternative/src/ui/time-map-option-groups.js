@@ -8,6 +8,7 @@ export function buildTimeMapOptionLabel({
   name,
   color,
   testIdPrefix,
+  colorName = true,
   actionNode = null
 }) {
   const label = document.createElement("label");
@@ -29,7 +30,7 @@ export function buildTimeMapOptionLabel({
   const text = document.createElement("span");
   text.className = "min-w-0 truncate";
   text.textContent = name;
-  if (color) {
+  if (colorName && color) {
     text.style.color = color;
   }
   text.setAttribute("data-test-skedpal", `${testIdPrefix}-option-label`);

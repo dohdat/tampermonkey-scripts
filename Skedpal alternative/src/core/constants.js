@@ -18,6 +18,17 @@ import {
   ZERO
 } from "../constants.js";
 
+export const CALENDAR_TASK_PATTERNS = Object.freeze({
+  warning: "Warning",
+  important: "Important",
+  travelling: "Driving",
+  eating: "Eating",
+  exercise: "Exercise",
+  study: "Study",
+  celebration: "Celebration",
+  church: "Church"
+});
+
 export const TASK_PRIORITY_COLOR_HEX = Object.freeze({
   1: "#22c55f",
   2: "#a3e635",

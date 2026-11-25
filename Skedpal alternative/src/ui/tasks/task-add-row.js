@@ -160,7 +160,6 @@ export function handleAddTaskOutsideClick(event) {
   return didCollapse;
 }
 function resolveQuickAddOrder(parentTask, sectionId, subsectionId, tasks) { return parentTask ? getNextSubtaskOrder(parentTask, sectionId, subsectionId, tasks) : getNextOrder(sectionId, subsectionId, tasks); }
-function normalizeOptionalString(value) { return value || ""; }
 function normalizeClipboardTaskTitle(value) {
   const trimmed = (value || "").trim();
   return trimmed ? trimmed.replace(CLIPBOARD_BULLET_REGEX, "").trim() : "";
@@ -245,9 +244,10 @@ function buildQuickAddBasePayload({
     availabilityRules: defaults.availabilityRules,
     timeMapOverrides: defaults.timeMapOverrides,
     zoneId: defaults.zoneId || "",
+    calendarPattern: defaults.calendarPattern,
     guestEmails: defaults.guestEmails || [],
-    section: normalizeOptionalString(inheritedSection),
-    subsection: normalizeOptionalString(inheritedSubsection),
+    section: inheritedSection || "",
+    subsection: inheritedSubsection || "",
     order,
     subtaskParentId: null,
     scheduleGroupId: defaults.scheduleGroupId, scheduleGroupName: defaults.scheduleGroupName, scheduleGroupMode: defaults.scheduleGroupMode,
@@ -553,7 +553,7 @@ export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = 
   button.dataset.addTaskParent = parentId;
   button.dataset.addTaskButton = "true";
   button.className =
-    "flex w-full items-center gap-2 rounded-lg border border-transparent bg-transparent px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-500/80 hover:text-lime-300 hover:bg-slate-900/30";
+    "flex w-full items-center gap-2 rounded-lg border border-transparent bg-transparent px-3 py-1 font-normal tracking-wide text-slate-500/80 hover:text-lime-300 hover:bg-slate-900/30";
   button.setAttribute("data-test-skedpal", ADD_TASK_BUTTON_TEST_ID);
   const iconWrap = document.createElement("span");
   iconWrap.className = "inline-flex items-center text-slate-500/80 group-hover:text-lime-300";
@@ -573,7 +573,7 @@ export function buildAddTaskRow({ sectionId = "", subsectionId = "", parentId = 
   input.dataset.addTaskSubsection = subsectionId;
   input.dataset.addTaskParent = parentId;
   input.className =
-    "hidden w-full rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 pr-10 text-xs text-slate-100 placeholder:text-slate-500 focus:border-lime-400 focus:outline-none";
+    "hidden w-full rounded-lg border-slate-800 bg-slate-950/80 px-3 pr-10 text-slate-100 placeholder:text-slate-500 focus:border-lime-400 focus:outline-none";
   input.setAttribute("data-test-skedpal", ADD_TASK_INPUT_TEST_ID);
   const grammarWrap = document.createElement("div");
   grammarWrap.dataset.addTaskGrammarWrap = "true";

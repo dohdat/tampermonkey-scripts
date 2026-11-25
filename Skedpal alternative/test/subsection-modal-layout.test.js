@@ -31,7 +31,7 @@ describe("subsection modal layout", () => {
           "subsection-task-duration", "subsection-task-min-block", "subsection-task-duration-sync", "subsection-task-priority"
         ]],
         ["subsection-task-defaults-title", [
-          "subsection-task-title", "subsection-task-template", "subsection-task-zone",
+          "subsection-task-title", "subsection-task-template", "subsection-task-zone", "subsection-task-calendar-pattern",
           "subsection-task-schedule-group-trigger", "subsection-task-schedule-group-search", "subsection-task-guests-entry"
         ]]
       ],
@@ -57,6 +57,7 @@ describe("subsection modal layout", () => {
     assert.match(markup, /id="subsection-task-duration-sync"[^>]+aria-labelledby="subsection-duration-sync-label"/);
     assert.match(markup, /id="subsection-duration-sync-label"[^>]+>Sync with duration<\/span>/);
     assert.match(markup, /id="subsection-task-deadline"[^>]+aria-labelledby="subsection-task-deadline-label"/);
+    assert.match(markup, /id="subsection-task-calendar-pattern"[^>]+aria-labelledby="subsection-task-calendar-pattern-label"/);
     assert.match(markup, /id="subsection-timemap-options"[^>]+role="group"[^>]+aria-labelledby="subsection-allowed-timemaps-label"/);
   });
 
@@ -107,6 +108,7 @@ describe("subsection modal layout", () => {
     assert.match(styles, /\.subsection-modal__form \.field-label--with-help>\.field-help-btn\s*\{translate:0 calc\(var\(--size-1px\) \* 1\.5\)\}/);
     assert.match(styles, /@media \(max-width:767px\)\s*\{[^@]+\.task-form-property-row\s*\{grid-template-columns:minmax\(0,1fr\)/);
     assert.match(styles, /:is\([^)]*#subsection-name\b[^)]*\)\s*\{[^}]+font-size:var\(--font-size-tw-2xl\)/);
+    assert.match(styles, /#subsection-name:focus-visible\s*\{\s*box-shadow:0 var\(--size-1px\) 0 rgba\(var\(--color-lime-400-rgb\),\.65\)/);
     assert.match(styles, /\[data-task-property-layout="true"\]>\.task-modal__panel:has\(>\.task-modal__header\)>\.task-modal__actions\s*\{[^}]+flex:0 0 auto/);
     assert.ok(styles.includes(".subsection-deadline-input>.field-input-wrap.hidden{display:none!important}"));
     assert.ok(styles.includes('[data-test-skedpal="subsection-task-guests-picker"]:has(.calendar-guest-picker__input[aria-expanded="true"]){z-index:calc(var(--z-modal) + 2)}'));

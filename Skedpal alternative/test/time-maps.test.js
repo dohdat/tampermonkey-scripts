@@ -977,6 +977,16 @@ describe("time maps", () => {
     assert.strictEqual(input.checked, true);
   });
 
+  it("uses the task form text color for TimeMap names and the map color for swatches", () => {
+    const container = elements.get("task-timemap-options");
+    renderTaskTimeMapOptions([{ id: "tm-work", name: "Work", color: "#123456" }], [], "tm-work");
+
+    const label = findByTestAttr(container, "task-timemap-option");
+    assert.ok(label.className.split(" ").includes("text-slate-100"));
+    assert.strictEqual(findByTestAttr(label, "task-timemap-option-label").style.color, undefined);
+    assert.strictEqual(findByTestAttr(label, "task-timemap-option-color").style.backgroundColor, "#123456");
+  });
+
   it("separates regular and google calendar timemaps in task options", () => {
     state.settingsCache = { ...state.settingsCache, googleCalendarIds: ["cal-1"] };
     state.googleCalendarListCache = [

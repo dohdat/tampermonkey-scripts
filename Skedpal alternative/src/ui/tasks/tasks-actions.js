@@ -423,6 +423,7 @@ function getDefaultTaskSubmitDependencies(options = {}) {
       buildTaskActionPayload({
         values,
         existingTask,
+        subsectionCalendarPattern: getSubsectionTemplate(values.section, values.subsection)?.calendarPattern,
         parentTask,
         order,
         reminders,

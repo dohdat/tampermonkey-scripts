@@ -53,7 +53,8 @@ function buildCalendarEventSignaturePart(event) {
     timeMapId = "",
     title = "",
     link = "",
-    notes = ""
+    notes = "",
+    calendarPattern = ""
   } = event || {};
   return [
     source,
@@ -68,7 +69,8 @@ function buildCalendarEventSignaturePart(event) {
     toCalendarEventIso(event.end),
     title,
     link,
-    notes
+    notes,
+    calendarPattern
   ].join("::");
 }
 

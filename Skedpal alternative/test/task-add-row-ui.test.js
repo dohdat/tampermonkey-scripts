@@ -171,6 +171,7 @@ describe("task add row ui helpers", () => {
     const input = grammarWrap.children[0];
     const grammarButton = grammarWrap.children[1];
     assert.strictEqual(button.attributes["data-test-skedpal"], ADD_TASK_BUTTON_TEST_ID);
+    assert.match(button.className, /\bfont-normal\b/);
     assert.strictEqual(input.attributes["data-test-skedpal"], ADD_TASK_INPUT_TEST_ID);
     assert.strictEqual(grammarWrap.attributes["data-test-skedpal"], ADD_TASK_GRAMMAR_WRAP_TEST_ID);
     assert.strictEqual(

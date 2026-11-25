@@ -10,6 +10,7 @@ import { getLocalDateKey, parseLocalDateInput } from "./utils.js";
 import { resolveTimeMapOverrideTitle } from "../core/scheduler/availability-utils.js";
 import { getTaskChecklistTitleText } from "./tasks/task-checklist-title.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
+import { normalizeTaskCalendarPattern } from "../core/task-calendar-pattern.js";
 
 const LOCAL_DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -158,6 +159,7 @@ export function buildScheduledEvent(
     titleOverride,
     originalTaskTitle: task.title || "Untitled task",
     link: task.link || "",
+    calendarPattern: normalizeTaskCalendarPattern(task.calendarPattern),
     notes: occurrenceNotes,
     checklistTitleEnabled: Boolean(task.checklistTitleEnabled),
     ...resolveCalendarTaskScheduleGroupFields(task),

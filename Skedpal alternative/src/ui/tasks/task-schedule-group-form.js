@@ -33,9 +33,11 @@ function getTaskScheduleGroupAnchor(domRefs) {
 }
 
 function syncTaskScheduleGroupSummary(domRefs) {
-  if (!domRefs.taskScheduleGroupSummary) {return;}
+  const summary = domRefs.taskScheduleGroupSummary;
+  if (!summary) {return;}
   const name = String(domRefs.taskScheduleGroupNameInput?.value || "").trim();
-  domRefs.taskScheduleGroupSummary.textContent = name || "No task batch";
+  summary.textContent = name || "No task batch";
+  summary.classList.toggle("task-schedule-group-summary--placeholder", !name);
 }
 
 function setTaskScheduleGroupSearchClearButtonVisibility(domRefs, query) {

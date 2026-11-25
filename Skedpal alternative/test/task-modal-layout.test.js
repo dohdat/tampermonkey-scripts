@@ -56,6 +56,39 @@ function readTimeMapMarkupSources() {
 }
 
 describe("task modal layout", () => {
+  it("pairs the four property groups in two shared rows in both copies of the modal", () => {
+    const [index, partial] = readTaskModalMarkupSources().map((markup) =>
+      markup.match(/data-test-skedpal="task-form-properties"[\s\S]*?(?=<div class="task-form-related")/)?.[0]
+    );
+    assert.ok(index);
+    assert.strictEqual(index, partial);
+
+    const rows = Array.from(index.matchAll(/<div class="task-form-property-row"[^>]*>([\s\S]*?)<\/div>/g), ([, row]) =>
+      Array.from(
+        row.matchAll(/aria-labelledby="([^"]+)"\s+data-task-property-fields="([^"]+)"\s+data-test-skedpal="([^"]+)"/g),
+        ([, title, fields, group]) => [group, title, fields]
+      )
+    );
+    assert.deepStrictEqual(rows, [
+      [
+        ["task-form-effort", "task-form-effort-title", "task-duration-field task-min-block-field task-priority-field"],
+        ["task-form-organization", "task-form-organization-title", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field"]
+      ],
+      [
+        ["task-form-scheduling", "task-form-scheduling-title", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"],
+        ["task-form-setup", "task-form-setup-title", "task-template-field task-subtask-schedule-wrap task-guests-field"]
+      ]
+    ]);
+    for (const markup of readTaskModalMarkupSources()) {
+      for (const [, title] of rows.flat()) {
+        assert.match(markup, new RegExp(`<h4 id="${title}"[^>]*>\\s*[^<]+</h4>`));
+      }
+      assert.match(markup, /id="task-timemap-options"[^>]+role="group"[^>]+aria-labelledby="task-modal-section-timemaps-title"/);
+    }
+    const styles = readProjectFile("styles", "tailwind.input.css");
+    assert.match(styles, /\.task-form-property-row\+\.task-form-property-row\s*\{[^}]*border-top:[^}]*var\(--task-form-divider\)/);
+  });
+
   it("anchors modal close buttons and reserves space in their headers", () => {
     const styles = readProjectFile("styles", "tailwind.input.css");
 
@@ -64,6 +97,16 @@ describe("task modal layout", () => {
     assert.match(styles, /:not\(\.calendar-event-modal__header\):has\(\.dialog-close-btn\),[^{]*\{[^}]*padding-inline-end:calc\(var\(--space-0-75\) \+ var\(--size-28px\) \+ var\(--space-0-55\)\)/);
     assert.match(styles, /\.calendar-event-modal__actions\{[^}]*padding-inline-end:calc\(var\(--size-28px\) \+ var\(--space-0-15\)\)/);
     assert.ok(styles.includes(".timemap-editor-fallback-header>.timemap-editor-fallback-close{position:absolute;top:0;right:0}"));
+  });
+
+  it("uses the placeholder color for unassigned task batch, zone, and template fields", () => {
+    for (const markup of readTaskModalMarkupSources()) {
+      assert.match(markup, /id="task-schedule-group-summary"\s+class="truncate task-schedule-group-summary--placeholder"/);
+    }
+    const styles = readProjectFile("styles", "tailwind.input.css");
+    assert.match(styles, /:is\(#task-zone,#task-template-select\):has\(option\[value=""\]:checked\),/);
+    assert.match(styles, /:has\(option\[value=""\]:checked\)\+\.task-custom-select__trigger,/);
+    assert.match(styles, /#task-schedule-group-summary\.task-schedule-group-summary--placeholder\s*\{\s*color:var\(--color-slate-400\)/);
   });
 
   it("gives quick-add saves a stable visual handoff", () => {

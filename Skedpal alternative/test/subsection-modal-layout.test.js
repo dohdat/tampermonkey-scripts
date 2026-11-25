@@ -19,30 +19,38 @@ describe("subsection modal layout", () => {
     assert.doesNotMatch(markup, /<details\b|data-collapsible=/);
   });
 
-  it("keeps each scheduling and task default available in its property group", () => {
+  it("places related properties in four groups across two shared rows", () => {
     const markup = readSubsectionModal("index.html");
-    const groups = [...markup.matchAll(/<section class="task-form-property-group" aria-labelledby="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+    const rows = [...markup.matchAll(/<div class="task-form-property-row"[^>]*>([\s\S]*?<\/section>)\s*<\/div>/g)];
+    const groups = rows.map(([, row]) =>
+      [...row.matchAll(/<section class="task-form-property-group" aria-labelledby="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)]
+    );
     const expected = [
-      ["subsection-scheduling-title", [
-        "subsection-task-duration", "subsection-task-min-block", "subsection-task-duration-sync",
-        "subsection-task-priority", "subsection-task-deadline-mode", "subsection-task-deadline",
-        "subsection-task-deadline-days", "subsection-task-start-from", "subsection-task-reminder-days",
-        "subsection-task-repeat", "subsection-task-subtask-schedule"
-      ]],
-      ["subsection-task-defaults-title", [
-        "subsection-task-title", "subsection-task-template", "subsection-task-zone",
-        "subsection-task-schedule-group-trigger", "subsection-task-schedule-group-search",
-        "subsection-task-guests-entry", "subsection-timemap-options"
-      ]]
+      [
+        ["subsection-effort-title", [
+          "subsection-task-duration", "subsection-task-min-block", "subsection-task-duration-sync", "subsection-task-priority"
+        ]],
+        ["subsection-task-defaults-title", [
+          "subsection-task-title", "subsection-task-template", "subsection-task-zone",
+          "subsection-task-schedule-group-trigger", "subsection-task-schedule-group-search", "subsection-task-guests-entry"
+        ]]
+      ],
+      [
+        ["subsection-scheduling-title", [
+          "subsection-task-deadline-mode", "subsection-task-deadline", "subsection-task-deadline-days",
+          "subsection-task-start-from", "subsection-task-reminder-days", "subsection-task-repeat"
+        ]],
+        ["subsection-options-title", [
+          "subsection-task-subtask-schedule", "subsection-task-scheduling-disabled",
+          "subsection-show-empty-favorite", "subsection-timemap-options"
+        ]]
+      ]
     ];
-
-    assert.equal(groups.length, expected.length);
-    expected.forEach(([title, fields], index) => {
-      const [, labelledBy, content] = groups[index];
-      assert.equal(labelledBy, title);
-      const ids = [...content.matchAll(/\s+id="([^"]+)"/g)].map(([, id]) => id);
-      assert.deepEqual(ids.filter((id) => fields.includes(id)), fields);
-    });
+    const fieldIds = new Set(expected.flat().flatMap(([, fields]) => fields));
+    assert.deepEqual(groups.map((row) => row.map(([, labelledBy, content]) => [
+      labelledBy,
+      [...content.matchAll(/\s+id="([^"]+)"/g)].map(([, id]) => id).filter((id) => fieldIds.has(id))
+    ])), expected);
     assert.match(markup, /id="subsection-task-schedule-group-id" data-test-skedpal="subsection-task-schedule-group-id"/);
     assert.match(markup, /id="subsection-timemap-overrides"\s+type="hidden"/);
     assert.match(markup, /data-test-skedpal="subsection-task-min-block-decrease"\s*><\/button>\s*<\/div>\s*<\/div>\s*<div class="task-duration-sync-slot"/);
@@ -52,20 +60,19 @@ describe("subsection modal layout", () => {
     assert.match(markup, /id="subsection-timemap-options"[^>]+role="group"[^>]+aria-labelledby="subsection-allowed-timemaps-label"/);
   });
 
-  it("places a labelled multiline reference link editor beneath both property groups", () => {
+  it("places a labelled multiline reference link editor beneath the property rows", () => {
     const markup = readSubsectionModal("index.html");
-    const taskDefaults = markup.indexOf('data-test-skedpal="subsection-task-defaults"');
+    const options = markup.indexOf('data-test-skedpal="subsection-options"');
     const referenceLinks = markup.indexOf('data-test-skedpal="subsection-modal-link-field"');
-    assert.ok(referenceLinks > taskDefaults);
+    assert.ok(options >= 0 && referenceLinks > options);
     assert.match(markup.slice(referenceLinks), /<label for="subsection-task-link"[^>]*>Reference links<\/label>/);
     assert.match(markup.slice(referenceLinks), /<textarea\s+id="subsection-task-link"[^>]+aria-describedby="subsection-reference-links-hint"/);
     assert.match(markup.slice(referenceLinks), /One URL or wildcard pattern per line/);
   });
 
-  it("places both subsection switches together beneath the scheduling fields", () => {
+  it("keeps both switches in the subsection options group", () => {
     const markup = readSubsectionModal("index.html");
-    assert.match(markup, /<\/section>\s*<div[^>]+data-test-skedpal="subsection-options"/);
-    const options = markup.match(/<div[^>]+data-test-skedpal="subsection-options"[^>]*>([\s\S]+?)<\/div>/)?.[1];
+    const options = markup.match(/<section[^>]+data-test-skedpal="subsection-options"[^>]*>([\s\S]+?)<\/section>/)?.[1];
     assert.ok(options);
     assert.deepEqual(
       [...options.matchAll(/role="switch"\s+id="([^"]+)"/g)].map(([, id]) => id),
@@ -76,8 +83,8 @@ describe("subsection modal layout", () => {
   it("reuses the responsive property styles and preserves inline control affordances", () => {
     const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
 
-    assert.match(styles, /\.task-form-properties:not\(\[hidden\]\)\s*\{\s*display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-    assert.match(styles, /@media \(max-width:767px\)\s*\{[^@]+\.task-form-properties:not\(\[hidden\]\)\s*\{grid-template-columns:minmax\(0,1fr\)/);
+    assert.match(styles, /\.task-form-property-row\s*\{\s*display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+    assert.match(styles, /@media \(max-width:767px\)\s*\{[^@]+\.task-form-property-row\s*\{grid-template-columns:minmax\(0,1fr\)/);
     assert.match(styles, /:is\([^)]*#subsection-name\b[^)]*\)\s*\{[^}]+font-size:var\(--font-size-tw-2xl\)/);
     assert.match(styles, /\[data-task-property-layout="true"\]>\.task-modal__panel:has\(>\.task-modal__header\)>\.task-modal__actions\s*\{[^}]+flex:0 0 auto/);
     assert.ok(styles.includes(".subsection-deadline-input>.field-input-wrap.hidden{display:none!important}"));

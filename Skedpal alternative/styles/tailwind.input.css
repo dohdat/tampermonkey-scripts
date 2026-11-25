@@ -3240,17 +3240,24 @@ select.calendar-range-picker.field-input:is(:hover,:open){background-color:var(-
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-1-5);
   border-top:var(--size-1px) solid var(--task-form-divider);padding-top:var(--space-0-85);
 }
+.task-form-properties--rows:not([hidden]){display:flex;flex-direction:column;gap:var(--space-0-65)}
+.task-form-property-row{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:var(--space-1-5);
+}
+.task-form-property-row+.task-form-property-row{
+  border-top:var(--size-1px) solid var(--task-form-divider);padding-top:var(--space-0-65);
+}
 .task-form-property-group{min-width:0}
 .task-form-property-group__title{margin:0 0 var(--space-0-45);font-size:var(--font-size-tw-sm);font-weight:var(--font-weight-semibold);color:var(--color-slate-100)}
-.task-form-property-group>.field:not(.hidden),
-[data-task-property-layout="true"] [data-test-skedpal="task-modal-section-timemaps"]{
+.task-form-property-row .task-form-property-group__title{margin-bottom:var(--space-0-25)}
+.task-form-property-group>.field:not(.hidden){
   display:grid;grid-template-columns:minmax(var(--task-form-label-width),.85fr) minmax(0,1.15fr);
   align-items:start;gap:var(--space-0-45);min-width:0;max-width:none;
 }
 .task-form-property-group>.field:not(.hidden)>:not(.field-label){min-width:0}
 .task-form-property-group>.subsection-switch-row:not(.hidden){align-items:center;cursor:pointer}
 .task-form-property-group .field-label,
-[data-task-property-layout="true"] .task-form-property-group .task-modal__section [data-test-skedpal="task-modal-section-timemaps-title"]{
+[data-task-property-layout="true"] #task-modal-section-timemaps-title{
   display:flex;align-items:center;min-height:var(--size-30px);color:var(--color-slate-400);
   font-size:var(--font-size-sm);line-height:var(--line-height-snug);font-weight:var(--font-weight-medium);
   text-transform:none;letter-spacing:normal;
@@ -3270,6 +3277,11 @@ select.calendar-range-picker.field-input:is(:hover,:open){background-color:var(-
 }
 [data-task-property-layout="true"] .task-form-property-group .calendar-guest-picker__input:focus{outline:none}
 [data-task-property-layout="true"] .task-form-property-group :is(.field-input,.calendar-guest-picker__input)::placeholder{color:var(--color-slate-400);opacity:1}
+[data-task-property-layout="true"] :is(#task-zone,#task-template-select):has(option[value=""]:checked),
+[data-task-property-layout="true"] :is(#task-zone,#task-template-select):has(option[value=""]:checked)+.task-custom-select__trigger,
+[data-task-property-layout="true"] #task-schedule-group-summary.task-schedule-group-summary--placeholder{
+  color:var(--color-slate-400);
+}
 [data-task-property-layout="true"] .task-form-property-group textarea.subsection-reference-links{
   field-sizing:content;min-height:var(--space-4);max-height:var(--space-9);resize:vertical;
   overflow-y:auto;overflow-wrap:anywhere;line-height:var(--line-height-base);
@@ -3319,6 +3331,7 @@ select.calendar-range-picker.field-input:is(:hover,:open){background-color:var(-
   padding:0;border:0;background:transparent;box-shadow:none;transform:none;
 }
 [data-task-property-layout="true"] :is(.task-form-property-group,.task-form-related) .task-modal__section::before{display:none}
+.task-form-property-group [data-test-skedpal="task-modal-section-timemaps"]{gap:0}
 [data-task-property-layout="true"] .task-form-property-group [data-test-skedpal="task-modal-section-timemaps-header"]{margin:0;cursor:default;user-select:auto}
 [data-task-property-layout="true"] [data-test-skedpal="task-modal-section-timemaps-icon"]{display:none}
 [data-task-property-layout="true"] :is(#task-timemap-options,#subsection-timemap-options){gap:var(--space-0-15);padding-block:var(--space-0-25)}
@@ -3477,6 +3490,7 @@ button.repeat-complete-option--selected:hover{background:rgba(var(--color-lime-4
   [data-task-property-layout="true"]{--task-form-inset:var(--space-0-85)}
   [data-task-property-layout="true"]>.task-modal__panel{max-height:calc(100dvh - var(--space-1-5))}
   .task-form-properties:not([hidden]){grid-template-columns:minmax(0,1fr);gap:var(--space-1)}
+  .task-form-property-row{grid-template-columns:minmax(0,1fr);gap:var(--space-0-65)}
 }
 .task-modal__section,.settings-switch,.settings-switch--compact,.settings-general-card,[data-test-skedpal="settings-section-sidebar"],[data-test-skedpal="settings-compact-card"],[data-test-skedpal="settings-section-button"],[data-test-skedpal="task-card-surface"],[data-test-skedpal="task-template-card"],[data-test-skedpal="task-template-subtask-row"],[data-test-skedpal="timemap-card"],.date-picker-panel,.date-picker-card,.date-picker-calendar,.date-picker-summary,.date-picker-quick-option,.priority-dropdown__menu,.priority-dropdown__option,.calendar-guest-picker__menu,.calendar-guest-picker__option,.notification-center__item,.calendar-grid,.calendar-event,.calendar-range-picker,.calendar-view-day-only,.calendar-month-day,.calendar-month-overflow-popover{border-radius:var(--radius-ui-sm)}
 

@@ -329,8 +329,8 @@ describe("task form ui", () => {
 
     wrap.appendChild(form);
     const properties = add(form, "task-form-properties");
-    const scheduling = add(properties, "task-form-scheduling");
-    const organization = add(properties, "task-form-organization");
+    const primaryProperties = add(properties, "task-form-primary-properties");
+    const moreProperties = add(properties, "task-form-more-properties");
     const related = add(form, "task-form-related");
     const titleSection = add(form, "task-modal-section-title");
     const title = add(titleSection, "task-title-field");
@@ -338,11 +338,17 @@ describe("task form ui", () => {
     const attach = add(titleHeader, "task-form-attach-image");
     const created = add(form, "task-created-helper");
     const fields = add(form, "task-modal-section-time");
-    scheduling.dataset.taskPropertyFields = "task-duration-field task-min-block-field task-modal-section-timemaps";
-    organization.dataset.taskPropertyFields = "task-section-field task-subsection-field";
-    const schedulingFields = scheduling.dataset.taskPropertyFields.split(" ").map((testId) => add(fields, testId));
-    const organizationFields = organization.dataset.taskPropertyFields.split(" ").map((testId) => add(fields, testId));
-    const minBlock = schedulingFields[1];
+    const groups = [
+      [primaryProperties, "task-form-effort", "task-duration-field task-min-block-field task-priority-field"],
+      [primaryProperties, "task-form-organization", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field"],
+      [moreProperties, "task-form-scheduling", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"],
+      [moreProperties, "task-form-setup", "task-template-field task-subtask-schedule-wrap task-guests-field"]
+    ].map(([column, testId, propertyFields]) => {
+      const group = add(column, testId);
+      group.dataset.taskPropertyFields = propertyFields;
+      return [group, propertyFields.split(" ").map((field) => add(fields, field))];
+    });
+    const minBlock = fields.querySelector('[data-test-skedpal="task-min-block-field"]');
     add(minBlock, "task-min-block-wrap");
     const durationSync = add(fields, "task-duration-sync-slot");
     const notes = add(form, "task-modal-section-notes");
@@ -355,8 +361,9 @@ describe("task form ui", () => {
     assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
     assert.strictEqual(properties.hidden, false);
     assert.strictEqual(related.hidden, false);
-    assert.deepStrictEqual(scheduling.children, schedulingFields);
-    assert.deepStrictEqual(organization.children, organizationFields);
+    for (const [group, groupFields] of groups) {
+      assert.deepStrictEqual(group.children, groupFields);
+    }
     assert.deepStrictEqual(related.children, [notes, attachments]);
     assert.strictEqual(attach.parentElement, attachmentHeader);
     assert.strictEqual(created.parentElement, titleSection);

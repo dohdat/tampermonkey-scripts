@@ -2315,23 +2315,43 @@
             </div>
           </div>
         </div>
-        <div class="task-form-properties" data-test-skedpal="task-form-properties" hidden>
-          <section
-            class="task-form-property-group"
-            aria-labelledby="task-form-scheduling-title"
-            data-task-property-fields="task-duration-field task-min-block-field task-priority-field task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"
-            data-test-skedpal="task-form-scheduling"
-          >
-            <h4 id="task-form-scheduling-title" class="task-form-property-group__title" data-test-skedpal="task-form-scheduling-title">Scheduling</h4>
-          </section>
-          <section
-            class="task-form-property-group"
-            aria-labelledby="task-form-organization-title"
-            data-task-property-fields="task-section-field task-subsection-field task-schedule-group-wrap task-template-field task-zone-field task-subtask-schedule-wrap task-guests-field"
-            data-test-skedpal="task-form-organization"
-          >
-            <h4 id="task-form-organization-title" class="task-form-property-group__title" data-test-skedpal="task-form-organization-title">Organization</h4>
-          </section>
+        <div class="task-form-properties task-form-properties--rows" data-test-skedpal="task-form-properties" hidden>
+          <div class="task-form-property-row" data-test-skedpal="task-form-primary-properties">
+            <section
+              class="task-form-property-group"
+              aria-labelledby="task-form-effort-title"
+              data-task-property-fields="task-duration-field task-min-block-field task-priority-field"
+              data-test-skedpal="task-form-effort"
+            >
+              <h4 id="task-form-effort-title" class="task-form-property-group__title" data-test-skedpal="task-form-effort-title">Effort &amp; priority</h4>
+            </section>
+            <section
+              class="task-form-property-group"
+              aria-labelledby="task-form-organization-title"
+              data-task-property-fields="task-section-field task-subsection-field task-schedule-group-wrap task-zone-field"
+              data-test-skedpal="task-form-organization"
+            >
+              <h4 id="task-form-organization-title" class="task-form-property-group__title" data-test-skedpal="task-form-organization-title">Organization</h4>
+            </section>
+          </div>
+          <div class="task-form-property-row" data-test-skedpal="task-form-more-properties">
+            <section
+              class="task-form-property-group"
+              aria-labelledby="task-form-scheduling-title"
+              data-task-property-fields="task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"
+              data-test-skedpal="task-form-scheduling"
+            >
+              <h4 id="task-form-scheduling-title" class="task-form-property-group__title" data-test-skedpal="task-form-scheduling-title">Scheduling</h4>
+            </section>
+            <section
+              class="task-form-property-group"
+              aria-labelledby="task-form-setup-title"
+              data-task-property-fields="task-template-field task-subtask-schedule-wrap task-guests-field"
+              data-test-skedpal="task-form-setup"
+            >
+              <h4 id="task-form-setup-title" class="task-form-property-group__title" data-test-skedpal="task-form-setup-title">Task setup</h4>
+            </section>
+          </div>
         </div>
         <div class="task-form-related" data-test-skedpal="task-form-related" hidden></div>
         <section
@@ -2973,7 +2993,7 @@
                       >
                         <span
                           id="task-schedule-group-summary"
-                          class="truncate"
+                          class="truncate task-schedule-group-summary--placeholder"
                           data-test-skedpal="task-schedule-group-summary"
                         >No task batch</span>
                         <span
@@ -3155,7 +3175,7 @@
               </svg>
             </div>
             <div class="task-modal__section-text" data-test-skedpal="task-modal-section-timemaps-text">
-              <p class="task-modal__section-title" data-test-skedpal="task-modal-section-timemaps-title">
+              <p id="task-modal-section-timemaps-title" class="task-modal__section-title" data-test-skedpal="task-modal-section-timemaps-title">
                 Allowed TimeMaps
               </p>
             </div>
@@ -3189,7 +3209,7 @@
             id="task-modal-section-timemaps-content"
             data-test-skedpal="task-modal-section-timemaps-content"
           >
-            <div id="task-timemap-options" class="timemap-pills timemap-pills--compact" data-test-skedpal="task-timemap-options"></div>
+            <div id="task-timemap-options" class="timemap-pills timemap-pills--compact" role="group" aria-labelledby="task-modal-section-timemaps-title" data-test-skedpal="task-timemap-options"></div>
             <input id="task-timemap-overrides" type="hidden" value="{}" data-test-skedpal="task-timemap-overrides" />
           </div>
         </div>
@@ -4104,10 +4124,10 @@
           data-test-skedpal="subsection-name-input"
         />
       </label>
-      <div class="task-form-properties" data-test-skedpal="subsection-modal-layout">
-        <div class="min-w-0" data-test-skedpal="subsection-scheduling-column">
-          <section class="task-form-property-group" aria-labelledby="subsection-scheduling-title" data-test-skedpal="subsection-scheduling">
-            <h4 class="task-form-property-group__title" id="subsection-scheduling-title" data-test-skedpal="subsection-scheduling-title">Scheduling</h4>
+      <div class="task-form-properties task-form-properties--rows" data-test-skedpal="subsection-modal-layout">
+        <div class="task-form-property-row" data-test-skedpal="subsection-primary-properties">
+          <section class="task-form-property-group" aria-labelledby="subsection-effort-title" data-test-skedpal="subsection-effort">
+            <h4 class="task-form-property-group__title" id="subsection-effort-title" data-test-skedpal="subsection-effort-title">Effort &amp; priority</h4>
             <label class="field" data-test-skedpal="subsection-modal-duration-field">
               <span class="field-label">Duration</span>
               <div class="field-input-wrap" data-test-skedpal="subsection-task-duration-wrap">
@@ -4402,6 +4422,175 @@
                 </select>
               </div>
             </label>
+          </section>
+          <section class="task-form-property-group" aria-labelledby="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults">
+            <h4 class="task-form-property-group__title" id="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults-title">Task defaults</h4>
+            <label class="field" data-test-skedpal="subsection-modal-title-field">
+              <span class="field-label">Default task title</span>
+              <input
+                id="subsection-task-title"
+                placeholder="Optional task title prefix"
+                class="field-input"
+                data-test-skedpal="subsection-task-title-input"
+              />
+            </label>
+            <label class="field" data-test-skedpal="subsection-modal-template-field">
+              <span class="field-label">Default template</span>
+              <select
+                id="subsection-task-template"
+                class="field-input"
+                data-test-skedpal="subsection-task-template-select"
+              ></select>
+            </label>
+            <label class="field" data-test-skedpal="subsection-modal-zone-field">
+              <span class="field-label">Default zone</span>
+              <select
+                id="subsection-task-zone"
+                class="field-input"
+                data-test-skedpal="subsection-task-zone-select"
+              >
+                <option value="" selected data-test-skedpal="subsection-task-zone-option-none">
+                  No zone
+                </option>
+              </select>
+            </label>
+            <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">
+              <span class="field-label" data-test-skedpal="subsection-task-schedule-group-label">Task batch</span>
+              <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="subsection-task-schedule-group-input-wrap">
+                <input
+                  id="subsection-task-schedule-group-name"
+                  type="hidden"
+                  autocomplete="off"
+                  data-test-skedpal="subsection-task-schedule-group-name"
+                />
+                <button
+                  id="subsection-task-schedule-group-trigger"
+                  type="button"
+                  class="field-input flex w-full items-center justify-between gap-2 text-left"
+                  aria-controls="subsection-task-schedule-group-panel"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  data-test-skedpal="subsection-task-schedule-group-trigger"
+                >
+                  <span
+                    id="subsection-task-schedule-group-summary"
+                    class="truncate"
+                    data-test-skedpal="subsection-task-schedule-group-summary"
+                  >No task batch</span>
+                  <span
+                    class="priority-dropdown__caret task-schedule-group-caret"
+                    aria-hidden="true"
+                    data-test-skedpal="subsection-task-schedule-group-caret"
+                  >
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path
+                        d="m5 7 5 5 5-5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </span>
+                </button>
+                <button
+                  id="subsection-task-schedule-group-clear"
+                  type="button"
+                  class="modal-close-btn field-clear-btn hidden"
+                  aria-label="Clear task batch"
+                  data-test-skedpal="subsection-task-schedule-group-clear"
+                >
+                  <svg
+                    class="modal-close-icon"
+                    aria-hidden="true"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    data-test-skedpal="subsection-task-schedule-group-clear-icon"
+                  >
+                    <path
+                      stroke="currentColor"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M6 18 17.94 6M18 18 6.06 6"
+                    ></path>
+                  </svg>
+                  <span class="sr-only" data-test-skedpal="subsection-task-schedule-group-clear-label">Clear task batch</span>
+                </button>
+                <div
+                  id="subsection-task-schedule-group-panel"
+                  class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
+                  data-test-skedpal="subsection-task-schedule-group-panel"
+                  role="listbox"
+                >
+                  <div class="task-subsection-search-input-wrap" data-test-skedpal="subsection-task-schedule-group-search-input-wrap">
+                    <input
+                      id="subsection-task-schedule-group-search"
+                      type="text"
+                      class="field-input rounded-none border-0 border-b border-slate-700 pr-10"
+                      placeholder="Search..."
+                      autocomplete="off"
+                      data-skedpal-tooltip-ignore="true"
+                      data-test-skedpal="subsection-task-schedule-group-search"
+                      aria-label="Search task batches"
+                    />
+                    <button
+                      id="subsection-task-schedule-group-search-clear"
+                      type="button"
+                      class="task-subsection-search-clear hidden"
+                      aria-label="Clear task batch search"
+                      data-test-skedpal="subsection-task-schedule-group-search-clear"
+                    >x</button>
+                  </div>
+                  <div
+                    id="subsection-task-schedule-group-options"
+                    class="max-h-[260px] overflow-y-auto"
+                    data-test-skedpal="subsection-task-schedule-group-options"
+                  ></div>
+                  <div
+                    id="subsection-task-schedule-group-empty"
+                    class="hidden px-3 py-2 text-sm text-slate-400"
+                    data-test-skedpal="subsection-task-schedule-group-empty"
+                  >
+                    No matching task batches.
+                  </div>
+                </div>
+              </div>
+            </div>
+            <label class="field" data-test-skedpal="subsection-task-guests-field">
+              <span class="field-label" data-test-skedpal="subsection-task-guests-label">Guests</span>
+              <div class="calendar-guest-picker task-guest-picker" data-test-skedpal="subsection-task-guests-picker">
+                <input type="hidden" id="subsection-task-guests" data-test-skedpal="subsection-task-guests" />
+                <div
+                  id="subsection-task-guests-chip-list"
+                  class="calendar-guest-picker__chips"
+                  data-test-skedpal="subsection-task-guests-chip-list"
+                ></div>
+                <input
+                  id="subsection-task-guests-entry"
+                  type="text"
+                  class="calendar-guest-picker__input"
+                  placeholder="Add guest email"
+                  autocomplete="off"
+                  aria-label="Add subsection task guest"
+                  aria-controls="subsection-task-guests-menu"
+                  aria-expanded="false"
+                  data-test-skedpal="subsection-task-guests-entry"
+                />
+                <div
+                  id="subsection-task-guests-menu"
+                  class="calendar-guest-picker__menu priority-dropdown__menu task-custom-select__menu hidden"
+                  data-test-skedpal="subsection-task-guests-menu"
+                  role="listbox"
+                ></div>
+              </div>
+            </label>
+          </section>
+        </div>
+        <div class="task-form-property-row" data-test-skedpal="subsection-more-properties">
+          <section class="task-form-property-group" aria-labelledby="subsection-scheduling-title" data-test-skedpal="subsection-scheduling">
+            <h4 class="task-form-property-group__title" id="subsection-scheduling-title" data-test-skedpal="subsection-scheduling-title">Dates &amp; repeat</h4>
             <div class="field" data-test-skedpal="subsection-modal-deadline-field">
               <div class="subsection-deadline-label" data-test-skedpal="subsection-task-deadline-label-row">
                 <span class="field-label" id="subsection-task-deadline-label" data-test-skedpal="subsection-task-deadline-label">Deadline</span>
@@ -4586,6 +4775,9 @@
                 <option value="custom-new">Custom...</option>
               </select>
             </label>
+          </section>
+          <section class="task-form-property-group" aria-labelledby="subsection-options-title" data-test-skedpal="subsection-options">
+            <h4 class="task-form-property-group__title" id="subsection-options-title" data-test-skedpal="subsection-options-title">Subsection options</h4>
             <label
               class="field"
               id="subsection-task-subtask-schedule-wrap"
@@ -4602,8 +4794,6 @@
                 <option value="sequential-single">Sequential (One at a time)</option>
               </select>
             </label>
-          </section>
-          <div class="task-form-property-group mt-1" role="group" aria-label="Subsection options" data-test-skedpal="subsection-options">
             <label
               class="field subsection-switch-row"
               data-test-skedpal="subsection-scheduling-disabled-field"
@@ -4640,182 +4830,18 @@
                 </span>
               </span>
             </label>
-          </div>
+            <div data-test-skedpal="subsection-allowed-timemaps">
+              <span class="field-label" id="subsection-allowed-timemaps-label" data-test-skedpal="subsection-allowed-timemaps-label">Allowed TimeMaps</span>
+              <div
+                id="subsection-timemap-options"
+                class="timemap-pills timemap-pills--compact"
+                data-test-skedpal="subsection-timemap-options"
+                role="group"
+                aria-labelledby="subsection-allowed-timemaps-label"
+              ></div>
+            </div>
+          </section>
         </div>
-        <section class="task-form-property-group" aria-labelledby="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults">
-          <h4 class="task-form-property-group__title" id="subsection-task-defaults-title" data-test-skedpal="subsection-task-defaults-title">Task defaults</h4>
-          <label class="field" data-test-skedpal="subsection-modal-title-field">
-            <span class="field-label">Default task title</span>
-            <input
-              id="subsection-task-title"
-              placeholder="Optional task title prefix"
-              class="field-input"
-              data-test-skedpal="subsection-task-title-input"
-            />
-          </label>
-          <label class="field" data-test-skedpal="subsection-modal-template-field">
-            <span class="field-label">Default template</span>
-            <select
-              id="subsection-task-template"
-              class="field-input"
-              data-test-skedpal="subsection-task-template-select"
-            ></select>
-          </label>
-          <label class="field" data-test-skedpal="subsection-modal-zone-field">
-            <span class="field-label">Default zone</span>
-            <select
-              id="subsection-task-zone"
-              class="field-input"
-              data-test-skedpal="subsection-task-zone-select"
-            >
-              <option value="" selected data-test-skedpal="subsection-task-zone-option-none">
-                No zone
-              </option>
-            </select>
-          </label>
-          <div class="field" id="subsection-task-schedule-group-wrap" data-test-skedpal="subsection-task-schedule-group-wrap">
-            <span class="field-label" data-test-skedpal="subsection-task-schedule-group-label">Task batch</span>
-            <div class="field-input-wrap task-schedule-group-search-wrap" data-test-skedpal="subsection-task-schedule-group-input-wrap">
-              <input
-                id="subsection-task-schedule-group-name"
-                type="hidden"
-                autocomplete="off"
-                data-test-skedpal="subsection-task-schedule-group-name"
-              />
-              <button
-                id="subsection-task-schedule-group-trigger"
-                type="button"
-                class="field-input flex w-full items-center justify-between gap-2 text-left"
-                aria-controls="subsection-task-schedule-group-panel"
-                aria-haspopup="listbox"
-                aria-expanded="false"
-                data-test-skedpal="subsection-task-schedule-group-trigger"
-              >
-                <span
-                  id="subsection-task-schedule-group-summary"
-                  class="truncate"
-                  data-test-skedpal="subsection-task-schedule-group-summary"
-                >No task batch</span>
-                <span
-                  class="priority-dropdown__caret task-schedule-group-caret"
-                  aria-hidden="true"
-                  data-test-skedpal="subsection-task-schedule-group-caret"
-                >
-                  <svg viewBox="0 0 20 20" aria-hidden="true">
-                    <path
-                      d="m5 7 5 5 5-5"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.6"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    ></path>
-                  </svg>
-                </span>
-              </button>
-              <button
-                id="subsection-task-schedule-group-clear"
-                type="button"
-                class="modal-close-btn field-clear-btn hidden"
-                aria-label="Clear task batch"
-                data-test-skedpal="subsection-task-schedule-group-clear"
-              >
-                <svg
-                  class="modal-close-icon"
-                  aria-hidden="true"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  data-test-skedpal="subsection-task-schedule-group-clear-icon"
-                >
-                  <path
-                    stroke="currentColor"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18 17.94 6M18 18 6.06 6"
-                  ></path>
-                </svg>
-                <span class="sr-only" data-test-skedpal="subsection-task-schedule-group-clear-label">Clear task batch</span>
-              </button>
-              <div
-                id="subsection-task-schedule-group-panel"
-                class="task-subsection-search-panel task-schedule-group-panel hidden absolute left-0 top-full w-full border border-slate-700 shadow-2xl"
-                data-test-skedpal="subsection-task-schedule-group-panel"
-                role="listbox"
-              >
-                <div class="task-subsection-search-input-wrap" data-test-skedpal="subsection-task-schedule-group-search-input-wrap">
-                  <input
-                    id="subsection-task-schedule-group-search"
-                    type="text"
-                    class="field-input rounded-none border-0 border-b border-slate-700 pr-10"
-                    placeholder="Search..."
-                    autocomplete="off"
-                    data-skedpal-tooltip-ignore="true"
-                    data-test-skedpal="subsection-task-schedule-group-search"
-                    aria-label="Search task batches"
-                  />
-                  <button
-                    id="subsection-task-schedule-group-search-clear"
-                    type="button"
-                    class="task-subsection-search-clear hidden"
-                    aria-label="Clear task batch search"
-                    data-test-skedpal="subsection-task-schedule-group-search-clear"
-                  >x</button>
-                </div>
-                <div
-                  id="subsection-task-schedule-group-options"
-                  class="max-h-[260px] overflow-y-auto"
-                  data-test-skedpal="subsection-task-schedule-group-options"
-                ></div>
-                <div
-                  id="subsection-task-schedule-group-empty"
-                  class="hidden px-3 py-2 text-sm text-slate-400"
-                  data-test-skedpal="subsection-task-schedule-group-empty"
-                >
-                  No matching task batches.
-                </div>
-              </div>
-            </div>
-          </div>
-          <label class="field" data-test-skedpal="subsection-task-guests-field">
-            <span class="field-label" data-test-skedpal="subsection-task-guests-label">Guests</span>
-            <div class="calendar-guest-picker task-guest-picker" data-test-skedpal="subsection-task-guests-picker">
-              <input type="hidden" id="subsection-task-guests" data-test-skedpal="subsection-task-guests" />
-              <div
-                id="subsection-task-guests-chip-list"
-                class="calendar-guest-picker__chips"
-                data-test-skedpal="subsection-task-guests-chip-list"
-              ></div>
-              <input
-                id="subsection-task-guests-entry"
-                type="text"
-                class="calendar-guest-picker__input"
-                placeholder="Add guest email"
-                autocomplete="off"
-                aria-label="Add subsection task guest"
-                aria-controls="subsection-task-guests-menu"
-                aria-expanded="false"
-                data-test-skedpal="subsection-task-guests-entry"
-              />
-              <div
-                id="subsection-task-guests-menu"
-                class="calendar-guest-picker__menu priority-dropdown__menu task-custom-select__menu hidden"
-                data-test-skedpal="subsection-task-guests-menu"
-                role="listbox"
-              ></div>
-            </div>
-          </label>
-          <div class="field" data-test-skedpal="subsection-allowed-timemaps">
-            <span class="field-label" id="subsection-allowed-timemaps-label" data-test-skedpal="subsection-allowed-timemaps-label">Allowed TimeMaps</span>
-            <div
-              id="subsection-timemap-options"
-              class="timemap-pills timemap-pills--compact"
-              data-test-skedpal="subsection-timemap-options"
-              role="group"
-              aria-labelledby="subsection-allowed-timemaps-label"
-            ></div>
-          </div>
-        </section>
       </div>
       <div class="task-form-related task-form-property-group" data-test-skedpal="subsection-modal-link-field">
         <div class="flex flex-wrap items-baseline gap-x-3" data-test-skedpal="subsection-reference-links-heading">

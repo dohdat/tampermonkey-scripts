@@ -196,11 +196,13 @@ describe("task schedule group form", () => {
     const idInput = { value: "old-id" };
     const nameInput = { value: "old name" };
     const clearBtn = new FakeElement();
+    const summary = new FakeElement();
     setTaskScheduleGroupValue(
       {
         taskScheduleGroupIdInput: idInput,
         taskScheduleGroupNameInput: nameInput,
-        taskScheduleGroupClearBtn: clearBtn
+        taskScheduleGroupClearBtn: clearBtn,
+        taskScheduleGroupSummary: summary
       },
       {},
       () => {}
@@ -208,6 +210,8 @@ describe("task schedule group form", () => {
 
     assert.strictEqual(idInput.value, "");
     assert.strictEqual(nameInput.value, "");
+    assert.strictEqual(summary.textContent, "No task batch");
+    assert.strictEqual(summary.classList.contains("task-schedule-group-summary--placeholder"), true);
     assert.strictEqual(clearBtn.classList.contains("hidden"), true);
     assert.strictEqual(clearBtn.hidden, true);
   });
@@ -575,6 +579,7 @@ describe("task schedule group form", () => {
       assert.strictEqual(input.value, "Refill diapers/formula");
       assert.strictEqual(idInput.value, "diapers");
       assert.strictEqual(summary.textContent, "Refill diapers/formula");
+      assert.strictEqual(summary.classList.contains("task-schedule-group-summary--placeholder"), false);
       assert.strictEqual(panel.classList.contains("hidden"), true);
     } finally {
       cleanupFns.forEach((cleanup) => cleanup());
@@ -609,6 +614,7 @@ describe("task schedule group form", () => {
     const options = new FakeElement();
     const clearBtn = new FakeElement();
     const emptyState = new FakeElement();
+    const summary = new FakeElement();
     const cleanupFns = [];
 
     try {
@@ -618,6 +624,7 @@ describe("task schedule group form", () => {
         taskScheduleGroupPanel: panel,
         taskScheduleGroupOptions: options,
         taskScheduleGroupClearBtn: clearBtn,
+        taskScheduleGroupSummary: summary,
         taskScheduleGroupEmptyState: emptyState
       }, cleanupFns);
 
@@ -625,6 +632,8 @@ describe("task schedule group form", () => {
 
       assert.strictEqual(input.value, "");
       assert.strictEqual(idInput.value, "");
+      assert.strictEqual(summary.textContent, "No task batch");
+      assert.strictEqual(summary.classList.contains("task-schedule-group-summary--placeholder"), true);
       assert.strictEqual(panel.classList.contains("hidden"), false);
 
       documentListeners.mousedown({

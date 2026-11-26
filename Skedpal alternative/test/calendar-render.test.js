@@ -484,7 +484,7 @@ describe("calendar render", () => {
     assert.ok(headers[0].className.includes("calendar-day-header--holiday"));
     assert.strictEqual(headers[0].attributes["aria-label"], "Tue, Jan 6, holiday");
     const headerTexts = findByTestId(domRefs.calendarGrid, "calendar-day-header-text");
-    assert.strictEqual(headerTexts[0].textContent, "🌴 Tue, Jan 6 · Holiday");
+    assert.strictEqual(headerTexts[0].textContent, "🌴 Tue 6 · Holiday");
     assert.ok(headerTexts[0].className.includes("calendar-day-header__text--holiday"));
     assert.strictEqual(toggles[0].dataset.holidayRangeTrigger, "2026-01-06");
     assert.strictEqual(toggles[0].attributes["aria-pressed"], "true");
@@ -1208,7 +1208,7 @@ describe("calendar render", () => {
     assert.strictEqual(empty.length, 1);
   });
 
-  it("marks three day view as active", async () => {
+  it("marks three day view as active and renders compact date labels", async () => {
     const { domRefs, renderCalendar } = testRefs;
     state.calendarViewMode = "three";
     state.tasksTimeMapsCache = [];
@@ -1218,6 +1218,13 @@ describe("calendar render", () => {
     await renderCalendar([]);
 
     assert.strictEqual(domRefs.calendarRangePicker.value, "three");
+    const headerTexts = findByTestId(domRefs.calendarGrid, "calendar-day-header-text");
+    assert.deepStrictEqual(headerTexts.map((header) => header.textContent), ["Tue 6", "Wed 7", "Thu 8"]);
+    const [timeZoneLabel] = findByTestId(domRefs.calendarGrid, "calendar-time-zone");
+    const formatter = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" });
+    const zone = formatter.formatToParts(range.start).find(({ type }) => type === "timeZoneName");
+    assert.strictEqual(timeZoneLabel.textContent, zone.value);
+    assert.strictEqual(timeZoneLabel.attributes["data-skedpal-tooltip"], formatter.resolvedOptions().timeZone);
   });
 
   it("renders delete action for external calendar events", async () => {
@@ -1525,9 +1532,11 @@ describe("calendar render", () => {
     assert.strictEqual(findByTestId(overflow, "calendar-event")[0].dataset.eventExternalId, "C");
     assert.strictEqual(findByTestId(shelf, "calendar-all-day-col")[0].dataset.day, "2026-01-07");
     assert.strictEqual(toggle.attributes["aria-expanded"], "true");
-    assert.strictEqual(toggle.attributes["aria-label"], "All day");
+    assert.strictEqual(toggle.attributes["aria-label"], "All-day");
     assert.strictEqual(findByTestId(toggle, "calendar-all-day-toggle-icon").length, 1);
-    assert.strictEqual(findByTestId(toggle, "calendar-all-day-label-text")[0].className, "sr-only");
+    const [label] = findByTestId(toggle, "calendar-all-day-label-text");
+    assert.strictEqual(label.textContent, "All-day");
+    assert.notStrictEqual(label.className, "sr-only");
 
     toggle.closest = () => shelf;
     const click = { target: { closest: () => toggle }, type: "click" };

@@ -53,14 +53,14 @@ function buildIconSpan(iconSvg, iconTestId) {
   return icon;
 }
 
-function buildSrOnlyLabel(label, labelTestId) {
-  const srOnlyLabel = document.createElement("span");
-  srOnlyLabel.className = "sr-only";
-  srOnlyLabel.textContent = label || "";
+function buildButtonLabel(label, labelTestId, showLabel) {
+  const labelNode = document.createElement("span");
+  if (!showLabel) {labelNode.className = "sr-only";}
+  labelNode.textContent = label || "";
   if (labelTestId) {
-    srOnlyLabel.setAttribute("data-test-skedpal", labelTestId);
+    labelNode.setAttribute("data-test-skedpal", labelTestId);
   }
-  return srOnlyLabel;
+  return labelNode;
 }
 
 export function buildIconButton({
@@ -71,6 +71,7 @@ export function buildIconButton({
   testId = "",
   iconTestId = "",
   labelTestId = "",
+  showLabel = false,
   type = "button",
   color = "",
   preset = "",
@@ -82,7 +83,7 @@ export function buildIconButton({
   button.className = resolveIconButtonClassName(className || button.className || resolved.className, resolved.variant);
   applyIconButtonAttributes(button, { label, testId, color, dataset });
   button.appendChild(buildIconSpan(resolved.iconSvg, iconTestId));
-  button.appendChild(buildSrOnlyLabel(label, labelTestId));
+  button.appendChild(buildButtonLabel(label, labelTestId, showLabel));
   return button;
 }
 

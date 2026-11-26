@@ -1,6 +1,6 @@
 import { addCalendarDays, getDayKey } from "./calendar-utils.js";
 import {
-  CALENDAR_ALL_DAY_LABEL,
+  CALENDAR_ALL_DAY_ROW_LABEL,
   CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT,
   CALENDAR_ALL_DAY_VISIBLE_LIMIT,
   TWO,
@@ -113,7 +113,8 @@ export function buildAllDayRow(range, allDayEvents, options, buildEventBlock) {
   row.style.gridTemplateColumns = `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
   const toggle = buildIconButton({
     className: "calendar-all-day-label",
-    label: CALENDAR_ALL_DAY_LABEL,
+    label: CALENDAR_ALL_DAY_ROW_LABEL,
+    showLabel: true,
     iconSvg: caretDownIconSvg,
     dataset: { calendarAllDayToggle: true },
     testId: "calendar-all-day-label",

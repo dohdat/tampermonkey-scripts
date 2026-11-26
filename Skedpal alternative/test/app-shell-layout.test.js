@@ -55,6 +55,8 @@ describe("app shell layout", () => {
 
     assert.match(css, /\.calendar-all-day-row\{[^}]*row-gap:var\(--size-2px\);padding-block:var\(--size-2px\)/);
     assert.match(css, /\.calendar-all-day-label\{[^}]*height:var\(--size-20px\)/);
+    assert.match(css, /\.calendar-all-day-label\{[^}]*place-self:center end[^}]*white-space:nowrap/);
+    assert.match(css, /\.calendar-time-zone\{[^}]*justify-content:flex-end[^}]*white-space:nowrap/);
     assert.ok(css.includes(".calendar-all-day-row>.calendar-event.calendar-all-day-span{min-height:var(--size-20px);padding-block:var(--size-1px)}"));
     assert.ok(css.includes(".calendar-all-day-span>.calendar-event-delete{top:50%;width:var(--size-16px);height:var(--size-16px);translate:0 -50%}"));
   });
@@ -1389,6 +1391,27 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".calendar-reschedule-loading{position:fixed;inset:0;z-index:var(--z-tooltip);"));
     assert.ok(css.includes(".calendar-reschedule-veil{position:absolute;inset:0;z-index:var(--z-banner);"));
     assert.ok(css.includes('.calendar-reschedule-loading[data-loading="true"]{pointer-events:auto;touch-action:none}'));
+  });
+
+  it("keeps the date row compact alongside the holiday control", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const dateHeaderRules = [...css.matchAll(/\.calendar-day-header\s*\{([^}]+)\}/g)];
+
+    assert.ok(dateHeaderRules.length > 0);
+    for (const [, declarations] of dateHeaderRules) {
+      assert.match(declarations, /padding-inline:/);
+      assert.doesNotMatch(declarations, /(?:^|;)\s*padding(?:-block|-top|-bottom)?:/);
+    }
+  });
+
+  it("joins the rounded sticky header to the calendar frame without doubling the right border", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.calendar-sticky-header\s*\{[^}]*--calendar-header-radius:calc\(var\(--radius-ui-sm\) - var\(--size-1px\)\)[^}]*border-start-start-radius:[^}]*border-start-end-radius:/);
+    assert.match(css, /\.calendar-sticky-header \.calendar-grid-header\{[^}]*border-radius:inherit/);
+    assert.match(css, /\.calendar-time-zone\s*\{[^}]*border-start-start-radius:inherit/);
+    assert.ok(css.includes(".calendar-grid-header>.calendar-day-header:last-child{border-start-end-radius:inherit;border-inline-end-width:0}"));
+    assert.ok(css.includes(".calendar-days>.calendar-day-col:last-child{border-inline-end-width:0}"));
   });
 
   it("applies scroll performance rules to the calendar grid", () => {

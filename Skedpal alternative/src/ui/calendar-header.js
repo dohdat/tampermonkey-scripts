@@ -53,11 +53,16 @@ function buildCalendarDayHeader(day, holidayDateSet) {
   const dayLabel = document.createElement("div");
   dayLabel.className = "calendar-day-header";
   dayLabel.setAttribute("data-test-skedpal", "calendar-day-header");
-  const labelText = day.toLocaleDateString(undefined, {
+  const dateParts = new Intl.DateTimeFormat(undefined, {
     weekday: "short",
     month: "short",
     day: "numeric"
-  });
+  }).formatToParts(day);
+  const fullDate = dateParts.map(({ value }) => value).join("");
+  const compactDate = dateParts
+    .filter(({ type }) => type === "weekday" || type === "day")
+    .map(({ value }) => value)
+    .join(" ");
   const dayKey = getDayKey(day);
   const isHoliday = holidayDateSet.has(dayKey);
   dayLabel.dataset.day = dayKey;
@@ -69,12 +74,12 @@ function buildCalendarDayHeader(day, holidayDateSet) {
     "calendar-day-header__text",
     isHoliday ? "calendar-day-header__text--holiday" : ""
   ].filter(Boolean).join(" ");
-  text.textContent = formatHeaderText(labelText, isHoliday);
+  text.textContent = formatHeaderText(compactDate, isHoliday);
   text.setAttribute("data-test-skedpal", "calendar-day-header-text");
   content.appendChild(text);
   content.appendChild(buildCalendarHolidayToggle(dayKey, isHoliday));
   dayLabel.appendChild(content);
-  dayLabel.setAttribute("aria-label", `${labelText}${isHoliday ? ", holiday" : ""}`);
+  dayLabel.setAttribute("aria-label", `${fullDate}${isHoliday ? ", holiday" : ""}`);
   if (dayKey === getDayKey(new Date())) {
     dayLabel.classList.add("calendar-day-header--today");
   }
@@ -95,10 +100,15 @@ export function buildCalendarHeader(range, options = {}) {
   }
   header.style.gridTemplateColumns =
     `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
-  const headerSpacer = document.createElement("div");
-  headerSpacer.className = "calendar-grid-spacer";
-  headerSpacer.setAttribute("data-test-skedpal", "calendar-grid-spacer");
-  header.appendChild(headerSpacer);
+  const timeZoneLabel = document.createElement("div");
+  timeZoneLabel.className = "calendar-time-zone";
+  timeZoneLabel.setAttribute("data-test-skedpal", "calendar-time-zone");
+  const timeZoneFormatter = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" });
+  const { timeZone } = timeZoneFormatter.resolvedOptions();
+  const zoneName = timeZoneFormatter.formatToParts(range.start).find(({ type }) => type === "timeZoneName");
+  timeZoneLabel.textContent = zoneName?.value || timeZone;
+  timeZoneLabel.setAttribute("data-skedpal-tooltip", timeZone);
+  header.appendChild(timeZoneLabel);
   for (let i = 0; i < range.days; i += 1) {
     header.appendChild(buildCalendarDayHeader(addCalendarDays(range.start, i), holidayDateSet));
   }

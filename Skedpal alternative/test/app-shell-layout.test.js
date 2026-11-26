@@ -141,7 +141,7 @@ describe("app shell layout", () => {
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface task-modal__panel--task calendar-event-modal__panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface repeat-complete-panel" data-test-skedpal="repeat-complete-panel"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface date-picker-panel" data-test-skedpal="date-picker-panel"'));
-    assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface" data-test-skedpal="subsection-modal-panel"'));
+    assert.match(modals, /class="task-modal__panel task-modal__panel--surface\b[^"]*" data-test-skedpal="subsection-modal-panel"/);
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface" data-test-skedpal="repeat-modal-panel"'));
     assert.ok(
       modals.indexOf('data-test-skedpal="task-repeat-weekly-mode-all-label"') <

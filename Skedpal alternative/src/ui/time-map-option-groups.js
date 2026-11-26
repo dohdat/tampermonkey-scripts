@@ -1,7 +1,15 @@
 import { themeColors } from "./theme.js";
 
+export function buildTaskTimeMapOptionLabel(options) {
+  return buildTimeMapOptionLabel({
+    ...options,
+    className: "flex items-center gap-2 rounded-lg border-slate-700 bg-slate-800/50 px-3 py-2 text-sm text-slate-100",
+    colorName: false
+  });
+}
+
 export function buildTimeMapOptionLabel({
-  className,
+  className = "flex items-center gap-2 rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-200",
   id,
   checked,
   value,

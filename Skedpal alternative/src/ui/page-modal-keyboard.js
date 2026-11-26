@@ -4,6 +4,7 @@ import { closeSectionForm, closeSubsectionModal } from "./sections.js";
 import { closeTaskForm } from "./ui.js";
 import { closeTaskOrganizationModal } from "./settings-task-organization.js";
 import { closeRepeatCompleteModal } from "./tasks/tasks-actions.js";
+import { closeTaskImageViewer, getOpenTaskImageViewer } from "./tasks/task-image-viewer.js";
 import { triggerModalFormSubmit } from "./modal-keyboard.js";
 
 export function buildPageModalKeyboardConfigs() {
@@ -71,6 +72,10 @@ export function buildPageModalKeyboardConfigs() {
           }
         }
       ]
+    },
+    {
+      getModal: getOpenTaskImageViewer,
+      onClose: closeTaskImageViewer
     }
   ];
 }

@@ -217,6 +217,7 @@ export const GRAMMAR_FIX_SUCCESS_FEEDBACK_MS = 1200; export const CALENDAR_EVENT
 export const TASK_IMAGE_ATTACHING_LABEL = "Attaching image...";
 export const TASK_IMAGE_ATTACH_SUCCESS_LABEL = "Attachment added.";
 export const TASK_IMAGE_ATTACH_ERROR_LABEL = "Couldn't attach image.";
+export const TASK_IMAGE_PREVIEW_LABEL = "Preview attachment";
 export const TASK_IMAGE_ATTACH_SINGLE_SELECT_LABEL = "Select one task to paste an attachment.";
 export const TASK_LINK_ATTACHING_LABEL = "Attaching link...";
 export const TASK_LINK_ATTACHED_LABEL = "Link attached.";
@@ -308,12 +309,10 @@ export const domRefs = {
   taskTitleHelper: queryByTestId("task-title-helper"),
   taskTitleConversionPreview: queryByTestId("task-title-conversion-preview"),
   taskFormAttachments: queryByTestId("task-form-attachments"),
+  taskFormAttachmentThumbnails: queryByTestId("task-form-attachment-thumbnails"),
   taskFormAttachmentInput: document.getElementById("task-form-attachment-input"),
   taskFormAttachImageBtn: queryByTestId("task-form-attach-image"),
   taskFormAttachImageIcon: queryByTestId("task-form-attach-image-icon"),
-  taskFormViewAttachmentsBtn: queryByTestId("task-form-view-attachments"),
-  taskFormViewAttachmentsIcon: queryByTestId("task-form-view-attachments-icon"),
-  taskFormViewAttachmentsCount: queryByTestId("task-form-view-attachments-count"),
   taskFormAttachmentsCount: queryByTestId("task-form-attachments-count"),
   taskFormAttachmentsStatus: queryByTestId("task-form-attachments-status"),
   taskDurationInput: document.getElementById("task-duration"),

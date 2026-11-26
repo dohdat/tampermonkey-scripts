@@ -3557,8 +3557,21 @@ select.calendar-range-picker.field-input:is(:hover,:open){background-color:var(-
 .task-form-related :is(.task-link-editor__optional,.task-link-editor__empty,.task-link-editor__list:empty,.task-link-editor__header:has(+.task-link-editor__body .task-link-editor__list:empty) .task-link-editor__count){display:none}
 .task-form-related .task-link-editor__list{grid-column:1/-1}
 .task-form-related .task-form-attachments.hidden{display:none}
-.task-form-related .task-form-attachments:not(.hidden){min-height:var(--size-30px);padding:0!important}
-.task-form-related .task-form-attachments__header{display:grid;grid-template-columns:var(--size-16px) calc(var(--task-form-label-width) - var(--size-16px)) auto;gap:var(--space-0-25);width:max-content}
+.task-form-related .task-form-attachments:not(.hidden){
+  display:grid;grid-template-columns:minmax(0,1fr);row-gap:var(--space-0-25)!important;
+  min-height:var(--size-30px);padding:0!important;
+}
+.task-form-related .task-form-attachments__status{margin-inline-start:0}
+.task-form-attachments__thumbnails{display:flex;flex-wrap:wrap;gap:var(--space-0-35);padding-block:var(--space-0-15)}
+.task-form-attachments__thumbnails:empty{display:none}
+.task-form-attachments__thumbnail{
+  width:var(--space-2-5);height:var(--space-2-5);padding:0;overflow:hidden;cursor:pointer;
+  border:var(--size-1px) solid var(--task-form-divider);border-radius:var(--radius-ui-sm);background:var(--color-slate-800);
+}
+.task-form-attachments__thumbnail img{display:block;width:100%;height:100%;object-fit:cover}
+.task-form-attachments__thumbnail:hover{border-color:var(--color-slate-400)}
+.task-form-attachments__thumbnail:focus-visible{outline:var(--size-2px) solid var(--color-sky-400);outline-offset:var(--size-1px)}
+.task-form-related .task-form-attachments__header{display:grid;grid-template-columns:var(--size-16px) calc(var(--task-form-label-width) - var(--size-16px)) auto;gap:var(--space-0-25);width:max-content;order:0}
 .task-form-related .task-form-attachments__icon{display:flex;width:var(--size-16px);height:var(--size-16px);background:transparent!important}
 .task-form-related .task-form-attachments__icon svg{width:100%;height:100%}
 .task-form-related :is(.task-form-attachments__heading,.task-form-attachments__attach .sr-only,.task-link-editor__add .sr-only){

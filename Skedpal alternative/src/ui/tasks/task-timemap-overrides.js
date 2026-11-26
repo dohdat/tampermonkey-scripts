@@ -3,8 +3,8 @@ import { saveTimeMap } from "../../data/db.js";
 import { normalizeTimeMap, uuid } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { pickTimeMapColor } from "../time-map-colors.js";
-import { collectSelectedValues, collectTimeMapRules, renderTimeMapOptions, renderDayRows, renderTaskTimeMapOptions } from "../time-maps.js";
-import { buildBulkEditTimeMapOverrideAction, buildSubsectionTimeMapOverrideAction } from "../time-map-task-option-action.js";
+import { collectSelectedValues, collectTimeMapRules, renderTimeMapOptions, renderDayRows, renderTaskTimeMapOptions, renderSubsectionTimeMapOptions } from "../time-maps.js";
+import { buildBulkEditTimeMapOverrideAction } from "../time-map-task-option-action.js";
 import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, timeStringToMinutes } from "../time-map-timeline.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "../time-map-row-actions.js";
 import { getDuplicatedRulesForSelectedDays, removeTimeMapDay, sortTimeMapDayRows, syncTimeMapDayChips } from "../time-map-day-utils.js";
@@ -265,9 +265,7 @@ function refreshTaskTimeMapOptions() {
 
 function refreshSubsectionTimeMapOptions(selectedOverride = null) {
   const selected = selectedOverride || collectSelectedValues(domRefs.subsectionTimeMapOptions);
-  renderTimeMapOptions(domRefs.subsectionTimeMapOptions, selected, state.tasksTimeMapsCache || [], {
-    buildActionNode: buildSubsectionTimeMapOverrideAction
-  });
+  renderSubsectionTimeMapOptions(selected, state.tasksTimeMapsCache);
 }
 
 function refreshBulkEditTimeMapOptions(selectedOverride = null) {

@@ -196,7 +196,7 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch search"'));
       assert.deepStrictEqual(
         [...sourceMarkup.matchAll(/class="modal-close-btn field-clear-btn field-clear-btn--compact hidden"\s+aria-label="[^"]+"\s+data-test-skedpal="([^"]+)"/g)].map(([, id]) => id),
-        ["task-start-from-clear", "task-deadline-clear", "task-schedule-group-clear", "subsection-task-schedule-group-clear", "subsection-task-deadline-clear", "subsection-task-deadline-days-clear", "subsection-task-start-from-clear"]
+        ["task-start-from-clear", "task-deadline-clear", "task-schedule-group-clear", "subsection-task-schedule-group-clear", "subsection-task-start-from-clear", "subsection-task-deadline-clear", "subsection-task-deadline-days-clear"]
       );
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));
@@ -307,6 +307,7 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-form-attachments{flex-direction:row!important;align-items:center;align-self:stretch;width:100%;min-height:var(--size-28px);padding:0 0 0 var(--space-0-6)!important;border:0!important;background:transparent!important;box-shadow:none!important;gap:0!important}"));
     assert.ok(styles.includes(".task-modal__section--title + .task-form-attachments{margin-top:calc(var(--space-0-65) * -1)}"));
     assert.ok(styles.includes(".task-form-related .task-form-attachments.hidden{display:none}"));
+    assert.match(styles, /\.task-form-related \.task-form-attachments:not\(\.hidden\)\s*\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
     assert.match(styles, /\[data-task-property-layout="true"\] #task-timemap-options \[data-test-skedpal="task-timemap-regular-heading"\],\s*#subsection-timemap-options \[data-test-skedpal="timemap-regular-heading"\]\{margin-block-start:var\(--size-4px\)\}/);
     assert.ok(styles.includes(".task-form-attachments__attach{order:0;display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);min-width:var(--size-28px);height:var(--size-28px);min-height:var(--size-28px);padding:0;"));
     assert.ok(styles.includes(".task-link-editor--embedded{margin-bottom:var(--space-0-75);padding-bottom:var(--space-0-65);border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);overflow:visible}"));

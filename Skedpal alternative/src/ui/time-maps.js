@@ -8,7 +8,7 @@ import { buildTimeMapCard } from "./time-map-card.js";
 import { pickTimeMapColor } from "./time-map-colors.js";
 import { assignAutoUnusedTimeMapColor, closeTimeMapColorPicker, initTimeMapColorField, syncTimeMapColorSwatch } from "./time-map-color-field.js";
 import { appendExternalCalendarOptions, getExternalCalendarOptionNodes } from "./time-map-external-options.js";
-import { buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
+import { buildTaskTimeMapOptionLabel, buildTimeMapOptionLabel, buildTimeMapOptionSection } from "./time-map-option-groups.js";
 import {
   buildBulkEditTimeMapOverrideAction,
   buildSubsectionTimeMapOverrideAction,
@@ -185,15 +185,13 @@ export function renderTaskTimeMapOptions(
     const tm = normalizeTimeMap(tmRaw);
     const id = `task-tm-${tm.id}`;
     const isSelected = hasExplicitSelection ? selectedIds.has(tm.id) : tm.id === defaultTimeMapId;
-    return buildTimeMapOptionLabel({
-      className: "flex items-center gap-2 rounded-lg border-slate-700 bg-slate-800/50 px-3 py-2 text-sm text-slate-100",
+    return buildTaskTimeMapOptionLabel({
       id,
       checked: isSelected,
       value: tm.id,
       name: tm.name,
       color: tm.color,
       testIdPrefix: "task-timemap",
-      colorName: false,
       actionNode: buildTaskTimeMapOverrideAction(tm, isSelected)
     });
   });
@@ -233,11 +231,11 @@ export function renderTimeMapOptions(
   const buildActionNode = typeof options.buildActionNode === "function"
     ? options.buildActionNode
     : null;
+  const { buildOptionLabel = buildTimeMapOptionLabel, inputIdPrefix = "tm-option" } = options;
   const regularOptionNodes = normalized.map((tm) => {
-    const id = `tm-option-${tm.id}`;
+    const id = `${inputIdPrefix}-${tm.id}`;
     const isSelected = selection.has(tm.id);
-    return buildTimeMapOptionLabel({
-      className: "flex items-center gap-2 rounded-lg border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-200",
+    return buildOptionLabel({
       id,
       checked: isSelected,
       value: tm.id,
@@ -269,6 +267,14 @@ export function renderTimeMapOptions(
   );
 }
 
+export function renderSubsectionTimeMapOptions(selectedIds, timeMaps) {
+  renderTimeMapOptions(domRefs.subsectionTimeMapOptions, selectedIds, timeMaps, {
+    buildActionNode: buildSubsectionTimeMapOverrideAction,
+    buildOptionLabel: buildTaskTimeMapOptionLabel,
+    inputIdPrefix: "subsection-tm"
+  });
+}
+
 export function refreshOpenTimeMapOptionUIs(timeMaps = state.tasksTimeMapsCache || []) {
   renderTaskTimeMapOptions(timeMaps, collectSelectedValues(getTaskTimeMapOptions()));
   renderTimeMapOptions(
@@ -277,11 +283,9 @@ export function refreshOpenTimeMapOptionUIs(timeMaps = state.tasksTimeMapsCache 
     timeMaps,
     { buildActionNode: buildBulkEditTimeMapOverrideAction }
   );
-  renderTimeMapOptions(
-    domRefs.subsectionTimeMapOptions,
+  renderSubsectionTimeMapOptions(
     collectSelectedValues(domRefs.subsectionTimeMapOptions),
-    timeMaps,
-    { buildActionNode: buildSubsectionTimeMapOverrideAction }
+    timeMaps
   );
 }
 

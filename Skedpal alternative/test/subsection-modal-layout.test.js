@@ -12,6 +12,9 @@ describe("subsection modal layout", () => {
     assert.ok(markup);
     assert.equal(readSubsectionModal("index.html"), markup);
     assert.match(markup, /data-task-property-layout="true"/);
+    assert.match(markup, /class="task-modal__panel task-modal__panel--surface task-modal__panel--task"/);
+    assert.match(markup, /class="task-modal__header task-modal__header--task"/);
+    assert.match(markup, /class="task-modal__form task-modal__form--task subsection-modal__form"/);
     assert.match(markup, /id="subsection-name"\s+required\s+placeholder="Subsection name"/);
     assert.match(markup, /class="sr-only" data-test-skedpal="subsection-name-label">Subsection name/);
     assert.match(markup, /<\/form>\s*<div class="task-modal__actions" data-test-skedpal="subsection-modal-actions">/);
@@ -19,8 +22,15 @@ describe("subsection modal layout", () => {
     assert.doesNotMatch(markup, /<details\b|data-collapsible=/);
   });
 
-  it("places related properties in four groups across two shared rows", () => {
+  it("uses the task editor's four groups and keeps shared fields in matching order", () => {
     const markup = readSubsectionModal("index.html");
+    const taskMarkup = readFileSync(new URL("../pages/partials/modals.html", import.meta.url), "utf8");
+    const taskGroups = taskMarkup.match(/data-test-skedpal="task-form-properties"[\s\S]*?(?=data-test-skedpal="task-form-related")/)?.[0];
+    const getHeadings = (source) => [...source.matchAll(/class="task-form-property-group__title"[^>]*>([^<]+)<\/h4>/g)]
+      .map(([, title]) => title);
+    assert.ok(taskGroups);
+    assert.deepEqual(getHeadings(markup), getHeadings(taskGroups));
+
     const rows = [...markup.matchAll(/<div class="task-form-property-row"[^>]*>([\s\S]*?<\/section>)\s*<\/div>/g)];
     const groups = rows.map(([, row]) =>
       [...row.matchAll(/<section class="task-form-property-group" aria-labelledby="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)]
@@ -30,19 +40,19 @@ describe("subsection modal layout", () => {
         ["subsection-effort-title", [
           "subsection-task-duration", "subsection-task-min-block", "subsection-task-duration-sync", "subsection-task-priority"
         ]],
-        ["subsection-task-defaults-title", [
-          "subsection-task-title", "subsection-task-template", "subsection-task-zone", "subsection-task-calendar-pattern",
-          "subsection-task-schedule-group-trigger", "subsection-task-schedule-group-search", "subsection-task-guests-entry"
+        ["subsection-organization-title", [
+          "subsection-task-schedule-group-trigger", "subsection-task-schedule-group-search",
+          "subsection-task-zone", "subsection-task-calendar-pattern"
         ]]
       ],
       [
         ["subsection-scheduling-title", [
-          "subsection-task-deadline-mode", "subsection-task-deadline", "subsection-task-deadline-days",
-          "subsection-task-start-from", "subsection-task-reminder-days", "subsection-task-repeat"
+          "subsection-task-start-from", "subsection-task-deadline-mode", "subsection-task-deadline", "subsection-task-deadline-days",
+          "subsection-task-repeat", "subsection-task-reminder-days", "subsection-timemap-options"
         ]],
         ["subsection-options-title", [
-          "subsection-task-subtask-schedule", "subsection-task-scheduling-disabled",
-          "subsection-show-empty-favorite", "subsection-timemap-options"
+          "subsection-task-template", "subsection-task-subtask-schedule", "subsection-task-guests-entry",
+          "subsection-task-title", "subsection-task-scheduling-disabled", "subsection-show-empty-favorite"
         ]]
       ]
     ];
@@ -85,10 +95,10 @@ describe("subsection modal layout", () => {
     const markup = readSubsectionModal("index.html");
     const rows = [...markup.matchAll(/class="field-label field-label--with-help"[^>]*>\s*<label for="([^"]+)"[^>]*>([^<]+)<\/label>\s*(<button[\s\S]*?<\/button>)/g)];
     const expected = [
-      ["subsection-task-title", "Default task title", "prefix"],
-      ["subsection-task-template", "Default template", "subtasks"],
-      ["subsection-task-zone", "Default zone", "daily or weekly"],
       ["subsection-task-schedule-group-trigger", "Task batch", "same day"],
+      ["subsection-task-zone", "Default zone", "daily or weekly"],
+      ["subsection-task-template", "Default template", "subtasks"],
+      ["subsection-task-title", "Default task title", "prefix"],
       ["subsection-task-scheduling-disabled", "Exclude from scheduling", "child subsections"],
       ["subsection-show-empty-favorite", "Show empty in Favorites", "marked as a favorite"]
     ];

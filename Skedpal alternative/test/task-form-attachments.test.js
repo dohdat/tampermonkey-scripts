@@ -60,6 +60,10 @@ class FakeElement {
     return child;
   }
 
+  replaceChildren(...children) {
+    this.children = children;
+  }
+
   click() {
     this.clicked = true;
   }
@@ -103,6 +107,7 @@ let fakeDocument = null;
 let fakeWindow = null;
 const testIds = [
   "task-form-attachments",
+  "task-form-attachment-thumbnails",
   "task-form-attach-image",
   "task-form-attach-image-icon",
   "task-form-attachments-count",
@@ -193,30 +198,30 @@ function resetDom() {
   syncDomRefs();
 }
 
-const { saveTask } = await import("../src/data/db.js");
+const { saveTask, saveTaskImage } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { domRefs } = await import("../src/ui/constants.js");
 
 function syncDomRefs() {
   domRefs.taskFormAttachments = elementByTestId.get("task-form-attachments");
+  domRefs.taskFormAttachmentThumbnails = elementByTestId.get("task-form-attachment-thumbnails");
   domRefs.taskFormAttachmentInput = elementById.get("task-form-attachment-input");
   domRefs.taskFormAttachImageBtn = elementByTestId.get("task-form-attach-image");
   domRefs.taskFormAttachImageIcon = elementByTestId.get("task-form-attach-image-icon");
-  domRefs.taskFormViewAttachmentsBtn = elementByTestId.get("task-form-view-attachments") || null;
-  domRefs.taskFormViewAttachmentsIcon = elementByTestId.get("task-form-view-attachments-icon") || null;
-  domRefs.taskFormViewAttachmentsCount = elementByTestId.get("task-form-view-attachments-count") || null;
   domRefs.taskFormAttachmentsCount = elementByTestId.get("task-form-attachments-count");
   domRefs.taskFormAttachmentsStatus = elementByTestId.get("task-form-attachments-status");
 }
 
 syncDomRefs();
 const {
+  clearTaskFormAttachmentThumbnails,
   getTaskFormAttachmentCount,
   handleTaskFormAttachImageClick,
   handleTaskFormAttachmentInputChange,
   renderTaskFormAttachments,
   setupTaskFormAttachments
 } = await import("../src/ui/tasks/task-form-attachments.js?test=1");
+const { cleanupTaskImageViewer } = await import("../src/ui/tasks/task-image-viewer.js");
 
 describe("task form attachments", () => {
   beforeEach(() => {
@@ -264,6 +269,45 @@ describe("task form attachments", () => {
     assert.strictEqual(elementByTestId.get("task-form-attachments").classList.contains("hidden"), true);
     assert.strictEqual(elementByTestId.get("task-form-attach-image").disabled, true);
     assert.strictEqual(elementByTestId.get("task-form-attach-image").classList.contains("hidden"), true);
+  });
+
+  it("renders saved thumbnails in attachment order and opens the selected image", async () => {
+    const task = { id: "task-form-preview", imageIds: ["form-preview-b", "form-preview-a"] };
+    const dataUrl = "data:image/png;base64,dGVzdA==";
+    await saveTaskImage({ id: "form-preview-a", taskId: task.id, name: "a.png", dataUrl });
+    await saveTaskImage({ id: "form-preview-b", taskId: task.id, name: "b.png" });
+    state.tasksCache = [task];
+    elementById.get("task-id").value = task.id;
+    let openedIndex = null;
+    fakeWindow.lightGallery = () => ({ refresh() {}, openGallery(index) { openedIndex = index; } });
+    const cleanup = setupTaskFormAttachments();
+
+    try {
+      await renderTaskFormAttachments(task);
+      const thumbnails = domRefs.taskFormAttachmentThumbnails;
+      const [first, second] = thumbnails.children;
+      assert.deepStrictEqual(thumbnails.children.map((button) => button.dataset.taskImageId), task.imageIds);
+      assert.match(first.children[0].src, /^data:image\/svg\+xml/);
+      assert.strictEqual(second.children[0].src, dataUrl);
+      assert.strictEqual(second.attributes["aria-label"], "Preview attachment: a.png");
+      await thumbnails.listeners.click({ target: { closest: () => second } });
+      assert.strictEqual(openedIndex, 1);
+    } finally {
+      cleanup();
+      cleanupTaskImageViewer();
+      delete fakeWindow.lightGallery;
+    }
+    assert.deepStrictEqual(domRefs.taskFormAttachmentThumbnails.children, []);
+    assert.strictEqual(domRefs.taskFormAttachmentThumbnails.listeners.click, undefined);
+  });
+
+  it("discards an attachment read that finishes after the form closes", async () => {
+    const task = { id: "task-form-preview-close", imageIds: ["form-preview-close"] };
+    await saveTaskImage({ id: "form-preview-close", taskId: task.id, name: "close.png" });
+    const pending = renderTaskFormAttachments(task);
+    clearTaskFormAttachmentThumbnails();
+    await pending;
+    assert.deepStrictEqual(domRefs.taskFormAttachmentThumbnails.children, []);
   });
 
   it("shows an error when the picker selection has no readable images", async () => {
@@ -336,13 +380,13 @@ describe("task form attachments", () => {
       taskFormAttachments: domRefs.taskFormAttachments,
       taskFormAttachmentInput: domRefs.taskFormAttachmentInput,
       taskFormAttachImageBtn: domRefs.taskFormAttachImageBtn,
-      taskFormViewAttachmentsBtn: domRefs.taskFormViewAttachmentsBtn,
+      taskFormAttachmentThumbnails: domRefs.taskFormAttachmentThumbnails,
       taskFormAttachmentsStatus: domRefs.taskFormAttachmentsStatus
     };
     domRefs.taskFormAttachments = null;
     domRefs.taskFormAttachmentInput = null;
     domRefs.taskFormAttachImageBtn = null;
-    domRefs.taskFormViewAttachmentsBtn = null;
+    domRefs.taskFormAttachmentThumbnails = null;
     domRefs.taskFormAttachmentsStatus = null;
 
     try {

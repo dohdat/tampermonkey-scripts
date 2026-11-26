@@ -338,6 +338,7 @@ const {
   renderDayRows,
   renderTimeMaps,
   renderTaskTimeMapOptions,
+  renderSubsectionTimeMapOptions,
   renderTimeMapOptions,
   refreshOpenTimeMapOptionUIs,
   initTimeMapFormInteractions,
@@ -977,14 +978,31 @@ describe("time maps", () => {
     assert.strictEqual(input.checked, true);
   });
 
-  it("uses the task form text color for TimeMap names and the map color for swatches", () => {
+  it("shares TimeMap pill styling across task and subsection editors", () => {
     const container = elements.get("task-timemap-options");
-    renderTaskTimeMapOptions([{ id: "tm-work", name: "Work", color: "#123456" }], [], "tm-work");
+    const subsectionContainer = new FakeElement("div");
+    const timeMapsData = [{ id: "tm-work", name: "Work", color: "#123456" }];
+    const originalOptions = domRefs.subsectionTimeMapOptions;
+    domRefs.subsectionTimeMapOptions = subsectionContainer;
+    try {
+      renderTaskTimeMapOptions(timeMapsData, [], "tm-work");
+      renderSubsectionTimeMapOptions(["tm-work"], timeMapsData);
+    } finally {
+      domRefs.subsectionTimeMapOptions = originalOptions;
+    }
 
     const label = findByTestAttr(container, "task-timemap-option");
+    const subsectionLabel = findByTestAttr(subsectionContainer, "timemap-option");
     assert.ok(label.className.split(" ").includes("text-slate-100"));
+    assert.strictEqual(subsectionLabel.className, label.className);
     assert.strictEqual(findByTestAttr(label, "task-timemap-option-label").style.color, undefined);
+    assert.strictEqual(findByTestAttr(subsectionLabel, "timemap-option-label").style.color, undefined);
     assert.strictEqual(findByTestAttr(label, "task-timemap-option-color").style.backgroundColor, "#123456");
+    assert.strictEqual(findByTestAttr(subsectionLabel, "timemap-option-color").style.backgroundColor, "#123456");
+    const subsectionCheckbox = findByTestAttr(subsectionLabel, "timemap-option-checkbox");
+    assert.strictEqual(subsectionCheckbox.checked, true);
+    assert.strictEqual(subsectionCheckbox.id, "subsection-tm-tm-work");
+    assert.strictEqual(subsectionLabel.htmlFor, subsectionCheckbox.id);
   });
 
   it("separates regular and google calendar timemaps in task options", () => {

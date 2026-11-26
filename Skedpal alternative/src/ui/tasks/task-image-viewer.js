@@ -14,6 +14,7 @@ import {
   TASK_IMAGE_VIEWER_PREVIOUS_LABEL,
   TASK_IMAGE_ZOOM_IN_LABEL,
   TASK_IMAGE_ZOOM_OUT_LABEL,
+  domRefs,
   downloadIconSvg,
   removeAllIconSvg,
   removeIconSvg
@@ -61,6 +62,7 @@ const viewerState = {
   taskTitle: "",
   taskImages: [],
   activeIndex: 0,
+  returnFocusTo: null,
   canDelete: true,
   deleteSingleAttachmentFn: null,
   deleteAllAttachmentsFn: null,
@@ -83,6 +85,7 @@ function resetTaskImageViewerState() {
   viewerState.taskTitle = "";
   viewerState.taskImages = [];
   viewerState.activeIndex = 0;
+  viewerState.returnFocusTo = null;
   viewerState.canDelete = true;
   viewerState.deleteSingleAttachmentFn = null;
   viewerState.deleteAllAttachmentsFn = null;
@@ -370,7 +373,17 @@ function handleTaskImageViewerAfterClose() {
   viewerState.cleanupFns = [];
   viewerState.instance?.destroyGallery?.();
   viewerState.instance = null;
-  document.body?.classList?.remove("modal-open");
+  const taskForm = domRefs.taskFormWrap;
+  const taskFormLocksScroll = taskForm?.classList.contains("hidden") === false &&
+    taskForm.dataset.taskFormSkipBodyScrollLock !== "true";
+  if (!taskFormLocksScroll) {
+    document.body?.classList?.remove("modal-open");
+  }
+  const trigger = viewerState.returnFocusTo;
+  viewerState.returnFocusTo = null;
+  if (trigger?.isConnected) {
+    trigger.focus({ preventScroll: true });
+  }
 }
 
 function createTaskImageViewerHost() {
@@ -597,6 +610,7 @@ function handleTaskImageViewerDownloadClick(event) { event?.preventDefault?.(); 
 function handleTaskImageViewerDeleteClick(event) { event?.preventDefault?.(); return deleteSingleTaskImage(); }
 function handleTaskImageViewerDeleteAllClick(event) { event?.preventDefault?.(); return deleteAllTaskImages(); }
 export function closeTaskImageViewer() { viewerState.instance?.closeGallery?.(true); }
+export function getOpenTaskImageViewer() { return viewerState.isOpen ? viewerState.dom?.container : null; }
 export async function openTaskImageViewer(taskId) {
   if (!taskId) {return false;}
   const task = state.tasksCache.find((entry) => entry?.id === taskId);
@@ -611,7 +625,8 @@ export async function openTaskImageViewerForRecord(task, options = {}) {
   const taskImages = sortTaskImages(task, await getTaskImagesByTaskId(task.id));
   if (!taskImages.length) {return false;}
   syncTaskImageViewerStateFromTask(task, taskImages);
-  viewerState.activeIndex = 0;
+  viewerState.activeIndex = Math.max(0, taskImages.findIndex((image) => image.id === options.imageId));
+  viewerState.returnFocusTo = options.returnFocusTo || null;
   viewerState.isDeleting = false;
   viewerState.deleteAction = "";
   viewerState.canDelete = options.canDelete !== false;

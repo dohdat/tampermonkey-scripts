@@ -3,6 +3,7 @@ import { expandTaskModalNotesSection, expandTaskModalSection, resetTaskModalSect
 import { setTaskFormPropertyLayout } from "./task-form-property-layout.js";
 import { focusTaskNotesEditor } from "./tasks/task-notes.js";
 import { closeTaskCustomSelectMenus } from "./tasks/task-custom-select.js";
+import { clearTaskFormAttachmentThumbnails } from "./tasks/task-form-attachments.js";
 
 function getTaskFormRefs() {
   return {
@@ -120,6 +121,7 @@ export function closeTaskForm() {
   closeTaskCustomSelectMenus();
   const skippedBodyLock = taskFormWrap.dataset.taskFormSkipBodyScrollLock === "true";
   taskFormWrap.classList.add("hidden");
+  clearTaskFormAttachmentThumbnails();
   setTaskFormPropertyLayout(taskFormWrap, false);
   delete taskFormWrap.dataset.taskFormSkipOpenAnimation;
   delete taskFormWrap.dataset.taskFormSkipBodyScrollLock;

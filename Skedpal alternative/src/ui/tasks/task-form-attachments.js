@@ -1,12 +1,18 @@
+import { getTaskImagesByTaskId } from "../../data/db.js";
 import {
   TASK_IMAGE_ATTACH_ERROR_LABEL,
   TASK_IMAGE_ATTACH_SUCCESS_LABEL,
   TASK_IMAGE_ATTACHING_LABEL,
+  TASK_IMAGE_PREVIEW_LABEL,
   domRefs,
   paperclipIconSvg
 } from "../constants.js";
 import { state } from "../state/page-state.js";
-import { attachTaskImages } from "./task-images.js";
+import { attachTaskImages, sortTaskImages } from "./task-images.js";
+import { openTaskImageViewerForRecord } from "./task-image-viewer.js";
+import { buildTaskImageViewerPlaceholderDataUrl } from "./task-image-viewer-render.js";
+
+let thumbnailRenderVersion = 0;
 
 function getTaskFormTaskId() {
   if (typeof document === "undefined") {return "";}
@@ -77,7 +83,46 @@ function syncTaskFormAttachmentTaskControls(task, hasTask) {
   }
 }
 
-export function renderTaskFormAttachments(task = getTaskFormAttachmentTask()) {
+export function clearTaskFormAttachmentThumbnails() {
+  thumbnailRenderVersion += 1;
+  domRefs.taskFormAttachmentThumbnails?.replaceChildren();
+}
+
+function buildTaskFormAttachmentThumbnail(taskImage) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "task-form-attachments__thumbnail";
+  button.dataset.taskImageId = taskImage.id;
+  const label = taskImage.name ? `${TASK_IMAGE_PREVIEW_LABEL}: ${taskImage.name}` : TASK_IMAGE_PREVIEW_LABEL;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("data-skedpal-tooltip", label);
+  button.setAttribute("data-test-skedpal", "task-form-attachment-thumbnail");
+
+  const image = document.createElement("img");
+  image.src = taskImage.dataUrl || buildTaskImageViewerPlaceholderDataUrl(taskImage);
+  image.alt = "";
+  image.loading = "lazy";
+  image.decoding = "async";
+  image.setAttribute("data-test-skedpal", "task-form-attachment-thumbnail-image");
+  button.appendChild(image);
+  return button;
+}
+
+async function renderTaskFormAttachmentThumbnails(task, count) {
+  clearTaskFormAttachmentThumbnails();
+  const container = domRefs.taskFormAttachmentThumbnails;
+  if (!container || !task?.id || !count) {return;}
+  const version = thumbnailRenderVersion;
+  try {
+    const images = await getTaskImagesByTaskId(task.id);
+    if (version !== thumbnailRenderVersion) {return;}
+    container.replaceChildren(...sortTaskImages(task, images).map(buildTaskFormAttachmentThumbnail));
+  } catch (error) {
+    console.error("Failed to load task attachment thumbnails.", error);
+  }
+}
+
+export async function renderTaskFormAttachments(task = getTaskFormAttachmentTask()) {
   const section = domRefs.taskFormAttachments;
   if (!section) {return;}
   const hasTask = Boolean(task?.id);
@@ -87,6 +132,18 @@ export function renderTaskFormAttachments(task = getTaskFormAttachmentTask()) {
   syncTaskFormAttachmentTaskControls(task, hasTask);
   if (!hasTask) {
     setTaskFormAttachmentStatus("");
+  }
+  await renderTaskFormAttachmentThumbnails(task, count);
+}
+
+async function handleTaskFormAttachmentThumbnailClick(event) {
+  const button = event.target?.closest?.("button[data-task-image-id]");
+  const task = getTaskFormAttachmentTask();
+  if (!button || !task) {return;}
+  try {
+    await openTaskImageViewerForRecord(task, { imageId: button.dataset.taskImageId, returnFocusTo: button });
+  } catch (error) {
+    console.error("Failed to preview task attachment.", error);
   }
 }
 
@@ -117,7 +174,6 @@ function handleTaskFormAttachmentResult(result) {
     setTaskFormAttachmentStatus(TASK_IMAGE_ATTACH_ERROR_LABEL, "error");
     return;
   }
-  renderTaskFormAttachments(result.updatedTask);
   setTaskFormAttachmentStatus(TASK_IMAGE_ATTACH_SUCCESS_LABEL, "success");
   dispatchTasksUpdated();
 }
@@ -138,7 +194,8 @@ export async function handleTaskFormAttachmentInputChange(event) {
 }
 
 function handleTaskFormAttachmentsTasksUpdated() {
-  renderTaskFormAttachments();
+  if (domRefs.taskFormWrap?.classList.contains("hidden")) {return;}
+  void renderTaskFormAttachments();
 }
 
 export function setupTaskFormAttachments() {
@@ -157,6 +214,9 @@ export function setupTaskFormAttachments() {
       domRefs.taskFormAttachmentInput?.removeEventListener("change", handleTaskFormAttachmentInputChange)
     );
   }
+  const thumbnails = domRefs.taskFormAttachmentThumbnails;
+  thumbnails?.addEventListener("click", handleTaskFormAttachmentThumbnailClick);
+  cleanupFns.push(() => thumbnails?.removeEventListener("click", handleTaskFormAttachmentThumbnailClick));
   if (typeof window !== "undefined") {
     window.addEventListener?.("skedpal:tasks-updated", handleTaskFormAttachmentsTasksUpdated);
   }
@@ -167,5 +227,6 @@ export function setupTaskFormAttachments() {
   );
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());
+    clearTaskFormAttachmentThumbnails();
   };
 }

@@ -22,8 +22,7 @@ import {
 import { setMinutesInputValue } from "./duration-utils.js";
 import { state } from "./state/page-state.js";
 import { repeatStore, setRepeatFromSelection, syncSubsectionRepeatLabel } from "./repeat.js";
-import { renderTimeMapOptions } from "./time-maps.js";
-import { buildSubsectionTimeMapOverrideAction } from "./time-map-task-option-action.js";
+import { renderSubsectionTimeMapOptions } from "./time-maps.js";
 import { renderFavoriteShortcuts } from "./sections-favorites.js";
 import { getSubsectionsFor } from "./sections-data.js";
 import { showNotificationBanner } from "./notifications.js";
@@ -301,9 +300,7 @@ function applySubsectionTemplateFields(template, existing = null) {
   applySubsectionSchedulingTemplate(template);
   const timeMapIds = resolveSubsectionTemplateTimeMapIds(template, existing, state.settingsCache);
   renderSubsectionTimeMapOverrides(template.timeMapOverrides || {});
-  renderTimeMapOptions(subsectionTimeMapOptions, timeMapIds, state.tasksTimeMapsCache, {
-    buildActionNode: buildSubsectionTimeMapOverrideAction
-  });
+  renderSubsectionTimeMapOptions(timeMapIds, state.tasksTimeMapsCache);
   clearSubsectionTimeMapValidation(subsectionTimeMapOptions);
   syncTaskCustomSelects();
 }

@@ -92,6 +92,10 @@ class FakeElement {
     return this._innerHTML;
   }
 
+  get childElementCount() {
+    return this.children.length;
+  }
+
   set innerHTML(value) {
     this._innerHTML = value;
     this.children = [];
@@ -269,13 +273,25 @@ describe("calendar render", () => {
       offset: Number(style["--calendar-pattern-motif-offset"]),
       position: style["--calendar-pattern-sprite-position"]
     }));
-    const layout = readMotifLayout(event);
+    const baseLayout = readMotifLayout(event);
+    assert.strictEqual(baseLayout.length, 6);
+    const tallTask = {
+      ...patternedTask,
+      scheduledInstances: [{
+        ...task.scheduledInstances[0],
+        end: new Date(2026, 0, 6, 14).toISOString()
+      }]
+    };
+    await renderCalendar([tallTask]);
+    const tallEvent = getEvent();
+    const layout = readMotifLayout(tallEvent);
     assert.strictEqual(layout.length, 24);
+    assert.deepStrictEqual(layout.slice(0, 6), baseLayout);
     assert.ok(new Set(layout.map(({ scale }) => scale)).size > 1);
     assert.ok(layout.some(({ offset }) => offset < 0));
     assert.ok(layout.some(({ offset }) => offset > 0));
     assert.strictEqual(new Set(layout.map(({ position }) => position)).size, 3);
-    const extraMotifs = findByTestId(pattern, "calendar-event-pattern-motif")
+    const extraMotifs = findByTestId(tallEvent, "calendar-event-pattern-motif")
       .filter(({ className }) => className.includes("calendar-event-pattern-motif--extra"));
     const tierCounts = { tall: 3, "very-tall": 3, long: 6, "very-long": 6 };
     for (const [tier, count] of Object.entries(tierCounts)) {
@@ -296,17 +312,36 @@ describe("calendar render", () => {
       assert.ok(firstProgress > 0 && firstProgress < secondProgress && secondProgress < 1);
     });
 
+    const { expandCalendarEventPatternForResize } = await import("../src/ui/calendar-event-pattern.js");
+    event.querySelector = (selector) => selector === '[data-test-skedpal="calendar-event-pattern"]' ? pattern : null;
+    expandCalendarEventPatternForResize(event, 120, 16);
+    assert.deepStrictEqual(readMotifLayout(event), baseLayout);
+    expandCalendarEventPatternForResize(event, 150, 16);
+    expandCalendarEventPatternForResize(event, 160, 16);
+    assert.deepStrictEqual(readMotifLayout(event), layout);
+
+    const { buildAllDayEventBlock } = await import("../src/ui/calendar-render.js");
+    const allDayEvent = buildAllDayEventBlock({
+      taskId: task.id,
+      title: task.title,
+      calendarPattern: "travelling",
+      allDay: true,
+      start: new Date(task.scheduledInstances[0].start),
+      end: new Date(tallTask.scheduledInstances[0].end)
+    }, new Map());
+    assert.deepStrictEqual(readMotifLayout(allDayEvent), baseLayout);
+
     state.calendarViewMode = "month";
-    await renderCalendar([patternedTask]);
+    await renderCalendar([tallTask]);
     const [monthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
     assert.strictEqual(monthEvent.dataset.calendarPattern, "travelling");
-    assert.deepStrictEqual(readMotifLayout(monthEvent), layout);
+    assert.deepStrictEqual(readMotifLayout(monthEvent), baseLayout);
 
     for (const calendarPattern of ["church", "cleaning", "shopping"]) {
       await renderCalendar([{ ...patternedTask, calendarPattern }]);
       const [patternedMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
       assert.strictEqual(patternedMonthEvent.dataset.calendarPattern, calendarPattern);
-      assert.strictEqual(readMotifLayout(patternedMonthEvent).length, layout.length);
+      assert.strictEqual(readMotifLayout(patternedMonthEvent).length, baseLayout.length);
     }
 
     await renderCalendar([{ ...patternedTask, calendarPattern: "important" }]);
@@ -318,6 +353,28 @@ describe("calendar render", () => {
     const [clearedMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
     assert.strictEqual(clearedMonthEvent.dataset.calendarPattern, undefined);
     assert.deepStrictEqual(findByTestId(clearedMonthEvent, "calendar-event-pattern"), []);
+  });
+
+  it("uses the earlier Shopping breakpoint and accounts for the root font size", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const task = {
+      id: "shopping-task",
+      title: "Groceries",
+      scheduleStatus: "scheduled",
+      calendarPattern: "shopping",
+      scheduledInstances: [{
+        start: new Date(2026, 0, 6, 9).toISOString(),
+        end: new Date(2026, 0, 6, 10).toISOString()
+      }]
+    };
+    const countMotifs = () => findByTestId(domRefs.calendarGrid, "calendar-event-pattern-motif").length;
+    await renderCalendar([task]);
+    assert.strictEqual(countMotifs(), 24);
+
+    global.document.defaultView = { getComputedStyle: () => ({ fontSize: "20px" }) };
+    const resizedFontTask = { ...task, title: "Food shopping" };
+    await renderCalendar([resizedFontTask]);
+    assert.strictEqual(countMotifs(), 6);
   });
 
   it("uses an inline start time for task cards shorter than 30 minutes", async () => {

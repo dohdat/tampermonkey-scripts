@@ -46,6 +46,8 @@ export const CALENDAR_PATTERN_SEARCH_TERMS = Object.freeze({
 });
 
 export const CALENDAR_PATTERN_TILE = Object.freeze({ width: 576, height: 192 });
+// The first height breakpoints in the calendar pattern container queries.
+export const CALENDAR_PATTERN_EXTRA_MIN_HEIGHT_REM = Object.freeze({ default: 8, shopping: 6.5 });
 const CALENDAR_PATTERN_EVEN_SPRITE_CUTS = Object.freeze({ first: 192, second: 384 });
 // Column positions between the three illustrations in each tile.
 export const CALENDAR_PATTERN_SPRITE_CUTS = Object.freeze({

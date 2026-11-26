@@ -28,6 +28,7 @@ import { themeColors } from "./theme.js";
 import { buildTintedCardBackground, getTaskBackgroundStyles } from "./task-background-styles.js";
 import { state } from "./state/page-state.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
+import { getCalendarPatternRemSize } from "./calendar-event-pattern.js";
 import { formatEventStartTime, formatEventTimeRange } from "./calendar-event-formatting.js";
 import {
   buildCalendarEventStatusWrap,
@@ -377,7 +378,7 @@ function appendCalendarEventContent(block, { event, isInlineTask, source, status
   block.appendChild(time);
 }
 
-export function buildCalendarEventBlock(item, timeMapColorById) {
+export function buildCalendarEventBlock(item, timeMapColorById, { compactPattern = false, patternRemSize } = {}) {
   const top = (item.startMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   const height = Math.max(
     TWENTY,
@@ -393,7 +394,7 @@ export function buildCalendarEventBlock(item, timeMapColorById) {
   if (horizontalLayout.width) {
     block.style.width = horizontalLayout.width;
   }
-  const source = applyCalendarEventDataset(block, item);
+  const source = applyCalendarEventDataset(block, item, compactPattern ? undefined : height, patternRemSize);
   const isInlineEvent = item.endMinutes - item.startMinutes <= CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES;
   const isInlineTask = source === "task" && isInlineEvent;
   const showFutureStartIndicator = shouldShowFutureStartIndicator(item.event, source);
@@ -455,7 +456,8 @@ export function buildAllDayEventBlock(event, timeMapColorById) {
   return block;
 }
 
-function buildCalendarDays(range, events, timeMapColorById) {
+function buildCalendarDays(range, events, timeMapColorById, patternRemSize) {
+  const eventOptions = { patternRemSize };
   const daysWrap = document.createElement("div");
   daysWrap.className = "calendar-days";
   daysWrap.setAttribute("data-test-skedpal", "calendar-days");
@@ -471,7 +473,7 @@ function buildCalendarDays(range, events, timeMapColorById) {
     const layout = buildDayEventLayout(dayEvents, day);
     const blocksByItem = new Map();
     layout.forEach((item) => {
-      const block = buildCalendarEventBlock(item, timeMapColorById);
+      const block = buildCalendarEventBlock(item, timeMapColorById, eventOptions);
       blocksByItem.set(item, block);
       col.appendChild(block);
     });
@@ -496,11 +498,14 @@ function buildCalendarStickyHeader(header, allDayRow) {
 
 export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid, options = {}) {
   if (!calendarGrid) {return;}
+  const { timedEvents, allDayEvents } = splitEventsForCalendar(events);
+  const patternRemSize = timedEvents.some(({ calendarPattern }) => calendarPattern)
+    ? getCalendarPatternRemSize()
+    : undefined;
   allDayOverflowDismissalCleanups.get(calendarGrid)?.();
   allDayOverflowDismissalCleanups.delete(calendarGrid);
   calendarGrid.innerHTML = "";
   calendarGrid.style.setProperty("--calendar-hour-height", `${HOUR_HEIGHT}px`);
-  const { timedEvents, allDayEvents } = splitEventsForCalendar(events);
   const header = options.splitView
     ? null
     : buildCalendarHeader(range, options);
@@ -515,7 +520,7 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
   body.setAttribute("data-test-skedpal", "calendar-grid-body");
   body.style.gridTemplateColumns = "var(--calendar-time-column-width, 90px) 1fr";
   const timeCol = buildCalendarTimeColumn();
-  const daysWrap = buildCalendarDays(range, timedEvents, timeMapColorById);
+  const daysWrap = buildCalendarDays(range, timedEvents, timeMapColorById, patternRemSize);
   body.appendChild(timeCol);
   body.appendChild(daysWrap);
   const stickyHeader = buildCalendarStickyHeader(header, allDayRow);

@@ -12,6 +12,7 @@ import {
 import { persistExternalEventOverride } from "./calendar-external-overrides.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
+import { expandCalendarEventPatternForResize, getCalendarPatternRemSize } from "./calendar-event-pattern.js";
 import { clearCalendarDragReadout, getCalendarDragTimeRange, updateCalendarDragReadout } from "./calendar-drag-readout.js";
 import { hideActiveTooltip } from "./tooltip.js";
 import {
@@ -161,9 +162,10 @@ function updateDragTarget(dayCol, block, minutes, durationMinutes) {
   }
 }
 
-function updateResizeTarget(dayCol, block, startMinutes, endMinutes) {
-  const height = ((endMinutes - startMinutes) / MINUTES_PER_HOUR) * HOUR_HEIGHT;
-  block.style.height = `${Math.max(TWENTY, height)}px`;
+function updateResizeTarget({ dayCol, block, startMinutes, endMinutes, patternRemSize }) {
+  const height = Math.max(TWENTY, ((endMinutes - startMinutes) / MINUTES_PER_HOUR) * HOUR_HEIGHT);
+  block.style.height = `${height}px`;
+  if (patternRemSize) {expandCalendarEventPatternForResize(block, height, patternRemSize);}
   const range = getCalendarDragTimeRange(dayCol.dataset.day, startMinutes, endMinutes - startMinutes);
   if (!range) {return;}
   const timeLabel = block.querySelector('[data-test-skedpal="calendar-event-time"]');
@@ -262,6 +264,7 @@ function beginCalendarResize(event, handle) {
     startMinutes,
     originEndMinutes: endMinutes,
     endMinutes,
+    patternRemSize: block.dataset.calendarPattern ? getCalendarPatternRemSize() : null,
     moved: false,
     restoreTooltip: suppressCalendarEventTooltip(block)
   };
@@ -372,7 +375,7 @@ function updateActiveResize(event) {
     resizeState.moved = true;
   }
   resizeState.endMinutes = endMinutes;
-  updateResizeTarget(resizeState.dayCol, resizeState.block, resizeState.startMinutes, endMinutes);
+  updateResizeTarget(resizeState);
 }
 
 function handleCalendarPointerDown(event) {

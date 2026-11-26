@@ -105,7 +105,7 @@ function buildMonthEventBlock(event, dayStart, timeMapColorById) {
   const item = buildMonthEventItem(event, dayStart);
   const block = event.allDay
     ? buildAllDayEventBlock(event, timeMapColorById)
-    : buildCalendarEventBlock(item, timeMapColorById);
+    : buildCalendarEventBlock(item, timeMapColorById, { compactPattern: true });
   resetMonthEventPosition(block);
   block.classList.add("calendar-month-event");
   block.setAttribute("data-test-skedpal", "calendar-month-event");

@@ -1,9 +1,9 @@
 import { isOptimisticCreateEvent } from "./calendar-create-state.js";
 import { appendCalendarEventPattern } from "./calendar-event-pattern.js";
 
-function applyTaskEventDataset(block, event) {
+function applyTaskEventDataset(block, event, patternHeight, patternRemSize) {
   block.dataset.eventTaskId = event.taskId;
-  appendCalendarEventPattern(block, event);
+  appendCalendarEventPattern(block, event, patternHeight, patternRemSize);
   block.dataset.eventOccurrenceId = event.occurrenceId || "";
   block.dataset.eventTitleOverride = event.titleOverride || "";
   block.dataset.eventTimeMapId = event.timeMapId || "";
@@ -28,12 +28,12 @@ function applyExternalEventDataset(block, event) {
   block.dataset.eventCollapsed = event.collapsed ? "true" : "false";
 }
 
-export function applyCalendarEventDataset(block, item) {
+export function applyCalendarEventDataset(block, item, patternHeight, patternRemSize) {
   const source = item.event.source || "task";
   block.dataset.eventSource = source;
   block.dataset.eventAllDay = item.event.allDay ? "true" : "false";
   if (source === "task") {
-    applyTaskEventDataset(block, item.event);
+    applyTaskEventDataset(block, item.event, patternHeight, patternRemSize);
     return source;
   }
   applyExternalEventDataset(block, item.event);

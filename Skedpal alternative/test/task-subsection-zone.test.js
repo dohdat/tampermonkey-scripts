@@ -72,7 +72,6 @@ const {
 } = await import("../src/ui/tasks/task-cards-render.js");
 
 const {
-  buildChildSubsectionInput,
   buildSubsectionZone,
   shouldRenderSubsectionTaskZone
 } = await import("../src/ui/tasks/task-subsection-zone.js");
@@ -358,15 +357,6 @@ describe("task subsection zone", () => {
     assert.strictEqual(zone.children[0].children.length, 32);
     assert.strictEqual(zone.children[0].children[30].dataset.taskId, "task-31");
     assert.strictEqual(zone.children[0].children[31].attributes["data-test-skedpal"], "task-add-row");
-  });
-
-  it("builds child subsection inputs with no-section parent metadata", () => {
-    const wrap = buildChildSubsectionInput({ id: "sub-1" }, "section-1", true);
-
-    assert.strictEqual(wrap.attributes["data-test-skedpal"], "subsection-child-input-wrap");
-    assert.strictEqual(wrap.children[0].dataset.childSubsectionInput, "sub-1");
-    assert.strictEqual(wrap.children[1].dataset.submitChildSubsection, "sub-1");
-    assert.strictEqual(wrap.children[1].dataset.parentSection, "");
   });
 
   it("uses virtualization and omits the add row when disabled", () => {

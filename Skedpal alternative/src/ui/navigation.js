@@ -273,7 +273,8 @@ export function switchView(target, options = {}) {
   const currentView = getActiveViewId(views);
   const isCalendarSplit = shouldShowCalendarSplit(resolvedTarget);
   const retention = prepareViewRetention(currentView, resolvedTarget, isCalendarSplit, {
-    calendarAnchorDate, calendarViewMode: options.calendarViewMode, updateUrl, focusCalendar
+    calendarAnchorDate, calendarViewMode: options.calendarViewMode, updateUrl, focusCalendar,
+    resetCalendarToNow: options.resetCalendarToNow
   });
   const previousSplit = retention.currentSplit;
   guardPageOverflowDuringViewSwitch(currentView, resolvedTarget);

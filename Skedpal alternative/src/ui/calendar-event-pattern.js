@@ -9,6 +9,8 @@ import {
 import { HALF, ONE, ONE_HUNDRED, SIXTEEN, TWO, ZERO } from "./constants.js";
 import { hashString } from "./utils.js";
 
+let trackedRemSize;
+
 function buildPatternMotif(edges, { sprite, scale, offset, inlineFraction, tier }) {
   const { width: tileWidth, height: tileHeight } = CALENDAR_PATTERN_TILE;
   const start = edges[sprite];
@@ -69,9 +71,33 @@ function buildPatternMotifLayout(taskId, occurrenceKey, cuts) {
   return { edges, layout };
 }
 
-export function getCalendarPatternRemSize() {
+function readCalendarPatternRemSize() {
   const rootStyle = document.defaultView?.getComputedStyle?.(document.documentElement);
   return Number.parseFloat(rootStyle?.fontSize) || SIXTEEN;
+}
+
+export function getCalendarPatternRemSize() {
+  return trackedRemSize ?? readCalendarPatternRemSize();
+}
+
+export function trackCalendarPatternRemSize() {
+  const Observer = document.defaultView?.ResizeObserver;
+  if (!document.body || !Observer) {return null;}
+  trackedRemSize = readCalendarPatternRemSize();
+  const probe = document.createElement("span");
+  probe.setAttribute("data-test-skedpal", "calendar-pattern-rem-probe");
+  probe.setAttribute("aria-hidden", "true");
+  const observer = new Observer(([entry]) => {
+    const width = entry?.contentRect.width;
+    if (width > ZERO && probe.isConnected) {trackedRemSize = width;}
+  });
+  document.body.appendChild(probe);
+  observer.observe(probe);
+  return () => {
+    observer.disconnect();
+    probe.remove();
+    trackedRemSize = undefined;
+  };
 }
 
 function canShowExtraMotifs(pattern, height, remSize) {

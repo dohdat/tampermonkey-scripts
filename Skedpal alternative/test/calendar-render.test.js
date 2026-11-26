@@ -377,6 +377,48 @@ describe("calendar render", () => {
     assert.strictEqual(countMotifs(), 6);
   });
 
+  it("tracks the calendar pattern scale without repeatedly reading computed style", async () => {
+    const { trackCalendarPatternRemSize, getCalendarPatternRemSize } = await import("../src/ui/calendar-event-pattern.js");
+    let reads = 0;
+    let notify;
+    let watched;
+    let disconnected = false;
+    document.defaultView = {
+      getComputedStyle() {
+        reads += 1;
+        return { fontSize: "18px" };
+      },
+      ResizeObserver: class {
+        constructor(callback) { notify = callback; }
+        observe(element) { watched = element; }
+        disconnect() { disconnected = true; }
+      }
+    };
+    const cleanup = trackCalendarPatternRemSize();
+    try {
+      assert.strictEqual(getCalendarPatternRemSize(), 18);
+      assert.strictEqual(getCalendarPatternRemSize(), 18);
+      watched.isConnected = true;
+      notify([{ contentRect: { width: 20 } }]);
+      assert.strictEqual(getCalendarPatternRemSize(), 20);
+      assert.strictEqual(reads, 1);
+    } finally {
+      cleanup();
+    }
+    assert.strictEqual(disconnected, true);
+    assert.strictEqual(document.body.children.includes(watched), false);
+  });
+
+  it("keeps the browser's localized labels when reusing the event time formatter", async () => {
+    const { formatEventStartTime, formatEventTimeRange } = await import("../src/ui/calendar-event-formatting.js");
+    const start = new Date(2026, 0, 6, 9, 15);
+    const end = new Date(2026, 0, 6, 14, 5);
+    const nativeLabel = (date) => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    assert.strictEqual(formatEventStartTime(start), nativeLabel(start));
+    assert.strictEqual(formatEventStartTime(new Date(NaN)), nativeLabel(new Date(NaN)));
+    assert.strictEqual(formatEventTimeRange(start, end), `${nativeLabel(start)} - ${nativeLabel(end)}`);
+  });
+
   it("uses an inline start time for task cards shorter than 30 minutes", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 9, 0, 0);

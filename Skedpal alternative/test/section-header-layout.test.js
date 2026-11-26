@@ -99,9 +99,6 @@ describe("section header layout", () => {
       renderSource.indexOf("subTitle.appendChild(buildCollapsedSubsectionTaskCount(taskCount));") <
         renderSource.indexOf("subTitle.appendChild(buildSchedulingDisabledBadge());")
     );
-    assert.ok(
-      renderSource.indexOf("subTitleActions.appendChild(favoriteSubBtn);") <
-        renderSource.indexOf("subTitleActions.appendChild(holdSubBtn);")
-    );
+    assert.ok(renderSource.includes("return [favoriteSubBtn, holdSubBtn, addChildSubBtn, sortSubBtn, editSubBtn, removeSubBtn];"));
   });
 });

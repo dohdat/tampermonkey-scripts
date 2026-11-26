@@ -575,6 +575,31 @@ describe("navigation", () => {
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=calendar");
   });
 
+  it("returns the Calendar shortcut to today while keeping the saved timed range", () => {
+    setupNavDom("calendar");
+    state.calendarViewMode = "week";
+    state.calendarAnchorDate = new Date(2000, 0, 1);
+    navigation.switchView("settings");
+
+    const before = Date.now();
+    navigation.switchView("calendar", { resetCalendarToNow: true });
+
+    assert.ok(state.calendarAnchorDate.getTime() >= before);
+    assert.strictEqual(state.calendarViewMode, "week");
+  });
+
+  it("returns to a timed range when the Calendar shortcut is clicked from month view", () => {
+    setupNavDom("calendar");
+    state.calendarViewMode = "month";
+    state.calendarAnchorDate = new Date(2000, 0, 1);
+
+    const before = Date.now();
+    navigation.switchView("calendar", { resetCalendarToNow: true });
+
+    assert.ok(state.calendarAnchorDate.getTime() >= before);
+    assert.strictEqual(state.calendarViewMode, "three");
+  });
+
   it("promotes the split calendar to full three-day calendar without hiding it first", () => {
     const refs = setupNavDom("tasks");
     state.tasksCalendarSplit = true;

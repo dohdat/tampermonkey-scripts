@@ -1,8 +1,10 @@
 import { CALENDAR_ALL_DAY_LABEL, MINUTES_PER_HOUR, MS_PER_MINUTE } from "./constants.js";
 
+const eventTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
 export function formatEventTimeRange(start, end) {
-  const startLabel = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const endLabel = end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const startLabel = formatEventStartTime(start);
+  const endLabel = formatEventStartTime(end);
   return `${startLabel} - ${endLabel}`;
 }
 
@@ -33,7 +35,7 @@ function formatCalendarEventDuration(milliseconds) {
 }
 
 export function formatEventStartTime(start) {
-  return start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return Number.isNaN(start.getTime()) ? start.toLocaleTimeString() : eventTimeFormatter.format(start);
 }
 
 export function formatCalendarEventWindow(start, end) {
@@ -43,17 +45,13 @@ export function formatCalendarEventWindow(start, end) {
     day: "numeric"
   });
   const sameDay = start.toDateString() === end.toDateString();
-  const timeLabel = formatEventTimeRange(start, end);
   if (sameDay) {
-    return `${startDate} | ${timeLabel}`;
+    return `${startDate} | ${formatEventTimeRange(start, end)}`;
   }
   const endDate = end.toLocaleDateString(undefined, {
     weekday: "long",
     month: "short",
     day: "numeric"
   });
-  return `${startDate} ${start.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit"
-  })} - ${endDate} ${end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  return `${startDate} ${formatEventStartTime(start)} - ${endDate} ${formatEventStartTime(end)}`;
 }

@@ -36,6 +36,7 @@ import {
 } from "./calendar-view-state.js";
 import { renderNowIndicator } from "./calendar-now-indicator.js";
 import { formatEventStartTime } from "./calendar-event-formatting.js";
+import { trackCalendarPatternRemSize } from "./calendar-event-pattern.js";
 import { getSplitViewFocusOffsetPx, scrollCalendarGridToIndicator } from "./calendar-focus-helpers.js";
 import {
   cleanupCalendarEventModal, initCalendarEventModal, openCalendarEventModal, openExternalEventModal
@@ -76,6 +77,7 @@ import { focusCalendarNowAfterRender } from "./navigation-calendar-scroll.js";
 let nowIndicatorTimer = null, calendarViewInitialized = false;
 let calendarRenderVersion = 0, lastCalendarFrameSignature = "";
 let cleanupToolbarHeight = null;
+let cleanupPatternRemSize = null;
 const CALENDAR_UI_EXTERNAL_FETCH_OPTIONS = Object.freeze({ calendarUi: true });
 
 function getBlockEventMeta(block) {
@@ -556,6 +558,8 @@ export function cleanupCalendarView() {
   cleanupCalendarDragHandlers();
   cleanupCalendarScrollPerformanceHandlers();
   stopCalendarToolbarHeightTracking();
+  cleanupPatternRemSize?.();
+  cleanupPatternRemSize = null;
   cleanupCalendarCreateModal();
   cleanupCalendarEventModal();
   lastCalendarFrameSignature = "";
@@ -568,6 +572,7 @@ export function initCalendarView(defaultViewMode = CALENDAR_DEFAULT_VIEW_MODE) {
     return renderCalendar();
   }
   calendarViewInitialized = true;
+  cleanupPatternRemSize = trackCalendarPatternRemSize();
   state.calendarViewMode = resolveInitialCalendarViewMode(
     isCalendarSplitVisible(),
     CALENDAR_SPLIT_VIEW_MODE,

@@ -11,8 +11,8 @@ import { destroySectionSortables, setupSectionSortables } from "../sections-sort
 import { destroyTaskVirtualizers, initializeTaskVirtualizers } from "./task-virtualization.js";
 import { buildAddTaskRow } from "./task-add-row.js";
 import { clearQuickAddTasksForAnimation } from "./task-add-row-animation.js";
-import { buildSectionSubsectionInput } from "./task-section-input.js";
-import { buildChildSubsectionInput, buildSubsectionZone } from "./task-subsection-zone.js";
+import { buildSubsectionZone } from "./task-subsection-zone.js";
+import { destroySubsectionActionViewport, registerSubsectionActionViewport } from "./task-subsection-action-viewport.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
 import { buildTaskViewRenderSignature, syncRenderedTasksViewSignature } from "./task-view-signature.js";
 import {
@@ -209,6 +209,22 @@ function buildSubsectionCollapseButton(sub, section, subCollapsed) {
   return collapseSubBtn;
 }
 
+function buildRenderedSubsectionActions(sub, sectionId, isNoSection, { schedulingHoldSourceSubsectionId, isSchedulingOnHold }) {
+  const {
+    editSubBtn, favoriteSubBtn, removeSubBtn, addChildSubBtn, holdSubBtn, sortSubBtn
+  } = buildSubsectionActionButtons({
+    sub,
+    sectionId,
+    isNoSection,
+    holdSubsectionId: sub.id,
+    holdSourceSubsectionId: schedulingHoldSourceSubsectionId,
+    isHoldInherited: schedulingHoldSourceSubsectionId !== sub.id,
+    isSchedulingOnHold,
+    icons: { favoriteIconSvg, holdIconSvg, releaseHoldIconSvg, sortIconSvg }
+  });
+  return [favoriteSubBtn, holdSubBtn, addChildSubBtn, sortSubBtn, editSubBtn, removeSubBtn];
+}
+
 function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   const {
     schedulingHoldSourceSubsectionId = sub.id,
@@ -241,28 +257,6 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   dragHandle.dataset.zoomSubsection = sub.id;
   dragHandle.setAttribute("aria-label", "Zoom into subsection or drag subsection");
   const collapseSubBtn = buildSubsectionCollapseButton(sub, section, subCollapsed);
-  const {
-    editSubBtn,
-    favoriteSubBtn,
-    removeSubBtn,
-    addChildSubBtn,
-    holdSubBtn,
-    sortSubBtn
-  } = buildSubsectionActionButtons({
-    sub: holdSubsection,
-    sectionId: section.id,
-    isNoSection,
-    holdSubsectionId: sub.id,
-    holdSourceSubsectionId: schedulingHoldSourceSubsectionId,
-    isHoldInherited: schedulingHoldSourceSubsectionId !== sub.id,
-    isSchedulingOnHold,
-    icons: {
-      favoriteIconSvg,
-      holdIconSvg,
-      releaseHoldIconSvg,
-      sortIconSvg
-    }
-  });
   subTitle.appendChild(dragHandle);
   subTitle.appendChild(collapseSubBtn);
   subTitle.appendChild(subTitleText);
@@ -272,13 +266,10 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
   if (sub.schedulingDisabled) {
     subTitle.appendChild(buildSchedulingDisabledBadge());
   }
-  subTitleActions.appendChild(favoriteSubBtn);
-  subTitleActions.appendChild(holdSubBtn);
-  subTitleActions.appendChild(addChildSubBtn);
-  subTitleActions.appendChild(sortSubBtn);
-  subTitleActions.appendChild(editSubBtn);
-  subTitleActions.appendChild(removeSubBtn);
   subTitle.appendChild(subTitleActions);
+  registerSubsectionActionViewport(subTitle, subTitleActions, () => buildRenderedSubsectionActions(
+    holdSubsection, section.id, isNoSection, { schedulingHoldSourceSubsectionId, isSchedulingOnHold }
+  ));
   subHeader.appendChild(subTitle);
   return { subHeader, subCollapsed };
 }
@@ -326,7 +317,6 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
   subBody.setAttribute("data-test-skedpal", "subsection-body");
   subBody.dataset.subsectionBody = sub.id;
   subBody.style.display = subCollapsed ? "none" : "";
-  subBody.appendChild(buildChildSubsectionInput(sub, section.id, isNoSection));
   const showAddTaskRow = children.length === 0;
   const subsectionTaskZone = buildSubsectionZone(
     sub,
@@ -390,9 +380,6 @@ function renderSectionCard(section, context, options) {
   sectionBody.dataset.sectionBody = section.id;
   sectionBody.setAttribute("data-test-skedpal", "section-body");
   sectionBody.style.display = isCollapsed ? "none" : "";
-  if (!isNoSection) {
-    sectionBody.appendChild(buildSectionSubsectionInput(section.id));
-  }
   const { subsections, taskSubsections } = buildSubsections(
     section,
     sectionSubsectionIds,
@@ -568,6 +555,7 @@ export function prewarmTaskZoomFilter(filter, tasks = state.tasksCache, timeMaps
 }
 
 function cleanupTaskListRuntime() {
+  destroySubsectionActionViewport();
   destroyTaskSortables();
   destroySectionSortables();
   destroyTaskVirtualizers();

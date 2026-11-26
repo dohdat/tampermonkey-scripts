@@ -1406,9 +1406,8 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".calendar-grid-body,.calendar-days{contain:layout paint style}")
     );
-    assert.ok(
-      /\.calendar-event\s*\{[^}]*contain:layout paint style;backface-visibility:hidden;transform:translateZ\(0\)/.test(css)
-    );
+    assert.ok(css.includes(".calendar-event{contain:layout paint style}"));
+    assert.ok(css.includes(".calendar-event:is(.calendar-event--dragging,.calendar-event--resizing){backface-visibility:hidden;transform:translateZ(0)}"));
     assert.ok(
       css.includes(".calendar-schedule-group-rail{position:absolute;width:var(--size-14px);pointer-events:auto;z-index:8;isolation:isolate;cursor:help}")
     );

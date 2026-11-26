@@ -1,4 +1,5 @@
 import { buildAllDayEventBlock, buildCalendarEventBlock } from "./calendar-render.js";
+import { formatEventStartTime } from "./calendar-event-formatting.js";
 import { registerCalendarOverflowContent } from "./calendar-overflow-content.js";
 import {
   addCalendarDays,
@@ -12,7 +13,7 @@ import {
 } from "./constants.js";
 
 function formatMonthEventStart(start) {
-  return start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+  return formatEventStartTime(start)
     .replace(":00", "")
     .replace(/\s/g, "")
     .toLowerCase();

@@ -88,6 +88,7 @@ export const CALENDAR_VIEW_MODE_ANIMATION_MS = 120, CALENDAR_SCROLL_PERFORMANCE_
 export const TASK_FLOATING_PANEL_ANIMATION_MS = 110;
 export const TASK_VIRTUALIZATION_THRESHOLD = TWELVE, TASK_VIEWPORT_ROW_BUFFER_PX = 240, INACTIVE_VIEW_RELEASE_DELAY_MS = 1500;
 export const TASK_VIRTUALIZATION_BUFFER_MULTIPLIER = 0.35;
+export const SUBSECTION_ACTION_COUNT = SIX;
 export const TASK_TITLE_INLINE_FALLBACK_FONT_SIZE_PX = FOURTEEN, TASK_TITLE_INLINE_FALLBACK_LINE_HEIGHT_RATIO = 1.25;
 export const TASK_CHILD_SPLIT_INDENT_PX = SIX;
 export const TASK_NOTES_EDITOR_TEST_ATTR = "task-notes-editorjs", TASK_NOTES_EDITOR_SELECTOR = `[data-test-skedpal="${TASK_NOTES_EDITOR_TEST_ATTR}"]`, TASK_NOTES_INTERACTION_SELECTOR = `${TASK_NOTES_EDITOR_SELECTOR},[data-test-skedpal="task-notes-details"],[data-test-skedpal="task-notes-section-body"],[data-test-skedpal="task-notes-actions"],.codex-editor,.ce-toolbar,.ce-popover,.ce-inline-toolbar,.ce-conversion-toolbar,.ce-settings`, TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR = ".cdx-list__checkbox";

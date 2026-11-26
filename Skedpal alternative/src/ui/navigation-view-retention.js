@@ -98,13 +98,16 @@ export function prepareViewRetention(current, next, nextSplit, options) {
   rememberViewports(current, next, currentSplit, nextSplit);
   syncViewRetention(next, nextSplit);
   const viewport = getCalendarViewportForEntry(current, next, currentSplit, nextSplit, options);
+  const resetCalendarToNow = options.resetCalendarToNow && next === "calendar";
+  const calendarMode = options.calendarViewMode ?? viewport?.viewMode;
+  const isMonth = (calendarMode ?? (current === "calendar" ? state.calendarViewMode : null)) === "month";
   return {
     currentSplit,
-    anchorDate: options.calendarAnchorDate ?? viewport?.anchorDate,
-    calendarMode: options.calendarViewMode ?? viewport?.viewMode,
-    shouldFocusCalendar: (shouldFocus) => shouldFocus && !viewport,
+    anchorDate: resetCalendarToNow ? Date.now() : options.calendarAnchorDate ?? viewport?.anchorDate,
+    calendarMode: resetCalendarToNow && isMonth ? CALENDAR_DEFAULT_VIEW_MODE : calendarMode,
+    shouldFocusCalendar: (shouldFocus) => shouldFocus && (resetCalendarToNow || !viewport),
     restore() {
-      if (viewport) {restoreViewScroll(nextSplit ? "split" : "calendar", viewport);}
+      if (viewport && !resetCalendarToNow) {restoreViewScroll(nextSplit ? "split" : "calendar", viewport);}
       restoreTaskViewport(current, next, options);
     }
   };

@@ -12,6 +12,7 @@ import {
   handleRepeatCompleteListClick
 } from "./tasks/repeat-complete-list-click.js";
 import { handleTaskListInputKeydown, handleTaskListInputPaste } from "./tasks/task-list-inputs.js";
+import { destroySubsectionActionViewport } from "./tasks/task-subsection-action-viewport.js";
 import { registerFavoritesHandlers } from "./favorite-sidebar-listeners.js";
 import { setupReportPrewarm } from "./report-prewarm.js";
 import { prewarmReportView } from "./report.js";
@@ -141,7 +142,7 @@ function handleNavButtonClick(event) {
       prewarmReportView();
     }
     prepareViewStateForNavigation(view);
-    switchView(view);
+    switchView(view, { resetCalendarToNow: view === "calendar" });
   }
 }
 
@@ -295,6 +296,7 @@ export function registerEventListeners() {
     registerTaskCompletionSoundPriming(),
     cleanupCalendarView,
     clearViewRetention,
+    destroySubsectionActionViewport,
     cleanupTaskImageViewer,
     cleanupTasksUpdatedListener
   ];

@@ -230,10 +230,11 @@ export function openTemplateAttachmentPicker(templateId, subtaskId = "") {
   ensureTemplateAttachmentInput().click();
 }
 
-export async function openTemplateAttachments(templateId, subtaskId = "") {
+export async function openTemplateAttachments(templateId, subtaskId = "", options = {}) {
   const owner = findTemplateImageOwner(templateId, subtaskId);
   if (!owner) {return;}
   await openTaskImageViewerForRecord(owner, {
+    ...options,
     canDelete: true,
     deleteSingleAttachmentFn: (taskImageId) =>
       removeTemplateImageAttachment(templateId, subtaskId, taskImageId),

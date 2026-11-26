@@ -166,10 +166,13 @@ function setupTaskPropertyLayout() {
   const properties = add("task-form-properties");
   const group = add("task-form-organization", properties);
   properties.querySelectorAll = () => [group];
-  group.dataset.taskPropertyFields = "task-template-field task-zone-field";
+  group.dataset.taskPropertyFields = "task-template-field task-zone-field task-schedule-group-wrap task-calendar-pattern-field";
   const templateField = add("task-template-field");
   templateField.appendChild(elementMap.get("task-template-select"));
   const zone = add("task-zone-field");
+  const batch = add("task-schedule-group-wrap");
+  const pattern = add("task-calendar-pattern-field");
+  pattern.appendChild(elementMap.get("task-calendar-pattern"));
   const related = add("task-form-related");
   const links = add("task-modal-section-notes");
   [
@@ -178,7 +181,7 @@ function setupTaskPropertyLayout() {
     "task-form-attach-image", "task-form-attachments-header"
   ].forEach((testId) => add(testId));
   domRefs.taskFormWrap = wrap;
-  return { wrap, properties, group, zone, related, links, templateField };
+  return { wrap, properties, group, zone, batch, pattern, related, links, templateField };
 }
 
 function findByDataset(root, key, value) {
@@ -569,12 +572,14 @@ describe("sections ui", () => {
   beforeEach(() => {
     installDomStubs();
     resetElements();
-    const patternSelect = new FakeElement("select");
-    patternSelect.id = "subsection-task-calendar-pattern";
-    patternSelect.ownerDocument = document;
-    patternSelect.options = patternSelect.children;
-    patternSelect.appendChild(new FakeElement("option"));
-    elementMap.set(patternSelect.id, patternSelect);
+    for (const id of ["subsection-task-calendar-pattern", "task-calendar-pattern"]) {
+      const patternSelect = new FakeElement("select");
+      patternSelect.id = id;
+      patternSelect.ownerDocument = document;
+      patternSelect.options = patternSelect.children;
+      patternSelect.appendChild(new FakeElement("option"));
+      elementMap.set(id, patternSelect);
+    }
     wireDomRefs();
     globalThis.__skedpalTestLoadTasks = async () => {};
     state.settingsCache = {
@@ -3165,7 +3170,7 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-title").value, "No maps child");
   });
 
-  it("keeps duration sync off after saving and reopening templates and their subtasks", async () => {
+  it("restores duration sync, task batch, and calendar pattern after saving templates and their subtasks", async () => {
     state.tasksTimeMapsCache = [{ id: "tm-1", name: "Morning" }];
     const sharedValues = { durationMin: 30, minBlockMin: 30, timeMapIds: ["tm-1"] };
     let template = {
@@ -3188,6 +3193,9 @@ describe("sections ui", () => {
         assert.strictEqual(syncButton.getAttribute("aria-pressed"), "true");
         syncButton._handlers.click({ preventDefault() {} });
         assert.strictEqual(syncButton.getAttribute("aria-pressed"), "false");
+        elementMap.get("task-schedule-group-id").value = "batch-1";
+        elementMap.get("task-schedule-group-name").value = "Errands";
+        elementMap.get("task-calendar-pattern").value = "shopping";
 
         await handleTaskSubmit({ preventDefault() {} });
         template = (await getAllTaskTemplates()).find((record) => record.id === "template-duration-sync");
@@ -3197,6 +3205,9 @@ describe("sections ui", () => {
         assert.strictEqual(syncButton.getAttribute("aria-pressed"), "false");
         assert.strictEqual(domRefs.taskDurationInput.value, "30m");
         assert.strictEqual(domRefs.taskMinBlockInput.value, "30m");
+        assert.strictEqual(domRefs.taskScheduleGroupIdInput.value, "batch-1");
+        assert.strictEqual(domRefs.taskScheduleGroupSummary.textContent, "Errands");
+        assert.strictEqual(elementMap.get("task-calendar-pattern").value, "shopping");
       }
     } finally {
       cleanup();
@@ -3206,7 +3217,7 @@ describe("sections ui", () => {
   });
 
   it("uses the task property layout for new and existing templates and their subtasks", () => {
-    const { wrap, properties, group, zone, related, links, templateField } = setupTaskPropertyLayout();
+    const { wrap, properties, group, zone, batch, pattern, related, links, templateField } = setupTaskPropertyLayout();
     const template = { id: "tpl-1" };
 
     for (const openEditor of [
@@ -3219,6 +3230,10 @@ describe("sections ui", () => {
       assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
       assert.strictEqual(properties.hidden, false);
       assert.strictEqual(zone.parentNode, group);
+      assert.strictEqual(batch.parentNode, group);
+      assert.ok(!batch.classList.contains("hidden"));
+      assert.strictEqual(pattern.parentNode, group);
+      assert.ok(!pattern.classList.contains("hidden"));
       assert.strictEqual(links.parentNode, related);
       assert.ok(templateField.classList.contains("hidden"));
 

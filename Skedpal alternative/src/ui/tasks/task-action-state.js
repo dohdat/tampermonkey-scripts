@@ -15,6 +15,7 @@ import {
 } from "./task-schedule-preservation.js";
 import { normalizeGuestEmails } from "../calendar-create-guests.js";
 import { normalizeTaskCalendarPattern } from "../../core/task-calendar-pattern.js";
+import { applyTaskTemplateOrganizationDefaults } from "../../core/task-template-organization.js";
 
 function formatParsedTaskDateValue(value, formatLocalDateInputValue) {
   const date = new Date(value);
@@ -122,8 +123,10 @@ function resolveTaskScheduleState(existingTask) {
   };
 }
 
-function finalizeTaskScheduleState(existingTask, payload) {
-  return existingTask ? preserveOrClearTaskSchedule(existingTask, payload) : clearTaskSchedule(payload);
+function finalizeTaskScheduleState(existingTask, payload, taskTemplate) {
+  return existingTask
+    ? preserveOrClearTaskSchedule(existingTask, payload)
+    : clearTaskSchedule(applyTaskTemplateOrganizationDefaults(payload, taskTemplate));
 }
 
 function resolveTaskScheduleGroup(values, existingTask) {
@@ -163,6 +166,7 @@ export function buildTaskActionPayload(options = {}) {
     values,
     existingTask,
     subsectionCalendarPattern,
+    taskTemplate,
     parentTask,
     order,
     reminders,
@@ -219,7 +223,7 @@ export function buildTaskActionPayload(options = {}) {
     repeatAnchor,
     ...resolveTaskScheduleState(existingTask)
   };
-  return finalizeTaskScheduleState(existingTask, payload);
+  return finalizeTaskScheduleState(existingTask, payload, taskTemplate);
 }
 
 export function buildDescendantTaskUpdates(taskId, updatedTask, tasksCache, options = {}) {

@@ -10,6 +10,7 @@ import {
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
 import { normalizeTimeMapOverrides } from "../core/scheduler/availability-utils.js";
+import { getTaskTemplateOrganization } from "../core/task-template-organization.js";
 
 const UNTITLED_TASK_TITLE = "Untitled task";
 
@@ -108,6 +109,7 @@ function normalizeTemplateInput(template) {
     repeat: orFallback(safe.repeat, { ...DEFAULT_TASK_REPEAT }),
     timeMapIds: toArray(safe.timeMapIds),
     zoneId: orFallback(safe.zoneId, ""),
+    organization: getTaskTemplateOrganization(safe),
     availabilityRules: cloneArray(safe.availabilityRules),
     timeMapOverrides: normalizeTimeMapOverrides(safe.timeMapOverrides),
     subtaskParentId: orFallback(safe.subtaskParentId, null),
@@ -145,6 +147,7 @@ function buildTaskFromTemplate(template, overrides) {
     link: orFallback(template.link, ""),
     timeMapIds: toArray(template.timeMapIds),
     zoneId: orFallback(template.zoneId, ""),
+    ...template.organization,
     availabilityRules: cloneArray(template.availabilityRules),
     timeMapOverrides: normalizeTimeMapOverrides(template.timeMapOverrides),
     section: orFallback(overrides.sectionId, ""),

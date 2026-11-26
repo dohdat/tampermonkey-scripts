@@ -56,6 +56,7 @@ function createTimeEditorController() {
     if (!activeEditor) {return;}
     activeEditor.cleanup();
     activeEditor.node.remove?.();
+    delete activeEditor.block.dataset.timeEditorOpen;
     activeEditor = null;
   }
 
@@ -68,19 +69,12 @@ function createTimeEditorController() {
     const desiredLeft = blockRect.left - timelineRect.left + (blockRect.width / TWO) - (editorWidth / TWO);
     const maxLeft = Math.max(0, timelineRect.width - editorWidth);
     const editorLeft = Math.max(0, Math.min(desiredLeft, maxLeft));
-    const arrowLeft = Math.max(
-      TIME_MAP_EDITOR_EDGE_GAP_PX,
-      Math.min(blockRect.left - timelineRect.left + (blockRect.width / TWO) - editorLeft, editorWidth - TIME_MAP_EDITOR_EDGE_GAP_PX)
-    );
     editor.style.left = `${editorLeft}px`;
-    editor.style["--timemap-editor-arrow-left"] = `${arrowLeft}px`;
     if (canPlaceEditorAbove(blockRect, editorRect, viewport)) {
-      editor.dataset.editorPlacement = "above";
       editor.style.top = "auto";
       editor.style.bottom = `${timelineRect.bottom - blockRect.top + TIME_MAP_EDITOR_EDGE_GAP_PX}px`;
       return;
     }
-    editor.dataset.editorPlacement = "below";
     editor.style.top = `${blockRect.bottom - timelineRect.top + TIME_MAP_EDITOR_EDGE_GAP_PX}px`;
     editor.style.bottom = "auto";
   }
@@ -94,6 +88,11 @@ function createTimeEditorController() {
       ...createEditorHelpers(block, timeline)
     });
     timeline.appendChild(activeEditor.node);
+    block.dataset.timeEditorOpen = "true";
+    if (activeEditor.node.getAttribute("popover") === "manual") {
+      activeEditor.node.showPopover();
+      return;
+    }
     const form = timeline.closest?.(".task-modal__form");
     positionTimeEditor(block, timeline, activeEditor.node, form?.getBoundingClientRect());
     if (form) {

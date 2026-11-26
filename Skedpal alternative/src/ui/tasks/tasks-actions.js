@@ -68,6 +68,7 @@ import { copyTemplateImagesToTasks } from "./task-template-images.js";
 import { applySelectedTemplateSubtasks } from "./task-template-apply.js";
 import { maybeShowRescheduleFallbackNotification } from "./reschedule-fallback-notice.js";
 import { getTaskFormValues } from "./task-form-values.js";
+import { getPendingTaskFormAttachmentUpload } from "./task-form-attachments.js";
 import {
   resetTaskForm,
   resetTaskFormMode,
@@ -342,42 +343,38 @@ async function handleTemplateSubtaskSubmit(
 }
 
 async function maybeHandleTemplateSubmit(values) {
-  const modeType = state.taskFormMode?.type;
-  if (modeType === "template-parent") {
-    const error = validateTemplateForm(values, {
-      taskDurationStepMin: TASK_DURATION_STEP_MIN,
-      hasValidTimeMapSelection,
-      isStartAfterDeadline,
-      validateAvailabilityRules
-    });
-    if (error) {
-      alert(error);
-      return true;
-    }
-    await handleTemplateParentSubmit(values);
+  const mode = state.taskFormMode;
+  if (mode?.type !== "template-parent" && mode?.type !== "template-subtask") {return false;}
+  if (mode.isSaving) {return true;}
+  const error = validateTemplateForm(values, {
+    taskDurationStepMin: TASK_DURATION_STEP_MIN,
+    hasValidTimeMapSelection,
+    isStartAfterDeadline,
+    validateAvailabilityRules
+  });
+  if (error) {
+    alert(error);
     return true;
   }
-  if (modeType === "template-subtask") {
-    const error = validateTemplateForm(values, {
-      taskDurationStepMin: TASK_DURATION_STEP_MIN,
-      hasValidTimeMapSelection,
-      isStartAfterDeadline,
-      validateAvailabilityRules
-    });
-    if (error) {
-      alert(error);
+  mode.isSaving = true;
+  try {
+    const upload = getPendingTaskFormAttachmentUpload();
+    if (upload) {await upload;}
+    if (state.taskFormMode !== mode) {return true;}
+    if (mode.type === "template-parent") {
+      await handleTemplateParentSubmit(values);
       return true;
     }
-    const mode = state.taskFormMode || {};
     await handleTemplateSubtaskSubmit(
       values,
-      mode.templateId || "",
-      mode.subtaskId || "",
-      mode.subtaskParentId ?? null
+      mode.templateId,
+      mode.subtaskId,
+      mode.subtaskParentId
     );
     return true;
+  } finally {
+    delete mode.isSaving;
   }
-  return false;
 }
 
 async function applyTaskAiSuggestions(updatedTask) {
@@ -424,6 +421,7 @@ function getDefaultTaskSubmitDependencies(options = {}) {
         values,
         existingTask,
         subsectionCalendarPattern: getSubsectionTemplate(values.section, values.subsection)?.calendarPattern,
+        taskTemplate: state.taskTemplatesCache.find((template) => template.id === values.templateId),
         parentTask,
         order,
         reminders,

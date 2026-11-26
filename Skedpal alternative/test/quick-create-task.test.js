@@ -560,7 +560,7 @@ describe("quick create task", () => {
     assert.strictEqual(task.createdAt, "2026-05-07T13:00:00.000Z");
   });
 
-  it("saves right-click quick-create template subtasks and collapses the parent", async () => {
+  it("applies template organization in right-click quick create and collapses the subtasks", async () => {
     const savedTasks = [];
     let savedSettings = null;
     const task = await quickCreateTask(
@@ -595,7 +595,10 @@ describe("quick create task", () => {
           {
             id: "tpl-review",
             title: "Review",
-            subtasks: [{ id: "tpl-child-1", title: "Read diff" }]
+            calendarPattern: "shopping",
+            scheduleGroupId: "reviews",
+            scheduleGroupName: "Reviews",
+            subtasks: [{ id: "tpl-child-1", title: "Read diff", calendarPattern: "study" }]
           }
         ],
         saveTaskFn: async (value) => {
@@ -612,8 +615,11 @@ describe("quick create task", () => {
     assert.strictEqual(task.id, "task-parent");
     assert.strictEqual(savedTasks.length, 2);
     assert.strictEqual(savedTasks[0].id, "task-parent");
+    assert.strictEqual(savedTasks[0].calendarPattern, "shopping");
+    assert.strictEqual(savedTasks[0].scheduleGroupId, "reviews");
     assert.strictEqual(savedTasks[1].id, "child-1");
     assert.strictEqual(savedTasks[1].subtaskParentId, "task-parent");
+    assert.strictEqual(savedTasks[1].calendarPattern, "study");
     assert.deepStrictEqual(savedSettings.collapsedTasks, ["existing", "task-parent"]);
   });
 });

@@ -9,6 +9,7 @@ import {
 } from "./task-deadline-notifications.js";
 import { collapseTaskAfterTemplateSubtasks } from "./task-template-collapse.js";
 import { copyTemplateImagesToTasks } from "./task-template-images.js";
+import { applyTaskTemplateOrganizationDefaults } from "../../core/task-template-organization.js";
 
 function resolveSubsectionTaskTemplate(task) {
   if (!task?.section || !task?.subsection || task?.subtaskParentId) {return null;}
@@ -50,8 +51,8 @@ function ensureQuickAddDeadlineNotification(task) {
 
 export async function saveQuickAddTaskWithTemplate(task, tasks = state.tasksCache) {
   if (!task) {return [];}
-  const taskToSave = ensureQuickAddDeadlineNotification(task);
-  const template = resolveSubsectionTaskTemplate(taskToSave);
+  const template = resolveSubsectionTaskTemplate(task);
+  const taskToSave = ensureQuickAddDeadlineNotification(applyTaskTemplateOrganizationDefaults(task, template));
   const templateTaskMappings = template?.id && taskToSave?.id
     ? [{ templateId: template.id, taskId: taskToSave.id }]
     : [];

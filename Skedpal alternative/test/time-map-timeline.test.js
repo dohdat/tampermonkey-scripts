@@ -688,7 +688,7 @@ describe("time map timeline helpers", () => {
     const timeline = new FakeElement("div");
     timeline.dataset.timeline = "mon";
     const block = createTimeBlock(
-      "mon",
+      ONE,
       { startTime: "16:30", endTime: "16:45" },
       { allowTitleOverride: true }
     );
@@ -727,26 +727,25 @@ describe("time map timeline helpers", () => {
     pointerUp()?.({ pointerId: 12 });
 
     const editor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    const fields = editor.children[0];
-    const titleField = editor.children[1];
-    const actions = editor.children[2];
+    const [heading, fields, titleField, actions] = editor.children;
     const [startInput, startTrigger, startMenu] = fields.children[0].children[1].children;
     const [endInput, endTrigger, endMenu] = fields.children[1].children[1].children;
     const titleInput = titleField.children[1].children[0];
     const titleClear = titleField.children[1].children[1];
     const fallbackField = actions.children[0];
-    const fallbackInput = fallbackField.children[0].children[0];
+    const fallbackInput = fallbackField.children[1].children[0];
     const doneButton = actions.children[1];
     assert.strictEqual(block.dataset.blockCompact, "true");
+    assert.strictEqual(block.dataset.timeEditorOpen, "true");
+    assert.strictEqual(heading.textContent, "Mon time range");
+    assert.strictEqual(editor.getAttribute("aria-labelledby"), heading.id);
     assert.strictEqual(startInput.value, "4:30 PM");
     assert.strictEqual(endInput.value, "4:45 PM");
     assert.strictEqual(startInput.attributes.title, undefined);
     assert.strictEqual(endInput.attributes.title, undefined);
     assert.strictEqual(editor.style.left, "310px");
-    assert.strictEqual(editor.style["--timemap-editor-arrow-left"], "100px");
     assert.strictEqual(editor.style.top, "auto");
-    assert.strictEqual(editor.style.bottom, "34px");
-    assert.strictEqual(editor.dataset.editorPlacement, "above");
+    assert.strictEqual(editor.style.bottom, "36px");
     assert.strictEqual(titleInput.value, "Original task title");
     assert.ok(titleClear.classList.contains("hidden"));
     assert.strictEqual(fallbackInput.checked, false);
@@ -845,6 +844,7 @@ describe("time map timeline helpers", () => {
 
     doneButton.dispatchEvent({ type: "click" });
     assert.ok(!timeline.children.includes(editor));
+    assert.strictEqual(block.dataset.timeEditorOpen, undefined);
 
     global.window.innerHeight = 1000;
     pointerDown({
@@ -857,12 +857,11 @@ describe("time map timeline helpers", () => {
     });
     pointerUp()?.({ pointerId: 13 });
     const belowEditor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    assert.strictEqual(belowEditor.style.top, "34px");
+    assert.strictEqual(belowEditor.style.top, "36px");
     assert.strictEqual(belowEditor.style.bottom, "auto");
-    assert.strictEqual(belowEditor.dataset.editorPlacement, "below");
-    documentListeners.get("pointerdown")({ target: belowEditor.children[0].children[0].children[1] });
+    documentListeners.get("pointerdown")({ target: belowEditor.children[1].children[0].children[1] });
     assert.strictEqual(timeline.children.includes(belowEditor), true);
-    const belowStart = belowEditor.children[0].children[0].children[1].children[0];
+    const belowStart = belowEditor.children[1].children[0].children[1].children[0];
     belowStart.focus();
     belowStart.value = "4:00 PM";
     documentListeners.get("pointerdown")({ target: new FakeElement("button") });
@@ -883,8 +882,9 @@ describe("time map timeline helpers", () => {
     });
     pointerUp()?.({ pointerId: 14 });
     const modalEditor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    assert.strictEqual(modalEditor.dataset.editorPlacement, "above");
-    assert.strictEqual(modalEditor.style.bottom, "34px");
+    assert.strictEqual(modalEditor.style.bottom, "36px");
+    modalEditor.dispatchEvent({ type: "keydown", key: "Escape", preventDefault() {}, stopPropagation() {} });
+    assert.strictEqual(timeline.children.includes(modalEditor), false);
 
     cleanup();
     assert.strictEqual(documentListeners.has("pointerdown"), false);

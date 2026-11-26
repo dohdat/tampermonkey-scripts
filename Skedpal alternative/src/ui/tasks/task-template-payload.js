@@ -6,6 +6,7 @@ import {
 import { normalizeSubtaskScheduleMode, parseLocalDateInput } from "../utils.js";
 import { repeatStore } from "../repeat.js";
 import { normalizeGuestEmails } from "../calendar-create-guests.js";
+import { getTaskTemplateOrganization } from "../../core/task-template-organization.js";
 
 function getTemplateRepeatSelection() {
   return repeatStore.lastRepeatSelection || { ...DEFAULT_TASK_REPEAT };
@@ -17,11 +18,9 @@ function resolveTemplateSubtaskParentId(parentId, existingSubtask) {
   return null;
 }
 
-export function buildTemplatePayload(values, existing = null, options = {}) {
-  const repeat = repeatStore.lastRepeatSelection || { ...DEFAULT_TASK_REPEAT };
-  const streakEnabled = Boolean(values.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type);
+function buildTemplateFields(values, existing, subtaskScheduleMode) {
+  const repeat = getTemplateRepeatSelection();
   return {
-    id: values.id,
     title: values.title,
     link: values.link || "",
     notes: values.notes || "",
@@ -34,13 +33,21 @@ export function buildTemplatePayload(values, existing = null, options = {}) {
     guestEmails: normalizeGuestEmails(values.guestEmails || []),
     timeMapIds: values.timeMapIds,
     zoneId: values.zoneId || "",
+    ...getTaskTemplateOrganization(values),
     availabilityRules: normalizeAvailabilityRules(values.availabilityRules),
     timeMapOverrides: normalizeTimeMapOverrides(values.timeMapOverrides),
-    streakEnabled,
+    streakEnabled: Boolean(values.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type),
     suppressMissedRepeatNotifications: Boolean(values.suppressMissedRepeatNotifications),
     repeat,
-    subtaskScheduleMode: normalizeSubtaskScheduleMode(options.subtaskScheduleMode),
-    imageIds: Array.isArray(existing?.imageIds) ? [...existing.imageIds] : [],
+    subtaskScheduleMode: normalizeSubtaskScheduleMode(subtaskScheduleMode),
+    imageIds: Array.isArray(existing?.imageIds) ? [...existing.imageIds] : []
+  };
+}
+
+export function buildTemplatePayload(values, existing = null, options = {}) {
+  return {
+    id: values.id,
+    ...buildTemplateFields(values, existing, options.subtaskScheduleMode),
     subtasks: existing?.subtasks || [],
     order: existing?.order ?? options.nextOrder
   };
@@ -57,28 +64,9 @@ export function buildTemplateSubtaskPayload(
   existingSubtask,
   subtaskScheduleMode
 ) {
-  const repeat = getTemplateRepeatSelection();
   return {
     id: subtaskId || values.id,
-    title: values.title,
-    link: values.link || "",
-    notes: values.notes || "",
-    durationMin: values.durationMin,
-    minBlockMin: values.minBlockMin,
-    syncMinBlockToDuration: values.syncMinBlockToDuration,
-    priority: values.priority,
-    deadline: parseLocalDateInput(values.deadline),
-    startFrom: parseLocalDateInput(values.startFrom),
-    guestEmails: normalizeGuestEmails(values.guestEmails || []),
-    timeMapIds: values.timeMapIds,
-    zoneId: values.zoneId || "",
-    availabilityRules: normalizeAvailabilityRules(values.availabilityRules),
-    timeMapOverrides: normalizeTimeMapOverrides(values.timeMapOverrides),
-    streakEnabled: Boolean(values.streakEnabled && repeat?.type !== DEFAULT_TASK_REPEAT.type),
-    suppressMissedRepeatNotifications: Boolean(values.suppressMissedRepeatNotifications),
-    repeat,
-    subtaskScheduleMode: normalizeSubtaskScheduleMode(subtaskScheduleMode),
-    imageIds: Array.isArray(existingSubtask?.imageIds) ? [...existingSubtask.imageIds] : [],
+    ...buildTemplateFields(values, existingSubtask, subtaskScheduleMode),
     subtaskParentId: resolveTemplateSubtaskParentId(parentId, existingSubtask)
   };
 }

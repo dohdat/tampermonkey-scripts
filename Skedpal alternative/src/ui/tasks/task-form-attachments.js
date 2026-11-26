@@ -11,8 +11,11 @@ import { state } from "../state/page-state.js";
 import { attachTaskImages, sortTaskImages } from "./task-images.js";
 import { openTaskImageViewerForRecord } from "./task-image-viewer.js";
 import { buildTaskImageViewerPlaceholderDataUrl } from "./task-image-viewer-render.js";
+import { openTemplateAttachments } from "../task-template-attachments.js";
+import { attachTemplateImages } from "./task-template-images.js";
 
 let thumbnailRenderVersion = 0;
+const pendingUploads = new Map();
 
 function getTaskFormTaskId() {
   if (typeof document === "undefined") {return "";}
@@ -27,8 +30,23 @@ function getTaskById(taskId) {
   return (state.tasksCache || []).find((task) => task?.id === taskId) || null;
 }
 
-function getTaskFormAttachmentTask() {
-  return getTaskById(getTaskFormTaskId());
+function getTaskFormAttachmentTarget() {
+  const id = getTaskFormTaskId();
+  const mode = state.taskFormMode;
+  if (!mode) {return { record: getTaskById(id), mode };}
+  const template = state.taskTemplatesCache.find((entry) => entry.id === mode.templateId);
+  const record = mode.type === "template-subtask"
+    ? template?.subtasks?.find((entry) => entry.id === mode.subtaskId)
+    : template;
+  return { record: record?.id === id ? record : null, mode };
+}
+
+function getAttachmentUploadKey() {
+  return state.taskFormMode?.templateId || getTaskFormTaskId();
+}
+
+export function getPendingTaskFormAttachmentUpload() {
+  return pendingUploads.get(getAttachmentUploadKey());
 }
 
 function setTaskFormAttachmentStatus(message = "", variant = "info") {
@@ -39,25 +57,26 @@ function setTaskFormAttachmentStatus(message = "", variant = "info") {
   status.classList.toggle("hidden", !message);
 }
 
-function setTaskFormAttachmentControlsLoading(isLoading) {
+function setTaskFormAttachmentControlsLoading(isLoading, hasOwner = true) {
   const attachButton = domRefs.taskFormAttachImageBtn;
   const input = domRefs.taskFormAttachmentInput;
   if (attachButton) {
-    attachButton.disabled = isLoading;
+    attachButton.disabled = !hasOwner || isLoading;
     attachButton.setAttribute("aria-busy", isLoading ? "true" : "false");
   }
   if (input) {
-    input.disabled = isLoading;
+    input.disabled = !hasOwner || isLoading;
   }
 }
 
-function dispatchTasksUpdated() {
+function dispatchAttachmentOwnerUpdated(mode) {
   if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") {return;}
+  const type = mode ? "skedpal:templates-updated" : "skedpal:tasks-updated";
   if (typeof Event === "function") {
-    window.dispatchEvent(new Event("skedpal:tasks-updated"));
+    window.dispatchEvent(new Event(type));
     return;
   }
-  window.dispatchEvent({ type: "skedpal:tasks-updated" });
+  window.dispatchEvent({ type });
 }
 
 function setTaskFormAttachmentIcons() {
@@ -72,15 +91,12 @@ function syncTaskFormAttachmentCounts(count) {
   }
 }
 
-function syncTaskFormAttachmentTaskControls(task, hasTask) {
+function syncTaskFormAttachmentTaskControls(hasTask) {
+  const isLoading = Boolean(getPendingTaskFormAttachmentUpload());
   if (domRefs.taskFormAttachImageBtn) {
-    domRefs.taskFormAttachImageBtn.disabled = !hasTask;
     domRefs.taskFormAttachImageBtn.classList.toggle("hidden", !hasTask);
   }
-  if (domRefs.taskFormAttachmentInput) {
-    domRefs.taskFormAttachmentInput.disabled = !hasTask;
-    domRefs.taskFormAttachmentInput.dataset.taskId = hasTask ? task.id : "";
-  }
+  setTaskFormAttachmentControlsLoading(isLoading, hasTask);
 }
 
 export function clearTaskFormAttachmentThumbnails() {
@@ -122,14 +138,14 @@ async function renderTaskFormAttachmentThumbnails(task, count) {
   }
 }
 
-export async function renderTaskFormAttachments(task = getTaskFormAttachmentTask()) {
+export async function renderTaskFormAttachments(task = getTaskFormAttachmentTarget().record) {
   const section = domRefs.taskFormAttachments;
   if (!section) {return;}
   const hasTask = Boolean(task?.id);
   const count = getTaskFormAttachmentCount(task);
   section.classList.toggle("hidden", !hasTask);
   syncTaskFormAttachmentCounts(count);
-  syncTaskFormAttachmentTaskControls(task, hasTask);
+  syncTaskFormAttachmentTaskControls(hasTask);
   if (!hasTask) {
     setTaskFormAttachmentStatus("");
   }
@@ -138,10 +154,15 @@ export async function renderTaskFormAttachments(task = getTaskFormAttachmentTask
 
 async function handleTaskFormAttachmentThumbnailClick(event) {
   const button = event.target?.closest?.("button[data-task-image-id]");
-  const task = getTaskFormAttachmentTask();
-  if (!button || !task) {return;}
+  const { record, mode } = getTaskFormAttachmentTarget();
+  if (!button || !record || mode?.isSaving || getPendingTaskFormAttachmentUpload()) {return;}
+  const options = { imageId: button.dataset.taskImageId, returnFocusTo: button };
   try {
-    await openTaskImageViewerForRecord(task, { imageId: button.dataset.taskImageId, returnFocusTo: button });
+    if (mode) {
+      await openTemplateAttachments(mode.templateId, mode.subtaskId, options);
+    } else {
+      await openTaskImageViewerForRecord(record, options);
+    }
   } catch (error) {
     console.error("Failed to preview task attachment.", error);
   }
@@ -149,11 +170,11 @@ async function handleTaskFormAttachmentThumbnailClick(event) {
 
 export function handleTaskFormAttachImageClick(event) {
   event?.preventDefault?.();
-  const task = getTaskFormAttachmentTask();
-  if (!task?.id) {return;}
+  const { record, mode } = getTaskFormAttachmentTarget();
+  if (!record?.id || mode?.isSaving) {return;}
   const input = domRefs.taskFormAttachmentInput;
   if (!input) {return;}
-  input.dataset.taskId = task.id;
+  input.dataset.taskId = record.id;
   input.click?.();
 }
 
@@ -165,36 +186,55 @@ function resolveTaskFormAttachmentInputChange(event) {
     input.value = "";
     input.dataset.taskId = "";
   }
-  const task = getTaskById(taskId);
-  return task?.id && files.length ? { files, task } : null;
+  const { record, mode } = getTaskFormAttachmentTarget();
+  return record?.id === taskId && files.length && !mode?.isSaving ? { files, record, mode } : null;
 }
 
-function handleTaskFormAttachmentResult(result) {
-  if (!(result.taskImages || []).length) {
-    setTaskFormAttachmentStatus(TASK_IMAGE_ATTACH_ERROR_LABEL, "error");
-    return;
+function isAttachmentFormOpen() {
+  return !domRefs.taskFormWrap?.classList.contains("hidden");
+}
+
+async function uploadFormAttachments({ files, record, mode }) {
+  setTaskFormAttachmentControlsLoading(true);
+  setTaskFormAttachmentStatus(TASK_IMAGE_ATTACHING_LABEL, "loading");
+  let attached = false;
+  try {
+    const result = mode
+      ? await attachTemplateImages(mode.templateId, mode.subtaskId, files)
+      : await attachTaskImages(record, files);
+    attached = Boolean(result.taskImages?.length);
+  } catch (error) {
+    console.error("Failed to attach task form image.", error);
   }
-  setTaskFormAttachmentStatus(TASK_IMAGE_ATTACH_SUCCESS_LABEL, "success");
-  dispatchTasksUpdated();
+  if (record.id === getTaskFormTaskId() && mode === state.taskFormMode && isAttachmentFormOpen()) {
+    setTaskFormAttachmentStatus(
+      attached ? TASK_IMAGE_ATTACH_SUCCESS_LABEL : TASK_IMAGE_ATTACH_ERROR_LABEL,
+      attached ? "success" : "error"
+    );
+  }
+  return attached;
 }
 
 export async function handleTaskFormAttachmentInputChange(event) {
   const attachment = resolveTaskFormAttachmentInputChange(event);
-  if (!attachment) {return;}
-  setTaskFormAttachmentControlsLoading(true);
-  setTaskFormAttachmentStatus(TASK_IMAGE_ATTACHING_LABEL, "loading");
+  const key = getAttachmentUploadKey();
+  if (!attachment || pendingUploads.has(key)) {return;}
+  const upload = uploadFormAttachments(attachment);
+  pendingUploads.set(key, upload);
+  let attached;
   try {
-    handleTaskFormAttachmentResult(await attachTaskImages(attachment.task, attachment.files));
-  } catch (error) {
-    console.error("Failed to attach task form image.", error);
-    setTaskFormAttachmentStatus(TASK_IMAGE_ATTACH_ERROR_LABEL, "error");
+    attached = await upload;
   } finally {
-    setTaskFormAttachmentControlsLoading(false);
+    pendingUploads.delete(key);
+    if (key === getAttachmentUploadKey() && isAttachmentFormOpen()) {
+      syncTaskFormAttachmentTaskControls(Boolean(getTaskFormAttachmentTarget().record));
+    }
   }
+  if (attached) {dispatchAttachmentOwnerUpdated(attachment.mode);}
 }
 
-function handleTaskFormAttachmentsTasksUpdated() {
-  if (domRefs.taskFormWrap?.classList.contains("hidden")) {return;}
+function handleTaskFormAttachmentOwnerUpdated() {
+  if (!isAttachmentFormOpen()) {return;}
   void renderTaskFormAttachments();
 }
 
@@ -218,13 +258,14 @@ export function setupTaskFormAttachments() {
   thumbnails?.addEventListener("click", handleTaskFormAttachmentThumbnailClick);
   cleanupFns.push(() => thumbnails?.removeEventListener("click", handleTaskFormAttachmentThumbnailClick));
   if (typeof window !== "undefined") {
-    window.addEventListener?.("skedpal:tasks-updated", handleTaskFormAttachmentsTasksUpdated);
+    window.addEventListener?.("skedpal:tasks-updated", handleTaskFormAttachmentOwnerUpdated);
+    window.addEventListener?.("skedpal:templates-updated", handleTaskFormAttachmentOwnerUpdated);
   }
-  cleanupFns.push(() =>
-    typeof window !== "undefined"
-      ? window.removeEventListener?.("skedpal:tasks-updated", handleTaskFormAttachmentsTasksUpdated)
-      : undefined
-  );
+  cleanupFns.push(() => {
+    if (typeof window === "undefined") {return;}
+    window.removeEventListener?.("skedpal:tasks-updated", handleTaskFormAttachmentOwnerUpdated);
+    window.removeEventListener?.("skedpal:templates-updated", handleTaskFormAttachmentOwnerUpdated);
+  });
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());
     clearTaskFormAttachmentThumbnails();

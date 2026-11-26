@@ -43,8 +43,21 @@ describe("time map layout styles", () => {
     );
     assert.ok(css.includes(".timemap-block-handle--start{left:calc(var(--size-24px) / -2)}"));
     assert.ok(css.includes(".timemap-block-handle--end{right:calc(var(--size-24px) / -2)}"));
-    assert.ok(css.includes(".timemap-block-time-editor{position:absolute;z-index:2;"));
-    assert.ok(css.includes(".timemap-block-time-editor[data-editor-placement=\"below\"]::before{top:calc(var(--size-10px) * -1);border-bottom:var(--size-10px) solid var(--color-slate-900)}"));
     assert.ok(!css.includes(".timemap-block-handle svg"));
+  });
+
+  it("anchors the time editor above clipping containers with a neutral surface and divided footer", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.timemap-block-time-editor:popover-open\s*\{[^}]*position-anchor:--timemap-range-editor-anchor[^}]*position-try-fallbacks:flip-block/);
+    assert.match(css, /\.timemap-block-time-editor\s*\{[^}]*border:[^;]*var\(--dropdown-border\)[^}]*box-shadow:var\(--shadow-tooltip\)/);
+    assert.match(css, /\.timemap-block-time-editor__actions\{[^}]*border-top:[^;]*var\(--task-form-divider\)/);
+  });
+
+  it("gives time dropdowns room for single-line options independently of field width", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.timemap-block-time-editor \.time-picker>\.priority-dropdown__menu\{min-inline-size:min\(var\(--space-9\),calc\(100vw - var\(--space-1\)\)\)/);
+    assert.match(css, /\.timemap-block-time-editor \.time-picker \.priority-dropdown__option\{white-space:nowrap;overflow-wrap:normal\}/);
   });
 });

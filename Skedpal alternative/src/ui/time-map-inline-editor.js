@@ -1,7 +1,8 @@
-import { HOURS_PER_DAY, MINUTES_PER_HOUR, ZERO } from "../constants.js";
+import { ESC_KEY, HOURS_PER_DAY, MINUTES_PER_HOUR, ZERO } from "../constants.js";
 import { buildIconButton } from "./icon-button.js";
+import { setupAnchoredDropdown } from "./dropdown-menu.js";
 import { buildSwitchControl } from "./switch-control.js";
-import { TIME_MAP_MINUTE_STEP, closeIconSvg } from "./constants.js";
+import { TIME_MAP_MINUTE_STEP, closeIconSvg, dayOptions } from "./constants.js";
 import { syncTimeBlockTitleOverrideIndicator } from "./time-map-timeline.js";
 import { formatTimePickerValue, parseTimePickerValue, setupTimePicker } from "./time-picker.js";
 
@@ -138,8 +139,8 @@ function createFallbackControl() {
   text.textContent = "Use as fallback";
   text.setAttribute("data-test-skedpal", "timemap-block-time-editor-fallback-label");
 
-  field.appendChild(control);
   field.appendChild(text);
+  field.appendChild(control);
   return { field, input };
 }
 
@@ -302,7 +303,14 @@ export function createTimeMapInlineEditor({
   editor.setAttribute("data-block-time-editor", "true");
   editor.setAttribute("data-test-skedpal", "timemap-block-time-editor");
   editor.setAttribute("role", "group");
-  editor.setAttribute("aria-label", "Edit time range");
+  const heading = document.createElement("h3");
+  heading.id = "timemap-block-time-editor-heading";
+  heading.className = "timemap-block-time-editor__heading";
+  const dayLabel = dayOptions[Number(block.dataset.block)]?.label;
+  heading.textContent = dayLabel ? `${dayLabel} time range` : "Time range";
+  heading.setAttribute("data-test-skedpal", heading.id);
+  editor.setAttribute("aria-labelledby", heading.id);
+  const cleanupPopover = setupAnchoredDropdown(editor);
 
   const start = createTimeInput("Start", "timemap-block-time-start");
   const end = createTimeInput("End", "timemap-block-time-end", true);
@@ -321,6 +329,7 @@ export function createTimeMapInlineEditor({
   doneButton.textContent = "Done";
   doneButton.setAttribute("data-test-skedpal", "timemap-block-time-editor-done");
   layout.actions.appendChild(doneButton);
+  editor.appendChild(heading);
   editor.appendChild(layout.fields);
   if (layout.titleOverrideField) {
     editor.appendChild(layout.titleOverrideField);
@@ -331,8 +340,16 @@ export function createTimeMapInlineEditor({
     onClose();
   }
 
+  function handleEditorKeydown(event) {
+    if (event.key !== ESC_KEY || event.defaultPrevented) {return;}
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  }
+
   const cleanupRangeCommits = setupTimeEditorRangeCommits({ block, startInput: start.input, endInput: end.input, setTimeBlockMinutes });
   doneButton.addEventListener("click", handleDoneClick);
+  editor.addEventListener("keydown", handleEditorKeydown);
   syncTimeEditorInputs(block, start.input, end.input);
   return {
     node: editor,
@@ -342,7 +359,9 @@ export function createTimeMapInlineEditor({
       start.picker.cleanup();
       end.picker.cleanup();
       layout.cleanup();
+      cleanupPopover();
       doneButton.removeEventListener("click", handleDoneClick);
+      editor.removeEventListener("keydown", handleEditorKeydown);
     }
   };
 }

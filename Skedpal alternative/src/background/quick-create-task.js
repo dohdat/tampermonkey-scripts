@@ -16,6 +16,7 @@ import {
   TWO
 } from "../constants.js";
 import { normalizeTaskCalendarPattern } from "../core/task-calendar-pattern.js";
+import { applyTaskTemplateOrganizationDefaults } from "../core/task-template-organization.js";
 import {
   getAllTasks,
   getAllTaskTemplates,
@@ -368,18 +369,20 @@ export async function quickCreateTask(payload = {}, options = {}) {
     getAllTimeMapsFn(),
     getAllTaskTemplatesFn()
   ]);
-  const task = buildQuickCreateTask({
+  const taskWithSubsectionDefaults = buildQuickCreateTask({
     ...payload,
     tasks,
     settings,
     timeMaps,
     now: options.now || new Date()
   });
+  const taskTemplate = resolveDefaultTaskTemplate(settings, taskWithSubsectionDefaults, taskTemplates);
+  const task = applyTaskTemplateOrganizationDefaults(taskWithSubsectionDefaults, taskTemplate);
   await saveTaskFn(task);
   const subtasks = buildQuickCreateTemplateSubtasks({
     task,
     tasks,
-    taskTemplate: resolveDefaultTaskTemplate(settings, task, taskTemplates),
+    taskTemplate,
     idFn: options.idFn || uuid
   });
   if (subtasks.length) {

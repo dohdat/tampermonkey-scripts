@@ -198,7 +198,8 @@ function resetDom() {
   syncDomRefs();
 }
 
-const { saveTask, saveTaskImage } = await import("../src/data/db.js");
+const { deleteTaskTemplate, getAllTaskTemplates, saveTask, saveTaskImage, saveTaskTemplate } =
+  await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { domRefs } = await import("../src/ui/constants.js");
 
@@ -227,6 +228,7 @@ describe("task form attachments", () => {
   beforeEach(() => {
     resetDom();
     state.tasksCache = [];
+    state.taskFormMode = null;
   });
 
   after(() => {
@@ -269,6 +271,43 @@ describe("task form attachments", () => {
     assert.strictEqual(elementByTestId.get("task-form-attachments").classList.contains("hidden"), true);
     assert.strictEqual(elementByTestId.get("task-form-attach-image").disabled, true);
     assert.strictEqual(elementByTestId.get("task-form-attach-image").classList.contains("hidden"), true);
+  });
+
+  it("attaches images to the saved template or template subtask open in the shared form", async () => {
+    const template = { id: "form-template", subtasks: [{ id: "form-template-child" }] };
+    await saveTaskTemplate(template);
+    state.taskTemplatesCache = [template];
+    const cleanup = setupTaskFormAttachments();
+    const input = domRefs.taskFormAttachmentInput;
+
+    try {
+      for (const [type, subtaskId] of [["template-parent", ""], ["template-subtask", "form-template-child"]]) {
+        state.taskFormMode = { type, templateId: template.id, subtaskId };
+        elementById.get("task-id").value = subtaskId || template.id;
+        await renderTaskFormAttachments();
+        assert.strictEqual(domRefs.taskFormAttachImageBtn.disabled, false);
+        handleTaskFormAttachImageClick({ preventDefault() {} });
+        assert.strictEqual(input.dataset.taskId, subtaskId || template.id);
+        input.files = [{ type: "image/png", name: "template.png" }];
+        await handleTaskFormAttachmentInputChange({ currentTarget: input });
+        await renderTaskFormAttachments();
+
+        const saved = (await getAllTaskTemplates()).find((entry) => entry.id === template.id);
+        const owner = subtaskId ? saved.subtasks[0] : saved;
+        assert.strictEqual(saved.imageIds.length, 1);
+        assert.strictEqual(owner.imageIds.length, 1);
+        assert.deepStrictEqual(
+          domRefs.taskFormAttachmentThumbnails.children.map((button) => button.dataset.taskImageId),
+          owner.imageIds
+        );
+        assert.strictEqual(domRefs.taskFormAttachmentsStatus.textContent, "Attachment added.");
+      }
+    } finally {
+      cleanup();
+      state.taskFormMode = null;
+      state.taskTemplatesCache = [];
+      await deleteTaskTemplate(template.id);
+    }
   });
 
   it("renders saved thumbnails in attachment order and opens the selected image", async () => {

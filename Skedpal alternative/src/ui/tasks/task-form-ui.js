@@ -71,7 +71,7 @@ const {
   taskMinBlockInput,
   taskPriorityInput,
   taskParentIdInput,
-  taskScheduleGroupWrap, taskTitleInput,
+  taskTitleInput,
   taskSectionSelect,
   taskSubsectionSelect,
   taskSectionField,
@@ -171,17 +171,9 @@ function setTaskFormMode(mode) {
   resetTaskListAssistant();
   state.taskFormMode = mode;
   taskTemplateSelect?.closest?.('[data-test-skedpal="task-template-field"]')?.classList.toggle("hidden", Boolean(mode));
-  if (!mode) {
-    setTaskFormCopy(TASK_FORM_COPY); setTaskFormSectionsVisible(true); taskScheduleGroupWrap?.classList.remove("hidden");
-    return;
-  }
-  if (mode.type === "template-parent") {
-    setTaskFormCopy(TEMPLATE_FORM_COPY); setTaskFormSectionsVisible(false); taskScheduleGroupWrap?.classList.add("hidden");
-    return;
-  }
-  if (mode.type === "template-subtask") {
-    setTaskFormCopy(TEMPLATE_SUBTASK_COPY); setTaskFormSectionsVisible(false); taskScheduleGroupWrap?.classList.add("hidden");
-  }
+  setTaskFormSectionsVisible(!mode);
+  const copies = { "template-parent": TEMPLATE_FORM_COPY, "template-subtask": TEMPLATE_SUBTASK_COPY };
+  setTaskFormCopy(copies[mode?.type] || TASK_FORM_COPY);
 }
 
 export function resetTaskFormMode() {
@@ -552,21 +544,6 @@ function resolveTemplateSubtaskParentId(parentId, existingSubtask) {
   return null;
 }
 
-function resolveTemplateSubtaskFormId(subtask) {
-  if (subtask && subtask.id) {return subtask.id;}
-  return uuid();
-}
-
-function resolveTemplateSubtaskFormValues(subtask) {
-  if (subtask) {return buildTemplateFormValues(subtask);}
-  return buildTemplateFormValues({});
-}
-
-function resolveTemplateSubtaskModeId(subtask) {
-  if (subtask && subtask.id) {return subtask.id;}
-  return "";
-}
-
 function resolveTemplateSubtaskTimeMapIds(subtask, template) {
   if (subtask && Array.isArray(subtask.timeMapIds) && subtask.timeMapIds.length) {
     return subtask.timeMapIds;
@@ -577,22 +554,21 @@ function resolveTemplateSubtaskTimeMapIds(subtask, template) {
   return [];
 }
 
+function populateTemplateEditor(record, id, timeMapIds, zoneId) {
+  setTaskFormBasics({ ...buildTemplateFormValues(record), id, zoneId });
+  setTaskCalendarPatternPicker(record || {});
+  void renderTaskFormAttachments(record || null);
+  renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], timeMapIds);
+}
+
 export function openTemplateEditor(template) {
   resetTaskFormMode();
   repeatStore.repeatTarget = "task";
-  const values = buildTemplateFormValues(template);
-  values.id = template?.id || uuid();
-  setTaskFormMode({ type: "template-parent", templateId: values.id });
-  setTaskFormBasics(values);
-  renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);
-  renderTaskZoneOptions(values.zoneId || "");
-  if (taskSubtaskScheduleWrap) {
-    taskSubtaskScheduleWrap.classList.remove("hidden");
-  }
-  if (taskSubtaskScheduleSelect) {
-    const mode = normalizeSubtaskScheduleMode(template?.subtaskScheduleMode);
-    taskSubtaskScheduleSelect.value = mode;
-  }
+  const id = template?.id || uuid();
+  setTaskFormMode({ type: "template-parent", templateId: id });
+  populateTemplateEditor(template, id, template?.timeMapIds || [], template?.zoneId || "");
+  syncTaskEditScheduling(template || {}, false);
+  syncTaskCustomSelects();
   openTaskForm({ propertyLayout: true });
 }
 
@@ -600,21 +576,15 @@ export function openTemplateSubtaskEditor(template, subtask, parentSubtaskId = n
   if (!template) {return;}
   resetTaskFormMode();
   repeatStore.repeatTarget = "task";
-  const values = resolveTemplateSubtaskFormValues(subtask);
-  values.id = resolveTemplateSubtaskFormId(subtask);
-  const resolvedParentId = resolveTemplateSubtaskParentId(parentSubtaskId, subtask);
   setTaskFormMode({
     type: "template-subtask",
     templateId: template.id,
-    subtaskId: resolveTemplateSubtaskModeId(subtask),
-    subtaskParentId: resolvedParentId
+    subtaskId: subtask?.id || "",
+    subtaskParentId: resolveTemplateSubtaskParentId(parentSubtaskId, subtask)
   });
-  setTaskFormBasics(values);
   const timeMapIds = resolveTemplateSubtaskTimeMapIds(subtask, template);
-  renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], timeMapIds);
-  renderTaskZoneOptions(values.zoneId || template?.zoneId || "");
-  if (taskSubtaskScheduleWrap) {
-    taskSubtaskScheduleWrap.classList.add("hidden");
-  }
+  populateTemplateEditor(subtask, subtask?.id || uuid(), timeMapIds, subtask?.zoneId || template.zoneId || "");
+  setTaskSubtaskScheduleMode(normalizeSubtaskScheduleMode(subtask?.subtaskScheduleMode));
+  syncTaskCustomSelects();
   openTaskForm({ propertyLayout: true });
 }

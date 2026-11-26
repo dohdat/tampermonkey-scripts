@@ -13,6 +13,7 @@ import {
   uuid
 } from "../utils.js";
 import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
+import { getTaskTemplateOrganization } from "../../core/task-template-organization.js";
 
 function orFallback(value, fallback) {
   return value || fallback;
@@ -45,6 +46,7 @@ function normalizeTemplateInput(template) {
     repeat: orFallback(safe.repeat, { ...DEFAULT_TASK_REPEAT }),
     timeMapIds: toArray(safe.timeMapIds),
     zoneId: orFallback(safe.zoneId, ""),
+    organization: getTaskTemplateOrganization(safe),
     availabilityRules: toArray(safe.availabilityRules).map((rule) => ({ ...rule })),
     timeMapOverrides: normalizeTimeMapOverrides(safe.timeMapOverrides),
     subtaskParentId: orFallback(safe.subtaskParentId, null),
@@ -139,6 +141,7 @@ function buildTaskFromTemplate(template, overrides) {
     link: orFallback(template.link, ""),
     timeMapIds: toArray(template.timeMapIds),
     zoneId: orFallback(template.zoneId, ""),
+    ...template.organization,
     availabilityRules: toArray(template.availabilityRules).map((rule) => ({ ...rule })),
     timeMapOverrides: normalizeTimeMapOverrides(template.timeMapOverrides),
     section: orFallback(overrides.sectionId, ""),

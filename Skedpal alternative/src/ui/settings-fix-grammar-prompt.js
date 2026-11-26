@@ -1,4 +1,4 @@
-import { DEFAULT_FIX_GRAMMAR_PROMPT, domRefs } from "./constants.js";
+import { DEFAULT_FIX_GRAMMAR_PROMPT, domRefs, ICON_BUTTON_VARIANT_DEFAULT } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { state } from "./state/page-state.js";
 import { resolveFixGrammarPrompt } from "./tasks/task-grammar-feature.js";
@@ -18,6 +18,7 @@ export function initFixGrammarPromptDialog(persistSettings) {
   buildIconButton({
     button: editButton,
     preset: "edit",
+    variant: ICON_BUTTON_VARIANT_DEFAULT,
     label: "Edit Fix grammar prompt",
     iconTestId: "fix-grammar-prompt-edit-icon",
     labelTestId: "fix-grammar-prompt-edit-label"

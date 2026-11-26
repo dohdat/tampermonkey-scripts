@@ -38,6 +38,7 @@ describe("Fix grammar prompt settings", () => {
       edit: domRefs.fixGrammarPromptEditButton
     };
     const edit = createControl();
+    edit.className = "settings-list-action";
     const saveButton = createControl();
     const cancel = createControl();
     const status = createControl();
@@ -73,6 +74,7 @@ describe("Fix grammar prompt settings", () => {
         await saveSettings(state.settingsCache);
         saves += 1;
       });
+      assert.strictEqual(edit.className, "settings-list-action");
 
       const open = edit.listeners.get("click");
       const submit = () => form.listeners.get("submit")({ preventDefault() {} });

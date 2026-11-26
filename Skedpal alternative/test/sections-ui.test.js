@@ -270,6 +270,7 @@ const elementIds = [
   "task-notes-editor",
   "task-notes",
   "task-duration",
+  "task-duration-sync",
   "task-min-block",
   "task-priority",
   "task-deadline",
@@ -389,13 +390,14 @@ installDomStubs();
 const { state } = await import("../src/ui/state/page-state.js");
 const { domRefs } = await import("../src/ui/constants.js");
 const { repeatStore } = await import("../src/ui/repeat.js");
-const { getAllTasks, getSettings, saveSettings, saveTask } = await import("../src/data/db.js");
+const { deleteTaskTemplate, getAllTaskTemplates, getAllTasks, getSettings, saveSettings, saveTask } = await import("../src/data/db.js");
 const originalTaskFormDomRefs = {
   taskFormWrap: domRefs.taskFormWrap,
   taskToggle: domRefs.taskToggle,
   taskTitleInput: domRefs.taskTitleInput,
   taskLinkInput: domRefs.taskLinkInput,
   taskDurationInput: domRefs.taskDurationInput,
+  taskDurationSyncBtn: domRefs.taskDurationSyncBtn,
   taskDeadlineInput: domRefs.taskDeadlineInput,
   taskStartFromInput: domRefs.taskStartFromInput,
   taskPriorityInput: domRefs.taskPriorityInput,
@@ -489,6 +491,7 @@ function wireDomRefs() {
   domRefs.taskTitleInput = elementMap.get("task-title");
   domRefs.taskLinkInput = elementMap.get("task-link");
   domRefs.taskDurationInput = elementMap.get("task-duration");
+  domRefs.taskDurationSyncBtn = elementMap.get("task-duration-sync");
   domRefs.taskDeadlineInput = elementMap.get("task-deadline");
   domRefs.taskDeadlineClearBtn = elementMap.get("task-deadline-clear");
   domRefs.taskStartFromInput = elementMap.get("task-start-from");
@@ -539,6 +542,8 @@ const sectionsDataModule = await import("../src/ui/sections-data.js");
 const { formatTemplateDate, hasRequiredTimeMapSelection } = await import("../src/ui/sections-helpers.js");
 const { handleSectionSubsectionActions } = await import("../src/ui/tasks/task-list-section-actions.js");
 const { promptForSubsectionHoldUntil } = await import("../src/ui/tasks/subsection-hold-date-picker.js");
+const { setupTaskDurationControls } = await import("../src/ui/tasks/task-duration-listeners.js");
+const { handleTaskSubmit } = await import("../src/ui/tasks/tasks-actions.js");
 const { SUBSECTION_HOLD_UNTIL_RELEASE } = await import("../src/constants.js");
 const {
   handleTaskTitleInputBackspace,
@@ -3158,6 +3163,46 @@ describe("sections ui", () => {
     openTemplateEditor();
     openTemplateSubtaskEditor({ id: "tpl-4" }, { title: "No maps child" });
     assert.strictEqual(elementMap.get("task-title").value, "No maps child");
+  });
+
+  it("keeps duration sync off after saving and reopening templates and their subtasks", async () => {
+    state.tasksTimeMapsCache = [{ id: "tm-1", name: "Morning" }];
+    const sharedValues = { durationMin: 30, minBlockMin: 30, timeMapIds: ["tm-1"] };
+    let template = {
+      ...sharedValues,
+      id: "template-duration-sync",
+      title: "Template",
+      subtasks: [{ ...sharedValues, id: "child-duration-sync", title: "Child" }]
+    };
+    const syncButton = domRefs.taskDurationSyncBtn;
+    const cleanup = setupTaskDurationControls({
+      syncButton,
+      durationInput: domRefs.taskDurationInput,
+      minBlockInput: domRefs.taskMinBlockInput
+    });
+
+    try {
+      for (const openEditor of [openTemplateEditor, (record) => openTemplateSubtaskEditor(record, record.subtasks[0])]) {
+        state.taskTemplatesCache = [template];
+        openEditor(template);
+        assert.strictEqual(syncButton.getAttribute("aria-pressed"), "true");
+        syncButton._handlers.click({ preventDefault() {} });
+        assert.strictEqual(syncButton.getAttribute("aria-pressed"), "false");
+
+        await handleTaskSubmit({ preventDefault() {} });
+        template = (await getAllTaskTemplates()).find((record) => record.id === "template-duration-sync");
+        assert.ok(template);
+        openEditor(template);
+
+        assert.strictEqual(syncButton.getAttribute("aria-pressed"), "false");
+        assert.strictEqual(domRefs.taskDurationInput.value, "30m");
+        assert.strictEqual(domRefs.taskMinBlockInput.value, "30m");
+      }
+    } finally {
+      cleanup();
+      resetTaskForm(true);
+      await deleteTaskTemplate("template-duration-sync");
+    }
   });
 
   it("uses the task property layout for new and existing templates and their subtasks", () => {

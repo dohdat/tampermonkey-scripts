@@ -81,6 +81,7 @@ export function buildTemplateFormValues(template) {
   return {
     id: "",
     parentId: "",
+    syncMinBlockToDuration: template?.syncMinBlockToDuration,
     ...buildCommonFormValues(template)
   };
 }

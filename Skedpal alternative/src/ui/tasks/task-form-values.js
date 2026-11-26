@@ -27,6 +27,7 @@ export function getTaskFormValues() {
     durationMin: parseMinutesInputValue(document.getElementById("task-duration").value),
     minBlockMin:
       parseMinutesInputValue(domRefs.taskMinBlockInput.value) || DEFAULT_TASK_MIN_BLOCK_MIN,
+    syncMinBlockToDuration: domRefs.taskDurationSyncBtn?.getAttribute("aria-pressed") === "true",
     priority: Number(document.getElementById("task-priority").value),
     deadline: domRefs.taskDeadlineInput.value,
     deadlineNotification: readTaskDeadlineNotificationState(),

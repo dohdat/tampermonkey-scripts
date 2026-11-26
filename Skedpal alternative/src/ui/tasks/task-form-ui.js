@@ -69,7 +69,6 @@ const {
   taskLinkClearBtn,
   taskDurationInput,
   taskMinBlockInput,
-  taskDurationSyncBtn,
   taskPriorityInput,
   taskParentIdInput,
   taskScheduleGroupWrap, taskTitleInput,
@@ -233,8 +232,11 @@ function getTaskGuestEmails(task) {
   return Array.isArray(task?.guestEmails) ? task.guestEmails : [];
 }
 
-function setTaskDurationSyncValue(durationMin, minBlockMin) {
-  setTaskDurationSyncButtonState(taskDurationSyncBtn, Number(durationMin) === Number(minBlockMin));
+function setTaskDurationSyncValue(durationMin, minBlockMin, syncMinBlockToDuration) {
+  setTaskDurationSyncButtonState(
+    domRefs.taskDurationSyncBtn,
+    syncMinBlockToDuration ?? (Number(durationMin) === Number(minBlockMin))
+  );
 }
 
 function notifyPriorityChange() {
@@ -310,6 +312,7 @@ function setTaskFormBasics({
   createdAt = "",
   durationMin = DEFAULT_TASK_DURATION_MIN,
   minBlockMin = DEFAULT_TASK_MIN_BLOCK_MIN,
+  syncMinBlockToDuration,
   priority = DEFAULT_TASK_PRIORITY,
   deadline = "",
   startFrom = "",
@@ -334,7 +337,8 @@ function setTaskFormBasics({
   setMinutesInputValue(taskMinBlockInput, minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
   setTaskDurationSyncValue(
     durationMin || DEFAULT_TASK_DURATION_MIN,
-    minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN
+    minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN,
+    syncMinBlockToDuration
   );
   document.getElementById("task-priority").value = String(priority || DEFAULT_TASK_PRIORITY);
   applyPrioritySelectColor(taskPriorityInput);

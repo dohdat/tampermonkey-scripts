@@ -1,6 +1,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
+const { buildReviewPrompt, getLocalReviewRepositoryPath } = require("./code-review.js");
+const { getZedSubmitShortcut, launchZedReview } = require("./zed-review-launcher.js");
 
 const CODEX_SANDBOX_MODE = "danger-full-access";
 const CODEX_APPROVAL_POLICY = "never";
@@ -11,6 +13,7 @@ const CODEX_MCP_OVERRIDES = [
 ];
 const DEFAULT_WINDOW_TITLE = "codex-review";
 const LAST_PROMPT_FILE_PATH = path.join(__dirname, "codex-review-last-prompt.txt");
+const GITLAB_REVIEW_ORIGIN = "https://cd.splunkdev.com";
 const SESSION_MODE_FLAG = "--run-session";
 const REMOTE_SESSION_MODE_FLAG = "--run-remote-session";
 const WINDOWS_TERMINAL_WINDOW_TARGET = "0";
@@ -63,12 +66,48 @@ function parseProtocolUrl(protocolUrl) {
     throw new Error("Missing cwd.");
   }
 
+  const repositoryUrl = parsedUrl.searchParams.get("repository") || "";
+  const localPath = path.resolve(cwd);
+  const remote = parsedUrl.searchParams.get("remote") === "1";
+  const launcher = parsedUrl.searchParams.get("launcher") === "zed" ? "zed" : "cli";
+  const zedReview = launcher === "zed" && parsedUrl.searchParams.has("branch")
+    ? getZedReview(parsedUrl, localPath, repositoryUrl, remote)
+    : null;
+  if (launcher === "zed" && remote && !zedReview) {
+    throw new Error("Remote Zed requires GitLab review details.");
+  }
+
   return {
-    cwd: path.resolve(cwd),
+    cwd: localPath,
+    launcher,
     prompt: parsedUrl.searchParams.get("prompt") || "",
-    remote: parsedUrl.searchParams.get("remote") === "1",
-    repositoryUrl: parsedUrl.searchParams.get("repository") || "",
+    remote,
+    repositoryUrl,
+    zedReview,
     title: sanitizeWindowTitle(parsedUrl.searchParams.get("title")),
+  };
+}
+
+function getZedReview(protocolUrl, cwd, repositoryUrl, remote) {
+  const project = protocolUrl.searchParams.get("project") || "";
+  const branch = protocolUrl.searchParams.get("branch") || "";
+  const base = protocolUrl.searchParams.get("base") || "";
+  const author = protocolUrl.searchParams.get("author") || "";
+  const reviewMode = protocolUrl.searchParams.get("mode");
+  const safeRef = /^[\p{L}\p{N}_][\p{L}\p{N}_./@+-]{0,299}$/u;
+
+  // The protocol can be opened by other sites. Only structured GitLab reviews can start an agent.
+  if (protocolUrl.hostname !== "open" || !/^(?:[\w-][\w.-]*\/)+[\w-][\w.-]*$/u.test(project) ||
+      repositoryUrl !== `${GITLAB_REVIEW_ORIGIN}/${project}.git` ||
+      cwd.toLowerCase() !== path.resolve(getLocalReviewRepositoryPath(project)).toLowerCase() ||
+      !branch || !base || !/^[\w.-]{1,255}$/u.test(author) ||
+      !["make-changes", "review-only"].includes(reviewMode)) {
+    throw new Error("Invalid GitLab review launch details.");
+  }
+
+  return {
+    prompt: buildReviewPrompt(branch, author, base, { reviewMode, remote, gitLabProjectPath: project }),
+    submit: safeRef.test(branch) && safeRef.test(base),
   };
 }
 
@@ -125,21 +164,29 @@ function buildEnsureLocalRepositoryCommand(cwd, repositoryUrl) {
   ].join(" ");
 }
 
-function findCodexCommand(searchPath) {
+function findCommandOnPath(executable, searchPath) {
   const pathValue = searchPath || process.env.PATH || "";
   const searchDirs = pathValue.split(path.delimiter).filter(Boolean);
 
   for (const dirPath of searchDirs) {
-    const candidate = path.join(dirPath, "codex.cmd");
+    const candidate = path.join(dirPath, executable);
     if (fs.existsSync(candidate)) {
       return candidate;
     }
   }
 
-  return "codex.cmd";
+  return null;
 }
 
-function findCodexInvocation(searchPath) {
+function findCodexCommand(searchPath) {
+  return findCommandOnPath("codex.cmd", searchPath) || "codex.cmd";
+}
+
+function findCodexInvocation(searchPath, configuredPath = process.env.CODEX_CLI_PATH) {
+  const configuredExe = configuredPath && /\.exe$/iu.test(configuredPath) && fs.existsSync(configuredPath);
+  const nativeExe = configuredExe ? configuredPath : findCommandOnPath("codex.exe", searchPath);
+  if (nativeExe) return { commandPath: nativeExe, scriptPath: null };
+
   const codexCommandPath = findCodexCommand(searchPath);
   const codexDirPath =
     codexCommandPath && codexCommandPath !== "codex.cmd"
@@ -157,9 +204,9 @@ function findCodexInvocation(searchPath) {
       "codex.js",
     );
 
-    if (fs.existsSync(nodeExePath) && fs.existsSync(codexScriptPath)) {
+    if (fs.existsSync(codexScriptPath)) {
       return {
-        commandPath: nodeExePath,
+        commandPath: fs.existsSync(nodeExePath) ? nodeExePath : process.execPath,
         scriptPath: codexScriptPath,
       };
     }
@@ -190,6 +237,18 @@ function buildCodexBaseArgs(cwd) {
   );
 }
 
+function buildEnsureRemoteRepositoryCommand(remoteRepositoryPath, repositoryUrl) {
+  if (!repositoryUrl) return "";
+
+  const checkout = "'" + escapeBashSingleQuoted(remoteRepositoryPath) + "'";
+  const root = "'" + escapeBashSingleQuoted(path.posix.dirname(remoteRepositoryPath)) + "'";
+  const repo = "'" + escapeBashSingleQuoted(repositoryUrl) + "'";
+  return `if [ ! -e ${checkout} ]; then ` +
+    `mkdir -p ${root} && git clone ${repo} ${checkout} || exit $?; ` +
+    `elif ! git -C ${checkout} rev-parse --is-inside-work-tree >/dev/null 2>&1; then ` +
+    "echo 'The repository directory exists but is not a Git checkout.' >&2; exit 1; fi; ";
+}
+
 function buildRemoteCodexCommand(promptText = "", repositoryUrl = "") {
   const remoteRepositoryPath = getRemoteRepositoryPath(repositoryUrl);
   const codexParts = [
@@ -206,15 +265,8 @@ function buildRemoteCodexCommand(promptText = "", repositoryUrl = "") {
     codexParts.push("-- '" + escapeBashSingleQuoted(promptText) + "'");
   }
 
-  const ensureRepositoryCommand = repositoryUrl
-    ? "if [ ! -e '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' ]; then " +
-      "mkdir -p '" + escapeBashSingleQuoted(path.posix.dirname(remoteRepositoryPath)) + "' && " +
-      "git clone '" + escapeBashSingleQuoted(repositoryUrl) + "' '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' || exit $?; " +
-      "elif ! git -C '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' rev-parse --is-inside-work-tree >/dev/null 2>&1; then " +
-      "echo 'The repository directory exists but is not a Git checkout.' >&2; exit 1; fi; "
-    : "";
-
-  return ensureRepositoryCommand + "cd '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' && { " +
+  return buildEnsureRemoteRepositoryCommand(remoteRepositoryPath, repositoryUrl) +
+    "cd '" + escapeBashSingleQuoted(remoteRepositoryPath) + "' && { " +
     "if [ -s \"$HOME/.nvm/nvm.sh\" ]; then . \"$HOME/.nvm/nvm.sh\"; nvm use --silent default >/dev/null 2>&1; fi; " +
     "CODEX_BIN=\"$(command -v codex)\" && " +
     "test -n \"$CODEX_BIN\" || { echo 'codex was not found on the remote PATH' >&2; exit 127; }; " +
@@ -443,8 +495,33 @@ function runRemoteCodexSession(promptFilePath, repositoryUrl, spawnFn = spawn) {
   );
 }
 
-function launchFromProtocol(protocolUrl, spawnFn = spawn) {
-  const { cwd, prompt, remote, repositoryUrl, title } = parseProtocolUrl(protocolUrl);
+function findZedCommand() {
+  const installDir = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs", "Zed", "bin");
+  return findCommandOnPath("zed.exe") || (installDir && findCommandOnPath("zed.exe", installDir)) || "zed.exe";
+}
+
+
+function getRemoteZedWorkspace(repositoryUrl) {
+  const checkout = getRemoteRepositoryPath(repositoryUrl);
+  const command = buildEnsureRemoteRepositoryCommand(checkout, repositoryUrl) +
+    "cd '" + escapeBashSingleQuoted(checkout) + "' && printf '%s\\n' \"${USER:-}\" && pwd -P";
+  const url = new URL(`ssh://${REMOTE_CODEX_HOST}/`);
+  url.pathname = checkout;
+  return { url: url.href, prepareCommand: buildSshRemoteCommand(command) };
+}
+
+function launchFromProtocol(protocolUrl, spawnFn = spawn, execFile = execFileSync) {
+  const { cwd, launcher, prompt, remote, repositoryUrl, zedReview, title } = parseProtocolUrl(protocolUrl);
+  if (launcher === "zed") {
+    return launchZedReview({
+      zed: findZedCommand(),
+      cwd,
+      prompt: zedReview?.prompt || prompt,
+      repositoryUrl,
+      submitReview: zedReview?.submit,
+      remoteWorkspace: remote ? getRemoteZedWorkspace(repositoryUrl) : null,
+    }, execFile);
+  }
   return launchCodexSession(cwd, title, prompt, spawnFn, { remote, repositoryUrl });
 }
 
@@ -484,6 +561,7 @@ module.exports = {
   buildRemoteSessionCommand,
   buildSessionCommand,
   findCodexInvocation,
+  getZedSubmitShortcut,
   buildLauncherArgs,
   buildWindowsTerminalArgs,
   encodePowerShellCommand,

@@ -35,12 +35,14 @@ class FakeElement {
   }
 
   appendChild(child) {
+    child.remove();
     child.parentElement = this;
     this.children.push(child);
     return child;
   }
 
   insertBefore(child, referenceChild) {
+    child.remove();
     child.parentElement = this;
     const index = referenceChild ? this.children.indexOf(referenceChild) : -1;
     if (index === -1) this.children.push(child);
@@ -248,23 +250,92 @@ test("buildFreshPreviewUrl bypasses cached preview responses without changing th
   }
 });
 
-test("flow button labels keep local and remote flows separate", () => {
-  assert.equal(
-    GitLabAutoReviewers.getPowerShellFlowButtonLabel(),
-    "Open the PowerShell flow",
-  );
-  assert.equal(
-    GitLabAutoReviewers.getPowerShellFlowButtonTitle(),
-    "Open the PowerShell review flow for this merge request",
-  );
-  assert.equal(
-    GitLabAutoReviewers.getRemoteFlowButtonLabel(),
-    "Open remote flow",
-  );
-  assert.equal(
-    GitLabAutoReviewers.getRemoteFlowButtonTitle(),
-    "Open the remote PowerShell review flow for this merge request",
-  );
+test("the local review starts in Zed and switches to CLI independently of review mode", async () => {
+  const originalDocument = global.document;
+  const originalWindow = global.window;
+  const originalClipboard = Object.getOwnPropertyDescriptor(global.navigator, "clipboard");
+  const reviewerBlock = new FakeElement("div");
+  const author = new FakeElement("a");
+  const branch = new FakeElement("a");
+  const launches = [];
+  const prompts = [];
+  const event = { stopPropagation() {}, preventDefault() {} };
+  author.setAttribute("data-username", "ddo");
+  branch.textContent = "test-review-branch";
+
+  Object.defineProperty(global.navigator, "clipboard", {
+    configurable: true,
+    value: { async writeText(prompt) { prompts.push(prompt); } },
+  });
+  global.window = { location: {
+    origin: "https://cd.splunkdev.com",
+    pathname: "/observability/shared/olly/-/merge_requests/123",
+  } };
+  global.document = {
+    body: new FakeElement("body"),
+    title: "Review launcher",
+    createElement(tagName) {
+      const element = new FakeElement(tagName);
+      if (tagName === "a") element.click = () => launches.push(new URL(element.href));
+      return element;
+    },
+    querySelector(selector) {
+      if (selector === ".block.reviewer") return reviewerBlock;
+      if (selector === ".author-link[data-username]") return author;
+      return null;
+    },
+    querySelectorAll: (selector) => selector === "a.ref-container" ? [branch] : [],
+  };
+
+  try {
+    GitLabAutoReviewers.addCustomButtons();
+    const toolbar = reviewerBlock.querySelector('[data-auto-reviewers-role="toolbar"]');
+    const local = toolbar.querySelector('[data-auto-reviewers-role="launch"]');
+    const remote = toolbar.querySelector('[data-auto-reviewers-role="remote-launch"]');
+    const [zed, cli] = toolbar.querySelectorAll('[data-auto-reviewers-role="launcher-option"]');
+    const [makeChanges, reviewOnly] = toolbar.querySelectorAll('[data-auto-reviewers-role="review-mode-option"]');
+    const select = (radio) => toolbar.onchange({ target: radio, currentTarget: toolbar });
+
+    assert.equal(zed.checked, true);
+    assert.equal(cli.checked, false);
+    assert.equal(makeChanges.checked, true);
+    assert.equal(local.textContent, "Open in Zed (local)");
+    assert.equal(remote.textContent, "Remote Zed");
+    await local.onclick(event);
+
+    select(reviewOnly);
+    await remote.onclick(event);
+    select(cli);
+    assert.equal(local.textContent, "Open in CLI");
+    assert.equal(remote.textContent, "Remote CLI");
+    await local.onclick(event);
+    await remote.onclick(event);
+
+    assert.deepEqual(launches.map((url) => url.searchParams.get("launcher")), ["zed", "zed", "cli", "cli"]);
+    assert.deepEqual(launches.map((url) => url.searchParams.get("remote")), [null, "1", null, "1"]);
+    assert.ok(launches.every((url) => !url.searchParams.has("prompt")));
+    assert.deepEqual(["branch", "base", "author", "mode"].map((field) => launches[0].searchParams.get(field)),
+      ["test-review-branch", "develop", "ddo", "make-changes"]);
+    assert.equal(launches[1].searchParams.get("branch"), "test-review-branch");
+    assert.equal(launches[1].searchParams.get("mode"), "review-only");
+    assert.ok(launches.slice(2).every((url) => !url.searchParams.has("branch")));
+    assert.match(prompts[0], /Address and implement all review feedback/u);
+    assert.match(prompts[1], /Review only\. Do not modify files/u);
+    assert.match(prompts[2], /Review only\. Do not modify files/u);
+    assert.match(prompts[3], /Review only\. Do not modify files/u);
+
+    select(zed);
+    select(makeChanges);
+    toolbar.isConnected = false;
+    toolbar.remove();
+    GitLabAutoReviewers.addCustomButtons();
+    assert.equal(toolbar.onchange, null);
+  } finally {
+    global.document = originalDocument;
+    global.window = originalWindow;
+    if (originalClipboard) Object.defineProperty(global.navigator, "clipboard", originalClipboard);
+    else delete global.navigator.clipboard;
+  }
 });
 
 test("addCustomButtons includes the reviewer action", () => {
@@ -295,6 +366,78 @@ test("addCustomButtons includes the reviewer action", () => {
   assert.equal(reviewerButton.dataset.testSkedpal, "gitlab-add-reviewers");
   assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="environment-group"]'));
   assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="approval-group"]'));
+});
+
+test("the review panel docks inside the scroll track and returns to the sidebar as space shrinks", () => {
+  const originalDocument = global.document;
+  const originalWindow = global.window;
+  const reviewerBlock = new FakeElement("div");
+  const sidebar = new FakeElement("aside");
+  const overview = new FakeElement("div");
+  const scrollPanel = new FakeElement("div");
+  const body = new FakeElement("body");
+  const viewport = { clientWidth: 740 };
+  const observed = [];
+  let activeReviewerBlock = reviewerBlock;
+  let resize;
+  let disconnected = false;
+
+  body.appendChild(scrollPanel);
+  scrollPanel.appendChild(overview);
+  overview.appendChild(sidebar);
+  sidebar.appendChild(reviewerBlock);
+  scrollPanel.clientLeft = 1;
+  scrollPanel.clientWidth = 690;
+  scrollPanel.getBoundingClientRect = () => ({ left: 7.5, right: 714 });
+  sidebar.getBoundingClientRect = () => ({ width: 290, right: 392 });
+  reviewerBlock.isConnected = true;
+  reviewerBlock.closest = (selector) => selector === ".right-sidebar-merge-requests" ? sidebar : null;
+  sidebar.closest = (selector) => selector === ".js-static-panel-inner" ? scrollPanel : null;
+  global.window = {
+    ResizeObserver: class {
+      constructor(callback) { resize = callback; }
+      observe(element) { observed.push(element); }
+      disconnect() { disconnected = true; }
+    },
+  };
+  global.document = {
+    body,
+    documentElement: viewport,
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelector: (selector) => selector === ".block.reviewer" ? activeReviewerBlock : null,
+    querySelectorAll: () => [],
+  };
+
+  try {
+    GitLabAutoReviewers.addCustomButtons();
+    const panel = body.querySelector('[data-auto-reviewers-role="toolbar"]');
+    assert.equal(panel.parentElement, body);
+    assert.equal(panel.dataset.placement, "right");
+    assert.equal(panel.style.right, "54px");
+    assert.ok(observed.includes(scrollPanel));
+
+    scrollPanel.clientWidth = 675;
+    resize();
+    assert.equal(panel.parentElement, reviewerBlock);
+    assert.equal(panel.dataset.placement, "inline");
+    assert.equal(panel.style.right, "");
+
+    scrollPanel.clientWidth = 690;
+    resize();
+    GitLabAutoReviewers.addCustomButtons();
+    assert.equal(panel.parentElement, body);
+    assert.deepEqual(body.querySelectorAll('[data-auto-reviewers-role="toolbar"]'), [panel]);
+
+    activeReviewerBlock = null;
+    GitLabAutoReviewers.addCustomButtons();
+    resize();
+    assert.equal(panel.parentElement, null);
+    assert.equal(panel.onchange, null);
+    assert.equal(disconnected, true);
+  } finally {
+    global.document = originalDocument;
+    global.window = originalWindow;
+  }
 });
 
 test("syncApproveButton adds a styled proxy for GitLab's native action", () => {

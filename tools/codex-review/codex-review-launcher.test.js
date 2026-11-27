@@ -1,5 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { createHash } = require("node:crypto");
+const { DatabaseSync } = require("node:sqlite");
+const { findLiveSshWorkspace, isActiveSshWorkspace, resolveSshCheckout } = require("./zed-ssh-workspace.js");
 
 const {
   CODEX_APPROVAL_POLICY,
@@ -25,6 +31,7 @@ const {
   encodePowerShellCommand,
   findCodexCommand,
   findCodexInvocation,
+  getZedSubmitShortcut,
   launchFromProtocol,
   parseProtocolUrl,
   runRemoteCodexSession,
@@ -40,6 +47,7 @@ test("parseProtocolUrl reads the cwd from the custom protocol URL", () => {
   assert.equal(parsed.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
   assert.equal(parsed.title, DEFAULT_WINDOW_TITLE);
   assert.equal(parsed.remote, false);
+  assert.equal(parsed.launcher, "cli");
 });
 
 test("parseProtocolUrl reads the window title from the protocol URL", () => {
@@ -231,56 +239,56 @@ test("encodePowerShellCommand produces a PowerShell-safe encoded payload", () =>
   );
 });
 
-test("findCodexCommand returns codex.cmd when it exists on PATH", () => {
-  const commandPath = findCodexCommand("C:\\nvm4w\\nodejs");
+function makeLauncherFixture(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "codex-review-test-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
 
-  assert.equal(commandPath, "C:\\nvm4w\\nodejs\\codex.cmd");
+test("findCodexCommand returns codex.cmd when it exists on PATH", (t) => {
+  const installDir = makeLauncherFixture(t);
+  const shim = path.join(installDir, "codex.cmd");
+  fs.writeFileSync(shim, "");
+
+  assert.equal(findCodexCommand(installDir), shim);
 });
 
-test("findCodexInvocation resolves node.exe and codex.js when installed globally", () => {
-  const invocation = findCodexInvocation("C:\\nvm4w\\nodejs");
+test("findCodexInvocation resolves node.exe and codex.js when installed globally", (t) => {
+  const installDir = makeLauncherFixture(t);
+  const node = path.join(installDir, "node.exe");
+  const script = path.join(installDir, "node_modules", "@openai", "codex", "bin", "codex.js");
+  fs.mkdirSync(path.dirname(script), { recursive: true });
+  fs.writeFileSync(path.join(installDir, "codex.cmd"), "");
+  fs.writeFileSync(node, "");
+  fs.writeFileSync(script, "");
 
-  assert.equal(invocation.commandPath, "C:\\nvm4w\\nodejs\\node.exe");
-  assert.equal(
-    invocation.scriptPath,
-    "C:\\nvm4w\\nodejs\\node_modules\\@openai\\codex\\bin\\codex.js",
-  );
+  assert.deepEqual(findCodexInvocation(installDir, ""), { commandPath: node, scriptPath: script });
 });
 
-test("runCodexSession spawns codex with prompt protected behind --", () => {
-  const originalExistsSync = require("node:fs").existsSync;
-  const originalReadFileSync = require("node:fs").readFileSync;
+test("runCodexSession uses the configured Codex executable and protects the prompt behind --", (t) => {
+  const directory = makeLauncherFixture(t);
+  const codex = path.join(directory, "codex.exe");
+  const promptFile = path.join(directory, "prompt.txt");
+  const previousCodexPath = process.env.CODEX_CLI_PATH;
   let launched = null;
 
-  require("node:fs").existsSync = (filePath) => {
-    if (filePath === LAST_PROMPT_FILE_PATH) return true;
-    return originalExistsSync(filePath);
-  };
-  require("node:fs").readFileSync = (filePath, encoding) => {
-    if (filePath === LAST_PROMPT_FILE_PATH && encoding === "utf8") {
-      return 'prompt with "quoted" text';
-    }
-    return originalReadFileSync(filePath, encoding);
-  };
+  fs.writeFileSync(codex, "");
+  fs.writeFileSync(promptFile, 'prompt with "quoted" text');
+  process.env.CODEX_CLI_PATH = codex;
+  t.after(() => {
+    if (previousCodexPath === undefined) delete process.env.CODEX_CLI_PATH;
+    else process.env.CODEX_CLI_PATH = previousCodexPath;
+  });
 
-  try {
-    runCodexSession(
-      "C:\\Users\\datd\\Repos\\app-itsi",
-      LAST_PROMPT_FILE_PATH,
-      (command, args, options) => {
-        launched = { command, args, options };
-        return {};
-      },
-    );
-  } finally {
-    require("node:fs").existsSync = originalExistsSync;
-    require("node:fs").readFileSync = originalReadFileSync;
-  }
+  runCodexSession(directory, promptFile, (command, args, options) => {
+    launched = { command, args, options };
+    return {};
+  });
 
-  assert.equal(launched.command, "C:\\nvm4w\\nodejs\\node.exe");
-  assert.equal(launched.options.cwd, "C:\\Users\\datd\\Repos\\app-itsi");
+  assert.equal(launched.command, codex);
+  assert.equal(launched.options.cwd, directory);
   assert.equal(launched.options.stdio, "inherit");
-  assert.equal(launched.args[0], "C:\\nvm4w\\nodejs\\node_modules\\@openai\\codex\\bin\\codex.js");
+  assert.equal(launched.args[0], "-s");
   assert.equal(launched.args[launched.args.length - 2], "--");
   assert.equal(launched.args[launched.args.length - 1], 'prompt with "quoted" text');
 });
@@ -409,11 +417,211 @@ test("launchFromProtocol passes the review prompt into the PowerShell session", 
   assert.doesNotMatch(decodedCommand, /Get-Clipboard -Raw/u);
 });
 
+test("launchFromProtocol opens the Zed workspace and drafts the full clipboard prompt", (t) => {
+  const cwd = makeLauncherFixture(t);
+  const prompt = "Review & verify the branch.\n\nExamples: café, 🔎.\n" + "Detailed instructions. ".repeat(500);
+  const calls = [];
+  const url = new URL("codex-review://open");
+  url.search = new URLSearchParams({ cwd, launcher: "zed" });
+
+  launchFromProtocol(url.href, () => assert.fail("Zed opened a terminal"), (command, args) => {
+    calls.push({ command, args });
+    if (command === "powershell.exe") return prompt;
+  });
+
+  assert.equal(calls.length, 3);
+  assert.match(calls[0].args.at(-1), /Get-Clipboard -Raw/u);
+  assert.equal(path.basename(calls[1].command), "zed.exe");
+  assert.deepEqual(calls[1].args, [cwd]);
+  assert.equal(calls[2].command, calls[1].command);
+  const agentUrl = new URL(calls[2].args[0]);
+  assert.equal(agentUrl.host, "agent");
+  assert.equal(agentUrl.searchParams.get("prompt"), prompt);
+});
+
+function makeStructuredZedUrl() {
+  const url = new URL("codex-review://open");
+  url.search = new URLSearchParams({
+    cwd: "C:\\Users\\datd\\Repos\\olly",
+    launcher: "zed",
+    project: "observability/shared/olly",
+    repository: "https://cd.splunkdev.com/observability/shared/olly.git",
+    branch: "feature/ALAC-872",
+    base: "main",
+    author: "ddo",
+    mode: "review-only",
+    prompt: "An arbitrary protocol prompt",
+  });
+  return url;
+}
+
+test("Zed uses normal Send unless its settings require Ctrl+Enter", (t) => {
+  const settings = path.join(makeLauncherFixture(t), "settings.json");
+  assert.equal(getZedSubmitShortcut(settings), "Enter");
+
+  fs.writeFileSync(settings, `{
+    // "use_modifier_to_send": true
+    "theme": "url://example/*not a comment*/",
+    "agent": { "use_modifier_to_send": false, },
+  }`);
+  assert.equal(getZedSubmitShortcut(settings), "Enter");
+
+  fs.writeFileSync(settings, '{ "agent": { /* send */ "use_modifier_to_send": true, }, }');
+  assert.equal(getZedSubmitShortcut(settings), "CtrlEnter");
+});
+
+test("structured Zed reviews draft the GitLab prompt and submit only a verified new draft", (t) => {
+  const url = makeStructuredZedUrl();
+  const cwd = url.searchParams.get("cwd");
+  const originalExists = fs.existsSync;
+  t.mock.method(fs, "existsSync", (candidate) => (
+    [cwd, path.join(cwd, ".git")].includes(candidate) || originalExists(candidate)
+  ));
+  const calls = [];
+  launchFromProtocol(url.href, () => assert.fail("Zed opened a terminal"), (command, args) => {
+    calls.push({ command, args });
+  });
+
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[0].args, [cwd]);
+  const agentUrl = new URL(calls[1].args[0]);
+  const draft = agentUrl.searchParams.get("prompt");
+  const marker = draft.match(/\n[\uFE00-\uFE0F]{32}$/u)[0];
+  const prompt = draft.slice(0, -marker.length);
+  assert.match(prompt, /origin\/main\.\.\.origin\/feature\/ALAC-872/u);
+  assert.match(prompt, /Review only\. Do not modify files/u);
+  assert.doesNotMatch(prompt, /arbitrary protocol prompt/u);
+
+  const submit = calls[2];
+  const arg = (name) => submit.args[submit.args.indexOf(name) + 1];
+  const hash = (text) => createHash("sha256").update(text).digest("hex");
+  assert.equal(submit.command, "powershell.exe");
+  assert.equal(path.basename(arg("-File")), "submit-zed-review.ps1");
+  assert.equal(arg("-DraftHash"), hash(draft));
+  assert.equal(arg("-PromptHash"), hash(prompt));
+  assert.equal(arg("-SubmitShortcut"), getZedSubmitShortcut());
+});
+
+test("structured Zed reviews reject foreign repositories and checkout paths", () => {
+  for (const [key, unsafeValue] of [
+    ["repository", "https://example.com/observability/shared/olly.git"],
+    ["cwd", "C:\\Users\\datd\\Repos\\another-project"],
+  ]) {
+    const url = makeStructuredZedUrl();
+    url.searchParams.set(key, unsafeValue);
+    assert.throws(() => parseProtocolUrl(url.href), /Invalid GitLab review launch details/u);
+  }
+});
+
+test("Remote Zed opens the resolved SSH workspace before handing it the review draft", () => {
+  const url = makeStructuredZedUrl();
+  url.searchParams.set("remote", "1");
+  const calls = [];
+  launchFromProtocol(url.href, () => assert.fail("Remote Zed opened a terminal"), (command, args) => {
+    calls.push({ command, args });
+  });
+
+  assert.deepEqual(calls.map(({ command }) => command), ["powershell.exe"]);
+  const helperArgs = calls[0].args;
+  const getArg = (name) => helperArgs[helperArgs.indexOf(name) + 1];
+  assert.equal(getArg("-SshWorkspace"), `ssh://${REMOTE_CODEX_HOST}/home/ddo/git/olly`);
+  const prepareCommand = Buffer.from(getArg("-PrepareCommand"), "base64").toString("utf8");
+  assert.match(prepareCommand, /rev-parse --is-inside-work-tree/u);
+  assert.match(prepareCommand, /pwd -P/u);
+  assert.equal(path.basename(getArg("-ZedExecutable")), "zed.exe");
+  const draft = new URL(getArg("-AgentUrl")).searchParams.get("prompt");
+  assert.match(draft, /Remote repository: `~\/git\/olly`/u);
+  assert.match(draft, /Review only\. Do not modify files/u);
+  assert.equal(getArg("-DraftHash"), createHash("sha256").update(draft).digest("hex"));
+  assert.equal(Buffer.from(getArg("-DraftMarker"), "base64").toString("utf8"), draft.split("\n").at(-1));
+});
+
+test("Remote Zed distinguishes the active SSH workspace from a local tab in the same window", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec(`
+    CREATE TABLE remote_connections (id INTEGER, kind TEXT, host TEXT, port INTEGER, user TEXT);
+    CREATE TABLE workspaces (workspace_id INTEGER, window_id INTEGER, remote_connection_id INTEGER,
+      paths TEXT, identity_paths TEXT, session_id TEXT, timestamp TEXT);
+    CREATE TABLE scoped_kv_store (namespace TEXT, key TEXT, value TEXT);
+    INSERT INTO remote_connections VALUES (1, 'ssh', '${REMOTE_CODEX_HOST}', NULL, 'ddo');
+    INSERT INTO workspaces VALUES (10, 42, NULL, 'C:\\Repos\\olly', 'C:\\Repos\\olly', 'current', 'now');
+    INSERT INTO workspaces VALUES (11, 42, 1, '/home/ddo/git/olly-remote', '/home/ddo/git/olly-remote', 'current', 'now');
+    INSERT INTO workspaces VALUES (9, 42, 1, '/home/ddo/git/olly', '/home/ddo/git/olly-remote', 'old', 'before');
+    INSERT INTO scoped_kv_store VALUES ('multi_workspace_state', '42', '{"active_workspace_id":10}');
+  `);
+  const remote = new URL(`ssh://ddo@${REMOTE_CODEX_HOST}/home/ddo/git/olly-remote`);
+  const state = { active_window_id: 42, windows: [{ id: 42, active: { platform: true } }] };
+
+  assert.equal(isActiveSshWorkspace(db, state, remote), false);
+  const alias = new URL(`ssh://${REMOTE_CODEX_HOST}/home/ddo/git/olly`);
+  assert.equal(findLiveSshWorkspace(db, state, alias).href, remote.href);
+  assert.equal(findLiveSshWorkspace(db, { windows: [{ id: 43 }] }, alias), null);
+  db.prepare("UPDATE scoped_kv_store SET value = ?").run('{"active_workspace_id":11}');
+  assert.equal(isActiveSshWorkspace(db, state, remote), true);
+  assert.equal(isActiveSshWorkspace(db, { ...state, active_window_id: 43 }, remote), false);
+  remote.username = "someone-else";
+  assert.equal(isActiveSshWorkspace(db, state, remote), false);
+});
+
+test("Remote Zed resolves and validates a checkout on a cold start", () => {
+  const workspaceUrl = new URL(`ssh://${REMOTE_CODEX_HOST}/home/ddo/git/olly`);
+  const commandBase64 = Buffer.from("bash -lc 'pwd -P'").toString("base64");
+  const result = resolveSshCheckout(workspaceUrl, commandBase64, (command, args) => {
+    assert.equal(command, "ssh");
+    assert.equal(args[4], REMOTE_CODEX_HOST);
+    assert.equal(args[5], "bash -lc 'pwd -P'");
+    return "ddo\n/home/ddo/git/olly-remote\n";
+  });
+  assert.equal(result.href, `ssh://ddo@${REMOTE_CODEX_HOST}/home/ddo/git/olly-remote`);
+  assert.throws(() => resolveSshCheckout(workspaceUrl, commandBase64, (command) => {
+    assert.equal(command, "ssh");
+    return "connection failed";
+  }), /SSH did not resolve the remote review checkout/u);
+});
+
+test("a ref with shell-sensitive characters creates a draft without auto-submitting", () => {
+  const url = makeStructuredZedUrl();
+  url.searchParams.set("branch", "feature/something;command");
+  const { zedReview } = parseProtocolUrl(url.href);
+  assert.match(zedReview.prompt, /feature\/something;command/u);
+  assert.equal(zedReview.submit, false);
+});
+
+test("launchFromProtocol prepares a missing checkout before opening it in Zed", (t) => {
+  const cwd = path.join(makeLauncherFixture(t), "project");
+  const repository = "https://gitlab.example.com/team/project.git";
+  const url = new URL("codex-review://open");
+  url.search = new URLSearchParams({ cwd, repository, launcher: "zed", prompt: "Inspect the branch" });
+  const calls = [];
+
+  const execFile = (command, args) => {
+    calls.push({ command, args });
+    if (command === "git.exe") fs.mkdirSync(path.join(cwd, ".git"), { recursive: true });
+  };
+  launchFromProtocol(url.href, undefined, execFile);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[0], { command: "git.exe", args: ["clone", "--", repository, cwd] });
+  assert.deepEqual(calls[1].args, [cwd]);
+
+  calls.length = 0;
+  launchFromProtocol(url.href, undefined, execFile);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].args, [cwd]);
+
+  const nonGitDirectory = path.join(path.dirname(cwd), "unrelated");
+  fs.mkdirSync(nonGitDirectory);
+  url.searchParams.set("cwd", nonGitDirectory);
+  calls.length = 0;
+  assert.throws(() => launchFromProtocol(url.href, undefined, execFile), /not a Git checkout/u);
+  assert.equal(calls.length, 0);
+});
+
 test("launchFromProtocol uses the remote Windows Terminal flow when remote is set", () => {
   let launched = null;
 
   launchFromProtocol(
-    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi&remote=1&prompt=Review%20this%20branch",
+    "codex-review://open?cwd=C%3A%5CUsers%5Cdatd%5CRepos%5Capp-itsi&remote=1&launcher=cli&prompt=Review%20this%20branch",
     (command, args, options) => {
       launched = { command, args, options };
       return { unref() {} };

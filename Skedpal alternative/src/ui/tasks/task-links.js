@@ -87,6 +87,13 @@ export function getTaskLinkLabel(item, fallback = "") {
   return title || fallback;
 }
 
+export function normalizeTaskLinkHref(url) {
+  const value = String(url || "").trim();
+  if (!value) {return "";}
+  if (/^[a-z][a-z0-9+.-]*:/iu.test(value)) {return value;}
+  return `https://${value}`;
+}
+
 export function normalizeTaskLinksInputValue(value) {
   return serializeTaskLinkItems(getTaskLinkItems(value));
 }

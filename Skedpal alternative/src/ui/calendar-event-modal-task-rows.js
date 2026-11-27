@@ -1,5 +1,6 @@
 import { TASK_REPEAT_NONE } from "../constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
+import { resolveScheduledTaskContent } from "./calendar-helpers.js";
 import { resolveCalendarEventRootParentTask } from "./calendar-event-modal-models.js";
 import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
@@ -112,8 +113,9 @@ function pushTaskPriorityRow(rows, value) {
   pushDetailRow(rows, "Priority", getPriorityShortLabel(priority), { priority });
 }
 
-function pushTaskLinkRows(rows, task) {
-  const links = getTaskLinkItems(task, { includeInvalid: true });
+function pushTaskLinkRows(rows, task, eventMeta) {
+  const { link: scheduledLinks } = resolveScheduledTaskContent(task, eventMeta?.timeMapId, eventMeta?.start);
+  const links = getTaskLinkItems(scheduledLinks, { includeInvalid: true });
   links.forEach((link, index) => {
     pushDetailRow(rows, index === 0 ? "Link" : `Link ${index + 1}`, link.url, {
       isLink: true,
@@ -177,7 +179,7 @@ export function buildTaskDetailRows(task, eventMeta) {
   });
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, "Track", getTaskTrackLabel(task));
-  pushTaskLinkRows(rows, task);
+  pushTaskLinkRows(rows, task, eventMeta);
   pushTaskNotesRow(rows, task);
   return rows;
 }

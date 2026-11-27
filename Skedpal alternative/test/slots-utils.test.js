@@ -190,7 +190,11 @@ describe("slots utils", () => {
         {
           id: "task-1",
           timeMapOverrides: {
-            "tm-1": { rules: [{ day: 0, startTime: "12:00", endTime: "21:00" }] }
+            "tm-1": { rules: [{ day: 0, startTime: "12:00", endTime: "21:00" }] },
+            "tm-links": {
+              contentOnly: true,
+              rules: [{ day: 0, startTime: "12:00", endTime: "21:00", linkOverride: "https://range.example" }]
+            }
           }
         }
       ],
@@ -477,6 +481,19 @@ describe("slots utils", () => {
       [constrained[0].start.getHours(), constrained[0].end.getHours(), constrained[0].end.getDate()],
       [22, 0, 4]
     );
+  });
+
+  it("keeps display-only rules out of availability constraints", () => {
+    const baseSlot = slot("2026-01-03T07:00:00", "2026-01-03T22:00:00", { timeMapId: "tm-1" });
+    const timeMapOverrides = {
+      "tm-1": {
+        contentOnly: true,
+        rules: [{ day: 6, startTime: "09:00", endTime: "18:00", linkOverride: "" }]
+      }
+    };
+
+    assert.deepStrictEqual(normalizeTimeMapOverrides(timeMapOverrides), timeMapOverrides);
+    assert.deepStrictEqual(getAvailableSlotsForTask([baseSlot], [], { id: "task", timeMapOverrides }), [baseSlot]);
   });
 
   it("merges overlapping rules for each override slot before interleaving other TimeMaps", () => {

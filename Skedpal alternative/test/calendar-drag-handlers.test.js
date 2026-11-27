@@ -851,7 +851,7 @@ describe("calendar drag handlers", () => {
     domRefs.notificationCloseButton = originalNotificationCloseButton;
   });
 
-  it("activates focused calendar events with Enter and Space", async () => {
+  it("activates focused calendar events with Enter and Space while leaving links to the browser", async () => {
     const { domRefs } = await import("../src/ui/constants.js");
     const calendarGrid = new FakeElement("div");
     domRefs.calendarGrid = calendarGrid;
@@ -863,6 +863,7 @@ describe("calendar drag handlers", () => {
 
     const block = new FakeElement("div");
     block.classList.add("calendar-event");
+    const link = new FakeElement("a");
     let activated = 0;
 
     ensureCalendarDragHandlers({
@@ -883,8 +884,15 @@ describe("calendar drag handlers", () => {
       target: { closest: (selector) => (selector === ".calendar-event" ? block : null) },
       preventDefault: () => {}
     });
+    let linkKeyPrevented = false;
+    keydown({
+      key: "Enter",
+      target: { closest: (selector) => (selector === "a" ? link : block) },
+      preventDefault: () => { linkKeyPrevented = true; }
+    });
 
     assert.strictEqual(activated, 2);
+    assert.strictEqual(linkKeyPrevented, false);
 
     cleanupCalendarDragHandlers();
   });

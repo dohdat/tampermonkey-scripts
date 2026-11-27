@@ -440,11 +440,18 @@ describe("task detail updates", () => {
     state.tasksCache = [task];
     await saveTask(task);
 
-    await updateTaskDetailField(task, { notes: "New note" });
+    const timeMapOverrides = {
+      "tm-1": {
+        contentOnly: true,
+        rules: [{ day: 6, startTime: "09:00", endTime: "10:00", linkOverride: "https://range.example" }]
+      }
+    };
+    await updateTaskDetailField(task, { notes: "New note", timeMapOverrides });
 
     const tasks = await getAllTasks();
     const savedTask = tasks.find((entry) => entry.id === "scheduled-note");
     assert.strictEqual(savedTask.notes, "New note");
+    assert.deepStrictEqual(savedTask.timeMapOverrides, timeMapOverrides);
     assert.strictEqual(savedTask.scheduleStatus, "scheduled");
     assert.strictEqual(savedTask.scheduledStart, task.scheduledStart);
     assert.strictEqual(savedTask.scheduledEnd, task.scheduledEnd);

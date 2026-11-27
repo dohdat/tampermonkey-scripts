@@ -7,7 +7,7 @@ import {
   TASK_STATUS_SCHEDULED
 } from "./constants.js";
 import { getLocalDateKey, parseLocalDateInput } from "./utils.js";
-import { resolveTimeMapOverrideTitle } from "../core/scheduler/availability-utils.js";
+import { resolveTimeMapContentOverrides } from "../core/scheduler/availability-utils.js";
 import { getTaskChecklistTitleText } from "./tasks/task-checklist-title.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 import { normalizeTaskCalendarPattern } from "../core/task-calendar-pattern.js";
@@ -123,12 +123,9 @@ function isScheduledInstanceCompleted(
   );
 }
 
-function resolveScheduledEventTitleOverride(task, instance, start) {
-  return resolveTimeMapOverrideTitle(
-    task.timeMapOverrides,
-    instance.timeMapId || "",
-    start
-  );
+export function resolveScheduledTaskContent(task, timeMapId, start) {
+  const { titleOverride = "", linkOverride } = resolveTimeMapContentOverrides(task.timeMapOverrides, timeMapId, start);
+  return { titleOverride, link: linkOverride ?? (task.link || "") };
 }
 
 export function buildScheduledEvent(
@@ -145,7 +142,7 @@ export function buildScheduledEvent(
     return null;
   }
   const timeMapId = instance.timeMapId || "";
-  const titleOverride = resolveScheduledEventTitleOverride(task, instance, dates.start);
+  const { titleOverride, link } = resolveScheduledTaskContent(task, timeMapId, dates.start);
   const occurrenceNotes = getTaskNotesForRepeatOccurrence(task, {
     start: dates.start,
     occurrenceId: instance.occurrenceId
@@ -155,7 +152,7 @@ export function buildScheduledEvent(
     title: titleOverride || getTaskChecklistTitleText({ ...task, notes: occurrenceNotes }),
     titleOverride,
     originalTaskTitle: task.title || "Untitled task",
-    link: task.link || "",
+    link,
     calendarPattern: normalizeTaskCalendarPattern(task.calendarPattern),
     notes: occurrenceNotes,
     checklistTitleEnabled: Boolean(task.checklistTitleEnabled),

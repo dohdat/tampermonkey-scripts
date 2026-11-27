@@ -56,7 +56,8 @@ function hasDonatedHolidayRuleOnDate(taskTimeMapIds, timeMaps, day) {
 }
 
 function hasOverrideRuleOnDate(task, timeMapId, day) {
-  const overrideRules = normalizeTimeMapOverrides(task?.timeMapOverrides)[timeMapId]?.rules;
+  const overrides = normalizeTimeMapOverrides(task?.timeMapOverrides, { availabilityOnly: true });
+  const overrideRules = overrides[timeMapId]?.rules;
   if (!overrideRules?.length) {return null;}
   return overrideRules.some((rule) => ruleMatchesDay(rule, day));
 }

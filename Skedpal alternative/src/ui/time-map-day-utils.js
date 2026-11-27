@@ -1,5 +1,6 @@
 import { dayOptions, TIME_MAP_DEFAULT_END, TIME_MAP_DEFAULT_START } from "./constants.js";
 import { TIME_MAP_RULE_MODE_REGULAR } from "../constants.js";
+import { getTimeMapRuleContentOverrides } from "../core/scheduler/availability-utils.js";
 
 export function buildDefaultTimeMapRules() {
   return dayOptions.map((day) => ({
@@ -107,9 +108,7 @@ function buildDuplicatedRulesForDays(sourceRules, targetDays = []) {
       startTime: rule.startTime,
       endTime: rule.endTime,
       mode: rule.mode || TIME_MAP_RULE_MODE_REGULAR,
-      ...(typeof rule.titleOverride === "string" && rule.titleOverride.trim()
-        ? { titleOverride: rule.titleOverride.trim() }
-        : {})
+      ...getTimeMapRuleContentOverrides(rule)
     }))
   );
 }

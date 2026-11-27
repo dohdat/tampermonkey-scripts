@@ -1,5 +1,6 @@
 import { TIME_MAP_DEFAULT_END, TIME_MAP_DEFAULT_START } from "./constants.js";
 import { TIME_MAP_RULE_MODE_FALLBACK, TIME_MAP_RULE_MODE_REGULAR } from "../constants.js";
+import { getTimeMapRuleContentOverrides } from "../core/scheduler/availability-utils.js";
 import { minutesToTimeString, normalizeTimeRange } from "./time-map-timeline.js";
 
 export function collectSelectedValues(container) {
@@ -48,22 +49,13 @@ function getTimeMapRuleTimes(blockRow) {
     : getTimeMapRuleTimesFromInputs(blockRow);
 }
 
-function getTimeMapRuleTitleOverride(blockRow) {
-  return typeof blockRow?.dataset?.titleOverride === "string"
-    ? blockRow.dataset.titleOverride.trim()
-    : "";
-}
-
 function buildTimeMapRule(blockRow, day) {
   const timeRange = getTimeMapRuleTimes(blockRow);
   if (!timeRange) {return null;}
   const { startTime, endTime } = timeRange;
   if (!startTime || !endTime || startTime >= endTime) {return null;}
   const mode = getTimeMapRuleMode(blockRow);
-  const titleOverride = getTimeMapRuleTitleOverride(blockRow);
-  return titleOverride
-    ? { day, startTime, endTime, mode, titleOverride }
-    : { day, startTime, endTime, mode };
+  return { day, startTime, endTime, mode, ...getTimeMapRuleContentOverrides(blockRow.dataset) };
 }
 
 export function collectTimeMapRules(container) {

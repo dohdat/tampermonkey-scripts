@@ -2,6 +2,12 @@ import { createTimeMapInlineEditor } from "./time-map-inline-editor.js";
 import { TWO } from "../constants.js";
 import { TIME_MAP_EDITOR_EDGE_GAP_PX } from "./constants.js";
 
+const closeEditorByContainer = new WeakMap();
+
+export function closeTimeMapInlineEditor(container) {
+  closeEditorByContainer.get(container)?.();
+}
+
 export function applyTimeMapDragUpdate(active, clientX, helpers) {
   const {
     clampNumber,
@@ -124,6 +130,7 @@ export function setupTimeMapTimelineInteractionController({
 }) {
   let active = null;
   const editor = createTimeEditorController();
+  closeEditorByContainer.set(container, editor.closeTimeEditor);
 
   function clearActiveDrag() {
     if (active?.block) {
@@ -188,5 +195,6 @@ export function setupTimeMapTimelineInteractionController({
     documentRef?.removeEventListener?.("pointerdown", handleDocumentPointerDown, true);
     clearActiveDrag();
     editor.closeTimeEditor();
+    closeEditorByContainer.delete(container);
   };
 }

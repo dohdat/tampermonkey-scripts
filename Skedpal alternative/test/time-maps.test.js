@@ -239,7 +239,8 @@ function createRow({
             startMinute: block.startMinute,
             endMinute: block.endMinute,
             blockMode: block.mode,
-            titleOverride: block.titleOverride
+            titleOverride: block.titleOverride,
+            linkOverride: block.linkOverride
           },
           querySelector: (inputSelector) => {
             if (inputSelector === "input[data-start-for]") {
@@ -1728,7 +1729,8 @@ describe("time maps", () => {
       blocks: [{
         startTime: "08:00",
         endTime: "10:30",
-        titleOverride: "Morning errands"
+        titleOverride: "Morning errands",
+        linkOverride: "https://morning.example"
       }]
     });
     const rows = [
@@ -1752,6 +1754,9 @@ describe("time maps", () => {
         "5:08:00-10:30:Morning errands"
       ]
     );
+    assert.deepStrictEqual(rules.map((rule) => rule.linkOverride), [
+      "https://morning.example", "https://morning.example", undefined, "https://morning.example"
+    ]);
   });
 
   it("handles duplicate day picker toggle, selection, apply, and cancel actions", () => {

@@ -60,4 +60,11 @@ describe("time map layout styles", () => {
     assert.match(css, /\.timemap-block-time-editor \.time-picker>\.priority-dropdown__menu\{min-inline-size:min\(var\(--space-9\),calc\(100vw - var\(--space-1\)\)\)/);
     assert.match(css, /\.timemap-block-time-editor \.time-picker \.priority-dropdown__option\{white-space:nowrap;overflow-wrap:normal\}/);
   });
+
+  it("widens the time editor when it has a title field and keeps it within the available width", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.timemap-block-time-editor:has\(>\.timemap-block-time-editor__title-field\)\{--timemap-time-editor-width:var\(--size-520px\)\}/);
+    assert.match(css, /\.timemap-block-time-editor\s*\{[^}]*width:min\(var\(--timemap-time-editor-width,var\(--size-260px\)\),100%,calc\(100vw - var\(--space-2\)\)\)/);
+  });
 });

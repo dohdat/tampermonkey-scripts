@@ -113,6 +113,7 @@ function parseTimeMinutes(value) {
 function getTaskTimeMapOverrideMinutes(candidate) {
   let total = 0;
   Object.values(candidate?.timeMapOverrides || {}).forEach((override) => {
+    if (override?.contentOnly === true) {return;}
     (Array.isArray(override?.rules) ? override.rules : []).forEach((rule) => {
       const start = parseTimeMinutes(rule?.startTime);
       const end = parseTimeMinutes(rule?.endTime);

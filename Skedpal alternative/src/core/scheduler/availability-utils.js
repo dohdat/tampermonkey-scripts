@@ -44,7 +44,15 @@ export function normalizeAvailabilityRules(rules = []) {
     .filter(Boolean);
 }
 
-function normalizeTimeMapOverrideRules(rules = []) {
+export function getTimeMapRuleContentOverrides(rule = {}) {
+  const overrides = {};
+  const title = typeof rule.titleOverride === "string" ? rule.titleOverride.trim() : "";
+  if (title) {overrides.titleOverride = title;}
+  if (typeof rule.linkOverride === "string") {overrides.linkOverride = rule.linkOverride.trim();}
+  return overrides;
+}
+
+function normalizeTimeMapOverrideRules(rules = [], includeContent = true) {
   if (!Array.isArray(rules)) {return [];}
   return rules
     .map((rule) => {
@@ -61,38 +69,43 @@ function normalizeTimeMapOverrideRules(rules = []) {
       ) {
         return null;
       }
-      const titleOverride = typeof rule?.titleOverride === "string"
-        ? rule.titleOverride.trim()
-        : "";
-      return titleOverride
-        ? { day, startTime: rule.startTime, endTime: rule.endTime, titleOverride }
-        : { day, startTime: rule.startTime, endTime: rule.endTime };
+      return {
+        day,
+        startTime: rule.startTime,
+        endTime: rule.endTime,
+        ...(includeContent ? getTimeMapRuleContentOverrides(rule) : {})
+      };
     })
     .filter(Boolean)
     .sort((a, b) => a.day - b.day);
 }
 
-export function resolveTimeMapOverrideTitle(overrides, timeMapId, scheduledStart) {
+export function resolveTimeMapContentOverrides(overrides, timeMapId, scheduledStart) {
   const start = scheduledStart instanceof Date ? scheduledStart : new Date(scheduledStart);
-  if (!timeMapId || Number.isNaN(start.getTime())) {return "";}
+  if (!timeMapId || Number.isNaN(start.getTime())) {return {};}
   const rules = normalizeTimeMapOverrides(overrides)[timeMapId]?.rules || [];
   const day = start.getDay();
   const minutes = start.getHours() * MINUTES_PER_HOUR + start.getMinutes();
-  const rule = rules.find((candidate) => {
-    if (candidate.day !== day || !candidate.titleOverride) {return false;}
+  const matchingRules = rules.filter((candidate) => {
+    if (candidate.day !== day) {return false;}
     const startMinutes = parseAvailabilityTime(candidate.startTime);
     const endMinutes = parseAvailabilityTime(candidate.endTime, true);
     return startMinutes !== null && endMinutes !== null && minutes >= startMinutes && minutes < endMinutes;
   });
-  return rule?.titleOverride || "";
+  return {
+    titleOverride: matchingRules.find((rule) => rule.titleOverride)?.titleOverride,
+    linkOverride: matchingRules.find((rule) => rule.linkOverride !== undefined)?.linkOverride
+  };
 }
 
-export function normalizeTimeMapOverrides(overrides = {}) {
+export function normalizeTimeMapOverrides(overrides = {}, { availabilityOnly = false } = {}) {
   if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {return {};}
   return Object.entries(overrides).reduce((normalized, [timeMapId, value]) => {
-    const rules = normalizeTimeMapOverrideRules(value?.rules);
+    const contentOnly = value?.contentOnly === true;
+    if (availabilityOnly && contentOnly) {return normalized;}
+    const rules = normalizeTimeMapOverrideRules(value?.rules, !availabilityOnly);
     if (!timeMapId || !rules.length) {return normalized;}
-    normalized[timeMapId] = { rules };
+    normalized[timeMapId] = contentOnly ? { rules, contentOnly } : { rules };
     return normalized;
   }, {});
 }
@@ -165,7 +178,7 @@ export function applyAvailabilityRulesToSlots(slots = [], rules = []) {
 }
 
 export function applyTimeMapOverridesToSlots(slots = [], overrides = {}) {
-  const normalizedOverrides = normalizeTimeMapOverrides(overrides);
+  const normalizedOverrides = normalizeTimeMapOverrides(overrides, { availabilityOnly: true });
   const entries = Object.entries(normalizedOverrides);
   if (!entries.length) {return slots;}
   const rulesByTimeMap = new Map(entries.map(([id, override]) => [id, compileSlotRules(override.rules)]));

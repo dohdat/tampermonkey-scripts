@@ -327,6 +327,37 @@ describe("task TimeMap overrides UI", () => {
     cleanup();
   });
 
+  it("saves, reopens and resets a link-only override of the global range", async () => {
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { initTaskTimeMapOverrides, openTaskRecordTimeMapOverrideModal } =
+      await import("../src/ui/tasks/task-timemap-overrides.js");
+    const task = { id: "link-task", link: "https://default.example", timeMapIds: ["tm-links"] };
+    const rule = { day: 5, startTime: "09:00", endTime: "17:00" };
+    state.tasksTimeMapsCache = [{ id: "tm-links", rules: [rule] }];
+    const cleanup = initTaskTimeMapOverrides();
+    const openOverride = () => openTaskRecordTimeMapOverrideModal(task, "tm-links", {
+      saveTaskOverridesFn: async () => {}
+    });
+    const rows = elements.get("task-timemap-override-day-rows");
+    const save = elements.get("task-timemap-override-save")._handlers.click;
+
+    openOverride();
+    assert.strictEqual(rows.dataset.linkOverrideBaseTaskLinks, task.link);
+    rows.querySelector("[data-block]").dataset.linkOverride = "https://range.example";
+    await save();
+    assert.deepStrictEqual(task.timeMapOverrides, {
+      "tm-links": { contentOnly: true, rules: [{ ...rule, linkOverride: "https://range.example" }] }
+    });
+
+    openOverride();
+    const block = rows.querySelector("[data-block]");
+    assert.strictEqual(block.dataset.linkOverride, "https://range.example");
+    delete block.dataset.linkOverride;
+    await save();
+    assert.deepStrictEqual(task.timeMapOverrides, {});
+    cleanup();
+  });
+
   it("warns and keeps the override modal open when saving fails", async () => {
     const { state } = await import("../src/ui/state/page-state.js");
     const { initTaskTimeMapOverrides, openTaskRecordTimeMapOverrideModal } =
@@ -465,6 +496,7 @@ describe("task TimeMap overrides UI", () => {
     const block = rows.querySelector("[data-block]");
     block.dataset.startMinute = "600";
     block.dataset.endMinute = "720";
+    block.dataset.linkOverride = "https://task-only.example";
     const created = await createTimeMapFromActiveOverride({
       createId: () => "tm-created",
       pickColor: () => "#0ea5e9",
@@ -489,6 +521,12 @@ describe("task TimeMap overrides UI", () => {
     }]);
     assert.deepStrictEqual(loadTasksCalls, [{ reloadTimeMaps: true, renderTimeMapList: true }]);
     assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-1"]), {});
+    assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-created"]), {
+      "tm-created": {
+        contentOnly: true,
+        rules: [{ day: 6, startTime: "10:00", endTime: "12:00", linkOverride: "https://task-only.example" }]
+      }
+    });
     const checkboxes = domRefs.taskTimeMapOptions.querySelectorAll("input[type='checkbox']");
     assert.strictEqual(
       checkboxes.find((checkbox) => checkbox.value === "tm-created")?.checked,

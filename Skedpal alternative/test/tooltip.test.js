@@ -622,6 +622,52 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
   });
 
+  it("dismisses a new-tab link tooltip on click and keeps it closed when focus returns", () => {
+    initTooltipController();
+    const link = global.document.createElement("a");
+    link.setAttribute("href", "https://example.com");
+    link.setAttribute("target", "_blank");
+    link.setAttribute("data-skedpal-tooltip", "Open in new tab");
+    const icon = link.appendChild(global.document.createElement("span"));
+    global.document.body.appendChild(link);
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+
+    global.document._dispatch("focusin", { target: link });
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    global.document._dispatch("click", { target: icon });
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    global.window._dispatch("blur");
+    global.document._dispatch("focusin", { target: link });
+    global.document._dispatch("mouseover", { target: icon });
+    flushTimers();
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+
+    global.document._dispatch("mousemove", { target: icon });
+    flushTimers();
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
+  it("hides and cancels hover tooltips when the browser tab loses focus", () => {
+    const cleanup = initTooltipController();
+    const button = global.document.createElement("button");
+    button.setAttribute("data-skedpal-tooltip", "Open task");
+    global.document.body.appendChild(button);
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+
+    global.document._dispatch("mouseover", { target: button });
+    global.window._dispatch("blur");
+    flushTimers();
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+
+    global.document._dispatch("mousemove", { target: button });
+    flushTimers();
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    global.window._dispatch("blur");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    cleanup();
+    assert.strictEqual(global.window._handlers.blur.length, 0);
+  });
+
   it("keeps the tooltip visible briefly while moving between list items", () => {
     initTooltipController();
     const first = global.document.createElement("div");

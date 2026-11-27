@@ -12,7 +12,7 @@ import {
   buildVideoMeetingLink
 } from "./calendar-event-icons.js";
 import { hasTaskNotesContent } from "./tasks/task-notes.js";
-import { getPrimaryTaskLink } from "./tasks/task-links.js";
+import { getTaskLinkItems, getTaskLinkLabel, normalizeTaskLinkHref } from "./tasks/task-links.js";
 import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 import {
   getTaskChecklistTitleText,
@@ -42,17 +42,20 @@ function resolveExternalEventLinks(event, embeddedUrl) {
 }
 
 export function getEventTitleMeta(item) {
-  const { displayTitle, embeddedUrl } = parseExternalEventTitle(item.event.title || "");
-  const source = item.event?.source || "task";
-  let calendarUrl = source === "task" ? getPrimaryTaskLink(item.event) : item.event.link || "";
-  let meetingUrl = "";
-  if (source === "external") {
-    const resolvedLinks = resolveExternalEventLinks(item.event, embeddedUrl);
-    calendarUrl = resolvedLinks.calendarUrl;
-    meetingUrl = resolvedLinks.meetingUrl;
+  const { event } = item;
+  const { displayTitle, embeddedUrl } = parseExternalEventTitle(event.title || "");
+  const source = event.source || "task";
+  const { calendarUrl, meetingUrl } = source === "external"
+    ? resolveExternalEventLinks(event, embeddedUrl)
+    : { calendarUrl: event.link, meetingUrl: "" };
+  let links = [];
+  if (source === "task") {
+    links = getTaskLinkItems(event);
+  } else if (calendarUrl) {
+    links = [{ url: calendarUrl }];
   }
-  const fallbackTitle = displayTitle || meetingUrl || calendarUrl || "(No title)";
-  return { calendarUrl, fallbackTitle, meetingUrl };
+  const fallbackTitle = displayTitle || meetingUrl || links[0]?.url || "(No title)";
+  return { fallbackTitle, links, meetingUrl, source };
 }
 
 export function shouldShowFutureStartIndicator(event, source = event?.source || "task") {
@@ -131,26 +134,32 @@ function buildCalendarTitleMain({
   return titleMain;
 }
 
-function buildTaskTitleActionLinks({ meetingUrl = "", calendarUrl = "" } = {}) {
+function buildCalendarTitleLink(href, label = "") {
+  const titleLink = document.createElement("a");
+  titleLink.className = "calendar-event-title-link calendar-event-action-link inline-flex items-center shrink-0";
+  titleLink.href = href;
+  titleLink.target = "_blank";
+  titleLink.rel = "noopener noreferrer";
+  titleLink.setAttribute("aria-label", `Open ${label || "link"} in new tab`);
+  titleLink.setAttribute("data-skedpal-tooltip", label ? `Open ${label} in new tab` : "Open in new tab");
+  titleLink.setAttribute("data-test-skedpal", "calendar-event-title-link");
+  titleLink.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
+  return titleLink;
+}
+
+function buildCalendarTitleActions({ links, meetingUrl, source }) {
   const actions = document.createElement("span");
   actions.className = "calendar-event-title-actions";
   actions.setAttribute("data-test-skedpal", "calendar-event-title-actions");
   if (meetingUrl) {
     actions.appendChild(buildVideoMeetingLink(meetingUrl));
   }
-  if (calendarUrl) {
-    const titleLink = document.createElement("a");
-    titleLink.className = "calendar-event-title-link calendar-event-action-link inline-flex items-center shrink-0";
-    titleLink.href = calendarUrl;
-    titleLink.target = "_blank";
-    titleLink.rel = "noopener noreferrer";
-    titleLink.setAttribute("aria-label", "Open link in new tab");
-    titleLink.setAttribute("data-skedpal-tooltip", "Open in new tab");
-    titleLink.setAttribute("data-test-skedpal", "calendar-event-title-link");
-    titleLink.appendChild(buildOpenInNewTabIcon("calendar-event-title-link-icon"));
-    actions.appendChild(titleLink);
+  for (const link of links) {
+    const label = getTaskLinkLabel(link, links.length > 1 ? link.url : "");
+    const href = source === "task" ? normalizeTaskLinkHref(link.url) : link.url;
+    actions.appendChild(buildCalendarTitleLink(href, label));
   }
-  return actions.children.length ? actions : null;
+  return actions;
 }
 
 function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, hasChecklistTitle, source }) {
@@ -184,19 +193,14 @@ function appendEventTitleFallback(title, fallbackTitle, checklistTitleTask) {
   title.textContent = fallbackTitle;
 }
 
-function appendEventTitleActions(title, meetingUrl, calendarUrl) {
-  const actionLinks = buildTaskTitleActionLinks({ meetingUrl, calendarUrl });
-  if (actionLinks) {title.appendChild(actionLinks);}
-}
-
 export function buildEventTitle(item) {
-  const { calendarUrl, fallbackTitle, meetingUrl } = getEventTitleMeta(item);
-  const source = item?.event?.source || "task";
+  const titleMeta = getEventTitleMeta(item);
+  const { fallbackTitle, links, meetingUrl, source } = titleMeta;
   const { hasNotes, hasModifiedTimeMap, hasTitleOverride } = getTaskTitleIndicatorState(item?.event, source);
   const checklistTitleTask = getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle);
   const hasChecklistTitle = shouldShowTaskChecklistTitle(checklistTitleTask);
   const title = document.createElement("div");
-  const hasActionLinks = Boolean(calendarUrl || meetingUrl);
+  const hasActionLinks = Boolean(meetingUrl || links.length);
   title.className = hasActionLinks
     ? "calendar-event-title calendar-event-title--with-actions"
     : "calendar-event-title";
@@ -213,7 +217,7 @@ export function buildEventTitle(item) {
       source,
       checklistTitleTask
     }));
-    appendEventTitleActions(title, meetingUrl, calendarUrl);
+    if (hasActionLinks) {title.appendChild(buildCalendarTitleActions(titleMeta));}
     return title;
   }
   appendEventTitleFallback(title, fallbackTitle, checklistTitleTask);

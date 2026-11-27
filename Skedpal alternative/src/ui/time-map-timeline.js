@@ -21,6 +21,7 @@ import {
   TIME_MAP_RULE_MODE_FALLBACK,
   TIME_MAP_RULE_MODE_REGULAR
 } from "../constants.js";
+import { getTimeMapRuleContentOverrides } from "../core/scheduler/availability-utils.js";
 import { buildIconButton } from "./icon-button.js";
 import { applyTimeMapDragUpdate, setupTimeMapTimelineInteractionController } from "./time-map-timeline-interactions.js";
 
@@ -235,10 +236,8 @@ export function createTimeBlock(day, block = {
   wrapper.className = "timemap-block-range";
   wrapper.dataset.block = day;
   if (options.allowTitleOverride) {
-    wrapper.dataset.titleOverrideEnabled = "true";
-    wrapper.dataset.titleOverride = typeof block?.titleOverride === "string"
-      ? block.titleOverride.trim()
-      : "";
+    Object.assign(wrapper.dataset, { titleOverrideEnabled: "true", titleOverride: "" },
+      getTimeMapRuleContentOverrides(block));
   }
   wrapper.setAttribute("data-test-skedpal", "timemap-block");
 
@@ -559,6 +558,7 @@ export function setupTimeMapTimelineInteractions(container) {
     buildDragState,
     container,
     createEditorHelpers: (block) => ({
+      baseTaskLinks: container?.dataset?.linkOverrideBaseTaskLinks,
       baseTaskTitle: String(container?.dataset?.titleOverrideBaseTaskTitle || ""),
       isFallback: () => normalizeTimeMapRuleMode(block.dataset.blockMode) === TIME_MAP_RULE_MODE_FALLBACK,
       onToggleFallback: () => toggleTimeBlockMode(block),

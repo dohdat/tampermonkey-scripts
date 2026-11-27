@@ -9,6 +9,7 @@ import { ensureSortableStyles } from "../sortable-styles.js";
 import { toggleClearButtonVisibility } from "../utils.js";
 import {
   getTaskLinkItems,
+  normalizeTaskLinkHref,
   serializeTaskLinkItems
 } from "./task-links.js";
 
@@ -21,6 +22,7 @@ const LINK_OPEN_SELECTOR = "[data-task-link-open='true']";
 const ROW_MIDPOINT_DIVISOR = 2;
 const LINK_EDITOR_SELECTOR = `[${TEST_ATTR}='task-link-inline-field']`;
 const LINK_DRAGGING_CLASSES = ["task-link-editor__row--dragging", "sortable-chosen", "sortable-drag", "sortable-ghost"];
+const editorChangeHandlers = new WeakMap();
 let linkDragState = null;
 
 function queryByTestId(testId, root = document) {
@@ -28,7 +30,7 @@ function queryByTestId(testId, root = document) {
 }
 
 function getTaskLinkEditor(source = null) {
-  if (source?.matches?.(LINK_EDITOR_SELECTOR)) {return source;}
+  if (source?.getAttribute?.(TEST_ATTR) === "task-link-inline-field") {return source;}
   return source?.closest?.(LINK_EDITOR_SELECTOR) || queryByTestId("task-link-inline-field");
 }
 
@@ -98,13 +100,6 @@ function createTaskLinkRemoveButton(index) {
     labelTestId: `task-link-remove-label-${index}`,
     dataset: { taskLinkRemove: "true" }
   });
-}
-
-function normalizeTaskLinkHref(url) {
-  const value = String(url || "").trim();
-  if (!value) {return "";}
-  if (/^[a-z][a-z0-9+.-]*:/iu.test(value)) {return value;}
-  return `https://${value}`;
 }
 
 function updateTaskLinkOpenLink(row) {
@@ -240,6 +235,7 @@ function syncTaskLinkInputFromEditor(refs) {
   toggleClearButtonVisibility(refs.input, refs.clearBtn);
   setTaskLinkCount(refs, getTaskLinkItems(refs.input.value).length);
   setTaskLinkEmptyVisible(refs, !refs.list?.children?.length);
+  editorChangeHandlers.get(refs.editor)?.(refs.input.value);
 }
 
 function shouldPlaceDraggedRowAfter(targetRow, clientY) {
@@ -367,32 +363,31 @@ function handleTaskLinkClearClick(event) {
 export function setupTaskLinkEditor(cleanupFns = []) {
   const editors = Array.from(document.querySelectorAll?.(LINK_EDITOR_SELECTOR) || []);
   if (!editors.length) {return;}
-  editors.forEach((editor) => {
-    const refs = getTaskLinkEditorRefs(editor);
-    if (!refs.editor) {return;}
-    ensureSortableStyles();
-    renderTaskLinkEditor(refs.input);
-    refs.addBtn?.addEventListener("click", handleTaskLinkAddClick);
-    refs.list?.addEventListener("input", handleTaskLinkListInput);
-    refs.list?.addEventListener("click", handleTaskLinkListClick);
-    refs.list?.addEventListener("pointerdown", handleTaskLinkPointerDown);
-    refs.list?.addEventListener("pointerup", handleTaskLinkPointerUp);
-    refs.list?.addEventListener("pointercancel", handleTaskLinkPointerUp);
-    refs.list?.addEventListener("dragstart", handleTaskLinkDragStart);
-    refs.list?.addEventListener("dragover", handleTaskLinkDragOver);
-    refs.list?.addEventListener("drop", handleTaskLinkDrop);
-    refs.list?.addEventListener("dragend", handleTaskLinkDragEnd);
-    refs.clearBtn?.addEventListener("click", handleTaskLinkClearClick);
-    cleanupFns.push(() => refs.addBtn?.removeEventListener("click", handleTaskLinkAddClick));
-    cleanupFns.push(() => refs.list?.removeEventListener("input", handleTaskLinkListInput));
-    cleanupFns.push(() => refs.list?.removeEventListener("click", handleTaskLinkListClick));
-    cleanupFns.push(() => refs.list?.removeEventListener("pointerdown", handleTaskLinkPointerDown));
-    cleanupFns.push(() => refs.list?.removeEventListener("pointerup", handleTaskLinkPointerUp));
-    cleanupFns.push(() => refs.list?.removeEventListener("pointercancel", handleTaskLinkPointerUp));
-    cleanupFns.push(() => refs.list?.removeEventListener("dragstart", handleTaskLinkDragStart));
-    cleanupFns.push(() => refs.list?.removeEventListener("dragover", handleTaskLinkDragOver));
-    cleanupFns.push(() => refs.list?.removeEventListener("drop", handleTaskLinkDrop));
-    cleanupFns.push(() => refs.list?.removeEventListener("dragend", handleTaskLinkDragEnd));
-    cleanupFns.push(() => refs.clearBtn?.removeEventListener("click", handleTaskLinkClearClick));
-  });
+  ensureSortableStyles();
+  editors.forEach((editor) => cleanupFns.push(bindTaskLinkEditor(editor)));
+}
+
+export function bindTaskLinkEditor(editor, onChange = null) {
+  const refs = getTaskLinkEditorRefs(editor);
+  if (onChange) {editorChangeHandlers.set(editor, onChange);}
+  renderTaskLinkEditor(editor);
+  const listeners = [
+    [refs.addBtn, "click", handleTaskLinkAddClick],
+    [refs.clearBtn, "click", handleTaskLinkClearClick],
+    [refs.list, "input", handleTaskLinkListInput],
+    [refs.list, "click", handleTaskLinkListClick],
+    [refs.list, "pointerdown", handleTaskLinkPointerDown],
+    [refs.list, "pointerup", handleTaskLinkPointerUp],
+    [refs.list, "pointercancel", handleTaskLinkPointerUp],
+    [refs.list, "dragstart", handleTaskLinkDragStart],
+    [refs.list, "dragover", handleTaskLinkDragOver],
+    [refs.list, "drop", handleTaskLinkDrop],
+    [refs.list, "dragend", handleTaskLinkDragEnd]
+  ];
+  listeners.forEach(([element, event, handler]) => element?.addEventListener(event, handler));
+  return function cleanupTaskLinkEditor() {
+    listeners.forEach(([element, event, handler]) => element?.removeEventListener(event, handler));
+    editorChangeHandlers.delete(editor);
+    if (linkDragState && linkDragState.parent === refs.list) {linkDragState = null;}
+  };
 }

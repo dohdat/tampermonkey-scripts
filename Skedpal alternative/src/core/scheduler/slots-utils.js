@@ -156,7 +156,7 @@ export function buildTaskTimeMapOverrideWindows(
   const windows = [];
   tasks.forEach((task) => {
     if (!task?.id) {return;}
-    const overrides = normalizeTimeMapOverrides(task.timeMapOverrides);
+    const overrides = normalizeTimeMapOverrides(task.timeMapOverrides, { availabilityOnly: true });
     Object.entries(overrides).forEach(([timeMapId, override]) => {
       const sourceTimeMap = timeMapById.get(String(timeMapId)) || {};
       const overrideWindows = buildWindows(
@@ -326,7 +326,7 @@ function slotBelongsToTaskOverride(slot, task) {
 }
 
 function getOverriddenTimeMapIds(task) {
-  return new Set(Object.keys(normalizeTimeMapOverrides(task?.timeMapOverrides)));
+  return new Set(Object.keys(normalizeTimeMapOverrides(task?.timeMapOverrides, { availabilityOnly: true })));
 }
 
 function buildOwnedOverrideTimeMapIds(slots, task) {

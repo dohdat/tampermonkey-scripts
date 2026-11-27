@@ -449,9 +449,18 @@ function handleDocumentPointerDown() {
 
 function handleDocumentClick(event) {
   const anchor = findTooltipTarget(event?.target);
+  if (anchor?.tagName === "A" && anchor.getAttribute("target")?.toLowerCase() === "_blank") {
+    dismissTooltipUntilInteraction(anchor);
+    return;
+  }
   if (anchor?.getAttribute("data-skedpal-tooltip-on-click") === "true") {
     showTooltip(anchor, "focus");
   }
+}
+
+function handleWindowBlur() {
+  const anchor = tooltipState.activeAnchor || tooltipState.pendingAnchor;
+  if (anchor) {dismissTooltipUntilInteraction(anchor);}
 }
 
 function handleDocumentKeydown(event) {
@@ -497,6 +506,7 @@ export function initTooltipController() {
   document.addEventListener("pointerdown", handleDocumentPointerDown);
   document.addEventListener("click", handleDocumentClick);
   document.addEventListener("keydown", handleDocumentKeydown);
+  window.addEventListener("blur", handleWindowBlur);
   window.addEventListener("resize", handleViewportChange);
   window.addEventListener("scroll", handleViewportChange, true);
 
@@ -509,6 +519,7 @@ export function initTooltipController() {
     document.removeEventListener("pointerdown", handleDocumentPointerDown);
     document.removeEventListener("click", handleDocumentClick);
     document.removeEventListener("keydown", handleDocumentKeydown);
+    window.removeEventListener("blur", handleWindowBlur);
     window.removeEventListener("resize", handleViewportChange);
     window.removeEventListener("scroll", handleViewportChange, true);
     hideTooltip();

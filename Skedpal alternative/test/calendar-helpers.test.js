@@ -58,18 +58,20 @@ describe("calendar helper branches", () => {
     assert.deepStrictEqual(event.timeMapOverrides, task.timeMapOverrides);
   });
 
-  it("uses a TimeMap title override only when the task starts in that range", () => {
+  it("uses TimeMap title and link overrides only when the task starts in the corresponding range", () => {
     const task = {
       id: "task-title-override",
       title: "Original task title",
+      link: "https://original.example",
       timeMapOverrides: {
         "tm-evening": {
           rules: [{
             day: 3,
             startTime: "17:00",
             endTime: "23:00",
-            titleOverride: "Evening routine"
-          }]
+            titleOverride: "Evening routine",
+            linkOverride: "[Evening](https://evening.example)\nhttps://second.example"
+          }, { day: 3, startTime: "23:00", endTime: "24:00", linkOverride: "" }]
         }
       }
     };
@@ -83,12 +85,21 @@ describe("calendar helper branches", () => {
       end: "2026-01-07T17:00:00",
       timeMapId: "tm-evening"
     }, 0, new Set());
+    const noLinks = buildScheduledEvent(task, {
+      start: "2026-01-07T23:00:00",
+      end: "2026-01-07T23:30:00",
+      timeMapId: "tm-evening"
+    }, 0, new Set());
 
     assert.strictEqual(matching.title, "Evening routine");
     assert.strictEqual(matching.titleOverride, "Evening routine");
     assert.strictEqual(matching.originalTaskTitle, "Original task title");
+    assert.strictEqual(matching.link, "[Evening](https://evening.example)\nhttps://second.example");
     assert.strictEqual(nonMatching.title, "Original task title");
     assert.strictEqual(nonMatching.titleOverride, "");
+    assert.strictEqual(nonMatching.link, "https://original.example");
+    assert.strictEqual(noLinks.title, "Original task title");
+    assert.strictEqual(noLinks.link, "");
   });
 
   it("uses enabled Notes checklist items in a scheduled event title", () => {

@@ -130,6 +130,29 @@ class FakeElement {
     return this.attributes[name] ?? null;
   }
 
+  set innerHTML(value) {
+    this.markup = value;
+    if (value === "") {this.children = [];}
+  }
+
+  get innerHTML() {
+    return this.markup;
+  }
+
+  matchesDataAttribute(selector) {
+    const match = selector.match(/^\[data-([\w-]+)='([^']+)'\]$/u);
+    if (!match) {return false;}
+    const key = match[1].replace(/-([a-z])/g, (_part, letter) => letter.toUpperCase());
+    return this.dataset[key] === match[2];
+  }
+
+  querySelectorAll(selector) {
+    return this.children.flatMap((child) => [
+      ...(child.matchesDataAttribute(selector) ? [child] : []),
+      ...child.querySelectorAll(selector)
+    ]);
+  }
+
   replaceChildren(fragment) {
     this.children = [];
     [...(fragment?.children || [])].forEach((child) => this.appendChild(child));
@@ -165,7 +188,7 @@ class FakeElement {
         (child) => child?.attributes?.["data-test-skedpal"] === "timemap-block-title-override-indicator"
       ) || null;
     }
-    return null;
+    return this.querySelectorAll(selector)[0] ?? null;
   }
 
   addEventListener(type, handler) {
@@ -188,6 +211,7 @@ class FakeElement {
   closest(selector) {
     let current = this;
     while (current) {
+      if (current.matchesDataAttribute(selector)) {return current;}
       if (selector === "[data-timeline-handle]" && current.dataset?.timelineHandle) {
         return current;
       }
@@ -685,6 +709,7 @@ describe("time map timeline helpers", () => {
     };
     const container = new FakeElement("div");
     container.dataset.titleOverrideBaseTaskTitle = "Original task title";
+    container.dataset.linkOverrideBaseTaskLinks = "[Original](https://original.example)";
     const timeline = new FakeElement("div");
     timeline.dataset.timeline = "mon";
     const block = createTimeBlock(
@@ -727,7 +752,7 @@ describe("time map timeline helpers", () => {
     pointerUp()?.({ pointerId: 12 });
 
     const editor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    const [heading, fields, titleField, actions] = editor.children;
+    const [heading, fields, titleField, linkField, actions] = editor.children;
     const [startInput, startTrigger, startMenu] = fields.children[0].children[1].children;
     const [endInput, endTrigger, endMenu] = fields.children[1].children[1].children;
     const titleInput = titleField.children[1].children[0];
@@ -783,6 +808,23 @@ describe("time map timeline helpers", () => {
       block.querySelector("[data-test-skedpal='timemap-block-title-override-indicator']"),
       null
     );
+
+    const [linkHeader, , linkList] = linkField.children;
+    const [, resetLinks, addLink] = linkHeader.children;
+    const linkUrls = () => linkList.querySelectorAll("[data-test-skedpal='task-link-url-input']");
+    assert.deepStrictEqual(linkUrls().map((input) => input.value), ["https://original.example"]);
+    assert.ok(resetLinks.classList.contains("hidden"));
+    const removeOriginal = linkList.querySelector("[data-task-link-remove='true']");
+    linkList.dispatchEvent({ type: "click", target: removeOriginal, currentTarget: linkList, preventDefault() {} });
+    assert.strictEqual(block.dataset.linkOverride, "");
+    addLink.dispatchEvent({ type: "click", currentTarget: addLink, preventDefault() {} });
+    linkUrls()[0].value = "https://range.example";
+    linkList.dispatchEvent({ type: "input", currentTarget: linkList });
+    assert.strictEqual(block.dataset.linkOverride, "https://range.example");
+    assert.ok(!resetLinks.classList.contains("hidden"));
+    resetLinks.dispatchEvent({ type: "click" });
+    assert.strictEqual(block.dataset.linkOverride, undefined);
+    assert.deepStrictEqual(linkUrls().map((input) => input.value), ["https://original.example"]);
 
     pointerDown({
       target: block,
@@ -845,6 +887,8 @@ describe("time map timeline helpers", () => {
     doneButton.dispatchEvent({ type: "click" });
     assert.ok(!timeline.children.includes(editor));
     assert.strictEqual(block.dataset.timeEditorOpen, undefined);
+    assert.strictEqual(linkList._handlers.get("input").size, 0);
+    assert.strictEqual(resetLinks._handlers.get("click").size, 0);
 
     global.window.innerHeight = 1000;
     pointerDown({

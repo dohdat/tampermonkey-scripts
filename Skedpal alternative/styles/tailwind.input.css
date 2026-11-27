@@ -1208,11 +1208,12 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .timemap-block-range[data-time-editor-open="true"]{anchor-name:--timemap-range-editor-anchor}
 .timemap-block-time-editor{
   position:absolute;z-index:2;top:calc(100% + var(--space-0-5));left:0;
-  display:grid;gap:var(--space-0-65);width:min(var(--size-260px),100%,calc(100vw - var(--space-2)));
+  display:grid;gap:var(--space-0-65);width:min(var(--timemap-time-editor-width,var(--size-260px)),100%,calc(100vw - var(--space-2)));
   padding:var(--space-0-75);border:var(--size-1px) solid var(--dropdown-border);border-radius:var(--size-8px);
   background:var(--color-slate-900);box-shadow:var(--shadow-tooltip);color:var(--color-slate-200);
   cursor:default;touch-action:auto;
 }
+.timemap-block-time-editor:has(>.timemap-block-time-editor__title-field){--timemap-time-editor-width:var(--size-520px)}
 .timemap-block-time-editor[popover]:not(:popover-open){display:none}
 .timemap-block-time-editor:popover-open{
   position:fixed;inset:auto;margin:var(--space-0-5);
@@ -1238,6 +1239,12 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .timemap-block-time-editor__title-clear.hidden{display:none}
 .timemap-block-time-editor__title-clear:is(:hover,:focus-visible){color:var(--color-slate-100);background:var(--dropdown-hover)}
 .timemap-block-time-editor__title-clear svg{width:var(--size-12px);height:var(--size-12px)}
+.timemap-block-time-editor__link-field{display:grid;gap:var(--space-0-25);min-width:0}
+.timemap-block-time-editor__link-header{display:flex;align-items:center;gap:var(--space-0-35);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium);color:var(--color-slate-400)}
+.timemap-block-time-editor__link-header>span{margin-inline-end:auto}
+.timemap-block-time-editor__link-header>.btn{padding:var(--space-0-2) var(--space-0-45);font-size:inherit}
+.timemap-block-time-editor__link-field>.task-link-editor__list{max-height:min(var(--size-110px),25vh);overflow-y:auto}
+.timemap-block-time-editor__link-field>.task-link-editor__list:empty{display:none}
 .timemap-block-time-editor__actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-0-5);padding-top:var(--space-0-55);border-top:var(--size-1px) solid var(--task-form-divider)}
 .timemap-block-time-editor__done{min-height:var(--size-28px);margin-inline-start:auto;border:var(--size-1px) solid var(--dropdown-border);padding:0 var(--space-0-65);background:var(--task-form-value-hover);color:var(--color-slate-100);font-size:var(--font-size-sm);font-weight:var(--font-weight-medium)}
 .timemap-block-time-editor__done:hover{background:var(--dropdown-hover)}

@@ -660,14 +660,18 @@ describe("calendar event modal details", () => {
     assert.strictEqual(notesRow.children?.[1]?.dataset?.notesEditing, undefined);
   });
 
-  it("renders multiple task links in modal details", () => {
+  it("renders each link from the matching TimeMap range in modal details", () => {
     const container = new FakeElement("div");
     renderTaskDetailRows(
       {
         id: "task-1",
-        link: "https://first.example\nhttps://second.example/spec"
+        link: "https://default.example",
+        timeMapOverrides: {
+          "tm-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00",
+            linkOverride: "https://first.example\nhttps://second.example/spec" }] }
+        }
       },
-      { timeMapId: "tm-1" },
+      { timeMapId: "tm-1", start: new Date(2026, 0, 5, 9, 15) },
       container,
       null
     );

@@ -588,7 +588,7 @@ function handleCalendarEventKeydown(event) {
   const key = String(event?.key || "");
   if (key !== "Enter" && key !== " ") {return;}
   const block = event?.target?.closest?.(".calendar-event");
-  if (!block) {return;}
+  if (!block || event.target.closest?.("a")) {return;}
   event.preventDefault?.();
   handleCalendarEventClick({ target: block, preventDefault: () => {}, type: "keydown" });
 }

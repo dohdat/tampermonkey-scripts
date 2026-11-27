@@ -192,7 +192,7 @@ describe("calendar render", () => {
       {
         id: "task-1",
         title: "Focus block",
-        link: "https://example.com\nhttps://second.example",
+        link: "https://example.com",
         scheduleStatus: "scheduled",
         scheduledInstances: [
           {
@@ -428,6 +428,7 @@ describe("calendar render", () => {
     const tasks = [{
       id: "task-short",
       title: "Short task",
+      link: "[Notebook](https://notebook.example)\nideas.example/podcast",
       scheduleStatus: "scheduled",
       scheduledInstances: [{
         start: start.toISOString(),
@@ -462,6 +463,15 @@ describe("calendar render", () => {
     assert.strictEqual(rows[0].children[0], title);
     assert.strictEqual(rows[0].children[1], time);
     assert.strictEqual(time.textContent, "9:00 AM");
+    const links = findByTestId(title, "calendar-event-title-link");
+    assert.deepStrictEqual(links.map((link) => link.href), [
+      "https://notebook.example",
+      "https://ideas.example/podcast"
+    ]);
+    const linkLabels = ["Open Notebook in new tab", "Open ideas.example/podcast in new tab"];
+    assert.deepStrictEqual(links.map((link) => link.attributes["aria-label"]), linkLabels);
+    assert.deepStrictEqual(links.map((link) => link.attributes["data-skedpal-tooltip"]), linkLabels);
+    assert.ok(links.every((link) => link.target === "_blank" && link.rel === "noopener noreferrer"));
     assert.strictEqual(longRows.length, 0);
     assert.strictEqual(longTitle.parentElement, events[1]);
     assert.strictEqual(longTime.parentElement, events[1]);
@@ -665,9 +675,13 @@ describe("calendar render", () => {
       {
         id: "task-modified-timemap",
         title: "Custom availability",
+        link: "https://default.example",
         scheduleStatus: "scheduled",
         timeMapOverrides: {
-          "tm-1": { rules: [{ day: 2, startTime: "09:00", endTime: "10:00", titleOverride: "Custom hours" }] }
+          "tm-1": { rules: [{
+            day: 2, startTime: "09:00", endTime: "10:00", titleOverride: "Custom hours",
+            linkOverride: "[Custom](https://custom.example)\nhttps://second.example"
+          }] }
         },
         scheduledInstances: [
           {
@@ -699,6 +713,9 @@ describe("calendar render", () => {
     assert.strictEqual(statusWrap.length, 0);
     assert.strictEqual(titleMain.length, 1);
     assert.strictEqual(titleMain[0].children[1], modifiedIcons[0]);
+    assert.deepStrictEqual(findByTestId(events[0], "calendar-event-title-link").map((link) => link.href), [
+      "https://custom.example", "https://second.example"
+    ]);
     assert.strictEqual(
       modifiedIcons[0].attributes["data-skedpal-tooltip"],
       "This task uses a custom TimeMap"

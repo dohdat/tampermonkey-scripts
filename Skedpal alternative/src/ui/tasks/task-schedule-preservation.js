@@ -3,6 +3,7 @@ import {
   SUBTASK_SCHEDULE_PARALLEL,
   TASK_STATUS_UNSCHEDULED
 } from "../constants.js";
+import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
 
 const OPTIONAL_EMPTY_VALUES = new Set(["", null, undefined]);
 
@@ -19,8 +20,8 @@ function normalizeArrayValue(value) {
   return Array.isArray(value) ? value : [];
 }
 
-function normalizeObjectValue(value) {
-  return value && typeof value === "object" ? value : {};
+function normalizeTimeMapAvailability(value) {
+  return normalizeTimeMapOverrides(value, { availabilityOnly: true });
 }
 
 function normalizeRepeatValue(value) {
@@ -46,7 +47,7 @@ const FIELD_NORMALIZERS = {
   streakEnabled: Boolean,
   subtaskScheduleMode: normalizeScheduleModeValue,
   timeMapIds: normalizeArrayValue,
-  timeMapOverrides: normalizeObjectValue
+  timeMapOverrides: normalizeTimeMapAvailability
 };
 
 function normalizeComparableFieldValue(field, value) {

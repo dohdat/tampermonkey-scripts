@@ -32,6 +32,7 @@ const tooltipState = {
   pendingPointerTimer: null,
   pendingPointerHideTimer: null,
   suppressNextFocusTooltip: false,
+  dismissedAnchor: null,
   suppressedTitleAnchor: null,
   suppressedTitleValue: ""
 };
@@ -122,6 +123,7 @@ function readTooltipPayload(element) {
 function findTooltipTarget(startNode) {
   let node = startNode;
   while (node) {
+    if (node === tooltipState.dismissedAnchor) {return null;}
     if (isElementLike(node) && readTooltipPayload(node)) {
       return node;
     }
@@ -363,11 +365,17 @@ export function hideActiveTooltip() {
   hideTooltip();
 }
 
+export function dismissTooltipUntilInteraction(anchor) {
+  hideTooltip();
+  tooltipState.dismissedAnchor = anchor;
+}
+
 function handleDocumentMouseOver(event) {
   handlePointerTooltipTarget(event);
 }
 
 function handleDocumentMouseMove(event) {
+  tooltipState.dismissedAnchor = null;
   handlePointerTooltipTarget(event);
 }
 
@@ -448,6 +456,7 @@ function handleDocumentClick(event) {
 
 function handleDocumentKeydown(event) {
   tooltipState.suppressNextFocusTooltip = false;
+  if (event?.key === "Tab") {tooltipState.dismissedAnchor = null;}
   if (event?.key === "Escape") {
     hideTooltip();
   }
@@ -469,6 +478,7 @@ export function cleanupTooltipController() {
     cleanup();
     return;
   }
+  tooltipState.dismissedAnchor = null;
   hideTooltip();
 }
 
@@ -502,6 +512,7 @@ export function initTooltipController() {
     window.removeEventListener("resize", handleViewportChange);
     window.removeEventListener("scroll", handleViewportChange, true);
     hideTooltip();
+    tooltipState.dismissedAnchor = null;
     tooltipState.root?.remove?.();
     tooltipState.root = null;
     tooltipState.label = null;

@@ -58,7 +58,7 @@ import {
   normalizeGlobalSearchText
 } from "./global-search-index.js";
 import { registerGlobalSearchScrollGuards, shouldHandleGlobalSearchModalKeydown } from "./global-search-keyboard.js";
-import { hideActiveTooltip } from "./tooltip.js";
+import { dismissTooltipUntilInteraction, hideActiveTooltip } from "./tooltip.js";
 
 const ACTIVE_RESULT_PREVIOUS = -1;
 const ACTIVE_RESULT_NEXT = 1;
@@ -275,6 +275,8 @@ function closeGlobalSearch(controller) {
   cancelGlobalSearchResultsRender(controller);
   if (controller.searchBulkEditOpen) {controller.closeBulkEditBannerFn?.(); controller.searchBulkEditOpen = false;}
   clearGlobalSearchSelection();
+  // Closing the overlay can fire mouseover on the trigger while the pointer is still.
+  dismissTooltipUntilInteraction(controller.nodes.trigger);
   setGlobalSearchModalVisibility(controller, false);
   controller.nodes.input.value = "";
   controller.filters = {};

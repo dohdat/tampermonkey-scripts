@@ -164,6 +164,7 @@ describe("tooltip controller", () => {
   const originalClearTimeout = global.clearTimeout;
   let cleanupTooltipController = null;
   let initTooltipController = null;
+  let dismissTooltipUntilInteraction = null;
   let flushTimers = null;
 
   beforeEach(async () => {
@@ -187,6 +188,7 @@ describe("tooltip controller", () => {
     const tooltipModule = await import(`../src/ui/tooltip.js?test=${Date.now()}`);
     cleanupTooltipController = tooltipModule.cleanupTooltipController;
     initTooltipController = tooltipModule.initTooltipController;
+    dismissTooltipUntilInteraction = tooltipModule.dismissTooltipUntilInteraction;
   });
 
   afterEach(() => {
@@ -271,6 +273,29 @@ describe("tooltip controller", () => {
     global.document._dispatch("focusin", { target: button });
 
     assert.strictEqual(tooltip.children[0].textContent, "Sort tasks");
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+  });
+
+  it("waits for pointer movement or Tab before showing a dismissed anchor again", () => {
+    initTooltipController();
+    const button = global.document.createElement("button");
+    button.setAttribute("aria-label", "Open search");
+    global.document.body.appendChild(button);
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+
+    dismissTooltipUntilInteraction(button);
+    global.document._dispatch("focusin", { target: button });
+    global.document._dispatch("mouseover", { target: button });
+    flushTimers();
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+
+    global.document._dispatch("mousemove", { target: button });
+    flushTimers();
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+
+    dismissTooltipUntilInteraction(button);
+    global.document._dispatch("keydown", { key: "Tab" });
+    global.document._dispatch("focusin", { target: button });
     assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
   });
 

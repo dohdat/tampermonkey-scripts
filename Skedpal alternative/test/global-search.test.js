@@ -1846,7 +1846,7 @@ describe("global search", () => {
     assert.strictEqual(fakeDocument.listeners.keydown, undefined);
   });
 
-  it("hides stale tooltips when opening global search", () => {
+  it("hides existing tooltips on open and suppresses the search trigger tooltip on Escape", () => {
     const fakeDocument = new FakeDocument();
     global.document = fakeDocument;
 
@@ -1859,7 +1859,9 @@ describe("global search", () => {
     assert.ok(tooltip);
     assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
 
-    const trigger = new FakeElement("button");
+    const trigger = fakeDocument.createElement("button");
+    trigger.setAttribute("aria-label", "Open search");
+    fakeDocument.body.appendChild(trigger);
     const modal = new FakeElement("div");
     modal.classList.add("hidden");
     const input = new FakeElement("input");
@@ -1873,6 +1875,11 @@ describe("global search", () => {
     trigger.listeners.click(createHandledEvent());
 
     assert.strictEqual(modal.classList.contains("hidden"), false);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
+    assert.strictEqual(modal.classList.contains("hidden"), true);
+    fakeDocument.listeners.focusin({ target: trigger });
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
 
     cleanup();

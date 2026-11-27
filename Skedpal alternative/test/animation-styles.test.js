@@ -152,6 +152,18 @@ describe("animation styles", () => {
     assert.ok(css.includes(':root[data-theme-mode="dark"] :is(.calendar-event,.task-card-surface){--calendar-event-tint:20%}'));
     assert.match(css, /\.calendar-day-col>\.calendar-event:not\([^)]*\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
     assert.ok(css.includes(".calendar-event--google-color{filter:none}"));
+    const googlePastRule = ".calendar-event--past:where(.calendar-event--google-color){filter:saturate(.4) brightness(.78)}";
+    assert.ok(css.indexOf(googlePastRule) > css.indexOf(".calendar-event--google-color{filter:none}"));
+    const darkGooglePastRule = [
+      ':where(:root[data-theme-mode="dark"]) .calendar-event--past:where(.calendar-event--google-color){',
+      "  --calendar-event-past-google-fill:color-mix(in srgb,var(--calendar-event-accent-color),var(--calendar-google-dark-surface));",
+      "  background-color:var(--calendar-event-past-google-fill)!important;",
+      "  color:var(--calendar-google-dark-text);",
+      "  filter:none;",
+      "}"
+    ].join("\n");
+    assert.ok(css.replaceAll("\r\n", "\n").includes(darkGooglePastRule));
+    assert.match(css, /calendar-event--google-color:not\(\.calendar-event--selected\)\)\s+:is\(\.calendar-event-title,\.calendar-event-time\)\{opacity:\.5\}/);
     assert.ok(css.includes(".calendar-event--all-day.calendar-event--collapsed.calendar-event--google-color{opacity:1}"));
     assert.match(css, /\.calendar-event--external\{[^}]*background-color:var\(--color-slate-800\)/);
     assert.match(css, /\.calendar-event--draft\{[^}]*background-color:var\(--color-slate-800\)/);

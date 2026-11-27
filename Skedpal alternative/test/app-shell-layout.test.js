@@ -76,6 +76,12 @@ describe("app shell layout", () => {
     );
   });
 
+  it("gives the time range and Delete separate space on collapsed calendar chips", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.calendar-event--all-day\.calendar-event--collapsed \.calendar-event-time\{[^}]*flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis/);
+    assert.match(css, /\.calendar-event--collapsed>\.calendar-event-delete\{position:static;flex:0 0 var\(--size-16px\);[^}]*translate:none/);
+  });
+
   it("switches the sidebar into overlay mode below the wide-layout breakpoint", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

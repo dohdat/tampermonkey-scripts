@@ -63,6 +63,8 @@ export const themeColors = {
   rose400: "#fb7186",
   rose600: "#e11d49",
 
+  googleCalendarDarkSurface: "#202124",
+  googleCalendarDarkText: "#e3e3e3",
   black: "#000000",
   white: "#ffffff"
 };
@@ -71,6 +73,8 @@ export const themeColors = {
 export const themeVars = {
   "--color-black-rgb": "0, 0, 0",
   "--color-white-rgb": "255, 255, 255",
+  "--calendar-google-dark-surface": themeColors.googleCalendarDarkSurface,
+  "--calendar-google-dark-text": themeColors.googleCalendarDarkText,
   "--color-slate-980": themeColors.slate950,
   "--color-slate-980-rgb": "24, 24, 27",
   "--color-slate-950": themeColors.slate950,

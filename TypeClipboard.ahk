@@ -615,6 +615,8 @@ ShowCodexSkillPicker() {
     if (!target || IsDesktopOrShellWindow(target))
         return
 
+    CoordMode, Mouse, Screen
+    MouseGetPos, mouseX, mouseY
     ControlGetFocus, targetControl, ahk_id %target%
     ControlGet, targetControlHwnd, Hwnd,, %targetControl%, ahk_id %target%
 
@@ -654,8 +656,42 @@ ShowCodexSkillPicker() {
         , skills: GetInstalledCodexSkillNames(), visible: []}
     ApplyCodexSkillPickerTheme(CodexSkillPicker)
     RefreshCodexSkillPicker()
-    Gui, CodexSkillPicker:Show, AutoSize, Codex Skills
+    Gui, CodexSkillPicker:Show, Hide AutoSize, Codex Skills
+    position := GetCodexSkillPickerPosition(window, mouseX, mouseY)
+    Gui, CodexSkillPicker:Show, %position%, Codex Skills
     GuiControl, CodexSkillPicker:Focus, %list%
+}
+
+GetCodexSkillPickerPosition(window, mouseX, mouseY) {
+    ; MonitorFromPoint takes a POINT by value, containing two signed screen coordinates.
+    point := (mouseX & 0xFFFFFFFF) | (mouseY << 32)
+    monitor := DllCall("MonitorFromPoint", "Int64", point, "UInt", 2, "Ptr")  ; MONITOR_DEFAULTTONEAREST
+    VarSetCapacity(monitorInfo, 40, 0)
+    NumPut(40, monitorInfo, 0, "UInt")
+    VarSetCapacity(windowRect, 16, 0)
+    if (!monitor || !DllCall("GetMonitorInfoW", "Ptr", monitor, "Ptr", &monitorInfo)
+        || !DllCall("GetWindowRect", "Ptr", window, "Ptr", &windowRect))
+        return ""
+
+    ; Use the monitor work area so the picker stays clear of taskbars and docked windows.
+    left := NumGet(monitorInfo, 20, "Int")
+    top := NumGet(monitorInfo, 24, "Int")
+    right := NumGet(monitorInfo, 28, "Int")
+    bottom := NumGet(monitorInfo, 32, "Int")
+    width := NumGet(windowRect, 8, "Int") - NumGet(windowRect, 0, "Int")
+    height := NumGet(windowRect, 12, "Int") - NumGet(windowRect, 4, "Int")
+    gap := Round(12 * A_ScreenDPI / 96)
+
+    x := mouseX + gap
+    y := mouseY + gap
+    if (x + width > right)
+        x := mouseX - gap - width
+    if (y + height > bottom)
+        y := mouseY - gap - height
+
+    x := Max(left, Min(x, right - width))
+    y := Max(top, Min(y, bottom - height))
+    return "x" x " y" y
 }
 
 ApplyCodexSkillPickerTheme(picker) {

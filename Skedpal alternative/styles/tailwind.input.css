@@ -305,9 +305,9 @@ body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-
 .calendar-create-description-editor a{color:var(--color-blue-300);font-weight:var(--font-weight-semibold);text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}
 .calendar-create-description-editor a:hover{color:var(--color-blue-400)}
 .calendar-create-description-editor a:focus-visible{outline:var(--size-2px) solid var(--color-lime-400);outline-offset:var(--size-2px);color:var(--color-lime-200)}
-.calendar-create-modal .calendar-guest-picker__input{min-height:var(--size-24px);padding:var(--space-0-2) 0}
-.calendar-create-modal .task-guest-picker .calendar-guest-picker__chips{flex-basis:100%;flex-wrap:wrap;overflow:visible}
-.calendar-create-modal .task-guest-picker .calendar-guest-picker__chip-label{white-space:normal;overflow-wrap:anywhere}
+.calendar-create-modal .calendar-guest-picker__input{min-width:min(100%,var(--size-120px));min-height:var(--size-24px);padding:var(--space-0-2) 0}
+.calendar-create-modal .calendar-guest-picker__chips{max-width:100%;max-height:var(--space-5);align-content:flex-start;overflow-y:auto}
+.calendar-create-modal .calendar-guest-picker__chips:empty{display:none}
 .calendar-create-modal .time-picker .field-input{padding-inline-end:var(--size-32px)}
 .time-picker .title-icon-btn.time-picker__trigger{
   position:absolute;inset-inline-end:var(--space-0-25);width:var(--size-24px);height:var(--size-24px);

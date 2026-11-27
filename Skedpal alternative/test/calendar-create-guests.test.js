@@ -196,6 +196,7 @@ describe("calendar create guests", () => {
       });
       assert.strictEqual(refs.calendarCreateGuests.value, "guest@example.com");
       assert.strictEqual(refs.calendarCreateGuestsChips.children.length, 1);
+      assert.strictEqual(refs.calendarCreateGuestsChips.children[0].children[0].title, "guest@example.com");
 
       assert.strictEqual(
         refs.calendarCreateGuestsChips.children[0].children[0].attributes["data-test-skedpal"],

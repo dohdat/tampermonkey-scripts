@@ -106,6 +106,23 @@ describe("schedule group placement utils", () => {
     assert.strictEqual(dateMap.get("group-1"), "2026-01-06");
   });
 
+  it("stops trying dates after finding a valid consecutive plan", () => {
+    const context = buildDateMapContext();
+    const dateMap = buildScheduleGroupDateMap([
+      groupedTask,
+      { ...groupedTask, id: "t2" }
+    ], [
+      todaySlot,
+      { start: todaySlot.end, end: new Date(2026, 0, 5, 11, 0) },
+      tomorrowSlot,
+      { start: tomorrowSlot.end, end: new Date(2026, 0, 6, 11, 0) }
+    ], context);
+
+    assert.strictEqual(dateMap.get("group-1"), "2026-01-05");
+    assert.ok(context.calls.length > 0);
+    assert.ok(context.calls.every(({ task }) => task.startFrom.getDate() === todaySlot.start.getDate()));
+  });
+
   it("treats null date constraints as open while planning group placement", () => {
     const context = buildDateMapContext();
     const dateMap = buildScheduleGroupDateMap([

@@ -139,6 +139,7 @@ function createGuestChip(email, config = CALENDAR_GUEST_PICKER_CONFIG) {
   label.className = "calendar-guest-picker__chip-label";
   label.setAttribute("data-test-skedpal", config.labelTestId);
   label.textContent = email;
+  label.title = email;
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "calendar-guest-picker__remove";

@@ -178,20 +178,24 @@ export function buildTaskTimeMapOverrideWindows(
 
 function removeBlockFromSortedSlots(slots, block) {
   const remaining = [];
+  const blockStart = block.start.getTime();
+  const blockEnd = block.end.getTime();
   for (let index = 0; index < slots.length; index += 1) {
     const slot = slots[index];
-    if (block.end <= slot.start) {
+    const slotStart = slot.start.getTime();
+    if (blockEnd <= slotStart) {
       return remaining.concat(slots.slice(index));
     }
-    if (block.start >= slot.end) {
+    const slotEnd = slot.end.getTime();
+    if (blockStart >= slotEnd) {
       remaining.push(slot);
       continue;
     }
-    if (block.start > slot.start) {
-      remaining.push({ ...slot, end: new Date(block.start) });
+    if (blockStart > slotStart) {
+      remaining.push({ ...slot, end: new Date(blockStart) });
     }
-    if (block.end < slot.end) {
-      remaining.push({ ...slot, start: new Date(block.end) });
+    if (blockEnd < slotEnd) {
+      remaining.push({ ...slot, start: new Date(blockEnd) });
     }
   }
   return remaining;
@@ -202,25 +206,29 @@ export function removeBlockFromSlots(slots, block, { sorted = false } = {}) {
     return removeBlockFromSortedSlots(slots, block);
   }
   const remaining = [];
+  const blockStart = block.start.getTime();
+  const blockEnd = block.end.getTime();
   let previousStart = null;
   let slotsAreSorted = true;
   slots.forEach((slot) => {
-    if (previousStart && slot.start < previousStart) {
+    const slotStart = slot.start.getTime();
+    const slotEnd = slot.end.getTime();
+    if (previousStart !== null && slotStart < previousStart) {
       slotsAreSorted = false;
     }
-    previousStart = slot.start;
-    if (block.start >= slot.end || block.end <= slot.start) {
+    previousStart = slotStart;
+    if (blockStart >= slotEnd || blockEnd <= slotStart) {
       remaining.push(slot);
       return;
     }
-    if (block.start > slot.start) {
-      remaining.push({ ...slot, end: new Date(block.start) });
+    if (blockStart > slotStart) {
+      remaining.push({ ...slot, end: new Date(blockStart) });
     }
-    if (block.end < slot.end) {
-      remaining.push({ ...slot, start: new Date(block.end) });
+    if (blockEnd < slotEnd) {
+      remaining.push({ ...slot, start: new Date(blockEnd) });
     }
   });
-  return slotsAreSorted ? remaining : remaining.sort((a, b) => a.start - b.start);
+  return slotsAreSorted ? remaining : remaining.sort(compareStarts);
 }
 
 function doesReplacementKeepSlotsSorted(slots, index, segments) {
@@ -242,11 +250,18 @@ export function replaceSlotAndRemovePlacement(slots, index, segments, placement)
   });
 }
 
+function compareStarts(a, b) {
+  return a.start.getTime() - b.start.getTime();
+}
+
 function sortByStartIfNeeded(entries) {
+  let previousStart = entries[0]?.start.getTime();
   for (let index = 1; index < entries.length; index += 1) {
-    if (entries[index].start < entries[index - 1].start) {
-      return [...entries].sort((a, b) => a.start - b.start);
+    const start = entries[index].start.getTime();
+    if (start < previousStart) {
+      return [...entries].sort(compareStarts);
     }
+    previousStart = start;
   }
   return entries;
 }
@@ -258,38 +273,42 @@ export function subtractBusy(windows, busy) {
   let firstRelevantBusyIndex = 0;
 
   sortedWindows.forEach((window) => {
+    const windowStart = window.start.getTime();
+    const windowEnd = window.end.getTime();
     while (
       firstRelevantBusyIndex < sortedBusy.length &&
-      sortedBusy[firstRelevantBusyIndex].end <= window.start
+      sortedBusy[firstRelevantBusyIndex].end.getTime() <= windowStart
     ) {
       firstRelevantBusyIndex += 1;
     }
 
-    let cursor = window.start;
+    let cursor = windowStart;
     let busyIndex = firstRelevantBusyIndex;
     while (busyIndex < sortedBusy.length) {
       const block = sortedBusy[busyIndex];
-      if (block.start >= window.end) {
+      const blockStart = block.start.getTime();
+      if (blockStart >= windowEnd) {
         break;
       }
-      if (block.end <= cursor) {
+      const blockEnd = block.end.getTime();
+      if (blockEnd <= cursor) {
         busyIndex += 1;
         continue;
       }
-      if (block.start > cursor) {
-        free.push({ ...window, start: new Date(cursor), end: new Date(block.start) });
+      if (blockStart > cursor) {
+        free.push({ ...window, start: new Date(cursor), end: new Date(blockStart) });
       }
-      if (block.end > cursor) {
-        cursor = block.end;
+      if (blockEnd > cursor) {
+        cursor = blockEnd;
       }
-      if (cursor >= window.end) {
+      if (cursor >= windowEnd) {
         break;
       }
       busyIndex += 1;
     }
 
-    if (cursor < window.end) {
-      free.push({ ...window, start: new Date(cursor), end: new Date(window.end) });
+    if (cursor < windowEnd) {
+      free.push({ ...window, start: new Date(cursor), end: new Date(windowEnd) });
     }
   });
   return free;

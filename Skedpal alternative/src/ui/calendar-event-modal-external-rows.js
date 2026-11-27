@@ -95,6 +95,7 @@ export function buildExternalDetailRows(event) {
     ...getEventPeopleRows(event),
     ...links,
     { label: "Description", value: description, multiline: true },
+    { label: "Availability", value: event.isBlocking === false ? "Free" : "Busy" },
     getCalendarRow(event)
   ].filter((row) => row.value);
 }

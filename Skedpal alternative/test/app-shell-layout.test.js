@@ -13,14 +13,18 @@ function readProjectFile(...segments) {
 }
 
 describe("app shell layout", () => {
-  it("uses the shared time menu and lets calendar guest emails wrap", () => {
-    const css = readProjectFile("styles", "tailwind.input.css");
+  it("uses the shared time menu for the calendar event form", () => {
     for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "modals.html")]) {
       assert.match(markup, /id="calendar-create-time"\s+class="field-input"\s+type="text"/);
       assert.match(markup, /id="calendar-create-time-menu"\s+class="priority-dropdown__menu hidden"/);
     }
-    assert.match(css, /\.calendar-create-modal \.task-guest-picker \.calendar-guest-picker__chips\{[^}]*flex-wrap:wrap/);
-    assert.match(css, /\.calendar-create-modal \.task-guest-picker \.calendar-guest-picker__chip-label\{[^}]*overflow-wrap:anywhere/);
+  });
+
+  it("wraps calendar guest chips and scrolls longer lists while keeping emails on one line", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.calendar-guest-picker__chips\{[^}]*flex-wrap:wrap/);
+    assert.match(css, /\.calendar-guest-picker__chip-label\{[^}]*white-space:nowrap/);
+    assert.match(css, /\.calendar-create-modal \.calendar-guest-picker__chips\{[^}]*max-height:[^;]+;[^}]*overflow-y:auto/);
   });
 
   it("reveals the task calendar jump button when the task card is hovered", () => {

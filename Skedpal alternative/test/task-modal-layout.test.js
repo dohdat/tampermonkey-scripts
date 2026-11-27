@@ -577,6 +577,7 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('<label class="field" data-test-skedpal="calendar-create-calendar-field">'));
     assert.ok(markup.includes('<label class="field" data-test-skedpal="calendar-create-availability-field">'));
     assert.ok(markup.includes('<span class="field-label">Video link (optional)</span>'));
+    assert.match(markup.match(modal)?.[0], /calendar-create-video-link-input"[\s\S]*?<\/label>\s*<\/section>\s*<\/div>\s*<div\s+id="calendar-create-guests-field"/);
     assert.ok(markup.includes('aria-labelledby="calendar-create-description-label"'));
     assert.match(markup, /<\/form>\s*<div class="task-modal__actions" data-test-skedpal="calendar-create-actions"/);
     assert.match(markup, /id="calendar-create-submit"\s+type="submit"\s+form="calendar-create-form"/);

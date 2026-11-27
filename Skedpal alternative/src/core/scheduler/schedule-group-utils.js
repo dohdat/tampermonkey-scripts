@@ -47,8 +47,15 @@ function getSlotsForScheduleGroupDate(slots, dateKey) {
   return slots.filter((slot) => getLocalDateKey(slot?.start) === dateKey);
 }
 
-function getDateKeysFromSlots(slots) {
-  return [...new Set(slots.map((slot) => getLocalDateKey(slot?.start)).filter(Boolean))];
+function indexSlotsByDate(slots) {
+  const slotsByDate = new Map();
+  for (const slot of slots) {
+    const key = getLocalDateKey(slot?.start);
+    if (!key) {continue;}
+    if (!slotsByDate.has(key)) {slotsByDate.set(key, []);}
+    slotsByDate.get(key).push(slot);
+  }
+  return slotsByDate;
 }
 
 function getTaskDurationMs(task) {
@@ -185,21 +192,17 @@ export function buildScheduleGroupPlanMap(candidates, slots, context = {}) {
   ) {
     return new Map();
   }
-  const dateKeys = getDateKeysFromSlots(Array.isArray(slots) ? slots : []);
+  const slotsByDate = indexSlotsByDate(Array.isArray(slots) ? slots : []);
+  const placementContext = { busy, now, placeTaskInSlots, getAvailableSlotsForTask, applyPlacementsToSlots };
   const groupPlans = new Map();
   groupScheduleCandidates(candidates, scheduleGroupPlanKeyByCandidateKey).forEach((group, groupId) => {
     if (group.length < TWO) {return;}
-    const plan = dateKeys.map((key) => (
-      findConsecutiveGroupPlanOnDate(group, getSlotsForScheduleGroupDate(slots, key), key, {
-        busy,
-        now,
-        placeTaskInSlots,
-        getAvailableSlotsForTask,
-        applyPlacementsToSlots
-      })
-    )).find(Boolean);
-    if (plan) {
-      groupPlans.set(groupId, { ...plan, candidates: group });
+    for (const [key, dateSlots] of slotsByDate) {
+      const plan = findConsecutiveGroupPlanOnDate(group, dateSlots, key, placementContext);
+      if (plan) {
+        groupPlans.set(groupId, { ...plan, candidates: group });
+        break;
+      }
     }
   });
   return groupPlans;

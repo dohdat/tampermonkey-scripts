@@ -1086,6 +1086,18 @@ describe("calendar event modal details", () => {
     assert.strictEqual(rows.at(-1).children[2].style.backgroundColor, "#88dd44");
   });
 
+  it("shows the external event's availability in the details popup", () => {
+    const container = new FakeElement("div");
+    renderExternalDetailRows({ calendarId: "personal", isBlocking: false }, container);
+    assert.strictEqual(findRowByLabel(container, "Availability").children[1].textContent, "Free");
+
+    renderExternalDetailRows({ calendarId: "personal", isBlocking: true }, container);
+    assert.strictEqual(findRowByLabel(container, "Availability").children[1].textContent, "Busy");
+
+    renderExternalDetailRows({ calendarId: "personal" }, container);
+    assert.strictEqual(findRowByLabel(container, "Availability").children[1].textContent, "Busy");
+  });
+
   it("renders meeting links from external event descriptions", () => {
     const container = new FakeElement("div");
     const meetingLink = "https://zoom.us/j/123456";

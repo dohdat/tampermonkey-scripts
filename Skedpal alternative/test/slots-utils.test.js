@@ -319,6 +319,14 @@ describe("slots utils", () => {
     );
   });
 
+  it("preserves touching TimeMap windows at an exact busy boundary", () => {
+    const first = slot("1969-12-31T23:00:00.000Z", "1970-01-01T00:00:00.000Z", { timeMapId: "first" });
+    const second = slot("1970-01-01T00:00:00.000Z", "1970-01-01T01:00:00.000Z", { timeMapId: "second" });
+    const third = slot("1970-01-01T01:00:00.000Z", "1970-01-01T02:00:00.000Z", { timeMapId: "third" });
+    assert.deepStrictEqual(subtractBusy([third, first, second], [second]), [first, third]);
+    assert.deepStrictEqual(removeBlockFromSlots([second, first, third], third), [first, second]);
+  });
+
   it("filters blocking busy entries by allowed external calendars", () => {
     const busy = [
       slot("2026-01-05T09:00:00.000Z", "2026-01-05T10:00:00.000Z", { calendarId: "allowed" }),
@@ -469,6 +477,22 @@ describe("slots utils", () => {
       [constrained[0].start.getHours(), constrained[0].end.getHours(), constrained[0].end.getDate()],
       [22, 0, 4]
     );
+  });
+
+  it("merges overlapping rules for each override slot before interleaving other TimeMaps", () => {
+    const overrideSlot = slot("2026-01-03T08:00:00", "2026-01-03T13:00:00", { timeMapId: "tm-1" });
+    const otherSlot = slot("2026-01-03T09:30:00", "2026-01-03T10:30:00", { timeMapId: "tm-2" });
+    const constrained = applyTimeMapOverridesToSlots([overrideSlot, otherSlot], {
+      "tm-1": { rules: [
+        { day: 6, startTime: "09:00", endTime: "11:00" },
+        { day: 6, startTime: "10:00", endTime: "12:00" }
+      ] }
+    });
+
+    assert.deepStrictEqual(constrained, [
+      slot("2026-01-03T09:00:00", "2026-01-03T12:00:00", { timeMapId: "tm-1" }),
+      otherSlot
+    ]);
   });
 
   it("applies placement removals cumulatively", () => {

@@ -131,41 +131,54 @@ function mergeAvailabilitySlots(slots) {
   return merged;
 }
 
-export function applyAvailabilityRulesToSlots(slots = [], rules = []) {
-  const normalizedRules = normalizeAvailabilityRules(rules);
-  if (!normalizedRules.length) {return slots;}
-  const constrained = [];
-  slots.forEach((slot) => {
-    if (!slot?.start || !slot?.end) {return;}
-    const slotDay = slot.start.getDay();
-    normalizedRules.forEach((rule) => {
-      if (!rule.days.includes(slotDay)) {return;}
-      const startMinutes = parseAvailabilityTime(rule.startTime);
-      const endMinutes = parseAvailabilityTime(rule.endTime, true);
-      const ruleStart = buildRuleDate(slot.start, startMinutes);
-      const ruleEnd = buildRuleDate(slot.start, endMinutes);
-      const start = new Date(Math.max(slot.start.getTime(), ruleStart.getTime()));
-      const end = new Date(Math.min(slot.end.getTime(), ruleEnd.getTime()));
-      if (end > start) {
-        constrained.push({ ...slot, start, end });
-      }
-    });
+function compileSlotRules(rules) {
+  return rules.map((rule) => ({
+    days: rule.days || [rule.day],
+    startMinutes: parseAvailabilityTime(rule.startTime),
+    endMinutes: parseAvailabilityTime(rule.endTime, true)
+  }));
+}
+
+function constrainSlot(slot, rules, constrained) {
+  if (!slot?.start || !slot?.end) {return;}
+  const slotDay = slot.start.getDay();
+  const slotStartMs = slot.start.getTime();
+  const slotEndMs = slot.end.getTime();
+  rules.forEach(({ days, startMinutes, endMinutes }) => {
+    if (!days.includes(slotDay)) {return;}
+    const ruleStart = buildRuleDate(slot.start, startMinutes);
+    const ruleEnd = buildRuleDate(slot.start, endMinutes);
+    const start = Math.max(slotStartMs, ruleStart.getTime());
+    const end = Math.min(slotEndMs, ruleEnd.getTime());
+    if (end > start) {
+      constrained.push({ ...slot, start: new Date(start), end: new Date(end) });
+    }
   });
+}
+
+export function applyAvailabilityRulesToSlots(slots = [], rules = []) {
+  const compiledRules = compileSlotRules(normalizeAvailabilityRules(rules));
+  if (!compiledRules.length) {return slots;}
+  const constrained = [];
+  slots.forEach((slot) => constrainSlot(slot, compiledRules, constrained));
   return mergeAvailabilitySlots(constrained);
 }
 
 export function applyTimeMapOverridesToSlots(slots = [], overrides = {}) {
   const normalizedOverrides = normalizeTimeMapOverrides(overrides);
-  if (!Object.keys(normalizedOverrides).length) {return slots;}
+  const entries = Object.entries(normalizedOverrides);
+  if (!entries.length) {return slots;}
+  const rulesByTimeMap = new Map(entries.map(([id, override]) => [id, compileSlotRules(override.rules)]));
   const constrained = [];
   slots.forEach((slot) => {
-    const override = normalizedOverrides[slot?.timeMapId];
-    if (!override) {
+    const rules = rulesByTimeMap.get(String(slot?.timeMapId));
+    if (!rules) {
       constrained.push(slot);
       return;
     }
-    const rules = override.rules.map((rule) => ({ ...rule, days: [rule.day] }));
-    constrained.push(...applyAvailabilityRulesToSlots([slot], rules));
+    const overrideSlots = [];
+    constrainSlot(slot, rules, overrideSlots);
+    constrained.push(...mergeAvailabilitySlots(overrideSlots));
   });
   return mergeAvailabilitySlots(constrained);
 }

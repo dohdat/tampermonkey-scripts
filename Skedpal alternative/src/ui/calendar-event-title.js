@@ -171,7 +171,7 @@ function getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle) {
   const deferredTask = getDeferredCalendarEventChecklistTitle(event.taskId);
   return {
     checklistTitleEnabled: event.checklistTitleEnabled,
-    notes: deferredTask ? getTaskNotesForRepeatOccurrence(deferredTask, event.start) : event.notes || "",
+    notes: deferredTask ? getTaskNotesForRepeatOccurrence(deferredTask, event) : event.notes || "",
     title: event.originalTaskTitle || fallbackTitle
   };
 }
@@ -241,7 +241,10 @@ export function syncCalendarEventChecklistTitle(block, task = {}) {
   );
   if (!title) {return false;}
   const titleTask = getDeferredCalendarEventChecklistTitle(task.id) || task;
-  const occurrenceTask = { ...task, notes: getTaskNotesForRepeatOccurrence(titleTask, occurrenceStart) };
+  const occurrenceTask = { ...task, notes: getTaskNotesForRepeatOccurrence(titleTask, {
+    start: occurrenceStart,
+    occurrenceId: block.dataset.eventOccurrenceId
+  }) };
   renderTaskChecklistTitle(title, occurrenceTask);
   block.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(occurrenceTask));
   return true;

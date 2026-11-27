@@ -131,12 +131,6 @@ function resolveScheduledEventTitleOverride(task, instance, start) {
   );
 }
 
-function resolveScheduledEventTitle(task, instance, start) {
-  const titleOverride = resolveScheduledEventTitleOverride(task, instance, start);
-  const occurrenceTask = { ...task, notes: getTaskNotesForRepeatOccurrence(task, start) };
-  return titleOverride || getTaskChecklistTitleText(occurrenceTask);
-}
-
 export function buildScheduledEvent(
   task,
   instance,
@@ -152,10 +146,13 @@ export function buildScheduledEvent(
   }
   const timeMapId = instance.timeMapId || "";
   const titleOverride = resolveScheduledEventTitleOverride(task, instance, dates.start);
-  const occurrenceNotes = getTaskNotesForRepeatOccurrence(task, dates.start);
+  const occurrenceNotes = getTaskNotesForRepeatOccurrence(task, {
+    start: dates.start,
+    occurrenceId: instance.occurrenceId
+  });
   return {
     taskId: task.id,
-    title: resolveScheduledEventTitle(task, instance, dates.start),
+    title: titleOverride || getTaskChecklistTitleText({ ...task, notes: occurrenceNotes }),
     titleOverride,
     originalTaskTitle: task.title || "Untitled task",
     link: task.link || "",

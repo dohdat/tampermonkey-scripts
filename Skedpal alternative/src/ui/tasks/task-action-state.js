@@ -107,7 +107,11 @@ function resolveTaskCompletionState(existingTask) {
   return {
     completed: existingTask?.completed || false,
     completedAt: existingTask?.completedAt || null,
-    completedOccurrences: existingTask?.completedOccurrences || []
+    completedOccurrences: existingTask?.completedOccurrences || [],
+    ...(existingTask?.checklistNotesByOccurrence ? {
+      checklistNotesByOccurrence: existingTask.checklistNotesByOccurrence
+    } : {}),
+    ...(existingTask?.hasActiveRepeatChecklist ? { hasActiveRepeatChecklist: true } : {})
   };
 }
 

@@ -11,6 +11,7 @@ import { clampMinBlockToDuration } from "./task-duration-rules.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { buildTaskNotesButton, updateTaskNotesButtonState } from "./task-notes-button.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
+import { setTaskNotesForRepeatOccurrence } from "./task-repeat-checklist.js";
 import { getTaskChecklistCompletionState, getTaskNotesTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
 
 function emitTaskCacheUpdated() {
@@ -94,16 +95,12 @@ export function syncTaskChecklistCompletionControl(task) {
   });
 }
 
-export function previewTaskNotesDraft(task, notes, { deferTitleUpdates = false } = {}) {
+export function previewTaskNotesDraft(task, notes, { deferTitleUpdates = false, occurrence } = {}) {
   if (!task) {return;}
-  const nextNotes = notes || "";
-  task.notes = nextNotes;
+  Object.assign(task, setTaskNotesForRepeatOccurrence(task, notes, occurrence));
   const cachedTask = state.tasksCache?.find?.((entry) => entry?.id === task.id);
   if (cachedTask) {
-    cachedTask.notes = nextNotes;
-    if (task.checklistNotesByOccurrence) {
-      cachedTask.checklistNotesByOccurrence = { ...task.checklistNotesByOccurrence };
-    }
+    Object.assign(cachedTask, setTaskNotesForRepeatOccurrence(cachedTask, notes, occurrence));
   }
   syncTaskChecklistCompletionControl(task);
   if (deferTitleUpdates) {return;}
@@ -147,12 +144,13 @@ async function saveTaskDetailChanges(tasks) {
   emitTaskCacheUpdated();
 }
 
-export async function updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates } = {}) {
+export async function updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates, occurrence } = {}) {
   if (!task) {return;}
-  const updatedTask = { ...task, notes: notes || "" };
+  const cachedTask = state.tasksCache?.find?.((entry) => entry?.id === task.id);
+  const updatedTask = setTaskNotesForRepeatOccurrence(cachedTask || task, notes, occurrence);
   await saveTask(updatedTask);
   state.tasksCache = mergeTasksIntoCache(state.tasksCache, [updatedTask]);
-  task.notes = updatedTask.notes;
+  Object.assign(task, updatedTask);
   syncTaskNotesSummaryButtons(updatedTask);
   syncTaskChecklistCompletionControl(updatedTask);
   if (!shouldDeferTitleUpdates?.()) {

@@ -177,10 +177,14 @@ export async function handleRepeatOccurrenceCompleteAction({
     return;
   }
   void playTaskCompletionSound();
-  const nextTask = resetRepeatChecklistForNextOccurrence(buildRepeatOccurrenceSavePayload(task, [
+  const checklistReset = resetRepeatChecklistForNextOccurrence(task, {
+    start: occurrenceIso,
+    occurrenceId
+  }, storedOccurrenceIso);
+  const nextTask = buildRepeatOccurrenceSavePayload(checklistReset, [
     ...completedOccurrences,
     buildCompletedOccurrenceMarker(storedOccurrenceIso, now, occurrenceId)
-  ], occurrenceId, storedOccurrenceIso), storedOccurrenceIso);
+  ], occurrenceId, storedOccurrenceIso);
   await saveTask(nextTask);
   await loadTasks();
   closeRepeatCompleteModal();

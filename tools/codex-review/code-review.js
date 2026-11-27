@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.73
+// @version      0.74
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -96,12 +96,14 @@ var GitLabAutoReviewers = (function () {
         COLLAPSED_HEIGHT: 320
     };
 
+    var PREVIEW_ORIGIN = 'https://preview-server.lab0.observability.splunkcloud.com';
+
     var STATE = {
         expanded: false,
         refreshTimer: null,
         previewRefreshTimer: null,
         previewObserver: null,
-        previewEnvironmentExpansionAttempted: false,
+        previewLookup: null,
         statusTimer: null,
         reviewersReady: false,
         reviewerLoadStartedAt: 0,
@@ -511,26 +513,53 @@ var GitLabAutoReviewers = (function () {
         return btn;
     }
 
+    function normalizePreviewDeploymentUrl(value) {
+        if (!value) return '';
+
+        try {
+            var previewUrl = new URL(value);
+            if (previewUrl.origin !== PREVIEW_ORIGIN || previewUrl.username || previewUrl.password ||
+                !/^\/olly\/preview\/refs\/changes\/[^/]+(?:\/app)?\/?$/.test(previewUrl.pathname)) {
+                return '';
+            }
+            if (!/\/app\/?$/.test(previewUrl.pathname)) {
+                previewUrl.pathname = previewUrl.pathname.replace(/\/$/, '') + '/app/';
+            }
+            return previewUrl.href;
+        } catch (err) {
+            return '';
+        }
+    }
+
     function getPreviewDeploymentUrl() {
         var deploymentLinks = document.querySelectorAll('a[href]');
-
         for (var index = 0; index < deploymentLinks.length; index += 1) {
-            var previewUrl = new URL(deploymentLinks[index].href);
-
-            if (
-                previewUrl.hostname !== 'preview-server.lab0.observability.splunkcloud.com' ||
-                !/^\/olly\/preview\/refs\/changes\//.test(previewUrl.pathname)
-            ) {
-                continue;
-            }
-
-            if (!/\/app\/?$/.test(previewUrl.pathname)) {
-                previewUrl = new URL('app/', previewUrl.href);
-            }
-
-            return previewUrl.href;
+            var previewUrl = normalizePreviewDeploymentUrl(deploymentLinks[index].href);
+            if (previewUrl) return previewUrl;
         }
+        return '';
+    }
 
+    function getPreviewStatusPath() {
+        var pathname = typeof window !== 'undefined' && window.location && window.location.pathname;
+        var mergeRequest = pathname && pathname.match(/^(\/.+\/-\/merge_requests\/\d+)(?:\/|$)/);
+        return mergeRequest ? mergeRequest[1] + '/ci_environments_status' : '';
+    }
+
+    async function fetchPreviewDeploymentUrl(statusPath) {
+        var response = await fetch(statusPath, {
+            cache: 'no-store',
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(TIMING.MAX_WAIT_TIME)
+        });
+        if (!response.ok) throw new Error('Environment status returned HTTP ' + response.status);
+
+        var deployments = await response.json();
+        if (!Array.isArray(deployments)) throw new Error('Unexpected environment status response');
+        for (var index = 0; index < deployments.length; index += 1) {
+            var previewUrl = normalizePreviewDeploymentUrl(deployments[index]?.external_url);
+            if (previewUrl) return previewUrl;
+        }
         return '';
     }
 
@@ -544,45 +573,73 @@ var GitLabAutoReviewers = (function () {
         return freshPreviewUrl.href;
     }
 
-    function openPreviewDeployment() {
+    async function openPreviewDeployment() {
+        var statusPath = getPreviewStatusPath();
         var previewUrl = getPreviewDeploymentUrl();
+        // Open during the click so an asynchronous status lookup can reuse the tab.
+        var previewTab = window.open('about:blank', '_blank');
+        if (!previewTab) {
+            setStatusMessage('Allow pop-ups to open the preview.', 'error');
+            return false;
+        }
+        previewTab.opener = null;
+
+        if (statusPath) {
+            try {
+                previewUrl = await fetchPreviewDeploymentUrl(statusPath);
+            } catch (err) {
+                log('Preview lookup failed: ' + err, 'warn');
+                if (!previewUrl && STATE.previewLookup?.path === statusPath) {
+                    previewUrl = STATE.previewLookup.url;
+                }
+            }
+        }
+
+        if (getPreviewStatusPath() !== statusPath || previewTab.closed) {
+            previewTab.close();
+            return false;
+        }
 
         if (!previewUrl) {
+            previewTab.close();
             setStatusMessage('No preview deployment is available for this merge request.', 'error');
             return false;
         }
 
-        window.open(buildFreshPreviewUrl(previewUrl), '_blank', 'noopener');
+        previewTab.location.replace(buildFreshPreviewUrl(previewUrl));
         setStatusMessage('Opened a fresh preview deployment.', 'success');
         return true;
     }
 
-    function expandEnvironmentsForPreview() {
-        if (STATE.previewEnvironmentExpansionAttempted) return false;
+    function getPreviewLookupUrl(previewActions) {
+        var statusPath = getPreviewStatusPath();
+        if (!statusPath) return '';
+        var previous = STATE.previewLookup?.path === statusPath ? STATE.previewLookup : null;
+        var cards = document.querySelectorAll('.mr-widget-extension');
+        var card = Array.prototype.find.call(cards, function (candidate) {
+            return /\benvironments impacted\b/.test(normalizeText(candidate.textContent)) &&
+                candidate.querySelector('button[aria-label="Expand"]');
+        });
+        var summary = card && normalizeText(card.textContent);
+        if (!summary || previous?.summary === summary) return previous?.url || '';
 
-        var environmentCards = document.querySelectorAll('.mr-widget-extension');
-        for (var index = 0; index < environmentCards.length; index += 1) {
-            var card = environmentCards[index];
-            if (!/\benvironments impacted\b/.test(normalizeText(card.textContent))) {
-                continue;
+        var lookup = { path: statusPath, summary: summary, url: previous?.url || '' };
+        STATE.previewLookup = lookup;
+        fetchPreviewDeploymentUrl(statusPath).then(function (previewUrl) {
+            lookup.url = previewUrl;
+            if (STATE.previewLookup === lookup && getPreviewStatusPath() === statusPath && previewActions.isConnected) {
+                syncPreviewButton(previewActions);
             }
-
-            var expandButton = card.querySelector('button[aria-label="Expand"]');
-            if (!expandButton) continue;
-
-            STATE.previewEnvironmentExpansionAttempted = true;
-            expandButton.click();
-            log('Expanded the environments card to look for a preview deployment');
-            return true;
-        }
-
-        return false;
+        }).catch(function (err) {
+            log('Preview lookup failed: ' + err, 'warn');
+        });
+        return lookup.url;
     }
 
     function syncPreviewButton(previewActions) {
         if (!previewActions) return;
 
-        var previewUrl = getPreviewDeploymentUrl();
+        var previewUrl = getPreviewDeploymentUrl() || getPreviewLookupUrl(previewActions);
         var previewButton = previewActions.querySelector(
             '[data-auto-reviewers-role="open-preview"]'
         );
@@ -591,7 +648,6 @@ var GitLabAutoReviewers = (function () {
         if (!previewUrl) {
             if (previewButton) previewButton.remove();
             if (environmentGroup) environmentGroup.classList.add('auto-reviewers-hidden');
-            expandEnvironmentsForPreview();
             return;
         }
 
@@ -1770,7 +1826,6 @@ var GitLabAutoReviewers = (function () {
         buildFreshPreviewUrl: buildFreshPreviewUrl,
         buildReviewPrompt: buildReviewPrompt,
         copyReviewPrompt: copyReviewPrompt,
-        expandEnvironmentsForPreview: expandEnvironmentsForPreview,
         getPreviewDeploymentUrl: getPreviewDeploymentUrl,
         getLocalReviewRepositoryPath: getLocalReviewRepositoryPath,
         getReviewContext: getReviewContext,

@@ -86,16 +86,69 @@ const { DB_NAME, TASK_STATUS_COMPLETED } = await import("../src/constants.js");
 const { TASK_COMPLETE_FEEDBACK_HOLD_MS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { completeScheduledTask } = await import("../src/ui/calendar.js");
+const { getScheduledEvents } = await import("../src/ui/calendar-helpers.js");
 const { getAllTasks, getSettings, saveTask } = await import("../src/data/db.js");
 const { hydrateNotificationActivities } = await import("../src/ui/notification-activity.js");
 const { showUndoBanner, undoNotificationActivity } = await import("../src/ui/notifications.js");
 const { handleRepeatOccurrenceCompleteAction } = await import("../src/ui/tasks/repeat-occurrence-actions.js");
+const { updateTaskNotesDraft } = await import("../src/ui/tasks/task-detail-updates.js");
 
 describe("calendar quick complete", () => {
   beforeEach(async () => {
     await clearDb(DB_NAME);
     installDomStubs();
     state.tasksCache = [];
+  });
+
+  it("reloads partial checklist progress from storage after an unfinished repeat rolls forward", async () => {
+    const taskId = "checklist-rollover";
+    const buildInstance = (day) => ({
+      occurrenceId: `${taskId}-2026-01-${day}`,
+      start: new Date(2026, 0, day, 12).toISOString(),
+      end: new Date(2026, 0, day, 13).toISOString()
+    });
+    const yesterday = buildInstance(6);
+    const task = {
+      id: taskId,
+      title: "Cleaning",
+      notes: "[ ] Tubs\n[ ] Upstairs\n[ ] Downstairs",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [yesterday],
+      repeat: { type: "custom", unit: "day", dayMode: "completion" }
+    };
+    state.tasksCache = [task];
+    const partialNotes = "[ ] Tubs\n[x] Upstairs\n[x] Downstairs";
+    await updateTaskNotesDraft(task, partialNotes, {
+      occurrence: yesterday,
+      shouldDeferTitleUpdates: () => true
+    });
+
+    const savedTask = (await getAllTasks()).find(({ id }) => id === taskId);
+    await saveTask({ ...savedTask, scheduledInstances: [buildInstance(7)] });
+    const rolledTask = (await getAllTasks()).find(({ id }) => id === taskId);
+    assert.strictEqual(getScheduledEvents([rolledTask])[0]?.notes, partialNotes);
+  });
+
+  it("checks the selected repeat occurrence before dispatching completion", async () => {
+    const start = new Date(2026, 0, 6, 12, 0, 0);
+    const end = new Date(2026, 0, 6, 13, 0, 0);
+    const occurrenceId = "task-repeat-2026-01-06";
+    const task = {
+      id: "task-repeat",
+      notes: "[ ] Pack",
+      repeat: { type: "custom", unit: "week" },
+      checklistNotesByOccurrence: { [occurrenceId]: "[x] Pack" }
+    };
+    state.tasksCache = [task];
+    const completed = [];
+    function trackCompletion(event) { completed.push(event.detail); }
+    window.addEventListener("skedpal:repeat-occurrence-complete", trackCompletion);
+
+    await completeScheduledTask({ taskId: task.id, start, end, occurrenceId: "other-occurrence" });
+    await completeScheduledTask({ taskId: task.id, start, end, occurrenceId });
+
+    window.removeEventListener("skedpal:repeat-occurrence-complete", trackCompletion);
+    assert.deepStrictEqual(completed.map((event) => event.occurrenceId), [occurrenceId]);
   });
 
   it("completes a scheduled task subtree and emits updates", async () => {

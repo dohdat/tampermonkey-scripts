@@ -30,7 +30,7 @@ describe("repeat task checklists", () => {
     assert.strictEqual(getTaskNotesForRepeatOccurrence(task, tomorrow), "[ ] Milk\n[ ] Solid food");
   });
 
-  it("resets every daily completion-mode occurrence without a saved checklist state", () => {
+  it("starts a daily completion-mode checklist unchecked when there is no saved draft", () => {
     const occurrence = new Date(2026, 10, 20, 20, 0, 0);
     const task = {
       notes: "[x] Milk",
@@ -77,8 +77,10 @@ describe("repeat task checklists", () => {
     assert.strictEqual(resetRepeatChecklistForNextOccurrence(task).notes, notes);
   });
 
-  it("keeps a daily completion-mode checklist draft with its active occurrence", () => {
+  it("keeps the current daily checklist across midnight and clears it on completion", () => {
     const occurrence = new Date(2026, 10, 22, 20, 0, 0);
+    const rescheduled = new Date(2026, 10, 23, 20, 0, 0);
+    const nextOccurrence = new Date(2026, 10, 24, 20, 0, 0);
     const task = {
       notes: "[ ] Milk",
       repeat: { unit: "day", dayMode: "completion" }
@@ -86,6 +88,69 @@ describe("repeat task checklists", () => {
     const updated = setTaskNotesForRepeatOccurrence(task, "[x] Milk", occurrence);
 
     assert.strictEqual(getTaskNotesForRepeatOccurrence(updated, occurrence), "[x] Milk");
-    assert.strictEqual(updated.checklistNotesByOccurrence["2026-11-22"], "[x] Milk");
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(updated, rescheduled), "[x] Milk");
+
+    const completed = {
+      ...resetRepeatChecklistForNextOccurrence(updated, rescheduled),
+      completedOccurrences: [{ occurrenceDate: rescheduled.toISOString() }]
+    };
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(completed, rescheduled), "[x] Milk");
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(completed, nextOccurrence), "[ ] Milk");
+  });
+
+  it("carries forward a draft saved by an older version without reviving completed checklists", () => {
+    const task = {
+      notes: "[x] Milk\n[ ] Solid food",
+      repeat: { unit: "day", dayMode: "completion" },
+      completedOccurrences: ["2026-11-21"],
+      checklistNotesByOccurrence: {
+        "2026-11-21": "[x] Milk\n[x] Solid food",
+        "2026-11-22": "[x] Milk\n[ ] Solid food"
+      }
+    };
+    const occurrence = new Date(2026, 10, 23, 20, 0, 0);
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(task, occurrence), task.notes);
+    assert.strictEqual(
+      getTaskNotesForRepeatOccurrence(task, new Date(2026, 10, 21, 20, 0, 0)),
+      "[x] Milk\n[x] Solid food"
+    );
+    assert.strictEqual(
+      getTaskNotesForRepeatOccurrence({ ...task, completedOccurrences: ["2026-11-22"] }, occurrence),
+      "[ ] Milk\n[ ] Solid food"
+    );
+  });
+
+  it("keeps checklist edits on the same weekly occurrence when its calendar date changes", () => {
+    const occurrence = { occurrenceId: "task-2026-11-25", start: new Date(2026, 10, 22, 20, 0, 0) };
+    const rescheduled = { ...occurrence, start: new Date(2026, 10, 23, 20, 0, 0) };
+    const nextOccurrence = { occurrenceId: "task-2026-12-02", start: new Date(2026, 10, 29, 20, 0, 0) };
+    const task = { notes: "[ ] Upstairs\n[ ] Downstairs", repeat: { type: "custom", unit: "week" } };
+    const updated = setTaskNotesForRepeatOccurrence(task, "[x] Upstairs\n[ ] Downstairs", occurrence);
+
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(updated, rescheduled), "[x] Upstairs\n[ ] Downstairs");
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(updated, nextOccurrence), task.notes);
+    assert.strictEqual(
+      getTaskNotesForRepeatOccurrence(
+        setTaskNotesForRepeatOccurrence(updated, "[ ] Upstairs\n[x] Downstairs", nextOccurrence),
+        rescheduled
+      ),
+      "[x] Upstairs\n[ ] Downstairs"
+    );
+  });
+
+  it("keeps a flexible weekly checklist when the scheduler assigns it a new day in the same week", () => {
+    const task = {
+      notes: "[ ] Upstairs",
+      repeat: { type: "custom", unit: "week", weeklyMode: "any", weeklyAnyCount: 2 }
+    };
+    const occurrence = { occurrenceId: "task-2026-11-23-2", start: new Date(2026, 10, 23, 20, 0, 0) };
+    const rescheduled = { occurrenceId: "task-2026-11-24-2", start: new Date(2026, 10, 24, 20, 0, 0) };
+    const otherOccurrence = { ...rescheduled, occurrenceId: "task-2026-11-24" };
+    const nextWeek = { occurrenceId: "task-2026-11-30-2", start: new Date(2026, 10, 30, 20, 0, 0) };
+    const updated = setTaskNotesForRepeatOccurrence(task, "[x] Upstairs", occurrence);
+
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(updated, rescheduled), "[x] Upstairs");
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(updated, otherOccurrence), "[ ] Upstairs");
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(updated, nextWeek), "[ ] Upstairs");
   });
 });

@@ -250,6 +250,96 @@ test("buildFreshPreviewUrl bypasses cached preview responses without changing th
   }
 });
 
+test("Open preview uses fresh deployment data while the GitLab environments panel stays collapsed", async (t) => {
+  const originalDocument = global.document;
+  const originalWindow = global.window;
+  const reviewerBlock = new FakeElement("div");
+  const card = new FakeElement("div");
+  const origin = "https://preview-server.lab0.observability.splunkcloud.com";
+  const preview = `${origin}/olly/preview/refs/changes`;
+  const mr = "/observability/shared/olly/-/merge_requests/318";
+  const requests = [];
+  const opened = [];
+  let expanded = false;
+  card.textContent = "15 environments impacted. View all environments.";
+  card.querySelector = (selector) => selector === 'button[aria-label="Expand"]'
+    ? { click() { expanded = true; } }
+    : null;
+
+  global.document = {
+    createElement(tag) {
+      const element = new FakeElement(tag);
+      element.isConnected = true;
+      return element;
+    },
+    querySelector: (selector) => selector === ".block.reviewer" ? reviewerBlock : null,
+    querySelectorAll: (selector) => selector === ".mr-widget-extension" ? [card] : [],
+  };
+  const tab = { opener: {}, closed: false, location: { replace(url) { opened.push(new URL(url)); } } };
+  global.window = {
+    location: { pathname: mr + "/diffs" },
+    open(url, target) {
+      assert.equal(url, "about:blank");
+      assert.equal(target, "_blank");
+      return tab;
+    },
+  };
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push(url);
+    assert.equal(options.cache, "no-store");
+    const commit = requests.length === 1 ? "first" : "latest";
+    return { ok: true, json: async () => [
+      { external_url: `${preview}/${commit}/reports/` },
+      { external_url: `${origin}/olly/coverage/${commit}/app/` },
+      { external_url: `${preview}/${commit}` },
+    ] };
+  });
+
+  try {
+    GitLabAutoReviewers.addCustomButtons();
+    GitLabAutoReviewers.addCustomButtons();
+    await new Promise(setImmediate);
+    const button = reviewerBlock.querySelector('[data-auto-reviewers-role="open-preview"]');
+    assert.equal(button.textContent, "Open preview");
+    assert.equal(button.dataset.previewUrl, `${preview}/first/app/`);
+    assert.deepEqual(requests, [`${mr}/ci_environments_status`]);
+
+    await button.onclick({ stopPropagation() {}, preventDefault() {} });
+    assert.equal(tab.opener, null);
+    assert.equal(opened[0].pathname, "/olly/preview/refs/changes/latest/app/");
+    assert.ok(opened[0].searchParams.has("preview_refresh"));
+    assert.deepEqual(requests, Array(2).fill(`${mr}/ci_environments_status`));
+    assert.equal(expanded, false);
+  } finally {
+    global.document = originalDocument;
+    global.window = originalWindow;
+  }
+});
+
+test("Open preview closes its temporary tab when the deployment is unavailable", async (t) => {
+  const originalDocument = global.document;
+  const originalWindow = global.window;
+  const tab = {
+    closed: false,
+    close() { this.closed = true; },
+    location: { replace() { assert.fail("An unavailable preview should leave no open tab"); } },
+  };
+  global.document = { querySelector: () => null, querySelectorAll: () => [] };
+  global.window = {
+    location: { pathname: "/observability/shared/olly/-/merge_requests/319" },
+    open: () => tab,
+  };
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => [] }));
+
+  try {
+    assert.equal(await GitLabAutoReviewers.openPreviewDeployment(), false);
+    assert.equal(tab.closed, true);
+  } finally {
+    global.document = originalDocument;
+    global.window = originalWindow;
+  }
+});
+
 test("the local review starts in Zed and switches to CLI independently of review mode", async () => {
   const originalDocument = global.document;
   const originalWindow = global.window;

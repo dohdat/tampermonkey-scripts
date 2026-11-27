@@ -19,6 +19,7 @@ import {
   selectSingleTask,
   selectTaskRange,
   setTaskSelectionRoot,
+  setupTaskDetailsSelectionFocus,
   syncTaskSelectionToDom,
   toggleTaskSelection
 } from "../src/ui/tasks/task-selection-utils.js";
@@ -90,10 +91,30 @@ function createTaskList(cards) {
   };
 }
 
+function setupTestTaskDetailsFocus() {
+  let onFocus;
+  const cleanup = setupTaskDetailsSelectionFocus({
+    addEventListener(eventName, handler, capture) {
+      assert.strictEqual(eventName, "focusin");
+      assert.strictEqual(capture, true);
+      onFocus = handler;
+    },
+    removeEventListener(eventName, handler, capture) {
+      assert.strictEqual(eventName, "focusin");
+      assert.strictEqual(handler, onFocus);
+      assert.strictEqual(capture, true);
+      onFocus = null;
+    }
+  });
+  return { focus: (event) => onFocus?.(event), cleanup };
+}
+
 function createTarget({
   card = null,
   interactive = false,
+  actionSelector = "",
   completeButton = false,
+  taskDetails = false,
   notesEditor = false,
   notesPopover = false,
   selectionBanner = false,
@@ -102,6 +123,7 @@ function createTarget({
   return {
     closest: (selector) => {
       if (selector === '[data-test-skedpal="task-card"]') {return card;}
+      if (selector === '[data-test-skedpal="task-details"]') {return taskDetails ? {} : null;}
       if (selector === '[data-test-skedpal="task-selection-banner"]') {
         return selectionBanner ? {} : null;
       }
@@ -118,9 +140,9 @@ function createTarget({
         return notesEditor || notesPopover ? {} : null;
       }
       if (selector === "button, a, input, textarea, select, label") {
-        return interactive || completeButton ? {} : null;
+        return interactive || actionSelector || completeButton ? {} : null;
       }
-      return null;
+      return actionSelector && selector.split(", ").includes(actionSelector) ? {} : null;
     }
   };
 }
@@ -855,6 +877,75 @@ describe("task selection utils", () => {
 
     assert.strictEqual(handled, false);
     assert.deepStrictEqual([...state.taskSelectionIds], []);
+  });
+
+  for (const actionSelector of ['[data-test-skedpal="task-details-toggle"]', "[data-toggle-task-collapse]", "[data-task-menu-toggle]"]) {
+    it(`selects the task on ${actionSelector} without consuming the click`, () => {
+      const cards = [createFakeCard("t1"), createFakeCard("t2")];
+      domRefs.taskList = createTaskList(cards);
+      selectSingleTask("t1");
+
+      const handled = handleTaskSelectionClick({
+        target: createTarget({ card: cards[1], actionSelector }),
+        preventDefault: () => assert.fail("The task action must receive the click")
+      }, { selectActionTask: true });
+
+      assert.strictEqual(handled, false);
+      assert.deepStrictEqual(getSelectedTaskIds(), ["t2"]);
+      assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+      assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+    });
+  }
+
+  it("preserves bulk selection when a task action is clicked", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2"), createFakeCard("t3")];
+    domRefs.taskList = createTaskList(cards);
+    selectSingleTask("t1");
+    toggleTaskSelection("t2");
+    state.bulkEditActive = true;
+
+    const target = createTarget({ card: cards[2], actionSelector: "[data-task-menu-toggle]" });
+    assert.strictEqual(handleTaskSelectionClick({ target }, { selectActionTask: true }), false);
+    assert.strictEqual(handleTaskSelectionClick({ target, shiftKey: true }, { selectActionTask: true }), false);
+    assert.deepStrictEqual(getSelectedTaskIds(), ["t1", "t2"]);
+  });
+
+  it("transfers selection when another task's detail control gains focus", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    selectSingleTask("t1");
+    global.window.getSelection = () => ({
+      removeAllRanges: () => assert.fail("Focusing a task detail must preserve text selection")
+    });
+    const event = {
+      target: createTarget({ card: cards[1], interactive: true, taskDetails: true }),
+      preventDefault: () => assert.fail("Focusing a task detail must allow the control to open")
+    };
+
+    const { focus, cleanup } = setupTestTaskDetailsFocus();
+    focus(event);
+    cleanup();
+
+    assert.deepStrictEqual(getSelectedTaskIds(), ["t2"]);
+    assert.strictEqual(state.taskSelectionAnchorId, "t2");
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), false);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("keeps the current selection on header focus and during bulk edit", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2"), createFakeCard("t3")];
+    domRefs.taskList = createTaskList(cards);
+    selectSingleTask("t1");
+
+    const { focus, cleanup } = setupTestTaskDetailsFocus();
+    focus({ target: createTarget({ card: cards[1], interactive: true }) });
+    assert.deepStrictEqual(getSelectedTaskIds(), ["t1"]);
+
+    toggleTaskSelection("t2");
+    state.bulkEditActive = true;
+    focus({ target: createTarget({ card: cards[2], taskDetails: true }) });
+    cleanup();
+    assert.deepStrictEqual(getSelectedTaskIds(), ["t1", "t2"]);
   });
 
   it("ignores notes editor click targets when selecting", () => {

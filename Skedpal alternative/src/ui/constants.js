@@ -252,9 +252,9 @@ export const TASK_ZONE_CLASS = "task-drop-zone", TASK_ZOOM_ENTER_CLASS = "task-z
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder", TASK_DRAG_HIDDEN_CLASS = "task-drag-hidden";
 export const TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS = "min-h-8";
 export const TASK_SORT_GROUP = "tasks-board", TASK_SORTABLE_STYLE_ID = "task-sortable-styles", SECTION_SORTABLE_STYLE_ID = "section-sortable-styles";
-export const TASK_CARD_SELECTOR = "[data-task-id]";
-export const TASK_SELECTED_CLASS = "sortable-selected";
-export const TASK_SELECTION_MIN_COUNT = TWO;
+export const TASK_CARD_SELECTOR = "[data-task-id]", TASK_CARD_DETAILS_SELECTOR = '[data-test-skedpal="task-details"]';
+export const TASK_SELECTING_ACTION_SELECTOR = '[data-test-skedpal="task-details-toggle"], [data-toggle-task-collapse], [data-task-menu-toggle]';
+export const TASK_SELECTED_CLASS = "sortable-selected", TASK_SELECTION_MIN_COUNT = TWO;
 export const TASK_SUBTASK_DROP_MIDDLE_BAND_RATIO = 0.65, TASK_SUBTASK_DROP_EDGE_BAND_DIVISOR = TWO, TASK_SUBTASK_DROP_BODY_HORIZONTAL_RATIO = 0.25, TASK_SUBTASK_DROP_REORDER_ZONE_MAX_PX = 96;
 export const TASK_REORDER_DROP_BEFORE_CLASS = "task-card-shell--reorder-drop-before", TASK_REORDER_DROP_AFTER_CLASS = "task-card-shell--reorder-drop-after", TASK_REORDER_DROP_EMPTY_CLASS = "task-drop-zone--reorder-drop-empty", TASK_REORDER_DROP_BOTTOM_CLASS = "task-add-row--reorder-drop-before", TASK_REORDER_DROP_ADD_ROW_SLOP_PX = 12;
 export const TASK_DROP_SETTLE_CLASS = "task-card-shell--drop-settle", TASK_DROP_SETTLE_HIGHLIGHT_MS = FIVE * ONE_HUNDRED + TWENTY;

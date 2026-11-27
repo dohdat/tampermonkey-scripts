@@ -57,6 +57,7 @@ import { renderReport, setActiveReportSection } from "./report.js";
 import { handleReportDelayClick } from "./report-delay.js";
 import {
   clearTaskSelection,
+  setupTaskDetailsSelectionFocus,
   handleTaskSelectionDocumentClick,
   handleTaskSelectionClick,
   handleTaskSelectionPointerDown,
@@ -213,7 +214,7 @@ async function handleTaskListActionClick(event, options = {}) {
 }
 
 async function handleTaskListClickEvent(event) {
-  if (handleTaskSelectionClick(event)) {return;}
+  if (handleTaskSelectionClick(event, { selectActionTask: true })) {return;}
   if (handleTaskTitleClick(event)) {return;}
   if (await handleAddTaskGrammarClick(event)) {return;}
   if (handleAddTaskLiteralClick(event)) {return;}
@@ -530,6 +531,7 @@ function setupTaskLists(cleanupFns) {
   setupTaskSelectionBar(cleanupFns);
   setupTaskSelectionDocumentClick(cleanupFns);
   if (taskList) {
+    cleanupFns.push(setupTaskDetailsSelectionFocus(taskList));
     taskList.addEventListener("mousedown", handleTaskSelectionPointerDown, true);
     taskList.addEventListener("click", handleTaskNotesButtonCaptureClick, true);
     taskList.addEventListener("click", handleTaskListClickEvent);

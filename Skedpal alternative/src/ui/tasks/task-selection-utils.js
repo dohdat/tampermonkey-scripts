@@ -1,7 +1,9 @@
 import { Sortable } from "../../../vendor/sortable.esm.js";
 import {
+  TASK_CARD_DETAILS_SELECTOR,
   TASK_CARD_SELECTOR,
   TASK_NOTES_INTERACTION_SELECTOR,
+  TASK_SELECTING_ACTION_SELECTOR,
   TASK_SELECTION_MIN_COUNT,
   TASK_SELECTED_CLASS,
   domRefs
@@ -288,12 +290,12 @@ export function refreshTaskSelectionUi(options = {}) {
   return count;
 }
 
-function replaceSelectedTaskIds(taskIds, anchorId = undefined) {
+function replaceSelectedTaskIds(taskIds, anchorId = undefined, { preserveTextSelection = false } = {}) {
   state.taskSelectionIds = new Set(taskIds.filter(Boolean));
   if (anchorId !== undefined) {
     state.taskSelectionAnchorId = anchorId || "";
   }
-  clearNativeTextSelection();
+  if (!preserveTextSelection) {clearNativeTextSelection();}
   syncCardsToSelectionSet();
   notifyTaskSelectionChange(state.taskSelectionIds);
   refreshTaskSelectionUi();
@@ -487,7 +489,7 @@ export function selectAllVisibleTasks() {
   return replaceSelectedTaskIds(visibleIds, visibleIds[0] || "");
 }
 
-export function handleTaskSelectionClick(event) {
+export function handleTaskSelectionClick(event, { selectActionTask = false } = {}) {
   if (state.bulkEditActive && !isSelectionGestureModifier(event)) {return false;}
   const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
   if (!taskCard) {
@@ -498,9 +500,32 @@ export function handleTaskSelectionClick(event) {
   }
   ensureTaskCardSelectionScope(taskCard);
   if (isSelectionInteractiveTarget(target, event)) {
+    if (
+      selectActionTask &&
+      taskId &&
+      !isSelectionGestureModifier(event) &&
+      getClosestTarget(target, TASK_SELECTING_ACTION_SELECTOR)
+    ) {
+      selectSingleTask(taskId);
+    }
     return false;
   }
   return applySelectionGesture(taskId, event);
+}
+
+function handleTaskDetailsSelectionFocus(event) {
+  if (state.bulkEditActive || !getClosestTarget(event?.target, TASK_CARD_DETAILS_SELECTOR)) {return;}
+  const { taskCard, taskId } = resolveSelectionTargetFromEvent(event);
+  if (!taskId) {return;}
+  ensureTaskCardSelectionScope(taskCard);
+  const selectedIds = ensureSelectionSet();
+  if (selectedIds.size === 1 && selectedIds.has(taskId)) {return;}
+  replaceSelectedTaskIds([taskId], taskId, { preserveTextSelection: true });
+}
+
+export function setupTaskDetailsSelectionFocus(taskList) {
+  taskList.addEventListener("focusin", handleTaskDetailsSelectionFocus, true);
+  return () => taskList.removeEventListener("focusin", handleTaskDetailsSelectionFocus, true);
 }
 
 export function handleTaskSelectionPointerDown(event) {

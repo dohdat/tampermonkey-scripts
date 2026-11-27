@@ -184,10 +184,12 @@ describe("task card layout styles", () => {
     );
   });
 
-  it("uses the selected tint while an expanded task property or Notes editor is active", () => {
+  it("uses selection state for the task list tint and supports focus tint elsewhere", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const selectedDetails = css.match(/\.task-card-shell:is\(\.sortable-selected,[^\n]+>\.task-card-surface>\.task-details\{([^}]*)\}/)?.[1] || "";
-    assert.match(css, /\.task-card-shell:is\(\.sortable-selected,:has\(>\.task-card-surface>\.task-details :is\(:focus,select:open,:popover-open,\.ce-popover--opened\)\)\)/);
+    const selectionTintRules = css.split("\n").filter(line => line.startsWith(".task-card-shell:is(.sortable-selected,"));
+    assert.strictEqual(selectionTintRules.length, 3);
+    selectionTintRules.forEach(rule => assert.match(rule, /:not\(:where\(#task-list \*\)\):has\(>\.task-card-surface>\.task-details :is\(:focus,select:open,:popover-open,\.ce-popover--opened\)\)/));
     assert.match(selectedDetails, /background-color:color-mix\(in srgb,var\(--task-card-selected-fill,var\(--color-slate-900\)\) 80%,rgb\(var\(--color-black-rgb\)\)\)/);
     assert.match(selectedDetails, /opacity:1/);
     assert.match(css, /\.task-details__value--date[^\n]*\{display:inline-flex;align-items:center;/);

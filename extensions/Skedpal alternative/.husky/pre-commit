@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+set -e
+. "$(dirname -- "$0")/_/husky.sh"
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root/extensions/Skedpal alternative"
+npm run test:coverage

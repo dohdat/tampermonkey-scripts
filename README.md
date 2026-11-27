@@ -1,0 +1,26 @@
+# Tampermonkey scripts and browser extensions
+
+## Browser extensions
+
+| Project | Location | Local check |
+| --- | --- | --- |
+| SkedPal alternative | [Skedpal alternative](<extensions/Skedpal alternative/>) | `npm run test:coverage` |
+| Ferber Check-In Timer | [Ferber Check-In Timer](<extensions/Ferber Check-In Timer/>) | `npm test` |
+| Slack Sync Capture | [slack-sync-capture-extension](extensions/slack-sync-capture-extension/) | `node --check` on the JavaScript files |
+| YouTube Lean | [youtube-lean-extension](extensions/youtube-lean-extension/) | `node --test` |
+
+Run each check from its project directory. For a fresh unpacked install, use the paths under `extensions/`. Run `npm run sync:runtime` in SkedPal before loading its `out/` directory. Use `npm run reload:extension` there to refresh an existing installation.
+
+Existing Windows installations use hidden junctions at the old root paths. A junction is a local filesystem link to the matching folder under `extensions/`. Chrome can keep using the registered paths and their extension IDs, settings, and data. Git tracks the projects under `extensions/`.
+
+## Tools
+
+- [Codex Review](tools/codex-review/) contains the Tampermonkey userscript, review launchers, and tests. Tampermonkey's local update URL points to `tools/codex-review/code-review.js`.
+- [TypeClipboard](tools/typeclipboard/) contains the launcher, controller helper, and machine-local settings and Python dependencies. Start [TypeClipboard.ahk](tools/typeclipboard/TypeClipboard.ahk) with AutoHotkey v1.
+- [Codex skills](tools/codex-skills/) contains the skills maintained in this repo.
+
+## Archive
+
+[archive](archive/) holds the historical undo patch and the unused PNG from the YouTube Lean icon work.
+
+The former root `node_modules` contained a standalone Tailwind 4 install and is archived locally at `archive/local/node_modules`. SkedPal uses its own Tailwind dependency.

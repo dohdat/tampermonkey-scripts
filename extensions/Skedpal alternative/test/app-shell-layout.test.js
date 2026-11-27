@@ -13,6 +13,50 @@ function readProjectFile(...segments) {
 }
 
 describe("app shell layout", () => {
+  it("uses the current anchor visibility value for anchored popovers", () => {
+    for (const stylesheet of ["tailwind.input.css", "tailwind.css"]) {
+      const css = readProjectFile("styles", stylesheet);
+      assert.match(css, /position-visibility:\s*anchor-visible\b/);
+      assert.doesNotMatch(css, /position-visibility:\s*anchors-visible\b/);
+    }
+  });
+
+  it("shows the shared SkedPal mark in the sidebar", () => {
+    const markPath = "icons/skedpal-mark.svg";
+    assert.match(readProjectFile(markPath), /<svg\b/);
+    for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "app-shell.html")]) {
+      const mark = markup.match(/<img\b[^>]*data-test-skedpal="sidebar-mark"[^>]*>/)?.[0] ?? "";
+      assert.ok(mark.includes(`src="../${markPath}"`));
+      assert.ok(mark.includes('alt=""'));
+    }
+  });
+
+  it("uses the manifest icons for the toolbar and extension page favicons", () => {
+    const manifest = JSON.parse(readProjectFile("manifest.json"));
+    assert.deepEqual(Object.keys(manifest.action.default_icon), ["16", "32"]);
+    for (const [size, iconPath] of Object.entries(manifest.action.default_icon)) {
+      assert.equal(iconPath, manifest.icons[size]);
+      for (const page of ["index.html", "reload.html"]) {
+        const markup = readProjectFile("pages", page);
+        const favicon = markup.match(new RegExp(`<link\\b[^>]*data-test-skedpal="favicon-${size}"[^>]*>`))?.[0] ?? "";
+        assert.ok(favicon.includes('rel="icon"'));
+        assert.ok(favicon.includes(`sizes="${size}x${size}"`));
+        assert.ok(favicon.includes(`href="../${iconPath}"`));
+      }
+    }
+  });
+
+  it("provides a PNG for each declared extension icon size", () => {
+    const { icons } = JSON.parse(readProjectFile("manifest.json"));
+    assert.deepEqual(Object.keys(icons), ["16", "32", "48", "128"]);
+    for (const [size, iconPath] of Object.entries(icons)) {
+      const png = fs.readFileSync(path.join(projectRoot, iconPath));
+      assert.equal(png.toString("ascii", 12, 16), "IHDR");
+      assert.equal(png.readUInt32BE(16), Number(size));
+      assert.equal(png.readUInt32BE(20), Number(size));
+    }
+  });
+
   it("uses the shared time menu for the calendar event form", () => {
     for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "modals.html")]) {
       assert.match(markup, /id="calendar-create-time"\s+class="field-input"\s+type="text"/);

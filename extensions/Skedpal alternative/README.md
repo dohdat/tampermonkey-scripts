@@ -19,7 +19,8 @@ Manual, deterministic task scheduler that mirrors SkedPal rules and writes to Go
    - Add `https://www.googleapis.com/*` to allowed origins when creating the client.
 2) Enable the Google Calendar API for the project owning the client ID.
 3) Load the extension unpacked in Chrome:
-   - `chrome://extensions` -> enable Developer Mode -> Load unpacked -> select the `Skedpal alternative` folder.
+   - Run `npm run sync:runtime` from `extensions/Skedpal alternative`.
+   - Open `chrome://extensions`, enable Developer Mode, and select `extensions/Skedpal alternative/out` with **Load unpacked**.
 4) If you change UI markup, rebuild Tailwind with all partials included:
    - `npm run build:css`
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -151,6 +152,44 @@ describe("extension reload helper", () => {
     assert.doesNotMatch(script, /codex-chrome-profile/);
     assert.doesNotMatch(script, /Chromium\\Application\\chrome\.exe/);
     assert.doesNotMatch(script, /--user-data-dir/);
+  });
+
+  it("uses the old unpacked path only when a Windows junction points to the moved project", async function () {
+    if (process.platform !== "win32") {this.skip();}
+    this.timeout(10000);
+
+    const fixture = await fs.mkdtemp(path.join(os.tmpdir(), "skedpal-load-path-"));
+    const projects = path.join(fixture, "extensions");
+    const project = path.join(projects, "Skedpal alternative");
+    const oldPath = path.join(fixture, "Skedpal alternative");
+    const resolveLoadPath = async () => {
+      const { stdout } = await execFileAsync("powershell", [
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+        ". $env:SKEDPAL_TEST_PATH_HELPER; Get-SkedPalLoadPath $env:SKEDPAL_TEST_PROJECT"
+      ], {
+        env: {
+          ...process.env,
+          SKEDPAL_TEST_PATH_HELPER: path.join(rootDir, "scripts", "extension-paths.ps1"),
+          SKEDPAL_TEST_PROJECT: project
+        }
+      });
+      return stdout.trim();
+    };
+
+    await fs.mkdir(project, { recursive: true });
+    try {
+      assert.equal(await resolveLoadPath(), project);
+      await fs.symlink(project, oldPath, "junction");
+      try {
+        assert.equal(await resolveLoadPath(), oldPath);
+      } finally {
+        await fs.unlink(oldPath);
+      }
+    } finally {
+      await fs.rmdir(project);
+      await fs.rmdir(projects);
+      await fs.rmdir(fixture);
+    }
   });
 
   it("launches Chromium debug with quoted extension paths and a dedicated profile", async () => {

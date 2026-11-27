@@ -1,5 +1,5 @@
 # AGENTS
-- Project mixes standalone Tampermonkey user scripts and a Chrome MV3 extension (`Skedpal alternative`); keep instructions lean and practical.
+- Project mixes standalone Tampermonkey user scripts and Chrome MV3 extensions under `extensions/`. Keep instructions lean and practical.
 
 ## Guardrails
 - Stick to plain JS/HTML/CSS already in use; avoid new build pipelines, bundlers, or frameworks.
@@ -42,7 +42,7 @@ function setupResizeListener() {
 ## Testing & Validation
 - Add unit tests for any new features or logic changes to prevent regressions.
 - After any code changes, always run `npm run test:coverage` to confirm functionality and prevent regressions.
-- After Skedpal extension changes, run `npm run reload:extension` from `Skedpal alternative` to reload the unpacked extension in regular Chrome. If the helper cannot auto-detect the current extension ID, pass `-- -ExtensionUrl "<current chrome-extension://.../pages/index.html?...>"` or set `SKEDPAL_EXTENSION_ID`.
+- After Skedpal extension changes, run `npm run reload:extension` from `extensions/Skedpal alternative` to reload the unpacked extension in regular Chrome. If the helper cannot auto-detect the current extension ID, pass `-- -ExtensionUrl "<current chrome-extension://.../pages/index.html?...>"` or set `SKEDPAL_EXTENSION_ID`.
 - Do not perform Chrome DevTools MCP, browser-target, or live DOM checks by default. Use them only when the user asks for browser verification, `npm run reload:extension` fails, or the bug cannot be validated with tests and reload alone.
 - Do not add coverage excludes for app code, test files, or feature folders. The only allowed coverage exclude is `vendor/**`; if coverage needs scoping, use `include` rules instead of new excludes.
 - Ensure single injection guard, external libs load with fallbacks, and UI still usable with slow networks.
@@ -52,6 +52,8 @@ function setupResizeListener() {
 
 
 ## File Organization
+- Use `extensions/<project>/` for browser extensions, `tools/<tool-name>/` for standalone tools, and `archive/` for historical artifacts. The root [README](README.md) lists entry points and their working directories.
+- On Windows, an extension folder name at the repo root can be a hidden junction for an existing Chrome registration. Use the Git-tracked paths under `extensions/` for builds, diffs, and edits.
 - Group code by feature folders already present (`background`, `core`, `data`, `ui`, `ui/tasks`, `ui/state`); place new files alongside related code rather than growing a single file past the 600-line cap.
 - Keep `manifest.json` host permissions tight and scope additions to what is strictly required.
 - Images/assets live in `icons/`; vendorized libraries belong in `vendor/` and should be versioned.
@@ -72,7 +74,7 @@ function setupResizeListener() {
 - If the Chrome DevTools MCP has no selected page or returns an empty page list while `http://127.0.0.1:9222/json/list` shows valid targets, use the raw DevTools target from `json/list` instead of restarting Chromium or searching for other browser tools.
 - If the endpoint returns only non-extension targets, targets like `http://alternative/out`, or no MV3 service worker, treat it as a bad stale launch. Close only the dedicated debug Chromium process, then relaunch with the repo launcher below.
 - If Chromium shows `Error Loading Extension` for `D:\tampermonkey-scripts\Skedpal`, the launch command split the `Skedpal alternative` path at the space. Dismiss the dialog, close only the dedicated debug Chromium process, and relaunch with `npm run debug:chromium` or the `-ForceRelaunch` command below.
-- Only launch Chromium when the `9222` endpoint is unavailable or the existing `9222` session is the bad stale launch described above. From `Skedpal alternative`, run the launcher script; do not hand-type Chromium commands, `Start-Process` calls, `--load-extension`, or `--disable-extensions-except` paths because the repo directory contains a space and failed quoting loads the nonexistent `D:\tampermonkey-scripts\Skedpal` path:
+- Only launch Chromium when the `9222` endpoint is unavailable or the existing `9222` session is the bad stale launch described above. From `extensions/Skedpal alternative`, run the launcher script; it handles spaces in the extension path when passing it to Chromium:
   ```powershell
   npm run debug:chromium
   ```

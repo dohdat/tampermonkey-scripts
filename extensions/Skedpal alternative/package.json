@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare": "husky install .husky",
+    "prepare": "cd ../.. && husky install \"extensions/Skedpal alternative/.husky\"",
     "build:css": "node scripts/build-css.mjs",
     "sync:runtime": "node scripts/sync-runtime.mjs",
     "smoke:webstore-auth": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-webstore-auth.ps1",

@@ -13,6 +13,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "extension-paths.ps1")
 
 function Get-ExtensionIdFromUrl {
   param([string]$Url)
@@ -165,7 +166,7 @@ if (-not $ExtensionId -and $ExtensionUrl) {
   $ExtensionId = Get-ExtensionIdFromUrl $ExtensionUrl
 }
 
-$projectRoot = Convert-Path -LiteralPath (Join-Path $PSScriptRoot "..")
+$projectRoot = Get-SkedPalLoadPath (Convert-Path -LiteralPath (Join-Path $PSScriptRoot ".."))
 $defaultRuntimeRoot = Join-Path $projectRoot "out"
 if (-not $ExtensionRoot -and (Test-Path -LiteralPath $defaultRuntimeRoot)) {
   $ExtensionRoot = $defaultRuntimeRoot

@@ -9,6 +9,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "extension-paths.ps1")
 
 function Get-NormalizedPath {
   param([string]$Path)
@@ -142,7 +143,7 @@ if (-not (Test-Path -LiteralPath $ChromePath)) {
   throw "Chromium was not found at $ChromePath"
 }
 
-$projectRoot = Convert-Path -LiteralPath (Join-Path $PSScriptRoot "..")
+$projectRoot = Get-SkedPalLoadPath (Convert-Path -LiteralPath (Join-Path $PSScriptRoot ".."))
 if (-not $ExtensionRoot) {
   $ExtensionRoot = Join-Path $projectRoot "out"
 }

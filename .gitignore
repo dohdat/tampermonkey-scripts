@@ -8,12 +8,22 @@ yarn-error.log*
 pnpm-debug.log*
 Tutor/
 vendor/
-!Skedpal alternative/vendor/
-Skedpal alternative/vendor/*
-!Skedpal alternative/vendor/tiny-editor/
-Skedpal alternative/vendor/tiny-editor/*
-!Skedpal alternative/vendor/tiny-editor/bundle.js
+!extensions/Skedpal alternative/vendor/
+extensions/Skedpal alternative/vendor/*
+!extensions/Skedpal alternative/vendor/sortable.esm.js
+!extensions/Skedpal alternative/vendor/tiny-editor/
+extensions/Skedpal alternative/vendor/tiny-editor/*
+!extensions/Skedpal alternative/vendor/tiny-editor/bundle.js
 tools/codex-review/codex-review-last-prompt.txt
-Skedpal alternative/skedpal-backup-*.json
-Skedpal alternative/out/
-/TypeClipboard-skills.ini
+/extensions/Skedpal alternative/skedpal-backup-*.json
+/extensions/Skedpal alternative/out/
+/tools/typeclipboard/TypeClipboard-skills.ini
+__pycache__/
+/.codex-undo-backup.patch
+/archive/local/
+
+# Local Windows junctions for existing unpacked Chrome installations
+/Ferber Check-In Timer
+/Skedpal alternative
+/slack-sync-capture-extension
+/youtube-lean-extension

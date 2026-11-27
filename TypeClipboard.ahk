@@ -620,6 +620,11 @@ ShowCodexSkillPicker() {
     ControlGetFocus, targetControl, ahk_id %target%
     ControlGet, targetControlHwnd, Hwnd,, %targetControl%, ahk_id %target%
 
+    settingsPath := A_ScriptDir "\TypeClipboard-skills.ini"
+    IniRead, savedFavorites, %settingsPath%, Favorites, Skills, commit-push-branch
+    IniRead, savedPressEnter, %settingsPath%, Picker, PressEnterAfterInsert, 0
+    checked := savedPressEnter = 1 ? 1 : 0
+
     DestroyCodexSkillPicker()
     Gui, CodexSkillPicker:+AlwaysOnTop +ToolWindow +LabelCodexSkillPicker +Hwndwindow
     Gui, CodexSkillPicker:Margin, 18, 15
@@ -633,13 +638,12 @@ ShowCodexSkillPicker() {
     Gui, CodexSkillPicker:Add, Button, x354 yp w96 h28 hwnddeleteButton gDeleteSelectedCodexSkill, Delete skill
     ; Owner-drawn, fixed-height list rows retain native string search and keyboard selection.
     Gui, CodexSkillPicker:Add, ListBox, xm y+7 w432 h175 -E0x200 -Border +0x150 AltSubmit hwndlist gChooseCodexSkillPickerItem
-    Gui, CodexSkillPicker:Add, Button, xm y+12 w74 h30 hwndmoveUpButton gMoveCodexSkillUp, Move up
+    Gui, CodexSkillPicker:Add, CheckBox, xm y+10 Checked%checked% hwndpressEnterCheckbox gSaveCodexSkillInsertPreference, Press Enter after insert
+    Gui, CodexSkillPicker:Add, Button, xm y+10 w74 h30 hwndmoveUpButton gMoveCodexSkillUp, Move up
     Gui, CodexSkillPicker:Add, Button, x+5 yp w86 h30 hwndmoveDownButton gMoveCodexSkillDown, Move down
     Gui, CodexSkillPicker:Add, Button, x219 yp w133 h30 hwndfavoriteButton gToggleCodexSkillFavorite, Add favorite
     Gui, CodexSkillPicker:Add, Button, x358 yp w92 h30 Default hwndinsertButton gInsertCodexSkill, Insert
 
-    favoritesPath := A_ScriptDir "\TypeClipboard-skills.ini"
-    IniRead, savedFavorites, %favoritesPath%, Favorites, Skills, commit-push-branch
     favorites := []
     for _, skill in StrSplit(savedFavorites, ",") {
         skill := Trim(skill)
@@ -652,7 +656,7 @@ ShowCodexSkillPicker() {
         , favoritesTab: favoritesTab, allTab: allTab, favoriteButton: favoriteButton
         , moveUpButton: moveUpButton, moveDownButton: moveDownButton, deleteButton: deleteButton
         , buttons: [favoritesTab, allTab, deleteButton, moveUpButton, moveDownButton, favoriteButton, insertButton]
-        , favoritesPath: favoritesPath, favorites: favorites
+        , settingsPath: settingsPath, favorites: favorites, pressEnterCheckbox: pressEnterCheckbox
         , skills: GetInstalledCodexSkillNames(), visible: []}
     ApplyCodexSkillPickerTheme(CodexSkillPicker)
     RefreshCodexSkillPicker()
@@ -702,6 +706,7 @@ ApplyCodexSkillPickerTheme(picker) {
     DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", picker.window, "UInt", 36, "UIntP", 0xE4E9EC, "UInt", 4)
     DllCall("uxtheme\SetWindowTheme", "Ptr", picker.search, "WStr", "DarkMode_CFD", "Ptr", 0)
     DllCall("uxtheme\SetWindowTheme", "Ptr", picker.list, "WStr", "DarkMode_Explorer", "Ptr", 0)
+    DllCall("uxtheme\SetWindowTheme", "Ptr", picker.pressEnterCheckbox, "WStr", "DarkMode_Explorer", "Ptr", 0)
     for _, button in picker.buttons
         DllCall("uxtheme\SetWindowTheme", "Ptr", button, "WStr", "DarkMode_Explorer", "Ptr", 0)
     editPadding := Round(9 * A_ScreenDPI / 96)
@@ -1088,7 +1093,7 @@ SaveCodexSkillFavorites(favorites) {
     savedFavorites := ""
     for _, name in favorites
         savedFavorites .= (savedFavorites = "" ? "" : ",") name
-    IniWrite, %savedFavorites%, % picker.favoritesPath, Favorites, Skills
+    IniWrite, %savedFavorites%, % picker.settingsPath, Favorites, Skills
     if (ErrorLevel) {
         MsgBox, 16, Codex Skills, Could not save favorites.
         return false
@@ -1099,10 +1104,38 @@ SaveCodexSkillFavorites(favorites) {
     return true
 }
 
+SaveCodexSkillInsertPreference() {
+    global CodexSkillPicker
+    picker := CodexSkillPicker
+    GuiControlGet, pressEnter, CodexSkillPicker:, % picker.pressEnterCheckbox
+    IniWrite, %pressEnter%, % picker.settingsPath, Picker, PressEnterAfterInsert
+    if (ErrorLevel) {
+        Gui, CodexSkillPicker:+OwnDialogs
+        MsgBox, 48, Codex Skills, Could not save the Enter preference.
+    }
+}
+
 InsertCodexSkill() {
+    global CodexSkillPicker
+    picker := CodexSkillPicker
     skill := GetSelectedCodexSkill()
-    if (skill != "" && CloseCodexSkillPicker())
-        SendInput, % "{Text}$" skill
+    if (skill = "")
+        return
+
+    GuiControlGet, pressEnter, CodexSkillPicker:, % picker.pressEnterCheckbox
+    if (pressEnter) {
+        ; The Enter key used to choose the skill belongs to the picker.
+        KeyWait, Enter
+        KeyWait, NumpadEnter
+        if (CodexSkillPicker.window != picker.window)
+            return
+    }
+    if (!CloseCodexSkillPicker())
+        return
+
+    SendInput, % "{Text}$" skill
+    if (pressEnter && WinActive("ahk_id " picker.target))
+        SendInput, {Enter}
 }
 
 CodexSkillPickerEscape() {

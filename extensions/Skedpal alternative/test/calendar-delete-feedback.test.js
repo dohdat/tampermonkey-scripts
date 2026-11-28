@@ -248,6 +248,10 @@ describe("calendar external delete feedback", () => {
     };
 
     const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-undo");
+    const { getEventTitleMeta } = await import("../src/ui/calendar-event-title.js");
+    const original = state.calendarExternalEvents[0];
+    const videoUrl = "https://meet.google.com/abc-defg-hij";
+    Object.assign(original, { description: videoUrl, colorId: "6", isBlocking: false });
     const button = buildDeleteButton();
     const pendingDelete = deleteExternalEvent(button);
 
@@ -263,14 +267,22 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(messages[1].type, "calendar-create-event");
     assert.strictEqual(messages[1].calendarId, "cal-1");
     assert.strictEqual(messages[1].title, "Focus block");
+    assert.strictEqual(messages[1].description, videoUrl);
+    assert.strictEqual(messages[1].colorId, "6");
+    assert.strictEqual(messages[1].transparency, "transparent");
+    assert.strictEqual(messages[1].start, original.start.toISOString());
+    assert.strictEqual(messages[1].end, original.end.toISOString());
     callbacks[1]({
       ok: true,
       event: {
         id: "evt-restored",
         calendarId: "cal-1",
         title: "Focus block",
-        start: "2026-01-08T09:00:00.000Z",
-        end: "2026-01-08T09:30:00.000Z"
+        description: messages[1].description,
+        colorId: messages[1].colorId,
+        isBlocking: false,
+        start: messages[1].start,
+        end: messages[1].end
       }
     });
     await pendingUndo;
@@ -278,7 +290,10 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(state.calendarExternalEvents.length, 1);
     assert.strictEqual(state.calendarExternalEvents[0].id, "evt-restored");
     assert.strictEqual(state.calendarExternalEvents[0].calendarId, "cal-1");
-    assert.ok(state.calendarExternalEvents[0].start instanceof Date);
+    const [restored] = state.calendarExternalEvents;
+    assert.deepStrictEqual([restored.start, restored.end], [original.start, original.end]);
+    assert.strictEqual(getEventTitleMeta({ event: restored }).meetingUrl, videoUrl);
+    assert.strictEqual(restored.colorId, original.colorId);
     assert.strictEqual(state.calendarExternalDeletedKeys.has("cal-1:evt-1"), false);
     assert.strictEqual(state.calendarExternalAllowFetch, true);
     assert.strictEqual(state.notificationActivityItems[0].message, "Event restored.");
@@ -296,7 +311,13 @@ describe("calendar external delete feedback", () => {
     const { hydrateNotificationActivities } = await import("../src/ui/notification-activity.js");
     const { undoNotificationActivity } = await import("../src/ui/notifications.js");
     const button = buildDeleteButton({ eventTitle: "Quarterly planning" });
-    state.calendarExternalEvents[0].title = "Quarterly planning";
+    const original = state.calendarExternalEvents[0];
+    Object.assign(original, {
+      title: "Quarterly planning",
+      allDay: true,
+      start: new Date(2026, 0, 8),
+      end: new Date(2026, 0, 10)
+    });
 
     const pendingDelete = deleteExternalEvent(button);
     callbacks[0]({ ok: true });
@@ -318,20 +339,61 @@ describe("calendar external delete feedback", () => {
 
     const pendingUndo = undoNotificationActivity(activityId);
     assert.strictEqual(messages[1].type, "calendar-create-event");
+    assert.strictEqual(messages[1].allDay, true);
+    assert.strictEqual(messages[1].start, "2026-01-08");
+    assert.strictEqual(messages[1].end, "2026-01-10");
     callbacks[1]({
       ok: true,
       event: {
         id: "evt-restored",
         calendarId: "cal-1",
         title: "Quarterly planning",
-        start: "2026-01-08T09:00:00.000Z",
-        end: "2026-01-08T09:30:00.000Z"
+        allDay: true,
+        start: original.start.toISOString(),
+        end: original.end.toISOString()
       }
     });
     await pendingUndo;
 
     assert.strictEqual(state.calendarExternalEvents[0].title, "Quarterly planning");
+    assert.strictEqual(state.calendarExternalEvents[0].allDay, true);
     assert.strictEqual(state.notificationActivityItems[0].undoHandler, null);
+  });
+
+  it("keeps collapsed placement and local-only meeting links after the restored event is fetched again", async () => {
+    const originalSettings = state.settingsCache;
+    const { applyExternalEventOverrides } = await import("../src/ui/calendar-external-overrides.js");
+    const { undoExternalDelete } = await importUndoModule("calendar-delete-feedback-local-view");
+    const [original] = state.calendarExternalEvents;
+    const description = "https://example.webex.com/meet/private";
+    state.settingsCache = {
+      ...originalSettings,
+      googleCalendarEventOverrides: { "cal-1::evt-1": { description } }
+    };
+    const providerEvent = {
+      ...original, id: "evt-restored", description: "", source: "external"
+    };
+    state.calendarExternalEvents = [];
+    try {
+      const restored = await undoExternalDelete({
+        removed: { event: { ...original, description, collapsed: true } },
+        runtime: {
+          sendMessage(message, callback) {
+            assert.strictEqual(message.description, "");
+            state.calendarExternalEvents = [providerEvent];
+            callback({ ok: true, event: providerEvent });
+          }
+        }
+      });
+      assert.strictEqual(restored, true);
+      assert.strictEqual(state.calendarExternalEvents.length, 1);
+      const [refetched] = applyExternalEventOverrides([providerEvent]);
+      assert.strictEqual(refetched.collapsed, true);
+      assert.strictEqual(refetched.description, description);
+      assert.deepStrictEqual([refetched.start, refetched.end], [original.start, original.end]);
+    } finally {
+      state.settingsCache = originalSettings;
+    }
   });
 
   it("uses the available event title when the calendar cache is incomplete", async () => {

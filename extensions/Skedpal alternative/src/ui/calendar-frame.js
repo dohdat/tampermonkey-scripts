@@ -10,6 +10,9 @@ import {
 import { renderCalendarMonthGrid } from "./calendar-month-render.js";
 import { updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { focusCalendarEvent } from "./calendar-task-focus.js";
+import { getCalendarViewSettings } from "./calendar-view-menu.js";
+import { addCalendarDays, getCalendarDisplayDays } from "./calendar-utils.js";
+import { getDeletedCalendarEvents } from "./calendar-deleted-events.js";
 
 export function buildCalendarRenderSignature(viewMode, range, splitVisible) {
   if (!range?.start || !range?.end) {
@@ -26,7 +29,10 @@ export function buildCalendarRenderSignature(viewMode, range, splitVisible) {
 function buildCalendarEvents(tasks, viewMode, range) {
   const scheduledEvents = getScheduledEvents(tasks, range);
   const externalEvents = getExternalEventsForRange(range, viewMode);
-  return [...scheduledEvents, ...externalEvents].filter(
+  const deletedEvents = getCalendarViewSettings().showDeletedEvents
+    ? getDeletedCalendarEvents(state.notificationActivityItems, externalEvents)
+    : [];
+  return [...scheduledEvents, ...externalEvents, ...deletedEvents].filter(
     (event) => event.end > range.start && event.start < range.end
   );
 }
@@ -65,6 +71,7 @@ function buildCalendarEventSignaturePart(event) {
     timeMapId,
     event.pinned ? "1" : "0",
     event.allDay ? "1" : "0",
+    event.deleted ? "1" : "0",
     toCalendarEventIso(event.start),
     toCalendarEventIso(event.end),
     title,
@@ -115,12 +122,16 @@ export function buildCalendarFrameDataSignature(tasks, viewMode, range) {
 
 export function renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator) {
   const frameData = buildCalendarFrameData(tasks, viewMode, range);
+  const viewSettings = getCalendarViewSettings();
+  const displayDays = getCalendarDisplayDays(range, viewSettings.showWeekends);
+  const options = { ...viewSettings, displayDays };
   updateCalendarTitle(viewMode);
   updateViewToggle(viewMode);
   if (viewMode === "month") {
-    renderCalendarMonthGrid(range, frameData.events, frameData.timeMapColorById, domRefs.calendarGrid);
+    renderCalendarMonthGrid(range, frameData.events, frameData.timeMapColorById, domRefs.calendarGrid, options);
   } else {
     renderCalendarGrid(range, frameData.events, frameData.timeMapColorById, domRefs.calendarGrid, {
+      ...options,
       splitView: splitVisible,
       holidayDates: state.settingsCache?.holidayDates
     });
@@ -135,7 +146,13 @@ export function renderCalendarFrame(tasks, viewMode, range, splitVisible, update
       dateKey: state.calendarFocusDateKey || ""
     });
   }
-  if (!frameData.events.length) {
+  const hasVisibleEvents = displayDays.length === range.days
+    ? frameData.events.length > 0
+    : displayDays.some((day) => {
+      const end = addCalendarDays(day, 1);
+      return frameData.events.some((event) => event.end > day && event.start < end);
+    });
+  if (!hasVisibleEvents) {
     domRefs.calendarGrid?.appendChild(buildEmptyState());
   }
   return frameData.signature;

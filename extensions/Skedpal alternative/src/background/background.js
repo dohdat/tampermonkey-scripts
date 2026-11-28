@@ -499,9 +499,10 @@ function buildCalendarUpdateOptions(message) {
 }
 
 function buildCalendarCreateOptions(message) {
-  const options = {};
+  const options = { allDay: message?.allDay === true };
   copyOptionalCalendarOption(options, message, "description");
   copyOptionalCalendarOption(options, message, "transparency");
+  copyOptionalCalendarOption(options, message, "colorId");
   if (Array.isArray(message?.guestEmails)) {
     options.attendees = message.guestEmails;
   }

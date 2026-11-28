@@ -22,7 +22,7 @@ describe("app shell layout", () => {
   });
 
   it("shows the shared SkedPal mark in the sidebar", () => {
-    const markPath = "icons/skedpal-calendar.svg";
+    const markPath = "icons/skedpal-planner.svg";
     assert.match(readProjectFile(markPath), /<svg\b/);
     for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "app-shell.html")]) {
       const mark = markup.match(/<img\b[^>]*data-test-skedpal="sidebar-mark"[^>]*>/)?.[0] ?? "";
@@ -1400,7 +1400,12 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-loading-message"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-veil"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-view-month"'));
-    assert.match(markup, /<select id="calendar-range-picker"[^>]*aria-label="Calendar range"/);
+    assert.match(markup, /<button id="calendar-range-picker"[^>]*popovertarget="calendar-range-menu"[^>]*aria-label="Calendar range"/);
+    assert.match(markup, /<div id="calendar-view-settings-panel"[^>]*aria-label="View settings"/);
+    assert.deepStrictEqual(
+      [...markup.matchAll(/data-calendar-view-setting="([^"]+)"/g)].map(([, key]) => key),
+      ["showWeekends", "showDeletedEvents", "showWeekNumbers"]
+    );
     const toolbarIndex = markup.indexOf('data-test-skedpal="calendar-toolbar"');
     const navGroupIndex = markup.indexOf('data-test-skedpal="calendar-toolbar-nav-group"');
     const sidebarSlotIndex = markup.indexOf('data-test-skedpal="calendar-sidebar-toggle-slot"');
@@ -1438,7 +1443,8 @@ describe("app shell layout", () => {
     assert.ok(css.includes('.calendar-toolbar-title-wrap:hover .calendar-split-holiday-toggle'));
     assert.ok(css.includes('.calendar-toolbar-title-wrap:focus-within .calendar-split-holiday-toggle{opacity:1;pointer-events:auto}'));
     assert.ok(css.includes('.calendar-toolbar-actions [data-test-skedpal="calendar-view-day-only"],.calendar-toolbar-actions [data-test-skedpal="reschedule-btn"]{border-radius:var(--radius-ui-sm)}'));
-    assert.ok(css.includes("select.calendar-range-picker.field-input{min-height:var(--size-35px);"));
+    assert.match(css, /\.calendar-range-picker\.field-input\{[^}]*min-height:var\(--size-35px\)/);
+    assert.match(css, /\.calendar-range-menu\[popover\]\{[^}]*user-select:none/);
     assert.match(css, /select:not\(\.sr-only,\[multiple\],\[size\]\)\s*\{\s*align-items:center;/);
     assert.match(css, /select::picker-icon\s*\{\s*content:"";[^}]*mask:var\(--dropdown-chevron\)/);
     assert.match(css, /select:open::picker-icon\{rotate:180deg\}/);

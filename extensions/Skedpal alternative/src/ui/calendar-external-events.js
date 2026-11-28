@@ -1,6 +1,7 @@
 import {
   GOOGLE_CALENDAR_TRANSPARENCY_FREE
 } from "../constants.js";
+import { getDayKey } from "./calendar-utils.js";
 
 function hasOwn(object, key) {
   return Object.prototype.hasOwnProperty.call(object || {}, key);
@@ -203,14 +204,17 @@ export async function sendExternalCreateRequest(runtime, payload) {
   if (!runtime?.sendMessage) {
     throw new Error("Chrome runtime unavailable for calendar creation.");
   }
+  const formatDate = payload.allDay ? getDayKey : (date) => date.toISOString();
   return new Promise((resolve, reject) => {
     runtime.sendMessage(
       {
         type: "calendar-create-event",
         calendarId: payload.calendarId,
         title: payload.title || "",
-        start: payload.start.toISOString(),
-        end: payload.end.toISOString(),
+        start: formatDate(payload.start),
+        end: formatDate(payload.end),
+        allDay: Boolean(payload.allDay),
+        colorId: payload.colorId || "",
         description: payload.description || "",
         transparency: payload.transparency || "",
         guestEmails: payload.guestEmails || []

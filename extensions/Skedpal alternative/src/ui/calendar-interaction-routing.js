@@ -3,7 +3,7 @@ export function getEventMetaFromBlock(block, options = {}) {
     buildExternalEventMetaFn,
     buildEventMetaFromDatasetFn
   } = options;
-  if (!block?.dataset) {return null;}
+  if (!block?.dataset || block.dataset.calendarDeleted === "true") {return null;}
   if (block.dataset.eventSource === "external") {
     return buildExternalEventMetaFn(block.dataset);
   }

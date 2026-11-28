@@ -10,8 +10,10 @@ global.document = {
 const {
   addCalendarDays,
   clampMinutes,
+  getCalendarDisplayDays,
   getCalendarRange,
   getCalendarTitle,
+  getCalendarWeekNumber,
   getDateFromDayKey,
   getDayKey,
   getMinutesIntoDay,
@@ -35,6 +37,23 @@ describe("calendar utils", () => {
     assert.strictEqual(threeRange.days, 3);
     assert.strictEqual(dayRange.start.getHours(), 0);
     assert.strictEqual(threeRange.start.getHours(), 0);
+  });
+
+  it("hides weekend columns in multi-day ranges and keeps explicit day views accessible", () => {
+    const friday = new Date(2026, 0, 9);
+    assert.deepStrictEqual(getCalendarDisplayDays(getCalendarRange(friday, "three"), false).map(getDayKey), [
+      "2026-01-09"
+    ]);
+    const saturday = addCalendarDays(friday, 1);
+    assert.deepStrictEqual(getCalendarDisplayDays(getCalendarRange(saturday, "day"), false).map(getDayKey), [
+      "2026-01-10"
+    ]);
+  });
+
+  it("assigns the week containing January 1 to the new year", () => {
+    assert.strictEqual(getCalendarWeekNumber(new Date(2025, 11, 27)), 52);
+    assert.strictEqual(getCalendarWeekNumber(new Date(2025, 11, 28)), 1);
+    assert.strictEqual(getCalendarWeekNumber(new Date(2026, 0, 4)), 2);
   });
 
   it("builds month ranges across the full visible grid", () => {

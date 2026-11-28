@@ -15,7 +15,7 @@ import {
   AUTO_RESCHEDULE_DEFAULT,
   AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
   AUTO_RESCHEDULE_LAST_RUN_DEFAULT, NOTEPAD_AUTO_OPEN_PAGE_URL_SETTINGS_KEY,
-  GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES
+  GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES, CALENDAR_VIEW_SETTINGS_DEFAULTS
 } from "../core/constants.js";
 const DEFAULT_SECTIONS = [{ id: "section-work-default", name: "Work" }, { id: "section-personal-default", name: "Personal" }];
 const DEFAULT_SETTINGS = {
@@ -35,7 +35,7 @@ const DEFAULT_SETTINGS = {
   autoReschedule: AUTO_RESCHEDULE_DEFAULT,
   autoRescheduleIntervalHours: AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT,
   autoRescheduleLastRunAt: AUTO_RESCHEDULE_LAST_RUN_DEFAULT,
-  holidayDates: [],
+  holidayDates: [], calendarViewSettings: CALENDAR_VIEW_SETTINGS_DEFAULTS,
   googleCalendarEventReminderMinutes: GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES,
   googleCalendarIds: [],
   defaultGoogleCalendarId: "",

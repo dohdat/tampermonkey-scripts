@@ -1,4 +1,4 @@
-import { addCalendarDays, getDayKey } from "./calendar-utils.js";
+import { getCalendarDisplayDays, getDayKey } from "./calendar-utils.js";
 import {
   buildDayEventLayout,
   getCalendarItemHorizontalLayout,
@@ -378,22 +378,39 @@ function appendCalendarEventContent(block, { event, isInlineTask, source, status
   block.appendChild(time);
 }
 
+function appendDeletedEventContent(block, item, time) {
+  const { fallbackTitle } = getEventTitleMeta(item);
+  block.dataset.calendarDeleted = "true";
+  block.classList.add("calendar-event--deleted");
+  block.setAttribute("role", "group");
+  block.setAttribute("aria-label", `Deleted event: ${fallbackTitle}`);
+  setCalendarEventTitleTooltip(block, `Deleted: ${fallbackTitle}`);
+  const title = buildEventTitle(item);
+  if (item.event.collapsed) {
+    appendCollapsedExternalEventChip(block, title, item.event);
+    return;
+  }
+  block.appendChild(title);
+  if (time) {block.appendChild(time);}
+}
+
+function applyCalendarEventPosition(block, item) {
+  block.style.top = `${(item.startMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT}px`;
+  const { left, right, width } = getCalendarItemHorizontalLayout(item);
+  block.style.left = left;
+  block.style.right = right;
+  if (width) {block.style.width = width;}
+}
+
 export function buildCalendarEventBlock(item, timeMapColorById, { compactPattern = false, patternRemSize } = {}) {
-  const top = (item.startMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT;
   const height = Math.max(
     TWENTY,
     ((item.endMinutes - item.startMinutes) / MINUTES_PER_HOUR) * HOUR_HEIGHT
   );
   const block = document.createElement("div");
   block.className = "calendar-event";
-  block.style.top = `${top}px`;
   block.style.height = `${height}px`;
-  const horizontalLayout = getCalendarItemHorizontalLayout(item);
-  block.style.left = horizontalLayout.left;
-  block.style.right = horizontalLayout.right;
-  if (horizontalLayout.width) {
-    block.style.width = horizontalLayout.width;
-  }
+  applyCalendarEventPosition(block, item);
   const source = applyCalendarEventDataset(block, item, compactPattern ? undefined : height, patternRemSize);
   const isInlineEvent = item.endMinutes - item.startMinutes <= CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES;
   const isInlineTask = source === "task" && isInlineEvent;
@@ -409,6 +426,10 @@ export function buildCalendarEventBlock(item, timeMapColorById, { compactPattern
     block.classList.add("calendar-event--past");
   }
   block.setAttribute("data-test-skedpal", "calendar-event");
+  if (item.event.deleted) {
+    appendDeletedEventContent(block, item, buildCalendarEventTime(item, { isInlineEvent }));
+    return block;
+  }
   applyCalendarEventAccessibility(block, item);
   const title = buildEventTitle(item);
   const dueReminderBadge = source === "task" ? buildCalendarDueReminderBadge(item.event) : null;
@@ -442,6 +463,10 @@ export function buildAllDayEventBlock(event, timeMapColorById) {
   }
   applyFutureStartVisualState(block, event, source);
   block.setAttribute("data-test-skedpal", "calendar-event");
+  if (event.deleted) {
+    appendDeletedEventContent(block, item);
+    return block;
+  }
   applyCalendarEventAccessibility(block, item, { allDay: true });
   const title = buildEventTitle(item);
   setCalendarEventTitleTooltip(block, getEventTitleMeta(item).fallbackTitle);
@@ -456,14 +481,13 @@ export function buildAllDayEventBlock(event, timeMapColorById) {
   return block;
 }
 
-function buildCalendarDays(range, events, timeMapColorById, patternRemSize) {
+function buildCalendarDays(days, events, timeMapColorById, patternRemSize) {
   const eventOptions = { patternRemSize };
   const daysWrap = document.createElement("div");
   daysWrap.className = "calendar-days";
   daysWrap.setAttribute("data-test-skedpal", "calendar-days");
-  daysWrap.style.gridTemplateColumns = `repeat(${range.days}, minmax(0, 1fr))`;
-  for (let i = 0; i < range.days; i += 1) {
-    const day = addCalendarDays(range.start, i);
+  daysWrap.style.gridTemplateColumns = `repeat(${days.length}, minmax(0, 1fr))`;
+  for (const day of days) {
     const dayKey = getDayKey(day);
     const col = document.createElement("div");
     col.className = "calendar-day-col";
@@ -520,7 +544,8 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
   body.setAttribute("data-test-skedpal", "calendar-grid-body");
   body.style.gridTemplateColumns = "var(--calendar-time-column-width, 90px) 1fr";
   const timeCol = buildCalendarTimeColumn();
-  const daysWrap = buildCalendarDays(range, timedEvents, timeMapColorById, patternRemSize);
+  const displayDays = options.displayDays || getCalendarDisplayDays(range);
+  const daysWrap = buildCalendarDays(displayDays, timedEvents, timeMapColorById, patternRemSize);
   body.appendChild(timeCol);
   body.appendChild(daysWrap);
   const stickyHeader = buildCalendarStickyHeader(header, allDayRow);

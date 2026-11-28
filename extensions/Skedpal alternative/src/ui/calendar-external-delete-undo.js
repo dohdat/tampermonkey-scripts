@@ -1,9 +1,11 @@
+import { GOOGLE_CALENDAR_TRANSPARENCY_FREE } from "../constants.js";
 import {
   THREE_THOUSAND_FIVE_HUNDRED,
   TWO_THOUSAND_FIVE_HUNDRED
 } from "./constants.js";
-import { restoreExternalEventEntry } from "./calendar-external-delete-state.js";
+import { removeExternalEventEntry, restoreExternalEventEntry } from "./calendar-external-delete-state.js";
 import { sendExternalCreateRequest } from "./calendar-external-events.js";
+import { buildExternalEventOverrideKey, persistExternalEventOverride } from "./calendar-external-overrides.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { showNotificationBanner } from "./notifications.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
@@ -51,7 +53,9 @@ function syncExternalEventsCacheInBackground(events) {
 }
 
 function restoreCreatedExternalEvent(createdEvent, removed, onRender) {
-  state.calendarExternalEvents = restoreExternalEventEntry(state.calendarExternalEvents, {
+  const { calendarId, id: eventId } = createdEvent;
+  const { remainingEvents } = removeExternalEventEntry(state.calendarExternalEvents, { calendarId, eventId });
+  state.calendarExternalEvents = restoreExternalEventEntry(remainingEvents, {
     event: createdEvent,
     index: removed?.index
   });
@@ -70,6 +74,40 @@ function getRestoredActivityDetails(event) {
   };
 }
 
+function buildRestorePayload(event, start, end, localView) {
+  return {
+    calendarId: event.calendarId,
+    title: event.title || "",
+    start,
+    end,
+    allDay: event.allDay,
+    colorId: event.colorId,
+    description: Object.hasOwn(localView, "description") ? "" : event.description,
+    transparency: event.isBlocking === false ? GOOGLE_CALENDAR_TRANSPARENCY_FREE : ""
+  };
+}
+
+function getRestoredLocalView(event) {
+  const key = buildExternalEventOverrideKey(event.calendarId, event.id);
+  const override = state.settingsCache?.googleCalendarEventOverrides?.[key];
+  const localView = {};
+  if (event.collapsed) {localView.collapsed = true;}
+  if (override && Object.hasOwn(override, "description")) {
+    localView.description = override.description;
+  }
+  return localView;
+}
+
+async function persistRestoredLocalView(event, localView) {
+  if (!Object.keys(localView).length) {return;}
+  const { calendarId, id: eventId, start, end } = event;
+  try {
+    await persistExternalEventOverride({ calendarId, eventId, start, end, ...localView });
+  } catch (error) {
+    console.warn("Failed to save the restored calendar event's local display settings.", error);
+  }
+}
+
 export async function undoExternalDelete({
   deleteKey,
   deletedKeys,
@@ -80,17 +118,13 @@ export async function undoExternalDelete({
   const event = removed?.event;
   const start = parseEventDate(event?.start);
   const end = parseEventDate(event?.end);
-  if (!event?.calendarId || !start || !end) {
+  if (!event?.calendarId || !start || !end || end <= start) {
     showRestoreFailed();
     return false;
   }
   try {
-    const response = await sendExternalCreateRequest(runtime, {
-      calendarId: event.calendarId,
-      title: event.title || "",
-      start,
-      end
-    });
+    const localView = getRestoredLocalView(event);
+    const response = await sendExternalCreateRequest(runtime, buildRestorePayload(event, start, end, localView));
     if (!response?.ok) {
       throw new Error(response?.error || "Failed to restore calendar event");
     }
@@ -98,6 +132,7 @@ export async function undoExternalDelete({
     if (!createdEvent) {
       throw new Error("Calendar event restore returned invalid data");
     }
+    await persistRestoredLocalView(createdEvent, localView);
     deletedKeys?.delete?.(deleteKey);
     state.calendarExternalAllowFetch = true;
     markExternalEventsCacheDirty();

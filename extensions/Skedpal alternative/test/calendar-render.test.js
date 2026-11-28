@@ -2,6 +2,7 @@ import "fake-indexeddb/auto.js";
 import assert from "assert";
 import { describe, it, beforeEach } from "mocha";
 import { handleCalendarOverflowToggle } from "../src/ui/calendar-overflow-content.js";
+import { getDeletedCalendarEvents } from "../src/ui/calendar-deleted-events.js";
 
 let state = null;
 let getCalendarRange = null;
@@ -182,6 +183,90 @@ describe("calendar render", () => {
       domRefs.calendarSplitHolidayToggle = null;
       testRefs = { domRefs, renderCalendar };
     });
+  });
+
+  it("aligns weekday columns, week numbers and all-day events when weekends are hidden", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    state.calendarViewMode = "week";
+    const originalSettings = state.settingsCache;
+    state.settingsCache = {
+      ...originalSettings, calendarViewSettings: { showWeekends: false, showWeekNumbers: true }
+    };
+    state.calendarExternalEvents = [
+      { id: "sun", calendarId: "cal", source: "external", title: "Sunday", allDay: true,
+        start: new Date(2026, 0, 4), end: new Date(2026, 0, 5) },
+      { id: "mon", calendarId: "cal", source: "external", title: "Monday", allDay: true,
+        start: new Date(2026, 0, 5), end: new Date(2026, 0, 6) }
+    ];
+    try {
+      await renderCalendar([]);
+      const grid = domRefs.calendarGrid;
+      assert.strictEqual(findByTestId(grid, "calendar-day-col").length, 5);
+      assert.strictEqual(findByTestId(grid, "calendar-day-header").length, 5);
+      assert.strictEqual(findByTestId(grid, "calendar-week-number")[0].textContent, "Week 2");
+      const [event] = findByTestId(grid, "calendar-event");
+      assert.strictEqual(findByTestId(grid, "calendar-event").length, 1);
+      assert.strictEqual(event.style.gridColumn, "2 / 3");
+      state.calendarViewMode = "month";
+      await renderCalendar([]);
+      assert.strictEqual(findByTestId(grid, "calendar-month-weekday").length, 5);
+      assert.strictEqual(findByTestId(grid, "calendar-week-number").length, 6);
+      assert.strictEqual(findByTestId(grid, "calendar-month-day").length, 30);
+    } finally {
+      state.settingsCache = originalSettings;
+    }
+  });
+
+  it("renders only retained deleted events as read-only snapshots when enabled", async () => {
+    const { domRefs, renderCalendar } = testRefs;
+    const originalSettings = state.settingsCache;
+    const originalActivities = state.notificationActivityItems;
+    const deletedEvent = {
+      id: "event-1",
+      calendarId: "cal",
+      title: "Removed meeting",
+      link: "https://example.com",
+      start: new Date(2026, 0, 6, 9).toISOString(),
+      end: new Date(2026, 0, 6, 10).toISOString()
+    };
+    const undoAction = { type: "external-calendar-delete", deleteKey: "cal:event-1", removed: { event: deletedEvent } };
+    const activity = { createdAt: new Date().toISOString(), undoAction };
+    const grid = domRefs.calendarGrid;
+    try {
+      state.settingsCache = { ...originalSettings, calendarViewSettings: { showDeletedEvents: false } };
+      state.calendarExternalEvents = [{
+        ...deletedEvent, source: "external", start: new Date(deletedEvent.start), end: new Date(deletedEvent.end)
+      }];
+      await renderCalendar([]);
+      const [liveEvent] = findByTestId(grid, "calendar-event");
+      state.calendarExternalEvents = [];
+      state.notificationActivityItems = [activity];
+      await renderCalendar([]);
+      assert.strictEqual(findByTestId(grid, "calendar-event").length, 0);
+      state.settingsCache.calendarViewSettings.showDeletedEvents = true;
+      await renderCalendar([]);
+      const [event] = findByTestId(grid, "calendar-event");
+      assert.strictEqual(event.dataset.calendarDeleted, "true");
+      assert.match(event.attributes["aria-label"], /Deleted event: Removed meeting/);
+      assert.strictEqual(findByTestId(event, "calendar-event-resize-handle").length, 0);
+      const [actions] = findByTestId(event, "calendar-event-title-actions");
+      assert.strictEqual(actions.inert, true);
+      assert.strictEqual(findByTestId(event, "calendar-event-title")[0].className,
+        findByTestId(liveEvent, "calendar-event-title")[0].className);
+      assert.strictEqual(findByTestId(event, "calendar-event-time")[0].textContent,
+        findByTestId(liveEvent, "calendar-event-time")[0].textContent);
+      assert.deepStrictEqual([event.style.top, event.style.height], [liveEvent.style.top, liveEvent.style.height]);
+      state.notificationActivityItems = [{ ...activity, undoAction: null }];
+      await renderCalendar([]);
+      assert.strictEqual(findByTestId(grid, "calendar-event").length, 0);
+      assert.deepStrictEqual(getDeletedCalendarEvents([activity], [deletedEvent]), []);
+      assert.deepStrictEqual(getDeletedCalendarEvents([{ ...activity, createdAt: "2020-01-01" }], []), []);
+      assert.deepStrictEqual(getDeletedCalendarEvents([{ ...activity, undoAction: { ...undoAction, locallyHidden: true } }], []), []);
+      assert.strictEqual(getDeletedCalendarEvents([activity, activity], []).length, 1);
+    } finally {
+      state.settingsCache = originalSettings;
+      state.notificationActivityItems = originalActivities;
+    }
   });
 
   it("renders scheduled events with metadata", async () => {

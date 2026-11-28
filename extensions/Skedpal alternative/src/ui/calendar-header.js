@@ -1,4 +1,4 @@
-import { addCalendarDays, getDayKey } from "./calendar-utils.js";
+import { getCalendarDisplayDays, getCalendarWeekNumber, getDayKey } from "./calendar-utils.js";
 import {
   CALENDAR_HOLIDAY_HEADER,
   calendarIconSvg
@@ -49,7 +49,15 @@ function formatHeaderText(labelText, isHoliday) {
   ].join(" ");
 }
 
-function buildCalendarDayHeader(day, holidayDateSet) {
+export function buildCalendarWeekNumber(weekNumber) {
+  const label = document.createElement("span");
+  label.className = "calendar-week-number";
+  label.textContent = `Week ${weekNumber}`;
+  label.setAttribute("data-test-skedpal", "calendar-week-number");
+  return label;
+}
+
+function buildCalendarDayHeader(day, holidayDateSet, weekNumber) {
   const dayLabel = document.createElement("div");
   dayLabel.className = "calendar-day-header";
   dayLabel.setAttribute("data-test-skedpal", "calendar-day-header");
@@ -77,6 +85,7 @@ function buildCalendarDayHeader(day, holidayDateSet) {
   text.textContent = formatHeaderText(compactDate, isHoliday);
   text.setAttribute("data-test-skedpal", "calendar-day-header-text");
   content.appendChild(text);
+  if (weekNumber) {content.appendChild(buildCalendarWeekNumber(weekNumber));}
   content.appendChild(buildCalendarHolidayToggle(dayKey, isHoliday));
   dayLabel.appendChild(content);
   dayLabel.setAttribute("aria-label", `${fullDate}${isHoliday ? ", holiday" : ""}`);
@@ -90,6 +99,7 @@ function buildCalendarDayHeader(day, holidayDateSet) {
 }
 
 export function buildCalendarHeader(range, options = {}) {
+  const { displayDays = getCalendarDisplayDays(range), showWeekNumbers } = options;
   const holidayDateSet = normalizeHolidayDateSet(options.holidayDates);
   const header = document.createElement("div");
   header.className = "calendar-grid-header";
@@ -99,7 +109,7 @@ export function buildCalendarHeader(range, options = {}) {
     header.removeAttribute("data-test-skedpal");
   }
   header.style.gridTemplateColumns =
-    `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
+    `var(--calendar-time-column-width, 90px) repeat(${displayDays.length}, minmax(0, 1fr))`;
   const timeZoneLabel = document.createElement("div");
   timeZoneLabel.className = "calendar-time-zone";
   timeZoneLabel.setAttribute("data-test-skedpal", "calendar-time-zone");
@@ -109,8 +119,11 @@ export function buildCalendarHeader(range, options = {}) {
   timeZoneLabel.textContent = zoneName?.value || timeZone;
   timeZoneLabel.setAttribute("data-skedpal-tooltip", timeZone);
   header.appendChild(timeZoneLabel);
-  for (let i = 0; i < range.days; i += 1) {
-    header.appendChild(buildCalendarDayHeader(addCalendarDays(range.start, i), holidayDateSet));
+  let previousWeek;
+  for (const day of displayDays) {
+    const week = showWeekNumbers ? getCalendarWeekNumber(day) : undefined;
+    header.appendChild(buildCalendarDayHeader(day, holidayDateSet, week !== previousWeek ? week : undefined));
+    previousWeek = week;
   }
   return header;
 }

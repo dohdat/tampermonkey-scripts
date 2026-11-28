@@ -217,7 +217,11 @@ export function buildEventTitle(item) {
       source,
       checklistTitleTask
     }));
-    if (hasActionLinks) {title.appendChild(buildCalendarTitleActions(titleMeta));}
+    if (hasActionLinks) {
+      const actions = buildCalendarTitleActions(titleMeta);
+      actions.inert = Boolean(item.event.deleted);
+      title.appendChild(actions);
+    }
     return title;
   }
   appendEventTitleFallback(title, fallbackTitle, checklistTitleTask);

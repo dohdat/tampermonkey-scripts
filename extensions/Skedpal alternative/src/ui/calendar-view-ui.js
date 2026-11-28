@@ -10,6 +10,7 @@ import {
 } from "./constants.js";
 import { getCalendarTitle, getDayKey } from "./calendar-utils.js";
 import { buildCalendarHolidayToggle } from "./calendar-header.js";
+import { syncCalendarRangeMenu } from "./calendar-view-menu.js";
 import { state } from "./state/page-state.js";
 import { areAnimationsEnabled } from "./theme.js";
 
@@ -78,9 +79,8 @@ export function updateCalendarTitle(viewMode) {
 }
 
 export function updateViewToggle(viewMode) {
-  const { calendarRangePicker } = domRefs;
   if (domRefs.appMainContent) {domRefs.appMainContent.dataset.calendarViewMode = viewMode || "day";}
-  if (calendarRangePicker) {calendarRangePicker.value = viewMode;}
+  syncCalendarRangeMenu(viewMode);
 }
 
 export function clearCalendarViewModeAnimation() {

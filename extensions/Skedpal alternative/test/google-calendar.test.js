@@ -1147,6 +1147,22 @@ describe("google calendar helpers", () => {
     assert.ok(capturedBody.includes("\"colorId\":\"1\""));
   });
 
+  it("sends all-day start and exclusive end as date-only fields", async () => {
+    installChrome();
+    let body;
+    globalThis.fetch = async (_url, options) => {
+      body = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ ...body, id: "evt-all-day" }) };
+    };
+    const event = await createCalendarEvent(
+      "cal-1", "All-day event", "2026-03-08", "2026-03-10", { allDay: true }
+    );
+    assert.deepStrictEqual(body.start, { date: "2026-03-08" });
+    assert.deepStrictEqual(body.end, { date: "2026-03-10" });
+    assert.strictEqual(event.allDay, true);
+    assert.deepStrictEqual([event.start, event.end], [new Date(2026, 2, 8), new Date(2026, 2, 10)]);
+  });
+
   it("includes descriptions when creating calendar events", async () => {
     installChrome();
     let capturedBody = "";

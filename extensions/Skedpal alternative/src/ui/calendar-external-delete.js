@@ -15,8 +15,9 @@ import {
 } from "./calendar-external-overrides.js";
 import { undoExternalDelete } from "./calendar-external-delete-undo.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
-import { registerNotificationActivityUndoAction } from "./notification-activity.js";
+import { clearStoredNotificationActivityUndo, registerNotificationActivityUndoAction } from "./notification-activity.js";
 import { showNotificationBanner, showUndoBanner } from "./notifications.js";
+import { getCalendarViewSettings } from "./calendar-view-menu.js";
 
 const STALE_EXTERNAL_DELETE_ERROR_PATTERN =
   /\b(404|410)\b|not found|gone|already deleted|resource has been deleted|deleted resource/i;
@@ -154,10 +155,10 @@ function finalizeExternalDelete(payload, deleteKey, removed, options) {
   }
   syncExternalEventsCacheInBackground(state.calendarExternalEvents);
   const activity = getDeletedEventActivityDetails(removed, payload);
-  showUndoBanner("Event deleted.", async () => undoExternalDelete({
+  const activityId = showUndoBanner("Event deleted.", () => undoExternalDelete({
     deleteKey,
     deletedKeys: getExternalDeletedKeySet(),
-    onRender: options.renderCalendar,
+    onRender: () => renderAfterExternalDeleteUndo(activityId, options.renderCalendar),
     removed,
     runtime: options.getRuntime?.() || getFallbackRuntime()
   }), {
@@ -166,6 +167,14 @@ function finalizeExternalDelete(payload, deleteKey, removed, options) {
     activityLink: activity.link,
     activityUndoAction: buildExternalDeleteUndoAction(deleteKey, removed)
   });
+  if (activityId && getCalendarViewSettings().showDeletedEvents) {options.renderCalendar?.();}
+}
+
+function renderAfterExternalDeleteUndo(activityId, renderCalendar) {
+  if (getCalendarViewSettings().showDeletedEvents) {
+    clearStoredNotificationActivityUndo(activityId);
+  }
+  renderCalendar?.();
 }
 
 async function persistLocallyHiddenEvent(removed) {
@@ -257,7 +266,7 @@ export async function deleteExternalEventFromButton(deleteBtn, options = {}) {
   });
 }
 
-registerNotificationActivityUndoAction("external-calendar-delete", async (action) => {
+registerNotificationActivityUndoAction("external-calendar-delete", async (action, activity) => {
   const removed = deserializeRemovedExternalEvent(action?.removed);
   if (!removed || !action?.deleteKey) {return false;}
   const options = { renderCalendar: renderCalendarAfterActivityUndo };
@@ -268,7 +277,7 @@ registerNotificationActivityUndoAction("external-calendar-delete", async (action
   return undoExternalDelete({
     deleteKey: action.deleteKey,
     deletedKeys: getExternalDeletedKeySet(),
-    onRender: renderCalendarAfterActivityUndo,
+    onRender: () => renderAfterExternalDeleteUndo(activity.id, renderCalendarAfterActivityUndo),
     removed,
     runtime: getFallbackRuntime()
   });

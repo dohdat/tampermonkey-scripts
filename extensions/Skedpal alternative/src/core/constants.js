@@ -8,6 +8,7 @@ import {
   MS_PER_DAY,
   ONE,
   SEVEN,
+  SIX,
   NINE,
   TEN,
   THIRTEEN,
@@ -158,6 +159,13 @@ export const GOOGLE_CALENDAR_SETTING_HELP = Object.freeze({
   timemaps: "Shows this calendar under Allowed TimeMaps. Choosing it for a task lets that task overlap events on this calendar."
 });
 export const CALENDAR_DEFAULT_VIEW_MODE = "three";
+export const CALENDAR_RANGE_LABELS = Object.freeze({ day: "Day", three: "3 days", week: "Week", month: "Month" });
+export const CALENDAR_WEEKEND_DAYS = Object.freeze([ZERO, SIX]);
+export const CALENDAR_VIEW_SETTINGS_DEFAULTS = Object.freeze({
+  showWeekends: true,
+  showDeletedEvents: false,
+  showWeekNumbers: false
+});
 export const CALENDAR_SPLIT_VIEW_MODE = "day";
 export const BACKUP_AUTO_INTERVAL_DAYS = FOURTEEN;
 export const BACKUP_AUTO_INTERVAL_MS = BACKUP_AUTO_INTERVAL_DAYS * MS_PER_DAY;

@@ -29,7 +29,8 @@ function getProviderLinkTitle(value) {
 
 function addLink(rows, label, value) {
   if (!value || rows.some((row) => getComparableUrl(row.value) === getComparableUrl(value))) {return;}
-  rows.push({ label, value, linkTitle: getProviderLinkTitle(value), isLink: true });
+  const linkTitle = getProviderLinkTitle(value);
+  rows.push({ label, value, linkTitle, hideLinkTooltip: Boolean(linkTitle), isLink: true });
 }
 
 function extractProviderLinks(description, links) {

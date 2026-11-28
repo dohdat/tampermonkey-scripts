@@ -1,12 +1,14 @@
+import { CALENDAR_WEEKEND_DAYS } from "../core/constants.js";
 import {
   DAYS_PER_WEEK,
   DEFAULT_TASK_MIN_BLOCK_MIN,
   MINUTES_PER_HOUR,
   MS_PER_DAY,
   ONE,
+  SIX,
   THREE,
   TWO
-} from "./constants.js";
+} from "../constants.js";
 
 function startOfDay(date) {
   const d = new Date(date);
@@ -24,6 +26,28 @@ function getWeekStartSunday(date) {
   const d = startOfDay(date);
   d.setDate(d.getDate() - d.getDay());
   return d;
+}
+
+export function isCalendarWeekend(weekday) {
+  return CALENDAR_WEEKEND_DAYS.includes(weekday);
+}
+
+export function getCalendarDisplayDays(range, showWeekends = true) {
+  const days = Array.from({ length: range.days }, (_, index) => addDays(range.start, index));
+  return showWeekends || range.days === ONE
+    ? days
+    : days.filter((day) => !isCalendarWeekend(day.getDay()));
+}
+
+function toUtcDay(date) {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+export function getCalendarWeekNumber(date) {
+  const weekStart = getWeekStartSunday(date);
+  const weekYear = addDays(weekStart, SIX).getFullYear();
+  const firstWeekStart = getWeekStartSunday(new Date(weekYear, 0, ONE));
+  return ONE + (toUtcDay(weekStart) - toUtcDay(firstWeekStart)) / (DAYS_PER_WEEK * MS_PER_DAY);
 }
 
 function getMonthStart(date) {

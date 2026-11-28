@@ -573,7 +573,7 @@ export const domRefs = {
   calendarPrevBtn: document.getElementById("calendar-prev"),
   calendarNextBtn: document.getElementById("calendar-next"),
   calendarTodayBtn: document.getElementById("calendar-today"),
-  calendarRangePicker: document.getElementById("calendar-range-picker"),
+  calendarRangePicker: document.getElementById("calendar-range-picker"), calendarRangeMenu: document.getElementById("calendar-range-menu"),
   calendarEventModal: document.getElementById("calendar-event-modal"),
   calendarEventModalTitle: document.getElementById("calendar-event-modal-title"),
   calendarEventModalTime: document.getElementById("calendar-event-modal-time"),

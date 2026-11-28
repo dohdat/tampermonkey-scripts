@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto.js";
 import assert from "assert";
-import { describe, it, beforeEach } from "mocha";
+import { describe, it, beforeEach, afterEach } from "mocha";
 import {
   CALENDAR_EVENTS_CACHE_PREFIX,
   CALENDAR_EXTERNAL_BUFFER_HOURS,
@@ -87,6 +87,14 @@ class FakeElement {
     delete this._handlers[type];
   }
 
+  contains(node) {
+    return Boolean(findFirst(this, (child) => child === node));
+  }
+
+  focus() {
+    this.focused = true;
+  }
+
   getBoundingClientRect() {
     return {
       top: this._rectTop,
@@ -126,6 +134,8 @@ function findFirst(root, predicate) {
 
 function matchesSelector(node, selector) {
   if (!selector || !node?.attributes) {return false;}
+  const presentAttribute = selector.match(/^\[(data-[\w-]+)\]$/);
+  if (presentAttribute) {return Object.hasOwn(node.attributes, presentAttribute[1]);}
   const dataMatch = selector.match(/^\[data-([^=]+)="([^"]+)"\]$/);
   if (dataMatch) {
     const attr = `data-${dataMatch[1]}`;
@@ -147,7 +157,7 @@ elements.set("calendar-grid", new FakeElement("div"));
 elements.set("calendar-title", new FakeElement("div"));
 elements.set("calendar-prev", new FakeElement("button"));
 elements.set("calendar-next", new FakeElement("button"));
-elements.set("calendar-range-picker", new FakeElement("select"));
+elements.set("calendar-range-picker", new FakeElement("button"));
 elements.set("tasks-calendar-split", new FakeElement("div"));
 elements.set("app-header", new FakeElement("div"));
 elements.set("app-shell", new FakeElement("div"));
@@ -161,6 +171,7 @@ elements.get("app-shell").setAttribute("data-test-skedpal", "app-shell");
 
 function installDomStubs() {
   global.document = {
+    documentElement: { clientWidth: 1400 },
     createElement: (tag) => new FakeElement(tag),
     createTextNode: (text) => ({ nodeType: 3, textContent: text }),
     getElementById: (id) => elements.get(id) || null,
@@ -175,7 +186,7 @@ installDomStubs();
 const { domRefs } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { getCalendarRange } = await import("../src/ui/calendar-utils.js");
-const { saveCalendarCacheEntry } = await import("../src/data/db.js");
+const { getSettings, saveSettings, saveCalendarCacheEntry } = await import("../src/data/db.js");
 domRefs.calendarGrid = elements.get("calendar-grid");
 domRefs.calendarTitle = elements.get("calendar-title");
 domRefs.calendarPrevBtn = elements.get("calendar-prev");
@@ -204,6 +215,39 @@ const {
   getCalendarViewStep,
   updateCalendarTitle
 } = await import("../src/ui/calendar-view-ui.js");
+
+function addRangeMenuElement(parent, tagName, testId) {
+  const element = new FakeElement(tagName);
+  element.setAttribute("data-test-skedpal", testId);
+  return parent.appendChild(element);
+}
+
+function installRangeMenuStubs() {
+  const trigger = domRefs.calendarRangePicker;
+  trigger.children = [];
+  addRangeMenuElement(trigger, "span", "calendar-range-label");
+  addRangeMenuElement(trigger, "span", "calendar-range-caret");
+  trigger.getBoundingClientRect = () => ({ bottom: 60, right: 1240 });
+  const menu = new FakeElement("div");
+  menu.hidePopover = () => menu._handlers.beforetoggle?.({ newState: "closed" });
+  for (const mode of ["day", "three", "week", "month"]) {
+    const button = addRangeMenuElement(menu, "button", `calendar-view-${mode}`);
+    button.setAttribute("data-calendar-range", mode);
+  }
+  const toggle = addRangeMenuElement(menu, "button", "calendar-view-settings-toggle");
+  addRangeMenuElement(toggle, "span", "calendar-view-settings-caret");
+  const panel = addRangeMenuElement(menu, "div", "calendar-view-settings-panel");
+  const weekends = addRangeMenuElement(panel, "input", "calendar-view-setting-weekends");
+  weekends.setAttribute("data-calendar-view-setting", "showWeekends");
+  return menu;
+}
+
+function selectRange(viewMode) {
+  const menu = domRefs.calendarRangeMenu;
+  const button = menu.querySelector(`[data-calendar-range="${viewMode}"]`);
+  button.closest = () => button;
+  menu._handlers.click({ target: button });
+}
 
 function withCalendarTimerStubs(run) {
   const originalWindow = globalThis.window;
@@ -257,6 +301,8 @@ function buildRangeKey(range, viewMode, calendarIds) {
 }
 
 describe("calendar view", () => {
+  let originalRangeMenu;
+
   beforeEach(() => {
     installDomStubs();
     globalThis.window = globalThis.window || {};
@@ -304,6 +350,46 @@ describe("calendar view", () => {
     state.calendarFocusBehavior = "auto";
     state.calendarFocusClearTimer = null;
     cleanupCalendarView();
+    originalRangeMenu = domRefs.calendarRangeMenu;
+    domRefs.calendarRangeMenu = installRangeMenuStubs();
+  });
+
+  afterEach(() => {
+    cleanupCalendarView();
+    domRefs.calendarRangeMenu = originalRangeMenu;
+  });
+
+  it("opens the settings submenu and persists the selected calendar view options", async () => {
+    const originalSettings = state.settingsCache;
+    const storedSettings = await getSettings();
+    const menu = domRefs.calendarRangeMenu;
+    const toggle = menu.querySelector('[data-test-skedpal="calendar-view-settings-toggle"]');
+    const panel = menu.querySelector('[data-test-skedpal="calendar-view-settings-panel"]');
+    const weekends = panel.children[0];
+    state.settingsCache = {};
+    try {
+      await initCalendarView("week");
+      menu._handlers.beforetoggle({ newState: "open" });
+      assert.strictEqual(panel.hidden, true);
+      assert.strictEqual(weekends.checked, true);
+      menu._handlers.click({ target: toggle });
+      assert.strictEqual(panel.hidden, false);
+      assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+      weekends.checked = false;
+      menu._handlers.change({ target: weekends });
+      await state.pendingSettingsSave;
+      assert.strictEqual((await getSettings()).calendarViewSettings.showWeekends, false);
+      assert.strictEqual(domRefs.calendarGrid.querySelectorAll('[data-test-skedpal="calendar-day-col"]').length, 5);
+      assert.strictEqual(panel.hidden, false);
+      menu._handlers.keydown({ key: "Escape", preventDefault() {} });
+      assert.strictEqual(panel.hidden, true);
+      assert.strictEqual(toggle.focused, true);
+    } finally {
+      cleanupCalendarView();
+      state.settingsCache = originalSettings;
+      await saveSettings(storedSettings);
+    }
+    assert.deepStrictEqual(menu._handlers, {});
   });
 
   it("tracks the full-calendar toolbar height through wrapping and layout changes", () => {
@@ -655,7 +741,7 @@ describe("calendar view", () => {
   it("animates the calendar grid when switching view modes", () => {
     withCalendarTimerStubs((timeoutFns) => {
       initCalendarView();
-      domRefs.calendarRangePicker._handlers.change({ currentTarget: { value: "week" } });
+      selectRange("week");
 
       assert.strictEqual(domRefs.calendarGrid.classList.contains("calendar-grid--view-transition"), true);
       assert.strictEqual(domRefs.calendarGrid.dataset.viewTransitionDirection, "forward");
@@ -864,7 +950,7 @@ describe("calendar view", () => {
   it("switches to month view through the range picker", () => {
     withCalendarTimerStubs(() => {
       initCalendarView();
-      domRefs.calendarRangePicker._handlers.change({ currentTarget: { value: "month" } });
+      selectRange("month");
 
       assert.strictEqual(state.calendarViewMode, "month");
       assert.strictEqual(domRefs.calendarRangePicker.value, "month");
@@ -910,10 +996,10 @@ describe("calendar view", () => {
       domRefs.appShell.dataset.activeView = "calendar";
       state.calendarAnchorDate = new Date();
       await initCalendarView();
-      domRefs.calendarRangePicker._handlers.change({ currentTarget: { value: "month" } });
+      selectRange("month");
       focusCalls.length = 0;
 
-      domRefs.calendarRangePicker._handlers.change({ currentTarget: { value: "day" } });
+      selectRange("day");
       await Promise.resolve();
 
       assert.strictEqual(state.calendarViewMode, "day");

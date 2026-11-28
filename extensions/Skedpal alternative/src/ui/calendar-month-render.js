@@ -3,9 +3,13 @@ import { formatEventStartTime } from "./calendar-event-formatting.js";
 import { registerCalendarOverflowContent } from "./calendar-overflow-content.js";
 import {
   addCalendarDays,
+  getCalendarDisplayDays,
+  getCalendarWeekNumber,
   getDayKey,
-  getMinutesIntoDay
+  getMinutesIntoDay,
+  isCalendarWeekend
 } from "./calendar-utils.js";
+import { buildCalendarWeekNumber } from "./calendar-header.js";
 import {
   CALENDAR_MONTH_EVENT_VISIBLE_LIMIT,
   SORT_BEFORE,
@@ -36,11 +40,18 @@ function findFirstByTestId(node, testId) {
   return null;
 }
 
-function buildWeekdayHeader() {
+function buildWeekdayHeader(weekdays, showWeekNumbers) {
   const header = document.createElement("div");
   header.className = "calendar-month-weekdays";
   header.setAttribute("data-test-skedpal", "calendar-month-weekdays");
-  dayOptions.forEach((day) => {
+  if (showWeekNumbers) {
+    const label = document.createElement("div");
+    label.className = "calendar-month-weekday";
+    label.textContent = "Week";
+    label.setAttribute("data-test-skedpal", "calendar-month-week-number-heading");
+    header.appendChild(label);
+  }
+  weekdays.forEach((day) => {
     const label = document.createElement("div");
     label.className = "calendar-month-weekday";
     label.textContent = day.label;
@@ -184,17 +195,26 @@ function buildMonthDayCell(day, range, events, timeMapColorById) {
   return cell;
 }
 
-export function renderCalendarMonthGrid(range, events, timeMapColorById, calendarGrid) {
+export function renderCalendarMonthGrid(range, events, timeMapColorById, calendarGrid, options = {}) {
   if (!calendarGrid) {return;}
+  const { showWeekends = true, showWeekNumbers = false, displayDays = getCalendarDisplayDays(range, showWeekends) } = options;
+  const weekdays = showWeekends ? dayOptions : dayOptions.filter(({ value }) => !isCalendarWeekend(value));
+  const columns = `${showWeekNumbers ? "var(--size-60px) " : ""}repeat(${weekdays.length}, minmax(0, 1fr))`;
   calendarGrid.innerHTML = "";
-  calendarGrid.appendChild(buildWeekdayHeader());
+  const header = buildWeekdayHeader(weekdays, showWeekNumbers);
+  header.style.gridTemplateColumns = columns;
+  calendarGrid.appendChild(header);
   const days = document.createElement("div");
   days.className = "calendar-month-grid";
   days.setAttribute("data-test-skedpal", "calendar-month-grid");
-  for (let i = 0; i < range.days; i += 1) {
-    days.appendChild(
-      buildMonthDayCell(addCalendarDays(range.start, i), range, events, timeMapColorById)
-    );
-  }
+  days.style.gridTemplateColumns = columns;
+  displayDays.forEach((day, index) => {
+    if (showWeekNumbers && index % weekdays.length === 0) {
+      const weekNumber = buildCalendarWeekNumber(getCalendarWeekNumber(day));
+      weekNumber.classList.add("calendar-month-week-number");
+      days.appendChild(weekNumber);
+    }
+    days.appendChild(buildMonthDayCell(day, range, events, timeMapColorById));
+  });
   calendarGrid.appendChild(days);
 }

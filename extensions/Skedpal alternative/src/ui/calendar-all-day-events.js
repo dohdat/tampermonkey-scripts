@@ -1,4 +1,4 @@
-import { addCalendarDays, getDayKey } from "./calendar-utils.js";
+import { addCalendarDays, getCalendarDisplayDays, getDayKey } from "./calendar-utils.js";
 import {
   CALENDAR_ALL_DAY_ROW_LABEL,
   CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT,
@@ -38,17 +38,17 @@ export function sortAllDayEvents(events = []) {
   });
 }
 
-export function layoutCalendarAllDayEvents(range, allDayEvents, visibleLimit) {
-  const days = Array.from({ length: range.days + 1 }, (_, index) => addCalendarDays(range.start, index));
-  const hiddenByDay = days.slice(0, range.days).map(() => []);
+export function layoutCalendarAllDayEvents(range, allDayEvents, visibleLimit, days = getCalendarDisplayDays(range)) {
+  const dayEnds = days.map((day) => addCalendarDays(day, 1));
+  const hiddenByDay = days.map(() => []);
   const eventCountsByDay = hiddenByDay.map(() => 0);
   const laneEnds = [];
   const visible = [];
   for (const event of sortAllDayEvents(allDayEvents)) {
-    const start = hiddenByDay.findIndex((_, index) => event.end > days[index] && event.start < days[index + 1]);
+    const start = days.findIndex((day, index) => event.end > day && event.start < dayEnds[index]);
     if (start < 0) {continue;}
     let end = start + 1;
-    while (end < range.days && event.end > days[end]) {
+    while (end < days.length && event.end > days[end]) {
       end += 1;
     }
     for (let day = start; day < end; day += 1) {
@@ -102,15 +102,16 @@ function buildAllDayCount(count, dayKey, column) {
 
 export function buildAllDayRow(range, allDayEvents, options, buildEventBlock) {
   if (!allDayEvents.length) {return null;}
+  const days = options.displayDays || getCalendarDisplayDays(range);
   const visibleLimit = options.splitView ? CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT : CALENDAR_ALL_DAY_VISIBLE_LIMIT;
-  const { visible, hiddenByDay, eventCountsByDay, visibleRows } = layoutCalendarAllDayEvents(range, allDayEvents, visibleLimit);
+  const { visible, hiddenByDay, eventCountsByDay, visibleRows } = layoutCalendarAllDayEvents(range, allDayEvents, visibleLimit, days);
   if (!visible.length) {return null;}
   const row = document.createElement("div");
   row.className = "calendar-all-day-row";
   row.setAttribute("data-test-skedpal", "calendar-all-day-row");
   row.dataset.visibleLimit = String(visibleLimit);
   row.dataset.allDayCollapsed = String(options.allDayCollapsed);
-  row.style.gridTemplateColumns = `var(--calendar-time-column-width, 90px) repeat(${range.days}, minmax(0, 1fr))`;
+  row.style.gridTemplateColumns = `var(--calendar-time-column-width, 90px) repeat(${days.length}, minmax(0, 1fr))`;
   const toggle = buildIconButton({
     className: "calendar-all-day-label",
     label: CALENDAR_ALL_DAY_ROW_LABEL,
@@ -133,7 +134,7 @@ export function buildAllDayRow(range, allDayEvents, options, buildEventBlock) {
   });
   eventCountsByDay.forEach((count, index) => {
     if (!count) {return;}
-    const dayKey = getDayKey(addCalendarDays(range.start, index));
+    const dayKey = getDayKey(days[index]);
     const column = String(index + TWO);
     row.appendChild(buildAllDayCount(count, dayKey, column));
     const overflow = buildAllDayOverflow(hiddenByDay[index], buildEventBlock);
@@ -142,7 +143,7 @@ export function buildAllDayRow(range, allDayEvents, options, buildEventBlock) {
     col.className = "calendar-all-day-col";
     col.dataset.day = dayKey;
     col.setAttribute("data-test-skedpal", "calendar-all-day-col");
-    col.dataset.alignEnd = String(range.days > 1 && index === range.days - 1);
+    col.dataset.alignEnd = String(days.length > 1 && index === days.length - 1);
     col.style.gridColumn = column;
     col.style.gridRow = String(visibleRows + 1);
     col.appendChild(overflow);

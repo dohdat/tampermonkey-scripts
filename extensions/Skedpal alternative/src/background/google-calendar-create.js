@@ -40,10 +40,11 @@ export function buildCreateEventPayload(title, start, end, options = {}) {
   const transparency = Object.prototype.hasOwnProperty.call(options, "transparency")
     ? normalizeTransparency(options.transparency)
     : "";
+  const dateKey = options.allDay ? "date" : "dateTime";
   const payload = {
     summary: title || "",
-    start: { dateTime: start },
-    end: { dateTime: end },
+    start: { [dateKey]: start },
+    end: { [dateKey]: end },
     description
   };
   return addOptionalPayloadFields(payload, {

@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Personal SkedPal Scheduler</title>
-    <link rel="icon" type="image/png" sizes="16x16" href="../icons/skedpal-calendar-16.png" data-test-skedpal="favicon-16" />
-    <link rel="icon" type="image/png" sizes="32x32" href="../icons/skedpal-calendar-32.png" data-test-skedpal="favicon-32" />
+    <link rel="icon" type="image/png" sizes="16x16" href="../icons/skedpal-planner-16.png" data-test-skedpal="favicon-16" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../icons/skedpal-planner-32.png" data-test-skedpal="favicon-32" />
     <script src="../src/ui/theme-bootstrap.js"></script>
     <style id="skedpal-theme">
       :root{}
@@ -54,7 +54,7 @@
   <aside class="sidebar" aria-label="Primary navigation" id="sidebar" data-test-skedpal="sidebar">
     <div class="relative flex items-center justify-between gap-3" data-test-skedpal="sidebar-brand-row">
       <div class="sidebar-brand" data-test-skedpal="sidebar-brand">
-        <img class="sidebar-mark" src="../icons/skedpal-calendar.svg" width="38" height="38" alt="" data-test-skedpal="sidebar-mark" />
+        <img class="sidebar-mark" src="../icons/skedpal-planner.svg" width="38" height="38" alt="" data-test-skedpal="sidebar-mark" />
         <div>
           <p class="text-xs text-slate-400">SkedPal</p>
           <p class="text-sm font-semibold text-slate-100">Dashboard</p>
@@ -1067,12 +1067,28 @@
             </div>
             <div class="calendar-toolbar-actions flex flex-wrap items-center justify-end gap-2" data-test-skedpal="calendar-toolbar-actions">
               <div class="calendar-view-day-only" data-test-skedpal="calendar-view-day-only">
-                <select id="calendar-range-picker" class="field-input calendar-range-picker" aria-label="Calendar range" data-test-skedpal="calendar-range-picker">
-                  <option value="day" data-test-skedpal="calendar-view-day">Day</option>
-                  <option value="three" data-test-skedpal="calendar-view-three">3 days</option>
-                  <option value="week" data-test-skedpal="calendar-view-week">Week</option>
-                  <option value="month" data-test-skedpal="calendar-view-month">Month</option>
-                </select>
+                <button id="calendar-range-picker" type="button" class="field-input calendar-range-picker" popovertarget="calendar-range-menu" aria-label="Calendar range" data-test-skedpal="calendar-range-picker">
+                  <span data-test-skedpal="calendar-range-label">3 days</span>
+                  <span aria-hidden="true" data-test-skedpal="calendar-range-caret"></span>
+                </button>
+                <div id="calendar-range-menu" class="task-actions-menu calendar-range-menu" popover="auto" role="group" aria-label="Calendar range" data-test-skedpal="calendar-range-menu">
+                  <button type="button" class="task-action-menu-item" data-calendar-range="day" data-test-skedpal="calendar-view-day">Day</button>
+                  <button type="button" class="task-action-menu-item" data-calendar-range="three" data-test-skedpal="calendar-view-three">3 days</button>
+                  <button type="button" class="task-action-menu-item" data-calendar-range="week" data-test-skedpal="calendar-view-week">Week</button>
+                  <button type="button" class="task-action-menu-item" data-calendar-range="month" data-test-skedpal="calendar-view-month">Month</button>
+                  <div class="task-action-menu-divider" aria-hidden="true" data-test-skedpal="calendar-view-settings-divider"></div>
+                  <div class="calendar-view-settings" data-test-skedpal="calendar-view-settings">
+                    <button type="button" class="task-action-menu-item justify-between" aria-expanded="false" aria-controls="calendar-view-settings-panel" data-test-skedpal="calendar-view-settings-toggle">
+                      View settings
+                      <span aria-hidden="true" data-test-skedpal="calendar-view-settings-caret"></span>
+                    </button>
+                    <div id="calendar-view-settings-panel" class="task-actions-submenu calendar-view-settings-panel" role="group" aria-label="View settings" hidden data-test-skedpal="calendar-view-settings-panel">
+                      <label class="task-action-menu-item" data-test-skedpal="calendar-view-setting-weekends-label"><input type="checkbox" data-calendar-view-setting="showWeekends" data-test-skedpal="calendar-view-setting-weekends" checked>Weekends</label>
+                      <label class="task-action-menu-item" data-test-skedpal="calendar-view-setting-deleted-events-label"><input type="checkbox" data-calendar-view-setting="showDeletedEvents" data-test-skedpal="calendar-view-setting-deleted-events">Deleted events</label>
+                      <label class="task-action-menu-item" data-test-skedpal="calendar-view-setting-week-numbers-label"><input type="checkbox" data-calendar-view-setting="showWeekNumbers" data-test-skedpal="calendar-view-setting-week-numbers">Week numbers</label>
+                    </div>
+                  </div>
+                </div>
               </div>
               <div class="inline-flex items-center" data-test-skedpal="calendar-reschedule-slot"></div>
               <div data-test-skedpal="calendar-split-toggle-slot"></div>

@@ -44,7 +44,7 @@ function suppressCalendarEventTooltip(block) {
 }
 
 function getEventMetaFromBlock(block) {
-  if (!block?.dataset) {return null;}
+  if (!block?.dataset || block.dataset.calendarDeleted === "true") {return null;}
   if (block.dataset.eventSource === "external") {
     return buildExternalEventMeta(block.dataset);
   }

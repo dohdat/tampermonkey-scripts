@@ -58,7 +58,11 @@ function applyLinkValueAttributes(node, row, index) {
   node.target = "_blank";
   node.rel = "noopener noreferrer";
   node.textContent = getTaskLinkLabel(row, getCompactLinkLabel(row.value));
-  node.title = row.value;
+  if (row.hideLinkTooltip) {
+    node.setAttribute("data-skedpal-tooltip-ignore", "true");
+  } else {
+    node.setAttribute("data-skedpal-tooltip", row.value);
+  }
   node.setAttribute("aria-label", row.linkTitle || `Open ${row.label.toLowerCase()}: ${row.value}`);
   node.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
 }

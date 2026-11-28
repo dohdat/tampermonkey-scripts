@@ -763,7 +763,8 @@ describe("calendar event modal details", () => {
     assert.ok(linkValue);
     assert.strictEqual(linkValue.href, "https://release.example/notes");
     assert.strictEqual(linkValue.textContent, "Release Notes");
-    assert.strictEqual(linkValue.title, "https://release.example/notes");
+    assert.strictEqual(linkValue.title, undefined);
+    assert.strictEqual(linkValue.attributes["data-skedpal-tooltip"], "https://release.example/notes");
   });
 
   it("renders the top-most parent task for nested subtasks", () => {
@@ -1009,7 +1010,7 @@ describe("calendar event modal details", () => {
     assert.strictEqual(hasAnchors, false);
   });
 
-  it("renders compact link labels while preserving full link targets", () => {
+  it("renders a labelled Google Calendar link without a URL tooltip", () => {
     const container = new FakeElement("div");
     const fullLink =
       "https://www.google.com/calendar/event?eid=cWh2OGNpYXV4cmFyZTB1cWFlNHN2NmdyNWs";
@@ -1029,7 +1030,10 @@ describe("calendar event modal details", () => {
     assert.strictEqual(linkValue.tagName, "A");
     assert.strictEqual(linkValue.href, fullLink);
     assert.strictEqual(linkValue.textContent, "Open in Google Calendar");
-    assert.strictEqual(linkValue.title, fullLink);
+    assert.strictEqual(linkValue.attributes["aria-label"], "Open in Google Calendar");
+    assert.strictEqual(linkValue.title, undefined);
+    assert.strictEqual(linkValue.attributes["data-skedpal-tooltip"], undefined);
+    assert.strictEqual(linkValue.attributes["data-skedpal-tooltip-ignore"], "true");
   });
 
   it("renders separate meeting and calendar links for external events when both exist", () => {
@@ -1086,6 +1090,7 @@ describe("calendar event modal details", () => {
       ["Open in Google Calendar", calendarLink],
       ["Open in Gmail", gmailLink]
     ]);
+    assert.ok(links.every((link) => link.attributes["data-skedpal-tooltip-ignore"] === "true"));
     assert.strictEqual(rows.at(-1).children[0].textContent, "Calendar");
     assert.strictEqual(rows.at(-1).children[2].style.backgroundColor, "#88dd44");
   });
@@ -1210,7 +1215,8 @@ describe("calendar event modal details", () => {
     const linkValue = linkRow?.children?.[1];
     assert.ok(linkValue);
     assert.strictEqual(linkValue.textContent, "example.com");
-    assert.strictEqual(linkValue.title, fullLink);
+    assert.strictEqual(linkValue.title, undefined);
+    assert.strictEqual(linkValue.attributes["data-skedpal-tooltip"], fullLink);
   });
 
   it("falls back to a compact truncated label for invalid links", () => {
@@ -1237,7 +1243,8 @@ describe("calendar event modal details", () => {
     assert.ok(linkValue.textContent.includes("..."));
     assert.ok(linkValue.textContent.startsWith("not-a-valid-link"));
     assert.ok(linkValue.textContent.endsWith("the-modal"));
-    assert.strictEqual(linkValue.title, invalidLink);
+    assert.strictEqual(linkValue.title, undefined);
+    assert.strictEqual(linkValue.attributes["data-skedpal-tooltip"], invalidLink);
   });
 
   it("omits empty external metadata rows and keeps the compact link row", () => {

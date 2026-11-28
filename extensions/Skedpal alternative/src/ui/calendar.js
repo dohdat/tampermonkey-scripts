@@ -75,8 +75,10 @@ import {
 } from "./calendar-scroll-performance.js";
 import { setupCalendarToolbarHeight } from "./calendar-toolbar-height.js";
 import { focusCalendarNowAfterRender } from "./navigation-calendar-scroll.js";
+import { setupCalendarRangeMenu } from "./calendar-view-menu.js";
 let nowIndicatorTimer = null, calendarViewInitialized = false;
 let calendarRenderVersion = 0, lastCalendarFrameSignature = "";
+let cleanupRangeMenu = null;
 let cleanupToolbarHeight = null;
 let cleanupPatternRemSize = null;
 const CALENDAR_UI_EXTERNAL_FETCH_OPTIONS = Object.freeze({ calendarUi: true });
@@ -431,8 +433,6 @@ function handleCalendarTodayClick() {
   renderCalendar();
   focusCalendarNow({ behavior: "auto", block: update.focusBlock });
 }
-function handleCalendarRangeChange(event) { setCalendarViewMode(event.currentTarget.value); }
-
 export function focusCalendarNow(options = {}) {
   const { behavior = "auto", block = "center" } = options;
   const calendarGrid = domRefs.calendarGrid || document.getElementById("calendar-grid");
@@ -541,13 +541,13 @@ export function cleanupCalendarView() {
     calendarPrevBtn,
     calendarNextBtn,
     calendarTodayBtn,
-    calendarRangePicker,
     calendarToolbarTitleWrap
   } = domRefs;
   calendarPrevBtn?.removeEventListener?.("click", handleCalendarPrevClick);
   calendarNextBtn?.removeEventListener?.("click", handleCalendarNextClick);
   calendarTodayBtn?.removeEventListener?.("click", handleCalendarTodayClick);
-  calendarRangePicker?.removeEventListener?.("change", handleCalendarRangeChange);
+  cleanupRangeMenu?.();
+  cleanupRangeMenu = null;
   calendarToolbarTitleWrap?.removeEventListener?.("click", handleCalendarToolbarTitleClick);
   calendarToolbarTitleWrap?.removeEventListener?.("change", handleCalendarToolbarTitleChange);
   calendarToolbarTitleWrap?.removeEventListener?.("keydown", handleCalendarToolbarTitleKeydown);
@@ -585,14 +585,13 @@ export function initCalendarView(defaultViewMode = CALENDAR_DEFAULT_VIEW_MODE) {
     calendarPrevBtn,
     calendarNextBtn,
     calendarTodayBtn,
-    calendarRangePicker,
     calendarToolbarTitleWrap
   } = domRefs;
 
   calendarPrevBtn?.addEventListener?.("click", handleCalendarPrevClick);
   calendarNextBtn?.addEventListener?.("click", handleCalendarNextClick);
   calendarTodayBtn?.addEventListener?.("click", handleCalendarTodayClick);
-  calendarRangePicker?.addEventListener?.("change", handleCalendarRangeChange);
+  cleanupRangeMenu = setupCalendarRangeMenu(setCalendarViewMode, renderCalendar);
   calendarToolbarTitleWrap?.addEventListener?.("click", handleCalendarToolbarTitleClick);
   calendarToolbarTitleWrap?.addEventListener?.("change", handleCalendarToolbarTitleChange);
   calendarToolbarTitleWrap?.addEventListener?.("keydown", handleCalendarToolbarTitleKeydown);

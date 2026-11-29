@@ -1396,8 +1396,6 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="calendar-toolbar-actions"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-slot"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-grid-wrap"'));
-    assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-loading"'));
-    assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-loading-message"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-reschedule-veil"'));
     assert.ok(markup.includes('data-test-skedpal="calendar-view-month"'));
     assert.match(markup, /<button id="calendar-range-picker"[^>]*popovertarget="calendar-range-menu"[^>]*aria-label="Calendar range"/);
@@ -1414,8 +1412,6 @@ describe("app shell layout", () => {
     const viewOnlyIndex = markup.indexOf('data-test-skedpal="calendar-view-day-only"');
     const monthIndex = markup.indexOf('data-test-skedpal="calendar-view-month"');
     const rescheduleSlotIndex = markup.indexOf('data-test-skedpal="calendar-reschedule-slot"');
-    const calendarGridIndex = markup.indexOf('data-test-skedpal="calendar-grid"');
-    const calendarLoadingIndex = markup.indexOf('data-test-skedpal="calendar-reschedule-loading"');
     assert.ok(
       toolbarIndex !== -1 &&
       navGroupIndex !== -1 &&
@@ -1424,9 +1420,7 @@ describe("app shell layout", () => {
       titleWrapIndex !== -1 &&
       viewOnlyIndex !== -1 &&
       monthIndex !== -1 &&
-      rescheduleSlotIndex !== -1 &&
-      calendarGridIndex !== -1 &&
-      calendarLoadingIndex !== -1
+      rescheduleSlotIndex !== -1
     );
     assert.ok(toolbarIndex < sidebarSlotIndex);
     assert.ok(toolbarIndex < navGroupIndex);
@@ -1434,7 +1428,6 @@ describe("app shell layout", () => {
     assert.ok(sidebarSlotIndex < todayIndex);
     assert.ok(viewOnlyIndex < monthIndex);
     assert.ok(viewOnlyIndex < rescheduleSlotIndex);
-    assert.ok(calendarLoadingIndex < calendarGridIndex);
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(css.includes('.calendar-split-holiday-toggle{display:none}'));
     assert.ok(css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-toolbar-title-wrap{flex:0 1 auto}'));
@@ -1448,9 +1441,22 @@ describe("app shell layout", () => {
     assert.match(css, /select:not\(\.sr-only,\[multiple\],\[size\]\)\s*\{\s*align-items:center;/);
     assert.match(css, /select::picker-icon\s*\{\s*content:"";[^}]*mask:var\(--dropdown-chevron\)/);
     assert.match(css, /select:open::picker-icon\{rotate:180deg\}/);
-    assert.ok(css.includes(".calendar-reschedule-loading{position:fixed;inset:0;z-index:var(--z-tooltip);"));
-    assert.ok(css.includes(".calendar-reschedule-veil{position:absolute;inset:0;z-index:var(--z-banner);"));
-    assert.ok(css.includes('.calendar-reschedule-loading[data-loading="true"]{pointer-events:auto;touch-action:none}'));
+  });
+
+  it("shares reschedule blur across the Tasks workspace and keeps it grid-local in Calendar", () => {
+    for (const page of ["index.html", "partials/app-shell.html"]) {
+      const markup = readProjectFile("pages", page);
+      assert.match(markup, /<\/main>\s*<\/div>\s*<div\b[^>]*data-test-skedpal="calendar-reschedule-loading"[^>]*>\s*<span\b[^>]*data-test-skedpal="calendar-reschedule-loading-message"/);
+      assert.match(markup, /data-test-skedpal="calendar-grid-wrap">\s*<div\b[^>]*data-test-skedpal="calendar-grid"[^>]*><\/div>\s*<div\b[^>]*data-test-skedpal="calendar-reschedule-veil"/);
+    }
+
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.calendar-reschedule-loading\{position:fixed;inset:0;z-index:var\(--z-tooltip\);/);
+    assert.match(css, /\.calendar-reschedule-loading\[data-loading="true"\]\{pointer-events:auto;touch-action:none\}/);
+    assert.match(css, /\.app-shell:not\(\[data-active-view="tasks"\],\[data-active-view="calendar"\]\)>\.calendar-reschedule-loading\{display:none\}/);
+    assert.match(css, /\.calendar-reschedule-veil\{position:absolute;inset:0;z-index:var\(--z-banner\);/);
+    assert.match(css, /\.calendar-reschedule-veil,\.app-shell\[data-active-view="tasks"\]>\.calendar-reschedule-loading\[data-loading="true"\]\{[^}]*backdrop-filter:blur\(var\(--size-2px\)\)/);
+    assert.match(css, /\.app-shell\[data-active-view="tasks"\] \.calendar-reschedule-veil\{display:none\}/);
   });
 
   it("keeps the date row compact alongside the holiday control", () => {

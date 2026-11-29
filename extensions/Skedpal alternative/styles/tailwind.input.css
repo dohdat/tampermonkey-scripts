@@ -2359,9 +2359,10 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .calendar-reschedule-loading[data-loading="true"]{pointer-events:auto;touch-action:none}
 .calendar-reschedule-loading__message{display:flex;align-items:center;gap:var(--space-0-45);padding:var(--space-0-55) var(--space-0-85);border:var(--size-1px) solid rgba(var(--color-lime-300-rgb),.42);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.88);backdrop-filter:blur(var(--size-2px));box-shadow:var(--shadow-card);color:var(--color-slate-100);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);pointer-events:auto}
 .calendar-reschedule-loading__message::before{content:"";width:var(--size-16px);height:var(--size-16px);border:var(--size-2px) solid rgba(var(--color-slate-300-rgb),.38);border-top-color:var(--color-lime-300);border-radius:50%;animation:calendarRescheduleSpinner .7s linear infinite}
-.calendar-reschedule-loading.hidden{display:none}
-.calendar-reschedule-veil{position:absolute;inset:0;z-index:var(--z-banner);border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-950-rgb),.58);backdrop-filter:blur(var(--size-2px));pointer-events:auto}
-.calendar-reschedule-veil.hidden{display:none}
+.calendar-reschedule-loading.hidden,.app-shell:not([data-active-view="tasks"],[data-active-view="calendar"])>.calendar-reschedule-loading{display:none}
+.calendar-reschedule-veil{position:absolute;inset:0;z-index:var(--z-banner);border-radius:var(--radius-ui-sm);pointer-events:auto}
+.calendar-reschedule-veil,.app-shell[data-active-view="tasks"]>.calendar-reschedule-loading[data-loading="true"]{background:rgba(var(--color-slate-950-rgb),.58);backdrop-filter:blur(var(--size-2px))}
+.calendar-reschedule-veil.hidden,.app-shell[data-active-view="tasks"] .calendar-reschedule-veil{display:none}
 @keyframes calendarRescheduleSpinner{to{transform:rotate(360deg)}}
 .calendar-grid{--calendar-toolbar-height:var(--size-60px);--calendar-time-column-width:var(--size-90px);display:flex;flex-direction:column;gap:0;border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb), .6);overflow:visible}
 .calendar-grid--view-transition .calendar-grid-header,

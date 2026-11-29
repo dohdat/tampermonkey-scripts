@@ -1663,6 +1663,31 @@ describe("calendar render", () => {
     assert.strictEqual(nextShelf.dataset.allDayCollapsed, "false");
   });
 
+  it("marks all-day spans ending at the last visible column, including in split view", async () => {
+    const { renderCalendarGrid } = await import("../src/ui/calendar-render.js");
+    const { calendarGrid } = testRefs.domRefs;
+    const range = { start: new Date(2026, 0, 6), days: 4 };
+    const event = (id, start, end) => ({
+      id, title: id, calendarId: "cal", allDay: true, source: "external",
+      start: new Date(2026, 0, start), end: new Date(2026, 0, end)
+    });
+    const events = [event("Interior", 6, 8), event("Clipped at end", 8, 12)];
+
+    renderCalendarGrid(range, events, new Map(), calendarGrid);
+
+    const [shelf] = findByTestId(calendarGrid, "calendar-all-day-row");
+    assert.deepStrictEqual(findByTestId(shelf, "calendar-event").map(({ dataset, style }) => [
+      dataset.calendarAllDayEndsAtGridEdge, style.gridColumn
+    ]), [["false", "2 / 4"], ["true", "4 / 6"]]);
+
+    renderCalendarGrid({ ...range, days: 1 }, events, new Map(), calendarGrid, { splitView: true });
+
+    const [splitShelf] = findByTestId(calendarGrid, "calendar-all-day-row");
+    const [splitEvent] = findByTestId(splitShelf, "calendar-event");
+    assert.strictEqual(splitEvent.dataset.calendarAllDayEndsAtGridEdge, "true");
+    assert.strictEqual(splitEvent.style.gridColumn, "2 / 3");
+  });
+
   it("caps all-day events and exposes overflow in the sticky row", async () => {
     const { domRefs, renderCalendar } = testRefs;
     state.calendarExternalEvents = [1, 2, 3, 4].map((index) => ({

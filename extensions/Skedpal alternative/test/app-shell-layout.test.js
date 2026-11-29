@@ -109,6 +109,13 @@ describe("app shell layout", () => {
     assert.ok(css.includes(".calendar-all-day-span>.calendar-event-delete{top:50%;width:var(--size-16px);height:var(--size-16px);translate:0 -50%}"));
   });
 
+  it("insets all-day cards by the timed event gutter and the interior day divider", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.calendar-all-day-span\{[^}]*margin-inline:var\(--size-8px\)/);
+    assert.match(css, /\.calendar-all-day-span\[data-calendar-all-day-ends-at-grid-edge="false"\]\{margin-inline-end:calc\(var\(--size-8px\) \+ var\(--size-1px\)\)/);
+  });
+
   it("vertically aligns collapsed calendar-chip title icons", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

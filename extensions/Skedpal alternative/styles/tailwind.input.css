@@ -2519,9 +2519,10 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .calendar-all-day-count{display:none;grid-row:1;align-self:center;min-width:0;padding-inline:var(--size-8px);overflow:hidden;color:var(--color-slate-300);font-size:var(--font-size-xxs);font-weight:var(--font-weight-medium);text-overflow:ellipsis;white-space:nowrap}
 .calendar-all-day-row[data-all-day-collapsed="true"]>.calendar-all-day-count{display:block}
 .calendar-all-day-row[data-all-day-collapsed="true"]>:is(.calendar-all-day-span,.calendar-all-day-col){display:none}
-.calendar-all-day-span,.calendar-all-day-col{min-width:0;margin-inline:var(--space-0-25)}
+.calendar-all-day-span{min-width:0;margin-inline:var(--size-8px)}
+.calendar-all-day-span[data-calendar-all-day-ends-at-grid-edge="false"]{margin-inline-end:calc(var(--size-8px) + var(--size-1px))}
 .calendar-all-day-span .calendar-event-title,.calendar-all-day-span .calendar-event-title-main{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:1}
-.calendar-all-day-col{position:relative;overflow:visible}
+.calendar-all-day-col{position:relative;min-width:0;margin-inline:var(--space-0-25);overflow:visible}
 .calendar-all-day-overflow{position:relative;display:block;min-width:0}
 .calendar-all-day-overflow-trigger{display:inline-flex;align-items:center;justify-content:center;min-height:var(--size-22px);padding:0 var(--space-0-55);border:0;border-radius:0;background:transparent;color:var(--color-slate-400);font-size:var(--font-size-xxs);font-weight:var(--font-weight-bold);line-height:1;cursor:pointer;list-style:none;transition:color var(--motion-base) ease}
 .calendar-all-day-overflow-trigger::-webkit-details-marker{display:none}

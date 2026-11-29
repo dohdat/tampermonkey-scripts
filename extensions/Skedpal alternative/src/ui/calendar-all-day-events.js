@@ -128,6 +128,7 @@ export function buildAllDayRow(range, allDayEvents, options, buildEventBlock) {
   visible.forEach(({ event, start, end, lane }) => {
     const block = buildEventBlock(event);
     block.classList.add("calendar-all-day-span");
+    block.dataset.calendarAllDayEndsAtGridEdge = String(end === days.length);
     block.style.gridColumn = `${start + TWO} / ${end + TWO}`;
     block.style.gridRow = String(lane + 1);
     row.appendChild(block);

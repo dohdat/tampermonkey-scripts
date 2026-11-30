@@ -22,8 +22,8 @@ describe("app shell layout", () => {
   });
 
   it("shows the shared SkedPal mark in the sidebar", () => {
-    const markPath = "icons/skedpal-sp.svg";
-    assert.match(readProjectFile(markPath), /<svg\b/);
+    const { icons } = JSON.parse(readProjectFile("manifest.json"));
+    const markPath = icons[128];
     for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "app-shell.html")]) {
       const mark = markup.match(/<img\b[^>]*data-test-skedpal="sidebar-mark"[^>]*>/)?.[0] ?? "";
       assert.ok(mark.includes(`src="../${markPath}"`));

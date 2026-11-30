@@ -684,6 +684,30 @@ describe("calendar event modal details", () => {
     assert.strictEqual(secondLinkRow.children?.[1]?.href, "https://second.example/spec");
   });
 
+  it("renders scheduled range notes and keeps the task checklist editable", () => {
+    const container = new FakeElement("div");
+    const task = {
+      id: "task-1",
+      notes: "<ul><li>[ ] Task checklist item</li></ul>",
+      timeMapOverrides: {
+        "tm-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00",
+          notesOverride: "<p>Bring <strong>notes</strong></p>" }] }
+      }
+    };
+    renderTaskDetailRows(task, { timeMapId: "tm-1", start: new Date(2026, 0, 5, 9, 15) }, container, null);
+
+    const notesRow = findRowByLabel(container, "Notes");
+    const notes = findByTestId(notesRow, "calendar-event-modal-range-notes")[0];
+    assert.strictEqual(notes.innerHTML, "<p>Bring <strong>notes</strong></p>");
+    assert.strictEqual(findByTestId(notesRow, "task-notes-editorjs").length, 0);
+    const checklist = findRowByLabel(container, "Task checklist");
+    assert.ok(findByTestId(checklist, "task-notes-editorjs")[0]);
+
+    renderTaskDetailRows(task, { timeMapId: "tm-1", start: new Date(2026, 0, 5, 10) }, container, null);
+    assert.ok(findByTestId(findRowByLabel(container, "Notes"), "task-notes-editorjs")[0]);
+    assert.ok(!findRowByLabel(container, "Task checklist"));
+  });
+
   it("renders clear buttons for task start and due dates", () => {
     const container = new FakeElement("div");
     renderTaskDetailRows(

@@ -710,6 +710,7 @@ describe("time map timeline helpers", () => {
     const container = new FakeElement("div");
     container.dataset.titleOverrideBaseTaskTitle = "Original task title";
     container.dataset.linkOverrideBaseTaskLinks = "[Original](https://original.example)";
+    container.dataset.notesOverrideBaseTaskNotes = "<p>Task <strong>notes</strong></p>";
     const timeline = new FakeElement("div");
     timeline.dataset.timeline = "mon";
     const block = createTimeBlock(
@@ -752,7 +753,7 @@ describe("time map timeline helpers", () => {
     pointerUp()?.({ pointerId: 12 });
 
     const editor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    const [heading, fields, titleField, linkField, actions] = editor.children;
+    const [heading, fields, titleField, linkField, notesField, actions] = editor.children;
     const [startInput, startTrigger, startMenu] = fields.children[0].children[1].children;
     const [endInput, endTrigger, endMenu] = fields.children[1].children[1].children;
     const titleInput = titleField.children[1].children[0];
@@ -826,6 +827,24 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.linkOverride, undefined);
     assert.deepStrictEqual(linkUrls().map((input) => input.value), ["https://original.example"]);
 
+    const [notesHeader, notesInput] = notesField.children;
+    const [, resetNotes] = notesHeader.children;
+    assert.strictEqual(notesInput.innerHTML, "<p>Task <strong>notes</strong></p>");
+    assert.ok(resetNotes.classList.contains("hidden"));
+
+    notesInput.innerHTML = "";
+    notesInput.textContent = "";
+    notesInput.dispatchEvent({ type: "input" });
+    assert.strictEqual(block.dataset.notesOverride, "");
+    assert.ok(!resetNotes.classList.contains("hidden"));
+    resetNotes.dispatchEvent({ type: "click" });
+    assert.strictEqual(block.dataset.notesOverride, undefined);
+    assert.strictEqual(notesInput.innerHTML, "<p>Task <strong>notes</strong></p>");
+    notesInput.innerHTML = "Range notes";
+    notesInput.textContent = "Range notes";
+    notesInput.dispatchEvent({ type: "input" });
+    assert.strictEqual(block.dataset.notesOverride, "<p>Range notes</p>");
+
     pointerDown({
       target: block,
       pointerType: "mouse",
@@ -889,6 +908,8 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.timeEditorOpen, undefined);
     assert.strictEqual(linkList._handlers.get("input").size, 0);
     assert.strictEqual(resetLinks._handlers.get("click").size, 0);
+    assert.strictEqual(notesInput._handlers.get("input").size, 0);
+    assert.strictEqual(resetNotes._handlers.get("click").size, 0);
 
     global.window.innerHeight = 1000;
     pointerDown({
@@ -901,6 +922,10 @@ describe("time map timeline helpers", () => {
     });
     pointerUp()?.({ pointerId: 13 });
     const belowEditor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
+    assert.strictEqual(
+      belowEditor.querySelector("[data-test-skedpal='timemap-block-time-editor-notes-input']").innerHTML,
+      "<p>Range notes</p>"
+    );
     assert.strictEqual(belowEditor.style.top, "36px");
     assert.strictEqual(belowEditor.style.bottom, "auto");
     documentListeners.get("pointerdown")({ target: belowEditor.children[1].children[0].children[1] });

@@ -178,9 +178,10 @@ function getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle) {
   if (source !== "task" || hasTitleOverride) {return null;}
   const event = item?.event || {};
   const deferredTask = getDeferredCalendarEventChecklistTitle(event.taskId);
+  const notes = event.checklistNotes ?? event.notes ?? "";
   return {
     checklistTitleEnabled: event.checklistTitleEnabled,
-    notes: deferredTask ? getTaskNotesForRepeatOccurrence(deferredTask, event) : event.notes || "",
+    notes: deferredTask ? getTaskNotesForRepeatOccurrence(deferredTask, event) : notes,
     title: event.originalTaskTitle || fallbackTitle
   };
 }

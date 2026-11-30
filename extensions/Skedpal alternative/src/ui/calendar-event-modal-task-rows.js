@@ -9,6 +9,7 @@ import {
   CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP
 } from "./constants.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
+import { getTaskChecklistTitleItems } from "./tasks/task-checklist-title.js";
 import { getTaskLinkItems } from "./tasks/task-links.js";
 import { getPriorityShortLabel } from "./tasks/task-priority-dropdown.js";
 import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
@@ -113,8 +114,7 @@ function pushTaskPriorityRow(rows, value) {
   pushDetailRow(rows, "Priority", getPriorityShortLabel(priority), { priority });
 }
 
-function pushTaskLinkRows(rows, task, eventMeta) {
-  const { link: scheduledLinks } = resolveScheduledTaskContent(task, eventMeta?.timeMapId, eventMeta?.start);
+function pushTaskLinkRows(rows, scheduledLinks) {
   const links = getTaskLinkItems(scheduledLinks, { includeInvalid: true });
   links.forEach((link, index) => {
     pushDetailRow(rows, index === 0 ? "Link" : `Link ${index + 1}`, link.url, {
@@ -124,10 +124,16 @@ function pushTaskLinkRows(rows, task, eventMeta) {
   });
 }
 
-function pushTaskNotesRow(rows, task) {
+function pushTaskNotesRows(rows, task, notesOverride) {
+  if (notesOverride !== undefined) {
+    if (notesOverride) {
+      rows.push({ label: "Notes", multiline: true, notesHtml: notesOverride });
+    }
+    if (!getTaskChecklistTitleItems(task.notes).length) {return;}
+  }
   const notesLabel = getTaskNotesLabel(task);
   rows.push({
-    label: "Notes",
+    label: notesOverride === undefined ? "Notes" : "Task checklist",
     value: notesLabel,
     multiline: true,
     notesEditor: true,
@@ -179,7 +185,8 @@ export function buildTaskDetailRows(task, eventMeta) {
   });
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, "Track", getTaskTrackLabel(task));
-  pushTaskLinkRows(rows, task, eventMeta);
-  pushTaskNotesRow(rows, task);
+  const { link, notesOverride } = resolveScheduledTaskContent(task, eventMeta?.timeMapId, eventMeta?.start);
+  pushTaskLinkRows(rows, link);
+  pushTaskNotesRows(rows, task, notesOverride);
   return rows;
 }

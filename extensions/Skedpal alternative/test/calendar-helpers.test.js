@@ -58,11 +58,12 @@ describe("calendar helper branches", () => {
     assert.deepStrictEqual(event.timeMapOverrides, task.timeMapOverrides);
   });
 
-  it("uses TimeMap title and link overrides only when the task starts in the corresponding range", () => {
+  it("uses TimeMap content overrides only when the task starts in the corresponding range", () => {
     const task = {
       id: "task-title-override",
       title: "Original task title",
       link: "https://original.example",
+      notes: "<p>Original notes</p>",
       timeMapOverrides: {
         "tm-evening": {
           rules: [{
@@ -70,8 +71,9 @@ describe("calendar helper branches", () => {
             startTime: "17:00",
             endTime: "23:00",
             titleOverride: "Evening routine",
-            linkOverride: "[Evening](https://evening.example)\nhttps://second.example"
-          }, { day: 3, startTime: "23:00", endTime: "24:00", linkOverride: "" }]
+            linkOverride: "[Evening](https://evening.example)\nhttps://second.example",
+            notesOverride: "<p>Evening notes</p>"
+          }, { day: 3, startTime: "23:00", endTime: "24:00", linkOverride: "", notesOverride: "" }]
         }
       }
     };
@@ -95,11 +97,14 @@ describe("calendar helper branches", () => {
     assert.strictEqual(matching.titleOverride, "Evening routine");
     assert.strictEqual(matching.originalTaskTitle, "Original task title");
     assert.strictEqual(matching.link, "[Evening](https://evening.example)\nhttps://second.example");
+    assert.strictEqual(matching.notes, "<p>Evening notes</p>");
     assert.strictEqual(nonMatching.title, "Original task title");
     assert.strictEqual(nonMatching.titleOverride, "");
     assert.strictEqual(nonMatching.link, "https://original.example");
+    assert.strictEqual(nonMatching.notes, "<p>Original notes</p>");
     assert.strictEqual(noLinks.title, "Original task title");
     assert.strictEqual(noLinks.link, "");
+    assert.strictEqual(noLinks.notes, "");
   });
 
   it("uses enabled Notes checklist items in a scheduled event title", () => {

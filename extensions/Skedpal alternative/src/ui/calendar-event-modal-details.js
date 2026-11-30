@@ -67,6 +67,14 @@ function applyLinkValueAttributes(node, row, index) {
   node.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
 }
 
+function buildRangeNotesDetailValue(notes) {
+  const value = document.createElement("div");
+  value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-value--multiline task-notes-rich";
+  value.setAttribute("data-test-skedpal", "calendar-event-modal-range-notes");
+  value.innerHTML = renderTaskNotesHtml(notes);
+  return value;
+}
+
 function buildDetailValueNode(row) {
   if (row.isLink) {
     const value = document.createElement("a");
@@ -363,13 +371,13 @@ function buildDetailRowFrame(row, external) {
 
 function appendTaskDetailRow(container, row, index, context = {}) {
   const wrap = buildDetailRowFrame(row, context.external);
-  const value = buildDetailValueNode(row);
+  const value = row.notesHtml ? buildRangeNotesDetailValue(row.notesHtml) : buildDetailValueNode(row);
   if (row.isLink) {
     applyLinkValueAttributes(value, row, index);
   } else if (row.notesEditor && context.task?.id) {
     value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
     mountCalendarEventNotesEditor({ task: context.task, value, occurrence: context.eventMeta });
-  } else {
+  } else if (!row.notesHtml) {
     appendDetailValueText(value, row, index);
     if (row.multiline) {
       value.classList.add("calendar-event-modal__detail-value--multiline");
@@ -534,7 +542,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     {
       title: "Details",
       testId: "calendar-event-modal-extra-section",
-      labels: new Set(["Link", "Notes"]),
+      labels: new Set(["Link", "Notes", "Task checklist"]),
       labelPrefixes: ["Link "]
     }
   ];

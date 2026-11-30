@@ -49,6 +49,7 @@ export function getTimeMapRuleContentOverrides(rule = {}) {
   const title = typeof rule.titleOverride === "string" ? rule.titleOverride.trim() : "";
   if (title) {overrides.titleOverride = title;}
   if (typeof rule.linkOverride === "string") {overrides.linkOverride = rule.linkOverride.trim();}
+  if (typeof rule.notesOverride === "string") {overrides.notesOverride = rule.notesOverride.trim();}
   return overrides;
 }
 
@@ -94,7 +95,8 @@ export function resolveTimeMapContentOverrides(overrides, timeMapId, scheduledSt
   });
   return {
     titleOverride: matchingRules.find((rule) => rule.titleOverride)?.titleOverride,
-    linkOverride: matchingRules.find((rule) => rule.linkOverride !== undefined)?.linkOverride
+    linkOverride: matchingRules.find((rule) => rule.linkOverride !== undefined)?.linkOverride,
+    notesOverride: matchingRules.find((rule) => rule.notesOverride !== undefined)?.notesOverride
   };
 }
 

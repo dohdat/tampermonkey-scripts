@@ -5,6 +5,7 @@ import { buildSwitchControl } from "./switch-control.js";
 import { TIME_MAP_MINUTE_STEP, closeIconSvg, dayOptions } from "./constants.js";
 import { syncTimeBlockTitleOverrideIndicator } from "./time-map-timeline.js";
 import { createTimeMapRangeLinkEditor } from "./time-map-range-link-editor.js";
+import { createTimeMapRangeNotesEditor } from "./time-map-range-notes-editor.js";
 import { formatTimePickerValue, parseTimePickerValue, setupTimePicker } from "./time-picker.js";
 
 function createTimeInput(labelText, testId, allowEndOfDay = false) {
@@ -204,6 +205,7 @@ function setupTitleOverrideInput({ block, baseTaskTitle = "", clearButton, input
 
 function createTimeEditorLayout({
   baseTaskLinks,
+  baseTaskNotes,
   block,
   baseTaskTitle,
   end,
@@ -236,6 +238,7 @@ function createTimeEditorLayout({
   actions.appendChild(fallback.field);
   let titleOverrideField = null;
   let rangeLinkEditor = null;
+  let rangeNotesEditor = null;
   let cleanupTitleOverrideControl = () => {};
   if (block.dataset.titleOverrideEnabled === "true") {
     const titleOverride = createTitleOverrideField();
@@ -247,6 +250,7 @@ function createTimeEditorLayout({
       input: titleOverride.input
     });
     rangeLinkEditor = createTimeMapRangeLinkEditor(block, baseTaskLinks);
+    rangeNotesEditor = createTimeMapRangeNotesEditor(block, baseTaskNotes);
   }
   return {
     actions,
@@ -255,9 +259,11 @@ function createTimeEditorLayout({
       cleanupFallbackControl();
       cleanupTitleOverrideControl();
       rangeLinkEditor?.cleanup();
+      rangeNotesEditor?.cleanup();
     },
     fields,
     rangeLinkEditor,
+    rangeNotesEditor,
     titleOverrideField
   };
 }
@@ -298,6 +304,7 @@ function setupTimeEditorRangeCommits({ block, startInput, endInput, setTimeBlock
 
 export function createTimeMapInlineEditor({
   baseTaskLinks = "",
+  baseTaskNotes = "",
   baseTaskTitle = "",
   block,
   isFallback,
@@ -323,6 +330,7 @@ export function createTimeMapInlineEditor({
   const end = createTimeInput("End", "timemap-block-time-end", true);
   const layout = createTimeEditorLayout({
     baseTaskLinks,
+    baseTaskNotes,
     block,
     baseTaskTitle,
     end,
@@ -342,6 +350,7 @@ export function createTimeMapInlineEditor({
   if (layout.titleOverrideField) {
     editor.appendChild(layout.titleOverrideField);
     editor.appendChild(layout.rangeLinkEditor.node);
+    editor.appendChild(layout.rangeNotesEditor.node);
   }
   editor.appendChild(layout.actions);
 

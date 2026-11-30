@@ -559,6 +559,7 @@ export function setupTimeMapTimelineInteractions(container) {
     container,
     createEditorHelpers: (block) => ({
       baseTaskLinks: container?.dataset?.linkOverrideBaseTaskLinks,
+      baseTaskNotes: container?.dataset?.notesOverrideBaseTaskNotes,
       baseTaskTitle: String(container?.dataset?.titleOverrideBaseTaskTitle || ""),
       isFallback: () => normalizeTimeMapRuleMode(block.dataset.blockMode) === TIME_MAP_RULE_MODE_FALLBACK,
       onToggleFallback: () => toggleTimeBlockMode(block),

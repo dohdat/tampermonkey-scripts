@@ -639,9 +639,9 @@ ShowCodexSkillPicker() {
     ; Owner-drawn, fixed-height list rows retain native string search and keyboard selection.
     Gui, CodexSkillPicker:Add, ListBox, xm y+7 w432 h175 -E0x200 -Border +0x150 AltSubmit hwndlist gChooseCodexSkillPickerItem
     Gui, CodexSkillPicker:Add, CheckBox, xm y+10 Checked%checked% hwndpressEnterCheckbox gSaveCodexSkillInsertPreference, Press Enter after insert
-    Gui, CodexSkillPicker:Add, Button, xm y+10 w74 h30 hwndmoveUpButton gMoveCodexSkillUp, Move up
+    Gui, CodexSkillPicker:Add, Button, xm y+10 w133 h30 hwndfavoriteButton gToggleCodexSkillFavorite, Add favorite
+    Gui, CodexSkillPicker:Add, Button, x+5 yp w74 h30 hwndmoveUpButton gMoveCodexSkillUp, Move up
     Gui, CodexSkillPicker:Add, Button, x+5 yp w86 h30 hwndmoveDownButton gMoveCodexSkillDown, Move down
-    Gui, CodexSkillPicker:Add, Button, x219 yp w133 h30 hwndfavoriteButton gToggleCodexSkillFavorite, Add favorite
     Gui, CodexSkillPicker:Add, Button, x358 yp w92 h30 Default hwndinsertButton gInsertCodexSkill, Insert
 
     favorites := []
@@ -655,7 +655,7 @@ ShowCodexSkillPicker() {
         , search: search, list: list, insertButton: insertButton, inFavoritesView: true
         , favoritesTab: favoritesTab, allTab: allTab, favoriteButton: favoriteButton
         , moveUpButton: moveUpButton, moveDownButton: moveDownButton, deleteButton: deleteButton
-        , buttons: [favoritesTab, allTab, deleteButton, moveUpButton, moveDownButton, favoriteButton, insertButton]
+        , buttons: [favoritesTab, allTab, deleteButton, favoriteButton, moveUpButton, moveDownButton, insertButton]
         , settingsPath: settingsPath, favorites: favorites, pressEnterCheckbox: pressEnterCheckbox
         , skills: GetInstalledCodexSkillNames(), visible: []}
     ApplyCodexSkillPickerTheme(CodexSkillPicker)

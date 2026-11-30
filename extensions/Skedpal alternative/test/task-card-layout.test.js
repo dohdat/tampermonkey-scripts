@@ -162,13 +162,13 @@ describe("task card layout styles", () => {
       css.includes('[data-test-skedpal="task-duration"]{align-items:center;justify-content:center;width:var(--size-35px);min-width:var(--size-35px);height:var(--size-26px);min-height:var(--size-26px);padding:0;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);line-height:1;opacity:.72;cursor:default;user-select:none;transition:none}')
     );
     assert.ok(
-      css.includes('.task-card-shell:hover [data-test-skedpal="task-duration"]{background:var(--color-slate-800);color:var(--color-slate-100);opacity:1}')
+      css.includes('.task-card-shell:is(:hover,.sortable-selected) [data-test-skedpal="task-duration"]{background:var(--color-slate-800);color:var(--color-slate-100);opacity:1}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="task-summary-scheduled-time"]{display:inline-flex;align-items:center;min-height:var(--size-24px);padding:0 var(--space-0-5);border-radius:var(--radius-ui-sm);background:transparent;color:rgba(var(--color-slate-300-rgb),.72);font-weight:var(--font-weight-semibold);opacity:.64;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}')
     );
     assert.ok(
-      css.includes('.task-card-shell:hover [data-test-skedpal="task-summary-scheduled-time"],.task-card-shell:focus-within [data-test-skedpal="task-summary-scheduled-time"],[data-test-skedpal="task-summary-scheduled-time"]:hover{background:transparent;color:var(--color-slate-100);opacity:1}')
+      css.includes('.task-card-shell:is(:hover,:focus-within,.sortable-selected) [data-test-skedpal="task-summary-scheduled-time"],[data-test-skedpal="task-summary-scheduled-time"]:hover{background:transparent;color:var(--color-slate-100);opacity:1}')
     );
     assert.ok(
       css.includes(".task-summary-status-icon{border:0!important;border-radius:var(--radius-ui-sm)!important;background:transparent!important;box-shadow:none!important}")
@@ -195,16 +195,16 @@ describe("task card layout styles", () => {
     assert.match(css, /\.task-details__value--date[^\n]*\{display:inline-flex;align-items:center;/);
   });
 
-  it("dims future-start task summaries while keeping the action menu and expanded details readable", () => {
+  it("dims future-start task summaries at rest and keeps them readable on hover or selection", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
       !css.includes(".task-card--start-from-not-today{opacity:0.6}")
     );
     assert.ok(
-      css.includes(".task-card--start-from-not-today .task-title-cluster > :not(.task-title-actions),")
+      css.includes(".task-card--start-from-not-today:where(:not(:hover,.sortable-selected)) .task-title-cluster > :not(.task-title-actions),")
     );
     assert.ok(
-      css.includes(".task-card--start-from-not-today .task-summary-row{opacity:.6}")
+      css.includes(".task-card--start-from-not-today:where(:not(:hover,.sortable-selected)) .task-summary-row{opacity:.6}")
     );
     assert.ok(
       !css.includes(".task-card--start-from-not-today .task-details")

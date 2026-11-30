@@ -1,10 +1,12 @@
 import {
+  calendarIconSvg,
   DEFAULT_TASK_REPEAT,
   TASK_REPEAT_NONE,
   openInNewTabIconSvg,
   reminderIconSvg,
   streakIconSvg
 } from "../constants.js";
+import { formatCalendarEventTiming } from "../calendar-event-formatting.js";
 import { openTaskDetailRepeatModal } from "../repeat-task-detail.js";
 import { applyPrioritySelectColor, formatDateTime } from "../utils.js";
 import { buildReminderDetailItem } from "./task-card-details.js";
@@ -203,7 +205,26 @@ function appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disabl
   }
 }
 
-function appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableInteractions) {
+function buildTaskScheduleDetailItem(task) {
+  const timing = formatCalendarEventTiming(task.scheduledStart, task.scheduledEnd);
+  const availableDate = [task.scheduledStart, task.scheduledEnd]
+    .filter(Boolean).map((value) => new Date(value))
+    .find((date) => !Number.isNaN(date.getTime()));
+  if (!availableDate) {return null;}
+  const { item, valueEl } = buildDetailItemElement({
+    key: "schedule",
+    label: "Schedule",
+    iconSvg: calendarIconSvg
+  });
+  valueEl.textContent = timing
+    ? [timing.date, timing.range].filter(Boolean).join(" · ")
+    : availableDate.toLocaleString([], {
+      weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    });
+  return item;
+}
+
+function appendRepeatAndScheduleDetailItems(meta, task, repeatSummary, cleanupFns, disableInteractions) {
   const isRepeating = task.repeat && task.repeat.type !== TASK_REPEAT_NONE;
   const repeatDetail = buildRepeatDetailItem({
     buildDetailItemElement,
@@ -218,7 +239,17 @@ function appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableIn
     onCustom: () => openTaskDetailRepeatEditor(task),
     disableInteractions
   });
-  meta.appendChild(repeatDetail.item);
+  const schedule = isRepeating ? null : buildTaskScheduleDetailItem(task);
+  if (schedule) {
+    const row = document.createElement("div");
+    row.className = "task-details__repeat-schedule";
+    row.setAttribute("data-test-skedpal", "task-status-details");
+    row.appendChild(repeatDetail.item);
+    row.appendChild(schedule);
+    meta.appendChild(row);
+  } else {
+    meta.appendChild(repeatDetail.item);
+  }
   if (!disableInteractions) {
     cleanupFns.push(repeatDetail.cleanup);
   }
@@ -323,7 +354,7 @@ export function buildTaskMeta(
   appendDurationDetailItem(meta, task, cleanupFns, disableInteractions);
   appendMinBlockDetailItem(meta, task, cleanupFns, disableInteractions);
   appendTimeMapsDetailItem(meta, task, timeMapOptions, cleanupFns, disableInteractions);
-  appendRepeatDetailItem(meta, task, repeatSummary, cleanupFns, disableInteractions);
+  appendRepeatAndScheduleDetailItems(meta, task, repeatSummary, cleanupFns, disableInteractions);
   appendSubtaskScheduleDetailItem(meta, task, cleanupFns, disableInteractions, hasChildren);
   appendStreakDetailItem(meta, task, streak);
   appendLinksDetailItem(meta, task);

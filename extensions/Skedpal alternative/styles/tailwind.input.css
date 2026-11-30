@@ -1726,7 +1726,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 }
 .task-details__grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--space-0-25) var(--space-0-55)}
 .task-details__created-helper{margin:0;padding:0 var(--space-0-25);font-size:var(--font-size-tw-10px);line-height:var(--line-height-tight);color:var(--task-details-label-color,var(--color-slate-400));font-weight:var(--font-weight-medium)}
-.task-details__schedule{display:block}
+.task-details__repeat-schedule{display:flex;flex-wrap:wrap;align-items:center;gap:inherit;max-inline-size:100%}
 .task-details__item{display:inline-grid;grid-template-columns:auto minmax(0,1fr);align-items:center;max-inline-size:100%;min-height:var(--size-28px);column-gap:var(--space-0-35);padding-inline:var(--space-0-25)}
 .task-details__icon{display:flex;align-items:center;justify-content:center;color:var(--task-details-label-color,var(--color-slate-400))}
 .task-details__icon svg{width:var(--size-12px);height:var(--size-12px)}

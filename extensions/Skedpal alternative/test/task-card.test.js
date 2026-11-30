@@ -1110,11 +1110,17 @@ describe("task card", () => {
     assert.match(findByTestAttr(card, "task-created-helper")?.textContent || "", /^Created /);
     const details = findByTestAttr(card, "task-details");
     const detailOrder = details.children.map((child) => child.attributes?.["data-test-skedpal"]);
-    assert.deepStrictEqual(detailOrder.slice(-3), [
-      "task-status-details",
+    assert.deepStrictEqual(detailOrder, [
+      "task-meta",
       "task-notes-details",
       "task-created-helper"
     ]);
+    const repeatScheduleRow = findByTestAttr(card, "task-status-details");
+    assert.ok(findByTestAttr(findByTestAttr(card, "task-meta"), "task-status-details"));
+    assert.deepStrictEqual(
+      repeatScheduleRow.children.map((child) => child.attributes?.["data-test-skedpal"]),
+      ["task-detail-repeat", "task-detail-schedule"]
+    );
   });
 
   it("marks a quick-added task card for its enter animation", () => {

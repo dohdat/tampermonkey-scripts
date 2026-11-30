@@ -1,15 +1,10 @@
-import {
-  calendarIconSvg,
-  EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
-  TASK_REPEAT_NONE
-} from "../constants.js";
-import { formatCalendarEventTiming } from "../calendar-event-formatting.js";
+import { EXTERNAL_CALENDAR_TIMEMAP_PREFIX } from "../constants.js";
 import { isExternalCalendarTimeMapId } from "../utils.js";
 import { getRepeatSummary } from "../repeat.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { state } from "../state/page-state.js";
 import { buildTaskCreatedHelper, buildTaskNotesDetails } from "./task-card-details.js";
-import { buildDetailItemElement, buildTaskMeta } from "./task-card-detail-meta.js";
+import { buildTaskMeta } from "./task-card-detail-meta.js";
 
 export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
   if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
@@ -63,30 +58,6 @@ function resolveDetailsOptions(task, timeMapById, options) {
   };
 }
 
-function buildTaskScheduleDetails(task) {
-  const timing = formatCalendarEventTiming(task.scheduledStart, task.scheduledEnd);
-  const availableDate = [task.scheduledStart, task.scheduledEnd]
-    .filter(Boolean).map((value) => new Date(value))
-    .find((date) => !Number.isNaN(date.getTime()));
-  if (!availableDate) {return null;}
-  const statusRow = document.createElement("div");
-  statusRow.className = "task-details__schedule";
-  statusRow.setAttribute("data-test-skedpal", "task-status-details");
-  const { item, valueEl } = buildDetailItemElement({
-    key: "schedule",
-    label: "Schedule",
-    iconSvg: calendarIconSvg,
-    extraClass: "task-details__item--schedule"
-  });
-  valueEl.textContent = timing
-    ? [timing.date, timing.range].filter(Boolean).join(" · ")
-    : availableDate.toLocaleString([], {
-      weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
-    });
-  statusRow.appendChild(item);
-  return statusRow;
-}
-
 function registerTaskDetailsCleanup(task, metaCleanup, notesCleanup, disableInteractions) {
   if (typeof metaCleanup !== "function" || disableInteractions) {return;}
   const existingCleanup = state.taskDetailCleanup.get(task.id);
@@ -122,12 +93,6 @@ export function appendTaskDetailsToSurface(
   });
   const notesDetails = buildTaskNotesDetails(task, { disableInteractions, taskCard: taskCardSurface });
   detailsWrap.appendChild(meta);
-  if (!(task.repeat && task.repeat.type !== TASK_REPEAT_NONE)) {
-    const statusRow = buildTaskScheduleDetails(task);
-    if (statusRow) {
-      detailsWrap.appendChild(statusRow);
-    }
-  }
   if (notesDetails.item) {
     detailsWrap.appendChild(notesDetails.item);
   }

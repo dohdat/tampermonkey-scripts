@@ -668,6 +668,7 @@ ShowCodexSkillPicker() {
         , skills: GetInstalledCodexSkillNames(), visible: []}
     ApplyCodexSkillPickerTheme(CodexSkillPicker)
     OnMessage(0x002B, Func("DrawCodexSkillPickerItem"))
+    OnMessage(0x0084, Func("OnCodexSkillSettingsHitTest"))
     OnMessage(0x0115, Func("OnCodexSkillPickerMouse"))
     OnMessage(0x0200, Func("OnCodexSkillPickerMouse"))
     OnMessage(0x0202, Func("OnCodexSkillPickerClick"))
@@ -719,6 +720,22 @@ OnCodexSkillPickerClick(wParam, point, message, hwnd) {
 GetCodexSkillPickerRowAtPoint(list, point) {
     hit := DllCall("SendMessageW", "Ptr", list, "UInt", 0x1A9, "Ptr", 0, "Ptr", point, "Ptr")  ; LB_ITEMFROMPOINT
     return (hit >> 16) ? 0 : (hit & 0xFFFF) + 1
+}
+
+OnCodexSkillSettingsHitTest(wParam, point, message, hwnd) {
+    global CodexSkillPicker
+    settings := CodexSkillPicker.settings
+    if (hwnd != settings.window)
+        return
+
+    VarSetCapacity(bounds, 16, 0)
+    if (!DllCall("GetWindowRect", "Ptr", settings.titleBar, "Ptr", &bounds))
+        return
+    x := ((point & 0xFFFF) ^ 0x8000) - 0x8000
+    y := (((point >> 16) & 0xFFFF) ^ 0x8000) - 0x8000
+    if (x >= NumGet(bounds, 0, "Int") && x < NumGet(bounds, 8, "Int")
+        && y >= NumGet(bounds, 4, "Int") && y < NumGet(bounds, 12, "Int"))
+        return 2  ; HTCAPTION
 }
 
 OnCodexSkillPickerMouse(wParam, lParam, message, hwnd) {
@@ -838,22 +855,28 @@ DismissInactiveCodexSkillPicker(window) {
         DestroyCodexSkillPicker()
 }
 
-ResizeCodexSkillPicker() {
-    global CodexSkillPicker
-    picker := CodexSkillPicker
-    height := 23 * Max(1, Min(6, picker.visible.Length()))
-    if (picker.listHeight = height)
+ResizeCodexSkillView(view) {
+    height := 23 * Max(1, Min(6, view.visible.Length()))
+    if (view.listHeight = height)
         return
-    picker.listHeight := height
-    GuiControl, CodexSkillPicker:Move, % picker.list, % "h" height
-    if (picker.shown) {
-        Gui, CodexSkillPicker:Show, AutoSize NA
-        position := GetCodexSkillPickerPosition(picker.window, picker.mouseX, picker.mouseY)
+    view.listHeight := height
+    GuiControl, % view.gui ":Move", % view.list, % "h" height
+    if (view.gui = "CodexSkillSettings") {
+        GuiControlGet, listPosition, CodexSkillSettings:Pos, % view.list
+        actionsY := listPositionY + height + 10
+        for _, button in [view.favoriteButton, view.dividerButton, view.moveUpButton, view.moveDownButton, view.deleteButton, view.doneButton]
+            GuiControl, CodexSkillSettings:Move, %button%, % "y" actionsY
+    }
+    if (!view.shown)
+        return
+    Gui, % view.gui ":Show", AutoSize NA
+    if (view.gui = "CodexSkillPicker") {
+        position := GetCodexSkillPickerPosition(view.window, view.mouseX, view.mouseY)
         Gui, CodexSkillPicker:Show, % position " NA"
     }
 }
 
-GetCodexSkillPickerPosition(window, mouseX, mouseY) {
+GetCodexSkillPickerPosition(window, mouseX, mouseY, abovePointer := false) {
     ; MonitorFromPoint takes a POINT by value, containing two signed screen coordinates.
     point := (mouseX & 0xFFFFFFFF) | (mouseY << 32)
     monitor := DllCall("MonitorFromPoint", "Int64", point, "UInt", 2, "Ptr")  ; MONITOR_DEFAULTTONEAREST
@@ -877,8 +900,8 @@ GetCodexSkillPickerPosition(window, mouseX, mouseY) {
     y := mouseY + gap
     if (x + width > right)
         x := mouseX - gap - width
-    if (y + height > bottom)
-        y := mouseY - gap - height
+    if (abovePointer || y + height > bottom)
+        y := mouseY - height - (abovePointer ? 3 * gap : gap)
 
     x := Max(left, Min(x, right - width))
     y := Max(top, Min(y, bottom - height))
@@ -936,6 +959,7 @@ DrawCodexSkillPickerItem(wParam, drawItem, message, hwnd) {
 }
 
 DrawCodexSkillPickerButton(view, control, dc, rect, state) {
+    global CodexSkillPicker
     disabled := state & 0x4
     hovered := !disabled && control = view.hoveredButton
     focused := state & 0x10
@@ -944,14 +968,17 @@ DrawCodexSkillPickerButton(view, control, dc, rect, state) {
     deleting := control = view.deleteButton && !disabled
     settingsAction := view.gui = "CodexSkillSettings" && view.icons.HasKey(control)
     restingFill := settingsAction ? (disabled ? 0x413932 : 0x4A4036) : surface
-    if (control = view.doneButton)
+    autoEnterOn := control = view.pressEnterButton && CodexSkillPicker.pressEnter
+    if (control = view.doneButton || autoEnterOn)
         fill := hovered || focused ? 0x88735F : 0x665443
     else
         fill := hovered ? (deleting ? 0x584468 : 0x705B45) : (activeTab || focused ? 0x5A4B3D : restingFill)
     ink := disabled ? 0x999089 : (deleting ? 0xB5B6F1 : 0xF4ECE5)
     label := GetCodexSkillButtonLabel(control)
     caption := view.icons.HasKey(control) ? view.icons[control] : label
-    if (control = view.favoriteButton) {
+    if (control = view.pressEnterButton && !autoEnterOn)
+        caption := Chr(0x2298)
+    else if (control = view.favoriteButton) {
         if (label = "Remove divider")
             caption := Chr(0x00D7) Chr(0x2500)
         else if (label = "Remove favorite")
@@ -1020,12 +1047,16 @@ ShowCodexSkillSettings() {
     if (!picker.window || picker.settings)
         return
     owner := picker.window
-    checked := picker.pressEnter ? 1 : 0
-    Gui, CodexSkillSettings:+Owner%owner% +ToolWindow +LabelCodexSkillSettings +Hwndwindow
+    Gui, CodexSkillSettings:+Owner%owner% +ToolWindow -Caption +Border +LabelCodexSkillSettings +Hwndwindow
     Gui, CodexSkillSettings:Margin, 12, 12
     Gui, CodexSkillSettings:Color, 2D323A, 262B32
     Gui, CodexSkillSettings:Font, s10 cE5ECF4, Segoe UI
-    Gui, CodexSkillSettings:Add, CheckBox, xm ym Checked%checked% hwndpressEnterBox gSaveCodexSkillInsertPreference, Press Enter after insert
+    Gui, CodexSkillSettings:Add, Text, xm ym w242 h30 +0x200 hwndtitleBar, Codex Skills Settings
+    Gui, CodexSkillSettings:Font, s11, Segoe UI Symbol
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x266 yp w34 h30 hwndpressEnterButton gToggleCodexSkillInsertPreference, % GetCodexSkillInsertPreferenceLabel(picker.pressEnter)
+    Gui, CodexSkillSettings:Font, s8, Segoe MDL2 Assets
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x308 yp w34 h30 hwndcloseButton gCloseCodexSkillSettings, Close settings
+    Gui, CodexSkillSettings:Font, s10, Segoe UI
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB xm y+14 w76 h24 hwndfavoritesTab gShowFavoriteCodexSkills, Favorites
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w66 h24 hwndallTab gShowAllCodexSkills, All skills
     Gui, CodexSkillSettings:Add, Edit, x+6 yp w179 h24 -E0x200 +Border hwndsearch gFilterCodexSkillView
@@ -1039,24 +1070,25 @@ ShowCodexSkillSettings() {
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x235 yp w34 h30 hwnddeleteButton gDeleteSelectedCodexSkill, Delete skill
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x308 yp w34 h30 hwnddoneButton gCloseCodexSkillSettings, Done
 
-    settings := {gui: "CodexSkillSettings", window: window, search: search, list: list, visible: []
+    settings := {gui: "CodexSkillSettings", window: window, titleBar: titleBar, search: search, list: list, visible: []
         , inFavoritesView: picker.inFavoritesView, favoritesTab: favoritesTab, allTab: allTab
         , favoriteButton: favoriteButton, moveUpButton: moveUpButton, moveDownButton: moveDownButton
-        , deleteButton: deleteButton, dividerButton: dividerButton, doneButton: doneButton, pressEnterBox: pressEnterBox
-        , buttons: [favoritesTab, allTab, favoriteButton, moveUpButton, moveDownButton, deleteButton, dividerButton, doneButton]
+        , deleteButton: deleteButton, dividerButton: dividerButton, doneButton: doneButton, pressEnterButton: pressEnterButton
+        , buttons: [pressEnterButton, closeButton, favoritesTab, allTab, favoriteButton, moveUpButton, moveDownButton, deleteButton, dividerButton, doneButton]
         , icons: Object(favoriteButton, Chr(0x2606), dividerButton, "+" Chr(0x2500)
-            , moveUpButton, Chr(0xE74A), moveDownButton, Chr(0xE74B), deleteButton, Chr(0xE74D), doneButton, Chr(0xE73E))}
+            , moveUpButton, Chr(0xE74A), moveDownButton, Chr(0xE74B), deleteButton, Chr(0xE74D)
+            , doneButton, Chr(0xE73E), closeButton, Chr(0xE8BB), pressEnterButton, Chr(0x21B5))}
     ClearCodexSkillButtonHover(picker)
     ClearCodexSkillPickerRowHover(picker)
     picker.settings := settings
     ApplyCodexSkillPickerTheme(settings)
-    DllCall("uxtheme\SetWindowTheme", "Ptr", pressEnterBox, "WStr", "DarkMode_Explorer", "Ptr", 0)
     RefreshCodexSkillView(settings)
     Gui, CodexSkillSettings:Show, Hide AutoSize, Codex Skills Settings
-    position := GetCodexSkillPickerPosition(window, picker.mouseX, picker.mouseY)
+    position := GetCodexSkillPickerPosition(window, picker.mouseX, picker.mouseY, true)
     picker.shown := false
     Gui, CodexSkillPicker:+Disabled
     Gui, CodexSkillPicker:Hide
+    settings.shown := true
     Gui, CodexSkillSettings:Show, %position%, Codex Skills Settings
     GuiControl, CodexSkillSettings:Focus, %list%
 }
@@ -1190,8 +1222,7 @@ RefreshCodexSkillView(view, selectedEntry := "") {
         GuiControl, % view.gui ":Choose", % view.list, %selectedRow%
     if (managing)
         UpdateCodexSkillSettingsActions()
-    else
-        ResizeCodexSkillPicker()
+    ResizeCodexSkillView(view)
 }
 
 FindCodexSkillIndex(skills, skill) {
@@ -1452,21 +1483,29 @@ SaveCodexSkillFavorites(favorites, selectedSettingsEntry := "") {
     return true
 }
 
-SaveCodexSkillInsertPreference() {
+GetCodexSkillInsertPreferenceLabel(pressEnter) {
+    return "Press Enter after insert (" (pressEnter ? "on" : "off") ")"
+}
+
+ToggleCodexSkillInsertPreference() {
     global CodexSkillPicker
     picker := CodexSkillPicker
     settings := picker.settings
-    GuiControlGet, value, CodexSkillSettings:, % settings.pressEnterBox
-    if (value = picker.pressEnter)
+    if (!settings)
         return
+    value := picker.pressEnter ? 0 : 1
     IniWrite, %value%, % picker.settingsPath, Picker, PressEnterAfterInsert
     if (ErrorLevel) {
-        GuiControl, CodexSkillSettings:, % settings.pressEnterBox, % picker.pressEnter
         Gui, CodexSkillSettings:+OwnDialogs
         MsgBox, 48, Codex Skills Settings, Could not save the Enter preference.
         return
     }
     picker.pressEnter := value = 1
+    button := settings.pressEnterButton
+    GuiControl, CodexSkillSettings:, %button%, % GetCodexSkillInsertPreferenceLabel(picker.pressEnter)
+    DllCall("InvalidateRect", "Ptr", button, "Ptr", 0, "Int", 0)
+    if (settings.hoveredButton = button)
+        TrackCodexSkillMouse(button, 0x3)
 }
 
 InsertCodexSkill(skill := "", window := 0) {
@@ -1535,6 +1574,7 @@ DestroyCodexSkillPicker() {
     ClearCodexSkillButtonHover(view)
     ClearCodexSkillPickerRowHover(view)
     OnMessage(0x002B, Func("DrawCodexSkillPickerItem"), 0)
+    OnMessage(0x0084, Func("OnCodexSkillSettingsHitTest"), 0)
     OnMessage(0x0115, Func("OnCodexSkillPickerMouse"), 0)
     OnMessage(0x0200, Func("OnCodexSkillPickerMouse"), 0)
     OnMessage(0x0202, Func("OnCodexSkillPickerClick"), 0)

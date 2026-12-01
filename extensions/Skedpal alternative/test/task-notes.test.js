@@ -847,7 +847,7 @@ describe("task notes", () => {
     let timer = null;
     let clearCount = 0;
     let destroyed = false;
-    let cleared = false;
+    let renderedData = null;
     const editorConfigs = [];
     let editorConfig = null;
     class FakeEditor {
@@ -862,8 +862,8 @@ describe("task notes", () => {
           blocks: [{ type: "paragraph", data: { text: "Saved" } }]
         };
       }
-      async clear() {
-        cleared = true;
+      async render(data) {
+        renderedData = data;
       }
       destroy() {
         destroyed = true;
@@ -942,10 +942,17 @@ describe("task notes", () => {
       assert.deepEqual(editorConfig.tunes, ["moveUp", "moveDown", "delete"]);
       const DeleteTune = editorConfig.tools.delete.class;
       let deletes = 0;
+      let blockCount = 2;
+      let insertedBlock;
       const deleteAction = new DeleteTune({
+        config: { onBlockDelete() {} },
         api: {
           i18n: { t: (key) => editorConfig.i18n.messages.blockTunes.delete[key] },
-          blocks: { delete: () => { deletes += 1; } }
+          blocks: {
+            delete: () => { deletes += 1; },
+            getBlocksCount: () => blockCount,
+            insert: (...args) => { insertedBlock = args; }
+          }
         }
       }).render();
       assert.strictEqual(DeleteTune.isTune, true);
@@ -954,6 +961,13 @@ describe("task notes", () => {
       assert.strictEqual(deleteAction.closeOnActivate, true);
       deleteAction.onActivate();
       assert.strictEqual(deletes, 1);
+      blockCount = 1;
+      deleteAction.onActivate();
+      assert.strictEqual(deletes, 1);
+      assert.deepEqual(insertedBlock, [
+        "list", { style: "checklist", meta: {}, items: [{ content: "", meta: { checked: false }, items: [] }] },
+        undefined, 0, true, true
+      ]);
       assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "underline", "strikethrough"]);
       assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
@@ -1071,16 +1085,16 @@ describe("task notes", () => {
       await cleanup.flushPendingChanges();
       assert.strictEqual(holder.dataset.editorState, "saved");
       await cleanup.clearNotes();
-      assert.strictEqual(cleared, true);
+      assert.deepEqual(renderedData.blocks, [{
+        type: "list",
+        data: { style: "checklist", meta: {}, items: [{ content: "", meta: { checked: false }, items: [] }] }
+      }]);
       assert.strictEqual(savedNotes, "");
       assert.strictEqual(task.notes, "");
       assert.strictEqual(holder.dataset.notesEmpty, "true");
       assert.strictEqual(holder.dataset.editorState, "saved");
       editorConfig.onChange();
-      cleanup();
-      for (let index = 0; index < 4; index += 1) {
-        await Promise.resolve();
-      }
+      await cleanup();
       assert.strictEqual(destroyed, true);
       assert.strictEqual(clearCount, 3);
       ["pointerdown", "mousedown", "mouseup", "click", "dblclick", "keydown"].forEach((eventType) => {
@@ -1095,11 +1109,72 @@ describe("task notes", () => {
       }, async () => ({ EditorJS: FakeEditor, Header: class {}, EditorjsList: class {}, Code: class FakeCode {} }));
       await Promise.resolve();
       assert.strictEqual(editorConfigs.at(-1)?.placeholder, "Add notes...");
+      assert.deepEqual(editorConfigs.at(-1)?.data.blocks, renderedData.blocks);
       emptyCleanup();
     } finally {
       global.Element = originalElement;
       global.setTimeout = originalSetTimeout;
       global.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("saves deleted blocks before the Editor.js change event and before closing", async () => {
+    const originalElement = global.Element;
+    class FakeBrowserElement {}
+    const holder = new FakeBrowserElement();
+    holder.dataset = {};
+    const task = { id: "task-delete-block", notes: "<p>Delete me</p><p>Keep me</p>" };
+    const blocks = [
+      { type: "paragraph", data: { text: "Delete me" } },
+      { type: "paragraph", data: { text: "Keep me" } }
+    ];
+    let deleteBlock;
+    let destroyed = false;
+    const savedNotes = [];
+    class FakeEditor {
+      constructor(config) {
+        const { class: DeleteTune, config: tuneConfig } = config.tools.delete;
+        deleteBlock = new DeleteTune({
+          config: tuneConfig,
+          api: {
+            i18n: { t: (key) => key },
+            blocks: {
+              getBlocksCount: () => blocks.length,
+              delete: () => { blocks.shift(); },
+              insert: (type, data) => { blocks.splice(0, 1, { type, data }); }
+            }
+          }
+        }).render().onActivate;
+        config.onReady();
+      }
+      async save() {
+        assert.strictEqual(destroyed, false);
+        return { blocks: [...blocks] };
+      }
+      destroy() { destroyed = true; }
+    }
+    global.Element = FakeBrowserElement;
+    try {
+      const cleanup = mountTaskNotesEditorJsWithLoader({
+        holder,
+        task,
+        initialHtml: task.notes,
+        onSave: async (notes) => { savedNotes.push(notes); }
+      }, async () => ({ EditorJS: FakeEditor, Header: class {}, EditorjsList: class {}, Code: class {} }));
+      await Promise.resolve();
+
+      deleteBlock();
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.strictEqual(savedNotes.length, 1);
+      assert.deepStrictEqual(JSON.parse(savedNotes[0]).blocks, [blocks[0]]);
+
+      deleteBlock();
+      await cleanup();
+      assert.deepStrictEqual(savedNotes, [savedNotes[0], ""]);
+      assert.strictEqual(task.notes, "");
+      assert.strictEqual(destroyed, true);
+    } finally {
+      global.Element = originalElement;
     }
   });
 

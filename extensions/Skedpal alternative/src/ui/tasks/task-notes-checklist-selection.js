@@ -2,6 +2,7 @@ import {
   TASK_NOTES_CHECKLIST_SELECTION,
   TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR
 } from "../constants.js";
+import { TASK_NOTES_BULK_CONTROLS_SELECTOR } from "./task-notes-constants.js";
 
 const { rootSelector, contentSelector, dragExcludedSelector, toolbarSelector, checkedClass, selectionTestId, checkboxTestId } = TASK_NOTES_CHECKLIST_SELECTION;
 
@@ -14,7 +15,7 @@ function getCheckboxIndexAtHeight(checkboxes, y) {
   return next < 0 ? checkboxes.length - 1 : Math.max(0, next - 1);
 }
 
-function isSelectAllShortcut(event) {
+export function isTaskNotesSelectAllShortcut(event) {
   return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
     && event.key.toLowerCase() === "a";
 }
@@ -77,7 +78,7 @@ function createChecklistSelection(holder, focusChecklistSelection) {
   }
 
   function handleKeydown(event) {
-    if (isSelectAllShortcut(event)) {handleSelectAll(event); return;}
+    if (isTaskNotesSelectAllShortcut(event)) {handleSelectAll(event); return;}
     if (event.key !== "Escape" || ![...markers.keys()].some((checkbox) => holder.contains(checkbox))) {return;}
     event.preventDefault();
     event.stopPropagation();
@@ -163,10 +164,10 @@ function setupChecklistDrag(holder, selection, focusChecklistSelection) {
   function handlePointerDown(event) {
     if (event.button !== 0) {return;}
     suppressClick = false;
+    if (event.target.closest?.(TASK_NOTES_BULK_CONTROLS_SELECTOR)) {return;}
     if (drag) {endDrag();}
     const checkbox = event.target.closest?.(TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR);
-    const canStart = event.pointerType !== "touch" && holder.contains(event.target);
-    const start = canStart && getDragStart(holder, event, checkbox);
+    const start = event.pointerType !== "touch" && holder.contains(event.target) && getDragStart(holder, event, checkbox);
     if (start) {beginDrag(event, start, checkbox); return;}
     anchorCheckbox = null;
     selection.select([]);

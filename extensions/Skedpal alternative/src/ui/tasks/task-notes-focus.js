@@ -1,5 +1,10 @@
 import { addNotesFocusButton } from "../notes-focus-button.js";
 import { TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_EDITOR_SELECTOR } from "../constants.js";
+import {
+  TASK_NOTES_BULK_ALL_ATTRIBUTE,
+  TASK_NOTES_BULK_CONTROLS_SELECTOR,
+  TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR
+} from "./task-notes-constants.js";
 
 export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-expand", taskTitle = "" } = {}) {
   if (typeof body.showPopover !== "function") {return () => {};}
@@ -35,8 +40,11 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
 
   function handleEscape(event) {
     if (event.key !== "Escape" || event.defaultPrevented) {return;}
+    if (event.target?.closest?.(TASK_NOTES_BULK_CONTROLS_SELECTOR)) {return;}
     if (body.querySelector?.('[data-test-skedpal="task-notes-action-menu"]:popover-open')) {return;}
     const editor = event.target?.closest?.(TASK_NOTES_EDITOR_SELECTOR);
+    if (editor?.querySelector(TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR)) {return;}
+    if (editor?.hasAttribute?.(TASK_NOTES_BULK_ALL_ATTRIBUTE)) {return;}
     if (editor?.querySelector(`[data-test-skedpal="${TASK_NOTES_CHECKLIST_SELECTION.selectionTestId}"]`)) {return;}
     event.preventDefault();
     event.stopPropagation();

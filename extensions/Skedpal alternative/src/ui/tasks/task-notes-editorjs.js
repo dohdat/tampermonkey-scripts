@@ -5,17 +5,25 @@ import {
   serializeTaskNotesEditorJsData
 } from "./task-notes-editorjs-data.js";
 import { setupTaskNotesChecklistSelection } from "./task-notes-checklist-selection.js";
+import { setupTaskNotesBulkConversion } from "./task-notes-bulk-conversion.js";
+import {
+  TASK_NOTES_BLOCK_SELECTION_START_SELECTOR,
+  TASK_NOTES_CHECKLIST_STYLE,
+  TASK_NOTES_DEFAULT_HEADER_LEVEL,
+  TASK_NOTES_LIST_STYLE_ATTRIBUTE,
+  TASK_NOTES_PLACEHOLDER
+} from "./task-notes-constants.js";
 import { fixTaskNotesGrammar } from "./task-notes-grammar.js";
 import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 import {
   closeIconSvg,
   grammarSuccessIconSvg,
   TASK_CHECKLIST_TITLE_CONTROL_LABEL,
+  TASK_NOTES_CHECKLIST_SELECTION,
   TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR
 } from "../constants.js";
 
 const TASK_NOTES_EDITOR_SAVE_DELAY_MS = 650;
-const TASK_NOTES_DEFAULT_HEADER_LEVEL = 2;
 const TASK_NOTES_MIN_HEADER_LEVEL = 1;
 const TASK_NOTES_MAX_HEADER_LEVEL = 3;
 const TASK_NOTES_MAX_LIST_LEVEL = 3;
@@ -179,8 +187,9 @@ async function loadEditorJsModules() {
 class TaskNotesDeleteTune {
   static isTune = true;
 
-  constructor({ api }) {
+  constructor({ api, config }) {
     this.api = api;
+    this.onBlockDelete = config.onBlockDelete;
   }
 
   render() {
@@ -189,12 +198,49 @@ class TaskNotesDeleteTune {
       title: this.api.i18n.t("Delete"),
       icon: closeIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-delete-block-icon" '),
       closeOnActivate: true,
-      onActivate: () => this.api.blocks.delete()
+      onActivate: () => {
+        const { blocks } = this.api;
+        if (blocks.getBlocksCount() === 1) {
+          const { type, data } = buildEmptyChecklistBlock();
+          blocks.insert(type, data, undefined, 0, true, true);
+        } else {
+          blocks.delete();
+        }
+        this.onBlockDelete();
+      }
     };
   }
 }
 
-function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange) {
+function buildEmptyChecklistBlock() {
+  return {
+    type: "list",
+    data: {
+      style: TASK_NOTES_CHECKLIST_STYLE,
+      meta: {},
+      items: [{ content: "", meta: { checked: false }, items: [] }]
+    }
+  };
+}
+
+function withDefaultNotesBlock(data) {
+  return data.blocks.length ? data : { ...data, blocks: [buildEmptyChecklistBlock()] };
+}
+
+function decorateNotesListPlaceholder(list) {
+  const input = list.querySelector(TASK_NOTES_CHECKLIST_SELECTION.contentSelector);
+  input?.setAttribute("data-test-skedpal", "task-notes-checklist-input");
+  input?.setAttribute("data-notes-placeholder", TASK_NOTES_PLACEHOLDER);
+}
+
+function decorateNotesListToolbox(entries) {
+  return entries.map((entry) => ({
+    ...entry,
+    icon: entry.icon.replace("<svg", `<svg data-test-skedpal="task-notes-list-toolbox-icon" ${TASK_NOTES_LIST_STYLE_ATTRIBUTE}="${entry.data.style}"`)
+  }));
+}
+
+function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange, onBlockDelete) {
   class TaskNotesHeaderTool extends Header {
     setLevel(level) {
       super.setLevel(level);
@@ -225,6 +271,14 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleCh
   }
 
   class TaskNotesListTool extends EditorjsList {
+    static get toolbox() {return decorateNotesListToolbox(super.toolbox);}
+
+    render() {
+      const list = super.render();
+      if (this.listStyle === TASK_NOTES_CHECKLIST_STYLE) {decorateNotesListPlaceholder(list);}
+      return list;
+    }
+
     renderSettings() {
       const settings = super.renderSettings().filter((setting) => {
         const label = setting?.label;
@@ -244,7 +298,7 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleCh
   }
 
   return {
-    delete: { class: TaskNotesDeleteTune },
+    delete: { class: TaskNotesDeleteTune, config: { onBlockDelete } },
     header: {
       class: TaskNotesHeaderTool,
       inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
@@ -293,6 +347,8 @@ function setupHolderEventContainment(holder, onChecklistToggle) {
     return () => {};
   }
   function handleTaskNotesEvent(event) {
+    // Editor.js starts cross-block selection with a document mousedown listener.
+    if (event?.type === "mousedown" && event.target?.closest?.(TASK_NOTES_BLOCK_SELECTION_START_SELECTOR)) {return;}
     if (event?.type === "click" && isTaskNotesChecklistToggle(event)) {
       onChecklistToggle?.();
     }
@@ -348,11 +404,19 @@ async function flushEditorNotesSave({
 }
 
 function createNotesSaveQueue(flushSave) {
-  let saveQueue = Promise.resolve();
-  return (editor, saveVersion) => {
-    saveQueue = saveQueue.then(() => flushSave(editor, saveVersion));
-    return saveQueue;
-  };
+  let saveQueue = null;
+  function enqueueSave(editor, saveVersion) {
+    const queuedSave = (saveQueue || Promise.resolve()).then(async () => {
+      try {
+        await flushSave(editor, saveVersion);
+      } finally {
+        if (saveQueue === queuedSave) {saveQueue = null;}
+      }
+    });
+    saveQueue = queuedSave;
+    return queuedSave;
+  }
+  return { enqueueSave, getQueuedSave: () => saveQueue };
 }
 
 function buildMountedTaskNotesEditorActions({
@@ -362,6 +426,7 @@ function buildMountedTaskNotesEditorActions({
   getEditor,
   isDestroyed,
   clearPendingSaveTimer,
+  getQueuedSave,
   setClearing
 }) {
   async function getCurrentSerializedNotes() {
@@ -380,12 +445,9 @@ function buildMountedTaskNotesEditorActions({
     setClearing(true);
     clearPendingSaveTimer();
     try {
+      await getQueuedSave();
       if (editor && !isDestroyed()) {
-        if (typeof editor.clear === "function") {
-          await editor.clear();
-        } else if (typeof editor.render === "function") {
-          await editor.render({ time: Date.now(), blocks: [] });
-        }
+        await editor.render(withDefaultNotesBlock({ time: Date.now(), blocks: [] }));
       }
       await onSave("");
       task.notes = "";
@@ -413,14 +475,15 @@ function buildTaskNotesEditorConfig({
   Code,
   task,
   onChecklistTitleChange,
+  onBlockDelete,
   onReady,
   onChange
 }) {
   return {
     holder,
     autofocus: false,
-    placeholder: data.blocks.length ? "" : "Add notes...",
-    data,
+    placeholder: data.blocks.length ? "" : TASK_NOTES_PLACEHOLDER,
+    data: withDefaultNotesBlock(data),
     i18n: {
       messages: {
         ui: { popover: { Filter: "Find an action" } },
@@ -428,7 +491,7 @@ function buildTaskNotesEditorConfig({
       }
     },
     inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
-    tools: buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange),
+    tools: buildEditorJsTools(Header, EditorjsList, Code, task, onChecklistTitleChange, onBlockDelete),
     tunes: ["moveUp", "moveDown", "delete"],
     onReady,
     onChange
@@ -445,7 +508,8 @@ function queueNotesPreview(editor, onNotesChange, isCurrentPreview) {
   });
 }
 
-function destroyTaskNotesEditor(editor) {
+function destroyTaskNotesEditor(editor, queuedSave = null) {
+  if (editor && queuedSave) {return queuedSave.then(() => destroyTaskNotesEditor(editor));}
   if (typeof editor?.destroy === "function") {
     editor.destroy();
   } else if (editor?.isReady) {
@@ -454,6 +518,18 @@ function destroyTaskNotesEditor(editor) {
       .then(() => editor.destroy?.())
       .catch((error) => console.warn("Failed to tear down task notes editor.", error));
   }
+  return undefined;
+}
+
+function setupTaskNotesInteractions(holder, getEditor, onChecklistToggle) {
+  const cleanupHolderEvents = setupHolderEventContainment(holder, onChecklistToggle);
+  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, () => getEditor()?.toolbar?.close());
+  const cleanupBulkConversion = setupTaskNotesBulkConversion(holder, getEditor);
+  return () => {
+    cleanupBulkConversion();
+    cleanupChecklistSelection();
+    cleanupHolderEvents();
+  };
 }
 
 export function mountTaskNotesEditorJs(options) {
@@ -463,25 +539,24 @@ export function mountTaskNotesEditorJs(options) {
 export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange }, loadModules = loadEditorJsModules) {
   if (typeof Element === "undefined" || !(holder instanceof Element)) {setHolderState(holder, "ready"); return () => {};}
   let editor = null, saveTimer = null, destroyed = false, clearing = false, renderingNormalizedNotes = false, shouldFlushNextChange = false, notesPreviewVersion = 0;
-  const cleanupHolderEvents = setupHolderEventContainment(holder, () => { shouldFlushNextChange = true; });
-  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, () => editor?.toolbar?.close());
+  const cleanupInteractions = setupTaskNotesInteractions(holder, () => editor, () => { shouldFlushNextChange = true; });
   function clearPendingSaveTimer() {
     if (!saveTimer) {return;}
     clearTimeout(saveTimer); saveTimer = null;
   }
-  const enqueueSave = createNotesSaveQueue((editorToSave, saveVersion) => flushEditorNotesSave({
+  const { enqueueSave, getQueuedSave } = createNotesSaveQueue((editorToSave, saveVersion) => flushEditorNotesSave({
     editor: editorToSave, task, onSave, isCurrent: () => saveVersion === notesPreviewVersion,
     holder, isDestroyed: () => destroyed,
     setRenderingNormalized: (value) => { renderingNormalizedNotes = value; }
   }));
-  function queueSave() {
+  function queueSave(immediate = false) {
     if (destroyed || clearing || renderingNormalizedNotes) {return;}
-    const saveImmediately = shouldFlushNextChange; shouldFlushNextChange = false;
+    const saveImmediately = immediate || shouldFlushNextChange;
+    shouldFlushNextChange = false;
     setHolderState(holder, "dirty");
-    notesPreviewVersion += 1;
-    const previewVersion = notesPreviewVersion;
+    const previewVersion = ++notesPreviewVersion;
     queueNotesPreview(editor, onNotesChange, () => !destroyed && previewVersion === notesPreviewVersion);
-    if (saveTimer) {clearTimeout(saveTimer);}
+    clearPendingSaveTimer();
     if (saveImmediately) {
       void enqueueSave(editor, previewVersion);
       return;
@@ -504,8 +579,10 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
         Code,
         task,
         onChecklistTitleChange,
+        // Editor.js batches change callbacks, so start saving here while the deletion is fresh.
+        onBlockDelete: () => queueSave(true),
         onReady: () => !destroyed && setHolderState(holder, "ready"),
-        onChange: queueSave
+        onChange: () => queueSave()
       }));
     } catch (error) {
       setHolderState(holder, "error");
@@ -519,24 +596,24 @@ export function mountTaskNotesEditorJsWithLoader({ holder, task, initialHtml, on
     getEditor: () => editor,
     isDestroyed: () => destroyed,
     clearPendingSaveTimer,
+    getQueuedSave,
     setClearing: (value) => { clearing = value; }
   });
   function cleanup() {
-    const hadPendingSave = Boolean(saveTimer);
+    if (saveTimer) {void enqueueSave(editor, notesPreviewVersion);}
     clearPendingSaveTimer();
-    if (hadPendingSave) {void enqueueSave(editor, notesPreviewVersion);}
     destroyed = true;
-    cleanupChecklistSelection();
-    cleanupHolderEvents();
-    destroyTaskNotesEditor(editor);
+    cleanupInteractions();
+    const editorToDestroy = editor;
     editor = null;
+    return destroyTaskNotesEditor(editorToDestroy, getQueuedSave());
   }
   cleanup.flushPendingChanges = async function flushPendingChanges() { clearPendingSaveTimer(); await enqueueSave(editor, notesPreviewVersion); };
   return Object.assign(cleanup, actions, {
     fixGrammar: () => fixTaskNotesGrammar({
       holder,
       canApply: () => Boolean(editor?.save) && !destroyed && !clearing && !renderingNormalizedNotes && isGrammarFixEnabled(),
-      onApply: () => { shouldFlushNextChange = true; queueSave(); }
+      onApply: () => queueSave(true)
     })
   });
 }

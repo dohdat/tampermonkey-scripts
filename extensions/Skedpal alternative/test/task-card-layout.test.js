@@ -248,6 +248,11 @@ describe("task card layout styles", () => {
     );
   });
 
+  it("keeps both expanded Notes block controls inside the left gutter", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(css.includes(".notes-focus-panel:popover-open .ce-toolbar__actions{left:calc(var(--notes-focus-toolbar-gutter) * -1)!important;right:auto!important}"));
+  });
+
   it("limits checklist hover backgrounds to unselected blocks and rows", () => {
     const css = readProjectFile("styles", "tailwind.input.css").replace(/\s+/g, " ");
     const hoverRow = '.cdx-list__item:not(:has(>[data-test-skedpal="task-notes-checklist-selection"])):has(>.cdx-list__checkbox:hover,>.cdx-list__item-content:hover)::after';

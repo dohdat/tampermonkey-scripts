@@ -1213,7 +1213,7 @@ RefreshCodexSkillView(view, selectedEntry := "") {
         view.visible := []
         rows := ""
     }
-    if (!selectedRow && view.visible.Length())
+    if (!selectedRow && view.visible.Length() && (managing || search != ""))
         selectedRow := managing ? 1 : firstSkillRow
     view.selectedRow := selectedRow
     view.emptyText := rows != "" ? "" : (search != "" ? "No matching skills" : "No skills here yet")

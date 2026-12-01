@@ -3794,7 +3794,7 @@ button.repeat-complete-option--selected:hover{background:rgba(var(--color-lime-4
 #repeat-modal .task-repeat-number-wrap{flex:0 0 auto;width:var(--size-60px)}
 #repeat-modal .task-repeat-weekly-count-wrap:has(.task-repeat-weekly-gap-input){width:var(--size-70px)}
 #repeat-modal [data-test-skedpal="task-repeat-unit-custom-select"]{min-width:0;flex:1 1 var(--size-90px);max-width:var(--size-110px)}
-#task-repeat-end-date{width:var(--space-7)}
+#repeat-modal [data-test-skedpal="task-repeat-end-date-wrap"]{width:var(--space-7)}
 .repeat-choices{display:grid;gap:var(--space-0-25);min-width:0}
 .repeat-choice-row{
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-0-35);

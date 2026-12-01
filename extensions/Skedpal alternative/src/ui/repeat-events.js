@@ -2,6 +2,7 @@ import {
   DEFAULT_TASK_REPEAT,
   TASK_REPEAT_NONE,
   THIRTY_ONE,
+  calendarIconSvg,
   domRefs
 } from "./constants.js";
 import { getLocalDateKey, getNthWeekday } from "./utils.js";
@@ -545,6 +546,11 @@ function registerRepeatEndHandlers() {
     cleanupFns.push(() => taskRepeatEndAfter.removeEventListener("change", updateRepeatEnd));
   }
   if (taskRepeatEndDate) {
+    const dateIcon = taskRepeatEndDate.parentElement?.querySelector('[data-test-skedpal="task-repeat-end-date-icon"]');
+    if (dateIcon) {
+      dateIcon.innerHTML = calendarIconSvg;
+      dateIcon.firstElementChild?.setAttribute("data-test-skedpal", "field-date-icon-svg");
+    }
     taskRepeatEndDate.addEventListener("input", updateRepeatEnd);
     cleanupFns.push(() => taskRepeatEndDate.removeEventListener("input", updateRepeatEnd));
   }

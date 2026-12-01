@@ -86,7 +86,7 @@ global.document = {
   getElementById: () => null
 };
 
-const { domRefs } = await import("../src/ui/constants.js");
+const { calendarIconSvg, domRefs } = await import("../src/ui/constants.js");
 const initRef = (key, tag = "div") => {
   domRefs[key] = new FakeElement(tag);
 };
@@ -264,8 +264,8 @@ describe("repeat utils", () => {
       { value: "year", label: "Year" }
     ]);
     selectSetup(domRefs.taskRepeatDayMode, [
-      { value: "anchor", label: "Based on the scheduled day" },
-      { value: "completion", label: "From last completed day" }
+      { value: "anchor", label: "Fixed schedule" },
+      { value: "completion", label: "Count from completion" }
     ]);
     selectSetup(domRefs.taskRepeatMonthlyMode, [
       { value: "day", label: "" },
@@ -1022,6 +1022,24 @@ describe("repeat utils", () => {
     });
 
     assert.deepStrictEqual(repeatStore.repeatState.weeklyDays, [1]);
+  });
+
+  it("renders the shared icon beside the repeat end date", () => {
+    const input = domRefs.taskRepeatEndDate;
+    const parent = input.parentElement;
+    const icon = new FakeElement("span");
+    icon.firstElementChild = new FakeElement("svg");
+    input.parentElement = {
+      querySelector: (selector) => selector === '[data-test-skedpal="task-repeat-end-date-icon"]' ? icon : null
+    };
+    const cleanup = registerRepeatEventHandlers();
+    try {
+      assert.equal(icon.innerHTML, calendarIconSvg);
+      assert.equal(icon.firstElementChild.attributes["data-test-skedpal"], "field-date-icon-svg");
+    } finally {
+      cleanup();
+      input.parentElement = parent;
+    }
   });
 
   it("updates repeat end from date input and cleans up handlers", () => {

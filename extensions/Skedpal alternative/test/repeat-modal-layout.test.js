@@ -33,7 +33,9 @@ describe("custom recurrence modal layout", () => {
     for (const id of ["task-repeat-end-never", "task-repeat-end-on", "task-repeat-end-date", "task-repeat-end-after", "task-repeat-end-count"]) {
       assert.ok(ending.includes(`id="${id}"`), id);
     }
-    assert.match(schedule, /<option value="completion" selected>From last completed day<\/option>/);
+    assert.match(schedule, /data-test-skedpal="task-repeat-day-mode-label">Repeat timing<\/span>/);
+    assert.match(schedule, /<option value="anchor">Fixed schedule<\/option>/);
+    assert.match(schedule, /<option value="completion" selected>Count from completion<\/option>/);
     const switches = [...ending.matchAll(/role="switch" id="([^"]+)"/g)].map(([, id]) => id);
     assert.deepEqual(switches, ["task-repeat-subtasks-in-order", "task-suppress-missed-repeat-notifications"]);
   });
@@ -42,6 +44,11 @@ describe("custom recurrence modal layout", () => {
     const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
     assert.match(styles, /#repeat-modal \.task-modal__panel\{[^}]*;height:/);
     assert.match(styles, /#task-repeat-custom\{scrollbar-width:none\}/);
+  });
+
+  it("pairs the repeat end date with the shared date field icon", () => {
+    const markup = readRepeatModal("index.html");
+    assert.match(markup, /class="field-input-wrap" data-test-skedpal="task-repeat-end-date-wrap">\s*<input[^>]*id="task-repeat-end-date"[^>]*class="field-input field-input--clearable"[^>]*data-date-picker="true"[^>]*>\s*<span class="field-date-icon" aria-hidden="true" data-test-skedpal="task-repeat-end-date-icon">/);
   });
 
   it("aligns the minimum gap input and hours label on the same text baseline", () => {

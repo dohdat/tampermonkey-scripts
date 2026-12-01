@@ -2838,10 +2838,10 @@
           </div>
           <div class="task-form-property-group repeat-mode-options hidden" id="task-repeat-day-section" data-test-skedpal="task-repeat-day-section">
             <label class="field" data-test-skedpal="task-repeat-day-mode-field">
-              <span class="field-label" data-test-skedpal="task-repeat-day-mode-label">Daily options</span>
+              <span class="field-label" data-test-skedpal="task-repeat-day-mode-label">Repeat timing</span>
               <select id="task-repeat-day-mode" class="field-input" data-test-skedpal="task-repeat-day-mode">
-                <option value="anchor">Based on the scheduled day</option>
-                <option value="completion" selected>From last completed day</option>
+                <option value="anchor">Fixed schedule</option>
+                <option value="completion" selected>Count from completion</option>
               </select>
             </label>
           </div>
@@ -2950,7 +2950,10 @@
                 <input type="radio" name="task-repeat-end" id="task-repeat-end-on" value="on" data-test-skedpal="task-repeat-end-on" />
                 <span data-test-skedpal="repeat-ending-on-text">On a date</span>
               </label>
-              <input type="text" id="task-repeat-end-date" class="field-input" data-date-picker="true" aria-label="Repeat end date" placeholder="Set date" data-test-skedpal="task-repeat-end-date" />
+              <div class="field-input-wrap" data-test-skedpal="task-repeat-end-date-wrap">
+                <input type="text" id="task-repeat-end-date" class="field-input field-input--clearable" data-date-picker="true" aria-label="Repeat end date" placeholder="Set date" data-test-skedpal="task-repeat-end-date" />
+                <span class="field-date-icon" aria-hidden="true" data-test-skedpal="task-repeat-end-date-icon"></span>
+              </div>
             </div>
             <div class="repeat-choice-row" data-test-skedpal="repeat-ending-after-row">
               <label class="repeat-choice-label" data-test-skedpal="repeat-ending-after-label">

@@ -47,12 +47,11 @@ function launchZedReview({ zed, cwd, prompt, repositoryUrl, submitReview, remote
   const agentUrl = new URL("zed://agent");
   const args = ["-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", ZED_SUBMIT_SCRIPT];
   let draft = reviewPrompt;
-  let draftMarker = "";
   if (submitReview) {
     // Match Zed's normalization of external drafts before hashing the focused editor text.
     const finalPrompt = reviewPrompt.replace(/\r\n?/gu, "\n").replace(/\n{3,}/gu, "\n\n").trimEnd();
     // Variation selectors are invisible and form one contiguous run on their own line.
-    draftMarker = Array.from(randomUUID().replaceAll("-", ""), (digit) => (
+    const draftMarker = Array.from(randomUUID().replaceAll("-", ""), (digit) => (
       String.fromCharCode(0xfe00 + Number.parseInt(digit, 16))
     )).join("");
     draft = finalPrompt + "\n" + draftMarker;
@@ -65,7 +64,6 @@ function launchZedReview({ zed, cwd, prompt, repositoryUrl, submitReview, remote
     // Zed acknowledges an SSH URL before the project has opened. The helper waits for that window.
     args.push("-NodeExecutable", process.execPath, "-ZedExecutable", zed, "-SshWorkspace", remoteWorkspace.url,
       "-PrepareCommand", Buffer.from(remoteWorkspace.prepareCommand, "utf8").toString("base64"), "-AgentUrl", agentUrl.href);
-    if (draftMarker) args.push("-DraftMarker", Buffer.from(draftMarker, "utf8").toString("base64"));
   } else {
     prepareLocalWorkspace(cwd, repositoryUrl, execFile, processOptions);
     execFile(zed, [cwd], processOptions);

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const { getSshWorkspaceOpenArgs, isActiveSshWorkspace, resolveSshCheckout } = require("./zed-ssh-workspace.js");
@@ -533,10 +534,30 @@ test("Remote Zed opens the resolved SSH workspace before handing it the review d
   assert.match(draft, /Remote repository: `~\/git\/olly`/u);
   assert.match(draft, /Review only\. Do not modify files/u);
   assert.equal(getArg("-DraftHash"), createHash("sha256").update(draft).digest("hex"));
-  assert.equal(Buffer.from(getArg("-DraftMarker"), "base64").toString("utf8"), draft.split("\n").at(-1));
+  assert.match(draft.split("\n").at(-1), /^[\uFE00-\uFE0F]{32}$/u);
 });
 
-test("Remote Zed distinguishes the active SSH workspace from a local tab in the same window", (t) => {
+test("Remote Zed opens and submits one draft when the composer takes more than five seconds", {
+  skip: process.platform !== "win32",
+}, () => {
+  const url = makeStructuredZedUrl();
+  url.searchParams.set("remote", "1");
+  launchFromProtocol(url.href, () => assert.fail("Remote Zed opened a terminal"), (command, args) => {
+    assert.equal(command, "powershell.exe");
+    const fileIndex = args.indexOf("-File");
+    const reviewArgs = {};
+    for (let index = fileIndex + 2; index < args.length; index += 2) {
+      reviewArgs[args[index].slice(1)] = args[index + 1];
+    }
+    execFileSync(command, [...args.slice(0, fileIndex + 1), path.join(__dirname, "submit-zed-review.test.ps1")], {
+      env: { ...process.env, CODEX_REVIEW_TEST_ARGS: JSON.stringify(reviewArgs) },
+      timeout: 20_000,
+      windowsHide: true,
+    });
+  });
+});
+
+test("Remote Zed activates the existing SSH workspace without replacing its connection", (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(`
@@ -556,7 +577,7 @@ test("Remote Zed distinguishes the active SSH workspace from a local tab in the 
   assert.equal(isActiveSshWorkspace(db, state, remote), false);
   const alias = new URL(`ssh://${REMOTE_CODEX_HOST}/home/ddo/git/olly`);
   assert.deepEqual(getSshWorkspaceOpenArgs(db, state, alias, "", () => assert.fail("Prepared the open checkout")), [
-    "--reuse", remote.href,
+    "--existing", remote.href,
   ]);
   const prepareCommand = Buffer.from("pwd -P").toString("base64");
   assert.deepEqual(getSshWorkspaceOpenArgs(db, { windows: [{ id: 43 }] }, alias, prepareCommand, () => (
@@ -564,6 +585,9 @@ test("Remote Zed distinguishes the active SSH workspace from a local tab in the 
   )), ["--reuse", remote.href]);
   db.prepare("UPDATE scoped_kv_store SET value = ?").run('{"active_workspace_id":11}');
   assert.equal(isActiveSshWorkspace(db, state, remote), true);
+  assert.deepEqual(getSshWorkspaceOpenArgs(db, state, alias, "", () => assert.fail("Prepared the active checkout")), [
+    "--existing", remote.href,
+  ]);
   assert.equal(isActiveSshWorkspace(db, { ...state, active_window_id: 43 }, remote), false);
   remote.username = "someone-else";
   assert.equal(isActiveSshWorkspace(db, state, remote), false);

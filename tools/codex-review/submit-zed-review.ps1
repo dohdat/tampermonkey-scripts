@@ -7,8 +7,7 @@ param(
     [string] $ZedExecutable,
     [ValidatePattern('^ssh://')] [string] $SshWorkspace,
     [string] $PrepareCommand,
-    [ValidatePattern('^zed://agent(\?|$)')] [string] $AgentUrl,
-    [string] $DraftMarker
+    [ValidatePattern('^zed://agent(\?|$)')] [string] $AgentUrl
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,11 +66,6 @@ function Invoke-ZedSshWorkspaceHelper([string] $Mode, [string] $Payload) {
     return $result
 }
 
-function Open-ZedReviewDraft {
-    & $ZedExecutable $AgentUrl | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Zed could not open the review draft.' }
-}
-
 if ($SshWorkspace) {
     if (!$NodeExecutable -or !$ZedExecutable -or !$PrepareCommand -or !$AgentUrl) { throw 'Missing remote Zed launch details.' }
     $SshWorkspace = Invoke-ZedSshWorkspaceHelper 'open' $PrepareCommand
@@ -81,7 +75,9 @@ if ($SshWorkspace) {
         if ($window -eq [IntPtr]::Zero -or (Invoke-ZedSshWorkspaceHelper 'active') -ne 'active') { return }
     }
     Write-Verbose "Zed SSH workspace ready: $SshWorkspace"
-    Open-ZedReviewDraft
+    # Each agent URL creates a new thread. Wait for this draft even if Zed is slow to load it.
+    & $ZedExecutable $AgentUrl | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Zed could not open the review draft.' }
 } else {
     $window = Wait-ZedForegroundWindow
 }
@@ -93,8 +89,6 @@ $sha256 = [System.Security.Cryptography.SHA256]::Create()
 $reviewClipboardSequence = $null
 $waitSeconds = if ($SshWorkspace) { 30 } else { 18 }
 $deadline = [DateTime]::UtcNow.AddSeconds($waitSeconds)
-$checkDeliveryAt = [DateTime]::UtcNow.AddSeconds(5)
-$checkedDelivery = $false
 $verifiedDraft = $false
 $retryDelayMs = 100
 try {
@@ -122,15 +116,6 @@ try {
             return
         }
 
-        if ($SshWorkspace -and $DraftMarker -and !$verifiedDraft -and !$checkedDelivery -and
-            [DateTime]::UtcNow -ge $checkDeliveryAt) {
-            $checkedDelivery = $true
-            if ((Invoke-ZedSshWorkspaceHelper 'draft-status' $DraftMarker) -eq 'missing' -and
-                [ReviewWindow]::GetForegroundWindow() -eq $window) {
-                Write-Verbose 'Retrying the unreceived Zed draft.'
-                Open-ZedReviewDraft
-            }
-        }
         Start-Sleep -Milliseconds $retryDelayMs
     }
 } finally {

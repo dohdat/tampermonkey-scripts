@@ -102,9 +102,12 @@ function resolveSshCheckout(workspaceUrl, commandBase64, execFile = execFileSync
 
 function getSshWorkspaceOpenArgs(db, state, workspaceUrl, prepareCommand, execFile) {
   const opened = db && findLiveSshWorkspace(db, state, workspaceUrl);
-  const target = opened || resolveSshCheckout(workspaceUrl, prepareCommand, execFile);
-  // Zed's --existing can open another window when the matching SSH project is disconnected.
-  // --reuse reconnects inside a window that already has the matching SSH connection.
+  // --reuse bypasses workspace matching, so it can replace a live SSH connection
+  // and force Zed to reload Codex threads that already have an active writer.
+  if (opened) return ["--existing", opened.href];
+
+  // For a cold launch, keep Zed's connection dialog in the matching window if one exists.
+  const target = resolveSshCheckout(workspaceUrl, prepareCommand, execFile);
   return ["--reuse", target.href];
 }
 
@@ -128,13 +131,6 @@ function openRemoteWorkspace(dbPath, zed, workspaceUrl, prepareCommand) {
   }
 }
 
-function draftDeliveryStatus(db, zed, workspaceUrl, marker) {
-  if (!isActiveSshWorkspace(db, readZedState(zed), workspaceUrl)) return "inactive";
-  const saved = db.prepare("SELECT 1 FROM scoped_kv_store WHERE namespace = 'agent_draft_prompts' AND instr(value, ?) > 0 LIMIT 1")
-    .get(marker);
-  return saved ? "present" : "missing";
-}
-
 function main([mode, zed, address, payload]) {
   const workspaceUrl = new URL(address);
   const dbPath = path.join(process.env.LOCALAPPDATA, "Zed", "db", "0-stable", "db.sqlite");
@@ -147,10 +143,6 @@ function main([mode, zed, address, payload]) {
   try {
     if (mode === "active") {
       process.stdout.write(isActiveSshWorkspace(db, readZedState(zed), workspaceUrl) ? "active" : "inactive");
-    }
-    if (mode === "draft-status") {
-      const marker = Buffer.from(payload, "base64").toString("utf8");
-      process.stdout.write(draftDeliveryStatus(db, zed, workspaceUrl, marker));
     }
   } finally {
     db.close();

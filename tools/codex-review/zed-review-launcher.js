@@ -1,83 +1,140 @@
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const { createHash, randomUUID } = require("node:crypto");
+const { execFileSync } = require("node:child_process");
+const { prepareRemoteReview, finishRemoteReview } = require("./zed-ssh-workspace.js");
+const { ensureZedSshProject, ensureZedTerminalBinding, stageZedStartupCommand } = require("./zed-ssh-project-settings.js");
 
-const ZED_SUBMIT_SCRIPT = path.join(__dirname, "submit-zed-review.ps1");
+const ZED_START_SCRIPT = path.join(__dirname, "start-zed-terminal.ps1");
+const REVIEW_SESSION_FLAG = "--run-zed-session";
+const PROCESS_OPTIONS = { encoding: "utf8", windowsHide: true };
 
-function readZedSettings(settingsPath = process.env.APPDATA && path.join(process.env.APPDATA, "Zed", "settings.json")) {
-  if (!settingsPath) return {};
-  return parseZedSettings(fs.readFileSync(settingsPath, "utf8"));
+function quotePowerShell(value) {
+  return "'" + String(value).replaceAll("'", "''") + "'";
 }
 
-function parseZedSettings(source) {
-  // Zed uses JSON with comments and trailing commas. Preserve comment-like text inside strings.
-  const withoutComments = source.replace(/^\uFEFF/u, "").replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/gu,
-    (token) => token.startsWith('"') ? token : "");
-  const json = withoutComments.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/gu,
-    (token) => token === "," ? "" : token);
-  return JSON.parse(json);
-}
-
-function getZedSubmitShortcut(settingsPath) {
-  try {
-    return readZedSettings(settingsPath).agent?.use_modifier_to_send === true ? "CtrlEnter" : "Enter";
-  } catch (error) {
-    // Zed can retain an older valid configuration while the settings file is being edited.
-    return error.code === "ENOENT" ? "Enter" : "CtrlEnter";
-  }
-}
-
-function prepareLocalWorkspace(cwd, repositoryUrl, execFile, options) {
+function prepareLocalWorkspace(cwd, repositoryUrl, execFile) {
   if (!fs.existsSync(cwd)) {
-    if (!repositoryUrl) {
-      throw new Error("The repository is not present and no repository URL was supplied.");
-    }
+    if (!repositoryUrl) throw new Error("The repository is not present and no repository URL was supplied.");
     fs.mkdirSync(path.dirname(cwd), { recursive: true });
-    execFile("git.exe", ["clone", "--", repositoryUrl, cwd], options);
+    execFile("git.exe", ["clone", "--", repositoryUrl, cwd], PROCESS_OPTIONS);
   }
   if (repositoryUrl && !fs.existsSync(path.join(cwd, ".git"))) {
     throw new Error("The repository directory exists but is not a Git checkout.");
   }
 }
 
-function launchZedReview({ zed, cwd, prompt, repositoryUrl, submitReview, remoteWorkspace }, execFile) {
-  const processOptions = { encoding: "utf8", windowsHide: true };
-  const reviewPrompt = prompt || execFile("powershell.exe", [
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); [Console]::Write((Get-Clipboard -Raw))",
-  ], processOptions);
+function invokeZedHelper(execFile, action, args = [], options = {}) {
+  return execFile("powershell.exe", [
+    "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", ZED_START_SCRIPT,
+    "-Action", action, ...args,
+  ], { ...PROCESS_OPTIONS, timeout: 12_000, ...options });
+}
 
-  const agentUrl = new URL("zed://agent");
-  const args = ["-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", ZED_SUBMIT_SCRIPT];
-  let draft = reviewPrompt;
-  if (submitReview) {
-    // Match Zed's normalization of external drafts before hashing the focused editor text.
-    const finalPrompt = reviewPrompt.replace(/\r\n?/gu, "\n").replace(/\n{3,}/gu, "\n\n").trimEnd();
-    // Variation selectors are invisible and form one contiguous run on their own line.
-    const draftMarker = Array.from(randomUUID().replaceAll("-", ""), (digit) => (
-      String.fromCharCode(0xfe00 + Number.parseInt(digit, 16))
-    )).join("");
-    draft = finalPrompt + "\n" + draftMarker;
-    const hash = (text) => createHash("sha256").update(text).digest("hex");
-    args.push("-DraftHash", hash(draft), "-PromptHash", hash(finalPrompt), "-SubmitShortcut", getZedSubmitShortcut());
+function openInCurrentZed(zed, target, execFile, settingsPath) {
+  const { activeZedWindow, existingSshUrl, matchesZedWorkspace, selectedZedWorkspace, waitFor } = require("./zed-review-window.js");
+  const processOptions = { ...PROCESS_OPTIONS, stdio: "ignore", timeout: 10_000 };
+  if (!activeZedWindow(zed, execFile, true)) {
+    execFile(zed, ["zed://"], processOptions);
+    waitFor(() => activeZedWindow(zed, execFile, true), 20_000, "Zed did not activate a workspace window.");
   }
-  if (draft) agentUrl.searchParams.set("prompt", draft);
-
-  if (remoteWorkspace) {
-    // Zed acknowledges an SSH URL before the project has opened. The helper waits for that window.
-    args.push("-NodeExecutable", process.execPath, "-ZedExecutable", zed, "-SshWorkspace", remoteWorkspace.url,
-      "-PrepareCommand", Buffer.from(remoteWorkspace.prepareCommand, "utf8").toString("base64"), "-AgentUrl", agentUrl.href);
-  } else {
-    prepareLocalWorkspace(cwd, repositoryUrl, execFile, processOptions);
-    execFile(zed, [cwd], processOptions);
-    execFile(zed, [agentUrl.href], processOptions);
+  const handle = invokeZedHelper(execFile, "CaptureWindow").trim();
+  if (!/^\d+$/u.test(handle)) throw new Error("Could not identify the active Zed window.");
+  const windowId = waitFor(() => activeZedWindow(zed, execFile, true), 5_000, "Could not identify the selected Zed workspace.");
+  const matches = () => matchesZedWorkspace(selectedZedWorkspace(windowId), target);
+  if (!matches()) {
+    if (target.remote) {
+      const existing = existingSshUrl(windowId, target.remote);
+      if (existing) {
+        execFile(zed, ["--existing", existing], processOptions);
+      } else {
+        const picker = ensureZedSshProject(target.remote, settingsPath);
+        invokeZedHelper(execFile, "OpenRemote", [
+          "-WindowHandle", handle, "-ProjectQuery", picker.query, "-ProjectConfirm", picker.confirm,
+        ]);
+      }
+    } else {
+      execFile(zed, ["--existing", target.cwd], processOptions);
+    }
   }
+  waitFor(matches, 45_000, "Zed did not select the review project in the original window.");
+  return handle;
+}
 
-  if (remoteWorkspace || submitReview) {
-    execFile("powershell.exe", args, { ...processOptions, timeout: remoteWorkspace ? 230_000 : 30_000 });
+function runZedReview({ zed, cwd, prompt, repositoryUrl, remoteWorkspace }, staging, execFile = execFileSync,
+  openWindow = openInCurrentZed, settingsPath) {
+  const { waitFor } = require("./zed-review-window.js");
+  const promptFile = path.join(staging, "prompt.txt");
+  let remote;
+  let restoreSettings;
+  try {
+    if (remoteWorkspace) {
+      remote = prepareRemoteReview(remoteWorkspace, execFile);
+    } else {
+      prepareLocalWorkspace(cwd, repositoryUrl, execFile);
+      fs.writeFileSync(promptFile, prompt, "utf8");
+    }
+
+    const target = remote ? { remote: remote.url } : { cwd, identityPath: fs.realpathSync(cwd) };
+    const handle = openWindow(zed, target, execFile, settingsPath);
+    const localCommand = "& " + [
+      process.execPath, path.join(__dirname, "codex-review-launcher.js"),
+      REVIEW_SESSION_FLAG, cwd, promptFile,
+    ].map(quotePowerShell).join(" ");
+    const startupCommand = remote ? "bash " + remote.scriptPath :
+      "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + Buffer.from(localCommand, "utf16le").toString("base64");
+    const functionKey = ensureZedTerminalBinding(settingsPath);
+    restoreSettings = stageZedStartupCommand(startupCommand, settingsPath);
+    invokeZedHelper(execFile, "StartThread", ["-WindowHandle", handle, "-FunctionKey", String(functionKey)]);
+    if (remote) {
+      finishRemoteReview(remote, execFile, true);
+      remote = undefined;
+    } else {
+      waitFor(() => !fs.existsSync(promptFile), 18_000, "The Zed terminal did not start the local review.");
+    }
+  } finally {
+    try {
+      restoreSettings?.();
+    } finally {
+      fs.rmSync(promptFile, { force: true });
+      if (remote) {
+        try {
+          finishRemoteReview(remote, execFile, false);
+        } catch (error) {
+          console.error("Unable to clear the staged Remote Zed review: " + error.message);
+        }
+      }
+    }
   }
 }
 
-module.exports = { getZedSubmitShortcut, launchZedReview, parseZedSettings };
+function launchZedReview(plan, execFile) {
+  const staging = fs.mkdtempSync(path.join(os.tmpdir(), "zed-codex-review-"));
+  const planFile = path.join(staging, "launch.json");
+  const errorFile = path.join(staging, "launch-error.txt");
+  try {
+    fs.writeFileSync(planFile, JSON.stringify(plan));
+    invokeZedHelper(execFile, "Run", [
+      "-NodeExecutable", process.execPath, "-Coordinator", __filename, "-PlanFile", planFile,
+    ], { stdio: "ignore", timeout: 500_000 });
+  } catch (error) {
+    if (!fs.existsSync(errorFile)) throw error;
+    throw new Error(fs.readFileSync(errorFile, "utf8"), { cause: error });
+  } finally {
+    for (const file of [planFile, errorFile, path.join(staging, "prompt.txt")]) fs.rmSync(file, { force: true });
+    fs.rmdirSync(staging);
+  }
+}
+
+if (require.main === module) {
+  const planFile = process.argv[2];
+  const staging = path.dirname(planFile);
+  try {
+    runZedReview(JSON.parse(fs.readFileSync(planFile, "utf8")), staging);
+  } catch (error) {
+    fs.writeFileSync(path.join(staging, "launch-error.txt"), error.message);
+    process.exitCode = 1;
+  }
+}
+
+module.exports = { REVIEW_SESSION_FLAG, launchZedReview, openInCurrentZed, runZedReview };

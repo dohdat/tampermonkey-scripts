@@ -1,8 +1,8 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync, spawn } = require("node:child_process");
-const { buildReviewPrompt, getLocalReviewRepositoryPath } = require("./code-review.js");
-const { getZedSubmitShortcut, launchZedReview } = require("./zed-review-launcher.js");
+const { DEFAULT_WINDOW_TITLE, parseProtocolUrl, readProtocolArgument, sanitizeWindowTitle } = require("./review-protocol.js");
+const { REVIEW_SESSION_FLAG, launchZedReview } = require("./zed-review-launcher.js");
 
 const CODEX_SANDBOX_MODE = "danger-full-access";
 const CODEX_APPROVAL_POLICY = "never";
@@ -11,11 +11,10 @@ const CODEX_REASONING_EFFORT = "high";
 const CODEX_MCP_OVERRIDES = [
   'mcp_servers.chrome-devtools.enabled=false',
 ];
-const DEFAULT_WINDOW_TITLE = "codex-review";
 const LAST_PROMPT_FILE_PATH = path.join(__dirname, "codex-review-last-prompt.txt");
-const GITLAB_REVIEW_ORIGIN = "https://cd.splunkdev.com";
 const SESSION_MODE_FLAG = "--run-session";
 const REMOTE_SESSION_MODE_FLAG = "--run-remote-session";
+const CLI_REVIEW_SESSION_FLAG = "--run-cli-review";
 const WINDOWS_TERMINAL_WINDOW_TARGET = "0";
 const REMOTE_CODEX_HOST = "10.214.35.206";
 const REMOTE_CODEX_REPO_PATH = "/home/ddo/git/olly";
@@ -34,81 +33,6 @@ function escapeBashSingleQuoted(value) {
 
 function encodePowerShellCommand(command) {
   return Buffer.from(String(command || ""), "utf16le").toString("base64");
-}
-
-function sanitizeWindowTitle(value) {
-  const normalized = String(value || "")
-    .replace(/[\u0000-\u001f]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return normalized ? normalized.slice(0, 120) : DEFAULT_WINDOW_TITLE;
-}
-
-function parseProtocolUrl(protocolUrl) {
-  if (!protocolUrl || !String(protocolUrl).trim()) {
-    throw new Error("Missing protocol URL.");
-  }
-
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(String(protocolUrl).trim());
-  } catch (error) {
-    throw new Error("Invalid protocol URL.");
-  }
-
-  if (parsedUrl.protocol !== "codex-review:") {
-    throw new Error("Unexpected protocol.");
-  }
-
-  const cwd = parsedUrl.searchParams.get("cwd");
-  if (!cwd || !cwd.trim()) {
-    throw new Error("Missing cwd.");
-  }
-
-  const repositoryUrl = parsedUrl.searchParams.get("repository") || "";
-  const localPath = path.resolve(cwd);
-  const remote = parsedUrl.searchParams.get("remote") === "1";
-  const launcher = parsedUrl.searchParams.get("launcher") === "zed" ? "zed" : "cli";
-  const zedReview = launcher === "zed" && parsedUrl.searchParams.has("branch")
-    ? getZedReview(parsedUrl, localPath, repositoryUrl, remote)
-    : null;
-  if (launcher === "zed" && remote && !zedReview) {
-    throw new Error("Remote Zed requires GitLab review details.");
-  }
-
-  return {
-    cwd: localPath,
-    launcher,
-    prompt: parsedUrl.searchParams.get("prompt") || "",
-    remote,
-    repositoryUrl,
-    zedReview,
-    title: sanitizeWindowTitle(parsedUrl.searchParams.get("title")),
-  };
-}
-
-function getZedReview(protocolUrl, cwd, repositoryUrl, remote) {
-  const project = protocolUrl.searchParams.get("project") || "";
-  const branch = protocolUrl.searchParams.get("branch") || "";
-  const base = protocolUrl.searchParams.get("base") || "";
-  const author = protocolUrl.searchParams.get("author") || "";
-  const reviewMode = protocolUrl.searchParams.get("mode");
-  const safeRef = /^[\p{L}\p{N}_][\p{L}\p{N}_./@+-]{0,299}$/u;
-
-  // The protocol can be opened by other sites. Only structured GitLab reviews can start an agent.
-  if (protocolUrl.hostname !== "open" || !/^(?:[\w-][\w.-]*\/)+[\w-][\w.-]*$/u.test(project) ||
-      repositoryUrl !== `${GITLAB_REVIEW_ORIGIN}/${project}.git` ||
-      cwd.toLowerCase() !== path.resolve(getLocalReviewRepositoryPath(project)).toLowerCase() ||
-      !branch || !base || !/^[\w.-]{1,255}$/u.test(author) ||
-      !["make-changes", "review-only"].includes(reviewMode)) {
-    throw new Error("Invalid GitLab review launch details.");
-  }
-
-  return {
-    prompt: buildReviewPrompt(branch, author, base, { reviewMode, remote, gitLabProjectPath: project }),
-    submit: safeRef.test(branch) && safeRef.test(base),
-  };
 }
 
 function getRepositoryName(repositoryUrl) {
@@ -182,6 +106,19 @@ function findCodexCommand(searchPath) {
   return findCommandOnPath("codex.cmd", searchPath) || "codex.cmd";
 }
 
+function findDesktopCodex() {
+  const root = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "OpenAI", "Codex", "bin");
+  if (!root || !fs.existsSync(root)) return undefined;
+
+  const binaries = fs.readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(root, entry.name, "codex.exe"))
+    .map((commandPath) => ({ commandPath, modified: fs.statSync(commandPath, { throwIfNoEntry: false })?.mtimeMs }))
+    .filter(({ modified }) => modified !== undefined);
+  binaries.sort((a, b) => b.modified - a.modified);
+  return binaries[0]?.commandPath;
+}
+
 function findCodexInvocation(searchPath, configuredPath = process.env.CODEX_CLI_PATH) {
   const configuredExe = configuredPath && /\.exe$/iu.test(configuredPath) && fs.existsSync(configuredPath);
   const nativeExe = configuredExe ? configuredPath : findCommandOnPath("codex.exe", searchPath);
@@ -212,10 +149,8 @@ function findCodexInvocation(searchPath, configuredPath = process.env.CODEX_CLI_
     }
   }
 
-  return {
-    commandPath: codexCommandPath,
-    scriptPath: null,
-  };
+  const desktopExe = codexCommandPath === "codex.cmd" && searchPath === undefined ? findDesktopCodex() : undefined;
+  return { commandPath: desktopExe || codexCommandPath, scriptPath: null };
 }
 
 function buildCodexBaseArgs(cwd) {
@@ -363,6 +298,17 @@ function buildRemoteSessionCommand(
   ].join(" ");
 }
 
+function buildCliReviewCommand(cwd, windowTitle, { remote, repositoryUrl, reviewUrl }) {
+  const quote = (value) => "'" + escapePowerShellSingleQuoted(value) + "'";
+  const invocation = [process.execPath, __filename, CLI_REVIEW_SESSION_FLAG, reviewUrl].map(quote).join(" ");
+  return [
+    "$Host.UI.RawUI.WindowTitle = " + quote(sanitizeWindowTitle(windowTitle)) + ";",
+    remote ? "" : buildEnsureLocalRepositoryCommand(cwd, repositoryUrl),
+    remote ? "" : "Set-Location -LiteralPath " + quote(cwd) + ";",
+    "& " + invocation,
+  ].filter(Boolean).join(" ");
+}
+
 function buildLauncherArgs(
   cwd,
   promptFilePath,
@@ -392,9 +338,14 @@ function buildWindowsTerminalArgs(
   options = {},
 ) {
   const terminalStartingDirectory = fs.existsSync(cwd) ? cwd : path.dirname(cwd);
-  const sessionCommand = options.remote
-    ? buildRemoteSessionCommand(promptFilePath, windowTitle, promptText, options.repositoryUrl)
-    : buildSessionCommand(cwd, promptFilePath, windowTitle, promptText, options.repositoryUrl);
+  let sessionCommand;
+  if (options.reviewUrl) {
+    sessionCommand = buildCliReviewCommand(cwd, windowTitle, options);
+  } else if (options.remote) {
+    sessionCommand = buildRemoteSessionCommand(promptFilePath, windowTitle, promptText, options.repositoryUrl);
+  } else {
+    sessionCommand = buildSessionCommand(cwd, promptFilePath, windowTitle, promptText, options.repositoryUrl);
+  }
   const launcherArgs = [
     "-NoExit",
     "-ExecutionPolicy",
@@ -451,10 +402,7 @@ function launchCodexSession(
   };
 }
 
-function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
-  const prompt = fs.existsSync(promptFilePath)
-    ? fs.readFileSync(promptFilePath, "utf8").trim()
-    : "";
+function startCodexSession(cwd, prompt, spawnFn) {
   const codexInvocation = findCodexInvocation();
   const codexArgs = codexInvocation.scriptPath
     ? [codexInvocation.scriptPath].concat(buildCodexBaseArgs(cwd))
@@ -471,6 +419,25 @@ function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
   });
 }
 
+function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
+  const prompt = fs.existsSync(promptFilePath)
+    ? fs.readFileSync(promptFilePath, "utf8").trim()
+    : "";
+  return startCodexSession(cwd, prompt, spawnFn);
+}
+
+function runZedReviewSession(cwd, promptFilePath, spawnFn = spawn) {
+  let prompt;
+  try {
+    prompt = fs.readFileSync(promptFilePath, "utf8");
+    fs.unlinkSync(promptFilePath);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  return startCodexSession(cwd, prompt, spawnFn);
+}
+
 function runRemoteCodexSession(promptFilePath, repositoryUrl, spawnFn = spawn) {
   if (typeof repositoryUrl === "function") {
     spawnFn = repositoryUrl;
@@ -480,7 +447,10 @@ function runRemoteCodexSession(promptFilePath, repositoryUrl, spawnFn = spawn) {
   const prompt = promptFilePath && fs.existsSync(promptFilePath)
     ? fs.readFileSync(promptFilePath, "utf8").trim()
     : "";
+  return startRemoteCodexSession(prompt, repositoryUrl, spawnFn);
+}
 
+function startRemoteCodexSession(prompt, repositoryUrl, spawnFn) {
   return spawnFn(
     "ssh",
     [
@@ -495,44 +465,65 @@ function runRemoteCodexSession(promptFilePath, repositoryUrl, spawnFn = spawn) {
   );
 }
 
+function runCliReviewSession(reviewUrl, spawnFn = spawn) {
+  const { cwd, launcher, remote, repositoryUrl, review } = parseProtocolUrl(reviewUrl);
+  if (launcher !== "cli" || !review) throw new Error("CLI review launch requires GitLab review details.");
+  return remote
+    ? startRemoteCodexSession(review.prompt, repositoryUrl, spawnFn)
+    : startCodexSession(cwd, review.prompt, spawnFn);
+}
+
 function findZedCommand() {
   const installDir = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs", "Zed", "bin");
   return findCommandOnPath("zed.exe") || (installDir && findCommandOnPath("zed.exe", installDir)) || "zed.exe";
 }
 
 
-function getRemoteZedWorkspace(repositoryUrl) {
+function getRemoteZedWorkspace(repositoryUrl, prompt) {
   const checkout = getRemoteRepositoryPath(repositoryUrl);
   const command = buildEnsureRemoteRepositoryCommand(checkout, repositoryUrl) +
     "cd '" + escapeBashSingleQuoted(checkout) + "' && printf '%s\\n' \"${USER:-}\" && pwd -P";
   const url = new URL(`ssh://${REMOTE_CODEX_HOST}/`);
   url.pathname = checkout;
-  return { url: url.href, prepareCommand: buildSshRemoteCommand(command) };
+  return { url: url.href, prepareCommand: buildSshRemoteCommand(command), command: buildRemoteCodexCommand(prompt, repositoryUrl) };
 }
 
 function launchFromProtocol(protocolUrl, spawnFn = spawn, execFile = execFileSync) {
-  const { cwd, launcher, prompt, remote, repositoryUrl, zedReview, title } = parseProtocolUrl(protocolUrl);
+  const { cwd, launcher, prompt, remote, repositoryUrl, review, title } = parseProtocolUrl(protocolUrl);
   if (launcher === "zed") {
+    if (!review) throw new Error("Zed review launch requires GitLab review details.");
     return launchZedReview({
       zed: findZedCommand(),
       cwd,
-      prompt: zedReview?.prompt || prompt,
+      prompt: review.prompt,
       repositoryUrl,
-      submitReview: zedReview?.submit,
-      remoteWorkspace: remote ? getRemoteZedWorkspace(repositoryUrl) : null,
+      remoteWorkspace: remote ? getRemoteZedWorkspace(repositoryUrl, review.prompt) : null,
     }, execFile);
   }
-  return launchCodexSession(cwd, title, prompt, spawnFn, { remote, repositoryUrl });
+  return launchCodexSession(cwd, title, prompt, spawnFn, { remote, repositoryUrl, reviewUrl: review?.url });
 }
 
 if (require.main === module) {
   try {
-    if (process.argv[2] === SESSION_MODE_FLAG) {
+    if (process.argv[2] === REVIEW_SESSION_FLAG) {
+      const expected = fs.realpathSync(process.argv[3]).toLowerCase();
+      if (fs.realpathSync(process.cwd()).toLowerCase() !== expected) {
+        throw new Error("Zed opened the review terminal in a different local project.");
+      }
+      const child = runZedReviewSession(process.argv[3], process.argv[4]);
+      child?.on("error", (error) => {
+        console.error("[codex-review-launcher] " + error.message);
+        process.exitCode = 1;
+      });
+      child?.on("exit", (code) => { process.exitCode = code ?? 1; });
+    } else if (process.argv[2] === CLI_REVIEW_SESSION_FLAG) {
+      runCliReviewSession(process.argv[3]);
+    } else if (process.argv[2] === SESSION_MODE_FLAG) {
       runCodexSession(process.argv[3], process.argv[4]);
     } else if (process.argv[2] === REMOTE_SESSION_MODE_FLAG) {
       runRemoteCodexSession(process.argv[3], process.argv[4]);
     } else {
-      launchFromProtocol(process.argv[2]);
+      launchFromProtocol(readProtocolArgument(process.argv[2]));
     }
   } catch (error) {
     console.error("[codex-review-launcher] " + error.message);
@@ -561,7 +552,6 @@ module.exports = {
   buildRemoteSessionCommand,
   buildSessionCommand,
   findCodexInvocation,
-  getZedSubmitShortcut,
   buildLauncherArgs,
   buildWindowsTerminalArgs,
   encodePowerShellCommand,
@@ -571,7 +561,10 @@ module.exports = {
   launchCodexSession,
   launchFromProtocol,
   parseProtocolUrl,
+  readProtocolArgument,
   runCodexSession,
+  runCliReviewSession,
   runRemoteCodexSession,
+  runZedReviewSession,
   sanitizeWindowTitle,
 };

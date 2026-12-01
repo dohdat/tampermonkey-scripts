@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.75
+// @version      0.76
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -1565,7 +1565,7 @@ var GitLabAutoReviewers = (function () {
             title: buildCodexWindowTitle(branchName, mergeRequestTitle)
         });
 
-        if (promptText && !options.omitPrompt) {
+        if (promptText && !options.omitPrompt && !options.review) {
             searchParams.set('prompt', promptText);
         }
 
@@ -1576,9 +1576,9 @@ var GitLabAutoReviewers = (function () {
             searchParams.set('launcher', options.launcher);
         }
 
-        if (options.launcher === REVIEW_LAUNCHER.ZED && options.review) {
+        if (options.review) {
             searchParams.set('branch', branchName);
-            searchParams.set('base', options.review.targetBranchName);
+            searchParams.set('base', options.review.targetBranchName || 'develop');
             searchParams.set('author', options.review.author);
             searchParams.set('mode', options.review.mode);
         }
@@ -1650,48 +1650,29 @@ var GitLabAutoReviewers = (function () {
         return true;
     }
 
-    async function openReviewFlow(options) {
+    function openReviewFlow(options) {
         var launchTarget = options.launcher === REVIEW_LAUNCHER.ZED ? 'Zed' : 'CLI';
         if (options.remote) launchTarget = 'Remote ' + launchTarget;
         var reviewContext = getReviewContext();
-        var promptCopied = false;
         if (!reviewContext) {
             return false;
         }
-
-        var reviewMode = STATE.reviewMode;
-        var promptText = buildReviewPrompt(
-            reviewContext.branchName,
-            reviewContext.author,
-            reviewContext.targetBranchName,
-            {
-                remote: options.remote,
-                gitLabProjectPath: reviewContext.gitLabProjectPath,
-                reviewMode: reviewMode
-            }
-        );
+        if (!reviewContext.gitLabProjectPath) {
+            setStatusMessage('GitLab project not found.', 'error');
+            return false;
+        }
 
         try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                try {
-                    await navigator.clipboard.writeText(promptText);
-                    promptCopied = true;
-                } catch (clipboardError) {
-                    log('Clipboard write failed before launch: ' + clipboardError, 'warn');
-                }
-            }
-
             openCodexLauncher(
                 reviewContext.branchName,
                 reviewContext.mergeRequestTitle,
-                promptText,
+                '',
                 Object.assign({}, options, {
                     gitLabProjectPath: reviewContext.gitLabProjectPath,
-                    omitPrompt: promptCopied || (options.launcher === REVIEW_LAUNCHER.ZED && !!reviewContext.gitLabProjectPath),
                     review: {
                         targetBranchName: reviewContext.targetBranchName,
                         author: reviewContext.author,
-                        mode: reviewMode
+                        mode: STATE.reviewMode
                     }
                 })
             );
@@ -1705,10 +1686,7 @@ var GitLabAutoReviewers = (function () {
             return false;
         }
 
-        setStatusMessage(
-            launchTarget + ' launch requested.' + (promptCopied ? ' Review prompt copied.' : ''),
-            'success'
-        );
+        setStatusMessage(launchTarget + ' launch requested.', 'success');
         return true;
     }
 

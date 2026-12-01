@@ -408,11 +408,12 @@ test("the local review starts in Zed and switches to CLI independently of review
       ["test-review-branch", "develop", "ddo", "make-changes"]);
     assert.equal(launches[1].searchParams.get("branch"), "test-review-branch");
     assert.equal(launches[1].searchParams.get("mode"), "review-only");
-    assert.ok(launches.slice(2).every((url) => !url.searchParams.has("branch")));
-    assert.match(prompts[0], /Address and implement all review feedback/u);
-    assert.match(prompts[1], /Review only\. Do not modify files/u);
-    assert.match(prompts[2], /Review only\. Do not modify files/u);
-    assert.match(prompts[3], /Review only\. Do not modify files/u);
+    assert.ok(launches.slice(2).every((url) => url.searchParams.get("branch") === "test-review-branch"));
+    assert.ok(launches.slice(2).every((url) => url.searchParams.get("mode") === "review-only"));
+    assert.deepEqual(prompts, []);
+    await toolbar.querySelector('[data-auto-reviewers-role="copy"]').onclick(event);
+    assert.equal(prompts.length, 1);
+    assert.match(prompts[0], /Review only\. Do not modify files/u);
 
     select(zed);
     select(makeChanges);

@@ -1,4 +1,5 @@
 import { getContainerKey, sortTasksByOrder } from "../utils.js";
+import { groupTasksByFutureStart } from "./task-future-start.js";
 
 function getTaskParentKey(task) {
   return task?.subtaskParentId || "";
@@ -40,6 +41,36 @@ function getScopedSiblings(tasks, containerKey, parentId, excludedIds = new Set(
         !excludedIds.has(task.id)
     )
   );
+}
+
+function getFutureRootIds(tasks, task, groupFutureStarts) {
+  if (!groupFutureStarts || !task.subsection || getTaskParentKey(task)) {return new Set();}
+  const activeTasks = tasks.filter((sibling) => !sibling.completed);
+  return new Set(groupTasksByFutureStart(activeTasks, new Date())
+    .filter((group) => group.isFuture)
+    .map((group) => group.root.id));
+}
+
+export function computeAdjacentTaskReorderPlan(tasks, taskId, moveUp, { groupFutureStarts = true } = {}) {
+  const task = tasks.find((entry) => entry.id === taskId);
+  if (!task || task.completed) {return null;}
+  const section = task.section || "";
+  const subsection = task.subsection || "";
+  const containerKey = getContainerKey(section, subsection);
+  const containerTasks = tasks.filter((entry) => getContainerKey(entry.section, entry.subsection) === containerKey);
+  const parentId = getTaskParentKey(task);
+  const siblings = getScopedSiblings(containerTasks, containerKey, parentId);
+  const index = siblings.indexOf(task);
+  const candidates = moveUp ? siblings.slice(0, index).reverse() : siblings.slice(index + 1);
+  const futureIds = getFutureRootIds(containerTasks, task, groupFutureStarts);
+  const isFuture = futureIds.has(taskId);
+  const neighbor = candidates.find((entry) => !entry.completed && futureIds.has(entry.id) === isFuture);
+  if (!neighbor) {return null;}
+  const dropBeforeId = moveUp ? neighbor.id : siblings[siblings.indexOf(neighbor) + 1]?.id;
+  const { updates } = computeScopedTaskReorderUpdates(containerTasks, taskId, section, subsection, dropBeforeId, {
+    reorderParentId: parentId
+  });
+  return { updates, neighborId: neighbor.id, parentId };
 }
 
 function shouldUpdateSibling(original, section, subsection, parentId, desiredOrder) {

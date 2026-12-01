@@ -3,7 +3,8 @@ import assert from "assert";
 import { after, beforeEach, describe, it } from "mocha";
 import fakeIndexedDbPkg from "fake-indexeddb";
 import { getAllTasks } from "../src/data/db.js";
-import { parseLocalDateInput } from "../src/ui/utils.js";
+import { computeAdjacentTaskReorderPlan } from "../src/ui/tasks/task-reorder-scoped.js";
+import { parseLocalDateInput, sortTasksByHierarchy } from "../src/ui/utils.js";
 import { createSequentialCrypto, restoreTestCrypto, setTestCrypto } from "./test-crypto.js";
 
 const { indexedDB: fakeIndexedDB, IDBKeyRange: fakeIDBKeyRange } = fakeIndexedDbPkg;
@@ -25,6 +26,59 @@ const {
 function resetUuidCounter() {
   setTestCrypto(createSequentialCrypto());
 }
+
+describe("adjacent task reorder", () => {
+  function computeAdjacentTaskReorderUpdates(...args) {
+    return computeAdjacentTaskReorderPlan(...args)?.updates || [];
+  }
+
+  function orderedIds(tasks, updates) {
+    const byId = new Map(updates.map((task) => [task.id, task]));
+    return sortTasksByHierarchy(tasks.map((task) => byId.get(task.id) || task)).map(({ id }) => id);
+  }
+
+  it("moves parents with their descendants and moves subtasks among siblings", () => {
+    const tasks = [
+      { id: "first", section: "section", order: 1 },
+      { id: "child1", section: "section", order: 1, subtaskParentId: "first" },
+      { id: "child2", section: "section", order: 2, subtaskParentId: "first" },
+      { id: "second", section: "section", order: 2 }
+    ];
+    const down = computeAdjacentTaskReorderUpdates(tasks, "first", false);
+    assert.deepStrictEqual(orderedIds(tasks, down), ["second", "first", "child1", "child2"]);
+    assert.deepStrictEqual(down.map(({ id }) => id), ["second", "first"]);
+    const up = computeAdjacentTaskReorderUpdates(tasks, "child2", true);
+    assert.deepStrictEqual(orderedIds(tasks, up), ["first", "child2", "child1", "second"]);
+    assert.ok(up.every((task) => task.subtaskParentId === "first"));
+    assert.deepStrictEqual(computeAdjacentTaskReorderUpdates(tasks, "child2", false), []);
+  });
+
+  it("skips completed tasks and respects section, subsection, and future-start boundaries", () => {
+    const tasks = [
+      { id: "first", section: "s1", subsection: "sub1", order: 1 },
+      { id: "done", section: "s1", subsection: "sub1", order: 2, completed: true },
+      { id: "second", section: "s1", subsection: "sub1", order: 3 },
+      { id: "futureParent", section: "s1", subsection: "sub1", order: 4 },
+      { id: "futureChild", section: "s1", subsection: "sub1", order: 1,
+        subtaskParentId: "futureParent", startFrom: "2100-01-01T00:00:00.000Z" },
+      { id: "futureSibling", section: "s1", subsection: "sub1", order: 5, startFrom: "2100-01-01T00:00:00.000Z" },
+      { id: "sub2", section: "s1", subsection: "sub2", order: 1 },
+      { id: "s2", section: "s2", subsection: "sub1", order: 1 }
+    ];
+    assert.deepStrictEqual(computeAdjacentTaskReorderUpdates(tasks, "second", false), []);
+    assert.deepStrictEqual(computeAdjacentTaskReorderUpdates(tasks, "futureParent", true), []);
+    assert.deepStrictEqual(computeAdjacentTaskReorderUpdates(tasks, "sub2", true), []);
+    assert.deepStrictEqual(computeAdjacentTaskReorderUpdates(tasks, "s2", false), []);
+    assert.deepStrictEqual(computeAdjacentTaskReorderUpdates(tasks, "done", false), []);
+    assert.deepStrictEqual(computeAdjacentTaskReorderUpdates(tasks, "missing", false), []);
+    const up = computeAdjacentTaskReorderUpdates(tasks, "second", true);
+    assert.deepStrictEqual(up.map(({ id, order }) => [id, order]), [["second", 1], ["first", 2], ["done", 3]]);
+    const down = computeAdjacentTaskReorderUpdates(tasks, "futureParent", false);
+    assert.deepStrictEqual(down.map(({ id, order }) => [id, order]), [["futureSibling", 4], ["futureParent", 5]]);
+    const zoomed = computeAdjacentTaskReorderUpdates(tasks, "futureParent", true, { groupFutureStarts: false });
+    assert.deepStrictEqual(zoomed.map(({ id, order }) => [id, order]), [["futureParent", 3], ["second", 4]]);
+  });
+});
 
 describe("task reorder", () => {
   beforeEach(() => resetUuidCounter());

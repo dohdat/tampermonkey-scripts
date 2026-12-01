@@ -13,6 +13,7 @@ import { restoreTaskDragTooltips, suppressTaskDragTooltips } from "./task-drag-t
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 import { clearTaskDropSettleHighlights, flashTaskDropSettle } from "./task-drop-settle.js";
 import { getDesiredParentIdForDrop } from "./task-drop-parent.js";
+import { finishTaskKeyboardReorderAnimations } from "./task-keyboard-reorder-dom.js";
 import { getSortableEventItem, restoreTaskSortablePreviewMargin, updateTaskSortableIndentPreview } from "./task-sortable-indent-preview.js";
 import { buildSortContext, getSortDropOrderContext } from "./task-sort-drop-context.js";
 import { buildTaskSubtaskDropUpdates } from "./task-subtask-drop-updates.js";
@@ -28,6 +29,7 @@ let activeTaskSortableMovedMultiple = false;
 export { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 
 export function destroyTaskSortables() {
+  finishTaskKeyboardReorderAnimations();
   restoreTaskDragTooltips();
   document.removeEventListener("dragover", handleTaskSortableDocumentDragOver, true);
   restoreTaskSortablePreviewMargin(activeTaskSortableItem);
@@ -505,6 +507,8 @@ export async function handleTaskSortEnd(evt, options = {}) {
 }
 
 function handleTaskSortableStart(event, taskList) {
+  // Snapping on pointerdown can move a native drag target out from under the pointer.
+  finishTaskKeyboardReorderAnimations();
   activeTaskSortableMoveEvent = event;
   activeTaskSortableItem = getSortableEventItem(event);
   clearTaskSelectionForUnselectedSortableDrag(event);

@@ -1,6 +1,7 @@
 import {
   HALF,
   ONE,
+  TASK_HOVER_SUPPRESSED_SELECTOR,
   UI_TOOLTIP_ARROW_PADDING_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX,
@@ -379,8 +380,12 @@ function handleDocumentMouseMove(event) {
   handlePointerTooltipTarget(event);
 }
 
+function findPointerTooltipTarget(node) {
+  return node?.closest?.(TASK_HOVER_SUPPRESSED_SELECTOR) ? null : findTooltipTarget(node);
+}
+
 function handlePointerTooltipTarget(event) {
-  const target = findTooltipTarget(event?.target || null);
+  const target = findPointerTooltipTarget(event?.target || null);
   if (!target) {
     clearPendingPointerTooltip();
     if (tooltipState.activeMode === "pointer") {
@@ -403,7 +408,7 @@ function handlePointerTooltipTarget(event) {
 }
 
 function handleDocumentMouseOut(event) {
-  const nextTarget = findTooltipTarget(event?.relatedTarget || null);
+  const nextTarget = findPointerTooltipTarget(event?.relatedTarget || null);
   if (
     shouldHideAnchorOnMouseOut(tooltipState.pendingAnchor, event) &&
     !nextTarget

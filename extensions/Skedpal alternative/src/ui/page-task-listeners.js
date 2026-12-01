@@ -65,7 +65,7 @@ import {
   registerTaskSelectionChangeListener,
   refreshTaskSelectionUi
 } from "./tasks/task-selection-utils.js";
-import { handleTaskSelectionKeydown } from "./tasks/task-selection-keyboard.js";
+import { handleTaskSelectionKeydown, setupTaskSelectionHoverReset } from "./tasks/task-selection-keyboard.js";
 import { setupAutoOpenBulkEditOnTaskSelection } from "./tasks/task-selection-auto-bulk-edit.js";
 import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
 import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
@@ -531,7 +531,7 @@ function setupTaskLists(cleanupFns) {
   setupTaskSelectionBar(cleanupFns);
   setupTaskSelectionDocumentClick(cleanupFns);
   if (taskList) {
-    cleanupFns.push(setupTaskDetailsSelectionFocus(taskList));
+    cleanupFns.push(setupTaskDetailsSelectionFocus(taskList), setupTaskSelectionHoverReset(taskList));
     taskList.addEventListener("mousedown", handleTaskSelectionPointerDown, true);
     taskList.addEventListener("click", handleTaskNotesButtonCaptureClick, true);
     taskList.addEventListener("click", handleTaskListClickEvent);

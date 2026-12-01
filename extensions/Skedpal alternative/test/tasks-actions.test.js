@@ -263,7 +263,7 @@ const {
   handleRepeatOccurrenceRemove,
   handleReschedule,
   handleTaskSubmit,
-  initTasksUpdatedListenerForTest,
+  initTasksUpdatedListener,
   loadTasks,
   updateScheduleSummary
 } = actions;
@@ -2371,11 +2371,13 @@ describe("tasks actions", () => {
     assert.deepStrictEqual(summaryCalls, [["task-c"]]);
   });
 
-  it("cleans up the tasks-updated listener", () => {
+  it("registers the tasks-updated listener only during explicit initialization", async () => {
     cleanupTasksUpdatedListener();
     windowListeners.clear();
     installDomStubs();
-    initTasksUpdatedListenerForTest();
+    await import("../src/ui/tasks/tasks-actions.js?before-settings-hydration");
+    assert.strictEqual(windowListeners.has("skedpal:tasks-updated"), false);
+    initTasksUpdatedListener();
     assert.strictEqual(typeof windowListeners.get("skedpal:tasks-updated"), "function");
     cleanupTasksUpdatedListener();
     assert.strictEqual(windowListeners.has("skedpal:tasks-updated"), false);

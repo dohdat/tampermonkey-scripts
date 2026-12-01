@@ -445,8 +445,6 @@ export function syncNotificationToggleState(options = {}) {
       countNode.textContent = badgeText;
     }
     toggleNodeClass(badge, "hidden", !showCount);
-    toggleNodeClass(badge, "inline-flex", showCount);
-    toggleNodeClass(badge, "bg-[color:var(--color-red-600)]", showCount);
   });
   syncNotificationCenterTabs();
   if ((state.notificationCenterOpen || isNotificationsViewActive()) && options.renderContent !== false) {

@@ -9,6 +9,7 @@ import { renderDayRows } from "./time-maps.js";
 import { initSettings } from "./settings.js";
 import { loadTaskTemplates } from "./task-templates.js";
 import {
+  initTasksUpdatedListener,
   loadTasks,
   updateScheduleSummary,
   openNewTaskWithDefaults
@@ -38,6 +39,7 @@ let newTaskIntentHandled = false;
 async function hydrate() {
   renderDayRows(domRefs.timeMapDayRows);
   await initSettings();
+  initTasksUpdatedListener();
   syncTaskCustomSelects();
   const initialZoom = parseZoomFromUrl();
   if (initialZoom) {

@@ -2,7 +2,7 @@ import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 import { Sortable } from "../vendor/sortable.esm.js";
 
-import { domRefs } from "../src/ui/constants.js";
+import { TASK_ZONE_CLASS, domRefs } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
 import {
   clearTaskSelection,
@@ -23,7 +23,9 @@ import {
   syncTaskSelectionToDom,
   toggleTaskSelection
 } from "../src/ui/tasks/task-selection-utils.js";
-import { handleTaskSelectionKeydown } from "../src/ui/tasks/task-selection-keyboard.js";
+import { handleTaskSelectionKeydown, setupTaskSelectionHoverReset } from "../src/ui/tasks/task-selection-keyboard.js";
+import { finishTaskKeyboardReorderAnimations } from "../src/ui/tasks/task-keyboard-reorder-dom.js";
+import { queueSelectedTaskReorder } from "../src/ui/tasks/task-selection-reorder.js";
 
 class FakeClassList {
   constructor() {
@@ -76,19 +78,58 @@ function createFakeCard(taskId, options = {}) {
 
 function createTaskList(cards) {
   return {
+    dataset: {},
     focusCalls: 0,
+    contains: (card) => cards.includes(card),
     focus() {
       this.focusCalls += 1;
       global.document.activeElement = this;
     },
     querySelectorAll: (selector) => {
-      if (selector === "[data-task-id]") {return cards;}
+      if (selector === "[data-task-id]") {return cards.filter((card) => card.dataset.taskId);}
       if (selector === ".sortable-selected[data-task-id]") {
-        return cards.filter((card) => card.classList.contains("sortable-selected"));
+        return cards.filter((card) => card.dataset.taskId && card.classList.contains("sortable-selected"));
       }
       return [];
     }
   };
+}
+
+function createReorderZone(rows) {
+  const zone = {
+    children: rows,
+    classList: new FakeClassList(),
+    insertBefore(row, reference) {
+      rows.splice(rows.indexOf(row), 1);
+      rows.splice(rows.indexOf(reference), 0, row);
+    },
+    getBoundingClientRect: () => ({ top: 0 })
+  };
+  zone.classList.add(TASK_ZONE_CLASS);
+  rows.forEach((row) => {
+    row.parentElement = zone;
+    row.dataset.sectionId = "";
+    row.dataset.subsectionId = "";
+    row.getBoundingClientRect = () => ({ top: rows.indexOf(row) * 20 });
+    Object.defineProperty(row, "nextElementSibling", { get: () => rows[rows.indexOf(row) + 1] });
+  });
+  return zone;
+}
+
+function setupTestPointerInput(taskList) {
+  const listeners = new Map();
+  const target = {
+    addEventListener(type, handler, capture) {
+      assert.strictEqual(capture, true);
+      listeners.set(type, handler);
+    },
+    removeEventListener(type, handler, capture) {
+      assert.strictEqual(capture, true);
+      assert.strictEqual(listeners.get(type), handler);
+      listeners.delete(type);
+    }
+  };
+  return { listeners, cleanup: setupTaskSelectionHoverReset(taskList, target) };
 }
 
 function setupTestTaskDetailsFocus() {
@@ -465,6 +506,220 @@ describe("task selection utils", () => {
     assert.deepStrictEqual([...state.taskSelectionIds], ["t1", "t2"]);
     assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
     assert.strictEqual(cards[1].classList.contains("sortable-selected"), true);
+  });
+
+  it("moves existing rows immediately on Shift+arrow while an earlier move is saving", async () => {
+    const previousTasks = state.tasksCache;
+    const previousZoom = state.zoomFilter;
+    const previousRenderNeeded = state.tasksViewNeedsRender;
+    const [selected, collapsedChild, sibling, last] = ["t1", "child", "t2", "t3"].map((id) => createFakeCard(id));
+    collapsedChild.hidden = true;
+    const footer = { dataset: {} };
+    const rows = [selected, collapsedChild, sibling, last, footer];
+    createReorderZone(rows);
+    const saved = [];
+    const queued = [];
+    const scrollCalls = [];
+    const animations = [];
+    selected.animate = (keyframes) => {
+      const completion = Promise.withResolvers();
+      const animation = {
+        keyframes,
+        finished: completion.promise,
+        canceled: false,
+        cancel() { this.canceled = true; completion.resolve(); }
+      };
+      animations.push(animation);
+      return animation;
+    };
+    selected.scrollIntoView = (options) => scrollCalls.push(options);
+    domRefs.taskList = createTaskList(rows);
+    const pointer = setupTestPointerInput(domRefs.taskList);
+    domRefs.appShell = { dataset: { activeView: "tasks" } };
+    state.tasksViewNeedsRender = false;
+    state.zoomFilter = null;
+    state.tasksCache = [
+      { id: "t1", order: 1 }, { id: "t2", order: 2 }, { id: "t3", order: 3 },
+      { id: "child", order: 1, subtaskParentId: "t1" }
+    ];
+    handleTaskSelectionClick({ target: createTarget({ card: selected }) });
+    const firstWrite = Promise.withResolvers();
+    const options = {
+      queueSelectedTaskReorder(moveUp) {
+        const promise = queueSelectedTaskReorder(moveUp, {
+          async save(updates) {
+            saved.push(Object.fromEntries(updates.map(({ id, order }) => [id, order])));
+            if (saved.length === 1) {await firstWrite.promise;}
+          }
+        });
+        queued.push(promise);
+        return promise;
+      }
+    };
+    let prevented = 0;
+    const press = (key) => handleTaskSelectionKeydown({
+      key, shiftKey: true, preventDefault: () => { prevented += 1; }
+    }, options);
+
+    try {
+      press("ArrowDown");
+      assert.deepStrictEqual(rows, [sibling, selected, collapsedChild, last, footer]);
+      assert.strictEqual(domRefs.taskList.dataset.taskHoverSuppressed, "true");
+      assert.deepStrictEqual(saved, []);
+      await Promise.resolve();
+      press("ArrowDown");
+      assert.deepStrictEqual(rows, [sibling, last, selected, collapsedChild, footer]);
+      press("ArrowDown");
+      press("ArrowUp");
+      assert.strictEqual(prevented, 4);
+      assert.deepStrictEqual(rows, [sibling, selected, collapsedChild, last, footer]);
+      assert.deepStrictEqual(saved, [{ t2: 1, t1: 2 }]);
+      assert.deepStrictEqual(getSelectedTaskIds(), ["t1"]);
+      assert.strictEqual(collapsedChild.hidden, true);
+      assert.deepStrictEqual(scrollCalls, Array(3).fill({ block: "nearest" }));
+      assert.strictEqual(animations.length, 3);
+      assert.ok(animations[0].canceled && animations[1].canceled);
+      pointer.listeners.get("pointerdown")();
+      assert.strictEqual(animations[2].canceled, false);
+      finishTaskKeyboardReorderAnimations();
+      assert.strictEqual(animations[2].canceled, true);
+    } finally {
+      pointer.cleanup();
+      finishTaskKeyboardReorderAnimations();
+      firstWrite.resolve();
+      await Promise.all(queued);
+      state.tasksCache = previousTasks;
+      state.zoomFilter = previousZoom;
+      state.tasksViewNeedsRender = previousRenderNeeded;
+    }
+    assert.deepStrictEqual(saved, [{ t2: 1, t1: 2 }, { t1: 2, t3: 3 }]);
+  });
+
+  it("restores task hover only on pointer input and cleans up the listeners", () => {
+    const list = domRefs.taskList = createTaskList([]);
+    const { listeners, cleanup } = setupTestPointerInput(list);
+    const pressArrow = (handled = true) => handleTaskSelectionKeydown({ key: "ArrowUp", shiftKey: true }, {
+      queueSelectedTaskReorder: () => handled
+    });
+    pressArrow(false);
+    assert.strictEqual(list.dataset.taskHoverSuppressed, undefined);
+    pressArrow();
+    assert.strictEqual(listeners.has("pointerover"), false);
+    listeners.get("pointermove")({ movementX: 0, movementY: 0 });
+    assert.strictEqual(list.dataset.taskHoverSuppressed, "true");
+    listeners.get("pointermove")({ movementY: 1 });
+    assert.strictEqual(list.dataset.taskHoverSuppressed, undefined);
+    pressArrow();
+    listeners.get("pointerdown")();
+    assert.strictEqual(list.dataset.taskHoverSuppressed, undefined);
+    pressArrow();
+    cleanup();
+    assert.strictEqual(list.dataset.taskHoverSuppressed, undefined);
+    assert.strictEqual(listeners.size, 0);
+  });
+
+  it("defers the keyboard refresh while Sortable owns a task row", async () => {
+    const previousTasks = state.tasksCache;
+    const previousZoom = state.zoomFilter;
+    const previousRenderNeeded = state.tasksViewNeedsRender;
+    const previousPendingSignature = state.tasksViewPendingSignature;
+    const previousDragged = Sortable.dragged;
+    const previousSetTimeout = globalThis.setTimeout;
+    const timers = [];
+    const selected = createFakeCard("first");
+    selected.scrollIntoView = () => {};
+    const rows = [selected, createFakeCard("second")];
+    createReorderZone(rows);
+    domRefs.taskList = createTaskList(rows);
+    domRefs.appShell = { dataset: { activeView: "tasks" } };
+    state.zoomFilter = null;
+    state.tasksViewNeedsRender = true;
+    state.tasksCache = [{ id: "first", order: 1 }, { id: "second", order: 2 }];
+    selectSingleTask("first");
+    globalThis.setTimeout = (callback) => timers.push(callback);
+    try {
+      await queueSelectedTaskReorder(false, { save: async () => {} });
+      assert.strictEqual(timers.length, 1);
+      Sortable.dragged = selected;
+      timers.shift()();
+      assert.strictEqual(timers.length, 1);
+      assert.strictEqual(rows[1], selected);
+      Sortable.dragged = null;
+      state.tasksViewNeedsRender = false;
+      timers.shift()();
+      assert.strictEqual(timers.length, 0);
+    } finally {
+      globalThis.setTimeout = previousSetTimeout;
+      state.tasksCache = previousTasks;
+      state.zoomFilter = previousZoom;
+      state.tasksViewNeedsRender = previousRenderNeeded;
+      state.tasksViewPendingSignature = previousPendingSignature;
+      Sortable.dragged = previousDragged;
+    }
+  });
+
+  it("leaves arrow shortcuts to text editing, modals, and other modifier combinations", () => {
+    const previousQuerySelector = global.document.querySelector;
+    const previousMenu = state.taskMenuOpenId;
+    const options = { queueSelectedTaskReorder: () => assert.fail("Unexpected reorder") };
+    const press = (overrides = {}) => handleTaskSelectionKeydown({
+      key: "ArrowUp", shiftKey: true, preventDefault: () => assert.fail("Unexpected cancellation"), ...overrides
+    }, options);
+    try {
+      press({ shiftKey: false });
+      press({ ctrlKey: true });
+      press({ metaKey: true });
+      press({ altKey: true });
+      press({ defaultPrevented: true });
+      press({ target: { tagName: "TEXTAREA" } });
+      press({ target: { isContentEditable: true } });
+      press({ target: createTarget({ notesPopover: true }) });
+      state.bulkEditActive = true;
+      press();
+      state.bulkEditActive = false;
+      state.taskMenuOpenId = "t1";
+      press();
+      state.taskMenuOpenId = "";
+      domRefs.appShell = { dataset: { globalSearchOpen: "true" } };
+      press();
+      domRefs.appShell = null;
+      global.document.querySelector = () => ({});
+      press();
+    } finally {
+      global.document.querySelector = previousQuerySelector;
+      state.taskMenuOpenId = previousMenu;
+    }
+  });
+
+  it("requires a single selected task in the Tasks list and skips the zoom anchor", () => {
+    const previousZoom = state.zoomFilter;
+    const previousDragged = Sortable.dragged;
+    const cards = [createFakeCard("parent"), createFakeCard("child")];
+    domRefs.taskList = createTaskList(cards);
+    domRefs.appShell = { dataset: { activeView: "calendar" } };
+    try {
+      selectSingleTask("parent");
+      assert.strictEqual(queueSelectedTaskReorder(true), null);
+      domRefs.appShell.dataset.activeView = "tasks";
+      Sortable.dragged = cards[0];
+      assert.strictEqual(queueSelectedTaskReorder(true), null);
+      Sortable.dragged = null;
+      state.draggingTaskId = "parent";
+      assert.strictEqual(queueSelectedTaskReorder(true), null);
+      state.draggingTaskId = null;
+      state.zoomFilter = { type: "task", taskId: "parent" };
+      assert.strictEqual(queueSelectedTaskReorder(true), null);
+      state.zoomFilter = null;
+      toggleTaskSelection("child");
+      assert.strictEqual(queueSelectedTaskReorder(true), null);
+      const otherCard = createFakeCard("other");
+      setTaskSelectionRoot(createTaskList([otherCard]));
+      selectSingleTask("other");
+      assert.strictEqual(queueSelectedTaskReorder(true), null);
+    } finally {
+      state.zoomFilter = previousZoom;
+      Sortable.dragged = previousDragged;
+    }
   });
 
   it("does not select tasks from Ctrl+A inside the notes editor", () => {

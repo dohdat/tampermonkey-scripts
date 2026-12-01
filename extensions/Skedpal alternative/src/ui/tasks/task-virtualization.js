@@ -407,6 +407,11 @@ export function shouldVirtualizeTaskList(taskCount) {
   return taskCount > TASK_VIRTUALIZATION_THRESHOLD;
 }
 
+export function hasTaskListVirtualizer(listEl) {
+  return pendingVirtualizers.some((config) => config.listEl === listEl) ||
+    Array.from(activeVirtualizers).some((virtualizer) => virtualizer.listEl === listEl);
+}
+
 export function scheduleTaskVirtualizationUpdate() {
   flushTaskViewportRows();
   scheduleGlobalUpdate();

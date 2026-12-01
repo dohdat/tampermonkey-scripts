@@ -75,7 +75,7 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(
-      css.includes(".task-card-shell:hover .task-summary-calendar,\n.task-card-shell:focus-within .task-summary-calendar,\n.task-summary-row:hover .task-summary-calendar,\n.task-summary-row:focus-within .task-summary-calendar{opacity:1;pointer-events:auto}")
+      css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-summary-calendar,\n.task-card-shell:focus-within .task-summary-calendar,\n.task-summary-row:hover:not(:where([data-task-hover-suppressed] *)) .task-summary-calendar,\n.task-summary-row:focus-within .task-summary-calendar{opacity:1;pointer-events:auto}")
     );
   });
 
@@ -1794,12 +1794,17 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge-count"'));
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge-count-header"'));
-    assert.ok(markup.includes('class="notification-toggle-badge absolute hidden h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[color:var(--color-red-600)] px-[2px] text-[10px] font-bold leading-none text-white"'));
-    assert.ok(css.includes(".notification-toggle-badge{top:calc(var(--size-3px) * -1);right:calc(var(--size-4px) * -1);"));
-    assert.ok(css.includes(".notification-toggle-badge:not(.hidden){display:grid;grid-template-columns:1fr;grid-template-rows:1fr;place-items:center}"));
-    assert.ok(css.includes(".notification-toggle-badge__count{display:grid;place-items:center;align-self:stretch;justify-self:stretch;width:100%;height:100%;font-size:11px;font-weight:var(--font-weight-bold);line-height:1;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:0}"));
-    assert.match(css, /\.notification-toggle\{[^}]*width:var\(--size-28px\);height:var\(--size-28px\)/);
-    assert.ok(css.includes(".notification-toggle-icon svg{width:var(--size-16px);height:var(--size-16px)}"));
+    assert.strictEqual(markup.match(/class="notification-toggle-badge hidden"/g)?.length, 2);
+    const badgeStyle = css.match(/\.notification-toggle-badge\{[^}]+\}/)?.[0];
+    assert.match(badgeStyle, /position:absolute;inset-block-start:0;inset-inline-end:calc\(-1 \* var\(--size-2px\)\)/);
+    assert.match(badgeStyle, /min-width:var\(--size-16px\);height:var\(--size-16px\)/);
+    assert.match(badgeStyle, /border-radius:var\(--size-999px\);background:var\(--color-red-600\);color:var\(--color-white\)/);
+    assert.match(badgeStyle, /font-size:calc\(var\(--font-size-tw-10px\) \+ var\(--size-1px\)\)/);
+    assert.ok(css.includes(".notification-toggle-badge:not(.hidden){display:grid;place-items:center}"));
+    assert.ok(css.includes(".notification-toggle-badge__count{translate:calc(var(--size-1px) / -2) calc(var(--size-1px) / -2)}"));
+    assert.match(css, /\.notification-toggle\{[^}]*width:var\(--size-35px\);height:var\(--size-35px\)/);
+    assert.ok(css.includes('.notification-toggle[aria-pressed="true"]{background:color-mix(in srgb,var(--color-sky-400) 22%,var(--color-slate-900))'));
+    assert.ok(css.includes(".notification-toggle-icon svg{width:var(--size-18px);height:var(--size-18px)}"));
     assert.ok(markup.includes('data-test-skedpal="notifications-view"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-header"'));
     assert.ok(markup.includes('data-test-skedpal="notifications-view-title"'));

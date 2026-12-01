@@ -1,6 +1,8 @@
-import { TASK_NOTES_INTERACTION_SELECTOR, domRefs } from "../constants.js";
+import { OPEN_TASK_REORDER_DIALOG_SELECTOR, TASK_NOTES_INTERACTION_SELECTOR, domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
+import { hideActiveTooltip } from "../tooltip.js";
 import { isBulkEditHoldPickerOpen } from "./task-bulk-edit-hold.js";
+import { queueSelectedTaskReorder } from "./task-selection-reorder.js";
 import {
   clearTaskSelection,
   hasTaskSelection,
@@ -21,6 +23,17 @@ function isSelectAllTaskSelectionShortcut(event) {
   if (event.altKey || event.shiftKey) {return false;}
   if (!(event.ctrlKey || event.metaKey)) {return false;}
   return event.key === "a" || event.key === "A";
+}
+
+function isTaskReorderShortcut(event) {
+  return event?.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey &&
+    (event.key === "ArrowUp" || event.key === "ArrowDown");
+}
+
+function canReorderSelectedTask(event) {
+  if (event.defaultPrevented || isEditableTaskSelectionShortcutTarget(event.target)) {return false;}
+  if (state.bulkEditActive || state.taskMenuOpenId || isGlobalSearchModalOpen()) {return false;}
+  return !document.querySelector?.(OPEN_TASK_REORDER_DIALOG_SELECTOR);
 }
 
 function isGlobalSearchModalOpen() {
@@ -55,7 +68,37 @@ function syncTaskSelectionAfterShortcut(options = {}) {
   syncTaskSelectionToDom({ prune: false });
 }
 
+function handleTaskReorderShortcut(event, reorder) {
+  if (canReorderSelectedTask(event) && reorder(event.key === "ArrowUp")) {
+    if (domRefs.taskList?.dataset) {domRefs.taskList.dataset.taskHoverSuppressed = "true";}
+    hideActiveTooltip();
+    consumeTaskSelectionShortcutEvent(event);
+  }
+}
+
+export function setupTaskSelectionHoverReset(taskList, target = window) {
+  function restoreHover() {
+    if (taskList.dataset.taskHoverSuppressed) {delete taskList.dataset.taskHoverSuppressed;}
+  }
+
+  function handlePointerMove(event) {
+    if (event.movementX || event.movementY) {restoreHover();}
+  }
+
+  target.addEventListener("pointermove", handlePointerMove, true);
+  target.addEventListener("pointerdown", restoreHover, true);
+  return () => {
+    target.removeEventListener("pointermove", handlePointerMove, true);
+    target.removeEventListener("pointerdown", restoreHover, true);
+    restoreHover();
+  };
+}
+
 export function handleTaskSelectionKeydown(event, options = {}) {
+  if (isTaskReorderShortcut(event)) {
+    handleTaskReorderShortcut(event, options.queueSelectedTaskReorder ?? queueSelectedTaskReorder);
+    return;
+  }
   if (isSelectAllTaskSelectionShortcut(event)) {
     if (isEditableTaskSelectionShortcutTarget(event.target)) {
       if (state.bulkEditActive) {
@@ -72,7 +115,11 @@ export function handleTaskSelectionKeydown(event, options = {}) {
     syncTaskSelectionAfterShortcut();
     return;
   }
-  if (event?.key !== "Escape" || event.defaultPrevented || isBulkEditHoldPickerOpen()) {return;}
+  if (event?.key === "Escape") {handleTaskSelectionEscape(event, options);}
+}
+
+function handleTaskSelectionEscape(event, options) {
+  if (event.defaultPrevented || isBulkEditHoldPickerOpen()) {return;}
   if (state.bulkEditActive) {
     event.preventDefault?.();
     options.closeBulkEditBanner?.({ restoreFocus: true, clearSelection: true });

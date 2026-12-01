@@ -591,7 +591,7 @@ describe("notifications", () => {
     assert.strictEqual(focusButton[0].dataset.taskId, "parent-a");
   });
 
-  it("counts a needs-scheduling item once in the red badge and shows affected count in the center", () => {
+  it("counts a needs-scheduling item once at the bell and shows affected count in the center", () => {
     const badge = elements.get("notification-toggle-badge");
     const content = elements.get("notification-center-content");
 
@@ -600,7 +600,7 @@ describe("notifications", () => {
 
     syncNotificationToggleState();
     assert.strictEqual(badge.classList.contains("hidden"), false);
-    assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
+    assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), false);
     assert.strictEqual(badge.textContent, "1");
 
     openNotificationCenter({ tab: "notifications" });
@@ -738,7 +738,7 @@ describe("notifications", () => {
     assert.strictEqual(badge.textContent, "1");
   });
 
-  it("counts first-occurrence unscheduled repeat tasks in the red badge", () => {
+  it("counts first-occurrence unscheduled repeat tasks at the bell", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate(2026, 3, 21, 12, 0, 0, 0);
     global.Date = class extends OriginalDate {
@@ -785,7 +785,6 @@ describe("notifications", () => {
 
       syncNotificationToggleState();
       assert.strictEqual(badge.classList.contains("hidden"), false);
-      assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
       assert.strictEqual(badge.textContent, "1");
 
       openNotificationCenter({ tab: "notifications" });
@@ -1351,7 +1350,7 @@ describe("notifications", () => {
     }
   });
 
-  it("counts a task row with multiple notification reasons once on the red badge", () => {
+  it("counts a task row with multiple notification reasons once at the bell", () => {
     const badge = elements.get("notification-toggle-badge");
     const originalDateNow = Date.now;
     const now = new Date(2026, 3, 20, 12, 0, 0);
@@ -1376,14 +1375,13 @@ describe("notifications", () => {
 
       syncNotificationToggleState();
       assert.strictEqual(badge.classList.contains("hidden"), false);
-      assert.strictEqual(badge.classList.contains("bg-[color:var(--color-red-600)]"), true);
       assert.strictEqual(badge.textContent, "1");
     } finally {
       Date.now = originalDateNow;
     }
   });
 
-  it("counts overdue deadline tasks on the red badge", () => {
+  it("counts overdue deadline tasks at the bell", () => {
     const content = elements.get("notification-center-content");
     const badge = elements.get("notification-toggle-badge");
     const originalDateNow = Date.now;

@@ -25,7 +25,7 @@ describe("task card layout styles", () => {
       css.includes(".task-complete-btn{border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-complete-btn,.task-complete-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
+      css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-complete-btn,.task-complete-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
       css.includes(".task-complete-btn__icon{display:inline-flex;align-items:center;justify-content:center;transition:none}")
@@ -43,10 +43,10 @@ describe("task card layout styles", () => {
       css.includes(".task-collapse-btn{position:absolute;left:calc(var(--size-26px) + var(--space-0-15));top:15px;z-index:1;flex:0 0 auto;transform:translateY(-50%);border-color:transparent!important;background:transparent!important;color:var(--color-slate-400);box-shadow:none;opacity:.55}")
     );
     assert.ok(
-      css.includes(".task-collapse-btn:hover{background:rgba(var(--color-lime-400-rgb),.1)!important;color:var(--color-lime-300);opacity:.9}")
+      css.includes(".task-collapse-btn:hover:not(:where([data-task-hover-suppressed] *)){background:rgba(var(--color-lime-400-rgb),.1)!important;color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-collapse-btn,.task-collapse-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
+      css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-collapse-btn,.task-collapse-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
       css.includes(".task-card-surface{margin-left:0}")
@@ -64,10 +64,16 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell:not(.task-card-shell--has-collapse) .task-drag-handle{left:calc(var(--size-26px) + var(--space-0-15))}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}")
+      css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-drag-handle,.task-drag-handle:hover:not(:where([data-task-hover-suppressed] *)),.task-drag-handle:focus-visible,.task-card--dragging .task-drag-handle,.sortable-chosen .task-drag-handle,.sortable-drag .task-drag-handle{opacity:.92;pointer-events:auto}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-drag-handle,.task-drag-handle:focus-visible{color:var(--color-lime-300)}")
+      css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-drag-handle,.task-drag-handle:focus-visible{color:var(--color-lime-300)}")
+    );
+    assert.ok(
+      css.includes("#task-list .task-card-shell:not(.sortable-selected,.task-card--dragging,.sortable-drag)>.task-drag-handle{color:var(--color-slate-400)}")
+    );
+    assert.ok(
+      css.includes("#task-list .task-card-shell.sortable-selected>.task-drag-handle{opacity:.92;pointer-events:auto;color:var(--color-lime-300)}")
     );
     assert.ok(
       css.includes(".task-drag-handle__dot{display:block;width:var(--size-6px);height:var(--size-6px);border-radius:999px;background:currentColor;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55)}")
@@ -142,7 +148,7 @@ describe("task card layout styles", () => {
       css.includes(".task-repeat-streak-badge{border:0!important;background-color:transparent;box-shadow:none;opacity:.68;transition:background-color var(--motion-base) ease,opacity var(--motion-base) ease,color var(--motion-base) ease}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-repeat-streak-badge,.task-card-shell:focus-within .task-repeat-streak-badge,.task-repeat-streak-badge:hover,.task-repeat-streak-badge:focus-visible{background-color:var(--task-repeat-streak-fill);opacity:1}")
+      css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-repeat-streak-badge,.task-card-shell:focus-within .task-repeat-streak-badge,.task-repeat-streak-badge:hover:not(:where([data-task-hover-suppressed] *)),.task-repeat-streak-badge:focus-visible{background-color:var(--task-repeat-streak-fill);opacity:1}")
     );
     const customTimeMapIcon = css.match(/\.custom-timemap-indicator\{([^}]+)\}/)?.[1] || "";
     assert.match(customTimeMapIcon, /width:var\(--size-12px\);height:var\(--size-12px\);color:var\(--color-lime-200\)/);
@@ -153,22 +159,22 @@ describe("task card layout styles", () => {
       css.includes(".task-attachments-btn{width:auto;min-width:var(--size-26px);padding:0 var(--space-0-35);gap:var(--space-0-25);border-color:transparent!important;background:transparent;color:rgba(var(--color-slate-300-rgb),.64);opacity:.6;box-shadow:none}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-attachments-btn,.task-card-shell:focus-within .task-attachments-btn,.task-attachments-btn:hover,.task-attachments-btn:focus-visible{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-200);opacity:1}")
+      css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-attachments-btn,.task-card-shell:focus-within .task-attachments-btn,.task-attachments-btn:hover:not(:where([data-task-hover-suppressed] *)),.task-attachments-btn:focus-visible{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-200);opacity:1}")
     );
     assert.ok(
-      css.includes(".task-card-shell:hover .task-attachments-btn-count,.task-card-shell:focus-within .task-attachments-btn-count,.task-attachments-btn:hover .task-attachments-btn-count,.task-attachments-btn:focus-visible .task-attachments-btn-count{background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-lime-200)}")
+      css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-attachments-btn-count,.task-card-shell:focus-within .task-attachments-btn-count,.task-attachments-btn:hover:not(:where([data-task-hover-suppressed] *)) .task-attachments-btn-count,.task-attachments-btn:focus-visible .task-attachments-btn-count{background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-lime-200)}")
     );
     assert.ok(
       css.includes('[data-test-skedpal="task-duration"]{align-items:center;justify-content:center;width:var(--size-35px);min-width:var(--size-35px);height:var(--size-26px);min-height:var(--size-26px);padding:0;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);line-height:1;opacity:.72;cursor:default;user-select:none;transition:none}')
     );
     assert.ok(
-      css.includes('.task-card-shell:is(:hover,.sortable-selected) [data-test-skedpal="task-duration"]{background:var(--color-slate-800);color:var(--color-slate-100);opacity:1}')
+      css.includes('.task-card-shell:is(:hover:not(:where([data-task-hover-suppressed] *)),.sortable-selected) [data-test-skedpal="task-duration"]{background:var(--color-slate-800);color:var(--color-slate-100);opacity:1}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="task-summary-scheduled-time"]{display:inline-flex;align-items:center;min-height:var(--size-24px);padding:0 var(--space-0-5);border-radius:var(--radius-ui-sm);background:transparent;color:rgba(var(--color-slate-300-rgb),.72);font-weight:var(--font-weight-semibold);opacity:.64;transition:color var(--motion-base) ease,opacity var(--motion-base) ease}')
     );
     assert.ok(
-      css.includes('.task-card-shell:is(:hover,:focus-within,.sortable-selected) [data-test-skedpal="task-summary-scheduled-time"],[data-test-skedpal="task-summary-scheduled-time"]:hover{background:transparent;color:var(--color-slate-100);opacity:1}')
+      css.includes('.task-card-shell:is(:hover:not(:where([data-task-hover-suppressed] *)),:focus-within,.sortable-selected) [data-test-skedpal="task-summary-scheduled-time"],[data-test-skedpal="task-summary-scheduled-time"]:hover:not(:where([data-task-hover-suppressed] *)){background:transparent;color:var(--color-slate-100);opacity:1}')
     );
     assert.ok(
       css.includes(".task-summary-status-icon{border:0!important;border-radius:var(--radius-ui-sm)!important;background:transparent!important;box-shadow:none!important}")
@@ -201,10 +207,10 @@ describe("task card layout styles", () => {
       !css.includes(".task-card--start-from-not-today{opacity:0.6}")
     );
     assert.ok(
-      css.includes(".task-card--start-from-not-today:where(:not(:hover,.sortable-selected)) .task-title-cluster > :not(.task-title-actions),")
+      css.includes(".task-card--start-from-not-today:where(:not(:hover:not(:where([data-task-hover-suppressed] *)),.sortable-selected)) .task-title-cluster > :not(.task-title-actions),")
     );
     assert.ok(
-      css.includes(".task-card--start-from-not-today:where(:not(:hover,.sortable-selected)) .task-summary-row{opacity:.6}")
+      css.includes(".task-card--start-from-not-today:where(:not(:hover:not(:where([data-task-hover-suppressed] *)),.sortable-selected)) .task-summary-row{opacity:.6}")
     );
     assert.ok(
       !css.includes(".task-card--start-from-not-today .task-details")

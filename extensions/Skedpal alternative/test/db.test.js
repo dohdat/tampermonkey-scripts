@@ -29,6 +29,7 @@ import {
   deleteChatSkill,
   trimTaskCollection
 } from "../src/data/db.js";
+import { saveTaskOrders } from "../src/data/task-orders.js";
 import {
   DB_VERSION,
   DEFAULT_WORK_TIMEMAP,
@@ -100,6 +101,33 @@ describe("db", () => {
     const saved = await saveTasks(tasks);
     assert.deepStrictEqual(saved, tasks);
     assert.deepStrictEqual(await getAllTasks(), tasks);
+  });
+
+  it("changes only task orders and preserves fields edited since the reorder was planned", async () => {
+    await saveTasks([
+      { id: "one", title: "Latest title", section: "s1", order: 1 },
+      { id: "two", title: "Other task", section: "s1", order: 2 }
+    ]);
+    await saveTaskOrders([
+      { id: "one", title: "Old title", section: "s1", order: 2 },
+      { id: "two", section: "s1", order: 1 }
+    ]);
+    assert.deepStrictEqual(await getAllTasks(), [
+      { id: "one", title: "Latest title", section: "s1", order: 2 },
+      { id: "two", title: "Other task", section: "s1", order: 1 }
+    ]);
+  });
+
+  it("rolls back the order batch if a task has moved or been deleted", async () => {
+    const task = { id: "one", section: "s1", order: 1 };
+    const moved = { id: "two", section: "s2", order: 2 };
+    await saveTasks([task, moved]);
+    for (const id of ["two", "deleted"]) {
+      await assert.rejects(saveTaskOrders([
+        { ...task, order: 2 }, { id, section: "s1", order: 1 }
+      ]), /moved or was removed/);
+      assert.deepStrictEqual(await getAllTasks(), [task, moved]);
+    }
   });
 
   it("saveTaskImage and deleteTaskImage round trip", async () => {

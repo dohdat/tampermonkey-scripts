@@ -188,7 +188,7 @@ describe("animation styles", () => {
   it("does not keep task drag handles visible from focused child controls", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".task-card-shell:hover .task-drag-handle,.task-drag-handle:hover,.task-drag-handle:focus-visible"));
+    assert.ok(css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-drag-handle,.task-drag-handle:hover:not(:where([data-task-hover-suppressed] *)),.task-drag-handle:focus-visible"));
     assert.ok(!css.includes(".task-card-shell:focus-within .task-drag-handle"));
   });
 
@@ -206,10 +206,10 @@ describe("animation styles", () => {
   it("does not keep task hover controls highlighted from focused child controls", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".task-card-shell:hover .task-complete-btn,.task-complete-btn:focus-visible"));
-    assert.ok(css.includes(".task-card-shell:hover .task-collapse-btn,.task-collapse-btn:focus-visible"));
+    assert.ok(css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-complete-btn,.task-complete-btn:focus-visible"));
+    assert.ok(css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-collapse-btn,.task-collapse-btn:focus-visible"));
     assert.ok(css.includes('[data-test-skedpal="task-duration"]{align-items:center;justify-content:center;width:var(--size-35px);min-width:var(--size-35px);height:var(--size-26px);min-height:var(--size-26px);padding:0;border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);line-height:1;opacity:.72;cursor:default;user-select:none;transition:none}'));
-    assert.ok(css.includes('.task-card-shell:is(:hover,.sortable-selected) [data-test-skedpal="task-duration"]{'));
+    assert.ok(css.includes('.task-card-shell:is(:hover:not(:where([data-task-hover-suppressed] *)),.sortable-selected) [data-test-skedpal="task-duration"]{'));
     assert.ok(!css.includes(".task-card-shell:focus-within .task-complete-btn"));
     assert.ok(!css.includes(".task-card-shell:focus-within .task-collapse-btn"));
     assert.ok(!css.includes('.task-card-shell:focus-within [data-test-skedpal="task-duration"]'));
@@ -218,7 +218,7 @@ describe("animation styles", () => {
   it("does not keep section header action strips visible from focused child controls", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".title-hover-group:hover .title-actions{opacity:1;pointer-events:auto}"));
+    assert.ok(css.includes(".title-hover-group:hover:not(:where([data-task-hover-suppressed] *)) .title-actions{opacity:1;pointer-events:auto}"));
     assert.ok(css.includes(".title-hover-group:has(.title-actions :focus-visible) .title-actions{opacity:1;pointer-events:auto}"));
     assert.ok(!css.includes(".title-hover-group:focus-within .title-actions"));
     assert.ok(!css.includes(".section-title-row:focus-within [data-test-skedpal=\"section-drag-handle\"]"));

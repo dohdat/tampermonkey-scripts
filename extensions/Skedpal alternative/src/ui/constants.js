@@ -85,7 +85,7 @@ export const FAVORITE_PREWARM_DELAY_MS = 80;
 export const REPORT_PREWARM_DELAY_MS = FAVORITE_PREWARM_DELAY_MS;
 export const DEFAULT_SUBSECTION_SHOW_WHEN_EMPTY_IN_FAVORITES = true;
 export const CALENDAR_VIEW_MODE_ANIMATION_MS = 120, CALENDAR_SCROLL_PERFORMANCE_DEBOUNCE_MS = 140;
-export const TASK_FLOATING_PANEL_ANIMATION_MS = 110;
+export const TASK_FLOATING_PANEL_ANIMATION_MS = 110, TASK_KEYBOARD_REORDER_ANIMATION_MS = 120, TASK_KEYBOARD_REORDER_REFRESH_DELAY_MS = 180;
 export const TASK_VIRTUALIZATION_THRESHOLD = TWELVE, TASK_VIEWPORT_ROW_BUFFER_PX = 240, INACTIVE_VIEW_RELEASE_DELAY_MS = 1500;
 export const TASK_VIRTUALIZATION_BUFFER_MULTIPLIER = 0.35;
 export const SUBSECTION_ACTION_COUNT = SIX;
@@ -252,7 +252,7 @@ export const TASK_ZONE_CLASS = "task-drop-zone", TASK_ZOOM_ENTER_CLASS = "task-z
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder", TASK_DRAG_HIDDEN_CLASS = "task-drag-hidden";
 export const TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS = "min-h-8";
 export const TASK_SORT_GROUP = "tasks-board", TASK_SORTABLE_STYLE_ID = "task-sortable-styles", SECTION_SORTABLE_STYLE_ID = "section-sortable-styles";
-export const TASK_CARD_SELECTOR = "[data-task-id]", TASK_CARD_DETAILS_SELECTOR = '[data-test-skedpal="task-details"]';
+export const TASK_CARD_SELECTOR = "[data-task-id]", TASK_CARD_DETAILS_SELECTOR = '[data-test-skedpal="task-details"]', TASK_HOVER_SUPPRESSED_SELECTOR = "[data-task-hover-suppressed]", OPEN_TASK_REORDER_DIALOG_SELECTOR = 'dialog[open], [aria-modal="true"]:not(dialog):not(.hidden):not([aria-hidden="true"]):not([hidden])';
 export const TASK_SELECTING_ACTION_SELECTOR = '[data-test-skedpal="task-details-toggle"], [data-toggle-task-collapse], [data-task-menu-toggle]';
 export const TASK_SELECTED_CLASS = "sortable-selected", TASK_SELECTION_MIN_COUNT = TWO;
 export const TASK_SUBTASK_DROP_MIDDLE_BAND_RATIO = 0.65, TASK_SUBTASK_DROP_EDGE_BAND_DIVISOR = TWO, TASK_SUBTASK_DROP_BODY_HORIZONTAL_RATIO = 0.25, TASK_SUBTASK_DROP_REORDER_ZONE_MAX_PX = 96;

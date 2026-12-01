@@ -2,7 +2,6 @@ import { getAllTasks, getAllTimeMaps, saveTask, saveTaskTemplate } from "../../d
 import {
   DEFAULT_TASK_REPEAT,
   TASK_DURATION_STEP_MIN,
-  TASK_CACHE_UPDATED_EVENT,
   domRefs
 } from "../constants.js";
 import {
@@ -93,7 +92,7 @@ import { requestReschedule } from "./reschedule-request.js";
 import { applyRescheduleTaskUpdates, refreshTasksAfterReschedule } from "./reschedule-refresh.js";
 import { cancelQueuedTasksUpdatedRefresh, queueTasksUpdatedRefresh } from "./tasks-updated-refresh.js";
 import { handleRepeatOccurrenceCompleteAction, handleRepeatOccurrenceRemoveAction } from "./repeat-occurrence-actions.js";
-import { renderTimeMapsAndTasks } from "./task-view-refresh.js";
+import { emitTaskCacheUpdated, renderTimeMapsAndTasks } from "./task-view-refresh.js";
 import {
   buildDescendantTaskUpdates,
   buildParsedTaskFormValues,
@@ -128,14 +127,6 @@ const {
   calendarRescheduleVeil,
   scheduleSummary
 } = domRefs;
-
-function emitTaskCacheUpdated() {
-  if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
-  const event = typeof CustomEvent === "function"
-    ? new CustomEvent(TASK_CACHE_UPDATED_EVENT)
-    : { type: TASK_CACHE_UPDATED_EVENT };
-  globalThis.window.dispatchEvent(event);
-}
 
 export {
   resetTaskForm,
@@ -597,7 +588,7 @@ function handleTasksUpdated() {
 
 let tasksUpdatedCleanup = null;
 
-function initTasksUpdatedListener() {
+export function initTasksUpdatedListener() {
   if (tasksUpdatedCleanup) {return;}
   window.addEventListener("skedpal:tasks-updated", handleTasksUpdated);
   tasksUpdatedCleanup = () => {
@@ -606,14 +597,8 @@ function initTasksUpdatedListener() {
   };
 }
 
-export function initTasksUpdatedListenerForTest() {
-  initTasksUpdatedListener();
-}
-
 export function cleanupTasksUpdatedListener() {
   if (!tasksUpdatedCleanup) {return;}
   tasksUpdatedCleanup();
   tasksUpdatedCleanup = null;
 }
-
-initTasksUpdatedListener();

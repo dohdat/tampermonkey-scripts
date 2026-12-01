@@ -1,4 +1,4 @@
-import { domRefs } from "../constants.js";
+import { TASK_CACHE_UPDATED_EVENT, domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { renderBreadcrumb } from "../navigation.js";
 import { renderCalendar } from "../calendar.js";
@@ -7,6 +7,14 @@ import { renderTaskReminderBadge } from "./task-reminders.js";
 import { renderTasks } from "./tasks-render.js";
 import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { refreshTodayView, renderTodayView } from "./today-view.js";
+
+export function emitTaskCacheUpdated() {
+  if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
+  const event = typeof CustomEvent === "function"
+    ? new CustomEvent(TASK_CACHE_UPDATED_EVENT)
+    : { type: TASK_CACHE_UPDATED_EVENT };
+  globalThis.window.dispatchEvent(event);
+}
 
 export function isTasksViewActive() {
   return domRefs.appShell?.dataset?.activeView === "tasks";

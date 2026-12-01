@@ -1,6 +1,8 @@
 export const TASK_NOTES_ALLOWED_TAGS = Object.freeze({
   a: "a",
+  aside: "aside",
   b: "strong",
+  blockquote: "blockquote",
   br: "br",
   code: "code",
   del: "s",
@@ -62,22 +64,42 @@ export const TASK_NOTES_AUTOLINK_TRAILING_PUNCTUATION = /[.,!?;:]+$/u;
 export const TASK_NOTES_AUTOLINK_WRAPPED_TRAILING_PUNCTUATION = /[)\]}]+$/u;
 
 export const TASK_NOTES_PLACEHOLDER = "Add notes...";
+export const TASK_NOTES_STYLED_TEXT_TAGS = Object.freeze({ quote: "blockquote", callout: "aside" });
+export const TASK_NOTES_TEXT_BLOCK_TYPES = Object.freeze(["paragraph", "header", ...Object.keys(TASK_NOTES_STYLED_TEXT_TAGS)]);
+export const TASK_NOTES_TEXT_BLOCK_SELECTOR = ".ce-paragraph,.ce-header,.task-notes-text-block";
+export const TASK_NOTES_QUOTE_ICON = '<svg aria-hidden="true" data-test-skedpal="task-notes-quote-tool-icon" viewBox="0 0 20 20" fill="currentColor"><path d="M8.5 5.5H7a4 4 0 0 0-4 4V14h6V9.5H5a2 2 0 0 1 2-2h1.5zm8 0H15a4 4 0 0 0-4 4V14h6V9.5h-4a2 2 0 0 1 2-2h1.5z"/></svg>';
+export const TASK_NOTES_CALLOUT_ICON = '<svg aria-hidden="true" data-test-skedpal="task-notes-callout-tool-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M10 9.5v4m0-7v.25"/></svg>';
+export const TASK_NOTES_EXPANDED_ATTRIBUTE = "data-notes-expanded";
+export const TASK_NOTES_DIALOG_TEST_ID = "notes-focus-dialog";
+export const TASK_NOTES_OPEN_DIALOG_SELECTOR = `[data-test-skedpal="${TASK_NOTES_DIALOG_TEST_ID}"]:modal`;
+export const TASK_NOTES_DIALOG_CONTAINED_EVENTS = Object.freeze([
+  "pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "keydown"
+]);
 export const TASK_NOTES_CHECKLIST_STYLE = "checklist";
 export const TASK_NOTES_DEFAULT_HEADER_LEVEL = 2;
 export const TASK_NOTES_BULK_TOOLBAR_TEST_ID = "task-notes-bulk-toolbar";
 export const TASK_NOTES_BULK_HANDLE_TEST_ID = "task-notes-bulk-convert";
 export const TASK_NOTES_BLOCK_SETTINGS_SELECTOR = ".ce-settings";
 export const TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR = `${TASK_NOTES_BLOCK_SETTINGS_SELECTOR} .ce-popover--opened`;
+export const TASK_NOTES_INLINE_TOOLBAR_SELECTOR = ".ce-inline-toolbar";
+export const TASK_NOTES_INLINE_TOOLBAR_BUTTON_SELECTOR = `${TASK_NOTES_INLINE_TOOLBAR_SELECTOR} button`;
+export const TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR = `${TASK_NOTES_INLINE_TOOLBAR_SELECTOR} .ce-popover--inline.ce-popover--opened`;
+export const TASK_NOTES_OPEN_INLINE_CONVERSION_SELECTOR = `${TASK_NOTES_INLINE_TOOLBAR_SELECTOR} .ce-popover--nested.ce-popover--opened:has([data-item-name])`;
 export const TASK_NOTES_BULK_CONTROLS_SELECTOR = `[data-test-skedpal="${TASK_NOTES_BULK_HANDLE_TEST_ID}"],[data-test-skedpal="${TASK_NOTES_BULK_TOOLBAR_TEST_ID}"] ${TASK_NOTES_BLOCK_SETTINGS_SELECTOR}`;
 export const TASK_NOTES_LIST_STYLE_ATTRIBUTE = "data-notes-list-style";
 export const TASK_NOTES_NATIVE_BLOCK_ACTIONS = Object.freeze(["move-up", "move-down", "delete"]);
+export const TASK_NOTES_DUPLICATE_ACTION = "duplicate";
 export const TASK_NOTES_BLOCK_HANDLE_SELECTOR = ".ce-toolbar__settings-btn";
 export const TASK_NOTES_BLOCK_TOOLBAR_SELECTOR = ".ce-toolbar";
 export const TASK_NOTES_BULK_TOOLBAR_TOP = "--task-notes-bulk-toolbar-top";
 export const TASK_NOTES_BULK_ALL_ATTRIBUTE = "data-notes-all-selected";
 export const TASK_NOTES_ROW_MIDPOINT = 0.5;
 export const TASK_NOTES_REDACTOR_SELECTOR = ".codex-editor__redactor";
+export const TASK_NOTES_TEXT_INPUT_SELECTOR = '[contenteditable="true"],.ce-code__textarea';
+export const TASK_NOTES_HISTORY_LIMIT = 50;
 export const TASK_NOTES_EDITOR_BLOCK_SELECTOR = `:scope > .codex-editor > ${TASK_NOTES_REDACTOR_SELECTOR} > .ce-block`;
-export const TASK_NOTES_CONVERTIBLE_CONTENT_SELECTOR = ":scope > .ce-block__content > :is(.ce-paragraph,.ce-header,.cdx-list)";
-export const TASK_NOTES_BLOCK_SELECTION_START_SELECTOR = ".ce-paragraph,.ce-header,.cdx-list:not(.cdx-list-checklist)";
+export const TASK_NOTES_BLOCK_CONTENT_SELECTOR = `:scope > .ce-block__content > :is(${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list,.ce-code)`;
+export const TASK_NOTES_CODE_CONTENT_SELECTOR = ".ce-code";
+export const TASK_NOTES_BLOCK_SELECTION_START_SELECTOR = `${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list:not(.cdx-list-checklist)`;
 export const TASK_NOTES_LIST_ROW_SELECTOR = ".cdx-list__item";
+export const TASK_NOTES_LIST_CHILDREN_SELECTOR = ".cdx-list__item-children";

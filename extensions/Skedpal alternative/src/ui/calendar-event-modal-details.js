@@ -246,6 +246,7 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
   const cleanupScrollPreservation = setupCalendarEventNotesScrollPreservation(value);
   const editorActions = mountTaskNotesEditorJs({
     holder,
+    keyboardScope: value,
     task,
     initialHtml: renderTaskNotesHtml(task?.notes || ""),
     onNotesChange: (notes) => {

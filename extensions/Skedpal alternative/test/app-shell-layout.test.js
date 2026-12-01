@@ -427,31 +427,31 @@ describe("app shell layout", () => {
       !css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]) .calendar-event-modal__detail-row')
     );
     assert.ok(
-      css.includes('.calendar-event-modal__detail-value--notes-editor:not(:popover-open)>.calendar-event-modal__notes-editor{')
+      css.includes('.calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor{')
     );
     assert.ok(
       css.includes('.notes-focus-panel>.task-notes-editorjs[data-notes-empty="true"]+.task-notes-section__actions{display:flex}')
     );
     assert.ok(
-      css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open)>.task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}")
     );
     assert.ok(
       !css.includes('.calendar-event-modal__panel:has([data-test-skedpal="calendar-event-modal-notes-expand"]')
     );
     assert.ok(
-      css.includes('.notes-focus-panel:popover-open::backdrop{background:rgba(var(--color-slate-950-rgb),.22);backdrop-filter:blur(var(--size-6px));pointer-events:auto}')
+      css.includes('.notes-focus-dialog:modal::backdrop{background:rgba(var(--color-slate-950-rgb),.22);backdrop-filter:blur(var(--size-6px));pointer-events:auto}')
     );
     assert.ok(
       !css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar{transform:")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open) .ce-toolbar__actions{right:auto!important;left:calc(var(--calendar-event-notes-toolbar-gutter) * -1)!important}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) .ce-toolbar__actions{right:auto!important;left:calc(var(--calendar-event-notes-toolbar-gutter) * -1)!important}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open)>.calendar-event-modal__notes-editor>.codex-editor:has(.ce-popover--opened){z-index:var(--z-toolbar)}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor>.codex-editor:has(.ce-popover--opened){z-index:var(--z-toolbar)}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__detail-value--notes-editor:not(:popover-open) :is(.ce-settings,.ce-toolbox)>.ce-popover>.ce-popover__container{left:0;top:auto;bottom:calc(100% + var(--offset-from-target))}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) :is(.ce-settings,.ce-toolbox)>.ce-popover>.ce-popover__container{left:0;top:auto;bottom:calc(100% + var(--offset-from-target))}")
     );
     assert.match(css, /\.calendar-event-modal__panel\{[^}]*max-width:var\(--size-360px\)/);
     assert.match(css, /\.calendar-event-modal__header\{[^}]*display:flex;flex-direction:column/);
@@ -461,9 +461,9 @@ describe("app shell layout", () => {
     assert.match(css, /\.calendar-event-modal__timing\{[^}]*display:grid/);
     assert.match(css, /\.calendar-event-modal__body\{[^}]*overflow-y:auto/);
     assert.match(css, /\.calendar-event-modal__body\{[^}]*overflow-x:hidden/);
-    assert.match(css, /\.calendar-event-modal__detail-value--notes-editor:not\(:popover-open\)\{container-type:inline-size\}/);
-    assert.match(css, /\.calendar-event-modal__detail-value--notes-editor:not\(:popover-open\) \.ce-settings \.ce-popover\{--width:50cqi\}/);
-    assert.match(css, /\.calendar-event-modal__detail-value--notes-editor:not\(:popover-open\) \.ce-settings \.ce-popover--nested>\.ce-popover__container\{left:calc\(var\(--width\) - var\(--nested-popover-overlap\)\)\}/);
+    assert.match(css, /\.calendar-event-modal__detail-value--notes-editor:not\(\[data-notes-expanded\]\)\{container-type:inline-size\}/);
+    assert.match(css, /\.calendar-event-modal__detail-value--notes-editor:not\(\[data-notes-expanded\]\) \.ce-settings \.ce-popover\{--width:50cqi\}/);
+    assert.match(css, /\.calendar-event-modal__detail-value--notes-editor:not\(\[data-notes-expanded\]\) \.ce-settings \.ce-popover--nested>\.ce-popover__container\{left:calc\(var\(--width\) - var\(--nested-popover-overlap\)\)\}/);
     assert.match(css, /\.calendar-event-modal__detail-row--external-link>\.calendar-event-modal__detail-icon\{line-height:var\(--line-height-base\);block-size:1lh/);
     assert.match(css, /\.calendar-event-modal__detail-row--multiline>\.calendar-event-modal__detail-value\{grid-column:1\/-1/);
     assert.match(css, /\.calendar-event-modal__menu\{[^}]*position-try-fallbacks:flip-block/);

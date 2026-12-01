@@ -28,9 +28,15 @@ class FakeElement {
   }
 
   appendChild(child) {
+    return this.insertBefore(child, null);
+  }
+
+  insertBefore(child, reference) {
+    child.remove();
     child.parentElement = this;
     child.parentNode = this;
-    this.children.push(child);
+    const index = reference ? this.children.indexOf(reference) : this.children.length;
+    this.children.splice(index, 0, child);
     return child;
   }
 
@@ -43,6 +49,8 @@ class FakeElement {
   remove() {
     if (this.parentElement) {
       this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+      this.parentElement = null;
+      this.parentNode = null;
     }
   }
 
@@ -161,6 +169,10 @@ describe("calendar event modal details", () => {
         node.ownerDocument = global.document;
         node.showPopover = () => { node.popoverOpen = true; };
         node.hidePopover = () => { node.popoverOpen = false; };
+        if (tagName === "dialog") {
+          node.showModal = () => { node.open = true; };
+          node.close = () => { node.open = false; };
+        }
         return node;
       },
       querySelectorAll: () => [],
@@ -481,12 +493,15 @@ describe("calendar event modal details", () => {
       assert.strictEqual(expandButton.attributes["aria-label"], "Restore notes");
       assert.notStrictEqual(expandButton.children[0].innerHTML, expandIcon);
       assert.strictEqual(findByTestId(notesRow, "task-notes-editorjs")[0], editorHolder);
-      assert.strictEqual(editorHolder.parentElement.popoverOpen, true);
+      const [dialog] = findByTestId(notesRow, "notes-focus-dialog");
+      assert.strictEqual(dialog.open, true);
+      assert.strictEqual(editorHolder.parentElement.parentElement, dialog);
       assert.ok(findByTestId(notesRow, "notes-focus-header")[0]);
       focused = false;
       global.document.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
       assert.strictEqual(focused, true);
-      assert.strictEqual(editorHolder.parentElement.popoverOpen, false);
+      assert.strictEqual(dialog.open, false);
+      assert.strictEqual(findByTestId(notesRow, "notes-focus-dialog").length, 0);
       assert.strictEqual(global.document.keydown, null);
       assert.strictEqual(expandButton.attributes["aria-expanded"], "false");
       assert.strictEqual(expandButton.children[0].innerHTML, expandIcon);

@@ -211,7 +211,8 @@ export function buildTaskNotesActions({ task, editorActions }) {
     event.stopPropagation();
     menu.hidePopover?.();
     if (typeof editorActions.clearNotes === "function") {
-      await editorActions.clearNotes();
+      trigger.focus?.({ preventScroll: true });
+      await editorActions.clearNotes({ focus: true });
       return;
     }
     await updateTaskNotesDraft(task, "");
@@ -259,6 +260,7 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
   const titleDeferral = setupTaskNotesTitleDeferral(task, taskCard);
   const editorCleanup = mountTaskNotesEditorJs({
     holder,
+    keyboardScope: bodyWrap,
     task,
     initialHtml: notesHtml,
     onNotesChange: (notes) => previewTaskNotesDraft(task, notes, { deferTitleUpdates: titleDeferral.defer() }),

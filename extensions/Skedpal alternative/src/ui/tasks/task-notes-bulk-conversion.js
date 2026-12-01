@@ -1,6 +1,9 @@
 import { TASK_NOTES_CHECKLIST_SELECTION } from "../constants.js";
-import { isTaskNotesSelectAllShortcut } from "./task-notes-checklist-selection.js";
+import { readNotesDeletionSelection } from "./task-notes-bulk-deletion.js";
+import { insertTaskNotesCopies } from "./task-notes-duplicate.js";
+import { createTaskNotesSelectAll } from "./task-notes-select-all.js";
 import {
+  TASK_NOTES_BLOCK_CONTENT_SELECTOR,
   TASK_NOTES_BLOCK_HANDLE_SELECTOR,
   TASK_NOTES_BLOCK_SETTINGS_SELECTOR,
   TASK_NOTES_BLOCK_TOOLBAR_SELECTOR,
@@ -8,15 +11,17 @@ import {
   TASK_NOTES_BULK_HANDLE_TEST_ID,
   TASK_NOTES_BULK_TOOLBAR_TEST_ID,
   TASK_NOTES_BULK_TOOLBAR_TOP,
-  TASK_NOTES_CONVERTIBLE_CONTENT_SELECTOR,
+  TASK_NOTES_CODE_CONTENT_SELECTOR,
   TASK_NOTES_DEFAULT_HEADER_LEVEL,
+  TASK_NOTES_DUPLICATE_ACTION,
   TASK_NOTES_EDITOR_BLOCK_SELECTOR,
   TASK_NOTES_LIST_ROW_SELECTOR,
   TASK_NOTES_LIST_STYLE_ATTRIBUTE,
   TASK_NOTES_NATIVE_BLOCK_ACTIONS,
   TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR,
-  TASK_NOTES_REDACTOR_SELECTOR,
-  TASK_NOTES_ROW_MIDPOINT
+  TASK_NOTES_ROW_MIDPOINT,
+  TASK_NOTES_TEXT_BLOCK_SELECTOR,
+  TASK_NOTES_TEXT_BLOCK_TYPES
 } from "./task-notes-constants.js";
 
 const CHECKLIST_MARKER_SELECTOR = `[data-test-skedpal="${TASK_NOTES_CHECKLIST_SELECTION.selectionTestId}"]`;
@@ -40,7 +45,7 @@ function readNotesRange(holder) {
 }
 
 function readSelectedInlineLines(content, range) {
-  if (!content.matches(".ce-paragraph,.ce-header") || !content.querySelector("br")) {return null;}
+  if (!content.matches(TASK_NOTES_TEXT_BLOCK_SELECTOR) || !content.querySelector("br")) {return null;}
   return getInlineLineRanges(content.ownerDocument, content).flatMap((line, index) => {
     const end = range.comparePoint(line.endContainer, line.endOffset);
     const start = range.comparePoint(line.startContainer, line.startOffset);
@@ -49,7 +54,7 @@ function readSelectedInlineLines(content, range) {
 }
 
 function readNotesTarget(block, range, allSelected) {
-  const content = block.querySelector(TASK_NOTES_CONVERTIBLE_CONTENT_SELECTOR);
+  const content = block.querySelector(TASK_NOTES_BLOCK_CONTENT_SELECTOR);
   if (!content) {return [];}
   if (allSelected || block.classList.contains("ce-block--selected")) {return [{ block, content, selectedRows: null }];}
   const checklistRows = readChecklistRows(content);
@@ -127,25 +132,24 @@ function convertList(data, selectedRows, format) {
 }
 
 function convertSelectedListItems(items, format) {
-  if (format === "paragraph" || format === "header") {
+  if (TASK_NOTES_TEXT_BLOCK_TYPES.includes(format)) {
     return convertInlineLines(flattenListItems(items), format);
   }
   return [convertListItems(items, format)];
 }
 
 function convertInlineLines(lines, format) {
-  if (format === "paragraph") {return [{ type: format, data: { text: lines.join("<br>") } }];}
-  const nonemptyLines = lines.filter((content) => content.trim());
   if (format === "header") {
-    return nonemptyLines.map((text) => ({ type: format, data: { text, level: TASK_NOTES_DEFAULT_HEADER_LEVEL } }));
+    return lines.filter((text) => text.trim()).map((text) => ({ type: format, data: { text, level: TASK_NOTES_DEFAULT_HEADER_LEVEL } }));
   }
-  const items = nonemptyLines.map((content) => ({ content, meta: {}, items: [] }));
+  if (TASK_NOTES_TEXT_BLOCK_TYPES.includes(format)) {return [{ type: format, data: { text: lines.join("<br>") } }];}
+  const items = lines.filter((content) => content.trim()).map((content) => ({ content, meta: {}, items: [] }));
   return items.length ? [convertListItems(items, format)] : [];
 }
 
 function convertNotesBlock(document, saved, selectedRows, format) {
   if (saved.tool === "list") {return convertList(saved.data, selectedRows, format);}
-  if (saved.tool === format) {return [];}
+  if (!TASK_NOTES_TEXT_BLOCK_TYPES.includes(saved.tool) || saved.tool === format) {return [];}
   return groupSelectedRows(splitInlineHtml(document, saved.data.text), selectedRows).flatMap(({ items, shouldConvert }) => (
     shouldConvert
       ? convertInlineLines(items, format)
@@ -157,7 +161,7 @@ async function prepareConversions(document, blocks, targets, format) {
   return Promise.all(targets.map(async ({ block, selectedRows }) => {
     const api = blocks.getById(block.dataset.id);
     const saved = await api?.save();
-    return { block, id: api?.id, replacements: saved ? convertNotesBlock(document, saved, selectedRows, format) : [] };
+    return { id: api?.id, replacements: saved ? convertNotesBlock(document, saved, selectedRows, format) : [] };
   }));
 }
 
@@ -175,6 +179,30 @@ function applyConversions(editor, conversions) {
     }
   }
   if (lastBlock) {editor.caret.setToBlock(lastBlock, "end");}
+  return Boolean(lastBlock);
+}
+
+function copySelectedRows(document, { tool, data }, selectedRows) {
+  if (!selectedRows) {return { type: tool, data: structuredClone(data) };}
+  if (tool === "list") {
+    const items = selectedRows.map((index) => data.items[index]);
+    return { type: tool, data: structuredClone({ ...data, items }) };
+  }
+  const lines = splitInlineHtml(document, data.text);
+  return { type: tool, data: { ...data, text: selectedRows.map((index) => lines[index]).join("<br>") } };
+}
+
+async function prepareDuplicates(document, blocks, targets) {
+  const copies = await Promise.all(targets.map(async ({ block, selectedRows }) => {
+    const saved = await blocks.getById(block.dataset.id)?.save();
+    return saved ? copySelectedRows(document, saved, selectedRows) : null;
+  }));
+  if (copies.some((copy) => !copy)) {return null;}
+  return { copies, afterId: targets[targets.length - 1].block.dataset.id };
+}
+
+function getMenuTarget(targets) {
+  return targets.find(({ content }) => !content.matches(TASK_NOTES_CODE_CONTENT_SELECTOR)) ?? targets[0];
 }
 
 function getSelectionRowRect(document, { content, selectedRows }, fallback) {
@@ -266,7 +294,7 @@ function installSelectionListeners(holder, handlers) {
 
 function readConversionFormat(item) {
   const name = item.dataset.itemName;
-  if (name === "paragraph" || name === "header") {return name;}
+  if (TASK_NOTES_TEXT_BLOCK_TYPES.includes(name)) {return name;}
   if (name !== "list") {return null;}
   return item.querySelector(`[${TASK_NOTES_LIST_STYLE_ATTRIBUTE}]`)?.getAttribute(TASK_NOTES_LIST_STYLE_ATTRIBUTE);
 }
@@ -288,7 +316,7 @@ function createNativeBulkSettings(holder, getEditor) {
   function toggle(targets) {
     if (holder.querySelector(TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR)) {close(); return;}
     const editor = getEditor();
-    const id = targets[0]?.block.dataset.id;
+    const id = getMenuTarget(targets)?.block.dataset.id;
     if (!editor?.toolbar || !id) {return;}
     release();
     const restoreBlocks = targets.filter(({ selectedRows }) => !selectedRows).map(({ block }) =>
@@ -306,7 +334,20 @@ function createNativeBulkSettings(holder, getEditor) {
   return { toggle, close, release, contains, get active() { return Boolean(releaseHighlights); } };
 }
 
-function createConversionControlHandlers(holder, toolbar, settings, { openSettings, clearSelection, convert }) {
+function isDeleteNotesShortcut(event, holder, settings) {
+  return (event.key === "Backspace" || event.key === "Delete")
+    && !event.defaultPrevented && !event.isComposing && !settings.active
+    && holder.contains(event.target) && !event.target?.matches?.("input");
+}
+
+function getNotesDeletion(event, holder, settings, onDelete) {
+  if (!onDelete || !isDeleteNotesShortcut(event, holder, settings)) {return null;}
+  if (holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE)) {return () => onDelete(null);}
+  const selection = readNotesDeletionSelection(holder, CHECKLIST_MARKER_SELECTOR);
+  return selection.size ? () => onDelete(selection) : null;
+}
+
+function createConversionControlHandlers(holder, toolbar, settings, { openSettings, clearSelection, convert, duplicate, onDelete }) {
   function controlMousedown(event) {
     if (toolbar.handle?.contains(event.target) || settings.contains(event.target)) {event.stopImmediatePropagation();}
   }
@@ -317,9 +358,9 @@ function createConversionControlHandlers(holder, toolbar, settings, { openSettin
     const item = event.target.closest("[data-item-name]");
     if (!item) {return;}
     const format = readConversionFormat(item);
-    if (format) {
+    if (format || item.dataset.itemName === TASK_NOTES_DUPLICATE_ACTION) {
       event.stopImmediatePropagation();
-      await convert(format);
+      await (format ? convert(format) : duplicate());
       return;
     }
     if (TASK_NOTES_NATIVE_BLOCK_ACTIONS.includes(item.dataset.itemName)) {
@@ -345,6 +386,12 @@ function createConversionControlHandlers(holder, toolbar, settings, { openSettin
 
   function controlKeydown(event) {
     const handle = toolbar.handle;
+    const remove = getNotesDeletion(event, holder, settings, onDelete);
+    if (remove) {
+      dismissFromKeyboard(event);
+      void remove();
+      return;
+    }
     if (event.key === "Escape" && settings.active && holder.contains(event.target)) {
       dismissFromKeyboard(event);
       return;
@@ -366,34 +413,15 @@ function isForwardTabFromHolder(event, holder) {
   return event.target === holder && event.key === "Tab" && !event.shiftKey;
 }
 
-function selectAllNotesBlocks(holder, event) {
-  const redactor = event.target === holder
-    ? holder.querySelector(TASK_NOTES_REDACTOR_SELECTOR)
-    : event.target?.closest?.(TASK_NOTES_REDACTOR_SELECTOR);
-  if (!redactor) {return false;}
-  event.preventDefault();
-  event.stopPropagation();
-  holder.setAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE, "");
-  const document = holder.ownerDocument;
-  const range = document.createRange();
-  range.selectNodeContents(redactor);
-  holder.focus({ preventScroll: true });
-  const selection = document.getSelection();
-  selection.removeAllRanges();
-  selection.addRange(range);
-  return true;
-}
-
-export function setupTaskNotesBulkConversion(holder, getEditor) {
+export function setupTaskNotesBulkConversion(holder, getEditor, { onBlockMutation, onDelete } = {}) {
   const document = holder.ownerDocument;
   if (!document?.getSelection || !holder.querySelector) {return () => {};}
-  const toolbar = createBulkToolbar(holder);
+  const toolbar = createBulkToolbar(holder), selectAll = createTaskNotesSelectAll(holder, getEditor);
   const settings = createNativeBulkSettings(holder, getEditor);
-  let targets = [];
-  let converting = false;
-  let disposed = false;
+  let targets = [], editing = false;
 
   function clearSelection() {
+    selectAll.reset();
     if (holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE)) {
       holder.removeAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE);
       if (readNotesRange(holder)) {document.getSelection().removeAllRanges();}
@@ -410,17 +438,18 @@ export function setupTaskNotesBulkConversion(holder, getEditor) {
   function handlePointerDown(event) {
     if (isControl(event.target)) {return;}
     if (settings.active || !holder.contains(event.target) || holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE)) {clearSelection();}
+    else {selectAll.reset();}
   }
 
   function positionControl() {
-    if (targets.length) {toolbar.show(targets[0]);}
+    if (targets.length) {toolbar.show(getMenuTarget(targets));}
     else {toolbar.hide();}
   }
 
   function updateSelection() {
-    if (converting || settings.active || isControl(document.activeElement)) {return;}
+    if (editing || settings.active || isControl(document.activeElement)) {return;}
     if (!toolbar.handle && !holder.contains(document.activeElement)) {return;}
-    targets = readNotesSelection(holder);
+    targets = selectAll.isTextSelected() ? [] : readNotesSelection(holder);
     positionControl();
   }
 
@@ -432,36 +461,41 @@ export function setupTaskNotesBulkConversion(holder, getEditor) {
       clearSelection();
       return;
     }
-    if (isTaskNotesSelectAllShortcut(event) && selectAllNotesBlocks(holder, event)) {updateSelection();}
+    if (selectAll.handleKeydown(event)) {updateSelection();}
   }
 
-  async function handleConvert(format) {
+  async function editSelection(prepare, apply) {
     const editor = getEditor();
-    if (!editor?.blocks || converting) {return;}
-    converting = true;
+    if (!editor?.blocks || editing || !targets.length) {return;}
+    editing = true;
+    const selection = targets;
     try {
-      const conversions = await prepareConversions(document, editor.blocks, targets, format);
-      if (disposed || !conversions.every(({ block }) => holder.contains(block))) {return;}
+      const edit = await prepare(document, editor.blocks, selection);
+      if (selection !== targets || !selection.every(({ block }) => holder.contains(block))) {return;}
       clearSelection();
-      applyConversions(editor, conversions);
+      if (edit && apply(editor, edit)) {onBlockMutation?.();}
     } catch (error) {
       clearSelection();
-      console.warn("Failed to convert selected task notes.", error);
+      console.warn("Failed to edit selected task notes.", error);
     } finally {
-      converting = false;
+      editing = false;
     }
   }
 
   const removeListeners = installSelectionListeners(holder, {
     ...createConversionControlHandlers(holder, toolbar, settings, {
-      openSettings: () => settings.toggle(targets), clearSelection, convert: handleConvert
+      openSettings: () => settings.toggle(targets), clearSelection, onDelete,
+      convert: (format) => editSelection(
+        (document, blocks, selection) => prepareConversions(document, blocks, selection, format), applyConversions
+      ),
+      duplicate: () => editSelection(prepareDuplicates, (editor, { copies, afterId }) => insertTaskNotesCopies(editor, copies, afterId))
     }),
     pointerdown: handlePointerDown, update: updateSelection, keydown: handleKeydown,
     scroll: positionControl
   });
-  return () => {
-    disposed = true;
+  function cleanup() {
     removeListeners();
     clearSelection();
-  };
+  }
+  return Object.assign(cleanup, { clearSelection });
 }

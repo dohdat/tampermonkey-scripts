@@ -1380,6 +1380,19 @@ describe("calendar event modal", () => {
     initCalendarEventModal();
     openCalendarEventModal(eventMeta);
 
+    let notesExpanded = true;
+    const querySelector = refs.modal.querySelector?.bind(refs.modal);
+    refs.modal.querySelector = (selector) => {
+      if (selector === '[data-test-skedpal="notes-focus-dialog"]:modal') {return notesExpanded ? {} : null;}
+      return querySelector?.(selector);
+    };
+    for (const key of ["e", "Escape"]) {
+      await refs.documentListeners.keydown({ key, target: { tagName: "DIV" } });
+    }
+    assert.strictEqual(dispatchedWindowEvents.length, 0);
+    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
+    notesExpanded = false;
+
     await refs.documentListeners.keydown({
       key: "e",
       target: { tagName: "DIV" },

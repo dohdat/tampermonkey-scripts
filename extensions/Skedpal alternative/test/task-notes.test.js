@@ -537,6 +537,58 @@ describe("task notes", () => {
     assert.strictEqual(extractTaskNotesPlainText(rendered), headings.join("\n\n"));
   });
 
+  it("round trips Quotes and Callouts through the Notes renderer with formatted text", () => {
+    const blocks = [
+      { type: "quote", data: { text: "<em>Quoted text</em>" } },
+      { type: "callout", data: { text: "Remember<br><u>the next step</u>" } }
+    ];
+    const html = "<blockquote><em>Quoted text</em></blockquote><aside>Remember<br><u>the next step</u></aside>";
+    const saved = serializeTaskNotesEditorJsData({ blocks });
+    assert.deepEqual(parseTaskNotesEditorJsData(saved).blocks, blocks);
+    assert.equal(renderTaskNotesEditorJsHtml(saved), html);
+    assert.equal(extractTaskNotesEditorJsText(saved), "Quoted text\n\nRemember\nthe next step");
+
+    const quote = createElementNode("blockquote", [createElementNode("em", [createTextNode("Quoted text")])]);
+    quote.innerHTML = blocks[0].data.text;
+    const callout = createElementNode("aside", [
+      createTextNode("Remember"), createElementNode("br"), createElementNode("u", [createTextNode("the next step")])
+    ]);
+    callout.innerHTML = blocks[1].data.text;
+    global.DOMParser = class {
+      parseFromString(source) {
+        assert.equal(source, `<div>${html}</div>`);
+        return { body: { firstElementChild: createElementNode("div", [quote, callout]) } };
+      }
+    };
+    assert.equal(renderTaskNotesHtml(saved), html);
+    assert.deepEqual(buildTaskNotesEditorJsDataFromHtml(html).blocks, blocks);
+  });
+
+  it("renders editable and read-only Quote and Callout tools", async () => {
+    const { TaskNotesQuoteTool, TaskNotesCalloutTool } = await import("../src/ui/tasks/task-notes-text-block.js");
+    for (const [Tool, type, tag] of [
+      [TaskNotesQuoteTool, "quote", "blockquote"],
+      [TaskNotesCalloutTool, "callout", "aside"]
+    ]) {
+      assert.deepEqual(Tool.pasteConfig.tags, [tag.toUpperCase()]);
+      const tool = new Tool({ data: { text: "<b>Formatted</b>" } });
+      const element = tool.render();
+      assert.equal(element.tagName.toLowerCase(), tag);
+      assert.equal(element.contentEditable, "true");
+      assert.equal(element.getAttribute("data-test-skedpal"), `task-notes-${type}-block`);
+      assert.equal(element.innerHTML, "<b>Formatted</b>");
+      tool.onPaste({ detail: { data: { innerHTML: "<u>Pasted</u>" } } });
+      element.textContent = "Pasted";
+      assert.deepEqual(tool.save(element), { text: "<u>Pasted</u>" });
+      element.textContent = "";
+      assert.deepEqual(tool.save(element), { text: "" });
+
+      const preview = new Tool({ data: { text: "Preview" }, readOnly: true }).render();
+      assert.equal(preview.innerHTML, "Preview");
+      assert.equal(preview.getAttribute("data-placeholder"), null);
+    }
+  });
+
   it("converts sanitized html notes into Editor.js blocks", () => {
     global.DOMParser = class MockDomParser {
       parseFromString() {
@@ -826,15 +878,17 @@ describe("task notes", () => {
       constructor() {
         this.listeners = new Map();
       }
-      addEventListener(type, handler) {
-        this.listeners.set(type, handler);
+      addEventListener(type, handler, capture) {
+        this.listeners.set(capture ? `${type}:capture` : type, handler);
       }
-      removeEventListener(type, handler) {
-        if (this.listeners.get(type) === handler) {
-          this.listeners.delete(type);
+      removeEventListener(type, handler, capture) {
+        const key = capture ? `${type}:capture` : type;
+        if (this.listeners.get(key) === handler) {
+          this.listeners.delete(key);
         }
       }
       dispatchEvent(event) {
+        this.listeners.get(`${event.type}:capture`)?.(event);
         this.listeners.get(event.type)?.(event);
       }
     }
@@ -893,6 +947,7 @@ describe("task notes", () => {
           { label: "Unordered" },
           { label: "Ordered" },
           { label: "Checklist" },
+          ...(this.listStyle === "ordered" ? [{ type: "separator" }] : []),
           { label: "Start with" },
           { label: "Counter type" },
           { label: "Convert to" },
@@ -939,7 +994,7 @@ describe("task notes", () => {
       assert.strictEqual(editorConfig.placeholder, "");
       assert.strictEqual(editorConfig.i18n.messages.ui.popover.Filter, "Find an action");
       assert.strictEqual(editorConfig.i18n.messages.blockTunes.delete.Delete, "Delete block");
-      assert.deepEqual(editorConfig.tunes, ["moveUp", "moveDown", "delete"]);
+      assert.deepEqual(editorConfig.tunes, ["duplicate", "moveUp", "moveDown", "delete"]);
       const DeleteTune = editorConfig.tools.delete.class;
       let deletes = 0;
       let blockCount = 2;
@@ -971,6 +1026,8 @@ describe("task notes", () => {
       assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "underline", "strikethrough"]);
       assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
       assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
+      assert.equal(editorConfig.tools.quote.class.toolbox.title, "Quote");
+      assert.equal(editorConfig.tools.callout.class.toolbox.title, "Callout");
       assert.deepStrictEqual(editorConfig.tools.header.class.conversionConfig, { export: "text" });
       const openedHeadingLevels = [];
       const headerTool = new editorConfig.tools.header.class({
@@ -990,6 +1047,7 @@ describe("task notes", () => {
       assert.strictEqual(editorConfig.tools.code.class.conversionConfig, undefined);
       assert.strictEqual(editorConfig.tools.table, undefined);
       const listTool = new editorConfig.tools.list.class();
+      listTool.listStyle = "ordered";
       assert.deepStrictEqual(
         listTool.renderSettings().map((setting) => setting.label),
         ["Convert to", "Move up", "Delete", "Move down"]
@@ -1012,27 +1070,27 @@ describe("task notes", () => {
       refreshedListTool.listStyle = "checklist";
       assert.strictEqual(refreshedListTool.renderSettings()[1].label, "Shown in title");
       assert.strictEqual(editorConfig.tools.strikethrough.class.isInline, true);
-      assert.strictEqual(editorConfig.tools.strikethrough.class.title, "Strikethrough");
       assert.deepStrictEqual(editorConfig.tools.strikethrough.class.sanitize, {
         s: {},
         strike: {},
         del: {}
       });
-      const strikeTool = new editorConfig.tools.strikethrough.class({
-        api: { styles: { inlineToolButton: "ce-inline-tool" } }
-      });
-      const strikeButton = strikeTool.render();
+      const strikeButton = new editorConfig.tools.strikethrough.class().render();
+      assert.strictEqual(strikeButton.hint.title, "Strikethrough");
       assert.ok(
-        strikeButton.innerHTML.includes('data-test-skedpal="task-notes-strikethrough-icon"')
+        strikeButton.icon.includes('data-test-skedpal="task-notes-strikethrough-icon"')
       );
-      assert.ok(strikeButton.innerHTML.includes(">S</span>"));
       const UnderlineTool = editorConfig.tools.underline.class;
       assert.strictEqual(UnderlineTool.isInline, true);
-      assert.strictEqual(UnderlineTool.title, "Underline");
       assert.deepStrictEqual(UnderlineTool.sanitize, { u: {} });
       const underlineButton = new UnderlineTool().render();
-      assert.strictEqual(underlineButton.getAttribute("aria-label"), "Underline");
-      assert.ok(underlineButton.innerHTML.includes('data-test-skedpal="task-notes-underline-icon"'));
+      assert.strictEqual(underlineButton.hint.title, "Underline");
+      assert.ok(underlineButton.icon.includes('data-test-skedpal="task-notes-underline-icon"'));
+      for (const { icon } of [strikeButton, underlineButton]) {
+        assert.match(icon, /^<svg\b/);
+        assert.match(icon, /viewBox="0 0 24 24"/);
+        assert.match(icon, /stroke="currentColor" stroke-width="2"/);
+      }
       let propagationStopped = false;
       let defaultPrevented = false;
       [
@@ -1097,7 +1155,7 @@ describe("task notes", () => {
       await cleanup();
       assert.strictEqual(destroyed, true);
       assert.strictEqual(clearCount, 3);
-      ["pointerdown", "mousedown", "mouseup", "click", "dblclick", "keydown"].forEach((eventType) => {
+      ["pointerdown", "mousedown", "mouseup", "click", "dblclick", "keydown", "keydown:capture"].forEach((eventType) => {
         assert.strictEqual(holder.listeners.has(eventType), false);
       });
 
@@ -1116,6 +1174,31 @@ describe("task notes", () => {
       global.setTimeout = originalSetTimeout;
       global.clearTimeout = originalClearTimeout;
     }
+  });
+
+  it("duplicates the block that opened the Notes menu and saves the copy immediately", async () => {
+    const { TaskNotesDuplicateTune } = await import("../src/ui/tasks/task-notes-duplicate.js");
+    const source = { level: 2, text: "<b>Heading</b>" };
+    const original = { id: "source", holder: { isConnected: true }, save: async () => ({ tool: "header", data: source }) };
+    const copy = { id: "copy" };
+    const calls = [];
+    const tune = new TaskNotesDuplicateTune({
+      block: original,
+      api: {
+        blocks: {
+          getBlockIndex(id) { assert.equal(id, "source"); return 2; },
+          insert(...args) { calls.push(args); return copy; }
+        },
+        caret: { setToBlock: (...args) => calls.push(args) }
+      },
+      config: { onBlockDuplicate: () => calls.push("save") }
+    }).render();
+    assert.equal(TaskNotesDuplicateTune.isTune, true);
+    assert.equal(tune.title, "Duplicate");
+    assert.equal(tune.closeOnActivate, true);
+    await tune.onActivate();
+    assert.deepEqual(calls, [["header", source, undefined, 3, false], [copy, "end"], "save"]);
+    assert.notEqual(calls[0][1], source);
   });
 
   it("saves deleted blocks before the Editor.js change event and before closing", async () => {
@@ -1190,7 +1273,7 @@ describe("task notes", () => {
     holder.dataset = {};
     let editorConfig = null;
     let timer = null;
-    let saveCallCount = 0;
+    let stallNextSave = false;
     let resolveStaleSave = null;
     let latestText = "Unchecked";
     const savedNotes = [];
@@ -1203,8 +1286,8 @@ describe("task notes", () => {
         config.onReady();
       }
       save() {
-        saveCallCount += 1;
-        if (saveCallCount === 1) {
+        if (stallNextSave) {
+          stallNextSave = false;
           return new Promise((resolve) => {
             resolveStaleSave = resolve;
           });
@@ -1236,6 +1319,7 @@ describe("task notes", () => {
 
       editorConfig.onChange();
       await Promise.resolve();
+      stallNextSave = true;
       timer.handler();
       for (let index = 0; index < 4; index += 1) {
         await Promise.resolve();

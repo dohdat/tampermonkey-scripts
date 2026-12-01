@@ -204,7 +204,7 @@ export const DEFAULT_FIX_GRAMMAR_PROMPT = "Correct grammar, spelling, and punctu
 export const TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE = "Grammar fixed.";
 export const TASK_NOTES_GRAMMAR = Object.freeze({
   buttonTestId: "task-notes-grammar",
-  textSelector: ":is(.ce-paragraph,.ce-header,.cdx-list__item-content)[contenteditable='true']",
+  textSelector: ":is(.ce-paragraph,.ce-header,.cdx-list__item-content,.task-notes-text-block)[contenteditable='true']",
   protectedSelector: "a, code, [contenteditable='false']",
   label: ADD_TASK_GRAMMAR_DEFAULT_LABEL,
   busyLabel: "Fixing grammar…",

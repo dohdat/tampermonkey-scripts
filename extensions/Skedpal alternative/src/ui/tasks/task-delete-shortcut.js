@@ -1,4 +1,4 @@
-import { domRefs } from "../constants.js";
+import { domRefs, TASK_NOTES_INTERACTION_SELECTOR } from "../constants.js";
 import { deleteSelectedTasks } from "./task-delete-selected.js";
 
 function isEditableTarget(target) {
@@ -11,7 +11,7 @@ function isEditableTarget(target) {
 export function initTaskDeleteShortcut() {
   const handleDeleteKeydown = async (event) => {
     if (event.key !== "Delete") {return;}
-    if (isEditableTarget(event.target)) {return;}
+    if (isEditableTarget(event.target) || event.target?.closest?.(TASK_NOTES_INTERACTION_SELECTOR)) {return;}
     if (domRefs.taskFormWrap && !domRefs.taskFormWrap.classList.contains("hidden")) {return;}
     const handled = await deleteSelectedTasks();
     if (handled) {

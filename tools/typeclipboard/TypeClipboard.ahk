@@ -471,6 +471,21 @@ SendShortcut(keys) {
     SendEvent, %keys%
 }
 
+SendSelectAll() {
+    ; Restore held modifiers so another A tap while holding Alt is still a hotkey.
+    release := ""
+    restore := ""
+    for _, modifier in ["LAlt", "RAlt", "LShift", "RShift", "LWin", "RWin"] {
+        if GetKeyState(modifier) {
+            release .= "{" modifier " up}"
+            restore .= "{" modifier " down}"
+        }
+    }
+    ctrlDown := GetKeyState("Ctrl") ? "" : "{LCtrl down}"
+    ctrlUp := ctrlDown != "" ? "{LCtrl up}" : ""
+    SendInput, % "{Blind}" ctrlDown release "a" restore ctrlUp
+}
+
 ; Alt/Ctrl remaps.
 *!t::SendShortcut("^t")  ; Alt+T ? Ctrl+T (Open new tab)
 *!w::SendShortcut("^w")  ; Alt+W ? Ctrl+W (Close tab)
@@ -479,7 +494,7 @@ SendShortcut(keys) {
 *!x::SendShortcut("^x")  ; Alt+X ? Ctrl+X (Cut)
 *!f::SendShortcut("^f")  ; Alt+F ? Ctrl+F (Find)
 *!z::SendShortcut("^z")  ; Alt+Z ? Ctrl+Z (Undo)
-*!a::SendShortcut("^a")  ; Alt+A ? Ctrl+A (Select All)
+*!a::SendSelectAll()  ; Alt+A ? Ctrl+A (Select All)
 !Up::Send, ^{Up} ; Alt + Up ? Ctrl + Up
 !Down::Send, ^{Down} ; Alt + Down ? Ctrl + Down
 

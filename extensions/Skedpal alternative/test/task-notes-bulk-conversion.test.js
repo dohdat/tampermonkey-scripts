@@ -4,6 +4,7 @@ import { describe, it } from "mocha";
 global.document ??= { querySelectorAll: () => [], querySelector: () => null, getElementById: () => null };
 
 const { setupTaskNotesBulkConversion } = await import("../src/ui/tasks/task-notes-bulk-conversion.js");
+const { TASK_NOTES_INLINE_TOOLBAR_BUTTON_SELECTOR, TASK_NOTES_REDACTOR_SELECTOR, TASK_NOTES_TEXT_INPUT_SELECTOR } = await import("../src/ui/tasks/task-notes-constants.js");
 
 function eventTarget() {
   const handlers = new Map();
@@ -65,6 +66,7 @@ function createListBlock(id, items, selectedIndices, blockSelected = false) {
 
 function mount(blocks) {
   const redactor = {};
+  let inlineToolbarCloses = 0;
   const settings = createElement();
   let settingsOpen = false;
   const settingsActions = [];
@@ -84,7 +86,10 @@ function mount(blocks) {
       focus() { document.activeElement = this; }
     }),
     getSelection: () => selection,
-    createRange: () => ({ selectNodeContents(node) { this.commonAncestorContainer = node; } })
+    createRange: () => ({
+      selectNodeContents(node) { this.commonAncestorContainer = node; },
+      toString() { return this.commonAncestorContainer.textContent; }
+    })
   };
   const trigger = document.createElement();
   trigger.setAttribute("data-test-skedpal", "native-block-handle");
@@ -111,6 +116,7 @@ function mount(blocks) {
   };
   const calls = [];
   const editor = {
+    inlineToolbar: { close() { inlineToolbarCloses += 1; } },
     blocks: {
       getById(id) { return { id, save: async () => blocks.find((block) => block.dataset.id === id).saved }; },
       getBlockIndex: (id) => blocks.findIndex((block) => block.dataset.id === id),
@@ -128,22 +134,60 @@ function mount(blocks) {
       }
     }
   };
-  const cleanup = setupTaskNotesBulkConversion(holder, () => editor);
+  let mutationSaves = 0;
+  const deletedSelections = [];
+  const cleanup = setupTaskNotesBulkConversion(holder, () => editor, {
+    onBlockMutation: () => { mutationSaves += 1; },
+    onDelete: (selection) => { deletedSelections.push(selection); }
+  });
   document.activeElement = holder;
   const bulkActive = () => toolbar.getAttribute("data-test-skedpal") === "task-notes-bulk-toolbar";
 
-  async function convert(format) {
+  async function activate(format) {
     if (bulkActive() && !settingsOpen) {await holder.dispatch("click", { target: trigger });}
     const target = createElement();
     settings.appendChild(target);
     target.closest = (selector) => selector === ".ce-settings" ? settings : target;
-    const isList = !["header", "paragraph"].includes(format);
+    const isList = !["header", "paragraph", "duplicate", "quote", "callout"].includes(format);
     target.dataset.itemName = isList ? "list" : format;
     target.querySelector = () => ({ getAttribute: () => format });
     await holder.dispatch("click", { target, stopImmediatePropagation() {} });
   }
 
-  return { holder, toolbar, document, trigger, settingsActions, calls, convert, cleanup, bulkActive };
+  return {
+    holder, toolbar, document, trigger, settingsActions, calls, convert: activate,
+    duplicate: () => activate("duplicate"), get mutationSaves() { return mutationSaves; },
+    deletedSelections, get inlineToolbarCloses() { return inlineToolbarCloses; },
+    cleanup, bulkActive
+  };
+}
+
+function mountTextInput(ui, options = {}) {
+  const redactor = ui.holder.querySelector(TASK_NOTES_REDACTOR_SELECTOR);
+  const contains = ui.holder.contains;
+  const text = {
+    textContent: "Formatted text",
+    contains: (node) => node === text || node?.parentElement === text,
+    ...options,
+    closest(selector) {
+      if (selector === TASK_NOTES_REDACTOR_SELECTOR) {return redactor;}
+      return selector === TASK_NOTES_TEXT_INPUT_SELECTOR ? text : null;
+    }
+  };
+  ui.holder.contains = (node) => node === text || contains(node);
+  ui.document.activeElement = text;
+  return text;
+}
+
+function selectAll(ui, target, options = {}) {
+  const shortcut = {
+    key: "a", ctrlKey: true, target,
+    preventDefault() { this.defaultPrevented = true; },
+    stopImmediatePropagation() { this.stopped = true; },
+    ...options
+  };
+  ui.holder.dispatch("keydown", shortcut);
+  return shortcut;
 }
 
 function item(content, checked = false, items = []) {
@@ -175,6 +219,7 @@ describe("Task Notes bulk conversion", () => {
       { type: "list", data: { style: "checklist", meta: {}, items: [last] } }
     ], 1]);
     assert.deepEqual(caret, [insert[0][1], "end"]);
+    assert.equal(ui.mutationSaves, 1);
     assert.equal(ui.bulkActive(), false);
     assert.equal(ui.trigger.getAttribute("data-test-skedpal"), "native-block-handle");
     assert.equal(ui.trigger.getAttribute("tabindex"), "-1");
@@ -217,6 +262,32 @@ describe("Task Notes bulk conversion", () => {
     ui.cleanup();
   });
 
+  it("converts selected checklist rows to a Callout with line breaks", async () => {
+    const ui = mount([createListBlock("list", [item("Keep"), item("Second"), item("<em>Third</em>")], [1, 2])]);
+    ui.holder.dispatch("pointerup");
+    await ui.convert("callout");
+    assert.deepEqual(ui.calls[1], [[{ type: "callout", data: { text: "Second<br><em>Third</em>" } }], 1]);
+    ui.cleanup();
+  });
+
+  it("copies the selected checklist rows in order without replacing originals", async () => {
+    const first = item("Keep first");
+    const second = item("Copy checked", true, [item("Nested")]);
+    const third = item("<b>Copy formatted</b>");
+    const original = createListBlock("list", [first, second, third, item("Keep last")], [1, 2]);
+    const another = createListBlock("other", [item("Another block")], []);
+    const ui = mount([original, another]);
+    ui.holder.dispatch("pointerup");
+    await ui.duplicate();
+
+    assert.deepEqual(ui.calls[0], ["list", { style: "checklist", meta: {}, items: [second, third] }, undefined, 1, false]);
+    assert.notEqual(ui.calls[0][1].items[0], second);
+    assert.equal(original.saved.data.items.length, 4);
+    assert.equal(ui.mutationSaves, 1);
+    assert.equal(ui.bulkActive(), false);
+    ui.cleanup();
+  });
+
   it("keeps the control hidden for a single row and discards selection when clicking outside", async () => {
     const block = createListBlock("list", [item("First"), item("Second")], [0]);
     const ui = mount([block]);
@@ -228,7 +299,7 @@ describe("Task Notes bulk conversion", () => {
     ui.cleanup();
   });
 
-  it("selects the entire note with one Ctrl+A and exposes one conversion trigger", async () => {
+  it("selects text first, then the entire note with a single conversion trigger", async () => {
     const first = item("First");
     const second = item("Second", true);
     const third = item("Third");
@@ -236,14 +307,20 @@ describe("Task Notes bulk conversion", () => {
       createListBlock("one", [first, second], [0]),
       createListBlock("two", [third], [])
     ]);
-    const shortcut = {
-      key: "a", ctrlKey: true, target: ui.holder,
-      preventDefault() { this.defaultPrevented = true; },
-      stopPropagation() {}
-    };
-    ui.holder.dispatch("keydown", shortcut);
+    const text = mountTextInput(ui);
+    const firstShortcut = selectAll(ui, text);
+    assert.equal(firstShortcut.defaultPrevented, true);
+    assert.equal(firstShortcut.stopped, true);
+    assert.equal(ui.document.getSelection().getRangeAt(0).commonAncestorContainer, text);
+    assert.equal(ui.holder.hasAttribute("data-notes-all-selected"), false);
+    assert.equal(ui.bulkActive(), false);
+    assert.equal(ui.inlineToolbarCloses, 0);
+
+    ui.holder.dispatch("keydown", { key: "Control", target: text });
+    const shortcut = selectAll(ui, text);
     assert.equal(shortcut.defaultPrevented, true);
     assert.equal(ui.holder.hasAttribute("data-notes-all-selected"), true);
+    assert.equal(ui.inlineToolbarCloses, 1);
     assert.equal(ui.bulkActive(), true);
     assert.deepEqual(ui.toolbar.children, [ui.trigger]);
     assert.equal(ui.trigger.getAttribute("data-test-skedpal"), "task-notes-bulk-convert");
@@ -261,4 +338,149 @@ describe("Task Notes bulk conversion", () => {
     assert.equal(ui.bulkActive(), false);
     ui.cleanup();
   });
+
+  it("starts with text again after repositioning the caret", () => {
+    const ui = mount([createListBlock("list", [item("First")], [])]);
+    const text = mountTextInput(ui);
+    assert.equal(selectAll(ui, text, { shiftKey: true }).defaultPrevented, undefined);
+    selectAll(ui, text);
+    ui.holder.dispatch("keydown", { key: "ArrowLeft", target: text });
+    selectAll(ui, text, { ctrlKey: false, metaKey: true });
+    assert.equal(ui.document.getSelection().getRangeAt(0).commonAncestorContainer, text);
+    assert.equal(ui.bulkActive(), false);
+    ui.document.getSelection().removeAllRanges();
+    selectAll(ui, text);
+    assert.equal(ui.bulkActive(), false);
+    ui.cleanup();
+  });
+
+  it("advances on a held Ctrl+A and preserves the resulting block selection on further key repeats", () => {
+    const ui = mount([createListBlock("list", [item("First"), item("Second")], [])]);
+    const text = mountTextInput(ui);
+    selectAll(ui, text);
+    assert.equal(ui.bulkActive(), false);
+
+    const repeat = selectAll(ui, text, { repeat: true });
+    assert.equal(repeat.defaultPrevented, true);
+    assert.equal(ui.bulkActive(), true);
+    assert.equal(ui.document.activeElement, ui.holder);
+    const range = ui.document.getSelection().getRangeAt(0);
+
+    selectAll(ui, ui.holder, { repeat: true });
+    selectAll(ui, ui.holder);
+    assert.equal(ui.document.getSelection().getRangeAt(0), range);
+    assert.equal(ui.inlineToolbarCloses, 1);
+    assert.equal(ui.bulkActive(), true);
+    ui.cleanup();
+  });
+
+  it("preserves the first selection when a keyboard remapper restores Alt between Ctrl+A presses", () => {
+    const ui = mount([createListBlock("list", [item("First"), item("Second")], [])]);
+    const text = mountTextInput(ui);
+    selectAll(ui, text);
+    ui.holder.dispatch("keydown", { key: "Alt", altKey: true, target: text });
+    selectAll(ui, text);
+    assert.equal(ui.bulkActive(), true);
+    ui.cleanup();
+  });
+
+  it("selects all blocks when the same formatted text has a different range", () => {
+    const ui = mount([createListBlock("list", [item("First"), item("Second")], [])]);
+    const text = mountTextInput(ui);
+    const selection = ui.document.getSelection();
+    selectAll(ui, text);
+    const formattedChild = { parentElement: text };
+    selection.removeAllRanges();
+    selection.addRange({ commonAncestorContainer: formattedChild, toString: () => "Formatted text" });
+    selectAll(ui, text);
+    assert.equal(ui.holder.hasAttribute("data-notes-all-selected"), true);
+    assert.equal(ui.bulkActive(), true);
+    ui.cleanup();
+  });
+
+  it("selects the text again if the current range no longer covers it", () => {
+    const ui = mount([createListBlock("list", [item("First")], [])]);
+    const text = mountTextInput(ui);
+    const selection = ui.document.getSelection();
+    selectAll(ui, text);
+    selection.removeAllRanges();
+    selection.addRange({ commonAncestorContainer: text, toString: () => "Formatted" });
+    selectAll(ui, text);
+    assert.equal(selection.getRangeAt(0).toString(), "Formatted text");
+    assert.equal(ui.bulkActive(), false);
+    ui.cleanup();
+  });
+
+  it("selects all blocks from a focused inline toolbar button and leaves toolbar inputs alone", () => {
+    const ui = mount([createListBlock("list", [item("First"), item("Second")], [])]);
+    const text = mountTextInput(ui);
+    const button = { closest: (selector) => selector === TASK_NOTES_INLINE_TOOLBAR_BUTTON_SELECTOR ? button : null };
+    const contains = ui.holder.contains;
+    ui.holder.contains = (node) => node === button || contains(node);
+    selectAll(ui, text);
+    const search = { closest: () => null };
+    ui.document.activeElement = search;
+    assert.equal(selectAll(ui, search).defaultPrevented, undefined);
+    ui.document.activeElement = button;
+    assert.equal(selectAll(ui, button).defaultPrevented, true);
+    assert.equal(ui.bulkActive(), true);
+    assert.equal(ui.document.activeElement, ui.holder);
+    ui.cleanup();
+  });
+
+  it("selects the code field itself before selecting all blocks", () => {
+    const ui = mount([createListBlock("list", [item("Adjacent checklist")], [])]);
+    const code = mountTextInput(ui, {
+      tagName: "TEXTAREA", value: "const a = 1;", selectionStart: 2, selectionEnd: 2,
+      select() { this.selectionStart = 0; this.selectionEnd = this.value.length; }
+    });
+    selectAll(ui, code);
+    assert.deepEqual([code.selectionStart, code.selectionEnd], [0, code.value.length]);
+    assert.equal(ui.bulkActive(), false);
+    selectAll(ui, code);
+    assert.equal(ui.bulkActive(), true);
+    ui.cleanup();
+  });
+
+  for (const key of ["Backspace", "Delete"]) {
+    it(`consumes ${key} for the whole-note selection and sends it to the Notes clear action`, () => {
+      const ui = mount([createListBlock("list", [item("First"), item("Second")], [])]);
+      const deletion = {
+        key, target: ui.holder,
+        preventDefault() { this.defaultPrevented = true; },
+        stopImmediatePropagation() { this.stopped = true; }
+      };
+      ui.document.dispatch("keydown", deletion);
+      assert.equal(deletion.defaultPrevented, undefined);
+      assert.deepEqual(ui.deletedSelections, []);
+
+      selectAll(ui, ui.holder);
+      ui.document.dispatch("keydown", deletion);
+      assert.equal(deletion.defaultPrevented, true);
+      assert.equal(deletion.stopped, true);
+      assert.deepEqual(ui.deletedSelections, [null]);
+      assert.equal(ui.holder.hasAttribute("data-notes-all-selected"), false);
+      assert.equal(ui.bulkActive(), false);
+      ui.cleanup();
+    });
+
+    it(`deletes dragged checklist rows and whole blocks with ${key}`, () => {
+      const rows = createListBlock("list", [item("Keep"), item("First"), item("Second")], [1, 2], true);
+      const whole = createListBlock("whole", [item("Whole block")], [], true);
+      const ui = mount([rows, whole, createListBlock("untouched", [item("Keep also")], [])]);
+      const event = {
+        key, target: ui.holder,
+        preventDefault() { this.defaultPrevented = true; },
+        stopImmediatePropagation() { this.stopped = true; }
+      };
+      ui.document.dispatch("keydown", event);
+      assert.equal(event.defaultPrevented, true);
+      assert.equal(event.stopped, true);
+      assert.deepEqual(ui.deletedSelections, [new Map([
+        ["list", new Map([[1, { selected: true, children: null }], [2, { selected: true, children: null }]])],
+        ["whole", null]
+      ])]);
+      ui.cleanup();
+    });
+  }
 });

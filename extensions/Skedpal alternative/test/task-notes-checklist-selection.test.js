@@ -130,7 +130,7 @@ describe("Task Notes checklist row selection", () => {
     ui.cleanup();
   });
 
-  it("selects all checklist blocks in Notes with Ctrl+A and clears the selection with Escape", () => {
+  it("leaves Ctrl+A to the Notes editor and clears dragged checklist selections with Escape", () => {
     const ui = mountChecklist();
     assert.equal(ui.holder.dispatch("keydown", { key: "a", ctrlKey: true }).defaultPrevented, undefined);
     ui.pointer("pointerdown", ui.gutter, 31);
@@ -138,11 +138,9 @@ describe("Task Notes checklist row selection", () => {
     ui.pointer("pointerup", ui.gutter, 51);
     assert.deepEqual(ui.selected(), [false, true, true, false]);
 
-    assert.equal(ui.holder.dispatch("keydown", { key: "a", ctrlKey: true, shiftKey: true }).defaultPrevented, undefined);
-    assert.equal(ui.holder.dispatch("keydown", { key: "A", ctrlKey: true }).defaultPrevented, true);
-    assert.deepEqual(ui.selected(), [true, true, true, true]);
-    assert.ok(ui.other.boxes.every((checkbox) => checkbox.parentElement.marker));
-    const marker = ui.boxes[0].parentElement.marker;
+    assert.equal(ui.holder.dispatch("keydown", { key: "A", ctrlKey: true }).defaultPrevented, undefined);
+    assert.deepEqual(ui.selected(), [false, true, true, false]);
+    const marker = ui.boxes[1].parentElement.marker;
     assert.equal(marker.attributes.get("data-test-skedpal"), selectionTestId);
     assert.equal(marker.attributes.get("data-mutation-free"), "true");
 
@@ -154,22 +152,11 @@ describe("Task Notes checklist row selection", () => {
     ui.cleanup();
   });
 
-  it("handles Ctrl+A directly from checklist text before any rows are selected", () => {
+  it("leaves Ctrl+A in a checklist text field to the Notes editor", () => {
     const ui = mountChecklist();
-    const ordinaryText = { closest: () => null };
-    const ordinaryShortcut = ui.holder.dispatch("keydown", { key: "a", ctrlKey: true, target: ordinaryText });
-    assert.equal(ordinaryShortcut.defaultPrevented, undefined);
     const checklistShortcut = ui.holder.dispatch("keydown", { key: "a", ctrlKey: true, target: ui.content });
-    assert.equal(checklistShortcut.defaultPrevented, true);
-    assert.equal(checklistShortcut.propagationStopped, true);
-    assert.equal(ui.holder.focused, true);
-    assert.deepEqual(ui.selected(), [true, true, true, true]);
-    assert.ok(ui.other.boxes.every((checkbox) => checkbox.parentElement.marker));
-    ui.pointer("pointerdown", ui.boxes[1], 31);
-    ui.pointer("pointerup", ui.boxes[1], 31);
-    ui.click(ui.boxes[1]);
-    assert.deepEqual(ui.checked(), [true, true, true, true]);
-    assert.ok(ui.other.boxes.every((checkbox) => checkbox.classList.contains(checkedClass)));
+    assert.equal(checklistShortcut.defaultPrevented, undefined);
+    assert.deepEqual(ui.selected(), [false, false, false, false]);
     ui.cleanup();
   });
 

@@ -20,8 +20,21 @@ class FakeElement {
   }
 
   appendChild(child) {
-    this.children.push(child);
+    return this.insertBefore(child, null);
+  }
+
+  insertBefore(child, reference) {
+    child.remove();
+    child.parentNode = this;
+    const index = reference ? this.children.indexOf(reference) : this.children.length;
+    this.children.splice(index, 0, child);
     return child;
+  }
+
+  remove() {
+    if (!this.parentNode) {return;}
+    this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1);
+    this.parentNode = null;
   }
 
   addEventListener(type, handler) {
@@ -158,37 +171,61 @@ describe("task card details", () => {
   it("expands and restores the same task notes editor and cleans up the Escape handler", async () => {
     installDomStubs();
     const { setupTaskNotesFocus } = await import("../src/ui/tasks/task-notes-focus.js");
-    const body = new FakeElement("div");
+    const section = new FakeElement("div");
+    const body = section.appendChild(new FakeElement("div"));
     const editor = body.appendChild(new FakeElement("div"));
     const actions = body.appendChild(new FakeElement("div"));
     body.ownerDocument = new FakeElement("document");
-    body.ownerDocument.createElement = (tagName) => new FakeElement(tagName);
-    body.removeAttribute = (name) => delete body.attributes[name];
-    body.showPopover = () => { body.expanded = true; };
-    body.hidePopover = () => { body.expanded = false; };
+    const dialog = new FakeElement("dialog");
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; };
+    body.ownerDocument.createElement = (tagName) => tagName === "dialog" ? dialog : new FakeElement(tagName);
     const cleanup = setupTaskNotesFocus(body, actions, { taskTitle: "Example task" });
     const header = body.children.at(-1);
-    header.remove = () => { body.children.pop(); };
     assert.strictEqual(header.attributes["data-test-skedpal"], "notes-focus-header");
     assert.strictEqual(header.children[1].textContent, "Example task");
     const [button] = actions.children;
     button.click = button.listeners.click;
     button.focus = () => {};
     button.click();
-    assert.strictEqual(body.expanded, true);
-    assert.strictEqual(body.attributes.popover, "manual");
+    assert.strictEqual(dialog.open, true);
+    assert.strictEqual(dialog.attributes["aria-label"], "Expanded notes");
+    assert.strictEqual(body.attributes["data-notes-expanded"], "");
+    assert.deepEqual(section.children, [dialog]);
+    assert.deepEqual(dialog.children, [body]);
     assert.strictEqual(button.attributes["aria-label"], "Restore notes");
     assert.strictEqual(body.children[0], editor);
     body.ownerDocument.dispatchEvent({ type: "keydown", key: "Enter" });
-    assert.strictEqual(body.expanded, true);
+    assert.strictEqual(dialog.open, true);
+    const backdropClick = { type: "click", target: dialog, stopPropagation() { this.stopped = true; } };
+    dialog.dispatchEvent(backdropClick);
+    assert.strictEqual(backdropClick.stopped, true);
+    assert.strictEqual(dialog.open, true);
+    body.querySelector = (selector) => selector === ".ce-settings .ce-popover--opened" ? {} : null;
+    const settingsEscape = {
+      type: "keydown", key: "Escape",
+      preventDefault() { this.defaultPrevented = true; }
+    };
+    body.ownerDocument.dispatchEvent(settingsEscape);
+    assert.strictEqual(settingsEscape.defaultPrevented, true);
+    assert.strictEqual(dialog.open, true);
+    delete body.querySelector;
     body.ownerDocument.dispatchEvent({ type: "keydown", key: "Escape", preventDefault() {}, stopPropagation() {} });
-    assert.strictEqual(body.expanded, false);
-    assert.strictEqual(body.attributes.popover, undefined);
+    assert.strictEqual(dialog.open, false);
+    assert.strictEqual(body.attributes["data-notes-expanded"], undefined);
+    assert.deepEqual(section.children, [body]);
     assert.strictEqual(button.attributes["aria-label"], "Expand notes");
     assert.strictEqual(body.children[0], editor);
     button.click();
+    const cancel = { type: "cancel", preventDefault() { this.defaultPrevented = true; } };
+    dialog.dispatchEvent(cancel);
+    assert.strictEqual(cancel.defaultPrevented, true);
+    assert.strictEqual(dialog.open, false);
+    button.click();
     cleanup();
-    assert.strictEqual(body.expanded, false);
+    assert.strictEqual(dialog.open, false);
+    assert.deepEqual(section.children, [body]);
+    assert.strictEqual(Object.keys(dialog.listeners).length, 0);
     assert.strictEqual(body.ownerDocument.listeners.keydown, undefined);
     assert.strictEqual(button.listeners.click, undefined);
     assert.strictEqual(body.classList.contains("notes-focus-panel"), false);

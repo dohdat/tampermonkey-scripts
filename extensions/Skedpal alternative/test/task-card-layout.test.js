@@ -227,7 +227,7 @@ describe("task card layout styles", () => {
 
   it("keeps task title typography independent of inline notes", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not(:popover-open)';
+    const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not([data-notes-expanded])';
     assert.ok(css.includes(".task-title-text--subtask{font-size:var(--font-size-sm)}"));
     assert.ok(!css.includes('[data-test-skedpal="tasks-view"] .task-title-text'));
     assert.match(css, /\.task-notes-editorjs\{[^}]*font-size:var\(--font-size-sm\)/);
@@ -236,7 +236,7 @@ describe("task card layout styles", () => {
 
   it("uses the same spacing for note line breaks and separate paragraph blocks", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not(:popover-open)';
+    const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not([data-notes-expanded])';
     assert.ok(css.includes(`${inlineNotes}{--task-notes-paragraph-line-height:calc(1.5em + var(--space-0-2) * 2)}`));
     assert.ok(css.includes(".task-notes-editorjs .ce-paragraph{padding-block:0;line-height:var(--task-notes-paragraph-line-height,2.4em)}"));
   });
@@ -244,13 +244,13 @@ describe("task card layout styles", () => {
   it("only overrides Editor.js toolbar positioning for a single empty notes paragraph", () => {
     const css = readProjectFile("styles", "tailwind.input.css").replace(/\s*([>{}])\s*/g, "$1");
     assert.ok(
-      css.includes(':is(.task-notes-section__body,.notes-focus-panel:popover-open)>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty:has(>.codex-editor__redactor>.ce-block:only-child>.ce-block__content>.ce-paragraph)>.ce-toolbar{top:calc((var(--task-notes-paragraph-line-height,2.4em) - var(--size-24px)) / 2)!important}')
+      css.includes(':is(.task-notes-section__body,.notes-focus-panel[data-notes-expanded])>[data-test-skedpal="task-notes-editorjs"]>.codex-editor--empty:has(>.codex-editor__redactor>.ce-block:only-child>.ce-block__content>.ce-paragraph)>.ce-toolbar{top:calc((var(--task-notes-paragraph-line-height,2.4em) - var(--size-24px)) / 2)!important}')
     );
   });
 
   it("keeps both expanded Notes block controls inside the left gutter", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.ok(css.includes(".notes-focus-panel:popover-open .ce-toolbar__actions{left:calc(var(--notes-focus-toolbar-gutter) * -1)!important;right:auto!important}"));
+    assert.ok(css.includes(".notes-focus-panel[data-notes-expanded] .ce-toolbar__actions{left:calc(var(--notes-focus-toolbar-gutter) * -1)!important;right:auto!important}"));
   });
 
   it("limits checklist hover backgrounds to unselected blocks and rows", () => {
@@ -279,7 +279,7 @@ describe("task card layout styles", () => {
     assert.ok(
       css.includes(".task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-5));padding-right:var(--space-0-5);color:var(--color-slate-100);font-size:var(--font-size-sm)}")
     );
-    const expandedNotesStyles = css.match(/\.notes-focus-panel:popover-open\{([^}]*)\}/)?.[1];
+    const expandedNotesStyles = css.match(/\.notes-focus-dialog:modal\{([^}]*)\}/)?.[1];
     assert.ok(expandedNotesStyles);
     assert.match(expandedNotesStyles, /background:color-mix/);
     assert.ok(css.includes(".task-notes-editorjs:focus{outline:none}"));
@@ -291,6 +291,9 @@ describe("task card layout styles", () => {
     );
     assert.ok(
       css.includes(".task-notes-editorjs .cdx-list-checklist{--spacing-s:var(--space-0-2);--size-checkbox:var(--size-16px);--line-height:var(--size-26px);--checkbox-background:transparent;")
+    );
+    assert.ok(
+      css.includes(".task-notes-editorjs .cdx-list-checklist .cdx-list__item-content{min-width:0;margin-inline-start:var(--space-0-2);padding-inline:0 var(--space-0-5)}")
     );
     assert.ok(
       css.includes(".task-notes-editorjs .cdx-list__checkbox--checked+.cdx-list__item-content{color:var(--color-slate-400);text-decoration:line-through")
@@ -338,12 +341,6 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs .ce-popover,.task-notes-editorjs .ce-popover__container,.task-notes-editorjs .ce-conversion-toolbar,.task-notes-editorjs .ce-settings,.task-notes-editorjs .ce-inline-toolbar,.task-notes-editorjs .ce-inline-toolbar__dropdown,.task-notes-editorjs .ce-inline-tool-input{background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900))!important;color:var(--color-slate-100)!important}")
     );
     assert.ok(
-      css.includes('[data-test-skedpal="task-notes-strikethrough-tool"]{display:inline-flex;align-items:center;justify-content:center}')
-    );
-    assert.ok(
-      css.includes('[data-test-skedpal="task-notes-strikethrough-icon"]{display:inline-flex;align-items:center;justify-content:center;font-size:17px;font-weight:var(--font-weight-bold);line-height:1;text-decoration:line-through;text-decoration-thickness:var(--size-2px);text-decoration-skip-ink:none;transform:translateY(0)}')
-    );
-    assert.ok(
       !css.includes(".task-notes-editorjs .ce-toolbar__actions{")
     );
     assert.ok(
@@ -381,5 +378,10 @@ describe("task card layout styles", () => {
     assert.ok(css.includes(`${menus} .ce-popover{--width:min(var(--size-240px),calc(100vw - var(--space-2)))`));
     assert.ok(css.includes(`${menus} .ce-popover-item__title{font-size:var(--font-size-sm-plus);font-weight:400}`));
     assert.ok(css.includes(`${menus} .cdx-search-field__input::placeholder{color:var(--color-slate-400)!important}`));
+  });
+
+  it("hides the Editor.js toolbar hint while a Notes block menu is open", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(css.includes("body:has(.task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover--opened)>.ct:has(.ce-toolbar__plus-shortcut){visibility:hidden}"));
   });
 });

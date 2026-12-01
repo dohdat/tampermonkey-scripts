@@ -51,6 +51,7 @@ import {
 import { deleteCalendarModalTaskWithUndo } from "./calendar-event-modal-delete.js";
 import { bindCalendarEventModalDeferInput, clearCalendarEventModalDatePickerSuspension, setCalendarEventModalDeferPickerContext } from "./calendar-event-modal-date-picker-suspension.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
+import { TASK_NOTES_OPEN_DIALOG_SELECTOR } from "./tasks/task-notes-constants.js";
 import { setActionButtonTooltip, triggerTaskButton } from "./calendar-event-modal-helpers.js";
 import { setExternalEventCollapsedOverride } from "./calendar-external-overrides.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js"; import { completeCalendarEventModalTask } from "./calendar-event-modal-complete.js";
@@ -602,9 +603,10 @@ export function initCalendarEventModal() {
   calendarEventModalCleanupFns.push(
     initModalKeyboardShortcuts([
       {
-        getModal: () => domRefs.calendarEventModal,
+        getModal: () => domRefs.calendarEventModal?.querySelector?.(TASK_NOTES_OPEN_DIALOG_SELECTOR)
+          ? null : domRefs.calendarEventModal,
         onClose: () => {
-          if (!closeCalendarEventActionMenu() && !domRefs.calendarEventModal?.querySelector?.(".notes-focus-panel:popover-open")) {
+          if (!closeCalendarEventActionMenu()) {
             closeCalendarEventModal();
           }
         },

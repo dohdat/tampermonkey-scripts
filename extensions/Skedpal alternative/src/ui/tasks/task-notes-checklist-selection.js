@@ -15,11 +15,6 @@ function getCheckboxIndexAtHeight(checkboxes, y) {
   return next < 0 ? checkboxes.length - 1 : Math.max(0, next - 1);
 }
 
-export function isTaskNotesSelectAllShortcut(event) {
-  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
-    && event.key.toLowerCase() === "a";
-}
-
 function getContentCheckbox(target) {
   return target?.closest?.(contentSelector)?.previousElementSibling;
 }
@@ -46,7 +41,7 @@ function getDragStart(holder, event, checkbox) {
   return { checkboxes, anchor: getCheckboxIndexAtHeight(checkboxes, clientY), allowDefault: Boolean(target.closest?.(toolbarSelector)) };
 }
 
-function createChecklistSelection(holder, focusChecklistSelection) {
+function createChecklistSelection(holder) {
   const markers = new Map();
 
   function select(checkboxes) {
@@ -67,18 +62,7 @@ function createChecklistSelection(holder, focusChecklistSelection) {
     }
   }
 
-  function handleSelectAll(event) {
-    const checkboxes = getCheckboxes(holder);
-    const focusedCheckbox = getContentCheckbox(event.target);
-    if (!checkboxes.includes(focusedCheckbox) && !checkboxes.some((checkbox) => markers.has(checkbox))) {return;}
-    event.preventDefault();
-    event.stopPropagation();
-    focusChecklistSelection();
-    select(checkboxes);
-  }
-
   function handleKeydown(event) {
-    if (isTaskNotesSelectAllShortcut(event)) {handleSelectAll(event); return;}
     if (event.key !== "Escape" || ![...markers.keys()].some((checkbox) => holder.contains(checkbox))) {return;}
     event.preventDefault();
     event.stopPropagation();
@@ -196,15 +180,16 @@ export function setupTaskNotesChecklistSelection(holder, onSelectionStart) {
     holder.ownerDocument.getSelection()?.removeAllRanges();
     holder.focus({ preventScroll: true });
   }
-  const selection = createChecklistSelection(holder, focusChecklistSelection);
+  const selection = createChecklistSelection(holder);
   const { handleKeydown, handleCheckboxClick } = selection;
   const cleanupDrag = setupChecklistDrag(holder, selection, focusChecklistSelection);
   holder.addEventListener("keydown", handleKeydown, true);
   holder.addEventListener("click", handleCheckboxClick, true);
-  return () => {
+  function cleanup() {
     cleanupDrag();
     selection.select([]);
     holder.removeEventListener("keydown", handleKeydown, true);
     holder.removeEventListener("click", handleCheckboxClick, true);
-  };
+  }
+  return Object.assign(cleanup, { clearSelection: () => selection.select([]) });
 }

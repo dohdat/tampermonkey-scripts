@@ -168,7 +168,16 @@ export const CALENDAR_VIEW_SETTINGS_DEFAULTS = Object.freeze({
 });
 export const CALENDAR_SPLIT_VIEW_MODE = "day";
 export const BACKUP_AUTO_INTERVAL_DAYS = FOURTEEN;
-export const BACKUP_AUTO_INTERVAL_MS = BACKUP_AUTO_INTERVAL_DAYS * MS_PER_DAY;
+export const BACKUP_AUTO_ALARM_NAME = "skedpal-automatic-backup";
+export const BACKUP_AUTO_SYNC_MESSAGE = "automatic-backup-settings-updated";
+export const BACKUP_AUTO_SAVED_MESSAGE = "automatic-backup-saved";
+export const BACKUP_SNAPSHOT_STORES = {
+  chatSkills: "chat-skills",
+  tasks: "tasks",
+  taskImages: "task-images",
+  timeMaps: "timemaps",
+  taskTemplates: "task-templates"
+};
 export const AUTO_RESCHEDULE_DEFAULT = false;
 export const THEME_BOOTSTRAP_STORAGE_KEY = "skedpal-theme-id-v1";
 export const AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT = ZERO;

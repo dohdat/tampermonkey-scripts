@@ -16,7 +16,7 @@
       body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;pointer-events:none;}
     </style>
     <link rel="stylesheet" href="../vendor/lightgallery/css/lightgallery-bundle.min.css" />
-    <link rel="stylesheet" href="../styles/tailwind.css?v=task-pattern-organization" />
+    <link rel="stylesheet" href="../styles/tailwind.css?v=calendar-now-near-top" />
   </head>
   <body
     class="min-h-screen bg-zinc-950 text-slate-100 font-body"
@@ -2066,6 +2066,18 @@
                   </div>
                 </div>
               </header>
+
+              <div class="settings-property-row" data-test-skedpal="backup-automatic-row">
+                <div class="settings-general-field-copy" data-test-skedpal="backup-automatic-copy">
+                  <label class="settings-list-name" for="backup-interval-days" data-test-skedpal="backup-automatic-label">Automatic backups</label>
+                  <p id="backup-interval-help" class="settings-panel-description" data-test-skedpal="backup-automatic-description">Runs in the background while Chrome is open.</p>
+                </div>
+                <span class="settings-general-inline-input settings-backup-interval" data-test-skedpal="backup-interval-control">
+                  <span class="settings-general-unit" data-test-skedpal="backup-interval-prefix">Every</span>
+                  <input id="backup-interval-days" type="number" inputmode="numeric" min="1" step="1" class="settings-general-number-input" aria-describedby="backup-interval-help" data-test-skedpal="backup-interval-days" />
+                  <span class="settings-general-unit" data-test-skedpal="backup-interval-suffix">days</span>
+                </span>
+              </div>
 
               <div class="settings-property-row" data-test-skedpal="backup-local-row">
                 <div class="settings-general-field-copy" data-test-skedpal="backup-local-copy">

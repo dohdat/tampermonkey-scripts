@@ -1,11 +1,5 @@
 import {
-  getAllTasks,
-  getAllTaskImages,
-  getAllTaskTemplates,
-  getAllChatSkills,
-  getAllTimeMaps,
   getSettings,
-  saveBackup,
   getLatestBackup,
   restoreBackup,
   saveSettings,
@@ -13,6 +7,8 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_SCHEDULING_HORIZON_DAYS
 } from "../data/db.js";
+import { captureBackupSnapshot } from "../data/backup-snapshot.js";
+import { BACKUP_AUTO_SAVED_MESSAGE } from "../core/constants.js";
 import {
   BACKUP_FILENAME_PAD_LENGTH,
   HORIZON_PERSIST_DEBOUNCE_MS,
@@ -30,7 +26,7 @@ import { initTaskBatchesSettings, updateTaskBatchesSettingsUi } from "./task-bat
 import { initTimeMapSectionToggle } from "./time-map-settings-toggle.js";
 import { initGoogleCalendarSectionToggle } from "./settings-google-calendar-toggle.js";
 import { buildBackupExportPayload, parseBackupImportJson } from "./backup-transfer.js";
-import { runAutomaticBackupIfDue } from "./backup-auto.js";
+import { initBackupIntervalSetting, syncBackgroundAutomaticBackup, updateBackupIntervalInput } from "./settings-backup-interval.js";
 import { loadCalendarListCache } from "./calendar-list-cache.js";
 import {
   initGoogleCalendarSettings,
@@ -162,11 +158,12 @@ function applyCollapsedPreferences(settings) {
 function createSettingsPersistor() {
   const savePromise = (promise) => {
     state.pendingSettingsSave = promise;
-    promise.finally(() => {
+    function clearPendingSave() {
       if (state.pendingSettingsSave === promise) {
         state.pendingSettingsSave = null;
       }
-    });
+    }
+    promise.then(clearPendingSave, clearPendingSave);
   };
   const persistSettings = async (partial) => {
     state.settingsCache = { ...state.settingsCache, ...partial };
@@ -315,44 +312,6 @@ async function refreshBackupStatus() {
   }
 }
 
-async function runAutomaticBackupForSettings() {
-  try {
-    const latest = await getLatestBackup();
-    const result = await runAutomaticBackupIfDue({
-      latestBackup: latest,
-      createSnapshot: createBackupSnapshot,
-      saveBackup
-    });
-    if (result.ran && backupRestoreBtn) {
-      backupRestoreBtn.disabled = false;
-    }
-    return result.ran;
-  } catch (error) {
-    console.warn("Failed to run automatic backup.", error);
-    return false;
-  }
-}
-
-async function createBackupSnapshot() {
-  const [tasks, taskImages, timeMaps, settings, taskTemplates, chatSkills] = await Promise.all([
-    getAllTasks(),
-    getAllTaskImages(),
-    getAllTimeMaps(),
-    getSettings(),
-    getAllTaskTemplates(),
-    getAllChatSkills()
-  ]);
-  return {
-    createdAt: new Date().toISOString(),
-    chatSkills,
-    tasks,
-    taskImages,
-    timeMaps,
-    settings,
-    taskTemplates
-  };
-}
-
 function confirmBackupRestore() {
   if (typeof window === "undefined") {return true;}
   return window.confirm("Restore the latest backup? This will replace current data.");
@@ -407,8 +366,10 @@ async function applyBackupSnapshot(latest) {
   updateTaskBatchesSettingsUi();
   syncCodexChatbotFeature(state.settingsCache);
   updateAutoRescheduleInputValue();
+  updateBackupIntervalInput();
   updateCalendarStatusFromSettings();
   syncBackgroundAutoRescheduleAlarm();
+  syncBackgroundAutomaticBackup();
   invalidateExternalEventsCache();
   await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
   await loadTaskTemplates();
@@ -419,8 +380,8 @@ async function handleBackupNowClick() {
   setBackupButtonsState(true);
   setBackupStatus("Saving backup...");
   try {
-    const snapshot = await createBackupSnapshot();
-    await saveBackup(snapshot);
+    const { snapshot } = await captureBackupSnapshot({ save: true });
+    syncBackgroundAutomaticBackup();
     setBackupStatus(`Backup saved ${formatBackupTimestamp(snapshot.createdAt)}.`);
     if (backupRestoreBtn) {backupRestoreBtn.disabled = false;}
   } catch (error) {
@@ -435,7 +396,7 @@ async function handleBackupExportClick() {
   setBackupButtonsState(true);
   setBackupStatus("Preparing export...");
   try {
-    const snapshot = await createBackupSnapshot();
+    const { snapshot } = await captureBackupSnapshot();
     const payload = buildBackupExportPayload(snapshot);
     triggerJsonDownload(payload, formatBackupFilename(snapshot.createdAt));
     setBackupStatus(`Exported backup ${formatBackupTimestamp(snapshot.createdAt)}.`);
@@ -540,7 +501,13 @@ async function handleBackupTrimClick() {
   }
 }
 
-function initBackupSettings() {
+function handleAutomaticBackupSaved(message) {
+  if (message?.type !== BACKUP_AUTO_SAVED_MESSAGE) {return;}
+  setBackupStatus(`Latest backup: ${formatBackupTimestamp(message.createdAt)}.`);
+  if (backupRestoreBtn) {backupRestoreBtn.disabled = false;}
+}
+
+function initBackupSettings(persistSettings) {
   const cleanupFns = [];
   if (backupNowBtn) {
     backupNowBtn.addEventListener("click", handleBackupNowClick);
@@ -566,13 +533,11 @@ function initBackupSettings() {
     backupTrimBtn.addEventListener("click", handleBackupTrimClick);
     cleanupFns.push(() => backupTrimBtn.removeEventListener("click", handleBackupTrimClick));
   }
-  void (async () => {
-    await refreshBackupStatus();
-    const didAutoBackupRun = await runAutomaticBackupForSettings();
-    if (didAutoBackupRun) {
-      await refreshBackupStatus();
-    }
-  })();
+  cleanupFns.push(initBackupIntervalSetting(persistSettings, setBackupStatus, refreshBackupStatus));
+  const onMessage = globalThis.chrome?.runtime?.onMessage;
+  onMessage?.addListener(handleAutomaticBackupSaved);
+  cleanupFns.push(() => onMessage?.removeListener(handleAutomaticBackupSaved));
+  void refreshBackupStatus();
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());
   };
@@ -619,7 +584,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initTimeMapSectionToggle());
   cleanupFns.push(initGoogleCalendarSectionToggle());
   cleanupFns.push(initGoogleCalendarSettings(persistSettingsSafely));
-  cleanupFns.push(initBackupSettings());
+  cleanupFns.push(initBackupSettings(persistSettings));
   cleanupFns.push(initChatSkillsSettings());
   state.taskTemplatesCleanup = initTaskTemplates();
   state.settingsCleanup = () => {

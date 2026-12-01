@@ -571,7 +571,7 @@ describe("navigation", () => {
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("aria-label"), "Show split calendar");
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("data-skedpal-tooltip"), "Show split calendar");
     assert.strictEqual(refs.tasksCalendarToggleBtn.getAttribute("title"), undefined);
-    assert.strictEqual(refs.calendarView.dataset.suppressViewAnimation, "true");
+    assert.strictEqual(refs.calendarView.dataset.viewAnimation, "none");
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=calendar");
   });
 
@@ -614,6 +614,35 @@ describe("navigation", () => {
     assert.strictEqual(refs.tasksCalendarSplitWrap.dataset.split, "false");
     assert.strictEqual(refs.calendarViewDayOnly.classList.contains("hidden"), false);
     assert.strictEqual(state.calendarViewMode, "three");
+  });
+
+  it("fades in the standalone calendar on entry from a favorite", () => {
+    const refs = setupNavDom("tasks");
+    state.zoomFilter = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };
+
+    navigation.switchView("calendar", { resetCalendarToNow: true, focusCalendar: false });
+
+    assert.strictEqual(refs.calendarView.dataset.viewAnimation, "calendar-from-zoom");
+    assert.strictEqual(refs.calendarView.classList.contains("hidden"), false);
+    assert.strictEqual(state.zoomFilter, null);
+
+    navigation.switchView("calendar", { focusCalendar: false });
+    assert.strictEqual(refs.calendarView.dataset.viewAnimation, "calendar-from-zoom");
+    navigation.switchView("settings");
+    assert.strictEqual(refs.calendarView.dataset.viewAnimation, undefined);
+  });
+
+  it("applies the fade without hiding the split calendar first", () => {
+    const refs = setupNavDom("tasks");
+    state.zoomFilter = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };
+    state.tasksCalendarSplit = true;
+    refs.tasksCalendarSplitWrap.dataset.split = "true";
+    refs.calendarView.classList.remove("hidden");
+    navigation.switchView("calendar", { resetCalendarToNow: true, focusCalendar: false });
+
+    assert.strictEqual(refs.calendarView.dataset.viewAnimation, "calendar-from-zoom");
+    assert.strictEqual(refs.calendarView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.tasksCalendarSplitWrap.dataset.split, "false");
   });
 
   it("switches into split tasks mode and keeps the calendar visible", () => {
@@ -665,8 +694,8 @@ describe("navigation", () => {
     const calls = [];
     const renderPromise = Promise.resolve();
 
-    navigation.focusCalendarNowAfterRender(renderPromise, true, {
-      focusFn: (options) => calls.push(options),
+    navigation.focusCalendarNowAfterRender(renderPromise, {
+      focusFn: () => calls.push("focused"),
       scheduleFrameFn: (callback) => {
         callback();
         return 1;
@@ -674,10 +703,7 @@ describe("navigation", () => {
     });
     await renderPromise;
 
-    assert.deepStrictEqual(calls, [
-      { behavior: "auto", block: "start" },
-      { behavior: "auto", block: "start" }
-    ]);
+    assert.deepStrictEqual(calls, ["focused", "focused"]);
   });
 
   it("keeps a warm task list for quick switches and releases it after the grace period", function () {
@@ -1181,7 +1207,7 @@ describe("navigation", () => {
 
     navigation.applyNavigationFromUrl();
 
-    assert.deepStrictEqual(focusCalls, [{ block: "center", inline: "nearest", behavior: "auto" }]);
+    assert.deepStrictEqual(focusCalls, [{ block: "start", inline: "nearest", behavior: "auto" }]);
   });
 
   it("clears URL-derived zoom state when no zoom is present or the URL targets another view", () => {

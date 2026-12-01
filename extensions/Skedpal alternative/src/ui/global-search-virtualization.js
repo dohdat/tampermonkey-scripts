@@ -1,4 +1,5 @@
 import {
+  GLOBAL_SEARCH_DEFAULT_ROW_GAP_PX,
   GLOBAL_SEARCH_RESULT_ESTIMATED_HEIGHT_PX,
   GLOBAL_SEARCH_TASK_RESULT_ESTIMATED_HEIGHT_PX,
   GLOBAL_SEARCH_VIRTUALIZATION_BUFFER_MULTIPLIER,
@@ -19,7 +20,6 @@ import {
 import { syncGlobalSearchRenderedSelection } from "./global-search-selection.js";
 import { hideActiveTooltip } from "./tooltip.js";
 
-const GLOBAL_SEARCH_DEFAULT_ROW_GAP_PX = 4;
 const raf =
   typeof globalThis.requestAnimationFrame === "function"
     ? globalThis.requestAnimationFrame.bind(globalThis)
@@ -94,6 +94,7 @@ class GlobalSearchResultGroupVirtualizer {
     this.offsets = buildCumulativeOffsets(this.heights, this.rowGap);
     this.currentRange = null;
     this.activeNodes = new Map();
+    this.indexByNode = new WeakMap();
     this.indexByEntryId = new Map(this.entries.map((entry, index) => [entry.id, index]));
     this.resizeObserver = typeof globalThis.ResizeObserver === "function"
       ? new globalThis.ResizeObserver(this.handleResizeEntries.bind(this))
@@ -115,10 +116,9 @@ class GlobalSearchResultGroupVirtualizer {
   handleResizeEntries(entries) {
     let changed = false;
     entries.forEach((entry) => {
-      const entryId = entry.target?.dataset?.globalSearchEntryId;
-      const index = this.indexByEntryId.get(entryId);
+      const index = this.indexByNode.get(entry.target);
       if (!Number.isFinite(index)) {return;}
-      const height = Number(entry.contentRect?.height) || Number(entry.target?.getBoundingClientRect?.().height) || 0;
+      const height = entry.borderBoxSize?.[0]?.blockSize || entry.contentRect?.height || 0;
       if (height <= 0 || this.heights[index] === height) {return;}
       this.heights[index] = height;
       changed = true;
@@ -168,24 +168,20 @@ class GlobalSearchResultGroupVirtualizer {
     if (!this.offsets || !this.entries.length) {return false;}
     const range = this.computeRange();
     if (!force && (this.isSameRange(range) || this.isVisibleRangeCovered(range))) {
+      this.syncSpacers(this.currentRange);
       return false;
     }
     this.renderRange(range);
     return true;
   }
 
-  getResultTarget(entryId, node) {
-    return this.controller.renderedButtons.get(entryId) ||
-      node?.querySelector?.("[data-global-search-entry-id]") ||
-      node;
-  }
-
   releaseInactiveNodes(nextEntries) {
     const nextEntryIds = new Set(nextEntries.map((entry) => entry.id));
     this.activeNodes.forEach((node, entryId) => {
       if (nextEntryIds.has(entryId)) {return;}
-      const target = this.getResultTarget(entryId, node);
-      this.resizeObserver?.unobserve?.(target);
+      this.resizeObserver?.unobserve?.(node);
+      this.indexByNode.delete(node);
+      node.remove();
       this.controller.renderedButtons.delete(entryId);
       this.activeNodes.delete(entryId);
     });
@@ -196,7 +192,8 @@ class GlobalSearchResultGroupVirtualizer {
     if (node) {return node;}
     node = createGlobalSearchResultNode(this.controller, entry, this.taskCardContext);
     this.activeNodes.set(entry.id, node);
-    this.resizeObserver?.observe?.(this.getResultTarget(entry.id, node));
+    this.indexByNode.set(node, this.indexByEntryId.get(entry.id));
+    this.resizeObserver?.observe?.(node);
     return node;
   }
 
@@ -204,10 +201,23 @@ class GlobalSearchResultGroupVirtualizer {
     this.currentRange = range;
     const visibleEntries = this.entries.slice(range.startIndex, range.endIndex);
     this.releaseInactiveNodes(visibleEntries);
-    const nodes = visibleEntries.map((entry) => this.getOrCreateEntryNode(entry));
-    this.list.style.paddingTop = `${this.offsets[range.startIndex] || 0}px`;
-    this.list.style.paddingBottom = `${Math.max(0, (this.offsets[this.offsets.length - 1] || 0) - (this.offsets[range.endIndex] || 0))}px`;
-    this.list.replaceChildren(...nodes);
+    visibleEntries.forEach((entry, index) => {
+      const node = this.getOrCreateEntryNode(entry);
+      const current = this.list.children[index] || null;
+      if (node !== current) {this.list.insertBefore(node, current);}
+    });
+    this.syncSpacers(range);
+  }
+
+  syncSpacers({ startIndex, endIndex }) {
+    const firstOffset = this.offsets[startIndex];
+    const remainingHeight = this.offsets[this.entries.length] - this.offsets[endIndex];
+    // Grid gaps only appear between mounted cards. Keep the gap before the unmounted tail.
+    const trailingGap = startIndex < endIndex && endIndex < this.entries.length ? this.rowGap : 0;
+    const paddingTop = `${firstOffset}px`;
+    const paddingBottom = `${remainingHeight + trailingGap}px`;
+    if (this.list.style.paddingTop !== paddingTop) {this.list.style.paddingTop = paddingTop;}
+    if (this.list.style.paddingBottom !== paddingBottom) {this.list.style.paddingBottom = paddingBottom;}
   }
 
   hasEntry(entryId) {

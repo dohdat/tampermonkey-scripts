@@ -2015,6 +2015,18 @@
                 </div>
               </header>
 
+              <div class="settings-property-row" data-test-skedpal="backup-automatic-row">
+                <div class="settings-general-field-copy" data-test-skedpal="backup-automatic-copy">
+                  <label class="settings-list-name" for="backup-interval-days" data-test-skedpal="backup-automatic-label">Automatic backups</label>
+                  <p id="backup-interval-help" class="settings-panel-description" data-test-skedpal="backup-automatic-description">Runs in the background while Chrome is open.</p>
+                </div>
+                <span class="settings-general-inline-input settings-backup-interval" data-test-skedpal="backup-interval-control">
+                  <span class="settings-general-unit" data-test-skedpal="backup-interval-prefix">Every</span>
+                  <input id="backup-interval-days" type="number" inputmode="numeric" min="1" step="1" class="settings-general-number-input" aria-describedby="backup-interval-help" data-test-skedpal="backup-interval-days" />
+                  <span class="settings-general-unit" data-test-skedpal="backup-interval-suffix">days</span>
+                </span>
+              </div>
+
               <div class="settings-property-row" data-test-skedpal="backup-local-row">
                 <div class="settings-general-field-copy" data-test-skedpal="backup-local-copy">
                   <h3 class="settings-list-name" data-test-skedpal="backup-local-title">Local backups</h3>

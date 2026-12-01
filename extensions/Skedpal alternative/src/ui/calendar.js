@@ -383,7 +383,7 @@ function setCalendarViewMode(viewMode) {
   state.calendarExternalAllowFetch = update.allowExternalFetch;
   const renderPromise = renderCalendar();
   if (shouldFocusNow) {
-    focusCalendarNowAfterRender(renderPromise, isCalendarSplitVisible(), { focusFn: focusCalendarNow });
+    focusCalendarNowAfterRender(renderPromise, { focusFn: focusCalendarNow });
   }
 }
 function handleCalendarPrevClick() {
@@ -427,14 +427,14 @@ function getCalendarScrollPerformanceTarget() {
 }
 
 function handleCalendarTodayClick() {
-  const update = resolveCalendarTodayUpdate(isCalendarSplitVisible());
+  const update = resolveCalendarTodayUpdate();
   state.calendarAnchorDate = update.nextAnchorDate;
   state.calendarExternalAllowFetch = update.allowExternalFetch;
-  renderCalendar();
-  focusCalendarNow({ behavior: "auto", block: update.focusBlock });
+  const renderPromise = renderCalendar();
+  focusCalendarNowAfterRender(renderPromise, { focusFn: focusCalendarNow });
 }
 export function focusCalendarNow(options = {}) {
-  const { behavior = "auto", block = "center" } = options;
+  const { behavior = "auto", block = "start" } = options;
   const calendarGrid = domRefs.calendarGrid || document.getElementById("calendar-grid");
   if (!calendarGrid) {return false;}
   const indicator = calendarGrid.querySelector(

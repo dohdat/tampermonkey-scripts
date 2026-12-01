@@ -1,5 +1,7 @@
 import { getCalendarSyncTargets } from "./calendar-sync.js";
 import { getSettings } from "../data/db.js";
+import { BACKUP_AUTO_ALARM_NAME } from "../core/constants.js";
+import { syncAutomaticBackup } from "./automatic-backup.js";
 import {
   ensureAutoRescheduleAlarmFromSettings,
   isAutoRescheduleAlarm,
@@ -85,6 +87,10 @@ export function initializeBackgroundState({
 
 export function createAlarmHandler(runRescheduleOnce) {
   return (alarm) => {
+    if (alarm?.name === BACKUP_AUTO_ALARM_NAME) {
+      void syncAutomaticBackup();
+      return;
+    }
     if (!isAutoRescheduleAlarm(alarm)) {return;}
     runRescheduleOnce()
       .then(() => recordAndNotifyAutoRescheduleLastRun())

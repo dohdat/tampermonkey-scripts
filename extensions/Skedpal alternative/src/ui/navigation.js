@@ -36,12 +36,12 @@ import {
   navigateBrowserHistoryFromCalendar,
   pushNavigation,
   resolveCalendarAnchorDate,
+  resolveCalendarEntryAnimation,
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
   shouldHideCalendarDuringViewSwitch,
   shouldResetCalendarRuntimeForLayoutChange,
-  shouldReplayViewAnimation,
-  shouldSuppressViewAnimation
+  shouldReplayViewAnimation
 } from "./navigation-helpers.js";
 import {
   prepareViewRetention, syncCalendarViewModeForTarget
@@ -150,17 +150,13 @@ function replayViewAnimation(view) {
   view.style.animation = "";
 }
 
-function clearSuppressedViewAnimation(views) {
-  views.forEach((view) => {
-    if (view?.dataset) {
-      delete view.dataset.suppressViewAnimation;
-    }
-  });
-}
-
-function suppressNextViewAnimation(view) {
+function applyCalendarEntryAnimation(view, animation) {
   if (!view?.dataset) {return;}
-  view.dataset.suppressViewAnimation = "true";
+  if (animation) {
+    view.dataset.viewAnimation = animation;
+  } else {
+    delete view.dataset.viewAnimation;
+  }
 }
 
 function updateNavButtonState(navButtons, resolvedTarget) {
@@ -222,7 +218,7 @@ function applyCalendarView(resolvedTarget, showCalendarSplit, calendarAnchorDate
   updateCalendarTitle(viewMode);
   const renderPromise = initCalendarView(viewMode);
   if (focusCalendar) {
-    focusCalendarNowAfterRender(renderPromise, showCalendarSplit, { focusFn: focusCalendarNow });
+    focusCalendarNowAfterRender(renderPromise, { focusFn: focusCalendarNow });
   }
 }
 
@@ -283,6 +279,7 @@ export function switchView(target, options = {}) {
   renderReportIfVisible(state.tasksCache);
   const previousVisibility = buildViewVisibilityMap(views);
   const calendarView = views.find((view) => view.id === "calendar") || null;
+  const calendarEntryAnimation = resolveCalendarEntryAnimation(currentView, resolvedTarget, Boolean(state.zoomFilter));
   const nextCalendarAnchor = resolveCalendarAnchorDate(
     retention.anchorDate,
     resolvedTarget,
@@ -291,9 +288,8 @@ export function switchView(target, options = {}) {
   );
   maybeClearZoomFilterForView(resolvedTarget);
   syncCalendarViewModeForTarget(resolvedTarget, isCalendarSplit, retention.calendarMode, currentView);
-  clearSuppressedViewAnimation(views);
-  if (shouldSuppressViewAnimation(currentView, resolvedTarget)) {
-    suppressNextViewAnimation(calendarView);
+  if (currentView !== resolvedTarget) {
+    applyCalendarEntryAnimation(calendarView, calendarEntryAnimation);
   }
   if (
     shouldHideCalendarDuringViewSwitch(

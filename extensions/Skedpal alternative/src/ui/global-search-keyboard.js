@@ -16,19 +16,3 @@ export function shouldHandleGlobalSearchModalKeydown(event, modal) {
   }
   return isNodeWithin(modal, target);
 }
-
-function consumeOverlayScroll(event) {
-  if (event?.target !== event?.currentTarget) {return;}
-  event?.preventDefault?.();
-  event?.stopPropagation?.();
-}
-
-export function registerGlobalSearchScrollGuards(modal) {
-  if (!modal?.addEventListener) {return () => {};}
-  modal.addEventListener("wheel", consumeOverlayScroll, { passive: false });
-  modal.addEventListener("touchmove", consumeOverlayScroll, { passive: false });
-  return () => {
-    modal.removeEventListener("wheel", consumeOverlayScroll);
-    modal.removeEventListener("touchmove", consumeOverlayScroll);
-  };
-}

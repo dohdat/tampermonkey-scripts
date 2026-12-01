@@ -41,6 +41,8 @@ import {
 import { createTaskDeadlineReminderAlarmHandler, handleTaskDeadlineReminderUpdatedMessage, syncTaskDeadlineReminderAlarm } from "./task-deadline-reminders.js";
 import { ensureContextMenu, handleContextMenuClick } from "./context-menu.js";
 import { registerNotepadAutoOpenTabUpdated } from "./notepad-auto-open.js";
+import { BACKUP_AUTO_SYNC_MESSAGE } from "../core/constants.js";
+import { handleAutomaticBackupSettingsUpdated, syncAutomaticBackup } from "./automatic-backup.js";
 import { buildSequentialSingleDeferredIds } from "./deferred-utils.js";
 import {
   createAlarmHandler,
@@ -585,6 +587,7 @@ const MESSAGE_HANDLERS = {
   "calendar-add-guests": handleCalendarGuestsMessage, "calendar-set-guests": handleCalendarGuestsMessage,
   "calendar-disconnect": handleCalendarDisconnectMessage,
   "auto-reschedule-settings-updated": handleAutoRescheduleSettingsUpdatedMessage,
+  [BACKUP_AUTO_SYNC_MESSAGE]: handleAutomaticBackupSettingsUpdated,
   "calendar-event-reminder-settings-updated": handleCalendarEventReminderSettingsUpdatedMessage,
   "task-deadline-reminders-updated": handleTaskDeadlineReminderUpdatedMessage,
   [CALENDAR_SYNC_START_REQUEST_TYPE]: handleCalendarSyncStartMessage,
@@ -599,7 +602,7 @@ function handleRuntimeMessage(message, sendResponse) {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) =>
   handleRuntimeMessage(message, sendResponse));
-const handleRuntimeInstalled = () =>
+function handleRuntimeInitialize() {
   initializeBackgroundState({
     ensureContextMenu,
     runBackgroundPrune,
@@ -608,21 +611,14 @@ const handleRuntimeInstalled = () =>
     syncGoogleCalendarEventReminderFromSettings,
     syncTaskDeadlineReminderAlarm
   });
-const handleRuntimeStartup = () =>
-  initializeBackgroundState({
-    ensureContextMenu,
-    runBackgroundPrune,
-    resumeCalendarSyncJob,
-    runRescheduleOnce,
-    syncGoogleCalendarEventReminderFromSettings,
-    syncTaskDeadlineReminderAlarm
-  });
+  void syncAutomaticBackup({ ensure: true });
+}
 const handleAlarm = createAlarmHandler(runRescheduleOnce);
 const handleCalendarEventReminderAlarm = createGoogleCalendarEventReminderAlarmHandler();
 const handleTaskDeadlineReminderAlarm = createTaskDeadlineReminderAlarmHandler();
 
-chrome.runtime.onInstalled.addListener(handleRuntimeInstalled);
-chrome.runtime.onStartup.addListener(handleRuntimeStartup);
+chrome.runtime.onInstalled.addListener(handleRuntimeInitialize);
+chrome.runtime.onStartup.addListener(handleRuntimeInitialize);
 chrome.alarms?.onAlarm?.addListener(handleAlarm);
 chrome.alarms?.onAlarm?.addListener(handleCalendarEventReminderAlarm);
 chrome.alarms?.onAlarm?.addListener(handleTaskDeadlineReminderAlarm);
@@ -633,4 +629,5 @@ registerNotepadAutoOpenTabUpdated();
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 
 initializeAutoReschedule(runRescheduleOnce).catch((error) => console.warn("Failed to initialize auto-reschedule.", error));
+void syncAutomaticBackup({ ensure: true });
 initCalendarSyncAlarms();

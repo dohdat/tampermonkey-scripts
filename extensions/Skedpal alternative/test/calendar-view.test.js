@@ -462,17 +462,15 @@ describe("calendar view", () => {
     assert.strictEqual(result, false);
   });
 
-  it("scrolls to the now indicator when available", () => {
+  it("scrolls to the now indicator from the top of the standalone calendar", () => {
     const indicator = new FakeElement("div");
     indicator.setAttribute("data-test-skedpal", "calendar-now-indicator");
-    let called = false;
-    indicator.scrollIntoView = () => {
-      called = true;
-    };
+    let scrollOptions;
+    indicator.scrollIntoView = (options) => { scrollOptions = options; };
     domRefs.calendarGrid.appendChild(indicator);
-    const result = focusCalendarNow({ behavior: "auto", block: "center" });
+    const result = focusCalendarNow();
     assert.strictEqual(result, true);
-    assert.strictEqual(called, true);
+    assert.deepStrictEqual(scrollOptions, { block: "start", inline: "nearest", behavior: "auto" });
   });
 
   it("scrolls within the grid for split view with an offset", () => {
@@ -1005,7 +1003,7 @@ describe("calendar view", () => {
       assert.strictEqual(state.calendarViewMode, "day");
       assert.strictEqual(focusCalls.length > 0, true);
       assert.deepStrictEqual(focusCalls[0], {
-        block: "center",
+        block: "start",
         inline: "nearest",
         behavior: "auto"
       });

@@ -57,7 +57,7 @@ import {
   invalidateGlobalSearchEntriesCache,
   normalizeGlobalSearchText
 } from "./global-search-index.js";
-import { registerGlobalSearchScrollGuards, shouldHandleGlobalSearchModalKeydown } from "./global-search-keyboard.js";
+import { shouldHandleGlobalSearchModalKeydown } from "./global-search-keyboard.js";
 import { dismissTooltipUntilInteraction, hideActiveTooltip } from "./tooltip.js";
 
 const ACTIVE_RESULT_PREVIOUS = -1;
@@ -589,7 +589,7 @@ function registerGlobalSearchListeners(controller) {
   filters?.addEventListener("input", handleFiltersInput);
   filters?.addEventListener("change", handleFiltersChange); filters?.addEventListener("focusout", handleFiltersChange);
   filters?.addEventListener("keydown", handleFiltersKeydown);
-  const cleanupSavedFilterDragListeners = registerGlobalSearchSavedFilterDragListeners(filters, controller, createGlobalSearchSavedFilterActions), cleanupScrollGuards = registerGlobalSearchScrollGuards(modal), cleanupSelectionSync = registerGlobalSearchSelectionSync(controller);
+  const cleanupSavedFilterDragListeners = registerGlobalSearchSavedFilterDragListeners(filters, controller, createGlobalSearchSavedFilterActions);
   results.addEventListener("click", handleResultsClick);
   results.addEventListener("contextmenu", handleResultsContextMenu);
   results.addEventListener("input", handleResultsInput);
@@ -615,13 +615,12 @@ function registerGlobalSearchListeners(controller) {
     filters?.removeEventListener("change", handleFiltersChange);
     filters?.removeEventListener("focusout", handleFiltersChange);
     filters?.removeEventListener("keydown", handleFiltersKeydown);
-    cleanupSavedFilterDragListeners(); cleanupScrollGuards();
+    cleanupSavedFilterDragListeners();
     results.removeEventListener("click", handleResultsClick);
     results.removeEventListener("contextmenu", handleResultsContextMenu);
     results.removeEventListener("input", handleResultsInput);
     document.removeEventListener("keydown", handleDocumentKeydown);
     window.removeEventListener?.(TASK_CACHE_UPDATED_EVENT, handleTaskCacheUpdated);
-    cleanupSelectionSync();
   };
 }
 
@@ -637,5 +636,10 @@ export function initGlobalSearch(options = {}) {
   syncGlobalSearchClearButton(controller);
   syncGlobalSearchFilterSurfaces(controller);
   syncGlobalSearchComboboxState(controller);
-  return registerGlobalSearchListeners(controller);
+  const cleanupListeners = registerGlobalSearchListeners(controller);
+  const cleanupSelectionSync = registerGlobalSearchSelectionSync(controller);
+  return () => {
+    cleanupListeners();
+    cleanupSelectionSync();
+  };
 }

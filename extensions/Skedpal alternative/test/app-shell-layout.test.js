@@ -856,7 +856,7 @@ describe("app shell layout", () => {
     assert.match(css, /\.global-search-trigger-shortcut\{[^}]*flex-shrink:0;[^}]*min-height:var\(--size-18px\)/);
     assert.ok(!css.includes(".global-search-shortcut"));
     assert.ok(
-      css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none;overscroll-behavior:contain}")
+      css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden;overscroll-behavior:contain}")
     );
     assert.ok(
       css.includes(".global-search-panel{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;")
@@ -1867,15 +1867,19 @@ describe("app shell layout", () => {
     assert.ok(versionIndex < asideEndIndex);
   });
 
-  it("groups backup actions into local backups, file transfers, and task cleanup", () => {
+  it("puts a compact automatic backup interval above the file and maintenance actions", () => {
     for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "app-shell.html")]) {
       const panel = markup.match(/<section [^>]*data-settings-panel="backup">[\s\S]*?<\/section>/)?.[0] || "";
       assert.match(panel, /id="backup-status"[^>]*role="status" aria-live="polite"/);
+      assert.match(panel, /data-test-skedpal="backup-automatic-row">[\s\S]*for="backup-interval-days"[\s\S]*class="settings-general-inline-input settings-backup-interval"[\s\S]*id="backup-interval-days" type="number" inputmode="numeric" min="1" step="1"[^>]*aria-describedby="backup-interval-help"[\s\S]*data-test-skedpal="backup-local-row">/);
       assert.match(panel, /data-test-skedpal="backup-local-row">[\s\S]*id="backup-now"[\s\S]*id="backup-restore"[\s\S]*data-test-skedpal="backup-files-row">/);
       assert.match(panel, /data-test-skedpal="backup-files-row">[\s\S]*id="backup-export"[\s\S]*id="backup-import"[\s\S]*data-test-skedpal="backup-cleanup-row">/);
       assert.match(panel, /id="backup-trim"[^>]*aria-describedby="backup-cleanup-description"/);
       assert.match(panel, /id="backup-import-input"\s+type="file"\s+accept="application\/json"/);
     }
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.settings-backup-interval>\.settings-general-number-input\{[^}]*--backup-interval-min-width:calc\(var\(--size-38px\) \+ var\(--size-6px\)\)[^}]*min-inline-size:var\(--backup-interval-min-width\)/);
+    assert.ok(css.includes(".settings-backup-interval>.settings-general-number-input{inline-size:auto;field-sizing:content}"));
   });
 
   it("gives Calendar Sync its own panel with compact account and reminder controls", () => {

@@ -50,11 +50,10 @@ export function resolveCalendarNavigationUpdate(
   };
 }
 
-export function resolveCalendarTodayUpdate(splitVisible, now = new Date()) {
+export function resolveCalendarTodayUpdate(now = new Date()) {
   return {
     nextAnchorDate: now,
-    allowExternalFetch: true,
-    focusBlock: splitVisible ? "start" : "center"
+    allowExternalFetch: true
   };
 }
 

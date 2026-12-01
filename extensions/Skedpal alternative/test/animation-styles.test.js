@@ -46,7 +46,9 @@ describe("animation styles", () => {
     assert.ok(css.includes("animation:taskReorderMarkerLineIn .3s ease-out"));
     assert.ok(css.includes("animation:taskReorderMarkerDotIn .3s ease-out"));
     assert.ok(css.includes(".view:not(.hidden){animation:appViewIn"));
-    assert.ok(css.includes('.view[data-suppress-view-animation="true"]:not(.hidden){animation:none}'));
+    assert.ok(css.includes('.view[data-view-animation="none"]:not(.hidden){animation:none}'));
+    assert.ok(css.includes('.view[data-view-animation="calendar-from-zoom"]:not(.hidden){animation-name:calendarFromZoomIn}'));
+    assert.ok(css.includes("@keyframes calendarFromZoomIn{from{opacity:.7}to{opacity:1}}"));
     assert.ok(!css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="calendar-view"]:not(.hidden){animation:none}'));
     assert.ok(css.includes(".notification-center{"));
     assert.ok(css.includes(".sidebar-fav-group-list,.sidebar-fav-sub-list{"));
@@ -168,6 +170,7 @@ describe("animation styles", () => {
     assert.match(css, /\.calendar-event--external\{[^}]*background-color:var\(--color-slate-800\)/);
     assert.match(css, /\.calendar-event--draft\{[^}]*background-color:var\(--color-slate-800\)/);
     assert.ok(css.includes(".calendar-now-indicator{position:absolute;z-index:2;"));
+    assert.ok(css.includes('[data-test-skedpal="calendar-now-indicator"]{scroll-margin-top:calc(var(--calendar-toolbar-height,var(--size-60px)) + min(25vh,var(--calendar-hour-height) * 2.5))}'));
     assert.match(css, /\.calendar-now-line\{[^}]*inset-inline:0;height:var\(--size-1px\)/);
     assert.match(css, /\.calendar-time-col\{position:relative;/);
     assert.match(css, /\.calendar-now-time\{[^}]*top:clamp\([^}]*var\(--calendar-now-offset\)[^}]*transform:translateY\(-50%\)/);

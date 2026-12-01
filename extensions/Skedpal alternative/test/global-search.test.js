@@ -123,6 +123,22 @@ class FakeElement {
     return child;
   }
 
+  insertBefore(child, reference) {
+    child.remove();
+    child.parentElement = this;
+    const index = reference ? this.children.indexOf(reference) : this.children.length;
+    this.children.splice(index, 0, child);
+    return child;
+  }
+
+  remove() {
+    if (!this.parentElement) {return;}
+    const siblings = this.parentElement.children;
+    const index = siblings.indexOf(this);
+    if (index !== -1) {siblings.splice(index, 1);}
+    this.parentElement = null;
+  }
+
   replaceChildren(...nodes) {
     this.children = [];
     nodes.forEach((node) => this.appendChild(node));
@@ -395,12 +411,13 @@ const {
   handleGlobalSearchResultMenuClick,
   handleGlobalSearchResultMenuInput
 } = await import("../src/ui/global-search-task-menu.js");
-const { openGlobalSearchBulkEdit } = await import("../src/ui/global-search-selection.js");
+const { clearGlobalSearchSelection, openGlobalSearchBulkEdit } = await import("../src/ui/global-search-selection.js");
 const {
   handleTaskSelectionDocumentClick,
   setTaskSelectionRoot
 } = await import("../src/ui/tasks/task-selection-utils.js");
 const { initGlobalSearch } = await import("../src/ui/global-search.js");
+const { renderGlobalSearchResultGroups } = await import("../src/ui/global-search-result-renderer.js");
 const {
   destroyGlobalSearchResultsVirtualizer,
   renderVirtualizedGlobalSearchResultGroups,
@@ -1797,27 +1814,8 @@ describe("global search", () => {
     assert.ok(findByTestAttr(results, "global-search-result-icon")?.className.includes("global-search-result-icon"));
     assert.strictEqual(findByTestAttr(results, "global-search-result-group"), null);
     assert.strictEqual(findByTestAttr(results, "global-search-result-subtitle"), null);
-    assert.strictEqual(typeof modal.listeners.wheel, "function");
-    assert.strictEqual(typeof modal.listeners.touchmove, "function");
-
-    let wheelPrevented = false;
-    modal.listeners.wheel({
-      target: modal,
-      currentTarget: modal,
-      preventDefault() { wheelPrevented = true; },
-      stopPropagation() {}
-    });
-    assert.strictEqual(wheelPrevented, true);
-
-    const panelTarget = new FakeElement("div");
-    let panelWheelPrevented = false;
-    modal.listeners.wheel({
-      target: panelTarget,
-      currentTarget: modal,
-      preventDefault() { panelWheelPrevented = true; },
-      stopPropagation() {}
-    });
-    assert.strictEqual(panelWheelPrevented, false);
+    assert.strictEqual(modal.listeners.wheel, undefined);
+    assert.strictEqual(modal.listeners.touchmove, undefined);
 
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
 
@@ -2438,7 +2436,7 @@ describe("global search", () => {
   });
 
   it("selects every matching task result when global search is virtualized", async () => {
-    state.tasksCache = Array.from({ length: 45 }, (_, index) => ({
+    state.tasksCache = Array.from({ length: 120 }, (_, index) => ({
       id: `task-select-all-${index}`,
       title: `Virtual select all result ${index}`,
       section: "home",
@@ -2506,7 +2504,7 @@ describe("global search", () => {
     selectAll.listeners.click(createHandledEvent({ currentTarget: selectAll }));
 
     assert.deepStrictEqual([...state.taskSelectionIds], expectedTaskIds);
-    assert.strictEqual(selectedCount.textContent, "45 selected");
+    assert.strictEqual(selectedCount.textContent, "120 selected");
     assert.strictEqual(selectAll.classList.contains("hidden"), true);
     assert.strictEqual(selectAll.disabled, true);
     assert.strictEqual(bulkEdit.classList.contains("hidden"), false);
@@ -4193,8 +4191,50 @@ describe("global search", () => {
     cleanupDatePicker();
   });
 
+  it("keeps an 82-task result set mounted for native scrolling", () => {
+    global.document = new FakeDocument();
+    state.tasksCache = Array.from({ length: 82 }, (_, index) => ({
+      id: `task-home-${index}`,
+      title: `Home task ${index}`,
+      priority: 2,
+      durationMin: 30,
+      completed: false,
+      deleted: false
+    }));
+    const entries = state.tasksCache.map((task) => ({
+      id: `task:${task.id}`,
+      kind: "task",
+      group: "Tasks",
+      title: task.title,
+      payload: { taskId: task.id, priority: task.priority }
+    }));
+    const results = new FakeElement("div");
+    const matchCount = new FakeElement("span");
+    const controller = {
+      nodes: { results, matchCount, modal: new FakeElement("div"), input: new FakeElement("input") },
+      currentEntries: entries,
+      renderedButtons: new Map(),
+      activeEntryId: entries.at(-1).id,
+      resultsVirtualizer: null
+    };
+
+    try {
+      renderGlobalSearchResultGroups(controller, [{ group: "Tasks", entries }], "Home");
+
+      const list = findByTestAttr(results, "global-search-group-list");
+      assert.strictEqual(matchCount.textContent, "82 matches");
+      assert.strictEqual(list.dataset.globalSearchVirtualized, "false");
+      assert.strictEqual(controller.resultsVirtualizer, null);
+      assert.strictEqual(results.listeners.scroll, undefined);
+      assert.strictEqual(findAllGlobalSearchResults(list).length, 82);
+      assert.strictEqual(controller.renderedButtons.get(entries.at(-1).id)._scrolled, true);
+    } finally {
+      clearGlobalSearchSelection();
+    }
+  });
+
   it("virtualizes large filtered task result sets", async () => {
-    state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
+    state.tasksCache = Array.from({ length: 120 }, (_, index) => ({
       id: `task-large-${index}`,
       title: `Large result ${index}`,
       priority: 3,
@@ -4238,11 +4278,11 @@ describe("global search", () => {
     const renderedInitialResults = findAllGlobalSearchResults(results);
     const virtualizedList = findByTestAttr(results, "global-search-virtualized-group-list");
 
-    assert.strictEqual(matchCount.textContent, "65 matches");
+    assert.strictEqual(matchCount.textContent, "120 matches");
     assert.ok(virtualizedList);
     assert.strictEqual(virtualizedList.dataset.globalSearchVirtualized, "true");
     assert.ok(renderedInitialResults.length > 0);
-    assert.ok(renderedInitialResults.length < 65);
+    assert.ok(renderedInitialResults.length < 120);
     assert.strictEqual(renderedInitialResults[0].dataset.globalSearchEntryId, "task:task-large-0");
     assert.strictEqual(results.attributes["aria-busy"], "false");
     assert.ok(!results.classList.contains("global-search-results--pending"));
@@ -4268,7 +4308,7 @@ describe("global search", () => {
 
     const renderedScrolledResults = findAllGlobalSearchResults(results);
     assert.ok(renderedScrolledResults.length > 0);
-    assert.ok(renderedScrolledResults.length < 65);
+    assert.ok(renderedScrolledResults.length < 120);
     assert.notStrictEqual(renderedScrolledResults[0].dataset.globalSearchEntryId, "task:task-large-0");
     assert.ok(Number.parseInt(virtualizedList.style.paddingTop, 10) > 0);
 
@@ -4318,7 +4358,7 @@ describe("global search", () => {
   });
 
   it("keeps keyboard navigation usable with virtualized result sets", async () => {
-    state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
+    state.tasksCache = Array.from({ length: 120 }, (_, index) => ({
       id: `task-nav-${index}`,
       title: `Keyboard result ${index}`,
       priority: 3,
@@ -4365,9 +4405,9 @@ describe("global search", () => {
 
     fakeDocument.listeners.keydown(createHandledEvent({ key: "ArrowUp" }));
 
-    assert.strictEqual(input.attributes["aria-activedescendant"], "global-search-result-task:task-nav-64");
-    assert.ok(findAllGlobalSearchResults(results).some((node) => node.dataset.globalSearchEntryId === "task:task-nav-64"));
-    assert.ok(findAllGlobalSearchResults(results).length < 65);
+    assert.strictEqual(input.attributes["aria-activedescendant"], "global-search-result-task:task-nav-119");
+    assert.ok(findAllGlobalSearchResults(results).some((node) => node.dataset.globalSearchEntryId === "task:task-nav-119"));
+    assert.ok(findAllGlobalSearchResults(results).length < 120);
 
     cleanup();
   });
@@ -4443,8 +4483,8 @@ describe("global search", () => {
       resultsVirtualizer: null
     };
 
-    assert.strictEqual(shouldVirtualizeGlobalSearchResults(40), false);
-    assert.strictEqual(shouldVirtualizeGlobalSearchResults(41), true);
+    assert.strictEqual(shouldVirtualizeGlobalSearchResults(100), false);
+    assert.strictEqual(shouldVirtualizeGlobalSearchResults(101), true);
 
     renderVirtualizedGlobalSearchResultGroups(controller, [{ group: "Tasks", entries }]);
     assert.ok(controller.resultsVirtualizer);
@@ -4457,11 +4497,28 @@ describe("global search", () => {
     assert.strictEqual(controller.resultsVirtualizer.ensureEntryRendered(""), false);
     assert.strictEqual(controller.resultsVirtualizer.scrollEntryIntoView("missing"), false);
 
-    const firstResult = findAllGlobalSearchResults(results)[0];
+    const group = controller.resultsVirtualizer.groups[0];
+    const { endIndex } = group.currentRange;
+    assert.strictEqual(group.list.style.paddingBottom, `${(entries.length - endIndex) * 36}px`);
+    const [firstRow, ...retainedRows] = group.list.children;
+    const inserted = [];
+    const insertBefore = group.list.insertBefore.bind(group.list);
+    group.list.insertBefore = (row, reference) => {
+      inserted.push(row);
+      return insertBefore(row, reference);
+    };
+    group.renderRange({ startIndex: 1, endIndex: endIndex + 1 });
+    assert.strictEqual(firstRow.parentElement, null);
+    assert.deepStrictEqual(inserted, [group.list.children.at(-1)]);
+    assert.deepStrictEqual(group.list.children.slice(0, -1), retainedRows);
+
     resizeObserver.callback([
-      { target: firstResult, contentRect: { height: 60 } },
+      { target: retainedRows[0], borderBoxSize: [{ blockSize: 60 }], contentRect: { height: 45 } },
+      { target: retainedRows[1], contentRect: { height: 42 } },
       { target: new FakeElement("div"), contentRect: { height: 42 } }
     ]);
+    assert.strictEqual(group.heights[1], 60);
+    assert.strictEqual(group.heights[2], 42);
     resizeHandler();
     assert.ok(controller.resultsVirtualizer.frameId !== null);
     destroyGlobalSearchResultsVirtualizer(controller);
@@ -4549,7 +4606,7 @@ describe("global search", () => {
   });
 
   it("destroys virtualized large result renders when filters change", async () => {
-    state.tasksCache = Array.from({ length: 65 }, (_, index) => ({
+    state.tasksCache = Array.from({ length: 120 }, (_, index) => ({
       id: `task-cancel-${index}`,
       title: `Cancelable result ${index}`,
       priority: 3,
@@ -4589,7 +4646,7 @@ describe("global search", () => {
     assert.ok(priorityOption);
     filters.listeners.click({ target: priorityOption });
     assert.ok(findByTestAttr(results, "global-search-virtualized-group-list"));
-    assert.ok(findAllGlobalSearchResults(results).length < 65);
+    assert.ok(findAllGlobalSearchResults(results).length < 120);
     assert.ok(!results.classList.contains("global-search-results--pending"));
 
     const selectedPriorityOption = findAllByTestAttr(filters, "global-search-filter-option")

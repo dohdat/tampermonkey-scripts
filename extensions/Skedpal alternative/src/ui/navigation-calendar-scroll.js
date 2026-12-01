@@ -12,13 +12,12 @@ function getCalendarFrameScheduler() {
   return null;
 }
 
-export function focusCalendarNowAfterRender(renderPromise, showCalendarSplit, options = {}) {
+export function focusCalendarNowAfterRender(renderPromise, options = {}) {
   const focusFn = options.focusFn;
   if (typeof focusFn !== "function") {return;}
   const scheduleFrame = options.scheduleFrameFn || getCalendarFrameScheduler();
-  const block = showCalendarSplit ? "start" : "center";
   const focus = () => {
-    focusFn({ behavior: "auto", block });
+    focusFn();
   };
   if (scheduleFrame) {
     scheduleFrame(focus);

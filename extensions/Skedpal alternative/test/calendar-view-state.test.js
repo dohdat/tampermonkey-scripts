@@ -133,15 +133,9 @@ describe("calendar view state", () => {
 
   it("builds today updates and initial view mode defaults", () => {
     const now = new Date("2026-01-08T12:34:56.000Z");
-    assert.deepStrictEqual(resolveCalendarTodayUpdate(false, now), {
+    assert.deepStrictEqual(resolveCalendarTodayUpdate(now), {
       nextAnchorDate: now,
-      allowExternalFetch: true,
-      focusBlock: "center"
-    });
-    assert.deepStrictEqual(resolveCalendarTodayUpdate(true, now), {
-      nextAnchorDate: now,
-      allowExternalFetch: true,
-      focusBlock: "start"
+      allowExternalFetch: true
     });
     assert.strictEqual(resolveInitialCalendarViewMode(true, "day", "three"), "day");
     assert.strictEqual(resolveInitialCalendarViewMode(false, "day", "three"), "three");

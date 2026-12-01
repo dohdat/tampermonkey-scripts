@@ -5,13 +5,13 @@ const {
   getActiveViewId,
   prepareViewStateForNavigation,
   resolveCalendarAnchorDate,
+  resolveCalendarEntryAnimation,
   resolveZoomHistoryMode,
   shouldDockCalendarSidebarToggle,
   shouldHideCalendarDuringViewSwitch,
   shouldResetCalendarRuntimeForLayoutChange,
   shouldReplayViewAnimation,
-  shouldResetScroll,
-  shouldSuppressViewAnimation
+  shouldResetScroll
 } = await import("../src/ui/navigation-helpers.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
@@ -49,10 +49,11 @@ describe("navigation helpers", () => {
     assert.strictEqual(shouldReplayViewAnimation("tasks", "calendar", true, false), false);
   });
 
-  it("suppresses the generic view animation only when moving from tasks to calendar", () => {
-    assert.strictEqual(shouldSuppressViewAnimation("tasks", "calendar"), true);
-    assert.strictEqual(shouldSuppressViewAnimation("report", "calendar"), false);
-    assert.strictEqual(shouldSuppressViewAnimation("calendar", "tasks"), false);
+  it("uses a dedicated fade when moving from zoomed tasks to calendar", () => {
+    assert.strictEqual(resolveCalendarEntryAnimation("tasks", "calendar", true), "calendar-from-zoom");
+    assert.strictEqual(resolveCalendarEntryAnimation("tasks", "calendar", false), "none");
+    assert.strictEqual(resolveCalendarEntryAnimation("report", "calendar", true), null);
+    assert.strictEqual(resolveCalendarEntryAnimation("calendar", "tasks", false), null);
   });
 
   it("keeps the split calendar visible while promoting it to standalone calendar", () => {

@@ -16,6 +16,7 @@ export function shouldResetScroll(previousView, nextView) {
 }
 
 export function shouldReplayViewAnimation(currentView, nextView, targetWasVisible, targetIsVisible) {
+  // Calendar entry from Tasks already switches the CSS animation name.
   if (currentView === "tasks" && nextView === "calendar") {return false;}
   return Boolean(
     currentView &&
@@ -25,8 +26,9 @@ export function shouldReplayViewAnimation(currentView, nextView, targetWasVisibl
   );
 }
 
-export function shouldSuppressViewAnimation(currentView, nextView) {
-  return currentView === "tasks" && nextView === "calendar";
+export function resolveCalendarEntryAnimation(currentView, nextView, fromTaskZoom) {
+  if (currentView !== "tasks" || nextView !== "calendar") {return null;}
+  return fromTaskZoom ? "calendar-from-zoom" : "none";
 }
 
 function isSplitCalendarPromotion(

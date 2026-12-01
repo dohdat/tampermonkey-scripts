@@ -3417,6 +3417,53 @@ describe("sections ui", () => {
     assert.strictEqual(secondButton.attributes["aria-current"], "page");
   });
 
+  it("prepares favorite navigation only after keyboard focus and cancels on blur", async () => {
+    const { setupFavoritePrewarm } = await import("../src/ui/favorite-prewarm.js");
+    const sidebar = new FakeElement("ul");
+    let focusVisible = false;
+    const favorite = {
+      dataset: { favType: "section", sectionId: "s1" },
+      closest: (selector) => selector === "[data-fav-jump]" ? favorite : null,
+      matches: (selector) => selector === ":focus-visible" && focusVisible
+    };
+    function dispatch(type, relatedTarget = null) {
+      sidebar._handlers[type]?.({ target: favorite, relatedTarget });
+    }
+
+    const originalSetTimeout = global.setTimeout;
+    const originalClearTimeout = global.clearTimeout;
+    const canceledTimers = [];
+    let scheduled = 0;
+    global.setTimeout = () => ++scheduled;
+    global.clearTimeout = (id) => canceledTimers.push(id);
+    const cleanup = setupFavoritePrewarm(sidebar);
+    try {
+      dispatch("pointerover");
+      assert.strictEqual(scheduled, 0);
+      dispatch("focusin");
+      assert.strictEqual(scheduled, 0);
+
+      focusVisible = true;
+      dispatch("focusin");
+      assert.strictEqual(scheduled, 1);
+      dispatch("pointerout");
+      dispatch("focusout", favorite);
+      assert.deepStrictEqual(canceledTimers, []);
+      dispatch("focusout");
+      assert.deepStrictEqual(canceledTimers, [1]);
+
+      dispatch("focusin");
+      cleanup();
+      dispatch("focusin");
+      assert.deepStrictEqual(canceledTimers, [1, 2]);
+      assert.strictEqual(scheduled, 2);
+    } finally {
+      cleanup();
+      global.setTimeout = originalSetTimeout;
+      global.clearTimeout = originalClearTimeout;
+    }
+  });
+
   it("treats missing task caches as no favorites scheduled today", () => {
     state.settingsCache.sections = [
       { id: "s1", name: "Work", favorite: true, favoriteOrder: 1 }

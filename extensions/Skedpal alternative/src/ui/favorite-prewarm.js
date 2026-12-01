@@ -49,12 +49,12 @@ function queueFavoritePrewarm(filter) {
   favoritePrewarmTimeoutId = setTimeout(runFavoritePrewarm, FAVORITE_PREWARM_DELAY_MS);
 }
 
-function handleFavoritesPrewarmEvent(event) {
+function handleFavoriteFocusIn(event) {
   const btn = event.target.closest("[data-fav-jump]");
-  if (btn) {queueFavoritePrewarm(getFavoriteZoomFilter(btn));}
+  if (btn?.matches(":focus-visible")) {queueFavoritePrewarm(getFavoriteZoomFilter(btn));}
 }
 
-function handleFavoritesPrewarmCancelEvent(event) {
+function handleFavoriteFocusOut(event) {
   const btn = event.target.closest("[data-fav-jump]");
   if (!btn) {return;}
   const nextBtn = event.relatedTarget?.closest?.("[data-fav-jump]");
@@ -63,15 +63,12 @@ function handleFavoritesPrewarmCancelEvent(event) {
 
 export function setupFavoritePrewarm(sidebarFavorites) {
   if (!sidebarFavorites) {return () => {};}
-  sidebarFavorites.addEventListener("pointerover", handleFavoritesPrewarmEvent);
-  sidebarFavorites.addEventListener("pointerout", handleFavoritesPrewarmCancelEvent);
-  sidebarFavorites.addEventListener("focusin", handleFavoritesPrewarmEvent);
-  sidebarFavorites.addEventListener("focusout", handleFavoritesPrewarmCancelEvent);
+  // Task render preparation can block the main thread during hover transitions.
+  sidebarFavorites.addEventListener("focusin", handleFavoriteFocusIn);
+  sidebarFavorites.addEventListener("focusout", handleFavoriteFocusOut);
   return () => {
     clearFavoritePrewarmTimer();
-    sidebarFavorites.removeEventListener("pointerover", handleFavoritesPrewarmEvent);
-    sidebarFavorites.removeEventListener("pointerout", handleFavoritesPrewarmCancelEvent);
-    sidebarFavorites.removeEventListener("focusin", handleFavoritesPrewarmEvent);
-    sidebarFavorites.removeEventListener("focusout", handleFavoritesPrewarmCancelEvent);
+    sidebarFavorites.removeEventListener("focusin", handleFavoriteFocusIn);
+    sidebarFavorites.removeEventListener("focusout", handleFavoriteFocusOut);
   };
 }

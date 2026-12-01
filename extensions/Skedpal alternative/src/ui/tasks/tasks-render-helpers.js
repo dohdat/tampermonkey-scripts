@@ -25,6 +25,21 @@ import {
 } from "../report-sequential.js";
 import { buildIconButton } from "../icon-button.js";
 
+export function getFocusedTaskCardId(taskList) {
+  const focused = taskList.ownerDocument?.activeElement;
+  return focused?.dataset?.testSkedpal === "task-card" && taskList.contains(focused)
+    ? focused.dataset.taskId
+    : "";
+}
+
+export function restoreTaskCardFocus(taskList, taskId) {
+  const doc = taskList.ownerDocument;
+  if (!taskId || doc.activeElement !== doc.body) {return;}
+  const card = [...taskList.querySelectorAll('[data-test-skedpal="task-card"]')]
+    .find((row) => row.dataset.taskId === taskId);
+  card?.focus({ preventScroll: true });
+}
+
 export function buildParentMap(tasks) {
   return tasks.reduce((map, task) => {
     if (task.subtaskParentId) {

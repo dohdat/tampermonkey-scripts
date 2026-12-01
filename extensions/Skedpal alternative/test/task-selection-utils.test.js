@@ -1219,9 +1219,40 @@ describe("task selection utils", () => {
     state.bulkEditActive = true;
 
     const target = createTarget({ card: cards[2], actionSelector: "[data-task-menu-toggle]" });
-    assert.strictEqual(handleTaskSelectionClick({ target }, { selectActionTask: true }), false);
-    assert.strictEqual(handleTaskSelectionClick({ target, shiftKey: true }, { selectActionTask: true }), false);
+    const options = {
+      selectActionTask: true,
+      closeBulkEditBanner: () => assert.fail("Task actions must preserve the bulk editor")
+    };
+    assert.strictEqual(handleTaskSelectionClick({ target }, options), false);
+    assert.strictEqual(handleTaskSelectionClick({ target, shiftKey: true }, options), false);
     assert.deepStrictEqual(getSelectedTaskIds(), ["t1", "t2"]);
+  });
+
+  it("exits bulk edit and keeps only the clicked task on a plain row click", () => {
+    const cards = [createFakeCard("t1"), createFakeCard("t2")];
+    domRefs.taskList = createTaskList(cards);
+    selectSingleTask("t1");
+    toggleTaskSelection("t2");
+    state.bulkEditActive = true;
+
+    let closed = 0;
+    const clickFirstRow = { target: createTarget({ card: cards[0] }) };
+    const options = {
+      closeBulkEditBanner: () => {
+        closed += 1;
+        state.bulkEditActive = false;
+      }
+    };
+    assert.strictEqual(handleTaskSelectionClick(clickFirstRow, options), true);
+    assert.deepStrictEqual(getSelectedTaskIds(), ["t1"]);
+    assert.strictEqual(state.taskSelectionAnchorId, "t1");
+    assert.strictEqual(cards[0].classList.contains("sortable-selected"), true);
+    assert.strictEqual(cards[1].classList.contains("sortable-selected"), false);
+    assert.strictEqual(closed, 1);
+
+    state.bulkEditActive = true;
+    assert.strictEqual(handleTaskSelectionClick(clickFirstRow, options), false);
+    assert.strictEqual(closed, 1);
   });
 
   it("transfers selection when another task's detail control gains focus", () => {

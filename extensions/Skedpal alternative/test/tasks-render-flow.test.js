@@ -30,6 +30,8 @@ class FakeElement {
       set: (value) => {
         this._innerHTML = String(value || "");
         if (this._innerHTML === "") {
+          const doc = this.ownerDocument;
+          if (doc?.activeElement !== this && this.contains(doc?.activeElement)) {doc.activeElement = doc.body;}
           this.children = [];
         }
       }
@@ -103,6 +105,14 @@ class FakeElement {
   addEventListener() {}
 
   removeEventListener() {}
+
+  contains(node) {
+    return this === node || this.children.some((child) => child.contains(node));
+  }
+
+  focus() {
+    this.ownerDocument.activeElement = this;
+  }
 
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] || null;
@@ -239,6 +249,43 @@ describe("tasks render flow", () => {
     renderTasks([], []);
 
     assert.ok(taskList.innerHTML.includes("No sections yet"));
+  });
+
+  [null, { type: "task", taskId: "task-1", sectionId: "section-1" }].forEach((zoomFilter) => {
+    it(`restores the focused task card after rendering the ${zoomFilter ? "zoomed task" : "task list"}`, () => {
+      state.zoomFilter = zoomFilter;
+      state.settingsCache.sections = [{ id: "section-1", name: "Work" }];
+      const tasks = [{ id: "task-1", title: "Draft roadmap", section: "section-1", timeMapIds: [] }];
+      renderTasks(tasks, []);
+      const previousCard = findByTestAttr(taskList, "task-card");
+      previousCard.focus();
+
+      renderTasks(tasks, []);
+
+      const newCard = findByTestAttr(taskList, "task-card");
+      assert.ok(newCard !== previousCard, "The refresh should replace the old card");
+      assert.ok(document.activeElement === newCard, "The replacement card should receive focus");
+    });
+  });
+
+  it("keeps focus on a navigation control focused during a batched task refresh", () => {
+    state.settingsCache.sections = Array.from({ length: 4 }, (_, index) => ({ id: `section-${index}`, name: `Section ${index}` }));
+    const tasks = [{ id: "task-1", title: "Draft roadmap", section: "section-3", timeMapIds: [] }];
+    renderTasks(tasks, []);
+    findByTestAttr(taskList, "task-card").focus();
+
+    const frames = [];
+    global.requestAnimationFrame = (callback) => frames.push(callback);
+    try {
+      renderTasks(tasks, []);
+      assert.ok(frames.length);
+      const navigation = document.createElement("button");
+      navigation.focus();
+      while (frames.length) {frames.shift()();}
+      assert.ok(document.activeElement === navigation, "The refresh should leave the navigation control focused");
+    } finally {
+      global.requestAnimationFrame = global.window.requestAnimationFrame;
+    }
   });
 
   it("mounts the visible rows during a large task list refresh without waiting for observers or batches", () => {

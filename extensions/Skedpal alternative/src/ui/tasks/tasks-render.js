@@ -29,7 +29,9 @@ import {
   countSubsectionTasks,
   buildSubsectionActionButtons,
   buildDragHandleButton,
-  buildSectionActionButtons
+  buildSectionActionButtons,
+  getFocusedTaskCardId,
+  restoreTaskCardFocus
 } from "./tasks-render-helpers.js";
 const getTaskList = () => domRefs.taskList; let taskRenderToken = 0; let prewarmedTaskRender = null; let lastTaskZoomAnimationKey = "";
 function buildShouldCancel(renderToken) { return Number.isFinite(renderToken) ? () => renderToken !== taskRenderToken : null; }
@@ -499,7 +501,7 @@ function renderSectionBatch(batch, context, options) {
   taskList.appendChild(fragment);
 }
 
-function finalizeSectionRender(renderToken, scrollTop) {
+function finalizeSectionRender(renderToken, scrollTop, focusedTaskId) {
   const taskList = getTaskList(); if (!taskList) {return;}
   if (renderToken !== taskRenderToken) {return;}
   restoreTaskViewportRows(scrollTop);
@@ -507,6 +509,7 @@ function finalizeSectionRender(renderToken, scrollTop) {
   setupTaskSortables();
   setupSectionSortables(taskList);
   clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
+  restoreTaskCardFocus(taskList, focusedTaskId);
 }
 
 function renderEmptyTasksState() {
@@ -579,6 +582,7 @@ export function renderTasks(tasks, timeMaps) {
   const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps, { taskAddAnimationIds });
   if (model.context) {model.context.taskAddAnimationIds = taskAddAnimationIds;}
   const scrollTop = prepareTaskViewportRefresh(taskList, model.context);
+  const focusedTaskId = getFocusedTaskCardId(taskList);
   cleanupTaskListRuntime();
   const wasTaskZoomRendered = hasRenderedTaskZoomView(taskList);
   taskList.innerHTML = "";
@@ -586,6 +590,7 @@ export function renderTasks(tasks, timeMaps) {
   if (state.zoomFilter?.type === "task") {
     renderTaskZoomView(model.baseTasks, model.filteredTasks, model.context, renderToken, wasTaskZoomRendered, scrollTop);
     clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
+    restoreTaskCardFocus(taskList, focusedTaskId);
     return;
   }
   lastTaskZoomAnimationKey = "";
@@ -606,6 +611,6 @@ export function renderTasks(tasks, timeMaps) {
     batchSize: model.context.renderViewportRowsImmediately ? model.allSections.length : THREE,
     shouldCancel: () => renderToken !== taskRenderToken,
     renderBatch: (batch) => renderSectionBatch(batch, model.context, sectionRenderOptions),
-    onComplete: () => finalizeSectionRender(renderToken, scrollTop)
+    onComplete: () => finalizeSectionRender(renderToken, scrollTop, focusedTaskId)
   });
 }

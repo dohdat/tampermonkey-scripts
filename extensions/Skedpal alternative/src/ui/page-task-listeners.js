@@ -214,7 +214,7 @@ async function handleTaskListActionClick(event, options = {}) {
 }
 
 async function handleTaskListClickEvent(event) {
-  if (handleTaskSelectionClick(event, { selectActionTask: true })) {return;}
+  if (handleTaskSelectionClick(event, { selectActionTask: true, closeBulkEditBanner })) {return;}
   if (handleTaskTitleClick(event)) {return;}
   if (await handleAddTaskGrammarClick(event)) {return;}
   if (handleAddTaskLiteralClick(event)) {return;}

@@ -489,8 +489,22 @@ export function selectAllVisibleTasks() {
   return replaceSelectedTaskIds(visibleIds, visibleIds[0] || "");
 }
 
-export function handleTaskSelectionClick(event, { selectActionTask = false } = {}) {
-  if (state.bulkEditActive && !isSelectionGestureModifier(event)) {return false;}
+function handlePlainBulkEditClick(event, closeBulkEditBanner) {
+  if (!closeBulkEditBanner) {return false;}
+  const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
+  if (!taskId || isSelectionInteractiveTarget(target) || getSelectedTaskIds().length < TASK_SELECTION_MIN_COUNT) {
+    return false;
+  }
+  ensureTaskCardSelectionScope(taskCard);
+  applySelectionGesture(taskId, event);
+  closeBulkEditBanner();
+  return true;
+}
+
+export function handleTaskSelectionClick(event, { selectActionTask = false, closeBulkEditBanner } = {}) {
+  if (state.bulkEditActive && !isSelectionGestureModifier(event)) {
+    return handlePlainBulkEditClick(event, closeBulkEditBanner);
+  }
   const { target, taskCard, taskId } = resolveSelectionTargetFromEvent(event);
   if (!taskCard) {
     if (hasTaskSelection()) {

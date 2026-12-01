@@ -9,6 +9,7 @@ import { computeTaskReorderUpdates, computeTaskReorderUpdatesForMultiple } from 
 import { resolveScopedReorderParentId } from "./task-reorder-scoped.js";
 import { scheduleTaskVirtualizationUpdate } from "./task-virtualization.js";
 import { getSelectedTaskIds, refreshTaskSelectionUi, syncTaskSelectionFromDom, syncTaskSelectionToDom } from "./task-selection-utils.js";
+import { saveTaskPointerOrder } from "./task-selection-reorder.js";
 import { restoreTaskDragTooltips, suppressTaskDragTooltips } from "./task-drag-tooltips.js";
 import { restoreTaskCollapseAfterDrag } from "./task-drag-collapse.js";
 import { clearTaskDropSettleHighlights, flashTaskDropSettle } from "./task-drop-settle.js";
@@ -473,21 +474,19 @@ function buildTaskReorderUpdatePlan(evt, context, reorderDropTarget = null) {
 }
 
 async function saveTaskSortUpdates(evt, updates, movedTaskIds = []) {
-  await Promise.all(updates.map((t) => saveTask(t)));
-  const { loadTasks } = await import("./tasks-actions.js");
-  restoreTaskCollapseAfterDrag(evt.item);
-  await loadTasks();
-  flashTaskDropSettle(movedTaskIds);
+  await saveTaskPointerOrder(async () => {
+    await Promise.all(updates.map((t) => saveTask(t)));
+    const { loadTasks } = await import("./tasks-actions.js");
+    restoreTaskCollapseAfterDrag(evt.item);
+    await loadTasks();
+    flashTaskDropSettle(movedTaskIds);
+  });
 }
 
 export async function handleTaskSubtaskDrop(evt, targetTaskId) {
   const updates = buildTaskSubtaskDropUpdates(evt, targetTaskId);
   if (!updates.length) {return false;}
-  await Promise.all(updates.map((task) => saveTask(task)));
-  const { loadTasks } = await import("./tasks-actions.js");
-  restoreTaskCollapseAfterDrag(evt.item);
-  await loadTasks();
-  flashTaskDropSettle([targetTaskId]);
+  await saveTaskSortUpdates(evt, updates, [targetTaskId]);
   return true;
 }
 

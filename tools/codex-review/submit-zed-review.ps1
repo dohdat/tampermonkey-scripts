@@ -9,6 +9,7 @@ param(
     [string] $PrepareCommand,
     [ValidatePattern('^zed://agent(\?|$)')] [string] $AgentUrl,
     [string] $SavedSshProjectQuery,
+    [long] $PickerWindowHandle,
     [ValidateSet('Enter', 'CtrlEnter')] [string] $ProjectPickerConfirm = 'Enter'
 )
 
@@ -17,11 +18,48 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 public static class ReviewWindow {
+    private delegate bool WindowCallback(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, IntPtr data);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint from, uint to, bool attach);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int size);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+
+    private static bool IsZedWindow(IntPtr hwnd) {
+        var name = new StringBuilder(32);
+        return GetClassName(hwnd, name, name.Capacity) > 0 && name.ToString() == "Zed::Window";
+    }
+
+    public static IntPtr FindZedWindow() {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((hwnd, data) => {
+            if (!IsWindowVisible(hwnd) || !IsZedWindow(hwnd)) return true;
+            found = hwnd;
+            return false;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    public static void FocusZedWindow(IntPtr hwnd) {
+        if (!IsZedWindow(hwnd)) throw new InvalidOperationException("The original Zed editor window is gone.");
+        if (IsIconic(hwnd)) ShowWindowAsync(hwnd, 9);
+        if (GetForegroundWindow() == hwnd || SetForegroundWindow(hwnd)) return;
+        uint owner;
+        uint foreground = GetWindowThreadProcessId(GetForegroundWindow(), out owner);
+        uint current = GetCurrentThreadId();
+        if (foreground == 0 || !AttachThreadInput(current, foreground, true)) return;
+        try { SetForegroundWindow(hwnd); }
+        finally { AttachThreadInput(current, foreground, false); }
+    }
 }
 '@
 
@@ -42,6 +80,16 @@ function Wait-ZedForegroundWindow {
         Start-Sleep -Milliseconds 100
     } while ([DateTime]::UtcNow -lt $focusDeadline)
     return [IntPtr]::Zero
+}
+
+function Restore-ZedWindowFocus([IntPtr] $TargetWindow) {
+    [ReviewWindow]::FocusZedWindow($TargetWindow)
+    $focusDeadline = [DateTime]::UtcNow.AddSeconds(2)
+    while ([ReviewWindow]::GetForegroundWindow() -ne $TargetWindow) {
+        if ([DateTime]::UtcNow -ge $focusDeadline) { throw 'The existing Zed editor did not take focus.' }
+        Start-Sleep -Milliseconds 100
+    }
+    return $TargetWindow
 }
 
 function Get-ZedSelectionText {
@@ -81,20 +129,18 @@ function Confirm-ZedPickerQuery([string] $Query, [string] $Confirm) {
     if ([ReviewWindow]::GetForegroundWindow() -ne $window) { throw 'Zed lost focus while opening the remote project.' }
     [System.Windows.Forms.Clipboard]::SetText($Query)
     $script:reviewClipboardSequence = [ReviewWindow]::GetClipboardSequenceNumber()
-    [System.Windows.Forms.SendKeys]::SendWait('^v')
+    [System.Windows.Forms.SendKeys]::SendWait('^a^v')
     Start-Sleep -Milliseconds 300
     if ((Get-ZedSelectionText) -cne $Query -or [ReviewWindow]::GetForegroundWindow() -ne $window) {
-        throw 'Could not verify the Zed project picker query.'
+        throw "Could not verify the Zed picker query '$Query'."
     }
     $keys = if ($Confirm -eq 'CtrlEnter') { '^{ENTER}' } else { '{ENTER}' }
     [System.Windows.Forms.SendKeys]::SendWait($keys)
 }
 
 if ($SavedSshProjectQuery) {
-    & $ZedExecutable 'zed://open' | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Zed could not focus the existing editor.' }
-    $window = Wait-ZedForegroundWindow
-    if ($window -eq [IntPtr]::Zero) { throw 'The existing Zed editor did not take focus.' }
+    $window = if ($PickerWindowHandle) { [IntPtr] $PickerWindowHandle } else { [ReviewWindow]::FindZedWindow() }
+    $window = Restore-ZedWindowFocus $window
     $originalClipboard = [System.Windows.Forms.Clipboard]::GetDataObject()
     try {
         [System.Windows.Forms.SendKeys]::SendWait('^+p')
@@ -110,64 +156,84 @@ if ($SavedSshProjectQuery) {
 
 function Invoke-ZedSshWorkspaceHelper([string] $Mode, [string] $Payload) {
     $helper = Join-Path $PSScriptRoot 'zed-ssh-workspace.js'
-    $result = & $NodeExecutable --disable-warning=ExperimentalWarning $helper $Mode $ZedExecutable $SshWorkspace $Payload
+    $result = & $NodeExecutable --disable-warning=ExperimentalWarning $helper $Mode $ZedExecutable $SshWorkspace $Payload $pickerWindow
     if ($LASTEXITCODE -ne 0) { throw 'Unable to verify the Zed SSH workspace.' }
     return $result
 }
 
-if ($SshWorkspace) {
-    if (!$NodeExecutable -or !$ZedExecutable -or !$PrepareCommand -or !$AgentUrl) { throw 'Missing remote Zed launch details.' }
-    $SshWorkspace = Invoke-ZedSshWorkspaceHelper 'open' $PrepareCommand
-    $window = Get-ZedForegroundWindow
-    if ($window -eq [IntPtr]::Zero) {
+function Invoke-ZedReview {
+    if ($SshWorkspace) {
+        if (!$NodeExecutable -or !$ZedExecutable -or !$PrepareCommand -or !$AgentUrl) { throw 'Missing remote Zed launch details.' }
+        $SshWorkspace = Invoke-ZedSshWorkspaceHelper 'open' $PrepareCommand
+        $window = Get-ZedForegroundWindow
+        if ($window -eq [IntPtr]::Zero -or (Invoke-ZedSshWorkspaceHelper 'active') -ne 'active') {
+            $window = if ($pickerWindow) { Restore-ZedWindowFocus ([IntPtr] $pickerWindow) } else { Wait-ZedForegroundWindow }
+            if ($window -eq [IntPtr]::Zero -or (Invoke-ZedSshWorkspaceHelper 'active') -ne 'active') {
+                throw 'The requested Zed SSH workspace did not take focus.'
+            }
+        }
+        Write-Verbose "Zed SSH workspace ready: $SshWorkspace"
+        # Each agent URL creates a new thread. Wait for this draft even if Zed is slow to load it.
+        & $ZedExecutable $AgentUrl | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Zed could not open the review draft.' }
+    } else {
         $window = Wait-ZedForegroundWindow
-        if ($window -eq [IntPtr]::Zero -or (Invoke-ZedSshWorkspaceHelper 'active') -ne 'active') { return }
     }
-    Write-Verbose "Zed SSH workspace ready: $SshWorkspace"
-    # Each agent URL creates a new thread. Wait for this draft even if Zed is slow to load it.
-    & $ZedExecutable $AgentUrl | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Zed could not open the review draft.' }
-} else {
-    $window = Wait-ZedForegroundWindow
+
+    if (!$DraftHash -or !$PromptHash -or $window -eq [IntPtr]::Zero) { return }
+
+    $originalClipboard = [System.Windows.Forms.Clipboard]::GetDataObject()
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    $script:reviewClipboardSequence = $null
+    $waitSeconds = if ($SshWorkspace) { 30 } else { 18 }
+    $deadline = [DateTime]::UtcNow.AddSeconds($waitSeconds)
+    $verifiedDraft = $false
+    $retryDelayMs = 100
+    try {
+        while ([DateTime]::UtcNow -lt $deadline) {
+            if ([ReviewWindow]::GetForegroundWindow() -ne $window) {
+                if (!$SshWorkspace) { return }
+                Start-Sleep -Milliseconds $retryDelayMs
+                continue
+            }
+
+            $selectionHash = Get-ZedSelectionHash
+            if ($selectionHash -eq $DraftHash) {
+                $verifiedDraft = $true
+                if ([ReviewWindow]::GetForegroundWindow() -ne $window) { continue }
+                # Delete the verified marker and its line break without selecting either.
+                [System.Windows.Forms.SendKeys]::SendWait('^{END}^{BACKSPACE}{BACKSPACE}')
+                $selectionHash = Get-ZedSelectionHash
+            }
+
+            if ($verifiedDraft -and $selectionHash -eq $PromptHash -and [ReviewWindow]::GetForegroundWindow() -eq $window) {
+                if ($PSCmdlet.ShouldProcess('Verified Zed review draft', "Submit prompt with $SubmitShortcut")) {
+                    $keys = if ($SubmitShortcut -eq 'CtrlEnter') { '^{ENTER}' } else { '{ENTER}' }
+                    [System.Windows.Forms.SendKeys]::SendWait($keys)
+                }
+                return
+            }
+
+            Start-Sleep -Milliseconds $retryDelayMs
+        }
+    } finally {
+        $sha256.Dispose()
+        Restore-ZedReviewClipboard $originalClipboard
+    }
 }
 
-if (!$DraftHash -or !$PromptHash -or $window -eq [IntPtr]::Zero) { return }
+if (!$SshWorkspace) { Invoke-ZedReview; return }
 
-$originalClipboard = [System.Windows.Forms.Clipboard]::GetDataObject()
-$sha256 = [System.Security.Cryptography.SHA256]::Create()
-$reviewClipboardSequence = $null
-$waitSeconds = if ($SshWorkspace) { 30 } else { 18 }
-$deadline = [DateTime]::UtcNow.AddSeconds($waitSeconds)
-$verifiedDraft = $false
-$retryDelayMs = 100
+$pickerWindow = [ReviewWindow]::FindZedWindow().ToInt64()
+# The pickers and clipboard are shared. Release the lock as soon as the draft is handed off.
+$launchMutex = [Threading.Mutex]::new($false, 'Local\CodexReviewZedSshLaunch')
+$ownsLaunchMutex = $false
 try {
-    while ([DateTime]::UtcNow -lt $deadline) {
-        if ([ReviewWindow]::GetForegroundWindow() -ne $window) {
-            if (!$SshWorkspace) { return }
-            Start-Sleep -Milliseconds $retryDelayMs
-            continue
-        }
-
-        $selectionHash = Get-ZedSelectionHash
-        if ($selectionHash -eq $DraftHash) {
-            $verifiedDraft = $true
-            if ([ReviewWindow]::GetForegroundWindow() -ne $window) { continue }
-            # Delete the verified marker and its line break without selecting either.
-            [System.Windows.Forms.SendKeys]::SendWait('^{END}^{BACKSPACE}{BACKSPACE}')
-            $selectionHash = Get-ZedSelectionHash
-        }
-
-        if ($verifiedDraft -and $selectionHash -eq $PromptHash -and [ReviewWindow]::GetForegroundWindow() -eq $window) {
-            if ($PSCmdlet.ShouldProcess('Verified Zed review draft', "Submit prompt with $SubmitShortcut")) {
-                $keys = if ($SubmitShortcut -eq 'CtrlEnter') { '^{ENTER}' } else { '{ENTER}' }
-                [System.Windows.Forms.SendKeys]::SendWait($keys)
-            }
-            return
-        }
-
-        Start-Sleep -Milliseconds $retryDelayMs
-    }
+    try { $ownsLaunchMutex = $launchMutex.WaitOne([TimeSpan]::FromSeconds(30)) }
+    catch [Threading.AbandonedMutexException] { $ownsLaunchMutex = $true }
+    if (!$ownsLaunchMutex) { throw 'Another Zed review launch is still opening. Retry when it finishes.' }
+    Invoke-ZedReview
 } finally {
-    $sha256.Dispose()
-    Restore-ZedReviewClipboard $originalClipboard
+    if ($ownsLaunchMutex) { $launchMutex.ReleaseMutex() }
+    $launchMutex.Dispose()
 }

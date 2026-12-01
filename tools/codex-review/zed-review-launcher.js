@@ -6,9 +6,12 @@ const ZED_SUBMIT_SCRIPT = path.join(__dirname, "submit-zed-review.ps1");
 
 function readZedSettings(settingsPath = process.env.APPDATA && path.join(process.env.APPDATA, "Zed", "settings.json")) {
   if (!settingsPath) return {};
-  const source = fs.readFileSync(settingsPath, "utf8").replace(/^\uFEFF/u, "");
+  return parseZedSettings(fs.readFileSync(settingsPath, "utf8"));
+}
+
+function parseZedSettings(source) {
   // Zed uses JSON with comments and trailing commas. Preserve comment-like text inside strings.
-  const withoutComments = source.replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/gu,
+  const withoutComments = source.replace(/^\uFEFF/u, "").replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/gu,
     (token) => token.startsWith('"') ? token : "");
   const json = withoutComments.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/gu,
     (token) => token === "," ? "" : token);
@@ -73,8 +76,8 @@ function launchZedReview({ zed, cwd, prompt, repositoryUrl, submitReview, remote
   }
 
   if (remoteWorkspace || submitReview) {
-    execFile("powershell.exe", args, { ...processOptions, timeout: remoteWorkspace ? 200_000 : 30_000 });
+    execFile("powershell.exe", args, { ...processOptions, timeout: remoteWorkspace ? 230_000 : 30_000 });
   }
 }
 
-module.exports = { getZedSubmitShortcut, launchZedReview, readZedSettings };
+module.exports = { getZedSubmitShortcut, launchZedReview, parseZedSettings };

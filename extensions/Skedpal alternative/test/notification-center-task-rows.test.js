@@ -577,6 +577,46 @@ describe("notification center task rows", () => {
     assert.strictEqual(icon.attributes["data-skedpal-tooltip"], "Old one-off task");
   });
 
+  it("ages a one-off task from creation even with a backdated start", () => {
+    const task = {
+      id: "recent-one-off",
+      title: "Backend MR",
+      scheduleStatus: "unscheduled",
+      createdAt: "2026-04-20T11:55:00.000Z",
+      startFrom: "2026-04-01T09:00:00.000Z",
+      repeat: { type: "none" }
+    };
+
+    assert.deepStrictEqual(getNotificationTaskRows([task], {
+      now: new Date("2026-04-20T12:00:00.000Z")
+    }), []);
+    assert.deepStrictEqual(getNotificationTaskRows([task], {
+      now: new Date("2026-05-04T11:54:59.999Z")
+    }), []);
+
+    const [row] = getNotificationTaskRows([task], {
+      now: new Date("2026-05-04T11:55:00.000Z")
+    });
+    assert.deepStrictEqual(row.notificationTypes, [NOTIFICATION_TYPE_STALE_ONE_OFF]);
+    assert.strictEqual(row.staleOneOffTaskAgeDays, 14);
+  });
+
+  it("shows the overdue deadline without a backlog alert for a newly created task", () => {
+    const task = {
+      id: "recent-overdue-one-off",
+      title: "Backend MR",
+      scheduleStatus: "unscheduled",
+      createdAt: "2026-04-20T11:55:00.000Z",
+      deadline: "2026-04-01T09:00:00.000Z",
+      repeat: { type: "none" }
+    };
+    const [row] = getNotificationTaskRows([task], {
+      now: new Date("2026-04-20T12:00:00.000Z")
+    });
+
+    assert.deepStrictEqual(row.notificationTypes, [NOTIFICATION_TYPE_OVERDUE]);
+  });
+
   it("skips old one-off backlog alerts before a future start date", () => {
     const now = new Date(2026, 5, 29, 12, 0, 0);
     const rows = getNotificationTaskRows([

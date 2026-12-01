@@ -7,6 +7,8 @@ const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const { getSshWorkspaceOpenPlan, isActiveSshWorkspace, resolveSshCheckout } = require("./zed-ssh-workspace.js");
+const { ensureZedSshProject } = require("./zed-ssh-project-settings.js");
+const { parseZedSettings } = require("./zed-review-launcher.js");
 
 const {
   CODEX_APPROVAL_POLICY,
@@ -580,9 +582,9 @@ test("Remote Zed activates the existing SSH workspace without replacing its conn
     openFlag: "--existing", target: remote,
   });
   const prepareCommand = Buffer.from("pwd -P").toString("base64");
-  assert.deepEqual(getSshWorkspaceOpenPlan(db, { windows: [{ id: 43 }] }, alias, prepareCommand, () => (
+  assert.deepEqual(getSshWorkspaceOpenPlan(db, { windows: [] }, alias, prepareCommand, () => (
     "ddo\n/home/ddo/git/olly-remote\n"
-  ), () => ({})), { openFlag: "--reuse", target: remote });
+  ), () => assert.fail("Saved a project with no editor open")), { openFlag: "--reuse", target: remote });
   db.prepare("UPDATE scoped_kv_store SET value = ?").run('{"active_workspace_id":11}');
   assert.equal(isActiveSshWorkspace(db, state, remote), true);
   assert.deepEqual(getSshWorkspaceOpenPlan(db, state, alias, "", () => assert.fail("Prepared the active checkout")), {
@@ -597,21 +599,42 @@ test("Remote Zed activates the existing SSH workspace without replacing its conn
   assert.equal(isActiveSshWorkspace(db, state, remote), false);
 });
 
-test("Remote Zed opens a saved SSH project inside an existing local editor", () => {
-  const alias = new URL(`ssh://${REMOTE_CODEX_HOST}/home/ddo/git/olly`);
-  const checkout = "/home/ddo/git/olly-remote";
+test("Remote Zed registers an unsaved checkout and opens it in the existing editor", (t) => {
+  const checkout = "/home/ddo/git/aidd-ims";
+  const address = new URL(`ssh://${REMOTE_CODEX_HOST}${checkout}`);
   const target = new URL(`ssh://ddo@${REMOTE_CODEX_HOST}${checkout}`);
-  const existing = { windows: [{ id: 42 }] };
-  const prepare = () => `ddo\n${checkout}\n`;
-  const settings = { ssh_connections: [{ host: REMOTE_CODEX_HOST, projects: [{ paths: [checkout] }] }] };
-  const plan = (state) => getSshWorkspaceOpenPlan(null, state, alias, "", prepare, () => settings);
+  const settingsPath = path.join(makeLauncherFixture(t), "settings.json");
+  const original = `\uFEFF{\r\n  // Keep the editor defaults.\r\n  "ssh_connections": [\r\n` +
+    `    {"host": "other-host", "projects": []},\r\n` +
+    `    {"host": "${REMOTE_CODEX_HOST}", "projects": [\r\n` +
+    `      // Keep the Olly checkout.\r\n      {"paths": ["/home/ddo/git/olly-remote"]},\r\n    ]},\r\n  ],\r\n` +
+    `  "default_open_behavior": "new_window",\r\n  "unrelated": "https://example.com/[path]",\r\n}\r\n`;
+  fs.writeFileSync(settingsPath, original);
+  const plan = () => getSshWorkspaceOpenPlan(null, { windows: [{ id: 42 }] }, address, "", () => (
+    `ddo\n${checkout}\n`
+  ), (resolved) => ensureZedSshProject(resolved, settingsPath));
 
-  assert.deepEqual(plan(existing), { target, picker: { query: `${REMOTE_CODEX_HOST} ${checkout}`, confirm: "Enter" } });
-  settings.default_open_behavior = "new_window";
-  assert.equal(plan(existing).picker.confirm, "CtrlEnter");
-  assert.deepEqual(plan({ windows: [] }), { target, openFlag: "--reuse" });
-  settings.ssh_connections[0].host = "other-host";
-  assert.deepEqual(plan(existing), { target, openFlag: "--reuse" });
+  const expected = { target, picker: { query: `${REMOTE_CODEX_HOST} ${checkout}`, confirm: "CtrlEnter" } };
+  assert.deepEqual(plan(), expected);
+  const updated = fs.readFileSync(settingsPath, "utf8");
+  assert.equal(updated.replace(/\r\n +\{\r\n +"paths": \[\r\n +"\/home\/ddo\/git\/aidd-ims"\r\n +\]\r\n +\},/u, ""), original);
+  const settings = parseZedSettings(original);
+  settings.ssh_connections[1].projects.unshift({ paths: [checkout] });
+  assert.deepEqual(parseZedSettings(updated), settings);
+
+  assert.deepEqual(plan(), expected);
+  assert.equal(fs.readFileSync(settingsPath, "utf8"), updated);
+});
+
+test("Remote Zed adds an SSH project when Zed has no saved connection", (t) => {
+  const target = new URL(`ssh://ddo@${REMOTE_CODEX_HOST}/home/ddo/git/aidd-ims`);
+  const settingsPath = path.join(makeLauncherFixture(t), "settings.json");
+  assert.deepEqual(ensureZedSshProject(target, settingsPath), {
+    query: `${REMOTE_CODEX_HOST} /home/ddo/git/aidd-ims`, confirm: "Enter",
+  });
+  assert.deepEqual(parseZedSettings(fs.readFileSync(settingsPath, "utf8")), {
+    ssh_connections: [{ host: REMOTE_CODEX_HOST, username: "ddo", projects: [{ paths: ["/home/ddo/git/aidd-ims"] }] }],
+  });
 });
 
 test("Remote Zed resolves and validates a checkout on a cold start", () => {

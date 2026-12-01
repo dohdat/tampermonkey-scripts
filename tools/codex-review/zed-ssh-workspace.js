@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { DatabaseSync } = require("node:sqlite");
-const { readZedSettings } = require("./zed-review-launcher.js");
+const { ensureZedSshProject } = require("./zed-ssh-project-settings.js");
 
 const WORKSPACE_WAIT_MS = 30_000;
 const POLL_MS = 125;
@@ -41,8 +41,10 @@ function readRemoteWorkspaces(db, workspaceUrl) {
 
 function isActiveSshWorkspace(db, state, workspaceUrl) {
   const windowId = activeWindowId(state);
-  if (windowId == null) return false;
+  return windowId != null && isSshWorkspaceSelected(db, windowId, workspaceUrl);
+}
 
+function isSshWorkspaceSelected(db, windowId, workspaceUrl) {
   const active = readWindowWorkspace(db, windowId);
   if (!active?.session_id) return false;
   return readRemoteWorkspaces(db, workspaceUrl).some((workspace) => (
@@ -101,7 +103,7 @@ function resolveSshCheckout(workspaceUrl, commandBase64, execFile = execFileSync
   return target;
 }
 
-function getSshWorkspaceOpenPlan(db, state, workspaceUrl, prepareCommand, execFile, getSettings = readZedSettings) {
+function getSshWorkspaceOpenPlan(db, state, workspaceUrl, prepareCommand, execFile, saveProject = ensureZedSshProject) {
   const opened = db && findLiveSshWorkspace(db, state, workspaceUrl);
   // --reuse bypasses workspace matching, so it can replace a live SSH connection
   // and force Zed to reload Codex threads that already have an active writer.
@@ -112,41 +114,15 @@ function getSshWorkspaceOpenPlan(db, state, workspaceUrl, prepareCommand, execFi
     // The checkout can already be open under its real path even if Zed never saw the alias.
     const canonicalWorkspace = db && findLiveSshWorkspace(db, state, target);
     if (canonicalWorkspace) return { target: canonicalWorkspace, openFlag: "--existing" };
-    const picker = getSavedSshProject(target, getSettings);
-    if (picker) return { target, picker };
+    return { target, picker: saveProject(target) };
   }
   return { target, openFlag: "--reuse" };
 }
 
-function getSavedSshProject(target, getSettings) {
-  let settings;
-  try {
-    settings = getSettings();
-  } catch {
-    return null;
-  }
-
-  const checkout = decodeURIComponent(target.pathname);
-  const username = decodeURIComponent(target.username);
-  const connections = settings?.ssh_connections?.filter((connection) => (
-    connection.host?.toLowerCase() === target.hostname.toLowerCase() &&
-    Number(connection.port || 22) === Number(target.port || 22) &&
-    (!connection.username || connection.username === username)
-  ));
-  const projects = connections?.flatMap((connection) => connection.projects || []);
-  if (projects?.filter((project) => project.paths?.length === 1 && project.paths[0] === checkout).length !== 1) {
-    return null;
-  }
-  return {
-    query: `${target.hostname} ${checkout}`,
-    confirm: (settings.windows?.default_open_behavior ?? settings.default_open_behavior) === "new_window" ? "CtrlEnter" : "Enter",
-  };
-}
-
-function openRemoteWorkspace(dbPath, zed, workspaceUrl, prepareCommand) {
+function openRemoteWorkspace(dbPath, zed, workspaceUrl, prepareCommand, pickerWindow) {
   let db = fs.existsSync(dbPath) ? new DatabaseSync(dbPath, { readOnly: true }) : null;
   try {
-    const state = db && readZedState(zed);
+    const state = readZedState(zed);
     const { target, openFlag, picker } = getSshWorkspaceOpenPlan(db, state, workspaceUrl, prepareCommand);
     // An SSH URL can create a window when only local projects are open. The picker
     // passes the current window to Zed when it opens a saved SSH project.
@@ -157,6 +133,7 @@ function openRemoteWorkspace(dbPath, zed, workspaceUrl, prepareCommand) {
         "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File",
         path.join(__dirname, "submit-zed-review.ps1"), "-ZedExecutable", zed,
         "-SavedSshProjectQuery", picker.query, "-ProjectPickerConfirm", picker.confirm,
+        "-PickerWindowHandle", pickerWindow || "0",
       ], processOptions);
     } else {
       execFileSync(zed, [openFlag, target.href], processOptions);
@@ -165,8 +142,10 @@ function openRemoteWorkspace(dbPath, zed, workspaceUrl, prepareCommand) {
     do {
       if (!db && fs.existsSync(dbPath)) db = new DatabaseSync(dbPath, { readOnly: true });
       const currentState = readZedState(zed);
-      if (db && isActiveSshWorkspace(db, currentState, target) &&
-          (!existingWindows || existingWindows.has(activeWindowId(currentState)))) return target.href;
+      if (db && existingWindows && currentState?.windows.some(({ id }) => (
+        existingWindows.has(id) && isSshWorkspaceSelected(db, id, target)
+      ))) return target.href;
+      if (db && !existingWindows && isActiveSshWorkspace(db, currentState, target)) return target.href;
       Atomics.wait(WAIT_WORD, 0, 0, POLL_MS);
     } while (Date.now() < deadline);
 
@@ -176,11 +155,11 @@ function openRemoteWorkspace(dbPath, zed, workspaceUrl, prepareCommand) {
   }
 }
 
-function main([mode, zed, address, payload]) {
+function main([mode, zed, address, payload, pickerWindow]) {
   const workspaceUrl = new URL(address);
   const dbPath = path.join(process.env.LOCALAPPDATA, "Zed", "db", "0-stable", "db.sqlite");
   if (mode === "open") {
-    process.stdout.write(openRemoteWorkspace(dbPath, zed, workspaceUrl, payload));
+    process.stdout.write(openRemoteWorkspace(dbPath, zed, workspaceUrl, payload, pickerWindow));
     return;
   }
 

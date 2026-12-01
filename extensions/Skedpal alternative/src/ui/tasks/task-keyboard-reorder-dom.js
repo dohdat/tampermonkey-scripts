@@ -35,10 +35,19 @@ function measureRowPositions(rows, zone) {
   if (!areAnimationsEnabled() || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
     return [];
   }
-  const visibleRows = rows.filter((row) => !row.hidden && typeof row.animate === "function");
+  const visibleRows = rows.filter((row) =>
+    !row.hidden && !row.dataset.taskViewportPlaceholder && typeof row.animate === "function"
+  );
   if (!visibleRows.length) {return [];}
   const zoneTop = zone.getBoundingClientRect().top;
-  return visibleRows.map((row) => [row, row.getBoundingClientRect().top - zoneTop]);
+  const viewportBottom = globalThis.window?.innerHeight ?? Number.POSITIVE_INFINITY;
+  const positions = [];
+  for (const row of visibleRows) {
+    const bounds = row.getBoundingClientRect();
+    if (bounds.bottom <= 0 || bounds.top >= viewportBottom) {continue;}
+    positions.push([row, bounds.top - zoneTop]);
+  }
+  return positions;
 }
 
 function animateRowMoves(positions, zone) {
@@ -64,8 +73,11 @@ function exchangeTaskBranches(leading, trailing, zone, selectedCard) {
   const positions = measureRowPositions(rows, zone);
   rows.forEach(cancelRowAnimation);
   const focused = document.activeElement;
-  trailing.forEach((row) => zone.insertBefore(row, leading[0]));
-  if (focused !== document.activeElement && trailing.some((row) => row.contains(focused))) {
+  const moveLeading = leading.length < trailing.length;
+  const movedRows = moveLeading ? leading : trailing;
+  const insertionPoint = moveLeading ? trailing[trailing.length - 1].nextElementSibling : leading[0];
+  movedRows.forEach((row) => zone.insertBefore(row, insertionPoint));
+  if (focused !== document.activeElement && movedRows.some((row) => row.contains(focused))) {
     focused.focus({ preventScroll: true });
   }
   selectedCard.scrollIntoView({ block: "nearest" });

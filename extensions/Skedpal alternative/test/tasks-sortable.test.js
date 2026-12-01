@@ -2353,7 +2353,7 @@ describe("task sortable", () => {
     assert.ok(restoreIndex > saveIndex);
     assert.ok(loadIndex > restoreIndex);
     assert.ok(!source.includes("const collapsedOnDrag = restoreTaskCollapseAfterDrag(event.item);"));
-    assert.ok(source.includes("flashTaskDropSettle([targetTaskId]);"));
+    assert.ok(source.includes("await saveTaskSortUpdates(evt, updates, [targetTaskId]);"));
     assert.ok(source.includes("flashTaskDropSettle(movedTaskIds);"));
     assert.ok(source.includes("skipReorder"));
   });

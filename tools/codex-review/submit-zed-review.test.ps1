@@ -13,6 +13,7 @@ public static class ReviewWindow {
     public static readonly Stopwatch LoadTime = new Stopwatch();
     public static int Opens;
     public static IntPtr GetForegroundWindow() { return new IntPtr(1); }
+    public static IntPtr FindZedWindow() { return new IntPtr(1); }
     public static uint GetWindowThreadProcessId(IntPtr window, out uint owner) { owner = 1; return 1; }
     public static uint GetClipboardSequenceNumber() { return System.Windows.Forms.Clipboard.Sequence; }
 }
@@ -48,6 +49,7 @@ function Add-Type { }
 function Get-Process { @{ ProcessName = 'Zed' } }
 function Open-TestSshWorkspace {
     $global:LASTEXITCODE = 0
+    if ($args[2] -eq 'active') { return 'active' }
     if ($args[2] -eq 'draft-status') { return 'missing' }
     return $reviewArgs.SshWorkspace
 }

@@ -19,11 +19,9 @@ function parseTaskTime(value) {
 }
 
 export function getStaleOneOffReferenceTime(task) {
-  return [
-    task?.startFrom,
-    task?.createdAt,
-    task?.deadline
-  ].reduce((oldestTime, value) => {
+  const createdTime = parseTaskTime(task?.createdAt);
+  if (Number.isFinite(createdTime)) {return createdTime;}
+  return [task?.startFrom, task?.deadline].reduce((oldestTime, value) => {
     const time = parseTaskTime(value);
     if (!Number.isFinite(time)) {return oldestTime;}
     return Math.min(oldestTime, time);

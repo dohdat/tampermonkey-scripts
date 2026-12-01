@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { DatabaseSync } = require("node:sqlite");
+const { readZedSettings } = require("./zed-review-launcher.js");
 
 const WORKSPACE_WAIT_MS = 30_000;
 const POLL_MS = 125;
@@ -100,28 +101,72 @@ function resolveSshCheckout(workspaceUrl, commandBase64, execFile = execFileSync
   return target;
 }
 
-function getSshWorkspaceOpenArgs(db, state, workspaceUrl, prepareCommand, execFile) {
+function getSshWorkspaceOpenPlan(db, state, workspaceUrl, prepareCommand, execFile, getSettings = readZedSettings) {
   const opened = db && findLiveSshWorkspace(db, state, workspaceUrl);
   // --reuse bypasses workspace matching, so it can replace a live SSH connection
   // and force Zed to reload Codex threads that already have an active writer.
-  if (opened) return ["--existing", opened.href];
+  if (opened) return { target: opened, openFlag: "--existing" };
 
-  // For a cold launch, keep Zed's connection dialog in the matching window if one exists.
   const target = resolveSshCheckout(workspaceUrl, prepareCommand, execFile);
-  return ["--reuse", target.href];
+  if (state?.windows?.length) {
+    // The checkout can already be open under its real path even if Zed never saw the alias.
+    const canonicalWorkspace = db && findLiveSshWorkspace(db, state, target);
+    if (canonicalWorkspace) return { target: canonicalWorkspace, openFlag: "--existing" };
+    const picker = getSavedSshProject(target, getSettings);
+    if (picker) return { target, picker };
+  }
+  return { target, openFlag: "--reuse" };
+}
+
+function getSavedSshProject(target, getSettings) {
+  let settings;
+  try {
+    settings = getSettings();
+  } catch {
+    return null;
+  }
+
+  const checkout = decodeURIComponent(target.pathname);
+  const username = decodeURIComponent(target.username);
+  const connections = settings?.ssh_connections?.filter((connection) => (
+    connection.host?.toLowerCase() === target.hostname.toLowerCase() &&
+    Number(connection.port || 22) === Number(target.port || 22) &&
+    (!connection.username || connection.username === username)
+  ));
+  const projects = connections?.flatMap((connection) => connection.projects || []);
+  if (projects?.filter((project) => project.paths?.length === 1 && project.paths[0] === checkout).length !== 1) {
+    return null;
+  }
+  return {
+    query: `${target.hostname} ${checkout}`,
+    confirm: (settings.windows?.default_open_behavior ?? settings.default_open_behavior) === "new_window" ? "CtrlEnter" : "Enter",
+  };
 }
 
 function openRemoteWorkspace(dbPath, zed, workspaceUrl, prepareCommand) {
   let db = fs.existsSync(dbPath) ? new DatabaseSync(dbPath, { readOnly: true }) : null;
   try {
     const state = db && readZedState(zed);
-    const args = getSshWorkspaceOpenArgs(db, state, workspaceUrl, prepareCommand);
-    const target = new URL(args[1]);
-    execFileSync(zed, args, { windowsHide: true, timeout: 10_000 });
+    const { target, openFlag, picker } = getSshWorkspaceOpenPlan(db, state, workspaceUrl, prepareCommand);
+    // An SSH URL can create a window when only local projects are open. The picker
+    // passes the current window to Zed when it opens a saved SSH project.
+    const existingWindows = picker && new Set(state.windows.map(({ id }) => id));
+    const processOptions = { windowsHide: true, timeout: 10_000 };
+    if (picker) {
+      execFileSync("powershell.exe", [
+        "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File",
+        path.join(__dirname, "submit-zed-review.ps1"), "-ZedExecutable", zed,
+        "-SavedSshProjectQuery", picker.query, "-ProjectPickerConfirm", picker.confirm,
+      ], processOptions);
+    } else {
+      execFileSync(zed, [openFlag, target.href], processOptions);
+    }
     const deadline = Date.now() + WORKSPACE_WAIT_MS;
     do {
       if (!db && fs.existsSync(dbPath)) db = new DatabaseSync(dbPath, { readOnly: true });
-      if (db && isActiveSshWorkspace(db, readZedState(zed), target)) return target.href;
+      const currentState = readZedState(zed);
+      if (db && isActiveSshWorkspace(db, currentState, target) &&
+          (!existingWindows || existingWindows.has(activeWindowId(currentState)))) return target.href;
       Atomics.wait(WAIT_WORD, 0, 0, POLL_MS);
     } while (Date.now() < deadline);
 
@@ -158,4 +203,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { getSshWorkspaceOpenArgs, isActiveSshWorkspace, resolveSshCheckout };
+module.exports = { getSshWorkspaceOpenPlan, isActiveSshWorkspace, resolveSshCheckout };

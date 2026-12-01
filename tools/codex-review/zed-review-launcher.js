@@ -4,18 +4,20 @@ const { createHash, randomUUID } = require("node:crypto");
 
 const ZED_SUBMIT_SCRIPT = path.join(__dirname, "submit-zed-review.ps1");
 
-function getZedSubmitShortcut(settingsPath = process.env.APPDATA && path.join(process.env.APPDATA, "Zed", "settings.json")) {
-  if (!settingsPath) return "Enter";
+function readZedSettings(settingsPath = process.env.APPDATA && path.join(process.env.APPDATA, "Zed", "settings.json")) {
+  if (!settingsPath) return {};
+  const source = fs.readFileSync(settingsPath, "utf8").replace(/^\uFEFF/u, "");
+  // Zed uses JSON with comments and trailing commas. Preserve comment-like text inside strings.
+  const withoutComments = source.replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/gu,
+    (token) => token.startsWith('"') ? token : "");
+  const json = withoutComments.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/gu,
+    (token) => token === "," ? "" : token);
+  return JSON.parse(json);
+}
 
+function getZedSubmitShortcut(settingsPath) {
   try {
-    const source = fs.readFileSync(settingsPath, "utf8").replace(/^\uFEFF/u, "");
-    // Zed uses JSON with comments and trailing commas. Preserve comment-like text inside strings.
-    const withoutComments = source.replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/gu,
-      (token) => token.startsWith('"') ? token : "");
-    const json = withoutComments.replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])/gu,
-      (token) => token === "," ? "" : token);
-    const settings = JSON.parse(json);
-    return settings.agent?.use_modifier_to_send === true ? "CtrlEnter" : "Enter";
+    return readZedSettings(settingsPath).agent?.use_modifier_to_send === true ? "CtrlEnter" : "Enter";
   } catch (error) {
     // Zed can retain an older valid configuration while the settings file is being edited.
     return error.code === "ENOENT" ? "Enter" : "CtrlEnter";
@@ -75,4 +77,4 @@ function launchZedReview({ zed, cwd, prompt, repositoryUrl, submitReview, remote
   }
 }
 
-module.exports = { getZedSubmitShortcut, launchZedReview };
+module.exports = { getZedSubmitShortcut, launchZedReview, readZedSettings };

@@ -7,7 +7,9 @@ param(
     [string] $ZedExecutable,
     [ValidatePattern('^ssh://')] [string] $SshWorkspace,
     [string] $PrepareCommand,
-    [ValidatePattern('^zed://agent(\?|$)')] [string] $AgentUrl
+    [ValidatePattern('^zed://agent(\?|$)')] [string] $AgentUrl,
+    [string] $SavedSshProjectQuery,
+    [ValidateSet('Enter', 'CtrlEnter')] [string] $ProjectPickerConfirm = 'Enter'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,7 +44,7 @@ function Wait-ZedForegroundWindow {
     return [IntPtr]::Zero
 }
 
-function Get-ZedSelectionHash {
+function Get-ZedSelectionText {
     $sequence = [ReviewWindow]::GetClipboardSequenceNumber()
     # Collapse the verification selection in the same key sequence as the copy.
     [System.Windows.Forms.SendKeys]::SendWait('^(ac){RIGHT}')
@@ -51,12 +53,59 @@ function Get-ZedSelectionHash {
         $currentSequence = [ReviewWindow]::GetClipboardSequenceNumber()
         if ($currentSequence -ne $sequence) {
             $script:reviewClipboardSequence = $currentSequence
-            $text = [System.Windows.Forms.Clipboard]::GetText().Replace("`r`n", "`n").Replace("`r", "`n").TrimEnd()
-            $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
-            return [BitConverter]::ToString($sha256.ComputeHash($bytes)).Replace('-', '')
+            return [System.Windows.Forms.Clipboard]::GetText()
         }
         Start-Sleep -Milliseconds 25
     }
+}
+
+function Get-ZedSelectionHash {
+    $text = Get-ZedSelectionText
+    if ($null -eq $text) { return }
+    $normalized = $text.Replace("`r`n", "`n").Replace("`r", "`n").TrimEnd()
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($normalized)
+    return [BitConverter]::ToString($sha256.ComputeHash($bytes)).Replace('-', '')
+}
+
+function Restore-ZedReviewClipboard($OriginalClipboard) {
+    if ($null -eq $script:reviewClipboardSequence -or
+        [ReviewWindow]::GetClipboardSequenceNumber() -ne $script:reviewClipboardSequence) { return }
+    if ($null -eq $OriginalClipboard) {
+        [System.Windows.Forms.Clipboard]::Clear()
+    } else {
+        [System.Windows.Forms.Clipboard]::SetDataObject($OriginalClipboard, $true, 3, 30)
+    }
+}
+
+function Confirm-ZedPickerQuery([string] $Query, [string] $Confirm) {
+    if ([ReviewWindow]::GetForegroundWindow() -ne $window) { throw 'Zed lost focus while opening the remote project.' }
+    [System.Windows.Forms.Clipboard]::SetText($Query)
+    $script:reviewClipboardSequence = [ReviewWindow]::GetClipboardSequenceNumber()
+    [System.Windows.Forms.SendKeys]::SendWait('^v')
+    Start-Sleep -Milliseconds 300
+    if ((Get-ZedSelectionText) -cne $Query -or [ReviewWindow]::GetForegroundWindow() -ne $window) {
+        throw 'Could not verify the Zed project picker query.'
+    }
+    $keys = if ($Confirm -eq 'CtrlEnter') { '^{ENTER}' } else { '{ENTER}' }
+    [System.Windows.Forms.SendKeys]::SendWait($keys)
+}
+
+if ($SavedSshProjectQuery) {
+    & $ZedExecutable 'zed://open' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Zed could not focus the existing editor.' }
+    $window = Wait-ZedForegroundWindow
+    if ($window -eq [IntPtr]::Zero) { throw 'The existing Zed editor did not take focus.' }
+    $originalClipboard = [System.Windows.Forms.Clipboard]::GetDataObject()
+    try {
+        [System.Windows.Forms.SendKeys]::SendWait('^+p')
+        Start-Sleep -Milliseconds 250
+        Confirm-ZedPickerQuery 'projects: open remote' 'Enter'
+        Start-Sleep -Milliseconds 350
+        Confirm-ZedPickerQuery $SavedSshProjectQuery $ProjectPickerConfirm
+    } finally {
+        Restore-ZedReviewClipboard $originalClipboard
+    }
+    return
 }
 
 function Invoke-ZedSshWorkspaceHelper([string] $Mode, [string] $Payload) {
@@ -120,11 +169,5 @@ try {
     }
 } finally {
     $sha256.Dispose()
-    if ($null -ne $reviewClipboardSequence -and [ReviewWindow]::GetClipboardSequenceNumber() -eq $reviewClipboardSequence) {
-        if ($null -eq $originalClipboard) {
-            [System.Windows.Forms.Clipboard]::Clear()
-        } else {
-            [System.Windows.Forms.Clipboard]::SetDataObject($originalClipboard, $true, 3, 30)
-        }
-    }
+    Restore-ZedReviewClipboard $originalClipboard
 }

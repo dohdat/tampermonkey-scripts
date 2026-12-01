@@ -6,7 +6,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
-const { getSshWorkspaceOpenArgs, isActiveSshWorkspace, resolveSshCheckout } = require("./zed-ssh-workspace.js");
+const { getSshWorkspaceOpenPlan, isActiveSshWorkspace, resolveSshCheckout } = require("./zed-ssh-workspace.js");
 
 const {
   CODEX_APPROVAL_POLICY,
@@ -576,21 +576,42 @@ test("Remote Zed activates the existing SSH workspace without replacing its conn
 
   assert.equal(isActiveSshWorkspace(db, state, remote), false);
   const alias = new URL(`ssh://${REMOTE_CODEX_HOST}/home/ddo/git/olly`);
-  assert.deepEqual(getSshWorkspaceOpenArgs(db, state, alias, "", () => assert.fail("Prepared the open checkout")), [
-    "--existing", remote.href,
-  ]);
+  assert.deepEqual(getSshWorkspaceOpenPlan(db, state, alias, "", () => assert.fail("Prepared the open checkout")), {
+    openFlag: "--existing", target: remote,
+  });
   const prepareCommand = Buffer.from("pwd -P").toString("base64");
-  assert.deepEqual(getSshWorkspaceOpenArgs(db, { windows: [{ id: 43 }] }, alias, prepareCommand, () => (
+  assert.deepEqual(getSshWorkspaceOpenPlan(db, { windows: [{ id: 43 }] }, alias, prepareCommand, () => (
     "ddo\n/home/ddo/git/olly-remote\n"
-  )), ["--reuse", remote.href]);
+  ), () => ({})), { openFlag: "--reuse", target: remote });
   db.prepare("UPDATE scoped_kv_store SET value = ?").run('{"active_workspace_id":11}');
   assert.equal(isActiveSshWorkspace(db, state, remote), true);
-  assert.deepEqual(getSshWorkspaceOpenArgs(db, state, alias, "", () => assert.fail("Prepared the active checkout")), [
-    "--existing", remote.href,
-  ]);
+  assert.deepEqual(getSshWorkspaceOpenPlan(db, state, alias, "", () => assert.fail("Prepared the active checkout")), {
+    openFlag: "--existing", target: remote,
+  });
+  db.prepare("DELETE FROM workspaces WHERE workspace_id = 9").run();
+  assert.deepEqual(getSshWorkspaceOpenPlan(db, state, alias, prepareCommand, () => (
+    "ddo\n/home/ddo/git/olly-remote\n"
+  )), { openFlag: "--existing", target: remote });
   assert.equal(isActiveSshWorkspace(db, { ...state, active_window_id: 43 }, remote), false);
   remote.username = "someone-else";
   assert.equal(isActiveSshWorkspace(db, state, remote), false);
+});
+
+test("Remote Zed opens a saved SSH project inside an existing local editor", () => {
+  const alias = new URL(`ssh://${REMOTE_CODEX_HOST}/home/ddo/git/olly`);
+  const checkout = "/home/ddo/git/olly-remote";
+  const target = new URL(`ssh://ddo@${REMOTE_CODEX_HOST}${checkout}`);
+  const existing = { windows: [{ id: 42 }] };
+  const prepare = () => `ddo\n${checkout}\n`;
+  const settings = { ssh_connections: [{ host: REMOTE_CODEX_HOST, projects: [{ paths: [checkout] }] }] };
+  const plan = (state) => getSshWorkspaceOpenPlan(null, state, alias, "", prepare, () => settings);
+
+  assert.deepEqual(plan(existing), { target, picker: { query: `${REMOTE_CODEX_HOST} ${checkout}`, confirm: "Enter" } });
+  settings.default_open_behavior = "new_window";
+  assert.equal(plan(existing).picker.confirm, "CtrlEnter");
+  assert.deepEqual(plan({ windows: [] }), { target, openFlag: "--reuse" });
+  settings.ssh_connections[0].host = "other-host";
+  assert.deepEqual(plan(existing), { target, openFlag: "--reuse" });
 });
 
 test("Remote Zed resolves and validates a checkout on a cold start", () => {

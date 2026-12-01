@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
-const { findLiveSshWorkspace, isActiveSshWorkspace, resolveSshCheckout } = require("./zed-ssh-workspace.js");
+const { getSshWorkspaceOpenArgs, isActiveSshWorkspace, resolveSshCheckout } = require("./zed-ssh-workspace.js");
 
 const {
   CODEX_APPROVAL_POLICY,
@@ -555,8 +555,13 @@ test("Remote Zed distinguishes the active SSH workspace from a local tab in the 
 
   assert.equal(isActiveSshWorkspace(db, state, remote), false);
   const alias = new URL(`ssh://${REMOTE_CODEX_HOST}/home/ddo/git/olly`);
-  assert.equal(findLiveSshWorkspace(db, state, alias).href, remote.href);
-  assert.equal(findLiveSshWorkspace(db, { windows: [{ id: 43 }] }, alias), null);
+  assert.deepEqual(getSshWorkspaceOpenArgs(db, state, alias, "", () => assert.fail("Prepared the open checkout")), [
+    "--reuse", remote.href,
+  ]);
+  const prepareCommand = Buffer.from("pwd -P").toString("base64");
+  assert.deepEqual(getSshWorkspaceOpenArgs(db, { windows: [{ id: 43 }] }, alias, prepareCommand, () => (
+    "ddo\n/home/ddo/git/olly-remote\n"
+  )), ["--reuse", remote.href]);
   db.prepare("UPDATE scoped_kv_store SET value = ?").run('{"active_workspace_id":11}');
   assert.equal(isActiveSshWorkspace(db, state, remote), true);
   assert.equal(isActiveSshWorkspace(db, { ...state, active_window_id: 43 }, remote), false);

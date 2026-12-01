@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.74
+// @version      0.75
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -88,7 +88,8 @@ var GitLabAutoReviewers = (function () {
         REVIEWER_GRID: '[data-testid="reviewer"]',
         DESCRIPTION_CONTENT: '[data-testid="description-content"]',
         APPROVE_BUTTON: '[data-testid="approve-button"]',
-        APPROVALS_SECTION: '.js-mr-approvals'
+        APPROVALS_SECTION: '.js-mr-approvals',
+        APPROVAL_PROXY: '[data-auto-reviewers-role="approve"]'
     };
 
     var DESCRIPTION_COLLAPSE = {
@@ -101,8 +102,8 @@ var GitLabAutoReviewers = (function () {
     var STATE = {
         expanded: false,
         refreshTimer: null,
-        previewRefreshTimer: null,
-        previewObserver: null,
+        toolbarActionsRefreshTimer: null,
+        toolbarActionsObserver: null,
         previewLookup: null,
         statusTimer: null,
         reviewersReady: false,
@@ -668,20 +669,30 @@ var GitLabAutoReviewers = (function () {
         previewButton.dataset.previewUrl = previewUrl;
     }
 
-    function schedulePreviewButtonRefresh() {
-        clearTimeout(STATE.previewRefreshTimer);
-        STATE.previewRefreshTimer = setTimeout(function () {
+    function scheduleToolbarActionsRefresh() {
+        clearTimeout(STATE.toolbarActionsRefreshTimer);
+        STATE.toolbarActionsRefreshTimer = setTimeout(function () {
             addCustomButtons();
         }, 100);
     }
 
-    function watchPreviewDeployment() {
-        if (STATE.previewObserver || !document.body || !window.MutationObserver) return;
+    function watchToolbarActions() {
+        if (STATE.toolbarActionsObserver || !document.body || !window.MutationObserver) return;
 
-        STATE.previewObserver = new window.MutationObserver(function () {
-            schedulePreviewButtonRefresh();
+        STATE.toolbarActionsObserver = new window.MutationObserver(function (mutations) {
+            var shouldRefresh = mutations.some(function (mutation) {
+                if (mutation.type === 'childList') return true;
+                var element = mutation.type === 'characterData' ? mutation.target.parentElement : mutation.target;
+                return element && element.closest(SELECTORS.APPROVE_BUTTON + ', ' + SELECTORS.APPROVALS_SECTION);
+            });
+            if (shouldRefresh) scheduleToolbarActionsRefresh();
         });
-        STATE.previewObserver.observe(document.body, { childList: true, subtree: true });
+        STATE.toolbarActionsObserver.observe(document.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributeFilter: ['disabled', 'aria-disabled']
+        });
     }
 
     function onDescriptionToggle(event) {
@@ -745,16 +756,33 @@ var GitLabAutoReviewers = (function () {
         description.id = 'auto-reviewers-description-content';
     }
 
-    function approveMergeRequest() {
-        var nativeApproveButton = findElement(SELECTORS.APPROVE_BUTTON);
+    function getApprovalAction(button) {
+        return /^(revoke approval|unapprove)$/.test(normalizeText(button.textContent))
+            ? 'unapprove'
+            : 'approve';
+    }
 
-        if (!nativeApproveButton || nativeApproveButton.disabled) {
-            setStatusMessage('Approval is not currently available for this merge request.', 'error');
-            return false;
+    function isApprovalActionDisabled(button) {
+        return !button || button.disabled || button.getAttribute('aria-disabled') === 'true';
+    }
+
+    function onApprovalProxyClick(event) {
+        event.stopPropagation();
+        var proxy = event.currentTarget;
+        var nativeButton = findElement(SELECTORS.APPROVE_BUTTON);
+        if (proxy.disabled || isApprovalActionDisabled(nativeButton) ||
+            getApprovalAction(nativeButton) !== proxy.dataset.state) {
+            syncApproveButton(proxy.parentElement);
+            return;
         }
 
-        nativeApproveButton.click();
-        return true;
+        nativeButton.click();
+    }
+
+    function removeApprovalProxy(proxy) {
+        if (!proxy) return;
+        proxy.onclick = null;
+        proxy.remove();
     }
 
     function isCurrentUserApproved() {
@@ -768,44 +796,40 @@ var GitLabAutoReviewers = (function () {
         if (!approvalActions) return;
 
         var approvalGroup = approvalActions.parentElement;
-        var approveButton = findElement(SELECTORS.APPROVE_BUTTON);
-        var approvalProxy = approvalActions.querySelector(
-            '[data-auto-reviewers-role="approve"]'
-        );
-        var approved = isCurrentUserApproved();
+        var nativeButton = findElement(SELECTORS.APPROVE_BUTTON);
+        var approvalProxy = findElement(SELECTORS.APPROVAL_PROXY, approvalActions);
+        var action = nativeButton ? getApprovalAction(nativeButton) : 'approved';
 
-        if (!approveButton && !approved) {
+        if (!nativeButton && !isCurrentUserApproved()) {
             if (approvalGroup) approvalGroup.classList.add('auto-reviewers-hidden');
-            if (approvalProxy) approvalProxy.remove();
+            removeApprovalProxy(approvalProxy);
             return;
         }
 
-        if (approveButton) {
-            approveButton.dataset.autoReviewersRole = 'native-approve';
-            approveButton.dataset.testSkedpal = 'gitlab-approve-merge-request';
-            approveButton.classList.add('auto-reviewers-native-approve');
+        if (nativeButton) {
+            nativeButton.dataset.autoReviewersRole = 'native-' + action;
+            nativeButton.dataset.testSkedpal = 'gitlab-' + action + '-merge-request';
+            nativeButton.classList.add('auto-reviewers-native-approve');
         }
 
         if (!approvalProxy) {
-            approvalProxy = createButton({
-                label: 'Approve',
-                busyLabel: 'Approving...',
-                variant: 'backend',
-                testId: 'gitlab-approve-merge-request-proxy',
-                title: 'Approve this merge request',
-                callback: approveMergeRequest
-            });
+            approvalProxy = document.createElement('button');
+            approvalProxy.type = 'button';
+            approvalProxy.className = 'auto-reviewers-btn';
+            approvalProxy.dataset.variant = 'backend';
             approvalProxy.dataset.autoReviewersRole = 'approve';
+            approvalProxy.onclick = onApprovalProxyClick;
             approvalActions.appendChild(approvalProxy);
         }
 
-        approvalProxy.disabled = approved || !approveButton || approveButton.disabled;
-        approvalProxy.dataset.state = approved ? 'approved' : '';
-        approvalProxy.textContent = approved ? 'Approved' : 'Approve';
-        approvalProxy.setAttribute(
-            'aria-label',
-            approved ? 'You approved this merge request' : 'Approve this merge request'
-        );
+        var label = action.charAt(0).toUpperCase() + action.slice(1);
+        var description = action === 'approved' ? 'You approved this merge request' : label + ' this merge request';
+        approvalProxy.disabled = isApprovalActionDisabled(nativeButton);
+        approvalProxy.dataset.state = action;
+        approvalProxy.dataset.testSkedpal = 'gitlab-' + action + '-merge-request-proxy';
+        if (approvalProxy.textContent !== label) approvalProxy.textContent = label;
+        approvalProxy.title = description;
+        approvalProxy.setAttribute('aria-label', description);
         if (approvalGroup) approvalGroup.classList.remove('auto-reviewers-hidden');
     }
 
@@ -972,6 +996,7 @@ var GitLabAutoReviewers = (function () {
             STATE.toolbarPlacementObserver.disconnect();
             STATE.toolbarPlacementObserver = null;
         }
+        removeApprovalProxy(findElement(SELECTORS.APPROVAL_PROXY, STATE.toolbar));
         STATE.toolbar.onchange = null;
         STATE.toolbar.remove();
         STATE.toolbar = null;
@@ -1798,7 +1823,7 @@ var GitLabAutoReviewers = (function () {
         injectStyles();
         syncDescriptionCollapse();
         addCustomButtons();
-        watchPreviewDeployment();
+        watchToolbarActions();
         beginReviewerLoading('Loading reviewers...');
 
         scheduleRefresh();
@@ -1831,7 +1856,6 @@ var GitLabAutoReviewers = (function () {
         getReviewContext: getReviewContext,
         openRemoteFlow: openRemoteFlow,
         openPreviewDeployment: openPreviewDeployment,
-        approveMergeRequest: approveMergeRequest,
         isCurrentUserApproved: isCurrentUserApproved,
         sanitizeCodexTitleSegment: sanitizeCodexTitleSegment,
         syncApproveButton: syncApproveButton,

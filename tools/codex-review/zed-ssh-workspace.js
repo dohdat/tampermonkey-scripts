@@ -100,12 +100,21 @@ function resolveSshCheckout(workspaceUrl, commandBase64, execFile = execFileSync
   return target;
 }
 
+function getSshWorkspaceOpenArgs(db, state, workspaceUrl, prepareCommand, execFile) {
+  const opened = db && findLiveSshWorkspace(db, state, workspaceUrl);
+  const target = opened || resolveSshCheckout(workspaceUrl, prepareCommand, execFile);
+  // Zed's --existing can open another window when the matching SSH project is disconnected.
+  // --reuse reconnects inside a window that already has the matching SSH connection.
+  return ["--reuse", target.href];
+}
+
 function openRemoteWorkspace(dbPath, zed, workspaceUrl, prepareCommand) {
   let db = fs.existsSync(dbPath) ? new DatabaseSync(dbPath, { readOnly: true }) : null;
   try {
-    const opened = db && findLiveSshWorkspace(db, readZedState(zed), workspaceUrl);
-    const target = opened || resolveSshCheckout(workspaceUrl, prepareCommand);
-    execFileSync(zed, ["--existing", target.href], { windowsHide: true, timeout: 10_000 });
+    const state = db && readZedState(zed);
+    const args = getSshWorkspaceOpenArgs(db, state, workspaceUrl, prepareCommand);
+    const target = new URL(args[1]);
+    execFileSync(zed, args, { windowsHide: true, timeout: 10_000 });
     const deadline = Date.now() + WORKSPACE_WAIT_MS;
     do {
       if (!db && fs.existsSync(dbPath)) db = new DatabaseSync(dbPath, { readOnly: true });
@@ -157,4 +166,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { findLiveSshWorkspace, isActiveSshWorkspace, resolveSshCheckout };
+module.exports = { getSshWorkspaceOpenArgs, isActiveSshWorkspace, resolveSshCheckout };

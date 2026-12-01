@@ -563,6 +563,61 @@ test("syncApproveButton adds a styled proxy for GitLab's native action", () => {
   assert.equal(approvalProxy.dataset.testSkedpal, "gitlab-approve-merge-request-proxy");
 });
 
+test("the sidebar delegates approve and unapprove to GitLab as its native button changes", (t) => {
+  const originalDocument = global.document;
+  t.after(() => { global.document = originalDocument; });
+
+  const approvalActions = new FakeElement("div");
+  const approvalsSection = new FakeElement("div");
+  const nativeButton = new FakeElement("button");
+  const clicks = [];
+  nativeButton.textContent = "Approve additionally";
+  nativeButton.click = () => clicks.push(nativeButton.textContent);
+  global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
+    querySelector: (selector) => {
+      if (selector === '[data-testid="approve-button"]') return nativeButton;
+      if (selector === ".js-mr-approvals") return approvalsSection;
+      return null;
+    },
+  };
+
+  GitLabAutoReviewers.syncApproveButton(approvalActions);
+  const [proxy] = approvalActions.children;
+  const clickProxy = () => proxy.onclick({ currentTarget: proxy, stopPropagation() {} });
+  assert.equal(proxy.textContent, "Approve");
+  clickProxy();
+  assert.deepEqual(clicks, ["Approve additionally"]);
+
+  nativeButton.textContent = "  Revoke  approval  ";
+  approvalsSection.textContent = "Approved by you";
+  // A click before the sidebar refreshes must never trigger the opposite action.
+  clickProxy();
+  assert.deepEqual(clicks, ["Approve additionally"]);
+  assert.deepEqual(approvalActions.children, [proxy]);
+  assert.equal(proxy.textContent, "Unapprove");
+  assert.equal(proxy.getAttribute("aria-label"), "Unapprove this merge request");
+  assert.equal(proxy.dataset.testSkedpal, "gitlab-unapprove-merge-request-proxy");
+  assert.equal(nativeButton.dataset.testSkedpal, "gitlab-unapprove-merge-request");
+
+  nativeButton.setAttribute("aria-disabled", "true");
+  GitLabAutoReviewers.syncApproveButton(approvalActions);
+  assert.equal(proxy.disabled, true);
+  clickProxy();
+  assert.deepEqual(clicks, ["Approve additionally"]);
+
+  nativeButton.setAttribute("aria-disabled", "false");
+  GitLabAutoReviewers.syncApproveButton(approvalActions);
+  assert.equal(proxy.disabled, false);
+  clickProxy();
+  assert.deepEqual(clicks.map((label) => label.trim()), ["Approve additionally", "Revoke  approval"]);
+
+  nativeButton.textContent = "Approve";
+  GitLabAutoReviewers.syncApproveButton(approvalActions);
+  assert.equal(proxy.textContent, "Approve");
+  assert.equal(proxy.disabled, false);
+});
+
 test("syncApproveButton keeps a disabled Approved proxy after GitLab removes its action", () => {
   const approvalGroup = new FakeElement("div");
   const approvalActions = new FakeElement("div");
@@ -581,17 +636,20 @@ test("syncApproveButton keeps a disabled Approved proxy after GitLab removes its
 
   try {
     GitLabAutoReviewers.syncApproveButton(approvalActions);
+    const [approvalProxy] = approvalActions.children;
+    assert.equal(approvalProxy.textContent, "Approved");
+    assert.equal(approvalProxy.disabled, true);
+    assert.equal(approvalProxy.dataset.state, "approved");
+    assert.equal(approvalProxy.getAttribute("aria-label"), "You approved this merge request");
+
+    approvalsSection.textContent = "";
+    GitLabAutoReviewers.syncApproveButton(approvalActions);
+    assert.equal(approvalProxy.onclick, null);
+    assert.equal(approvalActions.children.length, 0);
+    assert.ok(approvalGroup.classList.contains("auto-reviewers-hidden"));
   } finally {
     global.document = originalDocument;
   }
-
-  const approvalProxy = approvalActions.querySelector(
-    '[data-auto-reviewers-role="approve"]',
-  );
-  assert.equal(approvalProxy.textContent, "Approved");
-  assert.equal(approvalProxy.disabled, true);
-  assert.equal(approvalProxy.dataset.state, "approved");
-  assert.equal(approvalProxy.getAttribute("aria-label"), "You approved this merge request");
 });
 
 test("syncDescriptionCollapse collapses only descriptions over the height threshold", () => {

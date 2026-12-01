@@ -851,6 +851,12 @@ describe("notifications", () => {
     assert.strictEqual(activity.length, 1);
     assert.strictEqual(activityMessage[0].textContent, "Saved");
     assert.strictEqual(activity[0].children[0], activityMessage[0]);
+    assert.strictEqual(
+      findByTestId(content, "notification-center-activity-meta-0")[0].textContent,
+      new Date(state.notificationActivityItems[0].createdAt).toLocaleTimeString([], {
+        hour: "numeric", minute: "2-digit"
+      })
+    );
     assert.strictEqual(selectAllButton.hidden, true);
     assert.strictEqual(markReadButton.hidden, true);
 
@@ -866,6 +872,17 @@ describe("notifications", () => {
     setNotificationCenterTab("notifications");
     assert.strictEqual(selectAllButton.hidden, false);
     assert.strictEqual(markReadButton.hidden, false);
+
+    setNotificationCenterTab("activities");
+    assert.strictEqual(findByTestId(content, "notification-center-activity-item")[0], activity[0]);
+
+    showNotificationBanner("Updated");
+    setNotificationCenterTab("notifications");
+    setNotificationCenterTab("activities");
+    const refreshed = findByTestId(content, "notification-center-activity-item");
+    assert.notStrictEqual(refreshed[0], activity[0]);
+    assert.strictEqual(findByTestId(content, "notification-center-activity-message-0")[0].textContent, "Updated");
+
     closeNotificationCenter();
     assert.strictEqual(elements.get("notification-center-panel").classList.contains("hidden"), true);
   });

@@ -690,6 +690,40 @@ describe("navigation", () => {
     assert.ok(calendarGrid.scrollTop > 0);
   });
 
+  it("keeps the split layout inert while another workspace is visible", () => {
+    const refs = setupNavDom("report");
+    const { tasksCalendarSplitWrap } = refs;
+    state.tasksCalendarSplit = true;
+
+    navigation.switchView("tasks", { focusCalendar: false, updateUrl: false });
+    assert.strictEqual(tasksCalendarSplitWrap.dataset.splitLayout, "true");
+    assert.strictEqual(tasksCalendarSplitWrap.inert, false);
+
+    navigation.switchView("report", { focusCalendar: false, updateUrl: false });
+    assert.strictEqual(tasksCalendarSplitWrap.dataset.split, "false");
+    assert.strictEqual(tasksCalendarSplitWrap.dataset.splitLayout, "true");
+    assert.strictEqual(tasksCalendarSplitWrap.inert, true);
+
+    navigation.switchView("calendar", { focusCalendar: false, updateUrl: false });
+    assert.strictEqual(tasksCalendarSplitWrap.dataset.splitLayout, undefined);
+    assert.strictEqual(tasksCalendarSplitWrap.inert, false);
+  });
+
+  it("suspends a tall split workspace without keeping its scroll area", () => {
+    const refs = setupNavDom("report");
+    const { tasksCalendarSplitWrap } = refs;
+    state.tasksCalendarSplit = true;
+    tasksCalendarSplitWrap.ownerDocument = { defaultView: { innerHeight: 900, scrollY: 200 } };
+    tasksCalendarSplitWrap.getBoundingClientRect = () => ({ bottom: 850 });
+
+    navigation.switchView("tasks", { focusCalendar: false, updateUrl: false });
+    assert.strictEqual(tasksCalendarSplitWrap.dataset.splitLayout, "true");
+
+    navigation.switchView("report", { focusCalendar: false, updateUrl: false });
+    assert.strictEqual(tasksCalendarSplitWrap.inert, true);
+    assert.strictEqual(tasksCalendarSplitWrap.dataset.splitLayout, undefined);
+  });
+
   it("focuses calendar now on the next frame and after render settles", async () => {
     const calls = [];
     const renderPromise = Promise.resolve();

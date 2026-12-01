@@ -11,10 +11,15 @@ import {
   unscheduledIconSvg
 } from "../constants.js";
 import { formatFirstUnscheduledTaskMessage } from "../repeat-unscheduled-message.js";
+import { formatEventStartTime } from "../calendar-event-formatting.js";
 import { themeColors } from "../theme.js";
 import { state } from "../state/page-state.js";
 import { getLocalDateKey } from "../utils.js";
 import { isTaskInactive } from "../../core/task-state.js";
+
+const taskSummaryDateFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: "short", month: "short", day: "numeric"
+});
 
 function getFutureStartDate(task, now, { ignoreScheduled = false } = {}) {
   if (!task || task.completed) {return false;}
@@ -29,11 +34,7 @@ function formatFutureStartTooltipDate(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
     return "";
   }
-  return date.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric"
-  });
+  return taskSummaryDateFormatter.format(date);
 }
 
 function resolveChildFutureStartSummary(childTasks = [], now) {
@@ -154,15 +155,8 @@ function formatViewCalendarTooltipDate(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
     return "";
   }
-  const dateLabel = date.toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric"
-  });
-  const timeLabel = date.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit"
-  });
+  const dateLabel = taskSummaryDateFormatter.format(date);
+  const timeLabel = formatEventStartTime(date);
   return `${dateLabel}, ${timeLabel}`;
 }
 
@@ -204,10 +198,7 @@ function appendScheduleSummary(summaryRow, task) {
   if (!task.scheduledStart) {return null;}
   const scheduledDate = new Date(task.scheduledStart);
   if (Number.isNaN(scheduledDate.getTime())) {return null;}
-  appendScheduledTime(summaryRow, scheduledDate.toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit"
-  }));
+  appendScheduledTime(summaryRow, formatEventStartTime(scheduledDate));
   return buildViewCalendarButton(task, scheduledDate);
 }
 

@@ -13,6 +13,9 @@ import { focusCalendarEvent } from "./calendar-task-focus.js";
 import { getCalendarViewSettings } from "./calendar-view-menu.js";
 import { addCalendarDays, getCalendarDisplayDays } from "./calendar-utils.js";
 import { getDeletedCalendarEvents } from "./calendar-deleted-events.js";
+import { getCalendarPatternRemSize } from "./calendar-event-pattern.js";
+
+let retainedSplitFrameKey = "";
 
 export function buildCalendarRenderSignature(viewMode, range, splitVisible) {
   if (!range?.start || !range?.end) {
@@ -120,9 +123,34 @@ export function buildCalendarFrameDataSignature(tasks, viewMode, range) {
   return buildCalendarFrameData(tasks, viewMode, range).signature;
 }
 
-export function renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator) {
+function buildSplitFrameKey(viewMode, range, frameData, viewSettings) {
+  return JSON.stringify([
+    buildCalendarRenderSignature(viewMode, range, true),
+    frameData.events,
+    [...frameData.timeMapColorById],
+    viewSettings,
+    state.settingsCache?.holidayDates,
+    state.googleCalendarListCache,
+    getCalendarPatternRemSize(),
+    globalThis.window?.innerWidth,
+    globalThis.window?.innerHeight
+  ]);
+}
+
+function canReuseSplitFrame(key, reuseSplitFrame) {
+  return reuseSplitFrame && key && key === retainedSplitFrameKey &&
+    domRefs.calendarGrid?.children?.length > 0 && !state.calendarFocusTaskId;
+}
+
+export function clearRetainedSplitCalendarFrame() {
+  retainedSplitFrameKey = "";
+}
+
+export function renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator, reuseSplitFrame = false) {
   const frameData = buildCalendarFrameData(tasks, viewMode, range);
   const viewSettings = getCalendarViewSettings();
+  const splitFrameKey = splitVisible ? buildSplitFrameKey(viewMode, range, frameData, viewSettings) : "";
+  if (canReuseSplitFrame(splitFrameKey, reuseSplitFrame)) {return frameData.signature;}
   const displayDays = getCalendarDisplayDays(range, viewSettings.showWeekends);
   const options = { ...viewSettings, displayDays };
   updateCalendarTitle(viewMode);
@@ -155,6 +183,7 @@ export function renderCalendarFrame(tasks, viewMode, range, splitVisible, update
   if (!hasVisibleEvents) {
     domRefs.calendarGrid?.appendChild(buildEmptyState());
   }
+  retainedSplitFrameKey = splitFrameKey;
   return frameData.signature;
 }
 

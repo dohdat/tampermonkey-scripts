@@ -76,13 +76,8 @@ export function shouldResetCalendarRuntimeForLayoutChange(
   if (isSplitCalendarPromotion(currentView, nextView, previousSplit, nextSplit, wasCalendarVisible)) {
     return false;
   }
-  return Boolean(
-    wasCalendarVisible ||
-    currentView === "calendar" ||
-    currentView === "tasks" ||
-    nextView === "calendar" ||
-    nextView === "tasks"
-  );
+  return (currentView === "calendar" || currentView === "tasks") &&
+    (nextView === "calendar" || nextView === "tasks");
 }
 
 export function resolveCalendarAnchorDate(

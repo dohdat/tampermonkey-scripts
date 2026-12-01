@@ -101,6 +101,19 @@ describe("navigation helpers", () => {
     );
   });
 
+  it("retains the split calendar while visiting auxiliary workspaces", () => {
+    for (const workspace of ["report", "settings", "notifications"]) {
+      assert.strictEqual(
+        shouldResetCalendarRuntimeForLayoutChange("tasks", workspace, true, false, true),
+        false
+      );
+      assert.strictEqual(
+        shouldResetCalendarRuntimeForLayoutChange(workspace, "tasks", false, true, false),
+        false
+      );
+    }
+  });
+
   it("resolves anchor dates for split calendar navigation", () => {
     const fixed = new Date(2026, 0, 14);
     assert.strictEqual(

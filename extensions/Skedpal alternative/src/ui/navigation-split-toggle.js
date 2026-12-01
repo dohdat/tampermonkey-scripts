@@ -1,5 +1,24 @@
 import { splitViewIconSvg, splitViewShowIconSvg } from "./constants.js";
 
+function fitsViewport(workspace) {
+  const viewport = workspace.ownerDocument?.defaultView || globalThis.window;
+  const bottom = workspace.getBoundingClientRect?.()?.bottom;
+  return !Number.isFinite(bottom) || !Number.isFinite(viewport?.innerHeight) ||
+    bottom + (viewport.scrollY || 0) <= viewport.innerHeight;
+}
+
+export function syncTasksCalendarLayout(workspace, view, splitVisible) {
+  if (!workspace) {return;}
+  const visible = view === "tasks" || view === "calendar";
+  workspace.inert = !visible;
+  if (splitVisible) {
+    workspace.dataset.splitLayout = "true";
+  } else if (visible || (workspace.dataset.splitLayout === "true" && !fitsViewport(workspace))) {
+    // A tall, out-of-flow workspace can extend the active view's scroll area.
+    delete workspace.dataset.splitLayout;
+  }
+}
+
 export function placeSplitToggleBeforeReschedule(splitToggleBtn, rescheduleBtn, floatingActions) {
   if (!splitToggleBtn || !rescheduleBtn || !floatingActions) {return;}
   if (splitToggleBtn.parentElement !== floatingActions || rescheduleBtn.parentElement !== floatingActions) {return;}

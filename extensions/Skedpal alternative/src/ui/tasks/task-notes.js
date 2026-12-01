@@ -1,6 +1,6 @@
-import { domRefs } from "../constants.js";
-import { TASK_NOTES_ALLOWED_TAGS, TASK_NOTES_INLINE_COMMANDS, TASK_NOTES_TOGGLE_COMMANDS } from "./task-notes-constants.js";
-import { buildTaskNotesSanitizedAttributeString, resolveTaskNotesSelectionLinkHref, executeTaskNotesToolbarCommandById } from "./task-notes-command-actions.js";
+import { domRefs, TASK_NOTES_TEXT_NODE } from "../constants.js";
+import { TASK_NOTES_INLINE_COMMANDS, TASK_NOTES_TOGGLE_COMMANDS } from "./task-notes-constants.js";
+import { resolveTaskNotesSelectionLinkHref, executeTaskNotesToolbarCommandById } from "./task-notes-command-actions.js";
 import { clearLatchedTaskNotesBlockFormatting, queueTaskNotesEmptyEditorFormattingReset, resetTaskNotesEmptyFormattingResetQueue } from "./task-notes-block-format.js";
 import { consumeTaskNotesMouseDownState } from "./task-notes-mousedown-state.js";
 import { createTaskNotesEditorHandlers } from "./task-notes-editor-handlers.js";
@@ -18,205 +18,13 @@ import {
 } from "./task-notes-toolbar.js";
 import { setupTaskNotesEditorListeners } from "./task-notes-listeners.js";
 import { applyTaskNotesToolbarPosition, resetTaskNotesToolbarPosition, resolveTaskNotesSelectionAnchorRect } from "./task-notes-toolbar-position.js";
-import { extractTaskNotesEditorJsText, isTaskNotesEditorJsValue, renderTaskNotesEditorJsHtml } from "./task-notes-editorjs-data.js";
-import { linkifyTaskNotesText } from "./task-notes-autolink.js";
+import { isTaskNotesEditorJsValue } from "./task-notes-editorjs-data.js";
+import { extractTaskNotesPlainText, sanitizeTaskNotesHtml } from "./task-notes-content.js";
 
-const TASK_NOTES_ELEMENT_NODE = 1;
-const TASK_NOTES_TEXT_NODE = 3;
+export { extractTaskNotesPlainText, hasTaskNotesContent, renderTaskNotesHtml, sanitizeTaskNotesHtml } from "./task-notes-content.js";
+
 let taskNotesEditorCleanup = null;
 let taskNotesEditorSelection = null;
-
-function normalizeNotesValue(value) {
-  if (typeof value !== "string") {return "";}
-  return value.replace(/\r\n/g, "\n").trim();
-}
-
-function escapeHtml(value) {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function looksLikeHtml(value) {
-  return /<\/?[a-z][\s\S]*>/i.test(value);
-}
-
-function convertPlainTextNotesToHtml(value) {
-  const normalized = normalizeNotesValue(value);
-  if (!normalized) {return "";}
-  return normalized
-    .split(/\n{2,}/)
-    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`)
-    .join("");
-}
-
-function normalizeNotesHtmlSource(value) {
-  const normalized = normalizeNotesValue(value);
-  if (!normalized) {return "";}
-  return looksLikeHtml(normalized) ? normalized : convertPlainTextNotesToHtml(normalized);
-}
-
-function sanitizeNotesNodes(nodes, options = {}) {
-  return Array.from(nodes || []).map((node) => sanitizeNotesNode(node, options)).join("");
-}
-
-function isSanitizableTextNode(node) {
-  return node?.nodeType === TASK_NOTES_TEXT_NODE;
-}
-
-function isSanitizableElementNode(node) {
-  return node?.nodeType === TASK_NOTES_ELEMENT_NODE;
-}
-
-function resolveAllowedNotesTag(node) {
-  const tagName = String(node?.tagName || "").toLowerCase();
-  return TASK_NOTES_ALLOWED_TAGS[tagName] || "";
-}
-
-function shouldDropEmptyNotesTag(tagName, innerHtml) {
-  return (tagName === "p" || tagName === "li") && !innerHtml.trim();
-}
-
-function buildSanitizedNotesTag(tagName, innerHtml, attributes = "") {
-  if (!tagName) {return innerHtml;}
-  if (tagName === "br") {return "<br>";}
-  if (shouldDropEmptyNotesTag(tagName, innerHtml)) {return "";}
-  return `<${tagName}${attributes}>${innerHtml}</${tagName}>`;
-}
-
-function shouldLinkifyTaskNotesChildText(tagName, options) {
-  if (options.linkifyText === false) {return false;}
-  return !["a", "code", "pre"].includes(tagName);
-}
-
-function sanitizeNotesNode(node, options = {}) {
-  if (!node) {return "";}
-  if (isSanitizableTextNode(node)) {
-    return options.linkifyText === false
-      ? escapeHtml(node.textContent || "")
-      : linkifyTaskNotesText(node.textContent || "");
-  }
-  if (!isSanitizableElementNode(node)) {
-    return "";
-  }
-  const allowedTag = resolveAllowedNotesTag(node);
-  const innerHtml = sanitizeNotesNodes(node.childNodes, {
-    linkifyText: shouldLinkifyTaskNotesChildText(allowedTag, options)
-  });
-  const attributes = buildTaskNotesSanitizedAttributeString(allowedTag, node);
-  return buildSanitizedNotesTag(allowedTag, innerHtml, attributes);
-}
-
-function sanitizeNotesHtmlWithDom(value) {
-  if (typeof DOMParser !== "function") {
-    return normalizeNotesHtmlSource(value);
-  }
-  const sourceHtml = isTaskNotesEditorJsValue(value)
-    ? renderTaskNotesEditorJsHtml(value)
-    : normalizeNotesHtmlSource(value);
-  if (!sourceHtml) {return "";}
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${sourceHtml}</div>`, "text/html");
-  const container = doc.body.firstElementChild || doc.body;
-  return sanitizeNotesNodes(container.childNodes)
-    .replace(/(?:<br>\s*){3,}/g, "<br><br>")
-    .trim();
-}
-
-function sanitizeNotesHtmlFallback(value) {
-  return normalizeNotesValue(value);
-}
-
-function convertHtmlNotesToText(value) {
-  if (isTaskNotesEditorJsValue(value)) {
-    return extractTaskNotesEditorJsText(value);
-  }
-  const normalized = normalizeNotesValue(value);
-  if (!normalized) {return "";}
-  if (!looksLikeHtml(normalized)) {return normalized;}
-  if (typeof DOMParser !== "function") {
-    return normalized
-      .replace(/<\/(p|div|li|ul|ol|h[1-3])>/gi, "\n")
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-  }
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${normalized}</div>`, "text/html");
-  const container = doc.body.firstElementChild || doc.body;
-  return extractTextFromNodes(container.childNodes).replace(/\n{3,}/g, "\n\n").trim();
-}
-
-function extractTextFromNodes(nodes) {
-  return Array.from(nodes || []).map((node, index) => extractTextFromNode(node, index + 1)).join("");
-}
-
-function isListContainerTag(tagName) {
-  return tagName === "ul" || tagName === "ol";
-}
-
-function isParagraphLikeTag(tagName) {
-  return /^(?:p|div|h[1-3]|pre)$/.test(tagName);
-}
-
-function extractListContainerText(node, prefix) {
-  return Array.from(node.children || []).map((child, index) => {
-    const itemPrefix = prefix ? `${index + 1}. ` : "- ";
-    return extractListItemText(child, itemPrefix);
-  }).join("");
-}
-
-function extractParagraphLikeText(node) {
-  const innerText = extractTextFromNodes(node.childNodes);
-  const trimmed = innerText.trim();
-  return trimmed ? `${trimmed}\n\n` : "";
-}
-
-function extractStructuredTextFromElement(node, tagName, position) {
-  if (tagName === "br") {return "\n";}
-  if (tagName === "ul") {return extractListContainerText(node, false);}
-  if (tagName === "ol") {return extractListContainerText(node, true);}
-  if (tagName === "li") {return extractListItemText(node, `${position}. `);}
-  if (isParagraphLikeTag(tagName)) {return extractParagraphLikeText(node);}
-  return null;
-}
-
-function extractTextFromNode(node, position = 1) {
-  if (!node) {return "";}
-  if (isSanitizableTextNode(node)) {
-    return node.textContent || "";
-  }
-  if (!isSanitizableElementNode(node)) {
-    return "";
-  }
-  const tagName = String(node.tagName || "").toLowerCase();
-  const structuredText = extractStructuredTextFromElement(node, tagName, position);
-  if (structuredText !== null) {return structuredText;}
-  return extractTextFromNodes(node.childNodes);
-}
-
-function extractListItemText(node, prefix) {
-  const inlineParts = [];
-  const nestedParts = [];
-  Array.from(node.childNodes || []).forEach((child) => {
-    const tagName = String(child?.tagName || "").toLowerCase();
-    if (isListContainerTag(tagName)) {
-      nestedParts.push(extractTextFromNode(child));
-      return;
-    }
-    inlineParts.push(extractTextFromNode(child));
-  });
-  const line = `${prefix}${inlineParts.join("").trim()}`.trimEnd();
-  const nested = nestedParts.join("").trim();
-  if (!nested) {
-    return `${line}\n`;
-  }
-  return `${line}\n${nested}\n`;
-}
 
 function getTaskNotesEditorRefs() {
   const resolvedEditor = typeof document?.getElementById === "function"
@@ -550,28 +358,6 @@ function resetTaskNotesPendingToolbarCommands(taskNotesEditor, commandIds = []) 
     if (!normalizedCommandId) {return;}
     clearPendingTaskNotesToolbarCommand(normalizedCommandId);
   });
-}
-
-export function sanitizeTaskNotesHtml(value) {
-  const sourceHtml = isTaskNotesEditorJsValue(value)
-    ? renderTaskNotesEditorJsHtml(value)
-    : normalizeNotesHtmlSource(value);
-  if (!sourceHtml) {return "";}
-  const sanitized = sanitizeNotesHtmlWithDom(sourceHtml);
-  if (!sanitized) {return "";}
-  return looksLikeHtml(sanitized) ? sanitized : sanitizeNotesHtmlFallback(sanitized);
-}
-
-export function renderTaskNotesHtml(value) {
-  return sanitizeTaskNotesHtml(value);
-}
-
-export function extractTaskNotesPlainText(value) {
-  return convertHtmlNotesToText(sanitizeTaskNotesHtml(value));
-}
-
-export function hasTaskNotesContent(value) {
-  return Boolean(extractTaskNotesPlainText(value));
 }
 
 export function setTaskNotesEditorValue(value) {

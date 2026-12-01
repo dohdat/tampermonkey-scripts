@@ -63,7 +63,7 @@ import {
   handleHolidayRangePickerKeydown,
   handleHolidayToggleClick
 } from "./calendar-holidays.js";
-import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, renderCalendarFrame } from "./calendar-frame.js";
+import { buildCalendarFrameDataSignature, buildCalendarRenderSignature, clearRetainedSplitCalendarFrame, renderCalendarFrame } from "./calendar-frame.js";
 import { playTaskCompletionSound } from "./task-completion-sound.js";
 import { triggerCalendarCompletionFeedback, waitForTaskCompletionFeedback } from "./tasks/task-completion-feedback.js";
 import { buildTaskActivityMessage } from "./tasks/task-activity-message.js";
@@ -284,7 +284,7 @@ function stopCalendarToolbarHeightTracking() {
   cleanupToolbarHeight = null;
 }
 
-export function syncCalendarViewRuntime() {
+export function syncCalendarViewRuntime({ closeTransientControls = false } = {}) {
   if (!calendarViewInitialized) {return;}
   const visible = isCalendarVisible();
   if (visible && !isCalendarSplitVisible()) {
@@ -308,6 +308,10 @@ export function syncCalendarViewRuntime() {
   }
   stopNowIndicatorTimer();
   cancelExternalEventsPrefetch();
+  if (closeTransientControls) {
+    clearCalendarViewModeAnimation();
+    domRefs.calendarRangeMenu?.hidePopover?.();
+  }
   cleanupCalendarDragHandlers();
   cleanupCalendarScrollPerformanceHandlers();
 }
@@ -456,8 +460,8 @@ export function focusCalendarNow(options = {}) {
   indicator.scrollIntoView({ block, inline: "nearest", behavior });
   return true;
 }
-function renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible) {
-  const signature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator);
+function renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible, reuseSplitFrame = false) {
+  const signature = renderCalendarFrame(tasks, viewMode, range, splitVisible, updateNowIndicator, reuseSplitFrame);
   restoreCalendarDragAfterRender();
   return signature;
 }
@@ -466,11 +470,13 @@ let calendarFrameReleased = false;
 
 export function releaseCalendarFrame() {
   cleanupCalendarView();
+  clearRetainedSplitCalendarFrame();
   calendarFrameReleased = true;
   if (domRefs.calendarGrid) {domRefs.calendarGrid.innerHTML = "";}
+  if (domRefs.tasksCalendarSplitWrap) {delete domRefs.tasksCalendarSplitWrap.dataset.splitLayout;}
 }
 
-export async function renderCalendar(tasks = state.tasksCache) {
+export async function renderCalendar(tasks = state.tasksCache, { reuseSplitFrame = false } = {}) {
   if (calendarFrameReleased) {return;}
   const splitVisible = isCalendarSplitVisible();
   const request = buildCalendarRenderRequest({
@@ -482,7 +488,7 @@ export async function renderCalendar(tasks = state.tasksCache) {
   });
   const { viewMode, range, requestedSignature } = request;
   const renderVersion = ++calendarRenderVersion;
-  lastCalendarFrameSignature = renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible);
+  lastCalendarFrameSignature = renderCalendarFrameWithDrag(tasks, viewMode, range, splitVisible, reuseSplitFrame);
   syncCalendarViewRuntime();
   const hydrated = await hydrateExternalEvents(range, viewMode, CALENDAR_UI_EXTERNAL_FETCH_OPTIONS);
   const hydratedFrameSignature = buildCalendarFrameDataSignature(tasks, viewMode, range);
@@ -569,10 +575,10 @@ export function cleanupCalendarView() {
   calendarViewInitialized = false;
 }
 
-export function initCalendarView(defaultViewMode = CALENDAR_DEFAULT_VIEW_MODE) {
+export function initCalendarView(defaultViewMode = CALENDAR_DEFAULT_VIEW_MODE, { reuseSplitFrame = false } = {}) {
   calendarFrameReleased = false;
   if (calendarViewInitialized) {
-    return renderCalendar();
+    return renderCalendar(state.tasksCache, { reuseSplitFrame });
   }
   calendarViewInitialized = true;
   cleanupPatternRemSize = trackCalendarPatternRemSize();
@@ -598,7 +604,7 @@ export function initCalendarView(defaultViewMode = CALENDAR_DEFAULT_VIEW_MODE) {
   domRefs.calendarGrid?.addEventListener?.("change", handleCalendarGridChange);
   domRefs.calendarGrid?.addEventListener?.("keydown", handleCalendarGridKeydown);
   domRefs.calendarGrid?.addEventListener?.("toggle", handleCalendarOverflowToggle, true);
-  const renderPromise = renderCalendar();
+  const renderPromise = renderCalendar(state.tasksCache, { reuseSplitFrame });
   initCalendarCreateModal({ onRender: renderCalendar });
   initCalendarEventModal();
   syncCalendarViewRuntime();

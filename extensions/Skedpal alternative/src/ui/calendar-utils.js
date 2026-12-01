@@ -10,6 +10,13 @@ import {
   TWO
 } from "../constants.js";
 
+const calendarDayTitleFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: "short", month: "short", day: "numeric", year: "numeric"
+});
+const calendarRangeStartFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const calendarRangeEndFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const calendarMonthTitleFormatter = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+
 function startOfDay(date) {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -98,28 +105,16 @@ export function getCalendarRange(anchorDate, viewMode) {
 export function getCalendarTitle(anchorDate, viewMode) {
   const anchor = clampDate(anchorDate);
   if (viewMode === "day") {
-    return anchor.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: "numeric"
-    });
+    return calendarDayTitleFormatter.format(anchor);
   }
   if (viewMode === "three") {
     const { start } = getCalendarRange(anchor, "three");
     const end = addDays(start, TWO);
-    const startLabel = start.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric"
-    });
-    const endLabel = end.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric"
-    });
+    const startLabel = calendarRangeStartFormatter.format(start);
+    const endLabel = calendarRangeEndFormatter.format(end);
     return `${startLabel} - ${endLabel}`;
   }
-  return anchor.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return calendarMonthTitleFormatter.format(anchor);
 }
 
 export function getDayKey(date) {

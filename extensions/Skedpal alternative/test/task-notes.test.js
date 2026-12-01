@@ -1,6 +1,6 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
-import { domRefs } from "../src/ui/constants.js";
+import { domRefs, TASK_NOTES_TEXT_CACHE_MAX_CHARS, TASK_NOTES_TEXT_CACHE_MAX_ENTRIES } from "../src/ui/constants.js";
 import { getTaskNotesInlineCommandState } from "../src/ui/tasks/task-notes-inline-state.js";
 import {
   executeTaskNotesToolbarCommandById,
@@ -1643,6 +1643,76 @@ describe("task notes", () => {
   it("detects whether notes have actual content", () => {
     assert.strictEqual(hasTaskNotesContent(""), false);
     assert.strictEqual(hasTaskNotesContent("<p>Has content</p>"), true);
+  });
+
+  it("extracts text from an Editor.js object", () => {
+    const notes = { blocks: [{ type: "paragraph", data: { text: "Structured note" } }] };
+    assert.strictEqual(extractTaskNotesPlainText(notes), "Structured note");
+  });
+
+  describe("plain text cache", () => {
+    let parses;
+
+    beforeEach(() => {
+      parses = 0;
+      global.DOMParser = class MockNotesParser {
+        parseFromString(html) {
+          parses += 1;
+          const text = html.match(/<p>([^<]+)<\/p>/)?.[1];
+          const children = text ? [createElementNode("p", [createTextNode(text)])] : [];
+          return { body: { firstElementChild: createElementNode("div", children) } };
+        }
+      };
+    });
+
+    afterEach(() => {
+      delete global.DOMParser;
+    });
+
+    it("shares parsed text between callers and reads edited content", () => {
+      const initial = "<p>Initial draft</p>";
+      assert.strictEqual(extractTaskNotesPlainText(initial), "Initial draft");
+      assert.strictEqual(hasTaskNotesContent(initial), true);
+      assert.strictEqual(parses, 2);
+
+      assert.strictEqual(extractTaskNotesPlainText("<p>Edited draft</p>"), "Edited draft");
+      assert.strictEqual(parses, 4);
+
+      const empty = "<p><br></p>";
+      assert.strictEqual(hasTaskNotesContent(empty), false);
+      assert.strictEqual(extractTaskNotesPlainText(empty), "");
+      assert.strictEqual(parses, 5);
+    });
+
+    it("evicts the least recently read note when the entry limit is reached", () => {
+      for (let index = 0; index < TASK_NOTES_TEXT_CACHE_MAX_ENTRIES; index += 1) {
+        extractTaskNotesPlainText(`Sample ${index}`);
+      }
+      extractTaskNotesPlainText("Sample 0");
+      extractTaskNotesPlainText("Another note");
+      const before = parses;
+      assert.strictEqual(extractTaskNotesPlainText("Sample 0"), "Sample 0");
+      assert.strictEqual(parses, before);
+      assert.strictEqual(extractTaskNotesPlainText("Sample 1"), "Sample 1");
+      assert.strictEqual(parses, before + 2);
+    });
+
+    it("bounds the total size and skips entries larger than the budget", () => {
+      const first = "a".repeat(Math.floor(TASK_NOTES_TEXT_CACHE_MAX_CHARS / 3));
+      const second = first.replaceAll("a", "b");
+      extractTaskNotesPlainText(first);
+      extractTaskNotesPlainText(second);
+      assert.strictEqual(extractTaskNotesPlainText(second), second);
+      assert.strictEqual(parses, 4);
+      assert.strictEqual(extractTaskNotesPlainText(first), first);
+      assert.strictEqual(parses, 6);
+
+      const oversized = "c".repeat(Math.floor(TASK_NOTES_TEXT_CACHE_MAX_CHARS / 2) + 1);
+      assert.strictEqual(extractTaskNotesPlainText(oversized), oversized);
+      assert.strictEqual(extractTaskNotesPlainText(oversized), oversized);
+      assert.strictEqual(extractTaskNotesPlainText(first), first);
+      assert.strictEqual(parses, 10);
+    });
   });
 
   it("sanitizes note link values for supported and unsupported protocols", () => {

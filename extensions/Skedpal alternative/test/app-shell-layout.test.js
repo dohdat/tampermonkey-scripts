@@ -591,7 +591,7 @@ describe("app shell layout", () => {
     const constantsSource = readProjectFile("src", "ui", "constants.js");
 
     assert.ok(
-      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:0}')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:0}')
     );
     assert.ok(css.includes("html{overflow-y:scroll;scrollbar-gutter:stable}"));
     assert.ok(css.includes("body.modal-open{overflow:hidden}"));
@@ -627,22 +627,22 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="app-shell"][data-active-view="calendar"] [data-test-skedpal="app-main-content"][data-calendar-view-mode="month"]{max-width:100%}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"],')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] [data-test-skedpal="tasks-view"],')
     );
     assert.ok(
-      css.includes('@media (min-width:768px) and (max-width:1280px){[data-test-skedpal="tasks-calendar-split"][data-split="true"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}')
+      css.includes('@media (min-width:768px) and (max-width:1280px){[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}')
     );
     assert.ok(
-      css.includes('@media (min-width:1281px){[data-test-skedpal="tasks-calendar-split"][data-split="true"]{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}}')
+      css.includes('@media (min-width:1281px){[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"]{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}}')
     );
     assert.ok(
-      css.includes('.app-shell[data-sidebar-pinned="true"] [data-test-skedpal="tasks-calendar-split"][data-split="true"]{grid-template-columns:minmax(0,11fr) minmax(0,9fr)}')
+      css.includes('.app-shell[data-sidebar-pinned="true"] [data-test-skedpal="tasks-calendar-split"][data-split-layout="true"]{grid-template-columns:minmax(0,11fr) minmax(0,9fr)}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="tasks-view"] .task-summary-row{flex-wrap:wrap;white-space:normal;row-gap:var(--space-0-2)}')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] [data-test-skedpal="tasks-view"] .task-summary-row{flex-wrap:wrap;white-space:normal;row-gap:var(--space-0-2)}')
     );
     assert.ok(
-      !css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-title"]{display:none}')
+      !css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] [data-test-skedpal="calendar-title"]{display:none}')
     );
     assert.ok(markup.includes('class="task-bulk-edit-panel hidden pointer-events-auto opacity-0 translate-y-2 scale-[0.98]"'));
     assert.ok(css.includes(".task-bulk-edit-panel.hidden{display:none}"));
@@ -1437,8 +1437,8 @@ describe("app shell layout", () => {
     assert.ok(viewOnlyIndex < rescheduleSlotIndex);
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(css.includes('.calendar-split-holiday-toggle{display:none}'));
-    assert.ok(css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-toolbar-title-wrap{flex:0 1 auto}'));
-    assert.ok(css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-split-holiday-toggle{display:inline-flex'));
+    assert.ok(css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] .calendar-toolbar-title-wrap{flex:0 1 auto}'));
+    assert.ok(css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] .calendar-split-holiday-toggle{display:inline-flex'));
     assert.ok(css.includes('.calendar-day-header__holiday-btn,.calendar-split-holiday-toggle{width:var(--size-24px);height:var(--size-24px)'));
     assert.ok(css.includes('.calendar-toolbar-title-wrap:hover .calendar-split-holiday-toggle'));
     assert.ok(css.includes('.calendar-toolbar-title-wrap:focus-within .calendar-split-holiday-toggle{opacity:1;pointer-events:auto}'));
@@ -1494,7 +1494,7 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="calendar-grid"]{overscroll-behavior:contain;backface-visibility:hidden;transform:translateZ(0)}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] [data-test-skedpal="calendar-grid"]{contain:layout paint style}')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] [data-test-skedpal="calendar-grid"]{contain:layout paint style}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"]{will-change:scroll-position}')
@@ -1543,10 +1543,10 @@ describe("app shell layout", () => {
       css.includes(".calendar-event--task .calendar-event-task-row .calendar-event-time{display:inline-flex;flex:0 0 auto;min-width:max-content;padding:0!important;white-space:nowrap;line-height:1}")
     );
     assert.ok(
-      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--calendar-inline-end-gutter,var(--space-0-35))}')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--calendar-inline-end-gutter,var(--space-0-35))}')
     );
     assert.ok(
-      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split="true"] .calendar-event--inline-task .calendar-event-time{display:inline-flex}')
+      css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] .calendar-event--inline-task .calendar-event-time{display:inline-flex}')
     );
     assert.ok(
       css.includes('@media (max-width:1280px){[data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--calendar-inline-end-gutter,var(--space-0-35))}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-title{font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-time{display:inline-flex;font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--dragging .calendar-event-time{display:flex!important;white-space:nowrap}}')

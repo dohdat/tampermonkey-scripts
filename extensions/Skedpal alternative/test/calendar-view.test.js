@@ -203,6 +203,7 @@ const {
   renderCalendar,
   initCalendarView,
   cleanupCalendarView,
+  releaseCalendarFrame,
   syncCalendarViewRuntime
 } = calendar;
 const { ensureExternalEvents } = await import("../src/ui/calendar-external.js");
@@ -594,6 +595,48 @@ describe("calendar view", () => {
 
     assert.ok(initialChild);
     assert.strictEqual(domRefs.calendarGrid.children[0], initialChild);
+  });
+
+  it("reuses the split grid on a quick return after cleaning up its runtime", async () => {
+    domRefs.tasksCalendarSplitWrap.dataset.split = "true";
+    state.tasksCache = [];
+    await initCalendarView("day");
+    const first = domRefs.calendarGrid.children[0];
+    assert.ok(first);
+
+    cleanupCalendarView();
+    await initCalendarView("day", { reuseSplitFrame: true });
+    assert.strictEqual(domRefs.calendarGrid.children[0], first);
+
+    domRefs.tasksCalendarSplitWrap.dataset.splitLayout = "true";
+    releaseCalendarFrame();
+    assert.strictEqual(domRefs.calendarGrid.children.length, 0);
+    assert.strictEqual(domRefs.tasksCalendarSplitWrap.dataset.splitLayout, undefined);
+    await initCalendarView("day", { reuseSplitFrame: true });
+    assert.notStrictEqual(domRefs.calendarGrid.children[0], first);
+    assert.ok(domRefs.calendarGrid.children[0]);
+  });
+
+  it("rebuilds the retained split grid for changed events or dates", async () => {
+    domRefs.tasksCalendarSplitWrap.dataset.split = "true";
+    state.tasksCache = [];
+    await initCalendarView("day");
+    const first = domRefs.calendarGrid.children[0];
+
+    const start = new Date(2026, 0, 6, 10);
+    const end = new Date(2026, 0, 6, 11);
+    state.calendarExternalEvents = [{ id: "new-external", source: "external", title: "New event", start, end }];
+    cleanupCalendarView();
+    await initCalendarView("day", { reuseSplitFrame: true });
+    const changedEventsFrame = domRefs.calendarGrid.children[0];
+    assert.notStrictEqual(changedEventsFrame, first);
+    assert.ok(domRefs.calendarGrid.querySelector('[data-test-skedpal="calendar-event"]'));
+
+    state.calendarAnchorDate = new Date(2026, 0, 7);
+    cleanupCalendarView();
+    await initCalendarView("day", { reuseSplitFrame: true });
+    assert.notStrictEqual(domRefs.calendarGrid.children[0], changedEventsFrame);
+    assert.strictEqual(domRefs.calendarGrid.querySelector('[data-test-skedpal="calendar-event"]'), null);
   });
 
   it("builds a fallback render signature without a full range", () => {

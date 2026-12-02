@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.89
+// @version      0.90
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -1478,7 +1478,8 @@ var GitLabAutoReviewers = (function () {
             '- Keep comments usually 3-12 sentences and under 400 words.\n' +
             '- Sound like a teammate leaving quick GitLab feedback, not an AI reviewer.\n' +
             '- Start every Example MR Comment with one of these first-person openings: "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I\'d suggest", "I\'m curious if", "I\'d lean toward", or "I\'d double-check".\n' +
-            '- Pick the opening that fits the feedback and vary it across findings.\n' +
+            '- Pick the opening that fits the feedback. Never use the same opening for consecutive findings.\n' +
+            '- In the first sentence, name the relevant variable, config key, function, or dependency explicitly. Use its exact identifier when available. Avoid vague references like "this", "it", or "here" when the subject has not been named. Each comment should make sense on its own.\n' +
             '- Mention the actual concern without explaining the entire issue.\n' +
             '- For bugs, briefly say what might break.\n' +
             '- For missing tests, ask for the specific scenario.\n' +
@@ -1491,13 +1492,13 @@ var GitLabAutoReviewers = (function () {
             '- Keep the Issue section technical and detailed. Only Example MR Comment should be casual.\n' +
             'Examples of good comments:\n' +
             '- "I think we can share the Chip styling and keep the date check in ReleaseStatusTag. Then we only have to update the badge styles in one place."\n' +
-            '- "I feel like this could get stuck loading if the API call fails. Can we clear the loading state in the error path too?"\n' +
-            '- "I believe this selector lands on the wrapper. Can we use the SUI suffix so the test clicks the actual button?"\n' +
-            '- "I noticed we only test the first page. Can we add a test for page two to check that the IDs still map correctly?"\n' +
-            '- "I wonder if this could show stale data when the user switches episodes before the request finishes."\n' +
-            '- "I\'d suggest using a theme variable here so the border works in dark mode too."\n' +
-            '- "I\'m curious if we still need this fallback now that the API always returns an empty list."\n' +
-            '- "I\'d lean toward keeping this in the existing helper so we only have one place to update the sorting rules."\n' +
+            '- "I feel like the incident list could get stuck loading if `loadIncidents` fails. Can we clear the loading state in the error path too?"\n' +
+            '- "I believe the Save button selector lands on the wrapper. Can we use the SUI suffix so the test clicks the button?"\n' +
+            '- "I noticed the web pod requires the notification database secret at startup even when `ORG_CLEANUP_ENABLED` is `false`. Can we verify that the secret mounts in each realm before rollout?"\n' +
+            '- "I wonder if `loadEpisode` could show stale data when the user switches episodes before the request finishes."\n' +
+            '- "I\'d suggest using `variables.borderColorWeak` for the card border so it works in dark mode too."\n' +
+            '- "I\'m curious if we still need the empty-list fallback in `loadIncidents` now that the API always returns a list."\n' +
+            '- "I\'d lean toward keeping the priority tie-breaker in `sortIncidents` so we only have one place to update the sorting rules."\n' +
             '- "I\'d double-check what happens if someone clicks Save twice. Can we disable the button while the first request is running?"\n' +
             '</MR Comment Style>\n\n' +
 
@@ -1525,7 +1526,7 @@ var GitLabAutoReviewers = (function () {
             '> Expected: ...\n' +
             '> Actual: ...\n\n' +
             'Example MR Comment:\n' +
-            '> I think we need to clear the loading state when this request fails. Otherwise the spinner can stay up indefinitely.\n\n' +
+            '> I think we need to clear the loading state when `loadIncidents` fails. Otherwise the spinner can stay up indefinitely.\n\n' +
             'Rules:\n' +
             '- Every finding must include an explicit lines line exactly like `Lines: 123-128`.\n' +
             '- Every finding must include an exact clickable file link with a concrete line number.\n' +
@@ -1533,6 +1534,7 @@ var GitLabAutoReviewers = (function () {
             '- Reproduction is required only for P0 and P1. Omit it for P2 to P4.\n' +
             '- Example MR Comment is required for every finding.\n' +
             '- After the Markdown quote marker, start directly with one of the first-person openings above. Skip emojis and category labels.\n' +
+            '- Before finishing, check that neighboring Example MR Comments use different openings and that each comment names its subject in the first sentence.\n' +
             '- Include a fenced code block for every finding whenever possible.\n' +
 //             '- Missing or insufficient Playwright coverage for critical behavior is a valid standalone finding when the diff changes that behavior.\n' +
             '- Before finishing, verify every finding has all required fields: numbered item, Severity, File, Lines, Issue, Snippet, and Example MR Comment.\n' +

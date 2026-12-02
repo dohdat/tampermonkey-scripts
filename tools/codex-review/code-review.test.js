@@ -227,6 +227,16 @@ test("buildReviewPrompt requires first-person example comments without category 
   assert.doesNotMatch(prompt, /(?:🛑bug|💡suggestion|🔍nit|❓question):/u);
 });
 
+test("buildReviewPrompt requires distinct adjacent comment openings and explicit subjects", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
+
+  assert.match(prompt, /Never use the same opening for consecutive findings\./u);
+  assert.match(prompt, /In the first sentence, name the relevant variable, config key, function, or dependency explicitly\. Use its exact identifier when available\./u);
+  assert.match(prompt, /I noticed the web pod requires the notification database secret at startup even when `ORG_CLEANUP_ENABLED` is `false`\./u);
+  assert.match(prompt, /Example MR Comment:\n> I think we need to clear the loading state when `loadIncidents` fails\./u);
+  assert.match(prompt, /neighboring Example MR Comments use different openings and that each comment names its subject in the first sentence\./u);
+});
+
 test("getReviewContext reads source and target branches from the merge request header", () => {
   const originalDocument = global.document;
   const sourceBranch = new FakeElement("a");

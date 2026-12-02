@@ -358,7 +358,7 @@ test("Open preview closes its temporary tab when the deployment is unavailable",
   }
 });
 
-test("the local review starts in Zed and switches to CLI independently of review mode", async () => {
+test("reviews default to CLI and switch to Zed independently of review mode", async () => {
   const originalDocument = global.document;
   const originalWindow = global.window;
   const originalClipboard = Object.getOwnPropertyDescriptor(global.navigator, "clipboard");
@@ -404,22 +404,22 @@ test("the local review starts in Zed and switches to CLI independently of review
     const [makeChanges, reviewOnly] = toolbar.querySelectorAll('[data-auto-reviewers-role="review-mode-option"]');
     const select = (radio) => toolbar.onchange({ target: radio, currentTarget: toolbar });
 
-    assert.equal(zed.checked, true);
-    assert.equal(cli.checked, false);
+    assert.equal(zed.checked, false);
+    assert.equal(cli.checked, true);
     assert.equal(makeChanges.checked, true);
-    assert.equal(local.textContent, "Open in Zed (local)");
-    assert.equal(remote.textContent, "Remote Zed");
+    assert.equal(local.textContent, "Open in CLI");
+    assert.equal(remote.textContent, "Remote CLI");
     await local.onclick(event);
 
     select(reviewOnly);
     await remote.onclick(event);
-    select(cli);
-    assert.equal(local.textContent, "Open in CLI");
-    assert.equal(remote.textContent, "Remote CLI");
+    select(zed);
+    assert.equal(local.textContent, "Open in Zed (local)");
+    assert.equal(remote.textContent, "Remote Zed");
     await local.onclick(event);
     await remote.onclick(event);
 
-    assert.deepEqual(launches.map((url) => url.searchParams.get("launcher")), ["zed", "zed", "cli", "cli"]);
+    assert.deepEqual(launches.map((url) => url.searchParams.get("launcher")), ["cli", "cli", "zed", "zed"]);
     assert.deepEqual(launches.map((url) => url.searchParams.get("remote")), [null, "1", null, "1"]);
     assert.ok(launches.every((url) => !url.searchParams.has("prompt")));
     assert.deepEqual(["branch", "base", "author", "mode"].map((field) => launches[0].searchParams.get(field)),
@@ -433,7 +433,7 @@ test("the local review starts in Zed and switches to CLI independently of review
     assert.equal(prompts.length, 1);
     assert.match(prompts[0], /Review only\. Do not modify files/u);
 
-    select(zed);
+    select(cli);
     select(makeChanges);
     toolbar.isConnected = false;
     toolbar.remove();

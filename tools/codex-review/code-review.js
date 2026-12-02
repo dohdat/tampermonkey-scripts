@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.79
+// @version      0.82
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -111,7 +111,7 @@ var GitLabAutoReviewers = (function () {
         reviewerLastCount: -1,
         reviewerStablePasses: 0,
         reviewMode: REVIEW_MODE.MAKE_CHANGES,
-        launcher: REVIEW_LAUNCHER.ZED,
+        launcher: REVIEW_LAUNCHER.CLI,
         toolbar: null,
         toolbarHost: null,
         toolbarPlacementObserver: null

@@ -121,6 +121,13 @@ function buildTaskMoreMenuItem(task) {
         iconSvg: duplicateIconSvg,
         testAttr: "task-menu-duplicate"
       }),
+      buildTaskActionButton({
+        label: task.favorite ? "Remove favorite" : "Favorite",
+        dataset: { favoriteTask: task.id },
+        iconSvg: favoriteIconSvg,
+        testAttr: "task-menu-favorite",
+        color: task.favorite ? themeColors.lime400 : null
+      }),
       ...buildReminderTaskMenuItem(task)
     ]
   });
@@ -164,14 +171,6 @@ function buildTaskActionMenuItems(task) {
       iconSvg: sparklesIconSvg,
       testAttr: "task-menu-fix-grammar"
     })] : []),
-    buildTaskActionButton({
-      taskId: task.id,
-      label: task.favorite ? "Remove favorite" : "Favorite",
-      dataset: { favoriteTask: task.id },
-      iconSvg: favoriteIconSvg,
-      testAttr: "task-menu-favorite",
-      color: task.favorite ? themeColors.lime400 : null
-    }),
     ...buildPriorityTaskMenuItem(task),
     ...buildStartFromTaskMenuItem(task),
     ...buildDueTaskMenuItem(task),

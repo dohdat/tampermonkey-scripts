@@ -2049,7 +2049,7 @@ describe("task card", () => {
     assert.ok(completionModalBtn);
     assert.ok(menu);
     const editMenuBtn = findByTestAttr(card, "task-menu-edit");
-    const favoriteMenuBtn = findByTestAttr(card, "task-menu-favorite");
+    const favoriteMenuBtn = findByTestAttr(morePanel, "task-menu-favorite");
     assert.strictEqual(priorityBtn.dataset.taskMenuPanelToggle, "priority");
     assert.strictEqual(priorityBtn.className.includes("task-action-menu-item"), true);
     assert.strictEqual(durationBtn.dataset.taskMenuPanelToggle, "duration");
@@ -2074,7 +2074,6 @@ describe("task card", () => {
       [
         "task-menu-add-subtask",
         "task-menu-edit",
-        "task-menu-favorite",
         "task-menu-priority-wrap",
         "task-menu-start-from-wrap",
         "task-menu-due-wrap",
@@ -2092,6 +2091,7 @@ describe("task card", () => {
         "task-menu-hold",
         "task-menu-completion-modal",
         "task-menu-duplicate",
+        "task-menu-favorite",
         "task-menu-remind-wrap"
       ]
     );

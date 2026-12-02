@@ -1,5 +1,6 @@
 import assert from "assert";
 import { describe, it, afterEach } from "mocha";
+import { TASK_DEADLINE_NOTIFICATION_SOURCE } from "../src/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -94,8 +95,9 @@ const {
 const { formatCalendarEventDateTime, formatCalendarEventTiming, formatEventStartTime } =
   await import("../src/ui/calendar-event-formatting.js");
 
-function buildDetailItemElement() {
+function buildDetailItemElement({ label } = {}) {
   const item = new FakeElement("div");
+  item.detailLabel = label;
   const valueEl = new FakeElement("div");
   item.appendChild(valueEl);
   return { item, valueEl };
@@ -311,6 +313,7 @@ describe("task card details", () => {
       reminderIconSvg: "<svg />"
     });
     const valueEl = item.children[0];
+    assert.strictEqual(item.detailLabel, "Reminders");
     const label = valueEl.children.find(
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminders-label"
     );
@@ -382,20 +385,23 @@ describe("task card details", () => {
     assert.strictEqual(label.textContent, formatCalendarEventDateTime(new Date("2026-02-01T09:00:00Z")));
   });
 
-  it("shows only the earliest reminder date when several are active", () => {
+  it("shows the editable reminder count beside the field name and the earliest date as its value", () => {
     installDomStubs();
     const item = buildReminderDetailItem({
       task: {
         id: "task-5",
         reminders: [
-          { remindAt: "2026-02-03T09:00:00Z", dismissedAt: null },
-          { remindAt: "2026-02-02T08:00:00Z", dismissedAt: null }
+          { id: "later", remindAt: "2026-02-03T09:00:00Z", dismissedAt: null },
+          { id: "next", remindAt: "2026-02-02T08:00:00Z", dismissedAt: null },
+          { id: "deadline", remindAt: "2026-02-04T08:00:00Z", source: TASK_DEADLINE_NOTIFICATION_SOURCE },
+          { id: "dismissed", remindAt: "2026-02-01T08:00:00Z", dismissedAt: "2026-02-01T09:00:00Z" }
         ]
       },
       buildDetailItemElement,
       reminderIconSvg: "<svg />"
     });
     const valueEl = item.children[0];
+    assert.strictEqual(item.detailLabel, "Reminders (2)");
     const label = valueEl.children.find(
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminders-label"
     );

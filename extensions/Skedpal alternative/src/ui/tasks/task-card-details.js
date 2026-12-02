@@ -45,8 +45,7 @@ export function buildTaskCreatedHelper(task) {
   return helper;
 }
 
-function appendReminderEditButton(item, valueEl, task, disabled) {
-  const reminders = getEditableTaskReminders(task);
+function appendReminderEditButton(item, valueEl, task, reminders, disabled) {
   if (!reminders.length) {return;}
   const testId = "task-reminder-edit";
   const button = reminders.length === 1
@@ -67,6 +66,7 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, reminder
   const reminders = Array.isArray(task.reminders) ? task.reminders : [];
   const activeReminders = reminders.filter((entry) => entry && !entry.dismissedAt);
   if (!activeReminders.length) {return null;}
+  const editableReminders = getEditableTaskReminders(task);
   const nextTime = activeReminders.reduce((earliest, entry) => {
     const time = Date.parse(entry.remindAt);
     return Number.isFinite(time) ? Math.min(earliest, time) : earliest;
@@ -76,7 +76,7 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, reminder
     : "Unknown time";
   const { item, valueEl } = buildDetailItemElement({
     key: "reminders",
-    label: "Reminders",
+    label: editableReminders.length > 1 ? `Reminders (${editableReminders.length})` : "Reminders",
     iconSvg: reminderIconSvg,
     valueTestId: "task-reminders"
   });
@@ -86,7 +86,7 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, reminder
   label.textContent = nextLabel;
   label.setAttribute("data-test-skedpal", "task-reminders-label");
   valueEl.appendChild(label);
-  appendReminderEditButton(item, valueEl, task, disableInteractions);
+  appendReminderEditButton(item, valueEl, task, editableReminders, disableInteractions);
   return item;
 }
 

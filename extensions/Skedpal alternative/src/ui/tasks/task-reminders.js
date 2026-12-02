@@ -1,4 +1,5 @@
 import { saveTask } from "../../data/db.js";
+import { updateTaskReminders } from "../../data/task-reminder-list.js";
 import { MS_PER_DAY, MS_PER_SECOND, REMINDER_DAY_OPTIONS, REMINDER_PANEL_FOCUS_DELAY_MS, REMINDER_CADENCE_REPEAT, SORT_AFTER, SORT_BEFORE, domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { showNotificationBanner, hideNotificationBanner, syncNotificationToggleState } from "../notifications.js";
@@ -7,7 +8,7 @@ import { buildPendingReminderEntries } from "./task-reminder-preview.js";
 import { buildExistingReminderRow, buildPendingReminderRow } from "./task-reminder-modal-rows.js";
 import { applyReminderPanelPosition, resetReminderPanelPosition, resolveReminderAnchorFromEvent } from "./task-reminder-modal-position.js";
 import { shouldEnableReminderAddButton, shouldEnableReminderSaveButton } from "./task-reminder-modal-state.js";
-import { formatReminderBannerMessage, getOverdueReminderCounts, getReminderCountTotal } from "./task-reminder-notification-summary.js";
+import { formatReminderBannerMessage, getDueReminderTime, getOverdueReminderCounts, getReminderCountTotal } from "./task-reminder-notification-summary.js";
 import { initModalKeyboardShortcuts } from "../modal-keyboard.js";
 import { isBulkEditHoldPickerOpen } from "./task-bulk-edit-hold.js";
 import { removeTaskRemindersWithUndo } from "./task-reminder-removal.js";
@@ -547,23 +548,31 @@ async function handleReminderSave() {
   closeTaskReminderModal();
 }
 
-export async function dismissOverdueTaskReminders(taskId, options = {}) {
-  const { nowFn, reloadTasksFn, saveTaskFn } = resolveReminderPersistenceDependencies(options);
-  const source = typeof options.source === "string" ? options.source : "";
+function resolveDismissedReminders(task, now, source) {
+  if (task.completed || !Array.isArray(task.reminders)) {return null;}
+  const nowTime = now.getTime();
+  const context = getReminderTimeMapContext({ task });
+  const reminders = task.reminders.map((entry) => {
+    if (!Number.isFinite(getDueReminderTime(entry, nowTime)) || (source && entry.source !== source)) {
+      return entry;
+    }
+    return resolveReminderOnDismiss(entry, now, context) || entry;
+  });
+  return reminders.some((entry, index) => entry !== task.reminders[index]) ? reminders : null;
+}
+
+export async function dismissOverdueTaskReminders(taskId, {
+  source = "",
+  nowFn = () => new Date(),
+  reloadTasksFn = reloadTasks,
+  updateTaskRemindersFn = updateTaskReminders
+} = {}) {
   if (!taskId) {return;}
-  const task = state.tasksCache.find((entry) => entry.id === taskId);
-  if (!task) {return;}
-  const overdue = getOverdueReminders(task)
-    .filter((entry) => !source || entry.source === source);
-  if (!overdue.length) {return;}
   const now = nowFn();
-  const reminders = normalizeReminders(task.reminders || []).map((entry) =>
-    overdue.find((overdueEntry) => overdueEntry.id === entry.id)
-      ? resolveReminderOnDismiss(entry, now, getReminderTimeMapContext({ task }))
-      : entry
+  const changed = await updateTaskRemindersFn(taskId, (task) =>
+    resolveDismissedReminders(task, now, typeof source === "string" ? source : "")
   );
-  await saveTaskFn({ ...task, reminders });
-  await reloadTasksFn();
+  if (changed) {await reloadTasksFn();}
 }
 
 export function initTaskReminderModal(options = {}) {

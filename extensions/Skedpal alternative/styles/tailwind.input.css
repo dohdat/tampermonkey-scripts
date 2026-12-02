@@ -1889,28 +1889,31 @@ select.task-detail-select.task-timemap-select{field-sizing:content;max-inline-si
 .notification-center__content{display:flex;flex:1 1 auto;flex-direction:column;min-width:0}
 .notification-center__content>[data-test-skedpal="notification-center-task-row"]{padding-block:var(--space-0-25)}
 .notification-center__content>[data-test-skedpal="notification-center-task-row"]:first-child{margin-top:var(--space-0-55)}
-.notification-center .notification-center__unread-dot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-14px);width:var(--size-14px);height:var(--size-14px);padding:0;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.62)!important;border-radius:var(--size-9999px);background:transparent;box-shadow:none;cursor:pointer;opacity:.88;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,opacity var(--motion-base) ease}
-.notification-center__unread-dot:hover,.notification-center__unread-dot:focus-visible{border-color:rgba(var(--color-lime-400-rgb),.72)!important;background:rgba(var(--color-lime-400-rgb),.1);box-shadow:none;opacity:1}
-.notification-center .notification-center__unread-dot--selected{border-color:rgba(var(--color-lime-400-rgb),.78)!important;background:rgba(var(--color-lime-400-rgb),.36);box-shadow:none;opacity:1}
-.notification-center .notification-center__unread-dot--selected:hover,.notification-center .notification-center__unread-dot--selected:focus-visible{background:rgba(var(--color-lime-400-rgb),.44)}
-.notification-center__item-header>.notification-center__unread-dot{margin-left:auto;margin-top:var(--space-0-2)}
-.notification-center__item-header>.notification-center__item-dismiss+.notification-center__unread-dot{margin-inline-start:var(--space-0-35)}
+.notification-center .notification-center__select{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-14px);width:var(--size-14px);height:var(--size-14px);padding:0;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.62)!important;border-radius:var(--size-2px);background:transparent;color:var(--color-lime-300);cursor:pointer;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease}
+.notification-center .notification-center__select:is(:hover,:focus-visible){border-color:var(--color-lime-400)!important;background:rgba(var(--color-lime-400-rgb),.1)}
+.notification-center .notification-center__select svg{display:none;width:var(--size-12px);height:var(--size-12px)}
+.notification-center .notification-center__select[aria-checked="true"]{border-color:var(--color-lime-400)!important;background:rgba(var(--color-lime-400-rgb),.18)}
+.notification-center .notification-center__select[aria-checked="true"] svg{display:block}
+.notification-center__item-header>.notification-center__select{margin-inline-start:auto}
+.notification-center__item-header>.notification-center__item-dismiss+.notification-center__select{margin-inline-start:var(--space-0-35)}
 .notification-center__type-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-26px);width:var(--size-26px);height:var(--size-26px);color:var(--color-slate-400)}
 .notification-center__type-icon svg{width:var(--size-14px);height:var(--size-14px)}
 .notification-center__type-icon--active,.notification-center__type-icon--due-soon{color:var(--color-sky-400)}
 .notification-center__type-icon--fallback,.notification-center__type-icon--needs-scheduling,.notification-center__type-icon--first-unscheduled{color:var(--color-amber-400)}
 .notification-center__type-icon--missed,.notification-center__type-icon--reminder{color:var(--color-red-400)}
 .notification-center__type-icon--stale-one-off,.notification-center__type-icon--streak{color:var(--color-orange-400)}
-.notification-center [data-test-skedpal="notification-center-task-row"]{position:relative;display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr);align-items:center;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}
-.notification-center [data-test-skedpal="notification-center-task-unread-dot"]{position:absolute;right:var(--space-0-45);bottom:var(--space-0-45);z-index:2}
+.notification-center [data-test-skedpal="notification-center-task-row"]{position:relative;display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr) var(--size-26px);align-items:start;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}
+.notification-center [data-test-skedpal="notification-center-task-type-icon"]{margin-block-start:calc(var(--space-0-25) + var(--size-1px))}
+.notification-center [data-test-skedpal="notification-center-task-unread-dot"]{justify-self:center;margin-block-start:calc(var(--space-0-25) + var(--size-1px) + (var(--size-26px) - var(--size-14px)) / 2)}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell{width:100%;min-width:0;overflow:hidden;padding-left:0}
-.notification-center__reminder-message{padding-block:var(--space-0-25);font-size:var(--font-size-sm);color:var(--color-slate-300);white-space:pre-wrap;overflow-wrap:anywhere}
+.notification-center__reminder-message{font-size:var(--font-size-sm);line-height:var(--line-height-base);color:var(--color-slate-300);white-space:pre-wrap;overflow-wrap:anywhere}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-surface{position:relative;width:100%;min-width:0;overflow:hidden;padding:var(--space-0-25) var(--space-0-45)!important}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-drag-handle{display:none}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-title-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:var(--space-0-25);width:100%;min-height:var(--size-26px);overflow:hidden}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-title-cluster{display:flex;align-items:center;justify-self:stretch;max-width:100%;min-width:0;overflow:hidden}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main{flex:1 1 auto;width:auto;max-width:100%;min-height:var(--size-26px);line-height:1}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-title-text{display:inline-flex;align-items:center;min-height:var(--size-26px);line-height:1;transform:none}
+.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main>.task-complete-btn{flex:0 0 var(--size-26px)}
 .notification-center [data-test-skedpal="notification-center-task-row"] [data-test-skedpal="task-duration"]{height:var(--size-26px);min-height:var(--size-26px);line-height:1}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell:hover [data-test-skedpal="task-duration"]{background:rgba(var(--color-slate-800-rgb),.32);color:rgba(var(--color-slate-300-rgb),.72);opacity:.72}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell:hover .task-complete-btn{color:var(--color-slate-400);opacity:.55}
@@ -1921,7 +1924,9 @@ select.task-detail-select.task-timemap-select{field-sizing:content;max-inline-si
 .notification-center [data-test-skedpal="notification-center-task-row"] .title-actions{opacity:0;pointer-events:none}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell:hover .title-actions,.notification-center [data-test-skedpal="notification-center-task-row"] .title-actions:focus-within,.notification-center [data-test-skedpal="notification-center-task-row"] .task-actions-menu-open .title-actions{opacity:1;pointer-events:auto}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-actions-wrap{min-width:0;width:100%;overflow:hidden}
-.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;width:100%;min-width:0;min-height:var(--size-26px);overflow:hidden;padding-right:calc(var(--size-14px) + var(--space-0-7));line-height:1}
+.notification-center [data-test-skedpal="notification-center-task-row"] .task-actions-wrap:empty{display:none}
+.notification-center [data-test-skedpal="notification-center-task-row"] :is(.task-summary-row,.notification-center__reminder-message){padding-inline-start:calc(var(--size-26px) + var(--space-0-2))}
+.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;width:100%;min-width:0;min-height:var(--size-20px);overflow:hidden;line-height:1}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row>span{display:inline-flex;align-items:center;min-width:0;max-width:100%;min-height:var(--size-20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .notification-center__empty{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-0-55);min-height:clamp(13rem,46vh,26rem);padding:var(--space-1);text-align:center;color:var(--color-slate-400)}
 .notification-center__empty-art{display:inline-flex;align-items:center;justify-content:center;color:var(--color-slate-400)}
@@ -3092,11 +3097,6 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .task-card--start-from-not-today:where(:not(:hover:not(:where([data-task-hover-suppressed] *)),.sortable-selected)) .task-title-cluster > :not(.task-title-actions),
 .task-card--start-from-not-today:where(:not(:hover:not(:where([data-task-hover-suppressed] *)),.sortable-selected)) .task-summary-row{opacity:.6}
 .task-reminder-value{display:inline-flex;align-items:center;gap:var(--space-0-45)}
-.task-reminder-accept-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-18px);height:var(--size-18px);border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-999px);color:var(--color-slate-300);background:transparent;transition:border-color var(--motion-base) ease,color var(--motion-base) ease,background-color var(--motion-base) ease}
-.task-reminder-accept-btn svg{width:var(--size-12px);height:var(--size-12px)}
-.task-reminder-accept-btn:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300)}
-.task-reminder-accept-btn--accepted{position:relative;color:var(--color-lime-300);background:rgba(var(--color-lime-400-rgb),.16)}
-.task-reminder-accept-btn--accepted::after{content:"Accepted";position:absolute;right:50%;bottom:calc(100% + var(--space-0-45));transform:translateX(50%);z-index:var(--z-tooltip);border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.26);border-radius:var(--radius-ui-sm);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));padding:var(--space-0-35) var(--space-0-55);color:var(--color-lime-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:1;white-space:nowrap;box-shadow:var(--shadow-tooltip);pointer-events:none}
 .priority-text{font-weight:var(--font-weight-semibold)}
 .priority-text[data-priority="1"]{color:var(--color-priority-1)}
 .priority-text[data-priority="2"]{color:var(--color-priority-2)}

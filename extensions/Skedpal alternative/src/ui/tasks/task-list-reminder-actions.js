@@ -2,7 +2,6 @@ import {
   dismissOverdueTaskReminders,
   clearTaskReminders
 } from "./task-reminders.js";
-import { acceptTaskReminder } from "./task-reminder-accept.js";
 import { addQuickTaskReminder, deleteQuickTaskReminder } from "./task-quick-reminder.js";
 
 const pendingReminderDeletes = new WeakSet();
@@ -17,8 +16,6 @@ export function parseTaskReminderAction(dataset) {
     deleteReminderId: dataset.deleteTaskReminderId,
     dismissReminderTaskId: dataset.dismissReminder,
     dismissReminderSource: dataset.dismissReminderSource,
-    acceptReminderTaskId: dataset.acceptReminder,
-    acceptReminderId: dataset.acceptReminderId,
     clearRemindersTaskId: dataset.clearReminders,
     preserveDeadlineReminders: dataset.preserveDeadlineReminders === "true"
   };
@@ -30,8 +27,6 @@ function resolveReminderActionDependencies(options = {}) {
       typeof options.dismissOverdueTaskRemindersFn === "function"
         ? options.dismissOverdueTaskRemindersFn
         : dismissOverdueTaskReminders,
-    acceptTaskReminderFn:
-      typeof options.acceptTaskReminderFn === "function" ? options.acceptTaskReminderFn : acceptTaskReminder,
     clearTaskRemindersFn:
       typeof options.clearTaskRemindersFn === "function" ? options.clearTaskRemindersFn : clearTaskReminders
   };
@@ -39,33 +34,7 @@ function resolveReminderActionDependencies(options = {}) {
 
 export function hasReminderAction(action) {
   return Boolean(action.addTaskReminderId || action.deleteReminderTaskId || action.dismissReminderTaskId ||
-    action.acceptReminderTaskId || action.clearRemindersTaskId);
-}
-
-function setAcceptReminderFeedback(button, accepted) {
-  if (!button?.classList) {return false;}
-  button.classList.toggle("task-reminder-accept-btn--accepted", accepted);
-  button.disabled = accepted;
-  button.setAttribute("aria-label", accepted ? "Accepted reminder" : "Accept reminder");
-  button.setAttribute("data-skedpal-tooltip", accepted ? "Accepted" : "Accept reminder");
-  return true;
-}
-
-async function handleAcceptReminderAction(action, options, deps) {
-  const button = options.triggerElement;
-  setAcceptReminderFeedback(button, true);
-  try {
-    const accepted = await deps.acceptTaskReminderFn(
-      action.acceptReminderTaskId,
-      action.acceptReminderId
-    );
-    if (!accepted) {
-      setAcceptReminderFeedback(button, false);
-    }
-  } catch (error) {
-    setAcceptReminderFeedback(button, false);
-    throw error;
-  }
+    action.clearRemindersTaskId);
 }
 
 async function handleDeleteReminderAction(action, options) {
@@ -97,10 +66,6 @@ export async function handleReminderAction(action, options = {}) {
     await deps.dismissOverdueTaskRemindersFn(action.dismissReminderTaskId, {
       source: action.dismissReminderSource
     });
-    return;
-  }
-  if (action.acceptReminderTaskId) {
-    await handleAcceptReminderAction(action, options, deps);
     return;
   }
   await deps.clearTaskRemindersFn(action.clearRemindersTaskId, {

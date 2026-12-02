@@ -1456,6 +1456,11 @@ describe("task reminders", () => {
           remindAt: "2026-01-12T10:00:00.000Z",
           dismissedAt: "",
           cadence: "once"
+        },
+        {
+          days: 1,
+          remindAt: "2026-01-09T10:00:00.000Z",
+          message: "Older reminder without an ID"
         }
       ]
     };
@@ -1468,8 +1473,11 @@ describe("task reminders", () => {
       reloadTasksFn: async () => {
         reloadCount += 1;
       },
-      saveTaskFn: async (task) => {
-        savedTasks.push(task);
+      updateTaskRemindersFn: async (id, build) => {
+        assert.strictEqual(id, originalTask.id);
+        const reminders = build(originalTask);
+        savedTasks.push({ ...originalTask, reminders });
+        return Boolean(reminders);
       }
     });
 
@@ -1483,80 +1491,8 @@ describe("task reminders", () => {
       savedById["repeat-overdue"].remindAt,
       new Date("2026-01-12T10:00:00.000Z").toISOString()
     );
-    assert.strictEqual(
-      savedById["future-reminder"].remindAt,
-      originalTask.reminders[2].remindAt
-    );
-  });
-
-  it("accepts one reminder and reloads tasks", async () => {
-    const originalDocument = global.document;
-    global.document = {
-      querySelectorAll: () => [],
-      querySelector: () => null,
-      getElementById: () => null
-    };
-    const module = await import("../src/ui/tasks/task-reminder-accept.js?reminder-accept=1");
-    global.document = originalDocument;
-
-    const now = new Date("2026-01-10T10:00:00.000Z");
-    state.tasksCache = [
-      {
-        id: "task-accept",
-        reminders: [
-          {
-            id: "repeat-accept",
-            days: 2,
-            remindAt: "2026-01-08T10:00:00.000Z",
-            dismissedAt: "",
-            cadence: "repeat",
-            repeatMode: "last-reminded"
-          },
-          {
-            id: "future-reminder",
-            days: 4,
-            remindAt: "2026-01-14T10:00:00.000Z",
-            dismissedAt: "",
-            cadence: "once"
-          }
-        ]
-      }
-    ];
-    const savedTasks = [];
-    let reloadCount = 0;
-    let undoMessage = "";
-    let undoHandler = null;
-
-    const accepted = await module.acceptTaskReminder("task-accept", "repeat-accept", {
-      nowFn: () => now,
-      reloadTasksFn: async () => {
-        reloadCount += 1;
-      },
-      saveTaskFn: async (task) => {
-        savedTasks.push(task);
-      },
-      showUndoBannerFn: (message, handler) => {
-        undoMessage = message;
-        undoHandler = handler;
-      }
-    });
-
-    assert.strictEqual(accepted, true);
-    assert.strictEqual(savedTasks.length, 1);
-    assert.strictEqual(reloadCount, 1);
-    const savedById = Object.fromEntries(savedTasks[0].reminders.map((entry) => [entry.id, entry]));
-    assert.strictEqual(savedById["repeat-accept"].lastRemindedAt, now.toISOString());
-    assert.strictEqual(savedById["repeat-accept"].remindAt, "2026-01-12T10:00:00.000Z");
-    assert.strictEqual(savedById["future-reminder"].remindAt, "2026-01-14T10:00:00.000Z");
-    assert.strictEqual(undoMessage, "Reminder accepted");
-    assert.ok(typeof undoHandler === "function");
-
-    await undoHandler();
-    assert.strictEqual(savedTasks.length, 2);
-    assert.deepStrictEqual(savedTasks[1], state.tasksCache[0]);
-    assert.strictEqual(reloadCount, 2);
-
-    assert.strictEqual(await module.acceptTaskReminder("task-accept", "missing"), false);
+    assert.strictEqual(savedById["future-reminder"], originalTask.reminders[2]);
+    assert.strictEqual(savedTasks[0].reminders[3].dismissedAt, now.toISOString());
   });
 
   it("dismisses only matching reminder sources when requested", async () => {
@@ -1597,8 +1533,11 @@ describe("task reminders", () => {
     await module.dismissOverdueTaskReminders("task-source-dismiss", {
       nowFn: () => now,
       reloadTasksFn: async () => {},
-      saveTaskFn: async (task) => {
-        savedTasks.push(task);
+      updateTaskRemindersFn: async (id, build) => {
+        const task = state.tasksCache.find((entry) => entry.id === id);
+        const reminders = build(task);
+        savedTasks.push({ ...task, reminders });
+        return Boolean(reminders);
       },
       source: TASK_DEADLINE_NOTIFICATION_SOURCE
     });
@@ -1815,13 +1754,15 @@ describe("task reminders", () => {
       updateTaskRemindersFn: async () => false
     }), false);
     await module.dismissOverdueTaskReminders("");
-    await module.dismissOverdueTaskReminders("missing");
+    await module.dismissOverdueTaskReminders("missing", { updateTaskRemindersFn: async () => false });
 
     state.tasksCache = [{ id: "task-1", reminders: [] }];
     assert.strictEqual(await module.clearTaskReminders("task-1", {
       updateTaskRemindersFn: async (_id, build) => Boolean(build(state.tasksCache[0]))
     }), false);
-    await module.dismissOverdueTaskReminders("task-1");
+    await module.dismissOverdueTaskReminders("task-1", {
+      updateTaskRemindersFn: async (_id, build) => Boolean(build(state.tasksCache[0]))
+    });
   });
 
   it("tolerates missing modal refs during reminder modal setup and cleanup", async () => {

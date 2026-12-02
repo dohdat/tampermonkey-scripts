@@ -16,7 +16,8 @@ import { destroySubsectionActionViewport } from "./tasks/task-subsection-action-
 import { registerFavoritesHandlers } from "./favorite-sidebar-listeners.js";
 import { setupReportPrewarm } from "./report-prewarm.js";
 import { prewarmReportView } from "./report.js";
-import { initTaskReminderModal, cleanupTaskReminderModal } from "./tasks/task-reminders.js";
+import { initTaskReminderModal, cleanupTaskReminderModal, renderTaskReminderBadge } from "./tasks/task-reminders.js";
+import { registerTaskRemindersDueListener } from "./tasks/task-deadline-reminder-sync.js";
 import { registerTaskFormHandlers } from "./page-task-listeners.js";
 import { renderTaskSubsectionOptions, openSectionForm, closeSectionForm, handleAddSection, closeSubsectionModal, handleSubsectionFormSubmit, handleSubsectionDeadlineModeChange, syncSubsectionDateClearButtons } from "./sections.js";
 import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
@@ -292,6 +293,7 @@ export function registerEventListeners() {
     cleanupCodexChatbotFeature,
     registerKeyboardHandlers(),
     registerCustomEventHandlers(),
+    registerTaskRemindersDueListener(handleTaskRemindersDue),
     registerRepeatEventHandlers(),
     registerTaskCompletionSoundPriming(),
     cleanupCalendarView,
@@ -546,6 +548,11 @@ function registerKeyboardHandlers() {
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());
   };
+}
+
+function handleTaskRemindersDue() {
+  renderTaskReminderBadge();
+  window.dispatchEvent(new Event("skedpal:tasks-updated"));
 }
 
 function registerCustomEventHandlers() {

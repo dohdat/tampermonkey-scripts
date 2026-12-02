@@ -50,7 +50,7 @@ import {
   validateAvailabilityRules,
   validateTaskForm
 } from "./task-form-helpers.js";
-import { syncTaskDeadlineRemindersFromBackground } from "./task-deadline-reminder-sync.js";
+import { syncTaskRemindersFromBackground } from "./task-deadline-reminder-sync.js";
 import { mergeReminderEntries } from "./task-reminders-helpers.js";
 import { requestCreateTaskOverlayClose } from "../overlay-messaging.js";
 import { buildTasksFromAiList } from "./task-ai-helpers.js";
@@ -226,7 +226,10 @@ export async function loadTasks(options = {}) {
   deps.renderSectionsFn();
   const timeMaps = timeMapsRaw.map(normalizeTimeMap);
   state.tasksTimeMapsCache = timeMaps;
+  const hasReminders = (task) => task?.reminders?.length > 0;
+  const shouldSyncReminders = tasks.some(hasReminders) || state.tasksCache.some(hasReminders);
   state.tasksCache = tasks;
+  if (shouldSyncReminders) {syncTaskRemindersFromBackground();}
   deps.renderFavoriteShortcutsFn();
   renderTaskSectionOptionsAfterLoad(deps.renderTaskSectionOptionsFn, domRefs);
   deps.renderTaskTimeMapOptionsFn(timeMaps);
@@ -431,7 +434,6 @@ function getDefaultTaskSubmitDependencies(options = {}) {
         now: options.now || new Date()
       }),
     saveTaskFn: saveTask,
-    syncTaskDeadlineRemindersFromBackgroundFn: syncTaskDeadlineRemindersFromBackground,
     applySelectedTemplateSubtasksFn: applySelectedTemplateSubtasks,
     applyTaskAiSuggestionsFn: applyTaskAiSuggestions,
     updateParentTaskDescendantsFn: updateParentTaskDescendants,
@@ -480,7 +482,6 @@ export async function handleTaskSubmit(event, options = {}) {
     reminders
   );
   await deps.saveTaskFn(updatedTask);
-  deps.syncTaskDeadlineRemindersFromBackgroundFn?.();
   await deps.applySelectedTemplateSubtasksFn(selectedTemplateId, updatedTask);
   await deps.applyTaskAiSuggestionsFn(updatedTask);
   if (isParentTask && existingTask) {

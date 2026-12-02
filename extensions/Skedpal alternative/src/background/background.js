@@ -38,7 +38,7 @@ import {
   handleCalendarEventReminderSettingsUpdatedMessage,
   syncGoogleCalendarEventReminderFromSettings
 } from "./calendar-event-reminders.js";
-import { createTaskDeadlineReminderAlarmHandler, handleTaskDeadlineReminderUpdatedMessage, syncTaskDeadlineReminderAlarm } from "./task-deadline-reminders.js";
+import { createTaskReminderAlarmHandler, handleTaskReminderUpdatedMessage, syncTaskReminderAlarm } from "./task-deadline-reminders.js";
 import { ensureContextMenu, handleContextMenuClick } from "./context-menu.js";
 import { registerNotepadAutoOpenTabUpdated } from "./notepad-auto-open.js";
 import { BACKUP_AUTO_SYNC_MESSAGE } from "../core/constants.js";
@@ -589,7 +589,7 @@ const MESSAGE_HANDLERS = {
   "auto-reschedule-settings-updated": handleAutoRescheduleSettingsUpdatedMessage,
   [BACKUP_AUTO_SYNC_MESSAGE]: handleAutomaticBackupSettingsUpdated,
   "calendar-event-reminder-settings-updated": handleCalendarEventReminderSettingsUpdatedMessage,
-  "task-deadline-reminders-updated": handleTaskDeadlineReminderUpdatedMessage,
+  "task-deadline-reminders-updated": handleTaskReminderUpdatedMessage,
   [CALENDAR_SYNC_START_REQUEST_TYPE]: handleCalendarSyncStartMessage,
   [CODEX_CHAT_REQUEST_TYPE]: handleCodexChatMessage,
   ping: (_message, sendResponse) => { sendResponse({ ok: true }); return false; }
@@ -609,19 +609,19 @@ function handleRuntimeInitialize() {
     resumeCalendarSyncJob,
     runRescheduleOnce,
     syncGoogleCalendarEventReminderFromSettings,
-    syncTaskDeadlineReminderAlarm
+    syncTaskReminderAlarm
   });
   void syncAutomaticBackup({ ensure: true });
 }
 const handleAlarm = createAlarmHandler(runRescheduleOnce);
 const handleCalendarEventReminderAlarm = createGoogleCalendarEventReminderAlarmHandler();
-const handleTaskDeadlineReminderAlarm = createTaskDeadlineReminderAlarmHandler();
+const handleTaskReminderAlarm = createTaskReminderAlarmHandler();
 
 chrome.runtime.onInstalled.addListener(handleRuntimeInitialize);
 chrome.runtime.onStartup.addListener(handleRuntimeInitialize);
 chrome.alarms?.onAlarm?.addListener(handleAlarm);
 chrome.alarms?.onAlarm?.addListener(handleCalendarEventReminderAlarm);
-chrome.alarms?.onAlarm?.addListener(handleTaskDeadlineReminderAlarm);
+chrome.alarms?.onAlarm?.addListener(handleTaskReminderAlarm);
 
 chrome.contextMenus?.onClicked?.addListener(handleContextMenuClick);
 registerNotepadAutoOpenTabUpdated();

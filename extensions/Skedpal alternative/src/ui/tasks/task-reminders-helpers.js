@@ -144,6 +144,7 @@ function normalizeReminderEntry(entry) {
     cadence,
     repeatMode: normalizeReminderRepeatMode(entry.repeatMode, cadence),
     lastRemindedAt: readReminderText(entry.lastRemindedAt),
+    ...(entry.lastNotifiedFor && { lastNotifiedFor: entry.lastNotifiedFor }),
     source: readReminderText(entry.source),
     deadline: readReminderText(entry.deadline),
     offsetValue: readReminderNumber(entry.offsetValue),
@@ -289,39 +290,6 @@ export function getActiveReminderTypeSummary(task) {
   const repeatingCount = activeReminders.filter(isRecurringReminder).length;
   if (!repeatingCount) {return activeReminders.length ? "One-time" : "None";}
   return repeatingCount === activeReminders.length ? "Repeating" : "Both types";
-}
-
-export function acceptReminderEntry(reminders = [], reminderId = "", now = new Date(), options = {}) {
-  const normalized = normalizeReminders(reminders);
-  if (!reminderId) {return { reminders: normalized, accepted: false };}
-  const safeNow = getSafeDate(now);
-  let accepted = false;
-  const updated = normalized.map((entry) => {
-    if (entry.id !== reminderId) {return entry;}
-    const nextEntry = resolveReminderOnAccept(entry, safeNow, options);
-    if (!nextEntry) {return entry;}
-    accepted = true;
-    return nextEntry;
-  });
-  return { reminders: updated, accepted };
-}
-
-function resolveReminderOnAccept(entry, now, options = {}) {
-  if (!isRecurringReminder(entry)) {
-    return resolveReminderOnDismiss(entry, now, options);
-  }
-  const remindAt = getSafeDate(entry.remindAt);
-  const base = remindAt > now ? remindAt : now;
-  const baseIso = base.toISOString();
-  return {
-    ...entry,
-    remindAt: resolveReminderTimeMapDate(
-      new Date(base.getTime() + entry.days * MS_PER_DAY),
-      options
-    ).toISOString(),
-    dismissedAt: "",
-    lastRemindedAt: baseIso
-  };
 }
 
 export function buildReminderTaskUpdate(

@@ -187,7 +187,7 @@ installDomStubs();
 
 const notifications = await import("../src/ui/notifications.js");
 const {
-  appendTaskRowUnreadDot,
+  appendTaskRowSelection,
   buildNotificationCenterActivityItem,
   buildNotificationCenterItem
 } = await import("../src/ui/notification-center-dom.js");
@@ -1002,7 +1002,7 @@ describe("notifications", () => {
         .sort();
       assert.strictEqual(rows.length, 2);
       assert.strictEqual(cards.length, 2);
-      assert.deepStrictEqual(summaries, ["1 overdue reminder", `Due soon: ${deadlineLabel}`]);
+      assert.deepStrictEqual(summaries, [`Due soon: ${deadlineLabel}`]);
       assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
       assert.strictEqual(banner.classList.contains("hidden"), true);
       assert.strictEqual(badge.textContent, "2");
@@ -1245,7 +1245,7 @@ describe("notifications", () => {
     let cards = findByTestId(content, "task-card");
     let summaries = findByTestId(content, "notification-center-task-summary-text-0");
     assert.strictEqual(cards.length, 1);
-    assert.strictEqual(summaries[0].textContent, "2 overdue reminders");
+    assert.strictEqual(summaries.length, 0);
 
     state.tasksCache = [];
     state.reminderBannerCount = 1;
@@ -1331,15 +1331,17 @@ describe("notifications", () => {
     }
   });
 
-  it("keeps task notification select dots visible without a card surface", () => {
+  it("keeps the task notification checkbox separate from the card surface", () => {
     const row = new FakeElement("div");
 
-    appendTaskRowUnreadDot(row, { id: "fallback-row" });
+    appendTaskRowSelection(row, { id: "fallback-row" });
 
     const dots = findByTestId(row, "notification-center-task-unread-dot");
     assert.strictEqual(dots.length, 1);
     assert.strictEqual(dots[0].parentElement, row);
-    assert.strictEqual(dots[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(dots[0].attributes.role, "checkbox");
+    assert.strictEqual(dots[0].attributes["aria-label"], "Select for Mark as read");
+    assert.strictEqual(dots[0].attributes["aria-checked"], "false");
   });
 
   it("snoozes dismissed old one-off task suggestions for the configured interval", async () => {
@@ -1586,7 +1588,7 @@ describe("notifications", () => {
     }
   });
 
-  it("renders unread dots and marks visible notifications read", async () => {
+  it("renders checkboxes and marks selected notifications read", async () => {
     state.needsSchedulingNoticeCount = 1;
 
     openNotificationCenter({ tab: "notifications" });
@@ -1596,13 +1598,13 @@ describe("notifications", () => {
     const dots = findByTestId(content, "notification-center-unread-dot");
     assert.strictEqual(dots.length, 1);
     assert.strictEqual(dots[0].tagName, "BUTTON");
-    assert.strictEqual(dots[0].attributes["aria-pressed"], "false");
+    assert.strictEqual(dots[0].attributes["aria-checked"], "false");
     assert.strictEqual(markReadButton.disabled, true);
 
     toggleNotificationCenterSelection(dots[0].dataset.notificationSelect);
 
     const selectedDots = findByTestId(content, "notification-center-unread-dot");
-    assert.strictEqual(selectedDots[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(selectedDots[0].attributes["aria-checked"], "true");
     assert.strictEqual(markReadButton.disabled, false);
 
     await markAllNotificationCenterRead();
@@ -1629,14 +1631,17 @@ describe("notifications", () => {
 
     const dots = findByTestId(content, "notification-center-unread-dot");
     assert.strictEqual(dots.length, 1);
-    assert.strictEqual(dots[0].attributes["aria-pressed"], "true");
+    assert.strictEqual(dots[0].attributes["aria-checked"], "true");
     assert.strictEqual(selectAllButton.disabled, true);
     assert.strictEqual(markReadButton.disabled, false);
   });
 
-  it("dismisses selected overdue reminders when marking read", async () => {
+  it("acknowledges one-time and repeating reminders together when marking read", async () => {
+    const { dismissOverdueTaskReminders } = await import("../src/ui/tasks/task-reminders.js");
     const originalDateNow = Date.now;
     const now = new Date(2026, 3, 26, 10, 0, 0);
+    const past = new Date(now.getTime() - 60_000).toISOString();
+    const future = { id: "future", days: 1, remindAt: "2026-04-28T10:00:00.000Z" };
     const calls = [];
 
     try {
@@ -1647,11 +1652,9 @@ describe("notifications", () => {
           title: "Follow up",
           scheduleStatus: "unscheduled",
           reminders: [
-            {
-              id: "normal-reminder-1",
-              remindAt: new Date(now.getTime() - 60000).toISOString(),
-              dismissedAt: ""
-            }
+            { id: "once", days: 1, remindAt: past },
+            { id: "repeat", days: 2, cadence: "repeat", remindAt: past },
+            future
           ]
         }
       ];
@@ -1665,19 +1668,27 @@ describe("notifications", () => {
       await markAllNotificationCenterRead({
         dismissOverdueReminderNotificationFn: async (taskId, options) => {
           calls.push({ taskId, options });
-          state.tasksCache = state.tasksCache.map((task) => task.id === taskId
-            ? {
-              ...task,
-              reminders: task.reminders.map((entry) => ({
-                ...entry,
-                dismissedAt: now.toISOString()
-              }))
+          await dismissOverdueTaskReminders(taskId, {
+            ...options,
+            nowFn: () => now,
+            reloadTasksFn: async () => {},
+            updateTaskRemindersFn: async (id, build) => {
+              const [task] = state.tasksCache;
+              assert.strictEqual(id, task.id);
+              const reminders = build(task);
+              state.tasksCache = [{ ...task, reminders }];
+              return Boolean(reminders);
             }
-            : task);
+          });
         }
       });
 
       assert.deepStrictEqual(calls, [{ taskId: "reminder-1", options: undefined }]);
+      const [once, repeating, scheduled] = state.tasksCache[0].reminders;
+      assert.strictEqual(once.dismissedAt, now.toISOString());
+      assert.strictEqual(repeating.lastRemindedAt, now.toISOString());
+      assert.strictEqual(repeating.remindAt, new Date(now.getTime() + 2 * 86_400_000).toISOString());
+      assert.strictEqual(scheduled, future);
       assert.strictEqual(findByTestId(content, "notification-center-task-row").length, 0);
       assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
       assert.strictEqual(elements.get("notification-toggle-badge").classList.contains("hidden"), true);

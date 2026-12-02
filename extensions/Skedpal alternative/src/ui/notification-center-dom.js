@@ -12,6 +12,7 @@ import {
   caretRightIconSvg,
   calendarIconSvg,
   deferIconSvg,
+  grammarSuccessIconSvg,
   reminderIconSvg,
   undoIconSvg,
   unscheduledIconSvg
@@ -45,31 +46,31 @@ function buildNotificationTypeIcon(type) {
   return icon;
 }
 
-function buildNotificationSelectDot(readId, testId = "notification-center-unread-dot") {
-  const dot = document.createElement("button");
-  dot.type = "button";
-  dot.className = "notification-center__unread-dot";
-  if (isNotificationSelected(readId)) {
-    dot.classList?.add?.("notification-center__unread-dot--selected");
-  }
-  dot.dataset.notificationReadId = readId;
-  dot.dataset.notificationSelect = readId;
-  dot.setAttribute("data-notification-select", readId);
-  dot.setAttribute("aria-label", "Select notification");
-  dot.setAttribute("aria-pressed", isNotificationSelected(readId) ? "true" : "false");
-  dot.setAttribute("data-test-skedpal", testId);
-  return dot;
+function buildNotificationCheckbox(readId, testId = "notification-center-unread-dot") {
+  const checkbox = buildIconButton({
+    label: "Select for Mark as read",
+    className: "notification-center__select",
+    iconSvg: grammarSuccessIconSvg,
+    testId,
+    iconTestId: `${testId}-icon`,
+    labelTestId: `${testId}-label`,
+    dataset: { notificationReadId: readId, notificationSelect: readId }
+  });
+  checkbox.setAttribute("data-notification-select", readId);
+  checkbox.setAttribute("role", "checkbox");
+  checkbox.setAttribute("aria-checked", String(isNotificationSelected(readId)));
+  return checkbox;
 }
 
-function appendUnreadDot(parent, readId, testId) {
+function appendNotificationCheckbox(parent, readId) {
   if (!parent || !readId || isNotificationRead(readId)) {return;}
-  parent.appendChild(buildNotificationSelectDot(readId, testId));
+  parent.appendChild(buildNotificationCheckbox(readId));
 }
 
-export function appendTaskRowUnreadDot(rowNode, row) {
+export function appendTaskRowSelection(rowNode, row) {
   const readId = getNotificationTaskRowReadId(row);
   if (!rowNode || !readId) {return;}
-  rowNode.appendChild(buildNotificationSelectDot(readId, "notification-center-task-unread-dot"));
+  rowNode.appendChild(buildNotificationCheckbox(readId, "notification-center-task-unread-dot"));
 }
 
 export function buildNotificationCenterEmptyState(title, iconSvg) {
@@ -127,7 +128,7 @@ export function buildNotificationCenterItem(item, index) {
     dismissButton.setAttribute("data-test-skedpal", `notification-center-item-dismiss-${index}`);
     header.appendChild(dismissButton);
   }
-  appendUnreadDot(header, getNotificationItemReadId(item));
+  appendNotificationCheckbox(header, getNotificationItemReadId(item));
   const message = document.createElement("div");
   message.className = "notification-center__item-message";
   message.textContent = item.message || "";

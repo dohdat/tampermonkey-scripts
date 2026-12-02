@@ -7,7 +7,7 @@ import { buildNotificationCenterTaskRow, buildNotificationTaskRowContext, getNot
 import { getScheduleSummaryCounts } from "./tasks/schedule-summary.js";
 import { clearNotificationSelectedReadIds, getNotificationItemReadId, getNotificationReadIdsForRows, getNotificationSelectedReadIds, getNotificationTaskRowReadId, isNotificationRead, markNotificationReadIds, pruneNotificationSelectedReadIds, selectNotificationReadIds, toggleNotificationSelected } from "./notification-read-state.js";
 import { filterActionableNeedsSchedulingTasks } from "./tasks/needs-scheduling-notification-utils.js";
-import { appendTaskRowUnreadDot, buildNotificationCenterEmptyState, buildNotificationCenterItem } from "./notification-center-dom.js";
+import { appendTaskRowSelection, buildNotificationCenterEmptyState, buildNotificationCenterItem } from "./notification-center-dom.js";
 import { clearNodeChildren, getNotificationCenterNodes, getNotificationNodes, getNotificationToggleNodes, setNodeAttribute, setNodeDisabled, toggleNodeClass } from "./notification-center-nodes.js";
 import { cancelScheduledNotificationCenterContentRender, scheduleNotificationCenterContentRender } from "./notification-center-deferred-render.js";
 import { renderNotificationCenterActivities, resetNotificationActivityPage, setNotificationActivityPage as setActivityPage } from "./notification-center-activity-render.js";
@@ -266,7 +266,7 @@ function renderNotificationCenterContent() {
     const context = buildNotificationTaskRowContext(taskRows);
     taskRows.forEach((row) => {
       const rowNode = buildNotificationCenterTaskRow(row, context);
-      appendTaskRowUnreadDot(rowNode, row);
+      appendTaskRowSelection(rowNode, row);
       target.appendChild(rowNode);
     });
   }

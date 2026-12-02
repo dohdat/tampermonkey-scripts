@@ -510,22 +510,22 @@ describe("app shell layout", () => {
       css.includes(".notification-center__tab{min-height:var(--size-38px);padding:0 var(--space-0-65);")
     );
     assert.ok(
-      css.includes(".notification-center .notification-center__unread-dot{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-14px);width:var(--size-14px);height:var(--size-14px);padding:0;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.62)!important;border-radius:var(--size-9999px);background:transparent;box-shadow:none;cursor:pointer;opacity:.88;transition:border-color var(--motion-base) ease,background-color var(--motion-base) ease,opacity var(--motion-base) ease}")
+      css.includes('.notification-center .notification-center__select svg{display:none;width:var(--size-12px);height:var(--size-12px)}')
     );
     assert.ok(
-      css.includes(".notification-center .notification-center__unread-dot--selected{border-color:rgba(var(--color-lime-400-rgb),.78)!important;background:rgba(var(--color-lime-400-rgb),.36);box-shadow:none;opacity:1}")
+      css.includes('.notification-center .notification-center__select[aria-checked="true"] svg{display:block}')
     );
     assert.ok(
-      css.includes(".notification-center .notification-center__unread-dot--selected:hover,.notification-center .notification-center__unread-dot--selected:focus-visible{background:rgba(var(--color-lime-400-rgb),.44)}")
+      /\.notification-center \.notification-center__select\{[^}]*border-radius:var\(--size-2px\)/.test(css)
     );
     assert.ok(
       css.includes(".notification-center__type-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 var(--size-26px);width:var(--size-26px);height:var(--size-26px);color:var(--color-slate-400)}")
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"]{position:relative;display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr);align-items:center;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"]{position:relative;display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr) var(--size-26px);align-items:start;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-unread-dot"]{position:absolute;right:var(--space-0-45);bottom:var(--space-0-45);z-index:2}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-unread-dot"]{justify-self:center;')
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell{width:100%;min-width:0;overflow:hidden;padding-left:0}')
@@ -547,6 +547,9 @@ describe("app shell layout", () => {
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-text{display:inline-flex;align-items:center;min-height:var(--size-26px);line-height:1;transform:none}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-title-main>.task-complete-btn{flex:0 0 var(--size-26px)}')
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] [data-test-skedpal="task-duration"]{height:var(--size-26px);min-height:var(--size-26px);line-height:1}')
@@ -576,7 +579,13 @@ describe("app shell layout", () => {
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-actions-wrap{min-width:0;width:100%;overflow:hidden}')
     );
     assert.ok(
-      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;width:100%;min-width:0;min-height:var(--size-26px);overflow:hidden;padding-right:calc(var(--size-14px) + var(--space-0-7));line-height:1}')
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-actions-wrap:empty{display:none}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] :is(.task-summary-row,.notification-center__reminder-message){padding-inline-start:calc(var(--size-26px) + var(--space-0-2))}')
+    );
+    assert.ok(
+      css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row{margin-top:0;align-self:center;align-items:center;flex-wrap:nowrap;white-space:nowrap;width:100%;min-width:0;min-height:var(--size-20px);overflow:hidden;line-height:1}')
     );
     assert.ok(
       css.includes('.notification-center [data-test-skedpal="notification-center-task-row"] .task-summary-row>span{display:inline-flex;align-items:center;min-width:0;max-width:100%;min-height:var(--size-20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}')

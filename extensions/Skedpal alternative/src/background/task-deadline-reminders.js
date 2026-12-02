@@ -1,94 +1,96 @@
-import { getAllTasks, saveTasks } from "../data/db.js";
-import {
-  MS_PER_SECOND,
-  TASK_DEADLINE_NOTIFICATION_SOURCE
-} from "../constants.js";
+﻿import { getAllTasks } from "../data/db.js";
+import { updateTasksReminders } from "../data/task-reminder-list.js";
+import { MS_PER_SECOND, TASK_DEADLINE_NOTIFICATION_SOURCE } from "../constants.js";
 import {
   TASK_DEADLINE_REMINDER_ALARM_NAME,
-  TASK_DEADLINE_REMINDER_NOTIFICATION_ID_KEY_MAX
+  TASK_DEADLINE_REMINDER_NOTIFICATION_ID_KEY_MAX,
+  TASK_REMINDERS_DUE_MESSAGE
 } from "../core/constants.js";
 
-function toTime(value) {
-  const time = Date.parse(value || "");
-  return Number.isFinite(time) ? time : Number.NaN;
+let pendingAlarmWork = Promise.resolve();
+
+function queueAlarmWork(run) {
+  const result = pendingAlarmWork.then(run);
+  pendingAlarmWork = result.catch(() => {});
+  return result;
 }
 
 function getReminderKey(entry) {
-  return entry?.id || `${entry?.remindAt || ""}:${entry?.deadline || ""}`;
+  return entry.id || `${entry.remindAt || ""}:${entry.deadline || ""}`;
 }
 
 function isDeadlineReminder(entry) {
-  return entry?.source === TASK_DEADLINE_NOTIFICATION_SOURCE;
+  return entry.source === TASK_DEADLINE_NOTIFICATION_SOURCE;
 }
 
-function shouldConsiderReminder(entry) {
-  if (!isDeadlineReminder(entry)) {return false;}
-  if (entry.dismissedAt || entry.lastRemindedAt) {return false;}
-  return Number.isFinite(toTime(entry.remindAt));
+function getPendingReminderTime(entry) {
+  if (!entry || entry.dismissedAt) {return NaN;}
+  const alreadyNotified = isDeadlineReminder(entry)
+    ? entry.lastRemindedAt
+    : entry.lastNotifiedFor === entry.remindAt;
+  return alreadyNotified ? NaN : Date.parse(entry.remindAt);
 }
 
-function buildDeadlineReminderRecord(task, entry) {
-  const remindTime = toTime(entry?.remindAt);
-  if (!task || task.completed || !Number.isFinite(remindTime)) {return null;}
+function buildReminderRecord(task, entry, remindTime) {
   return {
     taskId: task.id || "",
     taskTitle: task.title || "Untitled task",
     reminderKey: getReminderKey(entry),
     remindAt: entry.remindAt,
     remindTime,
-    deadline: entry.deadline || task.deadline || ""
+    deadline: entry.deadline || task.deadline || "",
+    isDeadline: isDeadlineReminder(entry),
+    message: typeof entry.message === "string" ? entry.message.trim() : ""
   };
 }
 
-export function getTaskDeadlineReminderRecords(tasks = []) {
-  return (tasks || [])
-    .flatMap((task) => {
-      if (task?.completed) {return [];}
-      const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
-      return reminders
-        .filter(shouldConsiderReminder)
-        .map((entry) => buildDeadlineReminderRecord(task, entry))
-        .filter(Boolean);
-    })
-    .sort((a, b) => a.remindTime - b.remindTime);
+function getTaskReminderRecords(tasks) {
+  return tasks.flatMap((task) => {
+    if (!task || task.completed || !Array.isArray(task.reminders)) {return [];}
+    return task.reminders.flatMap((entry) => {
+      const time = getPendingReminderTime(entry);
+      return Number.isFinite(time) ? [buildReminderRecord(task, entry, time)] : [];
+    });
+  }).sort((a, b) => a.remindTime - b.remindTime);
 }
 
-export function getNextTaskDeadlineReminder(tasks = []) {
-  return getTaskDeadlineReminderRecords(tasks)[0] || null;
+export function getNextTaskReminder(tasks = []) {
+  return getTaskReminderRecords(tasks)[0] || null;
 }
 
-export function getDueTaskDeadlineReminders(tasks = [], nowMs = Date.now()) {
-  return getTaskDeadlineReminderRecords(tasks)
-    .filter((entry) => entry.remindTime <= nowMs);
+export function getDueTaskReminders(tasks = [], nowMs = Date.now()) {
+  return getTaskReminderRecords(tasks).filter((entry) => entry.remindTime <= nowMs);
 }
 
-function getAlarmCreateFn(options = {}) {
-  return options.createAlarmFn || ((name, info) => chrome.alarms.create(name, info));
+function getOptionsTime(options) {
+  return options.nowMs ?? Date.now();
 }
 
-function getAlarmClearFn(options = {}) {
-  return options.clearAlarmFn || ((name) => chrome.alarms.clear(name));
-}
-
-export async function syncTaskDeadlineReminderAlarm(options = {}) {
-  const tasks = Array.isArray(options.tasks)
-    ? options.tasks
-    : await (options.getAllTasksFn || getAllTasks)();
-  const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
-  const nextReminder = getNextTaskDeadlineReminder(tasks);
+async function scheduleTaskReminderAlarm(options) {
+  const tasks = options.tasks ?? await (options.getAllTasksFn || getAllTasks)();
+  const nextReminder = getNextTaskReminder(tasks);
+  const alarms = globalThis.chrome?.alarms;
+  const name = TASK_DEADLINE_REMINDER_ALARM_NAME;
   if (!nextReminder) {
-    if (globalThis.chrome?.alarms?.clear || options.clearAlarmFn) {
-      getAlarmClearFn(options)(TASK_DEADLINE_REMINDER_ALARM_NAME);
-    }
+    const clearAlarm = options.clearAlarmFn || alarms?.clear?.bind(alarms);
+    await clearAlarm?.(name);
     return { scheduled: false, reason: "no-reminders" };
   }
-  if (!globalThis.chrome?.alarms?.create && !options.createAlarmFn) {
+  const createAlarm = options.createAlarmFn || alarms?.create?.bind(alarms);
+  if (!createAlarm) {
     return { scheduled: false, reason: "alarms-unavailable", reminder: nextReminder };
   }
-  getAlarmCreateFn(options)(TASK_DEADLINE_REMINDER_ALARM_NAME, {
-    when: Math.max(nextReminder.remindTime, nowMs + MS_PER_SECOND)
-  });
+  const now = getOptionsTime(options);
+  const when = Math.max(nextReminder.remindTime, now + MS_PER_SECOND);
+  const current = await alarms?.get?.(name);
+  if (current?.scheduledTime !== when && !(nextReminder.remindTime <= now && current?.scheduledTime <= when)) {
+    await createAlarm(name, { when });
+  }
   return { scheduled: true, reminder: nextReminder };
+}
+
+export function syncTaskReminderAlarm(options = {}) {
+  return queueAlarmWork(() => scheduleTaskReminderAlarm(options));
 }
 
 function formatDeadline(value) {
@@ -102,78 +104,80 @@ function formatDeadline(value) {
 }
 
 function buildNotificationId(reminder) {
-  const key = `task-deadline:${reminder.taskId}:${reminder.reminderKey}`;
-  return key
+  const type = reminder.isDeadline ? "task-deadline" : "task-reminder";
+  return `${type}:${reminder.taskId}:${reminder.reminderKey}`
     .replace(/[^a-z0-9:_-]+/giu, "-")
     .slice(0, TASK_DEADLINE_REMINDER_NOTIFICATION_ID_KEY_MAX);
 }
 
-export function showTaskDeadlineNotification(reminder) {
+export async function showTaskReminderNotification(reminder) {
   if (!reminder || !globalThis.chrome?.notifications?.create) {return false;}
-  chrome.notifications.create(buildNotificationId(reminder), {
+  const taskTitle = reminder.taskTitle || "Untitled task";
+  const content = reminder.isDeadline
+    ? { title: "Task due soon", message: `Complete "${taskTitle}" by ${formatDeadline(reminder.deadline)}.` }
+    : { title: "Task reminder", message: reminder.message ? `${taskTitle} — ${reminder.message}` : taskTitle };
+  await chrome.notifications.create(buildNotificationId(reminder), {
     type: "basic",
     iconUrl: chrome.runtime?.getURL?.("icons/icon128.png") || "icons/icon128.png",
-    title: "Task due soon",
-    message: `Complete "${reminder.taskTitle || "Untitled task"}" by ${formatDeadline(reminder.deadline)}.`
+    ...content
   });
   return true;
 }
 
-function markTaskReminderEntriesNotified(tasks, dueReminders, nowIso) {
-  const dueByTask = dueReminders.reduce((map, reminder) => {
-    if (!reminder.taskId) {return map;}
-    if (!map.has(reminder.taskId)) {map.set(reminder.taskId, new Set());}
-    map.get(reminder.taskId).add(reminder.reminderKey);
-    return map;
-  }, new Map());
-  return (tasks || []).map((task) => {
-    const dueKeys = dueByTask.get(task?.id || "");
-    if (!dueKeys?.size || !Array.isArray(task?.reminders)) {return task;}
-    let changed = false;
-    const reminders = task.reminders.map((entry) => {
-      if (!dueKeys.has(getReminderKey(entry)) || entry.lastRemindedAt || entry.dismissedAt) {
-        return entry;
-      }
-      changed = true;
-      return { ...entry, lastRemindedAt: nowIso };
-    });
-    return changed ? { ...task, reminders } : task;
+function signalTaskRemindersDue() {
+  const runtime = globalThis.chrome?.runtime;
+  runtime?.sendMessage?.({ type: TASK_REMINDERS_DUE_MESSAGE }, () => {
+    void runtime.lastError;
   });
 }
 
-async function notifyDueTaskDeadlineReminders(options = {}) {
-  const nowMs = Number.isFinite(Number(options.nowMs)) ? Number(options.nowMs) : Date.now();
-  const nowIso = new Date(nowMs).toISOString();
-  const getTasks = options.getAllTasksFn || getAllTasks;
-  const saveTasksFn = options.saveTasksFn || saveTasks;
-  const showNotification = options.showNotification || showTaskDeadlineNotification;
-  const tasks = await getTasks();
-  const dueReminders = getDueTaskDeadlineReminders(tasks, nowMs);
-  dueReminders.forEach((reminder) => showNotification(reminder));
-  if (dueReminders.length) {
-    const updatedTasks = markTaskReminderEntriesNotified(tasks, dueReminders, nowIso);
-    const changedTasks = updatedTasks.filter((task, index) => task !== tasks[index]);
-    if (changedTasks.length) {
-      await saveTasksFn(changedTasks);
-    }
-    await syncTaskDeadlineReminderAlarm({ ...options, tasks: updatedTasks, nowMs });
-    return { notified: dueReminders.length };
-  }
-  await syncTaskDeadlineReminderAlarm({ ...options, tasks, nowMs });
-  return { notified: 0 };
+function markDueTaskReminders(task, now, delivered) {
+  if (task.completed || !Array.isArray(task.reminders)) {return null;}
+  const reminders = task.reminders.map((entry) => {
+    const remindTime = getPendingReminderTime(entry);
+    if (!(remindTime <= now)) {return entry;}
+    delivered.push(buildReminderRecord(task, entry, remindTime));
+    return isDeadlineReminder(entry)
+      ? { ...entry, lastRemindedAt: new Date(now).toISOString() }
+      : { ...entry, lastNotifiedFor: entry.remindAt };
+  });
+  return reminders.some((entry, index) => entry !== task.reminders[index]) ? reminders : null;
 }
 
-export function createTaskDeadlineReminderAlarmHandler(options = {}) {
+async function notifyDueTaskReminders(options) {
+  const now = getOptionsTime(options);
+  const tasks = await (options.getAllTasksFn || getAllTasks)();
+  const dueReminders = getDueTaskReminders(tasks, now);
+  if (!dueReminders.length) {
+    await scheduleTaskReminderAlarm({ ...options, tasks });
+    return;
+  }
+  const delivered = [];
+  const updateReminders = options.updateTasksRemindersFn || updateTasksReminders;
+  await updateReminders(dueReminders.map((entry) => entry.taskId), (task) =>
+    markDueTaskReminders(task, now, delivered)
+  );
+  try {
+    if (!delivered.length) {return;}
+    signalTaskRemindersDue();
+    const showNotification = options.showNotification || showTaskReminderNotification;
+    await Promise.all(delivered.map((reminder) => showNotification(reminder)));
+  } finally {
+    await scheduleTaskReminderAlarm(options);
+  }
+}
+
+export function createTaskReminderAlarmHandler(options = {}) {
   return (alarm) => {
-    if (alarm?.name !== TASK_DEADLINE_REMINDER_ALARM_NAME) {return;}
-    notifyDueTaskDeadlineReminders(options).catch((error) => {
-      console.warn("Failed to show task deadline reminder.", error);
+    if (alarm?.name !== TASK_DEADLINE_REMINDER_ALARM_NAME) {return undefined;}
+    return queueAlarmWork(() => notifyDueTaskReminders(options)).catch((error) => {
+      console.warn("Failed to show task reminder.", error);
     });
   };
 }
 
-export function handleTaskDeadlineReminderUpdatedMessage(_message, sendResponse, options = {}) {
-  syncTaskDeadlineReminderAlarm(options)
+export function handleTaskReminderUpdatedMessage(_message, sendResponse, options = {}) {
+  syncTaskReminderAlarm(options)
     .then((result) => sendResponse({ ok: true, ...result }))
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;

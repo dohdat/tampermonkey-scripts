@@ -243,10 +243,8 @@ describe("notification center task rows", () => {
     ]);
     assert.strictEqual(comboRow.notificationReminderCount, 1);
     assert.strictEqual(comboRow.notificationDeadlineNotificationCount, 1);
-    assert.strictEqual(comboRow.notificationAcceptReminderId, "combo-reminder");
     assert.deepStrictEqual(comboRow.notificationReminderMessages, ["Bring <notes>\nAsk for an update"]);
     assert.strictEqual(expectedRow.notificationSummaryTexts[0], "Missed 1 of 2");
-    assert.strictEqual(expectedRow.notificationAcceptReminderId, undefined);
     assert.strictEqual(reminderOnlyRow.title, "Untitled task");
     assert.strictEqual(reminderOnlyRow.notificationSummaryTexts[0], `Due soon: ${deadlineLabel}`);
     assert.deepStrictEqual(reminderOnlyRow.notificationTypes, [NOTIFICATION_TYPE_DUE_SOON]);
@@ -280,7 +278,7 @@ describe("notification center task rows", () => {
     );
   });
 
-  it("renders due reminder messages as text and omits future or dismissed ones", () => {
+  it("renders due reminder messages under the title and omits future or dismissed ones", () => {
     const now = new Date("2026-05-01T12:00:00Z");
     const [row] = getNotificationTaskRows([{
       id: "task-with-messages",
@@ -298,10 +296,12 @@ describe("notification center task rows", () => {
     assert.deepStrictEqual(messages.map(({ textContent }) => textContent), [
       "Read <draft>\nCall Alex", "Have the invoice ready"
     ]);
-    const [accept] = findByTestId(wrapper, "task-reminder-accept");
-    assert.strictEqual(accept.dataset.acceptReminder, "task-with-messages");
-    assert.strictEqual(accept.dataset.acceptReminderId, "earliest");
-    assert.strictEqual(accept.attributes["aria-label"], "Accept reminder");
+    const [header] = findByTestId(wrapper, "task-title-row");
+    assert.deepStrictEqual(header.children.map((child) => child.attributes["data-test-skedpal"]), [
+      "task-title-cluster", "notification-center-reminder-message", "notification-center-reminder-message", "task-actions-wrap"
+    ]);
+    assert.strictEqual(findByTestId(wrapper, "task-reminder-accept").length, 0);
+    assert.strictEqual(findByTestId(wrapper, "notification-center-task-summary").length, 0);
   });
 
   it("shows incomplete tasks with past deadlines as overdue notifications", () => {

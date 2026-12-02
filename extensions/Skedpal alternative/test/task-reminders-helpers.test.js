@@ -2,7 +2,6 @@ import assert from "assert";
 import { describe, it } from "mocha";
 
 import {
-  acceptReminderEntry,
   buildReminderEntry,
   buildReminderTaskUpdate,
   buildReminderTaskUpdates,
@@ -189,70 +188,6 @@ describe("task reminder helpers", () => {
     assert.strictEqual(result.dismissedAt, "");
     assert.strictEqual(result.lastRemindedAt, now.toISOString());
     assert.strictEqual(result.remindAt, "2026-01-13T10:00:00.000Z");
-  });
-
-  it("accepts a recurring reminder by moving it from the accepted time", () => {
-    const now = new Date("2026-01-10T10:00:00.000Z");
-    const result = acceptReminderEntry(
-      [
-        {
-          id: "accept-me",
-          days: 2,
-          remindAt: "2026-01-08T10:00:00.000Z",
-          createdAt: "2026-01-06T10:00:00.000Z",
-          cadence: REMINDER_CADENCE_REPEAT,
-          repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
-        },
-        {
-          id: "keep-me",
-          days: 4,
-          remindAt: "2026-01-14T10:00:00.000Z",
-          createdAt: "2026-01-10T10:00:00.000Z"
-        }
-      ],
-      "accept-me",
-      now
-    );
-
-    assert.strictEqual(result.accepted, true);
-    assert.strictEqual(result.reminders[0].lastRemindedAt, now.toISOString());
-    assert.strictEqual(result.reminders[0].remindAt, "2026-01-12T10:00:00.000Z");
-    assert.strictEqual(result.reminders[0].dismissedAt, "");
-    assert.strictEqual(result.reminders[1].remindAt, "2026-01-14T10:00:00.000Z");
-  });
-
-  it("accepts a future recurring reminder by moving from its current reminder time", () => {
-    const now = new Date("2026-06-15T22:35:15.000Z");
-    const first = acceptReminderEntry(
-      [
-        {
-          id: "repeat",
-          days: 2,
-          remindAt: "2026-06-15T22:35:15.000Z",
-          createdAt: "2026-06-15T22:35:15.000Z",
-          cadence: REMINDER_CADENCE_REPEAT,
-          repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
-        }
-      ],
-      "repeat",
-      now
-    );
-    const second = acceptReminderEntry(first.reminders, "repeat", now);
-
-    assert.strictEqual(first.reminders[0].lastRemindedAt, "2026-06-15T22:35:15.000Z");
-    assert.strictEqual(first.reminders[0].remindAt, "2026-06-17T22:35:15.000Z");
-    assert.strictEqual(second.reminders[0].lastRemindedAt, "2026-06-17T22:35:15.000Z");
-    assert.strictEqual(second.reminders[0].remindAt, "2026-06-19T22:35:15.000Z");
-  });
-
-  it("returns unchanged reminders when accepting an unknown reminder id", () => {
-    const reminders = [
-      { id: "r1", days: 1, remindAt: "2026-01-01T00:00:00.000Z" }
-    ];
-    const result = acceptReminderEntry(reminders, "missing");
-
-    assert.strictEqual(result.accepted, false);
-    assert.deepStrictEqual(result.reminders.map((entry) => entry.id), ["r1"]);
   });
 
   it("reschedules recurring reminders onto the next allowed task TimeMap window", () => {

@@ -555,7 +555,7 @@ test("Remote Zed selects the canonical SSH checkout and starts its one-time scri
       return staged + "\n";
     }
     if (command === "powershell.exe") {
-      assert.equal(readLaunchArgument(args, "-Action"), "StartThread");
+      assert.equal(readLaunchArgument(args, "-Action"), "TriggerShortcut");
       assert.equal(readLaunchArgument(args, "-WindowHandle"), "123");
       assert.equal(readLaunchArgument(args, "-FunctionKey"), "24");
       assert.equal(parseZedSettings(fs.readFileSync(settings, "utf8")).agent.terminal_init_command, "bash " + staged);
@@ -700,9 +700,17 @@ test("Local Zed selects the canonical checkout before capturing the window", (t)
   }
 });
 
-test("Local Zed clones a missing checkout and starts a thread in the chosen window", (t) => {
+test("Local Zed runs the review as a terminal tab without changing the new-thread action", (t) => {
   const staging = makeLauncherFixture(t);
   const settings = path.join(staging, "settings.json");
+  const tasks = path.join(staging, "tasks.json");
+  const keymap = path.join(staging, "keymap.json");
+  const originalTasks = '[\n  // My tasks\n  {"label":"Example","command":"echo example"},\n]\n';
+  const originalKeymap = '[{"bindings":{"f24":"agent::NewTerminalThread"}}]\n';
+  const originalSettings = '{"agent":{"terminal_init_command":"my existing shell startup"}}\n';
+  fs.writeFileSync(tasks, originalTasks);
+  fs.writeFileSync(keymap, originalKeymap);
+  fs.writeFileSync(settings, originalSettings);
   const cwd = path.join(staging, "project");
   const repositoryUrl = "https://gitlab.example.com/team/project.git";
   const calls = [];
@@ -712,10 +720,18 @@ test("Local Zed clones a missing checkout and starts a thread in the chosen wind
       fs.mkdirSync(path.join(cwd, ".git"), { recursive: true });
     } else {
       assert.equal(readLaunchArgument(args, "-WindowHandle"), "123");
-      assert.equal(readLaunchArgument(args, "-FunctionKey"), "24");
-      const startup = parseZedSettings(fs.readFileSync(settings, "utf8")).agent.terminal_init_command;
-      assert.match(startup, /^powershell\.exe -NoProfile -NonInteractive -EncodedCommand /u);
-      const commandText = Buffer.from(startup.split(" ").at(-1), "base64").toString("utf16le");
+      assert.equal(readLaunchArgument(args, "-FunctionKey"), "23");
+      const [reviewTask, existingTask] = parseZedSettings(fs.readFileSync(tasks, "utf8"));
+      const [shortcut, existingShortcut] = parseZedSettings(fs.readFileSync(keymap, "utf8"));
+      assert.deepEqual(shortcut.bindings.f23, ["task::Spawn", { task_tag: reviewTask.tags[0] }]);
+      assert.equal(existingShortcut.bindings.f24, "agent::NewTerminalThread");
+      assert.equal(existingTask.label, "Example");
+      assert.equal(reviewTask.cwd, fs.realpathSync(cwd));
+      assert.equal(reviewTask.reveal_target, "center");
+      assert.ok(reviewTask.use_new_terminal && reviewTask.allow_concurrent_runs);
+      assert.equal(fs.readFileSync(settings, "utf8"), originalSettings);
+      assert.match(reviewTask.command, /^powershell\.exe -NoProfile -NonInteractive -EncodedCommand /u);
+      const commandText = Buffer.from(reviewTask.command.split(" ").at(-1), "base64").toString("utf16le");
       assert.ok(commandText.startsWith("Set-Location -LiteralPath '" + fs.realpathSync(cwd) + "' -ErrorAction Stop; "));
       assert.match(commandText, /--run-zed-session/u);
       const promptFile = path.join(staging, "prompt.txt");
@@ -728,8 +744,29 @@ test("Local Zed clones a missing checkout and starts a thread in the chosen wind
     return "123";
   }, settings);
   assert.deepEqual(calls[0], { command: "git.exe", args: ["clone", "--", repositoryUrl, cwd] });
-  assert.equal(readLaunchArgument(calls[1].args, "-Action"), "StartThread");
-  assert.ok(!fs.existsSync(settings));
+  assert.equal(readLaunchArgument(calls[1].args, "-Action"), "TriggerShortcut");
+  assert.equal(fs.readFileSync(settings, "utf8"), originalSettings);
+  assert.equal(fs.readFileSync(keymap, "utf8"), originalKeymap);
+  assert.equal(fs.readFileSync(tasks, "utf8"), originalTasks);
+});
+
+test("Failed local Zed launch removes only its task and shortcut from concurrently edited files", (t) => {
+  const staging = makeLauncherFixture(t);
+  const settings = path.join(staging, "settings.json");
+  const keymap = path.join(staging, "keymap.json");
+  const tasks = path.join(staging, "tasks.json");
+  const userTask = { label: "New user task", command: "echo test" };
+  assert.throws(() => runZedReview({ zed: "zed.exe", cwd: staging, prompt: "Review." }, staging, () => {
+    const stagedTasks = parseZedSettings(fs.readFileSync(tasks, "utf8"));
+    fs.writeFileSync(tasks, JSON.stringify([userTask, ...stagedTasks], null, 2));
+    fs.appendFileSync(keymap, "// User comment\n");
+    throw new Error("The window closed.");
+  }, () => "123", settings), /The window closed\./u);
+
+  assert.deepEqual(parseZedSettings(fs.readFileSync(tasks, "utf8")), [userTask]);
+  assert.deepEqual(parseZedSettings(fs.readFileSync(keymap, "utf8")), []);
+  assert.match(fs.readFileSync(keymap, "utf8"), /\/\/ User comment/u);
+  assert.ok(!fs.existsSync(path.join(staging, "prompt.txt")));
 });
 
 test("launchFromProtocol uses the remote Windows Terminal flow when remote is set", () => {

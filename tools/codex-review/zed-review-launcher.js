@@ -31,34 +31,56 @@ function invokeZedHelper(execFile, action, args = [], options = {}) {
   ], { ...PROCESS_OPTIONS, timeout: 12_000, ...options });
 }
 
-function openInCurrentZed(zed, target, execFile, settingsPath) {
+function openInCurrentZed(zed, target, execFile, settingsPath, dbPath) {
   const { activeZedWindow, existingSshUrl, matchesZedWorkspace, selectedZedWorkspace, waitFor } = require("./zed-review-window.js");
   const processOptions = { ...PROCESS_OPTIONS, stdio: "ignore", timeout: 10_000 };
-  if (!activeZedWindow(zed, execFile, true)) {
-    execFile(zed, ["zed://"], processOptions);
-    waitFor(() => activeZedWindow(zed, execFile, true), 20_000, "Zed did not activate a workspace window.");
+  const activeWindow = () => activeZedWindow(zed, execFile, true);
+  const captureWindow = () => {
+    const handle = invokeZedHelper(execFile, "CaptureWindow").trim();
+    if (!/^\d+$/u.test(handle)) throw new Error("Could not identify the active Zed window.");
+    return handle;
+  };
+  if (!target.remote) {
+    const localWorkspaceSelected = () => {
+      const windowId = activeWindow();
+      return windowId != null && matchesZedWorkspace(selectedZedWorkspace(windowId, dbPath), target);
+    };
+    if (!localWorkspaceSelected()) {
+      execFile(zed, ["--existing", target.identityPath || target.cwd], processOptions);
+    }
+    waitFor(localWorkspaceSelected, 45_000, "Zed did not select the local review project.");
+    const handle = captureWindow();
+    if (!localWorkspaceSelected()) throw new Error("Zed switched away from the local review project.");
+    return handle;
   }
-  const handle = invokeZedHelper(execFile, "CaptureWindow").trim();
-  if (!/^\d+$/u.test(handle)) throw new Error("Could not identify the active Zed window.");
-  const windowId = waitFor(() => activeZedWindow(zed, execFile, true), 5_000, "Could not identify the selected Zed workspace.");
-  const matches = () => matchesZedWorkspace(selectedZedWorkspace(windowId), target);
+  if (!activeWindow()) {
+    execFile(zed, ["zed://"], processOptions);
+    waitFor(activeWindow, 20_000, "Zed did not activate a workspace window.");
+  }
+  const handle = captureWindow();
+  const windowId = waitFor(activeWindow, 5_000, "Could not identify the selected Zed workspace.");
+  const matches = () => matchesZedWorkspace(selectedZedWorkspace(windowId, dbPath), target);
   if (!matches()) {
-    if (target.remote) {
-      const existing = existingSshUrl(windowId, target.remote);
-      if (existing) {
-        execFile(zed, ["--existing", existing], processOptions);
-      } else {
-        const picker = ensureZedSshProject(target.remote, settingsPath);
-        invokeZedHelper(execFile, "OpenRemote", [
-          "-WindowHandle", handle, "-ProjectQuery", picker.query, "-ProjectConfirm", picker.confirm,
-        ]);
-      }
+    const existing = existingSshUrl(windowId, target.remote, dbPath);
+    if (existing) {
+      execFile(zed, ["--existing", existing], processOptions);
     } else {
-      execFile(zed, ["--existing", target.cwd], processOptions);
+      const picker = ensureZedSshProject(target.remote, settingsPath);
+      invokeZedHelper(execFile, "OpenRemote", [
+        "-WindowHandle", handle, "-ProjectQuery", picker.query, "-ProjectConfirm", picker.confirm,
+      ]);
     }
   }
   waitFor(matches, 45_000, "Zed did not select the review project in the original window.");
   return handle;
+}
+
+function buildLocalReviewStartupCommand(target, promptFile) {
+  const command = "Set-Location -LiteralPath " + quotePowerShell(target.identityPath) + " -ErrorAction Stop; & " + [
+    process.execPath, path.join(__dirname, "codex-review-launcher.js"),
+    REVIEW_SESSION_FLAG, target.cwd, promptFile,
+  ].map(quotePowerShell).join(" ");
+  return "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + Buffer.from(command, "utf16le").toString("base64");
 }
 
 function runZedReview({ zed, cwd, prompt, repositoryUrl, remoteWorkspace }, staging, execFile = execFileSync,
@@ -77,12 +99,7 @@ function runZedReview({ zed, cwd, prompt, repositoryUrl, remoteWorkspace }, stag
 
     const target = remote ? { remote: remote.url } : { cwd, identityPath: fs.realpathSync(cwd) };
     const handle = openWindow(zed, target, execFile, settingsPath);
-    const localCommand = "& " + [
-      process.execPath, path.join(__dirname, "codex-review-launcher.js"),
-      REVIEW_SESSION_FLAG, cwd, promptFile,
-    ].map(quotePowerShell).join(" ");
-    const startupCommand = remote ? "bash " + remote.scriptPath :
-      "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + Buffer.from(localCommand, "utf16le").toString("base64");
+    const startupCommand = remote ? "bash " + remote.scriptPath : buildLocalReviewStartupCommand(target, promptFile);
     const functionKey = ensureZedTerminalBinding(settingsPath);
     restoreSettings = stageZedStartupCommand(startupCommand, settingsPath);
     invokeZedHelper(execFile, "StartThread", ["-WindowHandle", handle, "-FunctionKey", String(functionKey)]);

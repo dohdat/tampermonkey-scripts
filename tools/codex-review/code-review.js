@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.82
+// @version      0.85
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -111,7 +111,6 @@ var GitLabAutoReviewers = (function () {
         reviewerLastCount: -1,
         reviewerStablePasses: 0,
         reviewMode: REVIEW_MODE.MAKE_CHANGES,
-        launcher: REVIEW_LAUNCHER.CLI,
         toolbar: null,
         toolbarHost: null,
         toolbarPlacementObserver: null
@@ -226,6 +225,9 @@ var GitLabAutoReviewers = (function () {
                 gap: 0.5rem;
                 padding: 0.5rem 0.875rem 0.75rem;
             }
+            .auto-reviewers-config:empty {
+                display: none;
+            }
             .auto-reviewers-choice {
                 display: flex;
                 flex-wrap: wrap;
@@ -303,7 +305,7 @@ var GitLabAutoReviewers = (function () {
             }
             .auto-reviewers-actions[data-auto-reviewers-role="codex-group-actions"] {
                 display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
+                grid-template-columns: minmax(0, 1fr) auto 2rem;
                 padding: 0 0.875rem 0.625rem;
             }
             .auto-reviewers-btn {
@@ -329,29 +331,63 @@ var GitLabAutoReviewers = (function () {
                 opacity: 1;
             }
             .auto-reviewers-btn[data-variant="launch"] {
-                grid-column: 1 / -1;
                 display: flex;
                 align-items: center;
-                justify-content: space-between;
-                gap: 0.5rem;
+                justify-content: center;
                 min-height: 2.125rem;
                 padding-inline: 0.625rem;
                 background: var(--review-accent);
                 color: var(--review-accent-text);
                 font-weight: 600;
-                text-align: left;
-            }
-            .auto-reviewers-btn[data-variant="launch"]::after {
-                content: "↗";
+                white-space: nowrap;
             }
             .auto-reviewers-btn[data-variant="launch"]:hover:not(:disabled) {
                 background: color-mix(in srgb, var(--review-accent) 86%, var(--review-accent-text));
             }
-            .auto-reviewers-btn[data-variant="remote"],
-            .auto-reviewers-btn[data-variant="copy"] {
-                border-color: var(--review-border);
+            .auto-reviewers-btn[data-variant="secondary"],
+            .auto-reviewers-more-trigger {
                 color: var(--review-muted);
                 font-size: 0.75rem;
+                white-space: nowrap;
+            }
+            .auto-reviewers-more-trigger {
+                display: grid;
+                place-items: center;
+                padding: 0;
+                font-size: 1.125rem;
+                line-height: 1;
+            }
+            .auto-reviewers-actions:has(.auto-reviewers-more-panel:popover-open) .auto-reviewers-more-trigger {
+                background: var(--review-hover);
+                color: var(--review-text);
+            }
+            .auto-reviewers-more-panel {
+                box-sizing: border-box;
+                min-inline-size: 9rem;
+                padding: 0.25rem;
+                border: 1px solid var(--review-border);
+                border-radius: 6px;
+                background: var(--review-surface);
+                color: var(--review-text);
+                box-shadow: var(--gl-shadow-lg, 0 0.375rem 1rem rgb(0 0 0 / 0.28));
+                font: inherit;
+            }
+            .auto-reviewers-more-panel:popover-open {
+                display: grid;
+            }
+            .auto-reviewers-more-panel .auto-reviewers-btn {
+                padding-inline: 0.5rem;
+                text-align: start;
+            }
+            @supports (position-area: block-end span-inline-start) {
+                .auto-reviewers-more-panel {
+                    inset: auto;
+                    margin: 0.25rem 0;
+                    position-area: block-end span-inline-start;
+                    position-try-fallbacks: flip-block;
+                    position-visibility: anchors-visible;
+                    justify-self: end;
+                }
             }
             .auto-reviewers-status:not(:empty) {
                 padding: 0.5rem 0.875rem;
@@ -911,16 +947,6 @@ var GitLabAutoReviewers = (function () {
         var radio = event.target;
         if (radio.dataset.autoReviewersRole === 'review-mode-option') {
             STATE.reviewMode = radio.value;
-        } else if (radio.dataset.autoReviewersRole === 'launcher-option') {
-            STATE.launcher = radio.value;
-            var launchButton = event.currentTarget.querySelector('[data-auto-reviewers-role="launch"]');
-            if (launchButton && !launchButton.disabled) {
-                launchButton.textContent = getLocalReviewButtonLabel();
-            }
-            var remoteLaunchButton = event.currentTarget.querySelector('[data-auto-reviewers-role="remote-launch"]');
-            if (remoteLaunchButton && !remoteLaunchButton.disabled) {
-                remoteLaunchButton.textContent = getRemoteReviewButtonLabel();
-            }
         }
     }
 
@@ -1030,10 +1056,6 @@ var GitLabAutoReviewers = (function () {
         var config = document.createElement('div');
         config.className = 'auto-reviewers-config';
         config.dataset.testSkedpal = 'gitlab-review-config';
-        config.appendChild(createChoiceControl('launcher', 'Open with', STATE.launcher, [
-            { value: REVIEW_LAUNCHER.ZED, label: 'Zed' },
-            { value: REVIEW_LAUNCHER.CLI, label: 'CLI' }
-        ]));
         toolbar.appendChild(config);
         syncReviewModeControl(toolbar);
 
@@ -1554,14 +1576,6 @@ var GitLabAutoReviewers = (function () {
         return title.slice(0, CODEX_LAUNCHER.TITLE_MAX_LENGTH);
     }
 
-    function getLocalReviewButtonLabel() {
-        return STATE.launcher === REVIEW_LAUNCHER.ZED ? 'Open in Zed (local)' : 'Open in CLI';
-    }
-
-    function getRemoteReviewButtonLabel() {
-        return STATE.launcher === REVIEW_LAUNCHER.ZED ? 'Remote Zed' : 'Remote CLI';
-    }
-
     function buildCodexLaunchUrl(branchName, mergeRequestTitle, promptText, options) {
         options = options || {};
         var searchParams = new URLSearchParams({
@@ -1695,11 +1709,65 @@ var GitLabAutoReviewers = (function () {
     }
 
     async function openLocalReview() {
-        return openReviewFlow({ launcher: STATE.launcher });
+        return openReviewFlow({ launcher: REVIEW_LAUNCHER.CLI });
+    }
+
+    async function openLocalZedReview() {
+        return openReviewFlow({ launcher: REVIEW_LAUNCHER.ZED });
     }
 
     async function openRemoteFlow() {
-        return openReviewFlow({ remote: true, launcher: STATE.launcher });
+        return openReviewFlow({ remote: true, launcher: REVIEW_LAUNCHER.CLI });
+    }
+
+    function appendMoreReviewActions(actions) {
+        var panel = document.createElement('div');
+        panel.id = 'auto-reviewers-more-actions';
+        panel.className = 'auto-reviewers-more-panel';
+        panel.dataset.testSkedpal = 'gitlab-review-more-panel';
+        panel.setAttribute('popover', 'auto');
+        panel.setAttribute('role', 'group');
+        panel.setAttribute('aria-label', 'More review actions');
+
+        var trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'auto-reviewers-btn auto-reviewers-more-trigger';
+        trigger.textContent = '⋯';
+        trigger.title = 'More review actions';
+        trigger.dataset.autoReviewersRole = 'review-more';
+        trigger.dataset.testSkedpal = 'gitlab-review-more';
+        trigger.setAttribute('aria-label', 'More review actions');
+        trigger.setAttribute('popovertarget', panel.id);
+
+        [
+            {
+                role: 'launch',
+                label: 'Open in CLI',
+                busyLabel: 'Opening...',
+                testId: 'gitlab-open-local-review',
+                callback: openLocalReview
+            },
+            {
+                role: 'copy',
+                label: 'Copy prompt',
+                busyLabel: 'Copying...',
+                testId: 'gitlab-copy-review-prompt',
+                callback: copyReviewPrompt
+            }
+        ].forEach(function (action) {
+            var button = createButton(Object.assign({}, action, {
+                variant: 'menu',
+                callback: function () {
+                    panel.hidePopover();
+                    return action.callback();
+                }
+            }));
+            button.dataset.autoReviewersRole = action.role;
+            panel.appendChild(button);
+        });
+
+        actions.appendChild(trigger);
+        actions.appendChild(panel);
     }
 
     function addCustomButtons() {
@@ -1757,43 +1825,35 @@ var GitLabAutoReviewers = (function () {
             reviewerActions.insertBefore(addReviewersBtn, reviewerActions.firstChild);
         }
 
-        if (!codexActions.querySelector('[data-auto-reviewers-role="copy"]')) {
-            var copyBtn = createButton({
-                label: 'Copy prompt',
-                busyLabel: 'Copying...',
-                variant: 'copy',
-                testId: 'gitlab-copy-review-prompt',
-                title: 'Copy the branch review prompt to the clipboard',
-                callback: copyReviewPrompt
-            });
-            copyBtn.dataset.autoReviewersRole = 'copy';
-            codexActions.appendChild(copyBtn);
-        }
-
-        if (!codexActions.querySelector('[data-auto-reviewers-role="launch"]')) {
-            var launchBtn = createButton({
-                label: getLocalReviewButtonLabel,
-                busyLabel: 'Opening...',
-                variant: 'launch',
-                testId: 'gitlab-open-local-review',
-                callback: openLocalReview
-            });
-            launchBtn.dataset.autoReviewersRole = 'launch';
-            codexActions.insertBefore(launchBtn, codexActions.firstChild);
-        }
-
         if (!codexActions.querySelector('[data-auto-reviewers-role="remote-launch"]')) {
             var remoteLaunchBtn = createButton({
-                label: getRemoteReviewButtonLabel,
+                label: 'Remote CLI',
                 busyLabel: 'Opening...',
-                variant: 'remote',
+                variant: 'launch',
                 testId: 'gitlab-open-remote-flow',
                 title: 'Start a Codex review over SSH',
                 callback: openRemoteFlow
             });
             remoteLaunchBtn.dataset.autoReviewersRole = 'remote-launch';
-            var copyButton = codexActions.querySelector('[data-auto-reviewers-role="copy"]');
-            codexActions.insertBefore(remoteLaunchBtn, copyButton || null);
+            codexActions.insertBefore(remoteLaunchBtn, codexActions.firstChild);
+        }
+
+        if (!codexActions.querySelector('[data-auto-reviewers-role="zed-launch"]')) {
+            var zedLaunchBtn = createButton({
+                label: 'Open in Zed',
+                busyLabel: 'Opening...',
+                variant: 'secondary',
+                testId: 'gitlab-open-local-zed',
+                title: 'Start a Codex review in your local Zed workspace',
+                callback: openLocalZedReview
+            });
+            zedLaunchBtn.dataset.autoReviewersRole = 'zed-launch';
+            codexActions.insertBefore(zedLaunchBtn,
+                codexActions.querySelector('[data-auto-reviewers-role="review-more"]'));
+        }
+
+        if (!codexActions.querySelector('[data-auto-reviewers-role="review-more"]')) {
+            appendMoreReviewActions(codexActions);
         }
 
         syncPreviewButton(environmentActions);

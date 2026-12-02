@@ -34,6 +34,10 @@ class FakeElement {
     };
   }
 
+  get firstChild() {
+    return this.children[0] || null;
+  }
+
   appendChild(child) {
     child.remove();
     child.parentElement = this;
@@ -358,7 +362,7 @@ test("Open preview closes its temporary tab when the deployment is unavailable",
   }
 });
 
-test("reviews default to CLI and switch to Zed independently of review mode", async () => {
+test("Remote CLI is primary, Zed is beside it, and local CLI is in More actions", async () => {
   const originalDocument = global.document;
   const originalWindow = global.window;
   const originalClipboard = Object.getOwnPropertyDescriptor(global.navigator, "clipboard");
@@ -399,28 +403,33 @@ test("reviews default to CLI and switch to Zed independently of review mode", as
     GitLabAutoReviewers.addCustomButtons();
     const toolbar = reviewerBlock.querySelector('[data-auto-reviewers-role="toolbar"]');
     const local = toolbar.querySelector('[data-auto-reviewers-role="launch"]');
+    const zed = toolbar.querySelector('[data-auto-reviewers-role="zed-launch"]');
     const remote = toolbar.querySelector('[data-auto-reviewers-role="remote-launch"]');
-    const [zed, cli] = toolbar.querySelectorAll('[data-auto-reviewers-role="launcher-option"]');
     const [makeChanges, reviewOnly] = toolbar.querySelectorAll('[data-auto-reviewers-role="review-mode-option"]');
     const select = (radio) => toolbar.onchange({ target: radio, currentTarget: toolbar });
 
-    assert.equal(zed.checked, false);
-    assert.equal(cli.checked, true);
+    assert.equal(toolbar.querySelector('[data-auto-reviewers-role="launcher-option"]'), null);
+    const actions = toolbar.querySelector('[data-auto-reviewers-role="codex-group-actions"]');
+    const more = actions.querySelector('[data-auto-reviewers-role="review-more"]');
+    const popover = actions.children.find((child) => child.id === more.getAttribute("popovertarget"));
+    assert.deepEqual(actions.children, [remote, zed, more, popover]);
+    assert.equal(remote.dataset.variant, "launch");
+    assert.equal(zed.dataset.variant, "secondary");
+    assert.equal(more.getAttribute("aria-label"), "More review actions");
+    assert.equal(popover.getAttribute("popover"), "auto");
+    assert.equal(popover.firstChild, local);
+    assert.deepEqual(popover.children.map((button) => button.textContent), ["Open in CLI", "Copy prompt"]);
+    let dismissals = 0;
+    popover.hidePopover = () => { dismissals += 1; };
     assert.equal(makeChanges.checked, true);
-    assert.equal(local.textContent, "Open in CLI");
-    assert.equal(remote.textContent, "Remote CLI");
-    await local.onclick(event);
+    await remote.onclick(event);
 
     select(reviewOnly);
-    await remote.onclick(event);
-    select(zed);
-    assert.equal(local.textContent, "Open in Zed (local)");
-    assert.equal(remote.textContent, "Remote Zed");
+    await zed.onclick(event);
     await local.onclick(event);
-    await remote.onclick(event);
 
-    assert.deepEqual(launches.map((url) => url.searchParams.get("launcher")), ["cli", "cli", "zed", "zed"]);
-    assert.deepEqual(launches.map((url) => url.searchParams.get("remote")), [null, "1", null, "1"]);
+    assert.deepEqual(launches.map((url) => url.searchParams.get("launcher")), ["cli", "zed", "cli"]);
+    assert.deepEqual(launches.map((url) => url.searchParams.get("remote")), ["1", null, null]);
     assert.ok(launches.every((url) => !url.searchParams.has("prompt")));
     assert.deepEqual(["branch", "base", "author", "mode"].map((field) => launches[0].searchParams.get(field)),
       ["test-review-branch", "develop", "ddo", "make-changes"]);
@@ -432,8 +441,8 @@ test("reviews default to CLI and switch to Zed independently of review mode", as
     await toolbar.querySelector('[data-auto-reviewers-role="copy"]').onclick(event);
     assert.equal(prompts.length, 1);
     assert.match(prompts[0], /Review only\. Do not modify files/u);
+    assert.equal(dismissals, 2);
 
-    select(cli);
     select(makeChanges);
     toolbar.isConnected = false;
     toolbar.remove();

@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { resolveSshCheckout } = require("./zed-ssh-workspace.js");
-const { runZedReview } = require("./zed-review-launcher.js");
+const { openInCurrentZed, runZedReview } = require("./zed-review-launcher.js");
 const { existingSshUrl, matchesZedWorkspace, selectedZedWorkspace } = require("./zed-review-window.js");
 const { ensureZedTerminalBinding, parseZedSettings, stageZedStartupCommand } = require("./zed-ssh-project-settings.js");
 
@@ -626,15 +626,18 @@ test("The background Terminal Thread shortcut preserves existing Zed bindings", 
   assert.equal(fs.readFileSync(keymap, "utf8"), updated);
 });
 
+const zedWorkspaceSchema =
+  "CREATE TABLE remote_connections (id INTEGER, kind TEXT, host TEXT, port INTEGER, user TEXT);" +
+  "CREATE TABLE workspaces (workspace_id INTEGER, window_id INTEGER, paths TEXT, identity_paths TEXT, " +
+  "remote_connection_id INTEGER, session_id TEXT);" +
+  "CREATE TABLE scoped_kv_store (namespace TEXT, key TEXT, value TEXT);";
+
 test("The original Zed window keeps distinct local and SSH workspace identities", (t) => {
   const dbPath = path.join(makeLauncherFixture(t), "db.sqlite");
   const db = new DatabaseSync(dbPath);
   try {
     db.exec(
-      "CREATE TABLE remote_connections (id INTEGER, kind TEXT, host TEXT, port INTEGER, user TEXT);" +
-      "CREATE TABLE workspaces (workspace_id INTEGER, window_id INTEGER, paths TEXT, identity_paths TEXT, " +
-      "remote_connection_id INTEGER, session_id TEXT);" +
-      "CREATE TABLE scoped_kv_store (namespace TEXT, key TEXT, value TEXT);" +
+      zedWorkspaceSchema +
       "INSERT INTO remote_connections VALUES (1, 'ssh', 'test-host', null, null);" +
       "INSERT INTO workspaces VALUES (1, 42, 'C:\\Repos\\olly', 'C:\\Repos\\olly-local', null, 'session');" +
       "INSERT INTO workspaces VALUES (2, 42, '/repo/olly', '/repo/olly', 1, 'session');" +
@@ -665,6 +668,38 @@ test("Remote Zed rejects a failed remote checkout resolution", () => {
   }), /SSH did not resolve the remote review checkout/u);
 });
 
+test("Local Zed selects the canonical checkout before capturing the window", (t) => {
+  const dbPath = path.join(makeLauncherFixture(t), "db.sqlite");
+  const db = new DatabaseSync(dbPath);
+  const target = { cwd: "C:\\Repos\\olly", identityPath: "C:\\Repos\\olly-local" };
+  try {
+    db.exec(
+      zedWorkspaceSchema +
+      "INSERT INTO workspaces VALUES (1, 42, 'C:\\Repos\\olly-local', 'C:\\Repos\\olly-local', null, 'session');" +
+      "INSERT INTO scoped_kv_store VALUES ('multi_workspace_state', '42', '{\"active_workspace_id\":1}');",
+    );
+    const actions = [];
+    const handle = openInCurrentZed("zed.exe", target, (command, args) => {
+      if (args[0] === "--debug-state") {
+        const selected = actions.includes("select checkout");
+        return JSON.stringify({ windows: [{ id: 43 }, { id: 42, active: { platform: selected } }] });
+      }
+      if (command === "zed.exe") {
+        assert.deepEqual(args, ["--existing", target.identityPath]);
+        actions.push("select checkout");
+        return "";
+      }
+      assert.equal(readLaunchArgument(args, "-Action"), "CaptureWindow");
+      actions.push("capture window");
+      return "123\n";
+    }, undefined, dbPath);
+    assert.equal(handle, "123");
+    assert.deepEqual(actions, ["select checkout", "capture window"]);
+  } finally {
+    db.close();
+  }
+});
+
 test("Local Zed clones a missing checkout and starts a thread in the chosen window", (t) => {
   const staging = makeLauncherFixture(t);
   const settings = path.join(staging, "settings.json");
@@ -681,6 +716,7 @@ test("Local Zed clones a missing checkout and starts a thread in the chosen wind
       const startup = parseZedSettings(fs.readFileSync(settings, "utf8")).agent.terminal_init_command;
       assert.match(startup, /^powershell\.exe -NoProfile -NonInteractive -EncodedCommand /u);
       const commandText = Buffer.from(startup.split(" ").at(-1), "base64").toString("utf16le");
+      assert.ok(commandText.startsWith("Set-Location -LiteralPath '" + fs.realpathSync(cwd) + "' -ErrorAction Stop; "));
       assert.match(commandText, /--run-zed-session/u);
       const promptFile = path.join(staging, "prompt.txt");
       assert.equal(fs.readFileSync(promptFile, "utf8"), "Review the branch.");

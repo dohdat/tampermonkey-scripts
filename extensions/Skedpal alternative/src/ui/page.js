@@ -141,7 +141,7 @@ pinCurrentExtensionTabFromUrl();
 initViewFromUrl(parseViewFromUrl);
 registerEventListeners();
 initCalendarView();
-hydrate()
+export const pageReady = hydrate()
   .catch((error) => {
     console.error("Failed to hydrate SkedPal page.", error);
   })

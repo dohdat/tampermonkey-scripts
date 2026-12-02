@@ -6,6 +6,7 @@
     "prepare": "cd ../.. && husky install \"extensions/Skedpal alternative/.husky\"",
     "build:css": "node scripts/build-css.mjs",
     "sync:runtime": "node scripts/sync-runtime.mjs",
+    "dev:fixtures": "node scripts/dev-fixtures.mjs",
     "smoke:webstore-auth": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-webstore-auth.ps1",
     "reload:extension": "npm run sync:runtime && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/reload-extension.ps1",
     "debug:chromium": "npm run sync:runtime && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/open-chromium-debug.ps1",

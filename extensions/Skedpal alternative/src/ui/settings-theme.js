@@ -3,6 +3,7 @@ import { PRIORITY_COLOR_PRESETS, PRIORITY_COLOR_PRESET_ROW_LENGTHS, TASK_PRIORIT
 import { THEME_BOOTSTRAP_STORAGE_KEY } from "../core/constants.js";
 import { SIX } from "../constants.js";
 import { state } from "./state/page-state.js";
+import { hasFixtureStorage } from "../data/fixture-scope.js";
 
 const colorPickerSessions = new WeakMap();
 
@@ -185,7 +186,9 @@ export function applyThemePreference(themeId, root = globalThis.document, priori
   const theme = getThemeOption(themeId);
   applyTheme(root?.documentElement || null, theme.id, priorityColors);
   try {
-    root?.defaultView?.localStorage?.setItem?.(THEME_BOOTSTRAP_STORAGE_KEY, theme.id);
+    if (!hasFixtureStorage()) {
+      root?.defaultView?.localStorage?.setItem?.(THEME_BOOTSTRAP_STORAGE_KEY, theme.id);
+    }
   } catch {
     // Theme persistence in IndexedDB remains authoritative when storage is unavailable.
   }

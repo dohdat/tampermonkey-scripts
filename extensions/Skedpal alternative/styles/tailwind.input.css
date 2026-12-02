@@ -1905,6 +1905,11 @@ select.task-detail-select.task-timemap-select{field-sizing:content;max-inline-si
 .notification-center__type-icon--missed,.notification-center__type-icon--overdue{color:var(--color-red-400)}
 .notification-center__type-icon--stale-one-off,.notification-center__type-icon--streak{color:var(--color-orange-400)}
 .notification-center__task-row{position:relative;display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr) var(--size-14px);align-items:start;gap:var(--space-0-55);min-width:0;padding:var(--space-0-65) var(--space-0-55);border-bottom:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.15)}
+.notification-center__task-controls{display:flex;flex-direction:column;align-items:center}
+.notification-center__task-controls>.notification-center__type-icon{flex:none;height:var(--size-20px)}
+.notification-center__task-controls>.notification-center__task-zoom{padding:0;border:0;background:transparent;color:var(--color-slate-400);opacity:0;pointer-events:none}
+.notification-center__task-row:hover .notification-center__task-zoom,.notification-center__task-controls>.notification-center__task-zoom:focus-visible{opacity:1;pointer-events:auto}
+.notification-center__task-controls>.notification-center__task-zoom:is(:hover,:focus-visible){color:var(--color-lime-300)}
 .notification-center__task-row>button[role="checkbox"]{margin-block-start:var(--space-0-35)}
 .notification-center__task-row:is(:hover,:focus-within),.notification-center__item:not(.notification-center__item--activity):is(:hover,:focus-within){background:rgba(var(--color-slate-400-rgb),.05)}
 .notification-center__content>:has(>button[aria-checked="true"]),.notification-center__content>:has(>.notification-center__item-header>button[aria-checked="true"]){background:rgba(var(--color-slate-400-rgb),.1)}
@@ -1914,11 +1919,11 @@ select.task-detail-select.task-timemap-select{field-sizing:content;max-inline-si
 .notification-center__task-row .task-card-shell{width:100%;min-width:0;overflow:hidden;padding-left:0}
 .notification-center__reminder-message{font-size:var(--font-size-sm);line-height:var(--line-height-base);color:var(--color-slate-300);white-space:pre-wrap;overflow-wrap:anywhere}
 .notification-center__task-row .task-card-surface{position:relative;width:100%;min-width:0;overflow:hidden;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
-.notification-center__task-row :is(.task-drag-handle,[data-test-skedpal="task-duration"],.task-title-reminder-indicator,.task-due-reminder,.task-missed-badge,.task-repeat-streak-badge){display:none}
+.notification-center__task-row :is([data-test-skedpal="task-duration"],.task-title-reminder-indicator,.task-due-reminder,.task-missed-badge,.task-repeat-streak-badge){display:none}
 .notification-center__task-row .task-title-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:var(--space-0-2);width:100%;min-height:var(--size-26px);overflow:hidden}
 .notification-center__task-row .task-title-main{flex:1 1 auto;overflow:hidden}
 .notification-center__task-row .task-title-text{display:block;font-weight:var(--font-weight-semibold);line-height:var(--size-26px);transform:none}
-.notification-center__task-row .task-title-main>.task-complete-btn{order:1;flex:0 0 var(--size-26px)}
+.notification-center__task-row .task-title-main>.task-complete-btn{flex:0 0 var(--size-26px)}
 .notification-center__task-row .task-title-actions{flex:none}
 .notification-center__task-row .task-title-hover-actions{opacity:1;pointer-events:auto}
 .notification-center__task-row :is(.task-complete-btn,.task-collapse-btn,[data-test-skedpal="task-actions-menu-wrap"]){opacity:0;pointer-events:none}

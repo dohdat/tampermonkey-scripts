@@ -19,6 +19,7 @@ import {
 } from "./constants.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { buildIconButton } from "./icon-button.js";
+import { buildTaskDragHandle } from "./tasks/task-card-drag-handle.js";
 import { buildOpenInNewTabIcon } from "./utils.js";
 import { buildNotificationTimestamp } from "./notification-center-format.js";
 
@@ -72,6 +73,15 @@ export function appendTaskRowSelection(rowNode, row) {
   const readId = getNotificationTaskRowReadId(row);
   if (!rowNode || !readId) {return;}
   rowNode.appendChild(buildNotificationCheckbox(readId, "notification-center-task-unread-dot"));
+}
+
+export function buildNotificationTaskControls(typeIcon, task) {
+  const controls = document.createElement("div");
+  controls.className = "notification-center__task-controls";
+  controls.setAttribute("data-test-skedpal", "notification-center-task-controls");
+  controls.appendChild(typeIcon);
+  controls.appendChild(buildTaskDragHandle(task, { zoomOnly: true }));
+  return controls;
 }
 
 export function buildNotificationCenterEmptyState(title, iconSvg) {

@@ -1,4 +1,5 @@
 import { domRefs, reminderIconSvg } from "./constants.js";
+import { handleTaskMenuMoveSearchInput } from "./tasks/task-menu-move-search.js";
 import {
   handleNotificationCenterClick,
   handleNotificationCenterDocumentClick,
@@ -65,6 +66,12 @@ export function registerNotificationCenterHandlers() {
       domRefs.notificationCenterPanel,
       "dblclick",
       handleNotificationCenterDoubleClick
+    );
+    addManagedListener(
+      cleanupFns,
+      domRefs.notificationCenterPanel,
+      "input",
+      handleTaskMenuMoveSearchInput
     );
   }
   if (markReadButton) {

@@ -524,7 +524,11 @@ describe("app shell layout", () => {
     assert.match(css, /\.notification-center__task-row\{[^}]*grid-template-columns:var\(--size-26px\) minmax\(0,1fr\) var\(--size-14px\)/);
     assert.match(css, /\.notification-center__task-meta\{[^}]*justify-content:space-between/);
     assert.match(css, /\.notification-center__task-row \.task-card-surface\{[^}]*background:transparent!important;box-shadow:none!important/);
-    assert.match(css, /\.notification-center__task-row :is\(\.task-drag-handle,[^}]*task-title-reminder-indicator[^}]*\)\{display:none\}/);
+    assert.match(css, /\.notification-center__task-row :is\([^}]*task-title-reminder-indicator[^}]*\)\{display:none\}/);
+    assert.match(css, /\.notification-center__task-controls\{[^}]*flex-direction:column/);
+    assert.match(css, /\.notification-center__task-controls>\.notification-center__task-zoom\{[^}]*opacity:0;pointer-events:none\}/);
+    assert.match(css, /\.notification-center__task-row:hover \.notification-center__task-zoom,\.notification-center__task-controls>\.notification-center__task-zoom:focus-visible\{opacity:1;pointer-events:auto\}/);
+    assert.match(css, /\.notification-center__task-row \.task-title-main>\.task-complete-btn\{flex:0 0 var\(--size-26px\)\}/);
     assert.ok(css.includes(".notification-center__task-row .task-title-hover-actions{opacity:1;pointer-events:auto}"));
     assert.ok(css.includes(".notification-center__task-row .task-actions-wrap:empty{display:none}"));
     assert.match(css, /\.notification-center__reminder-message\{[^}]*white-space:pre-wrap;overflow-wrap:anywhere/);

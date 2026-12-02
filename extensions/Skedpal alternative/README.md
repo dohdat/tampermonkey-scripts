@@ -32,6 +32,29 @@ Manual, deterministic task scheduler that mirrors SkedPal rules and writes to Go
   - Flow: delete prior `source=personal-skedpal` events -> call FreeBusy -> schedule -> create events with `extendedProperties.private.source = personal-skedpal`.
 - Tasks that stay outside the horizon are marked ignored; active tasks with later deadlines can still be scheduled into the current horizon, and tasks that cannot fit remain unscheduled.
 
+### Developer fixture commands
+
+Run these from the extension directory with SkedPal's `out` already loaded as an
+unpacked extension. Chrome opens the real app with a **Mock data** label and a
+separate IndexedDB database for each run. Calendar sync and browser reminders
+are disabled in fixture tabs.
+
+```powershell
+npm run dev:fixtures -- create --title "Review the test plan" --run demo --open
+npm run dev:fixtures -- list --run demo
+npm run dev:fixtures -- update TASK_ID --file changes.json --run demo
+npm run dev:fixtures -- delete TASK_ID --run demo
+npm run dev:fixtures -- clear --run demo
+npm run dev:fixtures -- seed notifications --run alerts-example --open
+npm run dev:fixtures -- seed reminder-summary --open
+```
+
+`create` and `seed` generate a run ID if omitted. `create --file` accepts a task
+object. `seed --file` accepts an object with `tasks`, `timeMaps`, and `settings`.
+Use the returned IDs to update or delete tasks. Deleting a task also deletes
+its subtasks and attachments in that run. `open --run demo --view tasks` reopens
+an existing run.
+
 ### Notes
 - No background automation; scheduling only happens on button press.
 - No task splitting; no DOM scraping; uses IndexedDB (not localStorage).

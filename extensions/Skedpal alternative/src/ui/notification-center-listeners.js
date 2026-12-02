@@ -164,7 +164,9 @@ export async function dispatchNotificationCenterTaskButtonClick(
     closeNotificationCenter();
   }
   await handleTaskClick(event, { switchView: false });
-  syncNotificationToggleState();
+  if (!button?.dataset?.taskMenuPanelToggle) {
+    syncNotificationToggleState();
+  }
 }
 
 export function handleNotificationToggleClick() {

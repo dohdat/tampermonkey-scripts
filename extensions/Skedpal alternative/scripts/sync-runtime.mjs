@@ -65,6 +65,7 @@ async function bundlePageEntry() {
     bundle: true,
     format: "esm",
     platform: "browser",
+    define: { __SKEDPAL_DEV_FIXTURES__: "false" },
     target: "es2022",
     minify: true,
     legalComments: "none"

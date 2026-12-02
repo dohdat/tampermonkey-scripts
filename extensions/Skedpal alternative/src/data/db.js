@@ -1,6 +1,5 @@
 import {
   AUTO_SORT_NEW_TASKS_DEFAULT,
-  DB_NAME,
   DB_VERSION,
   DEFAULT_SCHEDULE_GROUP_WINDOW_DAYS,
   DEFAULT_SCHEDULING_HORIZON_DAYS,
@@ -18,6 +17,7 @@ import {
   GOOGLE_CALENDAR_EVENT_REMINDER_DEFAULT_MINUTES, CALENDAR_VIEW_SETTINGS_DEFAULTS,
   BACKUP_AUTO_INTERVAL_DAYS
 } from "../core/constants.js";
+import { getDatabaseName } from "./fixture-scope.js";
 const DEFAULT_SECTIONS = [{ id: "section-work-default", name: "Work" }, { id: "section-personal-default", name: "Personal" }];
 const DEFAULT_SETTINGS = {
   schedulingHorizonDays: DEFAULT_SCHEDULING_HORIZON_DAYS,
@@ -68,8 +68,8 @@ const FRESH_DEFAULT_SETTINGS = {
   ...DEFAULT_SETTINGS,
   defaultTimeMapId: DEFAULT_WORK_TIMEMAP.id
 };
-let dbPromise = null, cachedIndexedDbFactory = null;
-function resetCachedDb() { cachedIndexedDbFactory = indexedDB; dbPromise = null; }
+let dbPromise = null, cachedIndexedDbFactory = null, cachedDatabaseName = "";
+function resetCachedDb() { cachedIndexedDbFactory = indexedDB; cachedDatabaseName = ""; dbPromise = null; }
 
 function cloneDefaultValue(value) {
   return JSON.parse(JSON.stringify(value));
@@ -84,14 +84,13 @@ function seedFreshDatabaseDefaults(tx) {
 }
 
 function openDb() {
-  if (cachedIndexedDbFactory !== indexedDB) {
+  const databaseName = getDatabaseName();
+  if (cachedIndexedDbFactory !== indexedDB || cachedDatabaseName !== databaseName) {
     resetCachedDb();
   }
-  if (dbPromise) {
-    return dbPromise;
-  }
+  if (dbPromise) {return dbPromise;}
   const nextPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(databaseName, DB_VERSION);
     request.onupgradeneeded = (event) => {
       const db = event.target.result;
       if (!db.objectStoreNames.contains("tasks")) {
@@ -146,6 +145,7 @@ function openDb() {
       reject(request.error);
     };
   });
+  cachedDatabaseName = databaseName;
   dbPromise = nextPromise;
   return nextPromise;
 }

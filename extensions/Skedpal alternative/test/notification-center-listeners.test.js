@@ -57,7 +57,7 @@ class FakeElement {
       }
       return resolvedValue === attrValue;
     }
-    return false;
+    return this.tagName.toLowerCase() === selector;
   }
 
   setAttribute(name, value) {
@@ -65,6 +65,10 @@ class FakeElement {
     if (name === "id") {
       this.id = value;
     }
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
   }
 
   addEventListener(type, handler) {
@@ -198,6 +202,7 @@ const {
 } = await import("../src/ui/notification-center-listeners.js");
 const { domRefs, reminderIconSvg } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
+const { buildTaskDragHandle } = await import("../src/ui/tasks/task-card-drag-handle.js");
 
 describe("notification center listeners", () => {
   beforeEach(() => {
@@ -477,6 +482,51 @@ describe("notification center listeners", () => {
     assert.strictEqual(state.notificationCenterOpen, false);
   });
 
+  it("zooms from the Notifications view when the task dot is clicked", async () => {
+    const originalHistory = global.history;
+    const originalViews = domRefs.views;
+    const originalShell = domRefs.appShell;
+    const { tasksCalendarSplit, zoomFilter, navIndex, navStack } = state;
+    const notificationsView = new FakeElement();
+    notificationsView.id = "notifications";
+    notificationsView.classList.remove("hidden");
+    const tasksView = new FakeElement();
+    tasksView.id = "tasks";
+    domRefs.views = [notificationsView, tasksView];
+    domRefs.appShell = new FakeElement();
+    domRefs.appShell.dataset.activeView = "notifications";
+    state.notificationCenterOpen = true;
+    state.tasksCalendarSplit = false;
+    window.location = { href: "https://example.test/?view=notifications" };
+    const updateLocation = (_state, _title, href) => {window.location.href = href;};
+    global.history = {
+      pushState: updateLocation,
+      replaceState: updateLocation
+    };
+
+    try {
+      const button = buildTaskDragHandle({ id: "task-3", section: "sec-1", subsection: "sub-1" }, {
+        zoomOnly: true
+      });
+      await handleNotificationCenterClick({ target: button.children[0] });
+
+      assert.deepStrictEqual(state.zoomFilter, {
+        type: "task",
+        taskId: "task-3",
+        sectionId: "sec-1",
+        subsectionId: "sub-1"
+      });
+      assert.strictEqual(domRefs.appShell.dataset.activeView, "tasks");
+      assert.strictEqual(state.notificationCenterOpen, false);
+      assert.strictEqual(new URL(window.location.href).searchParams.get("zoom"), "task:task-3:sec-1:sub-1");
+    } finally {
+      global.history = originalHistory;
+      domRefs.views = originalViews;
+      domRefs.appShell = originalShell;
+      Object.assign(state, { tasksCalendarSplit, zoomFilter, navIndex, navStack });
+    }
+  });
+
   it("dispatches a focus event and closes the center when a notification task row is double-clicked", () => {
     const card = new FakeElement("div");
     card.dataset.taskId = "task-3";
@@ -539,6 +589,60 @@ describe("notification center listeners", () => {
 
     assert.strictEqual(state.notificationCenterOpen, true);
     assert.deepStrictEqual(receivedOptions, { switchView: false });
+  });
+
+  it("keeps a task submenu mounted when opened from Notifications", async () => {
+    state.notificationCenterOpen = true;
+    const content = elements.get("notification-center-content");
+    const menu = new FakeElement("div");
+    menu.dataset.taskMenu = "task-4";
+    const toggle = new FakeElement("button");
+    toggle.dataset.taskMenuPanelToggle = "priority";
+    const submenu = new FakeElement("div");
+    submenu.dataset.taskMenuPanel = "priority";
+    menu.appendChild(toggle);
+    menu.appendChild(submenu);
+    content.appendChild(menu);
+
+    await handleNotificationCenterClick({ target: toggle });
+
+    assert.strictEqual(content.children[0], menu);
+    assert.strictEqual(submenu.classList.contains("hidden"), false);
+    assert.strictEqual(toggle.getAttribute("aria-expanded"), "true");
+  });
+
+  it("filters Move to destinations through a managed Notifications input listener", () => {
+    const originalPanel = domRefs.notificationCenterPanel;
+    const originalInput = global.HTMLInputElement;
+    const panel = elements.get("notification-center-panel");
+    domRefs.notificationCenterPanel = panel;
+    global.HTMLInputElement = FakeElement;
+    const cleanup = registerNotificationCenterHandlers();
+    try {
+      const moveMenu = new FakeElement("div");
+      moveMenu.dataset.taskMenuPanel = "move";
+      const search = new FakeElement("input");
+      search.dataset.taskMenuMoveSearch = "true";
+      search.value = "personal";
+      moveMenu.appendChild(search);
+      const options = ["work", "personal"].map((label) => {
+        const option = new FakeElement("button");
+        option.classList.remove("hidden");
+        option.dataset.setTaskMove = "task-4";
+        option.dataset.taskMenuMoveSearchText = label;
+        moveMenu.appendChild(option);
+        return option;
+      });
+      panel.appendChild(moveMenu);
+      panel._handlers.input({ target: search });
+      assert.strictEqual(options[0].classList.contains("hidden"), true);
+      assert.strictEqual(options[1].classList.contains("hidden"), false);
+    } finally {
+      cleanup();
+      domRefs.notificationCenterPanel = originalPanel;
+      global.HTMLInputElement = originalInput;
+    }
+    assert.strictEqual(panel._handlers.input, undefined);
   });
 
   it("closes before dispatching shared task button clicks for modal actions", async () => {

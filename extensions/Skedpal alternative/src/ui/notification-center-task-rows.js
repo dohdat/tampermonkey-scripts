@@ -22,6 +22,7 @@ import { buildSchedulingDisabledTaskIdSet } from "../core/scheduler/subsection-s
 import { state } from "./state/page-state.js";
 import { getMissedTaskRows } from "./report.js";
 import { renderTaskCard } from "./tasks/task-card.js";
+import { buildNotificationTaskControls } from "./notification-center-dom.js";
 import { formatDueSoonDeadlineDate, getDueReminderTime, isDeadlineNotificationReminder } from "./tasks/task-reminder-notification-summary.js";
 import { normalizeReminderMessage } from "./tasks/task-reminders-helpers.js";
 import { buildOverdueDeadlineSummary } from "./notification-overdue-deadline.js";
@@ -227,6 +228,7 @@ export function buildNotificationTaskRowContext(rows) {
   );
   return {
     tasks: rows,
+    suppressZoomTaskHandleIds: new Set(rows.map((row) => row.id)),
     timeMapById,
     collapsedTasks: new Set(),
     expandedTaskDetails:
@@ -638,7 +640,7 @@ export function buildNotificationCenterTaskRow(row, context) {
   insertNotificationTaskMeta(card, includesReminder ? `${label} · Reminder` : label,
     reminderTime ? row.notificationCreatedAt : "");
   appendNotificationTaskSummary(card, row);
-  wrap.appendChild(icon);
+  wrap.appendChild(buildNotificationTaskControls(icon, row));
   wrap.appendChild(card);
   return wrap;
 }

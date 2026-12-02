@@ -149,6 +149,12 @@ describe("notification center task rows", () => {
     const icon = findByTestId(wrapper, "notification-center-task-type-icon")[0];
     assert.strictEqual(icon.dataset.notificationType, NOTIFICATION_TYPE_FIRST_UNSCHEDULED);
     assert.strictEqual(icon.attributes["aria-label"], "Unscheduled occurrence");
+    const [zoomButton] = findByTestId(wrapper, "notification-center-task-zoom");
+    assert.strictEqual(zoomButton.dataset.zoomTask, row.id);
+    assert.strictEqual(zoomButton.dataset.taskDragHandle, undefined);
+    assert.strictEqual(zoomButton.attributes["aria-label"], "Zoom into task");
+    assert.strictEqual(findByTestId(zoomButton, "notification-center-task-zoom-dot").length, 1);
+    assert.strictEqual(findByTestId(wrapper, "task-drag-handle").length, 0);
     const firstUnscheduledLabel = findByTestId(
       wrapper,
       "notification-center-task-first-unscheduled"
@@ -162,6 +168,10 @@ describe("notification center task rows", () => {
     const completeButton = findByTestId(wrapper, "task-complete-btn")[0];
     assert.strictEqual(completeButton.dataset.completeTask, "repeat-1");
     assert.strictEqual(completeButton.attributes["aria-label"], "Mark completed");
+    assert.deepStrictEqual(completeButton.parentElement.children.slice(0, 2), [
+      completeButton,
+      findByTestId(wrapper, "task-title")[0]
+    ]);
     assert.strictEqual(
       findByTestId(wrapper, "notification-center-task-summary-text-0")[0].textContent,
       "Missed 1 of 2"

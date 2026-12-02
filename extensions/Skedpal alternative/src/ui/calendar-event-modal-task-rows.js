@@ -11,6 +11,7 @@ import {
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
 import { getTaskChecklistTitleItems } from "./tasks/task-checklist-title.js";
 import { getTaskLinkItems } from "./tasks/task-links.js";
+import { getEnabledTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { getPriorityShortLabel } from "./tasks/task-priority-dropdown.js";
 import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 
@@ -114,12 +115,14 @@ function pushTaskPriorityRow(rows, value) {
   pushDetailRow(rows, "Priority", getPriorityShortLabel(priority), { priority });
 }
 
-function pushTaskLinkRows(rows, scheduledLinks) {
+function pushTaskLinkRows(rows, scheduledLinks, openAllLinks) {
   const links = getTaskLinkItems(scheduledLinks, { includeInvalid: true });
+  const linkGroup = getEnabledTaskLinkGroup({ link: scheduledLinks, openAllLinks });
   links.forEach((link, index) => {
     pushDetailRow(rows, index === 0 ? "Link" : `Link ${index + 1}`, link.url, {
       isLink: true,
-      linkTitle: link.title
+      linkTitle: link.title,
+      ...linkGroup.length && { linkGroup }
     });
   });
 }
@@ -186,7 +189,7 @@ export function buildTaskDetailRows(task, eventMeta) {
   pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, "Track", getTaskTrackLabel(task));
   const { link, notesOverride } = resolveScheduledTaskContent(task, eventMeta?.timeMapId, eventMeta?.start);
-  pushTaskLinkRows(rows, link);
+  pushTaskLinkRows(rows, link, task.openAllLinks);
   pushTaskNotesRows(rows, task, notesOverride);
   return rows;
 }

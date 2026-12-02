@@ -120,6 +120,12 @@ class FakeElement {
   }
 
   matches(selector) {
+    if (selector === "a") {
+      return this.tagName === "A";
+    }
+    if (selector === "[data-task-link-group]") {
+      return Boolean(this.dataset.taskLinkGroup);
+    }
     const exactTestMatch = selector.match(/^\[data-test-skedpal='([^']+)'\]$/u);
     if (exactTestMatch) {
       return this.dataset.testSkedpal === exactTestMatch[1];
@@ -178,6 +184,7 @@ class FakeElement {
 }
 
 const originalDocument = global.document;
+const originalChrome = global.chrome;
 
 function appendTestNode(parent, testId, tagName = "div") {
   const node = new FakeElement(tagName);
@@ -200,6 +207,8 @@ function buildEditorDom(root = new FakeElement("div")) {
   const input = appendTestNode(body, "task-link-input", "textarea");
   input.id = "task-link";
   appendTestNode(body, "task-link-add", "button");
+  const openAllControl = appendTestNode(body, "task-link-open-all-control", "label");
+  appendTestNode(openAllControl, "task-link-open-all", "input");
   appendTestNode(body, "task-link-list");
   appendTestNode(body, "task-link-empty");
   return { root, editor, input };
@@ -233,11 +242,13 @@ describe("task link editor", () => {
   let setupTaskLinkEditor = null;
 
   beforeEach(async () => {
+    installDom(new FakeElement("div"), null);
     ({ renderTaskLinkEditor, setupTaskLinkEditor } = await import("../src/ui/tasks/task-link-editor.js"));
   });
 
   afterEach(() => {
     global.document = originalDocument;
+    global.chrome = originalChrome;
   });
 
   it("renders titled markdown links as editable rows", () => {
@@ -276,6 +287,86 @@ describe("task link editor", () => {
     assert.strictEqual(row.querySelector("[data-test-skedpal^='task-link-url-icon-']"), null);
     cleanups.forEach((cleanup) => cleanup());
     assert.strictEqual(byTest(root, "task-link-list")._handlers.input, undefined);
+  });
+
+  it("shows Open all only when the editor contains two distinct usable links", () => {
+    const { root, input } = buildEditorDom();
+    installDom(root, input);
+    input.value = "example.com";
+    setupTaskLinkEditor([]);
+
+    const control = byTest(root, "task-link-open-all-control");
+    const add = byTest(root, "task-link-add");
+    const list = byTest(root, "task-link-list");
+    assert.ok(control.classList.contains("hidden"));
+
+    add._handlers.click({ currentTarget: add, preventDefault() {} });
+    assert.ok(control.classList.contains("hidden"));
+    const urlInput = byTest(list.children[1], "task-link-url-input");
+    urlInput.value = "https://example.com/";
+    list._handlers.input({ currentTarget: list });
+    assert.ok(control.classList.contains("hidden"));
+
+    urlInput.value = "https://second.example/task";
+    list._handlers.input({ currentTarget: list });
+    assert.ok(!control.classList.contains("hidden"));
+
+    list._handlers.click({
+      currentTarget: list,
+      target: byTest(list.children[1], "task-link-remove-1"),
+      preventDefault() {}
+    });
+    assert.ok(control.classList.contains("hidden"));
+  });
+
+  it("opens both links by default from a task title or calendar event link", async () => {
+    const { setupTaskLinkOpening } = await import("../src/ui/tasks/task-link-opening.js");
+    const { buildTaskTitleText } = await import("../src/ui/tasks/task-title-elements.js");
+    const { buildEventTitle } = await import("../src/ui/calendar-event-title.js");
+    const { buildScheduledEvent } = await import("../src/ui/calendar-helpers.js");
+    const root = new FakeElement("main");
+    const task = {
+      title: "Review MRs",
+      link: "example.com\nhttps://example.com/\n[Second](https://second.example/task)\nhttps://%\njavascript://example.com"
+    };
+    const calls = [];
+    global.chrome = { tabs: { create: async (properties) => calls.push(properties) } };
+    const cleanup = setupTaskLinkOpening(root);
+    const taskTitle = root.appendChild(buildTaskTitleText(task, "", false));
+    const taskLink = taskTitle.appendChild(new FakeElement("a"));
+    const event = buildScheduledEvent(task, {
+      start: "2026-12-02T18:00:00Z",
+      end: "2026-12-02T18:15:00Z"
+    }, 0, new Set());
+    const calendarTitle = root.appendChild(buildEventTitle({ event }));
+    const calendarTitleLink = byTest(calendarTitle, "calendar-event-title-link-text");
+    const calendarIconLink = byTest(calendarTitle, "calendar-event-title-link");
+    assert.strictEqual(calendarTitleLink.tagName, "A");
+    assert.strictEqual(calendarTitle.querySelectorAll("[data-test-skedpal='calendar-event-title-link-icon']").length, 1);
+    const ungroupedTitle = root.appendChild(buildEventTitle({
+      event: { ...event, link: "https://example.com/\nhttps://second.example/task", openAllLinks: false }
+    }));
+    const nativeLink = ungroupedTitle.querySelector("a");
+    assert.strictEqual(ungroupedTitle.querySelectorAll("[data-test-skedpal='calendar-event-title-link-icon']").length, 2);
+    const expectedTabs = [
+      { url: "https://example.com/", active: false },
+      { url: "https://second.example/task", active: false }
+    ];
+
+    for (const target of [taskLink, calendarTitleLink, calendarIconLink, nativeLink]) {
+      const click = {
+        target,
+        preventDefault() {this.defaultPrevented = true;},
+        stopPropagation() {this.stopped = true;}
+      };
+      root._handlers.click(click);
+      assert.strictEqual(Boolean(click.defaultPrevented), target !== nativeLink);
+      assert.strictEqual(Boolean(click.stopped), target !== nativeLink);
+    }
+
+    assert.deepStrictEqual(calls, [...expectedTabs, ...expectedTabs, ...expectedTabs]);
+    cleanup();
+    assert.strictEqual(root._handlers.click, undefined);
   });
 
   it("adds, removes, and clears link rows", () => {

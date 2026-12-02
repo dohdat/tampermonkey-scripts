@@ -14,6 +14,7 @@ import {
 } from "../utils.js";
 import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
 import { getTaskTemplateOrganization } from "../../core/task-template-organization.js";
+import { isTaskOpenAllLinksEnabled } from "./task-links.js";
 
 function orFallback(value, fallback) {
   return value || fallback;
@@ -34,6 +35,7 @@ function normalizeTemplateInput(template) {
     id: orFallback(safe.id, ""),
     title: orFallback(safe.title, ""),
     link: orFallback(safe.link, ""),
+    openAllLinks: isTaskOpenAllLinksEnabled(safe.openAllLinks),
     notes: orFallback(safe.notes, ""),
     durationMin: toPositiveNumberOr(safe.durationMin, DEFAULT_TASK_DURATION_MIN),
     minBlockMin: toPositiveNumberOr(safe.minBlockMin, DEFAULT_TASK_MIN_BLOCK_MIN),
@@ -139,6 +141,7 @@ function buildTaskFromTemplate(template, overrides) {
     streakEnabled: resolveTemplateStreakEnabled(template, repeat),
     suppressMissedRepeatNotifications: Boolean(template.suppressMissedRepeatNotifications),
     link: orFallback(template.link, ""),
+    openAllLinks: template.openAllLinks,
     timeMapIds: toArray(template.timeMapIds),
     zoneId: orFallback(template.zoneId, ""),
     ...template.organization,

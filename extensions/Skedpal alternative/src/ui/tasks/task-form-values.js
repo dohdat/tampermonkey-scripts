@@ -2,7 +2,7 @@ import { DEFAULT_TASK_MIN_BLOCK_MIN, domRefs } from "../constants.js";
 import { parseMinutesInputValue } from "../duration-utils.js";
 import { collectSelectedValues } from "../time-maps.js";
 import { state } from "../state/page-state.js";
-import { normalizeTaskLinksInputValue } from "./task-links.js";
+import { getTaskLinkFormValues } from "./task-link-editor.js";
 import { collectTaskAvailabilityRules } from "./task-availability.js";
 import { collectTaskTimeMapOverrides } from "./task-timemap-overrides.js";
 import { getTaskNotesEditorValue } from "./task-notes.js";
@@ -33,7 +33,7 @@ export function getTaskFormValues() {
     deadlineNotification: readTaskDeadlineNotificationState(),
     startFrom: domRefs.taskStartFromInput.value,
     guestEmails: normalizeGuestEmails(getTaskGuestsValue()),
-    link: normalizeTaskLinksInputValue(domRefs.taskLinkInput.value || ""),
+    ...getTaskLinkFormValues(),
     calendarPattern: document.getElementById("task-calendar-pattern")?.value,
     notes: getTaskNotesEditorValue(),
     timeMapIds,

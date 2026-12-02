@@ -2,9 +2,10 @@ import { reminderIconSvg } from "../constants.js";
 import { buildCustomTimeMapIndicator } from "../time-map-override-indicator.js";
 import { hasActiveTaskReminder } from "./task-reminders-helpers.js";
 import { hasAnyTaskTimeMapOverride } from "./task-timemap-overrides-state.js";
+import { getEnabledTaskLinkGroup, markTaskLinkGroup } from "./task-link-opening.js";
 import { getTaskNotesTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
 
-export function buildTaskTitleText(task, titleMarkup, isSubtask) {
+export function buildTaskTitleText(task, titleMarkup, isSubtask, linkGroup = getEnabledTaskLinkGroup(task)) {
   const titleTextWrap = document.createElement("div");
   titleTextWrap.className = "task-title-text";
   titleTextWrap.setAttribute("data-test-skedpal", "task-title");
@@ -17,6 +18,7 @@ export function buildTaskTitleText(task, titleMarkup, isSubtask) {
     titleTextWrap.classList.add("task-title-text--subtask");
   }
   titleTextWrap.innerHTML = titleMarkup;
+  markTaskLinkGroup(titleTextWrap, linkGroup);
   syncTaskChecklistTitleSuffix(titleTextWrap, displayTask);
   if (task.completed) {
     titleTextWrap.classList.add("task-title-text--completed");

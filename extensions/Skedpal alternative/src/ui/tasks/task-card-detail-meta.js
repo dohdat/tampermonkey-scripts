@@ -21,6 +21,7 @@ import {
 } from "./task-card-detail-edit.js";
 import { updateTaskDetailField } from "./task-detail-updates.js";
 import { getTaskLinkItems, getTaskLinkLabel } from "./task-links.js";
+import { getEnabledTaskLinkGroup, markTaskLinkGroup } from "./task-link-opening.js";
 
 export const detailClockIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"></circle><path d="M10 6v4l2.5 2.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>`;
 export const detailFlagIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 3v14" stroke-linecap="round"></path><path d="M4 4h9l-1.5 3L13 10H4" stroke-linejoin="round"></path></svg>`;
@@ -305,6 +306,7 @@ function appendLinksDetailItem(meta, task) {
     anchor.setAttribute("data-test-skedpal", `task-link-${index}`);
     valueEl.appendChild(anchor);
   });
+  markTaskLinkGroup(valueEl, getEnabledTaskLinkGroup(task));
   meta.appendChild(item);
 }
 

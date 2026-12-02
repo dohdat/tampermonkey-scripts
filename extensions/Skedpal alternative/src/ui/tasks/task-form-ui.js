@@ -43,8 +43,8 @@ import { setTaskNotesEditorValue } from "./task-notes.js";
 import { resetTaskListAssistant } from "./task-ai.js";
 import { openTaskForm, closeTaskForm } from "../ui.js";
 import { switchView } from "../navigation.js";
-import { normalizeTaskLinksInputValue } from "./task-links.js";
-import { renderTaskLinkEditor } from "./task-link-editor.js";
+import { isTaskOpenAllLinksEnabled, normalizeTaskLinksInputValue } from "./task-links.js";
+import { getTaskLinkFormValues, renderTaskLinkEditor } from "./task-link-editor.js";
 import { resetTaskSubsectionSearch } from "./task-subsection-search.js";
 import { syncTaskCustomSelects } from "./task-custom-select.js";
 import { renderTaskFormAttachments } from "./task-form-attachments.js";
@@ -202,7 +202,8 @@ function resolveSubsectionTemplateTitle(template, preserveTitle) {
   return mergeSubsectionTemplateTitle(template.title, currentTitle);
 }
 
-function setTaskLinkValue(link = "") {
+function setTaskLinkValue(link = "", openAllLinks) {
+  setCheckboxValue(domRefs.taskOpenAllLinksInput, isTaskOpenAllLinksEnabled(openAllLinks));
   if (!taskLinkInput) {return;}
   taskLinkInput.value = normalizeTaskLinksInputValue(link);
   renderTaskLinkEditor(taskLinkInput);
@@ -300,6 +301,7 @@ function setTaskFormBasics({
   parentId = "",
   title = "",
   link = "",
+  openAllLinks,
   notes = "",
   createdAt = "",
   durationMin = DEFAULT_TASK_DURATION_MIN,
@@ -323,7 +325,7 @@ function setTaskFormBasics({
   setTaskScheduleGroupValue(domRefs, { scheduleGroupId, scheduleGroupName }, toggleClearButtonVisibility); renderTaskScheduleGroupOptions(domRefs, state.tasksCache);
   setTaskTitleValue(title);
   setTaskCreatedHelper(createdAt);
-  setTaskLinkValue(link);
+  setTaskLinkValue(link, openAllLinks);
   setTaskNotesEditorValue(notes);
   setMinutesInputValue(document.getElementById("task-duration"), durationMin || DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN);
@@ -394,7 +396,7 @@ function applyTaskFormSubsectionTemplate(
   } : template);
   values.parentId = parentId;
   values.title = resolveSubsectionTemplateTitle(template, preserveTitle);
-  values.link = preserveLink ? normalizeTaskLinksInputValue(taskLinkInput?.value || "") : "";
+  Object.assign(values, preserveLink ? getTaskLinkFormValues() : { link: "" });
   setTaskFormBasics(values);
   setTaskFormSectionFields(sectionId, subsectionId);
   renderTaskTimeMapOptions(state.tasksTimeMapsCache || [], template?.timeMapIds || []);
@@ -467,6 +469,7 @@ function populateTaskEditBasics(task) {
     parentId: task.subtaskParentId || "",
     title: task.title,
     link: task.link || "",
+    openAllLinks: task.openAllLinks,
     notes: task.notes || "",
     createdAt: task.createdAt,
     durationMin: task.durationMin,

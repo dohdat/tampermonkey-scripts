@@ -1,5 +1,7 @@
 import {
+  TWO,
   caretDownIconSvg,
+  domRefs,
   dragHandleIconSvg,
   linkIconSvg,
   openInNewTabIconSvg
@@ -7,9 +9,12 @@ import {
 import { buildIconButton } from "../icon-button.js";
 import { ensureSortableStyles } from "../sortable-styles.js";
 import { toggleClearButtonVisibility } from "../utils.js";
+import { getTaskLinkTabUrls } from "./task-link-opening.js";
 import {
   getTaskLinkItems,
+  isTaskOpenAllLinksEnabled,
   normalizeTaskLinkHref,
+  normalizeTaskLinksInputValue,
   serializeTaskLinkItems
 } from "./task-links.js";
 
@@ -48,6 +53,7 @@ function getTaskLinkEditorRefs(source = null) {
     empty: queryByTestId("task-link-empty", editor),
     count: queryByTestId("task-link-count", editor),
     addBtn: queryByTestId("task-link-add", editor),
+    openAllControl: queryByTestId("task-link-open-all-control", editor),
     clearBtn: queryByTestId("task-link-clear", editor),
     collapseBtn: queryByTestId("task-link-collapse", editor),
     collapseIcon: queryByTestId("task-link-collapse-icon", editor),
@@ -64,9 +70,9 @@ function setIconHtml(refs) {
   }
 }
 
-function setTaskLinkCount(refs, count) {
-  if (!refs.count) {return;}
-  refs.count.textContent = String(count);
+function updateTaskLinkSummary(refs, items) {
+  if (refs.count) {refs.count.textContent = String(items.length);}
+  refs.openAllControl?.classList.toggle("hidden", getTaskLinkTabUrls(items).length < TWO);
 }
 
 function setTaskLinkEmptyVisible(refs, visible) {
@@ -233,7 +239,7 @@ function syncTaskLinkInputFromEditor(refs) {
   Array.from(refs.list?.querySelectorAll?.(LINK_ROW_SELECTOR) || []).forEach(updateTaskLinkOpenLink);
   refs.input.value = serializeTaskLinkItems(readTaskLinkRows(refs));
   toggleClearButtonVisibility(refs.input, refs.clearBtn);
-  setTaskLinkCount(refs, getTaskLinkItems(refs.input.value).length);
+  updateTaskLinkSummary(refs, getTaskLinkItems(refs.input.value));
   setTaskLinkEmptyVisible(refs, !refs.list?.children?.length);
   editorChangeHandlers.get(refs.editor)?.(refs.input.value);
 }
@@ -257,17 +263,24 @@ export function renderTaskLinkEditor(input = null) {
   if (!refs.editor || !refs.input || !refs.list) {return;}
   setIconHtml(refs);
   refs.list.innerHTML = "";
-  getTaskLinkItems(refs.input.value).forEach((item) => appendTaskLinkRow(refs, item));
-  setTaskLinkCount(refs, getTaskLinkItems(refs.input.value).length);
+  const items = getTaskLinkItems(refs.input.value);
+  items.forEach((item) => appendTaskLinkRow(refs, item));
+  updateTaskLinkSummary(refs, items);
   setTaskLinkEmptyVisible(refs, refs.list.children.length === 0);
   toggleClearButtonVisibility(refs.input, refs.clearBtn);
+}
+
+export function getTaskLinkFormValues() {
+  return {
+    link: normalizeTaskLinksInputValue(domRefs.taskLinkInput?.value || ""),
+    openAllLinks: isTaskOpenAllLinksEnabled(domRefs.taskOpenAllLinksInput?.checked)
+  };
 }
 
 function handleTaskLinkAddClick(event) {
   event.preventDefault();
   const refs = getTaskLinkEditorRefs(event.currentTarget);
   const row = appendTaskLinkRow(refs, {});
-  setTaskLinkCount(refs, getTaskLinkItems(refs.input?.value || "").length);
   row?.querySelector?.(LINK_TITLE_SELECTOR)?.focus?.();
 }
 

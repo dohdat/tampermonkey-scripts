@@ -1308,7 +1308,7 @@ describe("task card", () => {
     assert.ok(unknownOption.textContent.includes("Unknown"));
   });
 
-  it("renders the first task link in the title and shows extra link count", () => {
+  it("renders one link icon by default and individual icons when open-all is off", () => {
     const task = {
       id: "t-multiple-links",
       title: "Multiple links task",
@@ -1330,8 +1330,12 @@ describe("task card", () => {
       getSubsectionName: () => ""
     };
 
-    const card = renderTaskCard(task, context);
-    const title = findByTestAttr(card, "task-title");
+    const groupedTitle = findByTestAttr(renderTaskCard(task, context), "task-title");
+    assert.ok(groupedTitle.innerHTML.includes('data-test-skedpal="task-title-link-icon"'));
+    assert.ok(!groupedTitle.innerHTML.includes("task-title-extra-link-icon"));
+    assert.strictEqual(groupedTitle.attributes["data-task-link-group"], "true");
+
+    const title = findByTestAttr(renderTaskCard({ ...task, openAllLinks: false }, context), "task-title");
 
     assert.ok(title.innerHTML.includes('href="https://first.example"'));
     assert.ok(title.innerHTML.includes('data-test-skedpal="task-title-link-set"'));

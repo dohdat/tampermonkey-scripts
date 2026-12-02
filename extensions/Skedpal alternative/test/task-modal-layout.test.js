@@ -302,6 +302,13 @@ describe("task modal layout", () => {
     }
   });
 
+  it("defaults the task link switch to checked with a short visible label", () => {
+    for (const markup of readTaskModalMarkupSources()) {
+      assert.match(markup, /<input id="task-link-open-all"[^>]*role="switch" checked aria-label="Open all links on click"/);
+      assert.ok(markup.includes('data-test-skedpal="task-link-open-all-label">Open all</span>'));
+    }
+  });
+
   it("normalizes add and edit task form control height and select chrome", () => {
     const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
 

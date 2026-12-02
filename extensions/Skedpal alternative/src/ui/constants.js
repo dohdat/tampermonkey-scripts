@@ -323,7 +323,7 @@ export const domRefs = {
   taskDeadlineClearBtn: queryByTestId("task-deadline-clear"),
   taskStartFromInput: document.getElementById("task-start-from"),
   taskStartFromClearBtn: queryByTestId("task-start-from-clear"),
-  taskLinkInput: document.getElementById("task-link"),
+  taskLinkInput: document.getElementById("task-link"), taskOpenAllLinksInput: document.getElementById("task-link-open-all"),
   taskNotesEditor: document.getElementById("task-notes-editor"),
   taskNotesInput: document.getElementById("task-notes"),
   taskPriorityInput: document.getElementById("task-priority"),

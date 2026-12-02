@@ -21,6 +21,7 @@ import { prependTaskChild } from "./task-card-dom.js";
 import { buildTaskDragHandle } from "./task-card-drag-handle.js";
 import { formatTaskOnHoldLabel, getTaskOnHoldReleaseOptions } from "./task-card-hold.js";
 import { getTaskLinks } from "./task-links.js";
+import { getEnabledTaskLinkGroup } from "./task-link-opening.js";
 import {
   buildRepeatStreakBadge,
   buildSummaryIconFlags,
@@ -48,13 +49,12 @@ function escapeHtmlAttribute(value) {
     .replace(/>/g, "&gt;");
 }
 
-function buildTitleMarkup(task) {
-  const links = getTaskLinks(task);
-  const primaryLink = links[0] || "";
+function buildTitleMarkup(task, linkGroup) {
+  const [primaryLink, ...extraLinks] = linkGroup.length ? [linkGroup[0]] : getTaskLinks(task);
   if (!primaryLink) {
     return task.title;
   }
-  const extraLinkMarkup = links.slice(1).map((link, index) => {
+  const extraLinkMarkup = extraLinks.map((link, index) => {
     const linkIndex = index + 1;
     const tooltipText = `Open ${link} in new tab`;
     const safeLink = escapeHtmlAttribute(link);
@@ -64,8 +64,7 @@ function buildTitleMarkup(task) {
           </a>`;
   }).join("");
   const safePrimaryLink = escapeHtmlAttribute(primaryLink);
-  const hasMultipleLinks = links.length > 1;
-  const primaryTooltipText = hasMultipleLinks
+  const primaryTooltipText = extraLinks.length
     ? escapeHtmlAttribute(`Open ${primaryLink} in new tab`)
     : "";
   const primaryTooltipAttrs = primaryTooltipText
@@ -180,7 +179,6 @@ function buildTaskCompleteButton(task) {
 function buildTitleWrap(task, options) {
   const {
     isSubtask,
-    titleMarkup,
     detailsOpen,
     displayDurationMin
   } = options;
@@ -189,7 +187,8 @@ function buildTitleWrap(task, options) {
   titleWrap.className = `task-title-main ${titleSizeClass} font-normal`;
   titleWrap.setAttribute("data-test-skedpal", "task-title-wrap");
   titleWrap.appendChild(buildTaskCompleteButton(task));
-  titleWrap.appendChild(buildTaskTitleText(task, titleMarkup, isSubtask));
+  const linkGroup = getEnabledTaskLinkGroup(task);
+  titleWrap.appendChild(buildTaskTitleText(task, buildTitleMarkup(task, linkGroup), isSubtask, linkGroup));
   const modifiedTimeMapIcon = buildTaskTitleModifiedTimeMapIcon(task);
   if (modifiedTimeMapIcon) {
     titleWrap.appendChild(modifiedTimeMapIcon);
@@ -440,7 +439,6 @@ export function renderTaskCard(task, context, existingCard) {
   applyTaskAddAnimation(taskCard, task, context.taskAddAnimationIds);
   const taskCardSurface = taskCard.children[0];
   prependTaskCardControls(taskCard, task, taskCardSurface, context, hasChildren, isCollapsed);
-  const titleMarkup = buildTitleMarkup(task);
   const detailsOpen = expandedTaskDetails.has(task.id);
   const disableInteractions = Boolean(context?.disableTaskDetailInteractions);
   const {
@@ -458,7 +456,6 @@ export function renderTaskCard(task, context, existingCard) {
   const header = buildTaskHeader(task, {
     isCollapsed,
     isSubtask: depth > 0,
-    titleMarkup,
     detailsOpen,
     displayDurationMin,
     missedTaskRow: context.missedTaskRowById?.get(task.id),

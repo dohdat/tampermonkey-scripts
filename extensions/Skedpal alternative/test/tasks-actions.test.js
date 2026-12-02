@@ -494,6 +494,33 @@ describe("task action state", () => {
     assert.strictEqual(buildPayload({ ...values, calendarPattern: "toString" }).calendarPattern, "");
   });
 
+  it("saves and clears open-all-links without rescheduling the task", () => {
+    const existingTask = {
+      id: "task-links",
+      title: "Review MRs",
+      durationMin: 30,
+      minBlockMin: 30,
+      timeMapIds: [],
+      link: "https://first.example\nhttps://second.example",
+      scheduleStatus: "scheduled",
+      scheduledInstances: [{ start: "2026-05-04T16:30:00Z", end: "2026-05-04T17:00:00Z" }]
+    };
+    const save = (task, openAllLinks) => buildTaskActionPayload({
+      values: { ...task, openAllLinks },
+      existingTask: task,
+      parseLocalDateInput: () => null,
+      resolveRepeatAnchor: () => null
+    });
+
+    const enabled = save(existingTask);
+    assert.strictEqual(enabled.openAllLinks, true);
+    assert.deepStrictEqual(enabled.scheduledInstances, existingTask.scheduledInstances);
+    assert.strictEqual(save(enabled).openAllLinks, true);
+    const disabled = save(enabled, false);
+    assert.strictEqual(disabled.openAllLinks, false);
+    assert.strictEqual(save(disabled).openAllLinks, false);
+  });
+
   it("builds task payloads with notes reminders time maps and schedule resets", () => {
     const payload = buildTaskActionPayload({
       values: {

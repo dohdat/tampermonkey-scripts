@@ -12,6 +12,7 @@ import { isStartAfterDeadline, isExternalCalendarTimeMapId, normalizeSubtaskSche
 import { state } from "../state/page-state.js";
 import { normalizeTimeMapOverrides } from "../../core/scheduler/availability-utils.js";
 import { getMinBlockDurationError } from "./task-duration-rules.js";
+import { isTaskOpenAllLinksEnabled } from "./task-links.js";
 import { buildGuestEmailResult, normalizeGuestEmails } from "../calendar-create-guests.js";
 
 function hasNonExternalTimeMapSelection(timeMapIds) {
@@ -34,6 +35,7 @@ function buildCommonFormValues(source = {}) {
   const {
     title = "",
     link = "",
+    openAllLinks,
     notes = "",
     durationMin = DEFAULT_TASK_DURATION_MIN,
     minBlockMin = DEFAULT_TASK_MIN_BLOCK_MIN,
@@ -54,6 +56,7 @@ function buildCommonFormValues(source = {}) {
   return {
     title,
     link,
+    openAllLinks: isTaskOpenAllLinksEnabled(openAllLinks),
     notes,
     durationMin,
     minBlockMin,

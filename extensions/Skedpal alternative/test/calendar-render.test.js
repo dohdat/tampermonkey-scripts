@@ -549,13 +549,11 @@ describe("calendar render", () => {
     assert.strictEqual(rows[0].children[1], time);
     assert.strictEqual(time.textContent, "9:00 AM");
     const links = findByTestId(title, "calendar-event-title-link");
-    assert.deepStrictEqual(links.map((link) => link.href), [
-      "https://notebook.example",
-      "https://ideas.example/podcast"
-    ]);
-    const linkLabels = ["Open Notebook in new tab", "Open ideas.example/podcast in new tab"];
+    assert.deepStrictEqual(links.map((link) => link.href), ["https://notebook.example/"]);
+    const linkLabels = ["Open all task links"];
     assert.deepStrictEqual(links.map((link) => link.attributes["aria-label"]), linkLabels);
     assert.deepStrictEqual(links.map((link) => link.attributes["data-skedpal-tooltip"]), linkLabels);
+    assert.strictEqual(findByTestId(title, "calendar-event-title-link-text")[0].tagName, "A");
     assert.ok(links.every((link) => link.target === "_blank" && link.rel === "noopener noreferrer"));
     assert.strictEqual(longRows.length, 0);
     assert.strictEqual(longTitle.parentElement, events[1]);
@@ -761,6 +759,7 @@ describe("calendar render", () => {
         id: "task-modified-timemap",
         title: "Custom availability",
         link: "https://default.example",
+        openAllLinks: false,
         scheduleStatus: "scheduled",
         timeMapOverrides: {
           "tm-1": { rules: [{

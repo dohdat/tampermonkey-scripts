@@ -22,6 +22,7 @@ import {
 import { buildOpenInNewTabIcon } from "../utils.js";
 import { handleInlineTitleInputBackspace } from "./task-inline-edit-backspace.js";
 import { getPrimaryTaskLink } from "./task-links.js";
+import { getEnabledTaskLinkGroup, markTaskLinkGroup } from "./task-link-opening.js";
 import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 import {
   createInlineTitleConversionPreview,
@@ -86,6 +87,7 @@ function renderInlineTitleDisplay(titleEl, task, titleText) {
   anchor.setAttribute("data-test-skedpal", "task-title-link");
   anchor.textContent = titleText;
   anchor.appendChild(buildOpenInNewTabIcon("task-title-link-icon"));
+  markTaskLinkGroup(anchor, getEnabledTaskLinkGroup(task));
   titleEl.appendChild(anchor);
 }
 

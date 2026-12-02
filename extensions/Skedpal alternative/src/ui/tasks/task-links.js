@@ -98,6 +98,10 @@ export function normalizeTaskLinksInputValue(value) {
   return serializeTaskLinkItems(getTaskLinkItems(value));
 }
 
+export function isTaskOpenAllLinksEnabled(preference) {
+  return preference !== false;
+}
+
 export function getPrimaryTaskLink(task) {
   return getTaskLinks(task)[0] || "";
 }

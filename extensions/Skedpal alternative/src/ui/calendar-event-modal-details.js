@@ -11,6 +11,7 @@ import { buildTaskNotesActions, buildTaskNotesEditorHolder } from "./tasks/task-
 import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
 import { renderTaskNotesHtml } from "./tasks/task-notes.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
+import { markTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
 import { updateCalendarEventModalChecklistTitle } from "./calendar-event-modal-checklist-title.js";
 import { setupTaskNotesFocus } from "./tasks/task-notes-focus.js";
@@ -65,6 +66,7 @@ function applyLinkValueAttributes(node, row, index) {
   }
   node.setAttribute("aria-label", row.linkTitle || `Open ${row.label.toLowerCase()}: ${row.value}`);
   node.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
+  markTaskLinkGroup(node, row.linkGroup || []);
 }
 
 function buildRangeNotesDetailValue(notes) {

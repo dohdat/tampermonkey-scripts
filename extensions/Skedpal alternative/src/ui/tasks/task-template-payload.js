@@ -7,6 +7,7 @@ import { normalizeSubtaskScheduleMode, parseLocalDateInput } from "../utils.js";
 import { repeatStore } from "../repeat.js";
 import { normalizeGuestEmails } from "../calendar-create-guests.js";
 import { getTaskTemplateOrganization } from "../../core/task-template-organization.js";
+import { isTaskOpenAllLinksEnabled } from "./task-links.js";
 
 function getTemplateRepeatSelection() {
   return repeatStore.lastRepeatSelection || { ...DEFAULT_TASK_REPEAT };
@@ -23,6 +24,7 @@ function buildTemplateFields(values, existing, subtaskScheduleMode) {
   return {
     title: values.title,
     link: values.link || "",
+    openAllLinks: isTaskOpenAllLinksEnabled(values.openAllLinks),
     notes: values.notes || "",
     durationMin: values.durationMin,
     minBlockMin: values.minBlockMin,

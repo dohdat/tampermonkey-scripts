@@ -19,6 +19,7 @@ import { prewarmReportView } from "./report.js";
 import { initTaskReminderModal, cleanupTaskReminderModal, renderTaskReminderBadge } from "./tasks/task-reminders.js";
 import { registerTaskRemindersDueListener } from "./tasks/task-deadline-reminder-sync.js";
 import { registerTaskFormHandlers } from "./page-task-listeners.js";
+import { setupTaskLinkOpening } from "./tasks/task-link-opening.js";
 import { renderTaskSubsectionOptions, openSectionForm, closeSectionForm, handleAddSection, closeSubsectionModal, handleSubsectionFormSubmit, handleSubsectionDeadlineModeChange, syncSubsectionDateClearButtons } from "./sections.js";
 import { syncTaskFormWithSelectedSubsection } from "./tasks/task-form-ui.js";
 import { handleSectionNameInput, handleSectionListClick } from "./section-inputs.js";
@@ -279,6 +280,7 @@ export function registerEventListeners() {
   const cleanupFns = [
     registerTimeMapHandlers(),
     registerTaskFormHandlers(),
+    setupTaskLinkOpening(),
     initTaskTitleActions(),
     registerSectionHandlers(),
     registerNavigationHandlers(),

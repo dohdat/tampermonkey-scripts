@@ -13,6 +13,7 @@ import {
 } from "./calendar-event-icons.js";
 import { hasTaskNotesContent } from "./tasks/task-notes.js";
 import { getTaskLinkItems, getTaskLinkLabel, normalizeTaskLinkHref } from "./tasks/task-links.js";
+import { getEnabledTaskLinkGroup, markTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 import {
   getTaskChecklistTitleText,
@@ -86,8 +87,14 @@ function appendTaskTitleIndicators(titleMain, {
   }
 }
 
-function buildCalendarTitleText(text, { hasActionLinks = false, checklistTitleTask = null } = {}) {
-  const titleTextNode = document.createElement("span");
+function buildCalendarTitleText(text, { hasActionLinks, checklistTitleTask, linkGroup }) {
+  const titleTextNode = document.createElement(linkGroup.length ? "a" : "span");
+  if (linkGroup.length) {
+    titleTextNode.href = linkGroup[0];
+    titleTextNode.target = "_blank";
+    titleTextNode.rel = "noopener noreferrer";
+    markTaskLinkGroup(titleTextNode, linkGroup);
+  }
   if (checklistTitleTask) {
     renderTaskChecklistTitle(titleTextNode, checklistTitleTask, text);
   } else {
@@ -112,7 +119,8 @@ function buildCalendarTitleMain({
   originalTaskTitle,
   titleOverride,
   source,
-  checklistTitleTask
+  checklistTitleTask,
+  linkGroup
 }) {
   const titleMain = document.createElement("span");
   titleMain.className = "calendar-event-title-main";
@@ -123,7 +131,7 @@ function buildCalendarTitleMain({
   if (source === "external") {
     titleMain.appendChild(buildExternalEventIcon());
   }
-  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks, checklistTitleTask }));
+  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks, checklistTitleTask, linkGroup }));
   appendTaskTitleIndicators(titleMain, {
     hasModifiedTimeMap,
     hasNotes,
@@ -147,12 +155,18 @@ function buildCalendarTitleLink(href, label = "") {
   return titleLink;
 }
 
-function buildCalendarTitleActions({ links, meetingUrl, source }) {
+function buildCalendarTitleActions({ links, meetingUrl, source }, linkGroup) {
   const actions = document.createElement("span");
   actions.className = "calendar-event-title-actions";
   actions.setAttribute("data-test-skedpal", "calendar-event-title-actions");
   if (meetingUrl) {
     actions.appendChild(buildVideoMeetingLink(meetingUrl));
+  }
+  if (linkGroup.length) {
+    const link = buildCalendarTitleLink(linkGroup[0]);
+    markTaskLinkGroup(link, linkGroup);
+    actions.appendChild(link);
+    return actions;
   }
   for (const link of links) {
     const label = getTaskLinkLabel(link, links.length > 1 ? link.url : "");
@@ -166,11 +180,12 @@ function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasN
   return Boolean(hasActionLinks || hasModifiedTimeMap || hasNotes || hasTitleOverride || hasChecklistTitle || source === "external");
 }
 
-function getTaskTitleIndicatorState(event, source) {
+function getTaskTitlePresentation(event, source) {
   return {
     hasNotes: source !== "external" && hasTaskNotesContent(event?.notes || ""),
     hasModifiedTimeMap: shouldShowModifiedTimeMapIndicator(event, source),
-    hasTitleOverride: shouldShowTitleOverrideIndicator(event, source)
+    hasTitleOverride: shouldShowTitleOverrideIndicator(event, source),
+    linkGroup: source === "task" && !event?.deleted ? getEnabledTaskLinkGroup(event) : []
   };
 }
 
@@ -197,7 +212,7 @@ function appendEventTitleFallback(title, fallbackTitle, checklistTitleTask) {
 export function buildEventTitle(item) {
   const titleMeta = getEventTitleMeta(item);
   const { fallbackTitle, links, meetingUrl, source } = titleMeta;
-  const { hasNotes, hasModifiedTimeMap, hasTitleOverride } = getTaskTitleIndicatorState(item?.event, source);
+  const { hasNotes, hasModifiedTimeMap, hasTitleOverride, linkGroup } = getTaskTitlePresentation(item?.event, source);
   const checklistTitleTask = getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle);
   const hasChecklistTitle = shouldShowTaskChecklistTitle(checklistTitleTask);
   const title = document.createElement("div");
@@ -216,10 +231,11 @@ export function buildEventTitle(item) {
       originalTaskTitle: item?.event?.originalTaskTitle || "",
       titleOverride: item?.event?.titleOverride || "",
       source,
-      checklistTitleTask
+      checklistTitleTask,
+      linkGroup
     }));
     if (hasActionLinks) {
-      const actions = buildCalendarTitleActions(titleMeta);
+      const actions = buildCalendarTitleActions(titleMeta, linkGroup);
       actions.inert = Boolean(item.event.deleted);
       title.appendChild(actions);
     }

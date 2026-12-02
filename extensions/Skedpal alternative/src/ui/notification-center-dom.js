@@ -20,6 +20,7 @@ import {
 import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { buildIconButton } from "./icon-button.js";
 import { buildOpenInNewTabIcon } from "./utils.js";
+import { buildNotificationTimestamp } from "./notification-center-format.js";
 
 function getNotificationTypeIconSvg(type) {
   if (type === NOTIFICATION_TYPE_NEEDS_SCHEDULING) {return unscheduledIconSvg;}
@@ -128,6 +129,8 @@ export function buildNotificationCenterItem(item, index) {
     dismissButton.setAttribute("data-test-skedpal", `notification-center-item-dismiss-${index}`);
     header.appendChild(dismissButton);
   }
+  const time = buildNotificationTimestamp(item.createdAt, `notification-center-item-time-${index}`);
+  if (time) {header.appendChild(time);}
   appendNotificationCheckbox(header, getNotificationItemReadId(item));
   const message = document.createElement("div");
   message.className = "notification-center__item-message";
@@ -215,10 +218,11 @@ export function buildNotificationCenterActivityItem(item, index, formatTime, rel
   wrap.className = "notification-center__item";
   wrap.classList.add("notification-center__item--activity");
   wrap.setAttribute("data-test-skedpal", "notification-center-activity-item");
-  const meta = document.createElement("div");
+  const metaTestId = `notification-center-activity-meta-${index}`;
+  const meta = buildNotificationTimestamp(item.createdAt, metaTestId) || document.createElement("span");
   meta.className = "notification-center__item-meta";
   meta.textContent = formatTime(item.createdAt) || "Just now";
-  meta.setAttribute("data-test-skedpal", `notification-center-activity-meta-${index}`);
+  meta.setAttribute("data-test-skedpal", metaTestId);
   const message = buildNotificationActivityMessage(item, index, relatedItem);
   wrap.appendChild(message);
   wrap.appendChild(meta);

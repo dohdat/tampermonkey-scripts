@@ -1002,7 +1002,7 @@ describe("notifications", () => {
         .sort();
       assert.strictEqual(rows.length, 2);
       assert.strictEqual(cards.length, 2);
-      assert.deepStrictEqual(summaries, [`Due soon: ${deadlineLabel}`]);
+      assert.deepStrictEqual(summaries, [`Due ${deadlineLabel}`]);
       assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
       assert.strictEqual(banner.classList.contains("hidden"), true);
       assert.strictEqual(badge.textContent, "2");
@@ -1595,6 +1595,9 @@ describe("notifications", () => {
 
     const content = elements.get("notification-center-content");
     const markReadButton = elements.get("notification-center-mark-read");
+    const markReadLabel = new FakeElement("span");
+    markReadLabel.setAttribute("data-test-skedpal", "notification-center-mark-read-label");
+    markReadButton.appendChild(markReadLabel);
     const dots = findByTestId(content, "notification-center-unread-dot");
     assert.strictEqual(dots.length, 1);
     assert.strictEqual(dots[0].tagName, "BUTTON");
@@ -1606,6 +1609,7 @@ describe("notifications", () => {
     const selectedDots = findByTestId(content, "notification-center-unread-dot");
     assert.strictEqual(selectedDots[0].attributes["aria-checked"], "true");
     assert.strictEqual(markReadButton.disabled, false);
+    assert.strictEqual(markReadLabel.textContent, "Mark as read (1)");
 
     await markAllNotificationCenterRead();
 
@@ -1613,6 +1617,7 @@ describe("notifications", () => {
     assert.strictEqual(findByTestId(content, "notification-center-item").length, 0);
     assert.strictEqual(findByTestId(content, "notification-center-empty").length, 1);
     assert.strictEqual(markReadButton.disabled, true);
+    assert.strictEqual(markReadLabel.textContent, "Mark as read");
     assert.strictEqual(elements.get("notification-toggle-badge").classList.contains("hidden"), true);
   });
 

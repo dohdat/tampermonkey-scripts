@@ -65,6 +65,10 @@ function syncNotificationCenterReadControls() {
   }
   if (!markReadButton) {return;}
   markReadButton.hidden = hideReadControls;
+  const markReadLabel = markReadButton.querySelector?.('[data-test-skedpal="notification-center-mark-read-label"]');
+  if (markReadLabel) {
+    markReadLabel.textContent = selectedIds.size ? `Mark as read (${selectedIds.size})` : "Mark as read";
+  }
   setNodeDisabled(
     markReadButton,
     hideReadControls || selectedIds.size === 0

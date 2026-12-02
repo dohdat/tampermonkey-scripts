@@ -33,6 +33,7 @@ import {
   getStaleOneOffThresholdDays
 } from "./notification-stale-one-off-rows.js";
 import { normalizeTimeMap } from "./utils.js";
+import { buildNotificationTimestamp } from "./notification-center-format.js";
 
 function formatMissedTaskMessage(row) {
   if (row.expectedCount > 0) {
@@ -130,7 +131,7 @@ function getNotificationTypeLabel(type) {
   if (type === NOTIFICATION_TYPE_OVERDUE) {return "Overdue deadline";}
   if (type === NOTIFICATION_TYPE_DUE_SOON) {return "Due soon";}
   if (type === NOTIFICATION_TYPE_REMINDER) {return "Reminder";}
-  if (type === NOTIFICATION_TYPE_STALE_ONE_OFF) {return "Old one-off task";}
+  if (type === NOTIFICATION_TYPE_STALE_ONE_OFF) {return "Backlog review";}
   if (type === NOTIFICATION_TYPE_STREAK) {return "Streak risk";}
   return "Task notification";
 }
@@ -252,10 +253,6 @@ function buildNotificationTaskSummaryRow(row) {
   const summaryRow = document.createElement("div");
   summaryRow.className = "task-summary-row";
   summaryRow.setAttribute("data-test-skedpal", "notification-center-task-summary");
-  summaryRow.style.display = "flex";
-  summaryRow.style.alignItems = "center";
-  summaryRow.style.marginLeft = "auto";
-  summaryRow.style.gap = "0.35rem";
   if (row.firstOccurrenceUnscheduled) {
     summaryRow.appendChild(buildFirstOccurrenceIssueLabel(row));
   }
@@ -266,7 +263,7 @@ function buildNotificationTaskSummaryRow(row) {
     : [];
   summaryTexts.forEach((text, index) => {
     const summaryText = document.createElement("span");
-    summaryText.textContent = text;
+    summaryText.textContent = text.replace(/^Overdue: /u, "Was due ").replace(/^Due soon: /u, "Due ");
     summaryText.setAttribute(
       "data-test-skedpal",
       `notification-center-task-summary-text-${index}`
@@ -293,6 +290,23 @@ function appendNotificationTaskSummary(card, row) {
   insertNotificationReminderMessages(actionsWrap, row.notificationReminderMessages);
   const summary = buildNotificationTaskSummaryRow(row);
   if (summary.children.length) {actionsWrap.appendChild(summary);}
+}
+
+function insertNotificationTaskMeta(card, label, createdAt) {
+  const header = card.querySelector('[data-test-skedpal="task-title-row"]');
+  const surface = header?.parentElement;
+  if (!surface) {return;}
+  const meta = document.createElement("div");
+  meta.className = "notification-center__task-meta";
+  meta.setAttribute("data-test-skedpal", "notification-center-task-meta");
+  const reason = document.createElement("span");
+  reason.className = "notification-center__reason";
+  reason.textContent = label;
+  reason.setAttribute("data-test-skedpal", "notification-center-task-reason");
+  meta.appendChild(reason);
+  const time = buildNotificationTimestamp(createdAt, "notification-center-task-time");
+  if (time) {meta.appendChild(time);}
+  surface.insertBefore(meta, header);
 }
 
 function insertNotificationReminderMessages(summarySlot, messages = []) {
@@ -607,6 +621,7 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
 
 export function buildNotificationCenterTaskRow(row, context) {
   const wrap = document.createElement("div");
+  wrap.className = "notification-center__task-row";
   wrap.setAttribute("data-test-skedpal", "notification-center-task-row");
   const type = getPrimaryNotificationType(row);
   const label = getNotificationTypeLabel(type);
@@ -618,6 +633,10 @@ export function buildNotificationCenterTaskRow(row, context) {
   icon.setAttribute("data-test-skedpal", "notification-center-task-type-icon");
   icon.dataset.notificationType = type;
   const card = renderTaskCard(row, context);
+  const includesReminder = type !== NOTIFICATION_TYPE_REMINDER && row.notificationReminderCount > 0;
+  const reminderTime = type === NOTIFICATION_TYPE_REMINDER || type === NOTIFICATION_TYPE_DUE_SOON;
+  insertNotificationTaskMeta(card, includesReminder ? `${label} · Reminder` : label,
+    reminderTime ? row.notificationCreatedAt : "");
   appendNotificationTaskSummary(card, row);
   wrap.appendChild(icon);
   wrap.appendChild(card);

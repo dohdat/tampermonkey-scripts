@@ -270,7 +270,7 @@ describe("notification center task rows", () => {
         wrapper,
         "notification-center-task-summary-text-0"
       )[0].textContent,
-      `Due soon: ${deadlineLabel}`
+      `Due ${deadlineLabel}`
     );
     assert.strictEqual(
       findByTestId(wrapper, "notification-center-task-type-icon")[0].dataset.notificationType,
@@ -297,6 +297,11 @@ describe("notification center task rows", () => {
       "Read <draft>\nCall Alex", "Have the invoice ready"
     ]);
     const [header] = findByTestId(wrapper, "task-title-row");
+    const [meta] = findByTestId(wrapper, "notification-center-task-meta");
+    assert.ok(header.parentElement.children.indexOf(meta) < header.parentElement.children.indexOf(header));
+    assert.strictEqual(findByTestId(meta, "notification-center-task-reason")[0].textContent, "Reminder");
+    const [timestamp] = findByTestId(meta, "notification-center-task-time");
+    assert.strictEqual(timestamp.dateTime, "2026-05-01T09:00:00.000Z");
     assert.deepStrictEqual(header.children.map((child) => child.attributes["data-test-skedpal"]), [
       "task-title-cluster", "notification-center-reminder-message", "notification-center-reminder-message", "task-actions-wrap"
     ]);
@@ -357,7 +362,7 @@ describe("notification center task rows", () => {
     assert.strictEqual(icon.attributes["aria-label"], "Overdue deadline");
     assert.strictEqual(
       findByTestId(wrapper, "notification-center-task-summary-text-0")[0].textContent,
-      `Overdue: ${overdueLabel}`
+      `Was due ${overdueLabel}`
     );
   });
 
@@ -601,8 +606,8 @@ describe("notification center task rows", () => {
     );
     const icon = findByTestId(wrapper, "notification-center-task-type-icon")[0];
     assert.strictEqual(icon.dataset.notificationType, NOTIFICATION_TYPE_STALE_ONE_OFF);
-    assert.strictEqual(icon.attributes["aria-label"], "Old one-off task");
-    assert.strictEqual(icon.attributes["data-skedpal-tooltip"], "Old one-off task");
+    assert.strictEqual(icon.attributes["aria-label"], "Backlog review");
+    assert.strictEqual(icon.attributes["data-skedpal-tooltip"], "Backlog review");
   });
 
   it("ages a one-off task from creation even with a backdated start", () => {

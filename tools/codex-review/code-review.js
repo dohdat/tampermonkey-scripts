@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.76
+// @version      0.79
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -1440,8 +1440,8 @@ var GitLabAutoReviewers = (function () {
             '- Be very casual, friendly, direct, and natural.\n' +
             '- Keep comments usually 3-12 sentences and under 400 words.\n' +
             '- Sound like a teammate leaving quick GitLab feedback, not an AI reviewer.\n' +
-            '- Use normal phrases like "I think...", "Looks like...", "What happens if...", "Do we need...", "It might be...", or "Can we...".\n' +
-            '- Vary the wording and do not force these phrases. Do not start every comment the same way.\n' +
+            '- Start every Example MR Comment with one of these first-person openings: "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I\'d suggest", "I\'m curious if", "I\'d lean toward", or "I\'d double-check".\n' +
+            '- Pick the opening that fits the feedback and vary it across findings.\n' +
             '- Mention the actual concern without explaining the entire issue.\n' +
             '- For bugs, briefly say what might break.\n' +
             '- For missing tests, ask for the specific scenario.\n' +
@@ -1453,11 +1453,15 @@ var GitLabAutoReviewers = (function () {
             '- Do not exaggerate issues or sound demanding.\n' +
             '- Keep the Issue section technical and detailed. Only Example MR Comment should be casual.\n' +
             'Examples of good comments:\n' +
-            '- "Can we add a test for loading the second page? Want to make sure the IDs are mapped correctly."\n' +
-            '- "Looks like we have this logic in two places. Maybe we should move it into a helper?"\n' +
-            '- "What happens if this API call fails? Looks like we might get stuck loading."\n' +
-            '- "I think we should use a theme variable here so it works in dark mode too?"\n' +
-            '- "Could this show stale data if the user switches episodes?"\n' +
+            '- "I think we can share the Chip styling and keep the date check in ReleaseStatusTag. Then we only have to update the badge styles in one place."\n' +
+            '- "I feel like this could get stuck loading if the API call fails. Can we clear the loading state in the error path too?"\n' +
+            '- "I believe this selector lands on the wrapper. Can we use the SUI suffix so the test clicks the actual button?"\n' +
+            '- "I noticed we only test the first page. Can we add a test for page two to check that the IDs still map correctly?"\n' +
+            '- "I wonder if this could show stale data when the user switches episodes before the request finishes."\n' +
+            '- "I\'d suggest using a theme variable here so the border works in dark mode too."\n' +
+            '- "I\'m curious if we still need this fallback now that the API always returns an empty list."\n' +
+            '- "I\'d lean toward keeping this in the existing helper so we only have one place to update the sorting rules."\n' +
+            '- "I\'d double-check what happens if someone clicks Save twice. Can we disable the button while the first request is running?"\n' +
             '</MR Comment Style>\n\n' +
 
             '<Output Format>\n' +
@@ -1484,14 +1488,14 @@ var GitLabAutoReviewers = (function () {
             '> Expected: ...\n' +
             '> Actual: ...\n\n' +
             'Example MR Comment:\n' +
-            '> 🛑bug: very simple one-line MR comment\n\n' +
+            '> I think we need to clear the loading state when this request fails. Otherwise the spinner can stay up indefinitely.\n\n' +
             'Rules:\n' +
             '- Every finding must include an explicit lines line exactly like `Lines: 123-128`.\n' +
             '- Every finding must include an exact clickable file link with a concrete line number.\n' +
             '- If multiple files are involved, still choose one primary file and exact line for the `File:` and `Lines:` fields, then mention the other files in `Issue:`.\n' +
             '- Reproduction is required only for P0 and P1. Omit it for P2 to P4.\n' +
             '- Example MR Comment is required for every finding.\n' +
-            '- The MR comment must start with exactly one of: 🛑bug:, 💡suggestion:, 🔍nit:, ❓question:.\n' +
+            '- After the Markdown quote marker, start directly with one of the first-person openings above. Skip emojis and category labels.\n' +
             '- Include a fenced code block for every finding whenever possible.\n' +
 //             '- Missing or insufficient Playwright coverage for critical behavior is a valid standalone finding when the diff changes that behavior.\n' +
             '- Before finishing, verify every finding has all required fields: numbered item, Severity, File, Lines, Issue, Snippet, and Example MR Comment.\n' +

@@ -200,6 +200,24 @@ test("buildReviewPrompt falls back to develop when the target branch is unavaila
   );
 });
 
+test("buildReviewPrompt requires first-person example comments without category prefixes", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
+  const openingRule = prompt.split("\n").find((line) => line.includes("Start every Example MR Comment"));
+  const openings = [
+    "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I'd suggest",
+    "I'm curious if", "I'd lean toward", "I'd double-check",
+  ];
+
+  assert.ok(openingRule);
+  for (const opening of openings) {
+    assert.ok(openingRule.includes(`"${opening}"`));
+    assert.ok(prompt.includes(`\n- "${opening} `));
+  }
+  assert.match(prompt, /Example MR Comment:\n> I think /u);
+  assert.match(prompt, /Skip emojis and category labels\./u);
+  assert.doesNotMatch(prompt, /(?:🛑bug|💡suggestion|🔍nit|❓question):/u);
+});
+
 test("getReviewContext reads source and target branches from the merge request header", () => {
   const originalDocument = global.document;
   const sourceBranch = new FakeElement("a");

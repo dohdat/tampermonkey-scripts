@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync, spawn } = require("node:child_process");
 const { DEFAULT_WINDOW_TITLE, parseProtocolUrl, readProtocolArgument, sanitizeWindowTitle } = require("./review-protocol.js");
-const { REVIEW_SESSION_FLAG, launchZedReview } = require("./zed-review-launcher.js");
+const { launchZedReview } = require("./zed-review-launcher.js");
 
 const CODEX_SANDBOX_MODE = "danger-full-access";
 const CODEX_APPROVAL_POLICY = "never";
@@ -177,9 +177,13 @@ function buildEnsureRemoteRepositoryCommand(remoteRepositoryPath, repositoryUrl)
 
   const checkout = "'" + escapeBashSingleQuoted(remoteRepositoryPath) + "'";
   const root = "'" + escapeBashSingleQuoted(path.posix.dirname(remoteRepositoryPath)) + "'";
-  const repo = "'" + escapeBashSingleQuoted(repositoryUrl) + "'";
+  const cloneUrl = repositoryUrl.replace(
+    /^https:\/\/(cd\.splunkdev\.com)\/((?:[\w.-]+\/)+[\w.-]+\.git)$/u,
+    "git@$1:$2",
+  );
+  const repo = "'" + escapeBashSingleQuoted(cloneUrl) + "'";
   return `if [ ! -e ${checkout} ]; then ` +
-    `mkdir -p ${root} && git clone ${repo} ${checkout} || exit $?; ` +
+    `mkdir -p ${root} && git clone -- ${repo} ${checkout} || exit $?; ` +
     `elif ! git -C ${checkout} rev-parse --is-inside-work-tree >/dev/null 2>&1; then ` +
     "echo 'The repository directory exists but is not a Git checkout.' >&2; exit 1; fi; ";
 }
@@ -426,18 +430,6 @@ function runCodexSession(cwd, promptFilePath, spawnFn = spawn) {
   return startCodexSession(cwd, prompt, spawnFn);
 }
 
-function runZedReviewSession(cwd, promptFilePath, spawnFn = spawn) {
-  let prompt;
-  try {
-    prompt = fs.readFileSync(promptFilePath, "utf8");
-    fs.unlinkSync(promptFilePath);
-  } catch (error) {
-    if (error.code === "ENOENT") return;
-    throw error;
-  }
-  return startCodexSession(cwd, prompt, spawnFn);
-}
-
 function runRemoteCodexSession(promptFilePath, repositoryUrl, spawnFn = spawn) {
   if (typeof repositoryUrl === "function") {
     spawnFn = repositoryUrl;
@@ -505,18 +497,7 @@ function launchFromProtocol(protocolUrl, spawnFn = spawn, execFile = execFileSyn
 
 if (require.main === module) {
   try {
-    if (process.argv[2] === REVIEW_SESSION_FLAG) {
-      const expected = fs.realpathSync(process.argv[3]).toLowerCase();
-      if (fs.realpathSync(process.cwd()).toLowerCase() !== expected) {
-        throw new Error("Zed opened the review terminal in a different local project.");
-      }
-      const child = runZedReviewSession(process.argv[3], process.argv[4]);
-      child?.on("error", (error) => {
-        console.error("[codex-review-launcher] " + error.message);
-        process.exitCode = 1;
-      });
-      child?.on("exit", (code) => { process.exitCode = code ?? 1; });
-    } else if (process.argv[2] === CLI_REVIEW_SESSION_FLAG) {
+    if (process.argv[2] === CLI_REVIEW_SESSION_FLAG) {
       runCliReviewSession(process.argv[3]);
     } else if (process.argv[2] === SESSION_MODE_FLAG) {
       runCodexSession(process.argv[3], process.argv[4]);
@@ -565,6 +546,5 @@ module.exports = {
   runCodexSession,
   runCliReviewSession,
   runRemoteCodexSession,
-  runZedReviewSession,
   sanitizeWindowTitle,
 };

@@ -203,7 +203,7 @@ function stageZedStartupCommand(command, settingsPath = SETTINGS_PATH) {
   };
 }
 
-function selectReviewShortcut(groups, action) {
+function selectReviewShortcut(groups, action, context) {
   const bindings = groups.flatMap(({ bindings, context }) =>
     Object.entries(bindings ?? {}).map(([sequence, binding]) => ({
       keys: sequence.trim().toLowerCase().split(/\s+/u),
@@ -216,18 +216,18 @@ function selectReviewShortcut(groups, action) {
     const shortcut = "f" + key;
     const matching = bindings.filter(({ keys }) => keys.includes(shortcut));
     if (matching.length === 1 && matching[0].keys.length === 1 &&
-        isDeepStrictEqual(matching[0].binding, action) && !matching[0].context) return { key, exists: true };
+        isDeepStrictEqual(matching[0].binding, action) && matching[0].context === context) return { key, exists: true };
     if (!matching.length) available ??= key;
   }
   if (!available) throw new Error("Zed has no available function key for the review shortcut.");
   return { key: available, exists: false };
 }
 
-function reviewKeymap(settingsPath, action) {
+function reviewKeymap(settingsPath, action, context) {
   const file = path.join(path.dirname(settingsPath), "keymap.json");
   const original = readSettingsFile(file);
-  const { key, exists } = selectReviewShortcut(parseZedSettings(original ?? "[]\n"), action);
-  return { file, original, key, exists, entry: { bindings: { ["f" + key]: action } } };
+  const { key, exists } = selectReviewShortcut(parseZedSettings(original ?? "[]\n"), action, context);
+  return { file, original, key, exists, entry: { context, bindings: { ["f" + key]: action } } };
 }
 
 function ensureZedTerminalBinding(settingsPath = SETTINGS_PATH) {
@@ -260,39 +260,12 @@ function stageArrayEntry(file, original, entry) {
   };
 }
 
-function stageZedLocalReviewTask(command, cwd, settingsPath = SETTINGS_PATH) {
-  const tag = "codex-review-" + randomUUID();
-  const task = {
-    label: "Codex review",
-    tags: [tag],
-    command,
-    cwd,
-    shell: { with_arguments: { program: "powershell.exe", args: ["-NoProfile"] } },
-    reveal_target: "center",
-    use_new_terminal: true,
-    allow_concurrent_runs: true,
-    show_command: false,
-    show_rerun: false,
+function stageZedReviewSubmitShortcut(settingsPath = SETTINGS_PATH) {
+  const { file, original, key, exists, entry } = reviewKeymap(settingsPath, "agent::Chat", "AcpThread > Editor");
+  return {
+    functionKey: key,
+    restore: exists ? undefined : stageArrayEntry(file, original, entry),
   };
-  const keymap = reviewKeymap(settingsPath, ["task::Spawn", { task_tag: tag }]);
-  const taskFile = path.join(path.dirname(settingsPath), "tasks.json");
-  const restoreTask = stageArrayEntry(taskFile, readSettingsFile(taskFile), task);
-  try {
-    const restoreShortcut = stageArrayEntry(keymap.file, keymap.original, keymap.entry);
-    return {
-      functionKey: keymap.key,
-      restore() {
-        try {
-          restoreShortcut();
-        } finally {
-          restoreTask();
-        }
-      },
-    };
-  } catch (error) {
-    restoreTask();
-    throw error;
-  }
 }
 
-module.exports = { ensureZedSshProject, ensureZedTerminalBinding, parseZedSettings, stageZedLocalReviewTask, stageZedStartupCommand };
+module.exports = { ensureZedSshProject, ensureZedTerminalBinding, parseZedSettings, stageZedReviewSubmitShortcut, stageZedStartupCommand };

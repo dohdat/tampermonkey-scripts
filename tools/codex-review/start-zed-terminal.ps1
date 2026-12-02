@@ -1,11 +1,13 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)] [ValidateSet('Run', 'CaptureWindow', 'OpenRemote', 'TriggerShortcut')] [string] $Action,
+    [Parameter(Mandatory)] [ValidateSet('Run', 'CaptureWindow', 'OpenRemote', 'TriggerShortcut', 'SubmitReview')] [string] $Action,
     [string] $NodeExecutable,
     [string] $Coordinator,
     [string] $PlanFile,
     [long] $WindowHandle,
     [ValidateRange(20, 24)] [int] $FunctionKey = 24,
+    [string] $ZedExecutable,
+    [string] $ReviewDraftFile,
     [string] $ProjectQuery,
     [ValidateSet('Enter', 'CtrlEnter')] [string] $ProjectConfirm = 'Enter'
 )
@@ -106,6 +108,21 @@ if ($Action -eq 'CaptureWindow') {
 }
 
 $window = [IntPtr] $WindowHandle
+function Assert-ZedFocus {
+    if ([ZedTerminalWindow]::GetForegroundWindow() -ne $window -or ![ZedTerminalWindow]::IsZedWindow($window)) {
+        throw "The original Zed window lost focus during $Action."
+    }
+}
+
+function Activate-ZedWindow {
+    $focusDeadline = [DateTime]::UtcNow.AddSeconds(2)
+    while ([ZedTerminalWindow]::GetForegroundWindow() -ne $window -and [DateTime]::UtcNow -lt $focusDeadline) {
+        [ZedTerminalWindow]::Activate($window)
+        Start-Sleep -Milliseconds 100
+    }
+    Assert-ZedFocus
+}
+
 if ($Action -eq 'TriggerShortcut') {
     # Give Zed's file watchers time to reload the staged launch and shortcut.
     Start-Sleep -Milliseconds 400
@@ -114,27 +131,7 @@ if ($Action -eq 'TriggerShortcut') {
 }
 
 Add-Type -AssemblyName System.Windows.Forms
-function Assert-ZedFocus {
-    if ([ZedTerminalWindow]::GetForegroundWindow() -ne $window -or ![ZedTerminalWindow]::IsZedWindow($window)) {
-        throw "The original Zed window lost focus during $Action."
-    }
-}
-
-function Activate-ZedWindow {
-    [ZedTerminalWindow]::Activate($window)
-    $focusDeadline = [DateTime]::UtcNow.AddSeconds(2)
-    while ([ZedTerminalWindow]::GetForegroundWindow() -ne $window -and [DateTime]::UtcNow -lt $focusDeadline) {
-        Start-Sleep -Milliseconds 100
-    }
-    Assert-ZedFocus
-}
-
-function Confirm-ZedQuery([string] $Query, [string] $Confirm) {
-    Activate-ZedWindow
-    [System.Windows.Forms.Clipboard]::SetText($Query)
-    $script:reviewClipboardSequence = [ZedTerminalWindow]::GetClipboardSequenceNumber()
-    [System.Windows.Forms.SendKeys]::SendWait('^a^v')
-    Start-Sleep -Milliseconds 300
+function Read-ZedSelection {
     Assert-ZedFocus
     $beforeCopy = [ZedTerminalWindow]::GetClipboardSequenceNumber()
     [System.Windows.Forms.SendKeys]::SendWait('^(ac){RIGHT}')
@@ -143,30 +140,105 @@ function Confirm-ZedQuery([string] $Query, [string] $Confirm) {
         $sequence = [ZedTerminalWindow]::GetClipboardSequenceNumber()
         if ($sequence -ne $beforeCopy) {
             $script:reviewClipboardSequence = $sequence
-            if ([System.Windows.Forms.Clipboard]::GetText() -ceq $Query) {
-                $key = if ($Confirm -eq 'CtrlEnter') { '^{ENTER}' } else { '{ENTER}' }
-                [System.Windows.Forms.SendKeys]::SendWait($key)
-                return
-            }
-            break
+            return [System.Windows.Forms.Clipboard]::GetText()
         }
         Start-Sleep -Milliseconds 25
     }
-    throw "Could not verify Zed's command or project picker query '$Query'."
+}
+
+function Restore-ZedClipboard($OriginalClipboard) {
+    if ($null -ne $script:reviewClipboardSequence -and
+        [ZedTerminalWindow]::GetClipboardSequenceNumber() -eq $script:reviewClipboardSequence) {
+        try {
+            if ($null -eq $OriginalClipboard) { [System.Windows.Forms.Clipboard]::Clear() }
+            else { [System.Windows.Forms.Clipboard]::SetDataObject($OriginalClipboard, $true, 12, 40) }
+        } catch {
+            Write-Warning 'Could not restore the original clipboard formats.'
+        }
+    }
+}
+
+function Confirm-ZedQuery([string] $Query, [string] $Confirm) {
+    Activate-ZedWindow
+    [System.Windows.Forms.Clipboard]::SetText($Query)
+    $script:reviewClipboardSequence = [ZedTerminalWindow]::GetClipboardSequenceNumber()
+    [System.Windows.Forms.SendKeys]::SendWait('^a^v')
+    Start-Sleep -Milliseconds 300
+    if ((Read-ZedSelection) -cne $Query) {
+        throw "Could not verify Zed's command or project picker query '$Query'."
+    }
+    Assert-ZedFocus
+    $key = if ($Confirm -eq 'CtrlEnter') { '^{ENTER}' } else { '{ENTER}' }
+    [System.Windows.Forms.SendKeys]::SendWait($key)
+}
+
+function Read-ZedSelectionHash($Sha256) {
+    $text = Read-ZedSelection
+    if ($null -eq $text) { return }
+    $normalized = $text.Replace("`r`n", "`n").Replace("`r", "`n").TrimEnd()
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($normalized)
+    return [BitConverter]::ToString($Sha256.ComputeHash($bytes)).Replace('-', '')
+}
+
+function Submit-ZedReview {
+    $draft = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($ReviewDraftFile))
+    if ($draft.url -notmatch '^zed://agent\?prompt=' -or $draft.draftHash -notmatch '^[a-f0-9]{64}$' -or
+        $draft.promptHash -notmatch '^[a-f0-9]{64}$') { throw 'Invalid Zed review draft.' }
+    # A deep link always opens a thread. Dispatch it once, even if the composer is slow.
+    & $ZedExecutable $draft.url | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Zed could not open the review draft.' }
+    Activate-ZedWindow
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(25)
+        do {
+            if ((Read-ZedSelectionHash $sha256) -eq $draft.draftHash) {
+                Assert-ZedFocus
+                [System.Windows.Forms.SendKeys]::SendWait('^{END}^{BACKSPACE}{BACKSPACE}')
+                if ((Read-ZedSelectionHash $sha256) -ne $draft.promptHash) {
+                    throw 'The review draft changed before it could be submitted.'
+                }
+                Assert-ZedFocus
+                [ZedTerminalWindow]::SendFunctionKey($window, $FunctionKey)
+                Start-Sleep -Milliseconds 250
+                return
+            }
+            Start-Sleep -Milliseconds 100
+        } while ([DateTime]::UtcNow -lt $deadline)
+        throw 'Zed did not display the review draft.'
+    } finally {
+        $sha256.Dispose()
+    }
+}
+
+function Save-ZedClipboard {
+    $source = [System.Windows.Forms.Clipboard]::GetDataObject()
+    if ($null -eq $source) { return }
+    # Materialize the data before another application takes ownership of the clipboard.
+    $snapshot = [System.Windows.Forms.DataObject]::new()
+    foreach ($format in $source.GetFormats($false)) {
+        try {
+            $value = $source.GetData($format, $false)
+            if ($null -ne $value) { $snapshot.SetData($format, $false, $value) }
+        } catch {
+            Write-Warning "Could not preserve clipboard format $format."
+        }
+    }
+    return $snapshot
 }
 
 Activate-ZedWindow
-$originalClipboard = [System.Windows.Forms.Clipboard]::GetDataObject()
+$originalClipboard = Save-ZedClipboard
 try {
-    [System.Windows.Forms.SendKeys]::SendWait('^+p')
-    Start-Sleep -Milliseconds 250
-    Confirm-ZedQuery 'projects: open remote' 'Enter'
-    Start-Sleep -Milliseconds 350
-    Confirm-ZedQuery $ProjectQuery $ProjectConfirm
-} finally {
-    if ($null -ne $script:reviewClipboardSequence -and
-        [ZedTerminalWindow]::GetClipboardSequenceNumber() -eq $script:reviewClipboardSequence) {
-        if ($null -eq $originalClipboard) { [System.Windows.Forms.Clipboard]::Clear() }
-        else { [System.Windows.Forms.Clipboard]::SetDataObject($originalClipboard, $true, 3, 30) }
+    if ($Action -eq 'SubmitReview') {
+        Submit-ZedReview
+    } else {
+        [System.Windows.Forms.SendKeys]::SendWait('^+p')
+        Start-Sleep -Milliseconds 250
+        Confirm-ZedQuery 'projects: open remote' 'Enter'
+        Start-Sleep -Milliseconds 350
+        Confirm-ZedQuery $ProjectQuery $ProjectConfirm
     }
+} finally {
+    Restore-ZedClipboard $originalClipboard
 }

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { createHash } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 const { resolveSshCheckout } = require("./zed-ssh-workspace.js");
 const { openInCurrentZed, runZedReview } = require("./zed-review-launcher.js");
@@ -39,7 +40,6 @@ const {
   runRemoteCodexSession,
   runCodexSession,
   runCliReviewSession,
-  runZedReviewSession,
   sanitizeWindowTitle,
 } = require("./codex-review-launcher.js");
 
@@ -334,14 +334,20 @@ test("buildRemoteCodexCommand passes a prompt after -- when provided", () => {
   assert.ok(command.includes("-- 'prompt with '\\''quote'"));
 });
 
-test("buildRemoteCodexCommand clones a missing remote checkout from the protocol repository URL", () => {
+test("buildRemoteCodexCommand clones a missing GitLab checkout over SSH", () => {
   const command = buildRemoteCodexCommand(
     "",
-    "https://cd.splunkdev.com/observability/shared/olly.git",
+    "https://cd.splunkdev.com/observability/cloudinfra/kubernetes_helm_values.git",
   );
 
-  assert.match(command, /git clone 'https:\/\/cd\.splunkdev\.com\/observability\/shared\/olly\.git'/u);
-  assert.match(command, /cd '\/home\/ddo\/git\/olly'/u);
+  assert.ok(command.includes("git clone -- 'git@cd.splunkdev.com:observability/cloudinfra/kubernetes_helm_values.git' '/home/ddo/git/kubernetes_helm_values'"));
+  assert.ok(command.includes("cd '/home/ddo/git/kubernetes_helm_values'"));
+});
+
+test("buildRemoteCodexCommand preserves HTTPS for other Git hosts", () => {
+  const repositoryUrl = "https://gitlab.example.com/team/project.git";
+  const command = buildRemoteCodexCommand("", repositoryUrl);
+  assert.ok(command.includes(`git clone -- '${repositoryUrl}' '/home/ddo/git/project'`));
 });
 
 test("buildSshRemoteCommand keeps a compound remote command as one bash -lc argument", () => {
@@ -492,21 +498,6 @@ test("GitLab CLI reviews rebuild the prompt in Windows Terminal without clipboar
       assert.doesNotMatch(args.at(-1), /arbitrary protocol prompt/u);
     });
   }
-});
-
-test("The local Terminal Thread passes the complete prompt to Codex only once", (t) => {
-  const cwd = makeLauncherFixture(t);
-  const prompt = "Check caf\u00e9 & quotes ' \" \u{1F4A1}\n\n" + "Detailed review text. ".repeat(500);
-  const promptFile = path.join(cwd, "prompt.txt");
-  fs.writeFileSync(promptFile, prompt);
-  const calls = [];
-  const spawn = (command, args, options) => calls.push({ command, args, options });
-  runZedReviewSession(cwd, promptFile, spawn);
-  runZedReviewSession(cwd, promptFile, spawn);
-  assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].args.slice(-2), ["--", prompt]);
-  assert.equal(calls[0].options.stdio, "inherit");
-  assert.equal(calls[0].options.cwd, cwd);
 });
 
 test("Structured Zed reviews reject foreign repositories and checkout paths", () => {
@@ -700,7 +691,7 @@ test("Local Zed selects the canonical checkout before capturing the window", (t)
   }
 });
 
-test("Local Zed runs the review as a terminal tab without changing the new-thread action", (t) => {
+test("Local Zed opens one review draft and submits it through the Codex composer", (t) => {
   const staging = makeLauncherFixture(t);
   const settings = path.join(staging, "settings.json");
   const tasks = path.join(staging, "tasks.json");
@@ -713,60 +704,63 @@ test("Local Zed runs the review as a terminal tab without changing the new-threa
   fs.writeFileSync(settings, originalSettings);
   const cwd = path.join(staging, "project");
   const repositoryUrl = "https://gitlab.example.com/team/project.git";
+  const prompt = "Review the branch with caf\u00e9 & quotes ' \".\r\n\r\n\r\n" + "Detailed review text. ".repeat(500);
+  const expectedPrompt = prompt.replace(/\r\n/gu, "\n").replace(/\n{3,}/gu, "\n\n").trimEnd();
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
   const calls = [];
-  runZedReview({ zed: "zed.exe", cwd, repositoryUrl, prompt: "Review the branch." }, staging, (command, args) => {
+  runZedReview({ zed: "zed.exe", cwd, repositoryUrl, prompt }, staging, (command, args) => {
     calls.push({ command, args });
     if (command === "git.exe") {
       fs.mkdirSync(path.join(cwd, ".git"), { recursive: true });
     } else {
       assert.equal(readLaunchArgument(args, "-WindowHandle"), "123");
       assert.equal(readLaunchArgument(args, "-FunctionKey"), "23");
-      const [reviewTask, existingTask] = parseZedSettings(fs.readFileSync(tasks, "utf8"));
+      assert.equal(readLaunchArgument(args, "-ZedExecutable"), "zed.exe");
       const [shortcut, existingShortcut] = parseZedSettings(fs.readFileSync(keymap, "utf8"));
-      assert.deepEqual(shortcut.bindings.f23, ["task::Spawn", { task_tag: reviewTask.tags[0] }]);
+      assert.deepEqual(shortcut, { context: "AcpThread > Editor", bindings: { f23: "agent::Chat" } });
       assert.equal(existingShortcut.bindings.f24, "agent::NewTerminalThread");
-      assert.equal(existingTask.label, "Example");
-      assert.equal(reviewTask.cwd, fs.realpathSync(cwd));
-      assert.equal(reviewTask.reveal_target, "center");
-      assert.ok(reviewTask.use_new_terminal && reviewTask.allow_concurrent_runs);
       assert.equal(fs.readFileSync(settings, "utf8"), originalSettings);
-      assert.match(reviewTask.command, /^powershell\.exe -NoProfile -NonInteractive -EncodedCommand /u);
-      const commandText = Buffer.from(reviewTask.command.split(" ").at(-1), "base64").toString("utf16le");
-      assert.ok(commandText.startsWith("Set-Location -LiteralPath '" + fs.realpathSync(cwd) + "' -ErrorAction Stop; "));
-      assert.match(commandText, /--run-zed-session/u);
-      const promptFile = path.join(staging, "prompt.txt");
-      assert.equal(fs.readFileSync(promptFile, "utf8"), "Review the branch.");
-      fs.unlinkSync(promptFile);
+      const draftFile = readLaunchArgument(args, "-ReviewDraftFile");
+      const draft = JSON.parse(fs.readFileSync(draftFile, "utf8"));
+      const link = new URL(draft.url);
+      assert.equal(link.protocol, "zed:");
+      assert.equal(link.hostname, "agent");
+      const seededText = link.searchParams.get("prompt");
+      assert.match(seededText, /\n[\uFE00-\uFE0F]{32}$/u);
+      assert.equal(seededText.slice(0, -33), expectedPrompt);
+      assert.equal(draft.draftHash, hash(seededText));
+      assert.equal(draft.promptHash, hash(expectedPrompt));
     }
   }, (zed, target) => {
     assert.equal(zed, "zed.exe");
     assert.equal(target.cwd, cwd);
+    assert.equal(target.identityPath, fs.realpathSync(cwd));
     return "123";
   }, settings);
   assert.deepEqual(calls[0], { command: "git.exe", args: ["clone", "--", repositoryUrl, cwd] });
-  assert.equal(readLaunchArgument(calls[1].args, "-Action"), "TriggerShortcut");
+  assert.equal(calls.length, 2);
+  assert.equal(readLaunchArgument(calls[1].args, "-Action"), "SubmitReview");
+  assert.ok(!fs.existsSync(readLaunchArgument(calls[1].args, "-ReviewDraftFile")));
   assert.equal(fs.readFileSync(settings, "utf8"), originalSettings);
   assert.equal(fs.readFileSync(keymap, "utf8"), originalKeymap);
   assert.equal(fs.readFileSync(tasks, "utf8"), originalTasks);
 });
 
-test("Failed local Zed launch removes only its task and shortcut from concurrently edited files", (t) => {
+test("Failed local Zed launch clears its draft and preserves concurrent keymap edits", (t) => {
   const staging = makeLauncherFixture(t);
   const settings = path.join(staging, "settings.json");
   const keymap = path.join(staging, "keymap.json");
-  const tasks = path.join(staging, "tasks.json");
-  const userTask = { label: "New user task", command: "echo test" };
+  const userBinding = { bindings: { f11: "workspace::Open" } };
   assert.throws(() => runZedReview({ zed: "zed.exe", cwd: staging, prompt: "Review." }, staging, () => {
-    const stagedTasks = parseZedSettings(fs.readFileSync(tasks, "utf8"));
-    fs.writeFileSync(tasks, JSON.stringify([userTask, ...stagedTasks], null, 2));
+    const staged = parseZedSettings(fs.readFileSync(keymap, "utf8"));
+    fs.writeFileSync(keymap, JSON.stringify([userBinding, ...staged], null, 2));
     fs.appendFileSync(keymap, "// User comment\n");
     throw new Error("The window closed.");
   }, () => "123", settings), /The window closed\./u);
 
-  assert.deepEqual(parseZedSettings(fs.readFileSync(tasks, "utf8")), [userTask]);
-  assert.deepEqual(parseZedSettings(fs.readFileSync(keymap, "utf8")), []);
+  assert.deepEqual(parseZedSettings(fs.readFileSync(keymap, "utf8")), [userBinding]);
   assert.match(fs.readFileSync(keymap, "utf8"), /\/\/ User comment/u);
-  assert.ok(!fs.existsSync(path.join(staging, "prompt.txt")));
+  assert.ok(!fs.existsSync(path.join(staging, "draft.json")));
 });
 
 test("launchFromProtocol uses the remote Windows Terminal flow when remote is set", () => {

@@ -2,18 +2,14 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
+const { createHash, randomUUID } = require("node:crypto");
 const { prepareRemoteReview, finishRemoteReview } = require("./zed-ssh-workspace.js");
 const {
-  ensureZedSshProject, ensureZedTerminalBinding, stageZedLocalReviewTask, stageZedStartupCommand,
+  ensureZedSshProject, ensureZedTerminalBinding, stageZedReviewSubmitShortcut, stageZedStartupCommand,
 } = require("./zed-ssh-project-settings.js");
 
 const ZED_START_SCRIPT = path.join(__dirname, "start-zed-terminal.ps1");
-const REVIEW_SESSION_FLAG = "--run-zed-session";
 const PROCESS_OPTIONS = { encoding: "utf8", windowsHide: true };
-
-function quotePowerShell(value) {
-  return "'" + String(value).replaceAll("'", "''") + "'";
-}
 
 function prepareLocalWorkspace(cwd, repositoryUrl, execFile) {
   if (!fs.existsSync(cwd)) {
@@ -77,51 +73,58 @@ function openInCurrentZed(zed, target, execFile, settingsPath, dbPath) {
   return handle;
 }
 
-function buildLocalReviewStartupCommand(target, promptFile) {
-  const command = "Set-Location -LiteralPath " + quotePowerShell(target.identityPath) + " -ErrorAction Stop; & " + [
-    process.execPath, path.join(__dirname, "codex-review-launcher.js"),
-    REVIEW_SESSION_FLAG, target.cwd, promptFile,
-  ].map(quotePowerShell).join(" ");
-  return "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + Buffer.from(command, "utf16le").toString("base64");
+function buildZedReviewDraft(prompt) {
+  // Match Zed's normalization of prompts from external links.
+  const text = prompt.replace(/\r\n?/gu, "\n").replace(/\n{3,}/gu, "\n\n").trimEnd();
+  if (!text) throw new Error("The Zed review prompt is empty.");
+  // The invisible marker distinguishes this launch from a preexisting identical draft.
+  const marker = Array.from(randomUUID().replaceAll("-", ""), (digit) =>
+    String.fromCharCode(0xfe00 + Number.parseInt(digit, 16))).join("");
+  const draft = text + "\n" + marker;
+  const url = new URL("zed://agent");
+  url.searchParams.set("prompt", draft);
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
+  return { url: url.href, draftHash: hash(draft), promptHash: hash(text) };
 }
 
-function runZedReview({ zed, cwd, prompt, repositoryUrl, remoteWorkspace }, staging, execFile = execFileSync,
+function runLocalZedReview({ zed, cwd, prompt, repositoryUrl }, staging, execFile, openWindow, settingsPath) {
+  prepareLocalWorkspace(cwd, repositoryUrl, execFile);
+  const handle = openWindow(zed, { cwd, identityPath: fs.realpathSync(cwd) }, execFile, settingsPath);
+  const draftFile = path.join(staging, "draft.json");
+  const draft = buildZedReviewDraft(prompt);
+  const shortcut = stageZedReviewSubmitShortcut(settingsPath);
+  try {
+    fs.writeFileSync(draftFile, JSON.stringify(draft));
+    invokeZedHelper(execFile, "SubmitReview", [
+      "-WindowHandle", handle, "-FunctionKey", String(shortcut.functionKey),
+      "-ZedExecutable", zed, "-ReviewDraftFile", draftFile,
+    ], { timeout: 45_000 });
+  } finally {
+    try {
+      shortcut.restore?.();
+    } finally {
+      fs.rmSync(draftFile, { force: true });
+    }
+  }
+}
+
+function runZedReview(plan, staging, execFile = execFileSync,
   openWindow = openInCurrentZed, settingsPath) {
-  const { waitFor } = require("./zed-review-window.js");
-  const promptFile = path.join(staging, "prompt.txt");
-  let remote;
+  const { zed, remoteWorkspace } = plan;
+  if (!remoteWorkspace) return runLocalZedReview(plan, staging, execFile, openWindow, settingsPath);
+  let remote = prepareRemoteReview(remoteWorkspace, execFile);
   let restoreLaunch;
   try {
-    if (remoteWorkspace) {
-      remote = prepareRemoteReview(remoteWorkspace, execFile);
-    } else {
-      prepareLocalWorkspace(cwd, repositoryUrl, execFile);
-      fs.writeFileSync(promptFile, prompt, "utf8");
-    }
-
-    const target = remote ? { remote: remote.url } : { cwd, identityPath: fs.realpathSync(cwd) };
-    const handle = openWindow(zed, target, execFile, settingsPath);
-    let functionKey;
-    if (remote) {
-      functionKey = ensureZedTerminalBinding(settingsPath);
-      restoreLaunch = stageZedStartupCommand("bash " + remote.scriptPath, settingsPath);
-    } else {
-      const task = stageZedLocalReviewTask(buildLocalReviewStartupCommand(target, promptFile), target.identityPath, settingsPath);
-      functionKey = task.functionKey;
-      restoreLaunch = task.restore;
-    }
+    const handle = openWindow(zed, { remote: remote.url }, execFile, settingsPath);
+    const functionKey = ensureZedTerminalBinding(settingsPath);
+    restoreLaunch = stageZedStartupCommand("bash " + remote.scriptPath, settingsPath);
     invokeZedHelper(execFile, "TriggerShortcut", ["-WindowHandle", handle, "-FunctionKey", String(functionKey)]);
-    if (remote) {
-      finishRemoteReview(remote, execFile, true);
-      remote = undefined;
-    } else {
-      waitFor(() => !fs.existsSync(promptFile), 18_000, "The Zed task did not start the local review.");
-    }
+    finishRemoteReview(remote, execFile, true);
+    remote = undefined;
   } finally {
     try {
       restoreLaunch?.();
     } finally {
-      fs.rmSync(promptFile, { force: true });
       if (remote) {
         try {
           finishRemoteReview(remote, execFile, false);
@@ -146,7 +149,7 @@ function launchZedReview(plan, execFile) {
     if (!fs.existsSync(errorFile)) throw error;
     throw new Error(fs.readFileSync(errorFile, "utf8"), { cause: error });
   } finally {
-    for (const file of [planFile, errorFile, path.join(staging, "prompt.txt")]) fs.rmSync(file, { force: true });
+    for (const file of [planFile, errorFile, path.join(staging, "draft.json")]) fs.rmSync(file, { force: true });
     fs.rmdirSync(staging);
   }
 }
@@ -162,4 +165,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { REVIEW_SESSION_FLAG, launchZedReview, openInCurrentZed, runZedReview };
+module.exports = { launchZedReview, openInCurrentZed, runZedReview };

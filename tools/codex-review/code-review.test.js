@@ -45,6 +45,11 @@ class FakeElement {
     return child;
   }
 
+  replaceChildren(...children) {
+    this.children.slice().forEach((child) => child.remove());
+    children.forEach((child) => this.appendChild(child));
+  }
+
   insertBefore(child, referenceChild) {
     child.remove();
     child.parentElement = this;
@@ -362,7 +367,7 @@ test("Open preview closes its temporary tab when the deployment is unavailable",
   }
 });
 
-test("Remote CLI is primary, Zed is beside it, and local CLI is in More actions", async () => {
+test("the MR author determines the primary launch action and More holds the rest", async () => {
   const originalDocument = global.document;
   const originalWindow = global.window;
   const originalClipboard = Object.getOwnPropertyDescriptor(global.navigator, "clipboard");
@@ -412,24 +417,24 @@ test("Remote CLI is primary, Zed is beside it, and local CLI is in More actions"
     const actions = toolbar.querySelector('[data-auto-reviewers-role="codex-group-actions"]');
     const more = actions.querySelector('[data-auto-reviewers-role="review-more"]');
     const popover = actions.children.find((child) => child.id === more.getAttribute("popovertarget"));
-    assert.deepEqual(actions.children, [remote, zed, more, popover]);
-    assert.equal(remote.dataset.variant, "launch");
-    assert.equal(zed.dataset.variant, "secondary");
+    assert.deepEqual(actions.children, [zed, more, popover]);
+    assert.equal(zed.dataset.variant, "launch");
+    assert.equal(remote.dataset.variant, "menu");
     assert.equal(more.getAttribute("aria-label"), "More review actions");
     assert.equal(popover.getAttribute("popover"), "auto");
-    assert.equal(popover.firstChild, local);
-    assert.deepEqual(popover.children.map((button) => button.textContent), ["Open in CLI", "Copy prompt"]);
+    assert.deepEqual(popover.children.slice(0, 2), [remote, local]);
+    assert.deepEqual(popover.children.map((button) => button.textContent), ["Remote CLI", "Open in CLI", "Copy prompt"]);
     let dismissals = 0;
     popover.hidePopover = () => { dismissals += 1; };
     assert.equal(makeChanges.checked, true);
-    await remote.onclick(event);
+    await zed.onclick(event);
 
     select(reviewOnly);
-    await zed.onclick(event);
+    await remote.onclick(event);
     await local.onclick(event);
 
-    assert.deepEqual(launches.map((url) => url.searchParams.get("launcher")), ["cli", "zed", "cli"]);
-    assert.deepEqual(launches.map((url) => url.searchParams.get("remote")), ["1", null, null]);
+    assert.deepEqual(launches.map((url) => url.searchParams.get("launcher")), ["zed", "cli", "cli"]);
+    assert.deepEqual(launches.map((url) => url.searchParams.get("remote")), [null, "1", null]);
     assert.ok(launches.every((url) => !url.searchParams.has("prompt")));
     assert.deepEqual(["branch", "base", "author", "mode"].map((field) => launches[0].searchParams.get(field)),
       ["test-review-branch", "develop", "ddo", "make-changes"]);
@@ -441,9 +446,24 @@ test("Remote CLI is primary, Zed is beside it, and local CLI is in More actions"
     await toolbar.querySelector('[data-auto-reviewers-role="copy"]').onclick(event);
     assert.equal(prompts.length, 1);
     assert.match(prompts[0], /Review only\. Do not modify files/u);
-    assert.equal(dismissals, 2);
+    assert.equal(dismissals, 3);
 
     select(makeChanges);
+    GitLabAutoReviewers.addCustomButtons();
+    assert.equal(actions.firstChild, zed);
+    author.setAttribute("data-username", "another-author");
+    GitLabAutoReviewers.addCustomButtons();
+    const [newPrimary, newMore, newPopover] = actions.children;
+    assert.equal(actions.children.length, 3);
+    assert.equal(newPrimary.textContent, "Remote CLI");
+    assert.equal(newPrimary.dataset.variant, "launch");
+    assert.equal(newMore.getAttribute("popovertarget"), newPopover.id);
+    assert.deepEqual(newPopover.children.map((button) => button.textContent), ["Open in Zed", "Open in CLI", "Copy prompt"]);
+    assert.equal(toolbar.querySelector('[data-auto-reviewers-role="review-mode"]'), null);
+    await newPrimary.onclick(event);
+    assert.equal(launches.at(-1).searchParams.get("remote"), "1");
+
+    author.setAttribute("data-username", "ddo");
     toolbar.isConnected = false;
     toolbar.remove();
     GitLabAutoReviewers.addCustomButtons();

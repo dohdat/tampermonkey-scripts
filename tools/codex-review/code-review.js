@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.85
+// @version      0.86
 // @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
 // @author       Mohammad Sh + Dat Do
 // @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
@@ -58,6 +58,25 @@ var GitLabAutoReviewers = (function () {
     var REVIEW_LAUNCHER = {
         ZED: 'zed',
         CLI: 'cli'
+    };
+
+    var REVIEW_LAUNCH_ACTIONS = {
+        ZED: {
+            role: 'zed-launch',
+            label: 'Open in Zed',
+            busyLabel: 'Opening...',
+            testId: 'gitlab-open-local-zed',
+            title: 'Start a Codex review in your local Zed workspace',
+            callback: openLocalZedReview
+        },
+        REMOTE: {
+            role: 'remote-launch',
+            label: 'Remote CLI',
+            busyLabel: 'Opening...',
+            testId: 'gitlab-open-remote-flow',
+            title: 'Start a Codex review over SSH',
+            callback: openRemoteFlow
+        }
     };
 
     var REVIEW_DOCK = {
@@ -305,7 +324,7 @@ var GitLabAutoReviewers = (function () {
             }
             .auto-reviewers-actions[data-auto-reviewers-role="codex-group-actions"] {
                 display: grid;
-                grid-template-columns: minmax(0, 1fr) auto 2rem;
+                grid-template-columns: minmax(0, 1fr) 2rem;
                 padding: 0 0.875rem 0.625rem;
             }
             .auto-reviewers-btn {
@@ -344,16 +363,11 @@ var GitLabAutoReviewers = (function () {
             .auto-reviewers-btn[data-variant="launch"]:hover:not(:disabled) {
                 background: color-mix(in srgb, var(--review-accent) 86%, var(--review-accent-text));
             }
-            .auto-reviewers-btn[data-variant="secondary"],
-            .auto-reviewers-more-trigger {
-                color: var(--review-muted);
-                font-size: 0.75rem;
-                white-space: nowrap;
-            }
             .auto-reviewers-more-trigger {
                 display: grid;
                 place-items: center;
                 padding: 0;
+                color: var(--review-muted);
                 font-size: 1.125rem;
                 line-height: 1;
             }
@@ -718,6 +732,7 @@ var GitLabAutoReviewers = (function () {
         STATE.toolbarActionsObserver = new window.MutationObserver(function (mutations) {
             var shouldRefresh = mutations.some(function (mutation) {
                 if (mutation.type === 'childList') return true;
+                if (mutation.attributeName === 'data-username') return mutation.target.matches('.author-link');
                 var element = mutation.type === 'characterData' ? mutation.target.parentElement : mutation.target;
                 return element && element.closest(SELECTORS.APPROVE_BUTTON + ', ' + SELECTORS.APPROVALS_SECTION);
             });
@@ -727,7 +742,7 @@ var GitLabAutoReviewers = (function () {
             childList: true,
             subtree: true,
             characterData: true,
-            attributeFilter: ['disabled', 'aria-disabled']
+            attributeFilter: ['disabled', 'aria-disabled', 'data-username']
         });
     }
 
@@ -1720,7 +1735,7 @@ var GitLabAutoReviewers = (function () {
         return openReviewFlow({ remote: true, launcher: REVIEW_LAUNCHER.CLI });
     }
 
-    function appendMoreReviewActions(actions) {
+    function appendMoreReviewActions(actions, otherLaunchAction) {
         var panel = document.createElement('div');
         panel.id = 'auto-reviewers-more-actions';
         panel.className = 'auto-reviewers-more-panel';
@@ -1740,6 +1755,7 @@ var GitLabAutoReviewers = (function () {
         trigger.setAttribute('popovertarget', panel.id);
 
         [
+            otherLaunchAction,
             {
                 role: 'launch',
                 label: 'Open in CLI',
@@ -1768,6 +1784,17 @@ var GitLabAutoReviewers = (function () {
 
         actions.appendChild(trigger);
         actions.appendChild(panel);
+    }
+
+    function syncReviewLaunchActions(actions) {
+        var ownMergeRequest = isOwnMergeRequest();
+        var primary = ownMergeRequest ? REVIEW_LAUNCH_ACTIONS.ZED : REVIEW_LAUNCH_ACTIONS.REMOTE;
+        if (actions.firstChild?.dataset?.autoReviewersRole === primary.role) return;
+
+        var button = createButton(Object.assign({}, primary, { variant: 'launch' }));
+        button.dataset.autoReviewersRole = primary.role;
+        actions.replaceChildren(button);
+        appendMoreReviewActions(actions, ownMergeRequest ? REVIEW_LAUNCH_ACTIONS.REMOTE : REVIEW_LAUNCH_ACTIONS.ZED);
     }
 
     function addCustomButtons() {
@@ -1825,36 +1852,7 @@ var GitLabAutoReviewers = (function () {
             reviewerActions.insertBefore(addReviewersBtn, reviewerActions.firstChild);
         }
 
-        if (!codexActions.querySelector('[data-auto-reviewers-role="remote-launch"]')) {
-            var remoteLaunchBtn = createButton({
-                label: 'Remote CLI',
-                busyLabel: 'Opening...',
-                variant: 'launch',
-                testId: 'gitlab-open-remote-flow',
-                title: 'Start a Codex review over SSH',
-                callback: openRemoteFlow
-            });
-            remoteLaunchBtn.dataset.autoReviewersRole = 'remote-launch';
-            codexActions.insertBefore(remoteLaunchBtn, codexActions.firstChild);
-        }
-
-        if (!codexActions.querySelector('[data-auto-reviewers-role="zed-launch"]')) {
-            var zedLaunchBtn = createButton({
-                label: 'Open in Zed',
-                busyLabel: 'Opening...',
-                variant: 'secondary',
-                testId: 'gitlab-open-local-zed',
-                title: 'Start a Codex review in your local Zed workspace',
-                callback: openLocalZedReview
-            });
-            zedLaunchBtn.dataset.autoReviewersRole = 'zed-launch';
-            codexActions.insertBefore(zedLaunchBtn,
-                codexActions.querySelector('[data-auto-reviewers-role="review-more"]'));
-        }
-
-        if (!codexActions.querySelector('[data-auto-reviewers-role="review-more"]')) {
-            appendMoreReviewActions(codexActions);
-        }
+        syncReviewLaunchActions(codexActions);
 
         syncPreviewButton(environmentActions);
         syncApproveButton(approvalActions);

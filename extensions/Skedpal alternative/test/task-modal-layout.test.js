@@ -45,6 +45,15 @@ describe("reminder modal layout", () => {
     assert.match(index, /for="task-reminder-repeat-custom"/);
     assert.match(index, /<\/section>\s*<\/div>\s*<div class="task-modal__actions" data-test-skedpal="task-reminder-actions"/);
   });
+
+  it("centers the remove icon in the trailing reminder action", () => {
+    const styles = readProjectFile("styles", "tailwind.input.css");
+    const rule = styles.match(/\.task-reminder-row>\.task-reminder-remove-btn\{([^}]+)\}/)?.[1];
+    assert.ok(rule);
+    assert.match(rule, /\bdisplay:grid\b/);
+    assert.match(rule, /\bgrid-column:3\b/);
+    assert.match(rule, /\bplace-items:center\b/);
+  });
 });
 
 function readTimeMapMarkupSources() {

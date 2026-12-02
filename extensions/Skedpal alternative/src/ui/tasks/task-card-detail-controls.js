@@ -1,4 +1,4 @@
-import { closeIconSvg } from "../constants.js";
+import { closeIconSvg, editIconSvg } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 
 export function buildTaskDetailClearButton(label, testId) {
@@ -6,10 +6,26 @@ export function buildTaskDetailClearButton(label, testId) {
     label,
     testId,
     iconSvg: closeIconSvg,
-    className: "task-detail-clear-btn",
+    className: "task-detail-icon-btn",
     iconTestId: `${testId}-icon`,
     labelTestId: `${testId}-label`
   });
+}
+
+export function buildTaskDetailDateButton({ label, testId, panelKey, taskId, disabled }) {
+  const button = buildIconButton({
+    label,
+    testId,
+    iconSvg: editIconSvg,
+    className: "task-detail-icon-btn",
+    dataset: { taskDateMenu: panelKey, taskDateMenuTaskId: taskId },
+    iconTestId: `${testId}-icon`,
+    labelTestId: `${testId}-label`
+  });
+  button.disabled = disabled;
+  button.setAttribute("aria-haspopup", "menu");
+  button.setAttribute("aria-expanded", "false");
+  return button;
 }
 
 export function buildTaskDetailSelect(className, testId) {

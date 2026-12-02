@@ -59,6 +59,16 @@ class FakeElement {
     return child;
   }
 
+  remove() {
+    const parent = this.parentElement;
+    parent.children.splice(parent.children.indexOf(this), 1);
+    this.parentElement = null;
+  }
+
+  focus() {
+    this.focused = true;
+  }
+
   addEventListener(type, handler) {
     this.listeners[type] = handler;
   }
@@ -81,8 +91,13 @@ class FakeElement {
     }
   }
 
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
+
   matches(selector) {
     if (!selector) {return false;}
+    if (selector === "button") {return this.tagName === "BUTTON";}
     if (selector.includes(",")) {
       return selector
         .split(",")
@@ -142,6 +157,7 @@ function installDomStub(root) {
     innerHeight: 720
   };
   global.document = {
+    createElement: (tagName) => new FakeElement(tagName),
     addEventListener: (type, handler) => {
       listeners.set(type, handler);
     },
@@ -255,6 +271,55 @@ describe("task list menu", () => {
     assert.strictEqual(hoverGroup.classList.contains("task-actions-menu-open"), false);
     assert.strictEqual(actionsWrap.classList.contains("task-actions-menu-open"), false);
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
+  });
+
+  it("opens only the requested date menu from a detail pencil and cleans up when dismissed", () => {
+    const { root, card, menu: moreActions } = buildTaskMenuDom();
+    const listeners = installDomStub(root);
+    const originalTasks = state.tasksCache;
+    const task = { id: "task-1", startFrom: new Date().toISOString(), deadline: new Date().toISOString() };
+    state.tasksCache = [task];
+    try {
+      for (const [panel, field, presets] of [
+        ["start-from", "StartFrom", ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week"]],
+        ["due", "Deadline", ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]]
+      ]) {
+        const anchor = card.appendChild(new FakeElement("div"));
+        anchor.setAttribute("data-task-date-menu-anchor", "true");
+        const pencil = anchor.appendChild(new FakeElement("button"));
+        pencil.dataset.taskDateMenu = panel;
+        pencil.dataset.taskDateMenuTaskId = task.id;
+        pencil.setAttribute("aria-label", "Edit date");
+        pencil.setAttribute("aria-expanded", "false");
+
+        assert.strictEqual(handleTaskMenuToggle({}, pencil), true);
+        const popup = anchor.querySelector(`[data-test-skedpal="task-menu-${panel}-panel"]`);
+        const options = popup.querySelectorAll("button");
+        assert.deepStrictEqual(options.map((button) => button.textContent), [...presets, "Custom...", "Clear"]);
+        assert.strictEqual(options.at(-2).dataset[`openTask${field}Picker`], task.id);
+        assert.strictEqual(options.at(-1).dataset[`setTask${field}`], task.id);
+        assert.strictEqual(options[0].focused, true);
+        assert.strictEqual(pencil.getAttribute("aria-expanded"), "true");
+        assert.strictEqual(popup.classList.contains("hidden"), false);
+        assert.strictEqual(moreActions.classList.contains("hidden"), true);
+
+        const dismiss = { key: "Escape", target: options[0], preventDefault() {this.defaultPrevented = true;} };
+        listeners.get("keydown")(dismiss);
+        assert.strictEqual(dismiss.defaultPrevented, true);
+        assert.strictEqual(pencil.focused, true);
+        assert.strictEqual(pencil.getAttribute("aria-expanded"), "false");
+        assert.deepStrictEqual(anchor.children, [pencil]);
+        assert.strictEqual(listeners.size, 0);
+
+        assert.strictEqual(handleTaskMenuToggle({}, pencil), true);
+        assert.strictEqual(handleTaskMenuToggle({}, pencil), true);
+        assert.deepStrictEqual(anchor.children, [pencil]);
+        assert.strictEqual(listeners.size, 0);
+      }
+    } finally {
+      closeTaskActionMenus();
+      state.tasksCache = originalTasks;
+    }
   });
 
   it("closes when toggled a second time and rejects invalid toggle actions", () => {

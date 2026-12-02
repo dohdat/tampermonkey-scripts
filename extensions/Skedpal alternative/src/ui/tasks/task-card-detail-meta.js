@@ -11,12 +11,11 @@ import { openTaskDetailRepeatModal } from "../repeat-task-detail.js";
 import { applyPrioritySelectColor, formatDateTime } from "../utils.js";
 import { buildReminderDetailItem } from "./task-card-details.js";
 import {
-  buildDeadlineDetailItem,
+  buildDateDetailItem,
   buildDurationDetailItem,
   buildMinBlockDetailItem,
   buildPriorityDetailItem,
   buildRepeatDetailItem,
-  buildStartFromDetailItem,
   buildSubtaskScheduleDetailItem,
   buildTimeMapDetailItem
 } from "./task-card-detail-edit.js";
@@ -76,40 +75,16 @@ function appendReminderDetailItem(meta, task) {
   }
 }
 
-function appendDeadlineDetailItem(meta, task, cleanupFns, disableInteractions) {
-  if (!task.deadline) {return;}
-  const deadlineDetail = buildDeadlineDetailItem({
+function appendDateDetailItem(meta, task, field, iconSvg, disableInteractions) {
+  const item = buildDateDetailItem({
     task,
+    field,
     buildDetailItemElement,
-    iconSvg: detailFlagIconSvg,
+    iconSvg,
     formatDateTime,
-    onClear: () => updateTaskDetailField(task, { deadline: null }),
     disableInteractions
   });
-  if (deadlineDetail.item) {
-    meta.appendChild(deadlineDetail.item);
-    if (!disableInteractions) {
-      cleanupFns.push(deadlineDetail.cleanup);
-    }
-  }
-}
-
-function appendStartFromDetailItem(meta, task, cleanupFns, disableInteractions) {
-  if (!task.startFrom) {return;}
-  const startFromDetail = buildStartFromDetailItem({
-    task,
-    buildDetailItemElement,
-    iconSvg: detailClockIconSvg,
-    formatDateTime,
-    onClear: () => updateTaskDetailField(task, { startFrom: null }),
-    disableInteractions
-  });
-  if (startFromDetail.item) {
-    meta.appendChild(startFromDetail.item);
-    if (!disableInteractions) {
-      cleanupFns.push(startFromDetail.cleanup);
-    }
-  }
+  if (item) {meta.appendChild(item);}
 }
 
 function appendDerivedStartFromDetailItem(meta, derivedStartFrom) {
@@ -345,8 +320,8 @@ export function buildTaskMeta(
   meta.setAttribute("data-test-skedpal", "task-meta");
   const cleanupFns = [];
   appendReminderDetailItem(meta, task);
-  appendDeadlineDetailItem(meta, task, cleanupFns, disableInteractions);
-  appendStartFromDetailItem(meta, task, cleanupFns, disableInteractions);
+  appendDateDetailItem(meta, task, "deadline", detailFlagIconSvg, disableInteractions);
+  appendDateDetailItem(meta, task, "startFrom", detailClockIconSvg, disableInteractions);
   if (!task.startFrom) {
     appendDerivedStartFromDetailItem(meta, derivedStartFrom);
   }

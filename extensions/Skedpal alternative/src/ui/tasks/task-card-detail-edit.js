@@ -11,7 +11,7 @@ import {
 } from "../constants.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
-import { buildTaskDetailClearButton, buildTaskDetailSelect } from "./task-card-detail-controls.js";
+import { buildTaskDetailDateButton, buildTaskDetailSelect } from "./task-card-detail-controls.js";
 import {
   buildDurationUpdatePayload,
   buildMinBlockUpdatePayload,
@@ -482,88 +482,38 @@ export function buildSubtaskScheduleDetailItem({
   };
 }
 
-export function buildStartFromDetailItem({
+export function buildDateDetailItem({
   task,
+  field,
   buildDetailItemElement,
   iconSvg,
   formatDateTime,
-  onClear,
   disableInteractions = false
 }) {
-  if (!task.startFrom) {return { item: null, cleanup: () => {} };}
+  const date = task[field];
+  if (!date) {return null;}
+  const isStartFrom = field === "startFrom";
+  const key = isStartFrom ? "start-from" : "deadline";
   const { item, valueEl } = buildDetailItemElement({
-    key: "start-from",
-    label: "Start",
+    key,
+    label: isStartFrom ? "Start" : "Due",
     iconSvg,
-    valueTestId: "task-start-from"
+    valueTestId: `task-${key}`
   });
+  item.setAttribute("data-task-date-menu-anchor", "true");
   valueEl.textContent = "";
   valueEl.classList.add("task-details__value--date");
   const valueWrap = document.createElement("span");
   valueWrap.className = "task-detail-value-wrap";
-  valueWrap.setAttribute("data-test-skedpal", "task-start-from-value");
-  valueWrap.textContent = formatDateTime(task.startFrom);
-  const clearBtn = buildTaskDetailClearButton("Clear start from", "task-start-from-clear");
+  valueWrap.setAttribute("data-test-skedpal", `task-${key}-value`);
+  valueWrap.textContent = formatDateTime(date);
   valueEl.appendChild(valueWrap);
-  valueEl.appendChild(clearBtn);
-
-  function handleClearClick(event) {
-    event.preventDefault();
-    onClear();
-  }
-
-  if (!disableInteractions) {
-    clearBtn.addEventListener("click", handleClearClick);
-  }
-
-  return {
-    item,
-    cleanup: () => {
-      if (disableInteractions) {return;}
-      clearBtn.removeEventListener("click", handleClearClick);
-    }
-  };
-}
-
-export function buildDeadlineDetailItem({
-  task,
-  buildDetailItemElement,
-  iconSvg,
-  formatDateTime,
-  onClear,
-  disableInteractions = false
-}) {
-  if (!task.deadline) {return { item: null, cleanup: () => {} };}
-  const { item, valueEl } = buildDetailItemElement({
-    key: "deadline",
-    label: "Due",
-    iconSvg,
-    valueTestId: "task-deadline"
-  });
-  valueEl.textContent = "";
-  valueEl.classList.add("task-details__value--date");
-  const valueWrap = document.createElement("span");
-  valueWrap.className = "task-detail-value-wrap";
-  valueWrap.setAttribute("data-test-skedpal", "task-deadline-value");
-  valueWrap.textContent = formatDateTime(task.deadline);
-  const clearBtn = buildTaskDetailClearButton("Clear deadline", "task-deadline-clear");
-  valueEl.appendChild(valueWrap);
-  valueEl.appendChild(clearBtn);
-
-  function handleClearClick(event) {
-    event.preventDefault();
-    onClear();
-  }
-
-  if (!disableInteractions) {
-    clearBtn.addEventListener("click", handleClearClick);
-  }
-
-  return {
-    item,
-    cleanup: () => {
-      if (disableInteractions) {return;}
-      clearBtn.removeEventListener("click", handleClearClick);
-    }
-  };
+  valueEl.appendChild(buildTaskDetailDateButton({
+    label: isStartFrom ? "Edit start from" : "Edit deadline",
+    testId: `task-${key}-edit`,
+    panelKey: isStartFrom ? "start-from" : "due",
+    taskId: task.id,
+    disabled: disableInteractions
+  }));
+  return item;
 }

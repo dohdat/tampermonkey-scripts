@@ -460,6 +460,18 @@ export function buildMinDurationTaskMenuItem(task) {
   return buildTaskActionSubmenuItem(toggle, panel, "min-duration");
 }
 
+export function buildTaskDateMenuPanel(task, panelKey) {
+  const isStartFrom = panelKey === "start-from";
+  const testPrefix = `task-menu-${panelKey}`;
+  return buildTaskActionSubmenuPanel(panelKey, `${testPrefix}-panel`, buildDateTaskMenuOptions({
+    task,
+    field: isStartFrom ? "startFrom" : "deadline",
+    datasetKey: isStartFrom ? "setTaskStartFrom" : "setTaskDeadline",
+    valueKey: isStartFrom ? "startFromValue" : "deadlineValue",
+    testPrefix
+  }));
+}
+
 export function buildStartFromTaskMenuItem(task) {
   const toggle = buildTaskActionSubmenuToggle({
     label: "Start from",
@@ -468,18 +480,7 @@ export function buildStartFromTaskMenuItem(task) {
     testAttr: "task-menu-start-from",
     summary: getDateTaskMenuSummary(task.startFrom)
   });
-  const panel = buildTaskActionSubmenuPanel(
-    "start-from",
-    "task-menu-start-from-panel",
-    buildDateTaskMenuOptions({
-      task,
-      field: "startFrom",
-      datasetKey: "setTaskStartFrom",
-      valueKey: "startFromValue",
-      testPrefix: "task-menu-start-from"
-    })
-  );
-  return buildTaskActionSubmenuItem(toggle, panel, "start-from");
+  return buildTaskActionSubmenuItem(toggle, buildTaskDateMenuPanel(task, "start-from"), "start-from");
 }
 
 export function buildDueTaskMenuItem(task) {
@@ -490,18 +491,7 @@ export function buildDueTaskMenuItem(task) {
     testAttr: "task-menu-due",
     summary: getDateTaskMenuSummary(task.deadline)
   });
-  const panel = buildTaskActionSubmenuPanel(
-    "due",
-    "task-menu-due-panel",
-    buildDateTaskMenuOptions({
-      task,
-      field: "deadline",
-      datasetKey: "setTaskDeadline",
-      valueKey: "deadlineValue",
-      testPrefix: "task-menu-due"
-    })
-  );
-  return buildTaskActionSubmenuItem(toggle, panel, "due");
+  return buildTaskActionSubmenuItem(toggle, buildTaskDateMenuPanel(task, "due"), "due");
 }
 
 export function buildMoveTaskMenuItem(task, settings = {}) {

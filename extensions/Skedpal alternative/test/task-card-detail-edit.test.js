@@ -8,11 +8,10 @@ import {
   buildMinBlockDetailItem,
   buildTimeMapDetailItem,
   buildSubtaskScheduleDetailItem,
-  buildStartFromDetailItem,
-  buildDeadlineDetailItem,
+  buildDateDetailItem,
   buildRepeatDetailItem
 } from "../src/ui/tasks/task-card-detail-edit.js";
-import { closeIconSvg, PRIORITY_MIN } from "../src/ui/constants.js";
+import { closeIconSvg, editIconSvg, PRIORITY_MIN } from "../src/ui/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -748,64 +747,34 @@ describe("task card detail edit builders", () => {
     console.error = originalError;
   });
 
-  it("builds start and deadline detail items", () => {
-    let cleared = 0;
-    const task = { startFrom: "2026-02-01T09:00:00.000Z", deadline: "2026-02-02T10:00:00.000Z" };
-    const startResult = buildStartFromDetailItem({
-      task,
-      buildDetailItemElement,
-      iconSvg: "<svg />",
-      formatDateTime: (value) => value,
-      onClear: () => {
-        cleared += 1;
-      }
-    });
-    const startButton = startResult.item.valueEl.children[1];
-    assert.ok(startResult.item.valueEl.classList.contains("task-details__value--date"));
-    assert.strictEqual(startButton.attributes["aria-label"], "Clear start from");
-    assert.strictEqual(startButton.children[0].innerHTML, closeIconSvg);
-    const startHandlers = [...(startButton._handlers.get("click") || [])];
-    startHandlers[0]({ preventDefault: () => {} });
-    startResult.cleanup();
-    assert.strictEqual(startButton._handlers.get("click").size, 0);
-
-    const deadlineResult = buildDeadlineDetailItem({
-      task,
-      buildDetailItemElement,
-      iconSvg: "<svg />",
-      formatDateTime: (value) => value,
-      onClear: () => {
-        cleared += 1;
-      }
-    });
-    const deadlineButton = deadlineResult.item.valueEl.children[1];
-    assert.ok(deadlineResult.item.valueEl.classList.contains("task-details__value--date"));
-    assert.strictEqual(deadlineButton.children[0].innerHTML, closeIconSvg);
-    const deadlineHandlers = [...(deadlineButton._handlers.get("click") || [])];
-    deadlineHandlers[0]({ preventDefault: () => {} });
-    deadlineResult.cleanup();
-
-    assert.strictEqual(cleared, 2);
+  it("builds pencil buttons for the matching date menus", () => {
+    const task = { id: "task-1", startFrom: "2026-02-01T09:00:00.000Z", deadline: "2026-02-02T10:00:00.000Z" };
+    for (const [field, panel, label] of [["startFrom", "start-from", "Edit start from"], ["deadline", "due", "Edit deadline"]]) {
+      const { valueEl } = buildDateDetailItem({
+        task,
+        field,
+        buildDetailItemElement,
+        iconSvg: "<svg />",
+        formatDateTime: (value) => value
+      });
+      const [date, button] = valueEl.children;
+      assert.ok(valueEl.classList.contains("task-details__value--date"));
+      assert.strictEqual(date.textContent, task[field]);
+      assert.strictEqual(button.children[0].innerHTML, editIconSvg);
+      assert.strictEqual(button.attributes["aria-label"], label);
+      assert.strictEqual(button.attributes["aria-haspopup"], "menu");
+      assert.strictEqual(button.attributes["aria-expanded"], "false");
+      assert.strictEqual(button.dataset.taskDateMenu, panel);
+      assert.strictEqual(button.dataset.taskDateMenuTaskId, task.id);
+      assert.strictEqual(button.disabled, false);
+    }
   });
 
   it("returns empty detail items when values are missing", () => {
     const task = { startFrom: "", deadline: "" };
-    const startResult = buildStartFromDetailItem({
-      task,
-      buildDetailItemElement,
-      iconSvg: "<svg />",
-      formatDateTime: (value) => value,
-      onClear: () => {}
-    });
-    const deadlineResult = buildDeadlineDetailItem({
-      task,
-      buildDetailItemElement,
-      iconSvg: "<svg />",
-      formatDateTime: (value) => value,
-      onClear: () => {}
-    });
-    assert.strictEqual(startResult.item, null);
-    assert.strictEqual(deadlineResult.item, null);
+    for (const field of ["startFrom", "deadline"]) {
+      assert.strictEqual(buildDateDetailItem({ task, field }), null);
+    }
   });
 
   it("builds repeat detail items when repeating", () => {
@@ -872,22 +841,17 @@ describe("task card detail edit builders", () => {
       startFrom: "2026-02-01T09:00:00.000Z",
       deadline: "2026-02-02T10:00:00.000Z"
     };
-    const startResult = buildStartFromDetailItem({
-      task,
-      buildDetailItemElement,
-      iconSvg: "<svg />",
-      formatDateTime: (value) => value,
-      onClear: () => {},
-      disableInteractions: true
-    });
-    const deadlineResult = buildDeadlineDetailItem({
-      task,
-      buildDetailItemElement,
-      iconSvg: "<svg />",
-      formatDateTime: (value) => value,
-      onClear: () => {},
-      disableInteractions: true
-    });
+    for (const field of ["startFrom", "deadline"]) {
+      const { valueEl } = buildDateDetailItem({
+        task,
+        field,
+        buildDetailItemElement,
+        iconSvg: "<svg />",
+        formatDateTime: (value) => value,
+        disableInteractions: true
+      });
+      assert.strictEqual(valueEl.children[1].disabled, true);
+    }
     const repeatResult = buildRepeatDetailItem({
       buildDetailItemElement,
       iconSvg: "<svg />",
@@ -896,8 +860,6 @@ describe("task card detail edit builders", () => {
       onClear: () => {},
       disableInteractions: true
     });
-    startResult.cleanup();
-    deadlineResult.cleanup();
     repeatResult.cleanup();
   });
 

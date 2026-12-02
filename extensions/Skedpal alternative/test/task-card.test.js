@@ -940,8 +940,8 @@ describe("task card", () => {
     assert.ok(findByTestAttr(card, "task-detail-priority-select"));
     assert.ok(findByTestAttr(card, "task-detail-duration-select"));
     assert.ok(findByTestAttr(card, "task-detail-timemap-select"));
-    assert.ok(findByTestAttr(card, "task-start-from-clear"));
-    assert.ok(findByTestAttr(card, "task-deadline-clear"));
+    assert.ok(findByTestAttr(card, "task-start-from-edit"));
+    assert.ok(findByTestAttr(card, "task-deadline-edit"));
     assert.ok(findByTestAttr(card, "task-repeat-clear"));
   });
 
@@ -1202,7 +1202,7 @@ describe("task card", () => {
     assert.ok(findByTestAttr(card, "task-summary-future-start"));
     assert.ok(start);
     assert.ok(value.textContent.includes(String(futureEarlierStart.getFullYear())));
-    assert.strictEqual(findByTestAttr(card, "task-start-from-clear"), null);
+    assert.strictEqual(findByTestAttr(card, "task-start-from-edit"), null);
   });
 
   it("uses priority colors for task backgrounds when selected", () => {

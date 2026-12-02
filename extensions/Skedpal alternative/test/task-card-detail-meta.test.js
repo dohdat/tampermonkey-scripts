@@ -223,7 +223,7 @@ describe("task card detail meta", () => {
     assert.ok(start);
     assert.ok(value);
     assert.ok(value.textContent.includes("2026"));
-    assert.strictEqual(findByTestAttr(meta, "task-start-from-clear"), null);
+    assert.strictEqual(findByTestAttr(meta, "task-start-from-edit"), null);
     assert.strictEqual(
       value.attributes["data-skedpal-tooltip"],
       "Subtasks start on different dates. Earliest: Sat, Feb 14"

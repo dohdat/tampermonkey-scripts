@@ -15,6 +15,7 @@ import {
   UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX
 } from "../constants.js";
 import { mountTaskActionMenuItems } from "./task-card-actions-menu.js";
+import { buildTaskDateMenuPanel } from "./task-action-menu-submenus.js";
 import { resetTaskMenuMovePanelFilter } from "./task-menu-move-search.js";
 import { selectSingleTask } from "./task-selection-utils.js";
 
@@ -281,6 +282,10 @@ function createTaskMenuHandlers(taskId, options = {}) {
         return;
       }
       closeTaskActionMenus();
+      if (options.focusToggleOnEscape) {
+        event.preventDefault();
+        scopedToggle?.focus({ preventScroll: true });
+      }
       return;
     }
     const actionButton = getMenuActionButton(menu, key);
@@ -293,10 +298,10 @@ function createTaskMenuHandlers(taskId, options = {}) {
 }
 
 function setupTaskMenuListeners(taskId, options = {}) {
-  const { menu, toggleBtn, releaseItems } = options;
+  const { menu, toggleBtn, releaseItems, onClose, focusToggleOnEscape = false } = options;
   const { onTaskMenuPointerDown, onTaskMenuKeyDown } = createTaskMenuHandlers(taskId, options);
   document.addEventListener("pointerdown", onTaskMenuPointerDown, true);
-  document.addEventListener("keydown", onTaskMenuKeyDown);
+  document.addEventListener("keydown", onTaskMenuKeyDown, focusToggleOnEscape);
   const ownerDocument = menu.ownerDocument;
   const ownerWindow = ownerDocument?.defaultView;
   let observer;
@@ -308,7 +313,7 @@ function setupTaskMenuListeners(taskId, options = {}) {
   }
   state.taskMenuCleanup = () => {
     document.removeEventListener("pointerdown", onTaskMenuPointerDown, true);
-    document.removeEventListener("keydown", onTaskMenuKeyDown);
+    document.removeEventListener("keydown", onTaskMenuKeyDown, focusToggleOnEscape);
     observer?.disconnect();
     closeTaskActionSubmenus(menu);
     menu.classList.add("hidden");
@@ -316,6 +321,7 @@ function setupTaskMenuListeners(taskId, options = {}) {
     setTaskMenuOpenState(menu, false);
     toggleBtn?.setAttribute("aria-expanded", "false");
     releaseItems?.();
+    onClose?.();
     const header = menu.closest?.('[data-test-skedpal="task-title-row"]');
     const card = header?.closest('[data-test-skedpal="task-card"]');
     queueMicrotask(() => {
@@ -356,7 +362,7 @@ export function openTaskActionMenu(taskId, options = {}) {
   );
   setTaskMenuOpenState(menu, true);
   toggleBtn?.setAttribute("aria-expanded", "true");
-  setupTaskMenuListeners(taskId, { menu, toggleBtn, releaseItems });
+  setupTaskMenuListeners(taskId, { ...options, menu, toggleBtn, releaseItems });
   return true;
 }
 
@@ -412,7 +418,34 @@ function handleMenuToggleActionForButton(btn) {
   return true;
 }
 
+function handleTaskDateMenuToggle(btn) {
+  const { taskDateMenu: panelKey, taskDateMenuTaskId: taskId } = btn.dataset;
+  const anchor = btn.closest("[data-task-date-menu-anchor]");
+  const task = state.tasksCache.find((entry) => entry.id === taskId);
+  if (btn.disabled || !anchor || !task) {return false;}
+  if (btn.getAttribute("aria-expanded") === "true") {
+    closeTaskActionMenus();
+    return true;
+  }
+
+  const menu = buildTaskDateMenuPanel(task, panelKey);
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", btn.getAttribute("aria-label"));
+  const options = menu.querySelectorAll("button");
+  options.forEach((option) => option.setAttribute("role", "menuitem"));
+  anchor.appendChild(menu);
+  openTaskActionMenu(taskId, {
+    menu,
+    toggleBtn: btn,
+    focusToggleOnEscape: true,
+    onClose: () => menu.remove()
+  });
+  options[0]?.focus({ preventScroll: true });
+  return true;
+}
+
 export function handleTaskMenuToggle(action, btn) {
+  if (btn?.dataset?.taskDateMenu) {return handleTaskDateMenuToggle(btn);}
   if (action.taskMenuToggleId === undefined) {return false;}
   if (handleMenuToggleActionForButton(btn)) {return true;}
   return handleMenuToggleAction(action);

@@ -235,6 +235,7 @@ body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-
 #date-picker-modal .task-modal__title{font-size:var(--font-size-lg);color:var(--color-slate-100)}
 .date-picker-subtitle{margin-top:var(--space-0-15);font-size:var(--font-size-sm);color:var(--color-slate-400)}
 #date-picker-modal .date-picker-body{display:grid;gap:var(--space-1);align-items:start;scrollbar-width:thin}
+.date-picker-main{display:grid;gap:var(--space-0-65);min-width:0}
 .date-picker-calendar,.date-picker-quick{display:grid;gap:var(--space-0-45);min-width:0}
 .date-picker-quick{gap:var(--space-0-65);border-top:var(--size-1px) solid var(--task-form-divider);padding-top:var(--space-0-65)}
 .date-picker-card-title{margin:0 0 var(--space-0-15);padding-inline:var(--space-0-35);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);color:var(--color-slate-400)}
@@ -994,6 +995,30 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .date-picker-deadline-notification .task-form-property-group__title{margin:0}
 .date-picker-deadline-notification .field-input{box-shadow:none}
 .date-picker-deadline-notification.hidden{display:none}
+.date-picker-reminder-repeat{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-0-45) var(--space-0-75);min-width:0;margin-top:var(--space-0-65);font-size:var(--font-size-sm);color:var(--color-slate-300)}
+.date-picker-reminder-repeat[hidden]{display:none}
+.date-picker-reminder-modes{display:inline-flex;max-width:100%;gap:var(--size-2px);padding:var(--size-2px);border-radius:var(--radius-ui-sm);background:var(--task-form-value-hover)}
+.date-picker-reminder-modes label{position:relative;min-width:0;cursor:pointer}
+.date-picker-reminder-modes label>span{display:flex;align-items:center;justify-content:center;min-height:var(--size-26px);padding-inline:var(--space-0-55);border-radius:var(--radius-ui-sm);color:var(--color-slate-300);font-weight:var(--font-weight-medium);white-space:nowrap}
+.date-picker-reminder-modes label:hover>span{background:var(--dropdown-hover);color:var(--color-slate-100)}
+.date-picker-reminder-modes input:checked+span{background:rgba(var(--color-lime-400-rgb),.16);color:var(--color-lime-300)}
+.date-picker-reminder-modes input:focus-visible+span{outline:var(--size-2px) solid var(--color-sky-400);outline-offset:calc(var(--size-2px) * -1)}
+.date-picker-reminder-interval{display:none;align-items:center;gap:var(--space-0-45);font-size:var(--font-size-sm);color:var(--color-slate-300)}
+.date-picker-reminder-interval .field-input{width:var(--size-70px);min-width:0;height:var(--size-30px);padding:0 var(--space-0-45)}
+#date-picker-modal .date-picker-reminder-interval .field-stepper{opacity:1}
+.date-picker-reminder-preview{display:none}
+.date-picker-reminder-message{border-top:var(--size-1px) solid var(--task-form-divider);padding-top:var(--space-0-45)}
+.date-picker-reminder-message textarea{display:none;resize:vertical;margin-top:var(--space-0-25)}
+.date-picker-reminder-message:has(input:checked) textarea{display:block}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked){align-items:flex-start;container-type:size}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked) .date-picker-panel{margin-block-start:calc((100cqh - var(--date-picker-one-time-height,100cqh)) / 2)}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked) .date-picker-header__text{display:grid;min-width:0}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked) :is(#date-picker-summary-value,.date-picker-reminder-preview){grid-area:2/1}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked) #date-picker-summary-value{visibility:hidden}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked) .date-picker-reminder-preview{display:block}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked) .date-picker-body{grid-template-columns:minmax(0,1fr)}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked) :is(.date-picker-calendar,.date-picker-quick){display:none}
+#date-picker-modal:has(.date-picker-reminder-repeat:not([hidden]) input[value="repeat"]:checked) .date-picker-reminder-interval{display:flex}
 .task-deadline-notification-row{display:flex;align-items:center;gap:var(--space-0-35);width:max-content;max-width:100%}
 .task-deadline-notification-row [data-test-skedpal="task-deadline-notification-icon"]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 18px;width:18px}
 .task-deadline-notification-row .field-input{width:100%;height:30px;min-height:30px;border-radius:var(--radius-ui-sm);padding-top:0;padding-bottom:0;font-size:var(--font-size-xs);line-height:1}
@@ -1874,6 +1899,7 @@ select.task-detail-select.task-timemap-select{field-sizing:content;max-inline-si
 .notification-center [data-test-skedpal="notification-center-task-row"]{position:relative;display:grid;grid-template-columns:var(--size-26px) minmax(0,1fr);align-items:center;gap:var(--space-0-55);width:100%;min-width:0;max-width:100%}
 .notification-center [data-test-skedpal="notification-center-task-unread-dot"]{position:absolute;right:var(--space-0-45);bottom:var(--space-0-45);z-index:2}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-shell{width:100%;min-width:0;overflow:hidden;padding-left:0}
+.notification-center__reminder-message{padding-block:var(--space-0-25);font-size:var(--font-size-sm);color:var(--color-slate-300);white-space:pre-wrap;overflow-wrap:anywhere}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-card-surface{position:relative;width:100%;min-width:0;overflow:hidden;padding:var(--space-0-25) var(--space-0-45)!important}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-drag-handle{display:none}
 .notification-center [data-test-skedpal="notification-center-task-row"] .task-title-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:var(--space-0-25);width:100%;min-height:var(--size-26px);overflow:hidden}
@@ -3066,9 +3092,6 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .task-reminder-accept-btn:hover{background:rgba(var(--color-lime-400-rgb),.1);color:var(--color-lime-300)}
 .task-reminder-accept-btn--accepted{position:relative;color:var(--color-lime-300);background:rgba(var(--color-lime-400-rgb),.16)}
 .task-reminder-accept-btn--accepted::after{content:"Accepted";position:absolute;right:50%;bottom:calc(100% + var(--space-0-45));transform:translateX(50%);z-index:var(--z-tooltip);border:var(--size-1px) solid rgba(var(--color-lime-400-rgb),.26);border-radius:var(--radius-ui-sm);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));padding:var(--space-0-35) var(--space-0-55);color:var(--color-lime-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:1;white-space:nowrap;box-shadow:var(--shadow-tooltip);pointer-events:none}
-.task-reminder-clear-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-18px);height:var(--size-18px);border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--size-999px);padding:0;color:var(--color-slate-300);background:transparent;transition:border-color var(--motion-base) ease,color var(--motion-base) ease,background-color var(--motion-base) ease}
-.task-reminder-clear-btn svg{width:var(--size-10px);height:var(--size-10px)}
-.task-reminder-clear-btn:hover{border-color:rgba(var(--color-red-400-rgb),.5);background:rgba(var(--color-red-400-rgb),.1);color:var(--color-red-300)}
 .priority-text{font-weight:var(--font-weight-semibold)}
 .priority-text[data-priority="1"]{color:var(--color-priority-1)}
 .priority-text[data-priority="2"]{color:var(--color-priority-2)}

@@ -2,7 +2,7 @@ import { saveTask } from "../../data/db.js";
 import { MS_PER_DAY, MS_PER_SECOND, REMINDER_DAY_OPTIONS, REMINDER_PANEL_FOCUS_DELAY_MS, REMINDER_CADENCE_REPEAT, SORT_AFTER, SORT_BEFORE, domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { showNotificationBanner, hideNotificationBanner, showUndoBanner, syncNotificationToggleState } from "../notifications.js";
-import { normalizeReminders, buildReminderTaskUpdates, removeReminderEntry, resolveReminderOnDismiss } from "./task-reminders-helpers.js";
+import { normalizeReminders, buildReminderTaskUpdates, getRemindersAfterClear, removeReminderEntry, resolveReminderOnDismiss } from "./task-reminders-helpers.js";
 import { buildPendingReminderEntries } from "./task-reminder-preview.js";
 import { buildExistingReminderRow, buildPendingReminderRow } from "./task-reminder-modal-rows.js";
 import { applyReminderPanelPosition, resetReminderPanelPosition, resolveReminderAnchorFromEvent } from "./task-reminder-modal-position.js";
@@ -635,11 +635,10 @@ export function cleanupTaskReminderModal() {
 export async function clearTaskReminders(taskId, options = {}) {
   const { reloadTasksFn, saveTaskFn, showUndoBannerFn } = resolveReminderPersistenceDependencies(options);
   const task = state.tasksCache.find((entry) => entry.id === taskId);
-  if (!task) {return false;}
-  const reminders = Array.isArray(task.reminders) ? task.reminders : [];
-  if (!reminders.length) {return false;}
+  const keptReminders = getRemindersAfterClear(task, options.preserveDeadlineReminders);
+  if (!keptReminders) {return false;}
   const snapshot = JSON.parse(JSON.stringify(task));
-  await saveTaskFn({ ...task, reminders: [] });
+  await saveTaskFn({ ...task, reminders: keptReminders });
   await reloadTasksFn();
   showUndoBannerFn("Reminders cleared", async () => {
     await saveTaskFn(snapshot);

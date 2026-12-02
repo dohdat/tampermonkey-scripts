@@ -1,16 +1,26 @@
 import {
-  openTaskReminderModal,
   dismissOverdueTaskReminders,
   clearTaskReminders
 } from "./task-reminders.js";
 import { acceptTaskReminder } from "./task-reminder-accept.js";
+import { addQuickTaskReminder } from "./task-quick-reminder.js";
+
+export function parseTaskReminderAction(dataset) {
+  return {
+    addTaskReminderId: dataset.addTaskReminder,
+    reminderOffsetDays: dataset.reminderOffsetDays,
+    openTaskReminderPickerId: dataset.openTaskReminderPicker,
+    dismissReminderTaskId: dataset.dismissReminder,
+    dismissReminderSource: dataset.dismissReminderSource,
+    acceptReminderTaskId: dataset.acceptReminder,
+    acceptReminderId: dataset.acceptReminderId,
+    clearRemindersTaskId: dataset.clearReminders,
+    preserveDeadlineReminders: dataset.preserveDeadlineReminders === "true"
+  };
+}
 
 function resolveReminderActionDependencies(options = {}) {
   return {
-    openTaskReminderModalFn:
-      typeof options.openTaskReminderModalFn === "function"
-        ? options.openTaskReminderModalFn
-        : openTaskReminderModal,
     dismissOverdueTaskRemindersFn:
       typeof options.dismissOverdueTaskRemindersFn === "function"
         ? options.dismissOverdueTaskRemindersFn
@@ -23,7 +33,7 @@ function resolveReminderActionDependencies(options = {}) {
 }
 
 export function hasReminderAction(action) {
-  return Boolean(action.remindTaskId || action.dismissReminderTaskId ||
+  return Boolean(action.addTaskReminderId || action.dismissReminderTaskId ||
     action.acceptReminderTaskId || action.clearRemindersTaskId);
 }
 
@@ -54,11 +64,13 @@ async function handleAcceptReminderAction(action, options, deps) {
 }
 
 export async function handleReminderAction(action, options = {}) {
-  const deps = resolveReminderActionDependencies(options);
-  if (action.remindTaskId) {
-    deps.openTaskReminderModalFn(action.remindTaskId, { event: options.event });
+  if (action.addTaskReminderId) {
+    options.closeTaskActionMenusFn?.();
+    const addReminder = options.addQuickTaskReminderFn || addQuickTaskReminder;
+    await addReminder(action.addTaskReminderId, { offsetDays: action.reminderOffsetDays });
     return;
   }
+  const deps = resolveReminderActionDependencies(options);
   if (action.dismissReminderTaskId) {
     await deps.dismissOverdueTaskRemindersFn(action.dismissReminderTaskId, {
       source: action.dismissReminderSource
@@ -69,5 +81,7 @@ export async function handleReminderAction(action, options = {}) {
     await handleAcceptReminderAction(action, options, deps);
     return;
   }
-  await deps.clearTaskRemindersFn(action.clearRemindersTaskId);
+  await deps.clearTaskRemindersFn(action.clearRemindersTaskId, {
+    preserveDeadlineReminders: action.preserveDeadlineReminders
+  });
 }

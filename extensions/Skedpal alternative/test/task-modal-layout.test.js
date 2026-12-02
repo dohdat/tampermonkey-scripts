@@ -32,6 +32,21 @@ describe("occurrence picker layout", () => {
 });
 
 describe("reminder modal layout", () => {
+  it("groups the message switch with both reminder schedules before the quick dates", () => {
+    for (const markup of readTaskModalMarkupSources()) {
+      const main = markup.match(/data-test-skedpal="date-picker-main">([\s\S]+?)<section class="date-picker-quick"/)?.[1];
+      assert.ok(main);
+      assert.match(main, /data-test-skedpal="date-picker-time-section"[\s\S]+?data-test-skedpal="date-picker-reminder-interval"[\s\S]+?data-test-skedpal="date-picker-reminder-message" hidden/);
+      assert.match(markup, /<input[^>]*role="switch" data-test-skedpal="date-picker-reminder-message-toggle"/);
+      assert.match(markup, /<textarea[^>]*data-test-skedpal="date-picker-reminder-message-input"/);
+    }
+    const styles = readProjectFile("styles", "tailwind.input.css");
+    assert.match(styles, /input\[value="repeat"\]:checked\) :is\(\.date-picker-calendar,\.date-picker-quick\)\{display:none\}/);
+    assert.match(styles, /\.date-picker-panel\{margin-block-start:[^}]*var\(--date-picker-one-time-height,/);
+    assert.match(styles, /input\[value="repeat"\]:checked\) \.date-picker-reminder-interval\{display:flex\}/);
+    assert.match(styles, /#date-picker-modal \.date-picker-reminder-interval \.field-stepper\{opacity:1\}/);
+  });
+
   it("shows both reminder types and keeps the save action outside the scrolling form", () => {
     const [index, partial] = readTaskModalMarkupSources().map((markup) =>
       markup.match(/^<div\s+id="task-reminder-modal"[\s\S]+?^<\/div>/m)?.[0]

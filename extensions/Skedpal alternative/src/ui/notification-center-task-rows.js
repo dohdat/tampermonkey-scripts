@@ -24,6 +24,7 @@ import { state } from "./state/page-state.js";
 import { getMissedTaskRows } from "./report.js";
 import { renderTaskCard } from "./tasks/task-card.js";
 import { formatDueSoonDeadlineDate } from "./tasks/task-reminder-notification-summary.js";
+import { normalizeReminderMessage } from "./tasks/task-reminders-helpers.js";
 import { buildOverdueDeadlineSummary } from "./notification-overdue-deadline.js";
 import {
   getStaleOneOffAgeDays,
@@ -295,6 +296,19 @@ function appendNotificationTaskSummary(card, row) {
   actionsWrap.appendChild(buildNotificationTaskSummaryRow(row));
 }
 
+function appendNotificationReminderMessages(card, messages = []) {
+  if (!messages.length) {return;}
+  const surface = card.querySelector("[data-test-skedpal='task-card-surface']");
+  if (!surface) {return;}
+  messages.forEach((message) => {
+    const detail = document.createElement("p");
+    detail.className = "notification-center__reminder-message";
+    detail.setAttribute("data-test-skedpal", "notification-center-reminder-message");
+    detail.textContent = message;
+    surface.appendChild(detail);
+  });
+}
+
 function buildReminderNotificationRow(task, summary = {}) {
   const taskId = toText(task?.id, `reminder-task-${Date.now()}`);
   const earliestTime = Number(summary.earliestTime);
@@ -321,6 +335,7 @@ function buildReminderNotificationRow(task, summary = {}) {
     subsectionLabel: getSubsectionLabel(task?.section, task?.subsection, state.settingsCache),
     notificationTypes: getReminderNotificationTypes(summary),
     notificationSummaryTexts: buildReminderNotificationSummaryTexts(summary),
+    notificationReminderMessages: summary.reminderMessages,
     notificationReminderCount: Number(summary.overdueReminderCount) || 0,
     notificationDeadlineNotificationCount: Number(summary.dueSoonNotificationCount) || 0,
     notificationCreatedAt:
@@ -353,6 +368,7 @@ function appendReminderSummary(existing, summary) {
   buildReminderNotificationSummaryTexts(summary).forEach((summaryText) => {
     appendNotificationSummary(existing, summaryText);
   });
+  existing.notificationReminderMessages = summary.reminderMessages;
   existing.notificationReminderCount =
     (Number(existing.notificationReminderCount) || 0) +
     (Number(summary.overdueReminderCount) || 0);
@@ -394,6 +410,7 @@ function buildStaleOneOffNotificationRow(task, nowTime, thresholdDays, ageTask =
 
 function buildTaskReminderNotificationSummary(task, nowTime) {
   const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
+  const messages = new Set();
   const summary = {
     overdueReminderCount: 0,
     dueSoonNotificationCount: 0,
@@ -415,10 +432,12 @@ function buildTaskReminderNotificationSummary(task, nowTime) {
       }
     } else {
       summary.overdueReminderCount += 1;
+      const message = normalizeReminderMessage(entry.message);
+      if (message) {messages.add(message);}
     }
     summary.earliestTime = Math.min(summary.earliestTime, remindTime);
   });
-  return summary;
+  return { ...summary, reminderMessages: [...messages] };
 }
 
 function appendOverdueDeadlineSummary(existing, summary) {
@@ -603,6 +622,7 @@ export function buildNotificationCenterTaskRow(row, context) {
   icon.dataset.notificationType = type;
   const card = renderTaskCard(row, context);
   appendNotificationTaskSummary(card, row);
+  appendNotificationReminderMessages(card, row.notificationReminderMessages);
   wrap.appendChild(icon);
   wrap.appendChild(card);
   return wrap;

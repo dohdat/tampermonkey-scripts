@@ -63,12 +63,13 @@ export function buildDetailItemElement({ key, label, iconSvg, extraClass = "", v
   return { item, valueEl };
 }
 
-function appendReminderDetailItem(meta, task) {
+function appendReminderDetailItem(meta, task, disableInteractions) {
   const reminderItem = buildReminderDetailItem({
     task,
     buildDetailItemElement,
     formatDateTime,
-    reminderIconSvg
+    reminderIconSvg,
+    disableInteractions
   });
   if (reminderItem) {
     meta.appendChild(reminderItem);
@@ -319,7 +320,7 @@ export function buildTaskMeta(
   meta.className = "task-details__grid";
   meta.setAttribute("data-test-skedpal", "task-meta");
   const cleanupFns = [];
-  appendReminderDetailItem(meta, task);
+  appendReminderDetailItem(meta, task, disableInteractions);
   appendDateDetailItem(meta, task, "deadline", detailFlagIconSvg, disableInteractions);
   appendDateDetailItem(meta, task, "startFrom", detailClockIconSvg, disableInteractions);
   if (!task.startFrom) {

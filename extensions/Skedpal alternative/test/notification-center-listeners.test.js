@@ -502,8 +502,10 @@ describe("notification center listeners", () => {
   it("closes only for notification actions that focus tasks or open modals", () => {
     const editButton = new FakeElement("button");
     editButton.dataset.edit = "task-4";
-    const remindButton = new FakeElement("button");
-    remindButton.dataset.remindTask = "task-4";
+    const customReminderButton = new FakeElement("button");
+    customReminderButton.dataset.openTaskReminderPicker = "task-4";
+    const quickReminderButton = new FakeElement("button");
+    quickReminderButton.dataset.addTaskReminder = "task-4";
     const zoomButton = new FakeElement("button");
     zoomButton.dataset.zoomTask = "task-4";
     const menuToggleButton = new FakeElement("button");
@@ -514,7 +516,8 @@ describe("notification center listeners", () => {
     completeButton.dataset.completeTask = "task-4";
 
     assert.strictEqual(shouldCloseNotificationCenterForButton(editButton), true);
-    assert.strictEqual(shouldCloseNotificationCenterForButton(remindButton), true);
+    assert.strictEqual(shouldCloseNotificationCenterForButton(customReminderButton), true);
+    assert.strictEqual(shouldCloseNotificationCenterForButton(quickReminderButton), false);
     assert.strictEqual(shouldCloseNotificationCenterForButton(zoomButton), true);
     assert.strictEqual(shouldCloseNotificationCenterForButton(menuToggleButton), false);
     assert.strictEqual(shouldCloseNotificationCenterForButton(detailsButton), false);

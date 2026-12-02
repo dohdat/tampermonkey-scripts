@@ -928,12 +928,13 @@
                 id="task-bulk-edit-reminder"
                 type="button"
                 class="task-bulk-edit-panel__footer-button"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-controls="task-bulk-edit-reminder-panel"
+                data-bulk-edit-popover-trigger="reminder"
                 data-test-skedpal="task-bulk-edit-reminder"
               >
-                <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="task-bulk-edit-reminder-icon">
-                  <path d="M5.5 8.5a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1a1 1 0 0 1-.85 1.5H5.05a1 1 0 0 1-.85-1.5l1.3-2.1V8.5Z"></path>
-                  <path d="M8 16.5a2 2 0 0 0 4 0" stroke-linecap="round"></path>
-                </svg>
+                <span aria-hidden="true" data-test-skedpal="task-bulk-edit-reminder-icon"></span>
                 <span data-test-skedpal="task-bulk-edit-reminder-label">Reminder</span>
               </button>
               <button

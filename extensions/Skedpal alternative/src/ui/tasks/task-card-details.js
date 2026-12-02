@@ -1,7 +1,6 @@
 import {
   CALENDAR_EVENT_NOTES_COPY_FEEDBACK_MS,
   TASK_NOTES_EDITOR_TEST_ATTR,
-  closeIconSvg,
   copyIconSvg,
   grammarSuccessIconSvg,
   moreHorizontalIconSvg,
@@ -21,6 +20,7 @@ import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
 import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
 import { setupTaskNotesFocus } from "./task-notes-focus.js";
 import { addTaskNotesGrammarButton } from "./task-notes-grammar.js";
+import { buildTaskDetailMenuButton } from "./task-card-detail-controls.js";
 
 function getTaskCreatedHelperText(task) {
   if (!task.createdAt) {return "";}
@@ -39,7 +39,7 @@ export function buildTaskCreatedHelper(task) {
   return helper;
 }
 
-export function buildReminderDetailItem({ task, buildDetailItemElement, formatDateTime, reminderIconSvg }) {
+export function buildReminderDetailItem({ task, buildDetailItemElement, formatDateTime, reminderIconSvg, disableInteractions = false }) {
   const reminders = Array.isArray(task.reminders) ? task.reminders : [];
   const activeReminders = reminders.filter((entry) => !entry.dismissedAt);
   if (!activeReminders.length) {return null;}
@@ -76,19 +76,16 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, formatDa
   acceptBtn.setAttribute("aria-label", "Accept reminder");
   acceptBtn.setAttribute("data-skedpal-tooltip", "Accept reminder");
   acceptBtn.setAttribute("data-test-skedpal", "task-reminder-accept");
-  const clearBtn = document.createElement("button");
-  clearBtn.type = "button";
-  clearBtn.className = "task-reminder-clear-btn";
-  clearBtn.dataset.clearReminders = task.id;
-  clearBtn.innerHTML = closeIconSvg.replace(
-    "<svg ",
-    '<svg data-test-skedpal="task-reminder-clear-icon" '
-  );
-  clearBtn.setAttribute("aria-label", "Clear reminders");
-  clearBtn.setAttribute("data-test-skedpal", "task-reminder-clear");
   valueEl.appendChild(label);
   valueEl.appendChild(acceptBtn);
-  valueEl.appendChild(clearBtn);
+  valueEl.appendChild(buildTaskDetailMenuButton({
+    anchor: item,
+    label: "Edit reminders",
+    testId: "task-reminder-edit",
+    panelKey: "remind",
+    taskId: task.id,
+    disabled: disableInteractions
+  }));
   return item;
 }
 

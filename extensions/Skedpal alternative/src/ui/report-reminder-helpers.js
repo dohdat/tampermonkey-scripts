@@ -1,4 +1,4 @@
-import { HOURS_PER_DAY, MINUTES_PER_HOUR, REMINDER_CADENCE_REPEAT } from "../constants.js";
+import { HOURS_PER_DAY, MINUTES_PER_HOUR, REMINDER_CADENCE_REPEAT, TASK_DATED_REMINDER_SOURCE } from "../constants.js";
 import { normalizeReminders } from "./tasks/task-reminders-helpers.js";
 
 function getTaskTitle(task) {
@@ -32,6 +32,7 @@ function getReminderSummaryLabel(reminder) {
   if (reminder?.cadence === REMINDER_CADENCE_REPEAT) {
     return `${formatReminderDaysLabel(reminder.days, "Every")}, from last reminded day`;
   }
+  if (reminder?.source === TASK_DATED_REMINDER_SOURCE) {return "Scheduled date";}
   return formatReminderDaysLabel(reminder?.days, "In");
 }
 

@@ -23,6 +23,7 @@ import {
   grammarSuccessIconSvg,
   priorityFlagFilledIconSvg,
   priorityFlagIconSvg,
+  reminderIconSvg,
   sortIconSvg
 } from "../constants.js";
 import { formatDurationShort } from "../duration-utils.js";
@@ -33,6 +34,7 @@ import {
   encodeBulkEditMoveTarget
 } from "./task-bulk-edit-move.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
+import { getActiveReminderTypeSummary, getRemindersAfterClear } from "./task-reminders-helpers.js";
 
 const TASK_MENU_PANEL_MAX_HEIGHT_PX = 220;
 const TASK_MENU_SUBMENU_MIN_WIDTH_PX = 220;
@@ -492,6 +494,47 @@ export function buildDueTaskMenuItem(task) {
     summary: getDateTaskMenuSummary(task.deadline)
   });
   return buildTaskActionSubmenuItem(toggle, buildTaskDateMenuPanel(task, "due"), "due");
+}
+
+function buildReminderTaskMenuOptions(task, preserveDeadlineReminders) {
+  const options = TASK_DATE_QUICK_OPTIONS.filter(({ offsetDays }) => offsetDays !== null)
+    .map(({ label, offsetDays }) => buildTaskActionSubmenuOptionButton({
+      label,
+      dataset: { addTaskReminder: task.id, reminderOffsetDays: String(offsetDays) },
+      testAttr: `task-menu-remind-option-${offsetDays}-days`
+    }));
+  options.push(buildTaskActionSubmenuOptionButton({
+    label: "Custom...",
+    dataset: { openTaskReminderPicker: task.id },
+    testAttr: "task-menu-remind-option-picker"
+  }));
+  if (getRemindersAfterClear(task, preserveDeadlineReminders)) {
+    options.push(
+      buildTaskActionSubmenuDivider("task-menu-remind-clear-divider"),
+      buildTaskActionSubmenuOptionButton({
+        label: "Clear",
+        dataset: { clearReminders: task.id, preserveDeadlineReminders: String(preserveDeadlineReminders) },
+        testAttr: "task-menu-remind-option-clear",
+        destructive: true
+      })
+    );
+  }
+  return options;
+}
+
+export function buildReminderTaskMenuPanel(task) {
+  return buildTaskActionSubmenuPanel("remind", "task-menu-remind-panel", buildReminderTaskMenuOptions(task, false));
+}
+
+export function buildReminderTaskMenuItem(task) {
+  return buildCustomTaskMenuSubmenuItem({
+    label: "Remind me",
+    panelKey: "remind",
+    iconSvg: reminderIconSvg,
+    testAttr: "task-menu-remind",
+    summary: getActiveReminderTypeSummary(task),
+    options: buildReminderTaskMenuOptions(task, true)
+  });
 }
 
 export function buildMoveTaskMenuItem(task, settings = {}) {

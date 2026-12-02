@@ -92,6 +92,7 @@ export const REMINDER_CADENCE_ONCE = "once";
 export const REMINDER_CADENCE_REPEAT = "repeat";
 export const REMINDER_REPEAT_MODE_LAST_REMINDER = "last-reminded";
 export const TASK_DEADLINE_NOTIFICATION_SOURCE = "deadline-notification";
+export const TASK_DATED_REMINDER_SOURCE = "dated-reminder";
 export const TASK_DEADLINE_NOTIFICATION_DEFAULT_VALUE = ONE;
 export const TASK_DEADLINE_NOTIFICATION_DEFAULT_UNIT = "days";
 export const TASK_DEADLINE_NOTIFICATION_UNIT_OPTIONS = Object.freeze([
@@ -126,6 +127,7 @@ export const SUBSECTION_HOLD_UNTIL_RELEASE = "until-release";
 export const BULK_EDIT_HOLD_DATE_INPUT_TEST_ID = "bulk-task-hold-date-input";
 export const TASK_BULK_DUPLICATE_DIALOG_ID = "task-bulk-duplicate-dialog";
 export const DATE_PICKER_UNTIL_RELEASE_LABEL = "Until release";
+export const DATE_PICKER_ONE_TIME_HEIGHT_PROPERTY = "--date-picker-one-time-height";
 export const TIMEMAP_CREATE_TITLE = "New TimeMap", TIMEMAP_EDIT_TITLE = "Edit TimeMap";
 export const CALENDAR_SYNC_START_REQUEST_TYPE = "calendar-sync-start";
 export const SUBTASK_SCHEDULE_PARALLEL = "parallel";

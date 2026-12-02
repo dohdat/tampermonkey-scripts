@@ -207,7 +207,7 @@ const {
   closeBulkEditBanner,
   closeBulkEditBannerAfterApply,
   getBulkEditDateMode,
-  openBulkEditReminderEditor,
+  applyBulkEditReminderSelection,
   openBulkEditBanner,
   parseBulkEditDateInput,
   resolveBulkEditTargetIds,
@@ -219,7 +219,6 @@ const {
 );
 const {
   runBulkEditDuplicateAction,
-  runBulkEditReminderAction
 } = await import("../src/ui/tasks/task-bulk-edit-actions.js");
 const { parseBulkEditZoneValue } = await import("../src/ui/tasks/task-bulk-edit-zone.js");
 const { parseBulkEditTaskBatchValue } = await import("../src/ui/tasks/task-bulk-edit-task-batch.js");
@@ -355,28 +354,13 @@ describe("task bulk edit", () => {
     assert.deepStrictEqual(notices, ["No duplicates."]);
   });
 
-  it("opens the bulk reminder editor from the bulk edit actions", () => {
-    let openedWith = null;
-
-    const opened = runBulkEditReminderAction(["task-7", "task-8"], { clientX: 24 }, {
-      openBulkTaskReminderModal: (taskIds, options) => {
-        openedWith = { taskIds, options };
-        return true;
-      }
-    });
-
-    assert.strictEqual(opened, true);
-    assert.deepStrictEqual(openedWith.taskIds, ["task-7", "task-8"]);
-    assert.strictEqual(openedWith.options.event.clientX, 24);
-  });
-
-  it("opens bulk reminder editor with the active bulk edit selection", () => {
+  it("applies a reminder to the active bulk edit selection", () => {
     let openedWith = null;
     state.bulkEditSelectionIds = ["task-current-a", "task-current-b"];
 
-    const opened = openBulkEditReminderEditor({ clientX: 12 }, {
-      runBulkEditReminderAction: (taskIds, event) => {
-        openedWith = { taskIds, event };
+    const opened = applyBulkEditReminderSelection({ offsetDays: "1" }, {
+      runBulkEditReminderAction: (taskIds, selection) => {
+        openedWith = { taskIds, selection };
         return true;
       }
     });
@@ -384,7 +368,7 @@ describe("task bulk edit", () => {
     assert.strictEqual(opened, true);
     assert.deepStrictEqual(resolveBulkEditTargetIds(), ["task-current-a", "task-current-b"]);
     assert.deepStrictEqual(openedWith.taskIds, ["task-current-a", "task-current-b"]);
-    assert.strictEqual(openedWith.event.clientX, 12);
+    assert.deepStrictEqual(openedWith.selection, { offsetDays: "1" });
   });
 
   it("updates fields and clears scheduling metadata", () => {
@@ -1367,7 +1351,6 @@ describe("task bulk edit", () => {
     openBulkEditBanner("task-4");
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), false);
     assert.strictEqual(elements["task-bulk-edit-count"].textContent, "1 selected");
-    assert.strictEqual(typeof elements["task-bulk-edit-reminder"].listeners.click, "function");
     assert.strictEqual(sortableState.disabled, null);
     elements["task-bulk-edit-cancel"].click();
     assert.strictEqual(elements["task-bulk-edit-banner"].classList.contains("hidden"), true);

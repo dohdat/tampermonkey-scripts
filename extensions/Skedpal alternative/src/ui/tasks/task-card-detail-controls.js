@@ -12,13 +12,14 @@ export function buildTaskDetailClearButton(label, testId) {
   });
 }
 
-export function buildTaskDetailDateButton({ label, testId, panelKey, taskId, disabled }) {
+export function buildTaskDetailMenuButton({ anchor, label, testId, panelKey, taskId, disabled }) {
+  anchor.setAttribute("data-task-detail-menu-anchor", "true");
   const button = buildIconButton({
     label,
     testId,
     iconSvg: editIconSvg,
     className: "task-detail-icon-btn",
-    dataset: { taskDateMenu: panelKey, taskDateMenuTaskId: taskId },
+    dataset: { taskDetailMenu: panelKey, taskDetailMenuTaskId: taskId },
     iconTestId: `${testId}-icon`,
     labelTestId: `${testId}-label`
   });

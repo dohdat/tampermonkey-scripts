@@ -764,8 +764,8 @@ describe("task card detail edit builders", () => {
       assert.strictEqual(button.attributes["aria-label"], label);
       assert.strictEqual(button.attributes["aria-haspopup"], "menu");
       assert.strictEqual(button.attributes["aria-expanded"], "false");
-      assert.strictEqual(button.dataset.taskDateMenu, panel);
-      assert.strictEqual(button.dataset.taskDateMenuTaskId, task.id);
+      assert.strictEqual(button.dataset.taskDetailMenu, panel);
+      assert.strictEqual(button.dataset.taskDetailMenuTaskId, task.id);
       assert.strictEqual(button.disabled, false);
     }
   });

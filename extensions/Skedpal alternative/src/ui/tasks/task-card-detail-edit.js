@@ -11,7 +11,7 @@ import {
 } from "../constants.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
-import { buildTaskDetailDateButton, buildTaskDetailSelect } from "./task-card-detail-controls.js";
+import { buildTaskDetailMenuButton, buildTaskDetailSelect } from "./task-card-detail-controls.js";
 import {
   buildDurationUpdatePayload,
   buildMinBlockUpdatePayload,
@@ -500,7 +500,6 @@ export function buildDateDetailItem({
     iconSvg,
     valueTestId: `task-${key}`
   });
-  item.setAttribute("data-task-date-menu-anchor", "true");
   valueEl.textContent = "";
   valueEl.classList.add("task-details__value--date");
   const valueWrap = document.createElement("span");
@@ -508,7 +507,8 @@ export function buildDateDetailItem({
   valueWrap.setAttribute("data-test-skedpal", `task-${key}-value`);
   valueWrap.textContent = formatDateTime(date);
   valueEl.appendChild(valueWrap);
-  valueEl.appendChild(buildTaskDetailDateButton({
+  valueEl.appendChild(buildTaskDetailMenuButton({
+    anchor: item,
     label: isStartFrom ? "Edit start from" : "Edit deadline",
     testId: `task-${key}-edit`,
     panelKey: isStartFrom ? "start-from" : "due",

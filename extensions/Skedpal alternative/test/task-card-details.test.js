@@ -324,7 +324,7 @@ describe("task card details", () => {
     assert.strictEqual(buildTaskCreatedHelper({ createdAt: "bad-date" }), null);
   });
 
-  it("renders an accept action for the next active reminder", () => {
+  it("renders separate accept and edit controls for active reminders", () => {
     installDomStubs();
     const item = buildReminderDetailItem({
       task: {
@@ -348,6 +348,14 @@ describe("task card details", () => {
     assert.strictEqual(acceptBtn.dataset.acceptReminder, "task-accept");
     assert.strictEqual(acceptBtn.dataset.acceptReminderId, "next");
     assert.strictEqual(acceptBtn.attributes["aria-label"], "Accept reminder");
+    const editBtn = valueEl.children.find(
+      (child) => child.attributes?.["data-test-skedpal"] === "task-reminder-edit"
+    );
+    assert.strictEqual(editBtn.attributes["aria-label"], "Edit reminders");
+    assert.strictEqual(editBtn.attributes["aria-haspopup"], "menu");
+    assert.strictEqual(editBtn.dataset.taskDetailMenu, "remind");
+    assert.strictEqual(editBtn.dataset.taskDetailMenuTaskId, "task-accept");
+    assert.strictEqual(item.attributes["data-task-detail-menu-anchor"], "true");
   });
 
   it("sorts reminders by valid dates and ignores invalid ones", () => {

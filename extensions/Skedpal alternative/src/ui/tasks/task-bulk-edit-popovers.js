@@ -1,16 +1,12 @@
 import {
-  calendarIconSvg,
   caretRightIconSvg,
-  clockIconSvg,
   holdIconSvg,
   sparklesIconSvg,
   linkIconSvg,
   priorityFlagFilledIconSvg,
-  priorityFlagIconSvg,
-  taskBatchIconSvg,
-  TIME_MAP_MODE_REPLACE,
-  timeMapIconSvg,
-  zoneIconSvg
+  reminderIconSvg,
+  TASK_DATE_QUICK_OPTIONS,
+  TIME_MAP_MODE_REPLACE
 } from "../constants.js";
 import { openDatePickerForInput } from "../date-picker.js";
 import { handleDropdownKeydown, setDropdownOpen, setupAnchoredDropdown } from "../dropdown-menu.js";
@@ -31,91 +27,9 @@ import {
 } from "./task-bulk-edit-date-options.js";
 import { closeBulkEditMovePopover } from "./task-bulk-edit-move-ui.js";
 import { setupTaskDurationControls } from "./task-duration-listeners.js";
+import { FIELD_DEFS, MORE_FIELD_KEYS } from "./task-bulk-edit-popover-fields.js";
 
 const BULK_EDIT_VALUE_SEPARATOR = " \u00b7 ";
-const MORE_FIELD_KEYS = new Set(["timeMap", "zone", "taskBatch"]);
-
-const FIELD_DEFS = Object.freeze([
-  {
-    key: "priority",
-    label: "Priority",
-    iconSvg: priorityFlagIconSvg,
-    fieldTestId: "task-bulk-edit-priority-field",
-    inputKey: "priorityInput",
-    triggerTestId: "task-bulk-edit-priority-trigger",
-    panelTestId: "task-bulk-edit-priority-panel",
-    selectListTestId: "task-bulk-edit-priority-options"
-  },
-  {
-    key: "duration",
-    label: "Duration",
-    iconSvg: clockIconSvg,
-    fieldTestId: "task-bulk-edit-duration-field",
-    inputKey: "durationInput",
-    triggerTestId: "task-bulk-edit-duration-trigger",
-    panelTestId: "task-bulk-edit-duration-panel",
-    stepValueTestId: "task-bulk-edit-duration-step-value"
-  },
-  {
-    key: "minBlock",
-    label: "Min block",
-    iconSvg: clockIconSvg,
-    fieldTestId: "task-bulk-edit-min-block-field",
-    inputKey: "minBlockInput",
-    triggerTestId: "task-bulk-edit-min-block-trigger",
-    panelTestId: "task-bulk-edit-min-block-panel",
-    stepValueTestId: "task-bulk-edit-min-block-step-value"
-  },
-  {
-    key: "startFrom",
-    label: "Start",
-    iconSvg: calendarIconSvg,
-    fieldTestId: "task-bulk-edit-start-from-field",
-    inputKey: "startFromInput",
-    triggerTestId: "task-bulk-edit-start-from-trigger",
-    panelTestId: "task-bulk-edit-start-from-panel"
-  },
-  {
-    key: "deadline",
-    label: "Deadline",
-    iconSvg: calendarIconSvg,
-    fieldTestId: "task-bulk-edit-deadline-field",
-    inputKey: "deadlineInput",
-    triggerTestId: "task-bulk-edit-deadline-trigger",
-    panelTestId: "task-bulk-edit-deadline-panel"
-  },
-  {
-    key: "timeMap",
-    label: "TimeMaps",
-    iconSvg: timeMapIconSvg,
-    fieldTestId: "task-bulk-edit-timemap-mode-field",
-    inputKey: "timeMapMode",
-    triggerTestId: "task-bulk-edit-timemap-trigger",
-    panelTestId: "task-bulk-edit-timemap-panel",
-    selectListTestId: "task-bulk-edit-timemap-mode-options",
-    appendKey: "timeMapOptions"
-  },
-  {
-    key: "zone",
-    label: "Zone",
-    iconSvg: zoneIconSvg,
-    fieldTestId: "task-bulk-edit-zone-field",
-    inputKey: "zoneInput",
-    triggerTestId: "task-bulk-edit-zone-trigger",
-    panelTestId: "task-bulk-edit-zone-panel",
-    selectListTestId: "task-bulk-edit-zone-options"
-  },
-  {
-    key: "taskBatch",
-    label: "Task batch",
-    iconSvg: taskBatchIconSvg,
-    fieldTestId: "task-bulk-edit-task-batch-field",
-    inputKey: "taskBatchInput",
-    triggerTestId: "task-bulk-edit-task-batch-trigger",
-    panelTestId: "task-bulk-edit-task-batch-panel",
-    selectListTestId: "task-bulk-edit-task-batch-options"
-  }
-]);
 
 function getFieldNode(nodes, def) {
   return nodes?.[def.inputKey]?.closest?.(`[data-test-skedpal="${def.fieldTestId}"]`) || null;
@@ -187,6 +101,15 @@ function buildPillText(label, summary) {
   return summary ? `${label}${BULK_EDIT_VALUE_SEPARATOR}${summary}` : label;
 }
 
+function appendFieldCaret(button, def) {
+  const caret = document.createElement("span");
+  caret.className = "task-bulk-edit-field-caret";
+  caret.setAttribute("aria-hidden", "true");
+  caret.setAttribute("data-test-skedpal", `${def.triggerTestId}-caret`);
+  caret.innerHTML = caretRightIconSvg;
+  button.appendChild(caret);
+}
+
 function createPillTrigger(def) {
   const button = document.createElement("button");
   button.type = "button";
@@ -208,14 +131,7 @@ function createPillTrigger(def) {
   label.textContent = def.label;
   label.setAttribute("data-test-skedpal", `${def.triggerTestId}-label`);
   button.appendChild(label);
-  if (MORE_FIELD_KEYS.has(def.key)) {
-    const caret = document.createElement("span");
-    caret.className = "task-bulk-edit-field-caret";
-    caret.setAttribute("aria-hidden", "true");
-    caret.setAttribute("data-test-skedpal", `${def.triggerTestId}-caret`);
-    caret.innerHTML = caretRightIconSvg;
-    button.appendChild(caret);
-  }
+  if (MORE_FIELD_KEYS.has(def.key)) {appendFieldCaret(button, def);}
   return button;
 }
 
@@ -340,6 +256,10 @@ function ensureSelectOptionList(nodes, def) {
 
 function ensureFieldPopover(nodes, def) {
   if (!nodes?.banner || getPopoverWrapper(nodes, def)) {return;}
+  if (def.key === "reminder") {
+    ensureBulkEditReminderPopover(nodes.reminderBtn, def);
+    return;
+  }
   const field = getFieldNode(nodes, def);
   if (!field?.parentNode) {return;}
   const wrapper = createPopoverWrapper(def);
@@ -354,6 +274,29 @@ function ensureFieldPopover(nodes, def) {
   }
   ensureBulkEditDateQuickOptions(nodes, def, field);
   enhanceDurationPanel(nodes, def, field);
+}
+
+function ensureBulkEditReminderPopover(trigger, def) {
+  if (!trigger?.parentNode) {return;}
+  const icon = trigger.querySelector('[data-test-skedpal="task-bulk-edit-reminder-icon"]');
+  if (icon) {icon.innerHTML = reminderIconSvg;}
+  appendFieldCaret(trigger, def);
+  const wrapper = createPopoverWrapper(def);
+  const panel = createPopoverPanel(def);
+  panel.id = def.panelTestId;
+  trigger.parentNode.insertBefore(wrapper, trigger);
+  wrapper.appendChild(trigger);
+  wrapper.appendChild(panel);
+  const presets = TASK_DATE_QUICK_OPTIONS.filter(({ offsetDays }) => offsetDays !== null);
+  [...presets, { label: "Custom...", offsetDays: "custom" }].forEach(({ label, offsetDays }) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "task-bulk-edit-select-option task-bulk-edit-date-option";
+    button.textContent = label;
+    button.setAttribute("data-bulk-edit-reminder-option", String(offsetDays));
+    button.setAttribute("data-test-skedpal", `task-bulk-edit-reminder-option-${offsetDays}`);
+    panel.appendChild(button);
+  });
 }
 
 function appendToMorePanel(panel, node) {
@@ -375,7 +318,7 @@ function ensureBulkEditMoreMenu(nodes) {
   }
   const panel = getMorePanel(nodes);
   FIELD_DEFS.forEach((def) => {
-    if (MORE_FIELD_KEYS.has(def.key)) {
+    if (MORE_FIELD_KEYS.has(def.key) && def.key !== "reminder") {
       appendToMorePanel(panel, getPopoverWrapper(nodes, def));
     }
   });
@@ -603,6 +546,12 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
   function handleBannerClick(event) {
     if (handleMoreTriggerClick(nodes, event)) {return;}
     if (handleTriggerClick(nodes, event)) {return;}
+    const reminder = event.target?.closest?.("[data-bulk-edit-reminder-option]");
+    if (reminder) {
+      const offsetDays = reminder.dataset.bulkEditReminderOption;
+      options.onReminderSelect?.(offsetDays === "custom" ? null : { offsetDays });
+      return;
+    }
     if (handleBulkEditDateQuickOptionClick(nodes, event, FIELD_DEFS, {
       openDatePickerForInput: openDatePickerForInputFn,
       onQuickSelect: () => {
@@ -621,13 +570,13 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
     syncBulkEditFieldPills(nodes);
   }
 
-  function handleMoreFieldEscape(event) {
-    if (event.key !== "Escape") {return;}
+  function handleMoreFieldKeydown(event) {
     const key = event.target?.closest?.("[data-bulk-edit-popover]")?.dataset.bulkEditPopover;
-    if (!MORE_FIELD_KEYS.has(key)) {return;}
+    if (!MORE_FIELD_KEYS.has(key) || (key !== "reminder" && event.key !== "Escape")) {return;}
     const def = FIELD_DEFS.find((candidate) => candidate.key === key);
     handleDropdownKeydown(event, {
       trigger: getPopoverTrigger(nodes, def),
+      options: getPopoverPanel(nodes, def)?.querySelectorAll?.("[data-bulk-edit-reminder-option]") || [],
       close: () => setBulkEditFieldPopoverOpen(nodes, def, false)
     });
   }
@@ -638,7 +587,7 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
   }
 
   nodes?.banner?.addEventListener?.("click", handleBannerClick);
-  addBulkEditFieldListener(cleanupFns, nodes?.banner, "keydown", handleMoreFieldEscape);
+  addBulkEditFieldListener(cleanupFns, nodes?.banner, "keydown", handleMoreFieldKeydown);
   nodes?.banner?.addEventListener?.("input", handleBannerInput);
   nodes?.banner?.addEventListener?.("change", handleBannerInput);
   document.addEventListener("mousedown", handleDocumentMouseDown);

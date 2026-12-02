@@ -30,7 +30,7 @@ const NOTIFICATION_CLOSE_DATASET_KEYS = [
   "reviewSectionOrganization",
   "edit",
   "bulkEdit",
-  "remindTask",
+  "openTaskReminderPicker",
   "addSubtask"
 ];
 

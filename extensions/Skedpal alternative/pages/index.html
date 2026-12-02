@@ -980,12 +980,13 @@
                 id="task-bulk-edit-reminder"
                 type="button"
                 class="task-bulk-edit-panel__footer-button"
+                aria-haspopup="true"
+                aria-expanded="false"
+                aria-controls="task-bulk-edit-reminder-panel"
+                data-bulk-edit-popover-trigger="reminder"
                 data-test-skedpal="task-bulk-edit-reminder"
               >
-                <svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" data-test-skedpal="task-bulk-edit-reminder-icon">
-                  <path d="M5.5 8.5a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1a1 1 0 0 1-.85 1.5H5.05a1 1 0 0 1-.85-1.5l1.3-2.1V8.5Z"></path>
-                  <path d="M8 16.5a2 2 0 0 0 4 0" stroke-linecap="round"></path>
-                </svg>
+                <span aria-hidden="true" data-test-skedpal="task-bulk-edit-reminder-icon"></span>
                 <span data-test-skedpal="task-bulk-edit-reminder-label">Reminder</span>
               </button>
               <button
@@ -4061,6 +4062,20 @@
       <div class="date-picker-header__text" data-test-skedpal="date-picker-header-text">
         <h3 class="task-modal__title" id="date-picker-title" data-test-skedpal="date-picker-title">Choose a date</h3>
         <p id="date-picker-summary-value" class="date-picker-subtitle" aria-live="polite" data-test-skedpal="date-picker-summary-value"></p>
+        <p class="date-picker-subtitle date-picker-reminder-preview" aria-live="polite" data-test-skedpal="date-picker-reminder-preview"></p>
+        <fieldset class="date-picker-reminder-repeat" data-test-skedpal="date-picker-reminder-repeat-field" hidden>
+          <legend class="sr-only" data-test-skedpal="date-picker-reminder-mode-legend">Reminder type</legend>
+          <div class="date-picker-reminder-modes" data-test-skedpal="date-picker-reminder-modes">
+            <label data-test-skedpal="date-picker-reminder-once-option">
+              <input class="sr-only" type="radio" name="date-picker-reminder-mode" value="once" data-test-skedpal="date-picker-reminder-once-mode" checked />
+              <span data-test-skedpal="date-picker-reminder-once-label">One-time</span>
+            </label>
+            <label data-test-skedpal="date-picker-reminder-repeat-option">
+              <input class="sr-only" type="radio" name="date-picker-reminder-mode" value="repeat" data-test-skedpal="date-picker-reminder-repeat-mode" />
+              <span data-test-skedpal="date-picker-reminder-repeat-mode-label">Repeating</span>
+            </label>
+          </div>
+        </fieldset>
       </div>
       <button
         type="button"
@@ -4073,152 +4088,171 @@
       </button>
     </div>
     <div class="task-modal__form date-picker-body" data-test-skedpal="date-picker-body">
-      <section class="date-picker-calendar" aria-label="Calendar" data-test-skedpal="date-picker-calendar">
-        <div class="date-picker-calendar-header" data-test-skedpal="date-picker-calendar-header">
-          <div id="date-picker-month" class="date-picker-month" aria-live="polite" data-test-skedpal="date-picker-month"></div>
-          <div class="date-picker-calendar-nav" data-test-skedpal="date-picker-calendar-nav">
-            <button type="button" id="date-picker-jump" class="date-picker-jump" aria-label="Jump to today" data-test-skedpal="date-picker-jump">Today</button>
-            <button
-              type="button"
-              class="date-picker-nav-btn"
-              data-date-picker-prev
-              aria-label="Previous month"
-              data-test-skedpal="date-picker-prev"
+      <div class="date-picker-main" data-test-skedpal="date-picker-main">
+        <section class="date-picker-calendar" aria-label="Calendar" data-test-skedpal="date-picker-calendar">
+          <div class="date-picker-calendar-header" data-test-skedpal="date-picker-calendar-header">
+            <div id="date-picker-month" class="date-picker-month" aria-live="polite" data-test-skedpal="date-picker-month"></div>
+            <div class="date-picker-calendar-nav" data-test-skedpal="date-picker-calendar-nav">
+              <button type="button" id="date-picker-jump" class="date-picker-jump" aria-label="Jump to today" data-test-skedpal="date-picker-jump">Today</button>
+              <button
+                type="button"
+                class="date-picker-nav-btn"
+                data-date-picker-prev
+                aria-label="Previous month"
+                data-test-skedpal="date-picker-prev"
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="date-picker-prev-icon">
+                  <path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="date-picker-nav-btn"
+                data-date-picker-next
+                aria-label="Next month"
+                data-test-skedpal="date-picker-next"
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="date-picker-next-icon">
+                  <path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="date-picker-weekdays" data-test-skedpal="date-picker-weekdays">
+            <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">S</span>
+            <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">M</span>
+            <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">T</span>
+            <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">W</span>
+            <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">T</span>
+            <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">F</span>
+            <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">S</span>
+          </div>
+          <div
+            id="date-picker-grid"
+            class="date-picker-grid"
+            data-test-skedpal="date-picker-grid"
+            role="grid"
+          ></div>
+          <div
+            class="date-picker-time hidden"
+            data-test-skedpal="date-picker-time-section"
+            hidden
+          >
+            <label class="date-picker-time-title" data-test-skedpal="date-picker-time-title">
+              <span class="date-picker-time-heading" data-test-skedpal="date-picker-time-heading">
+                <span data-test-skedpal="date-picker-time-label">Include time</span>
+              </span>
+              <span class="settings-switch__control" data-test-skedpal="date-picker-time-toggle-control">
+                <input
+                  type="checkbox"
+                  class="settings-switch__input"
+                  role="switch"
+                  aria-label="Include time"
+                  data-test-skedpal="date-picker-time-toggle"
+                />
+                <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="date-picker-time-toggle-track">
+                  <span class="settings-switch__thumb" data-test-skedpal="date-picker-time-toggle-thumb"></span>
+                </span>
+              </span>
+            </label>
+            <div
+              class="date-picker-time-spinner"
+              data-test-skedpal="date-picker-time-spinner"
             >
-              <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="date-picker-prev-icon">
-                <path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
-            </button>
+              <div class="date-picker-time-spinner__unit" data-test-skedpal="date-picker-time-hour-unit">
+                <button
+                  type="button"
+                  class="date-picker-time-spinner__step date-picker-time-spinner__step--up"
+                  aria-label="Increase hour"
+                  data-date-picker-time-step="hour"
+                  data-date-picker-time-direction="1"
+                  data-test-skedpal="date-picker-time-hour-increase"
+                ></button>
+                <input class="date-picker-time-spinner__value" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Hour" data-date-picker-time-input="hour" data-test-skedpal="date-picker-time-hour" value="12">
+                <button
+                  type="button"
+                  class="date-picker-time-spinner__step date-picker-time-spinner__step--down"
+                  aria-label="Decrease hour"
+                  data-date-picker-time-step="hour"
+                  data-date-picker-time-direction="-1"
+                  data-test-skedpal="date-picker-time-hour-decrease"
+                ></button>
+              </div>
+              <span class="date-picker-time-spinner__separator" data-test-skedpal="date-picker-time-separator">:</span>
+              <div class="date-picker-time-spinner__unit" data-test-skedpal="date-picker-time-minute-unit">
+                <button
+                  type="button"
+                  class="date-picker-time-spinner__step date-picker-time-spinner__step--up"
+                  aria-label="Increase minutes"
+                  data-date-picker-time-step="minute"
+                  data-date-picker-time-direction="1"
+                  data-test-skedpal="date-picker-time-minute-increase"
+                ></button>
+                <input class="date-picker-time-spinner__value" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Minute" data-date-picker-time-input="minute" data-test-skedpal="date-picker-time-minute" value="00">
+                <button
+                  type="button"
+                  class="date-picker-time-spinner__step date-picker-time-spinner__step--down"
+                  aria-label="Decrease minutes"
+                  data-date-picker-time-step="minute"
+                  data-date-picker-time-direction="-1"
+                  data-test-skedpal="date-picker-time-minute-decrease"
+                ></button>
+              </div>
+              <button
+                type="button"
+                class="date-picker-time-spinner__meridiem"
+                aria-label="Toggle AM or PM"
+                data-date-picker-time-step="meridiem"
+                data-test-skedpal="date-picker-time-meridiem"
+              >AM</button>
+            </div>
+            <div class="date-picker-time-caption" data-test-skedpal="date-picker-time-caption">From now</div>
+            <div
+              id="date-picker-time-quick"
+              class="date-picker-time-list"
+              data-test-skedpal="date-picker-time-quick"
+            ></div>
+          </div>
+          <div
+            id="task-deadline-notification-field"
+            class="date-picker-deadline-notification hidden"
+            data-test-skedpal="task-deadline-notification-field"
+            aria-hidden="true"
+          >
+            <h4 class="task-form-property-group__title" data-test-skedpal="task-deadline-notification-title">Notifications</h4>
+            <div
+              id="task-deadline-notification-wrap"
+              class="task-deadline-notification-list hidden"
+              data-test-skedpal="task-deadline-notification-wrap"
+            ></div>
             <button
+              id="task-deadline-notification-add"
               type="button"
-              class="date-picker-nav-btn"
-              data-date-picker-next
-              aria-label="Next month"
-              data-test-skedpal="date-picker-next"
+              class="task-deadline-notification-add hidden"
+              data-test-skedpal="task-deadline-notification-add"
             >
-              <svg viewBox="0 0 20 20" aria-hidden="true" data-test-skedpal="date-picker-next-icon">
-                <path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-              </svg>
+              <span data-test-skedpal="task-deadline-notification-add-label">Add notification</span>
             </button>
           </div>
+        </section>
+        <div class="date-picker-reminder-interval" data-test-skedpal="date-picker-reminder-interval">
+          <label for="date-picker-reminder-repeat-days" data-test-skedpal="date-picker-reminder-repeat-label">Repeat every</label>
+          <input id="date-picker-reminder-repeat-days" class="field-input" type="number" min="1" step="1" value="1" required aria-label="repeat interval" aria-describedby="date-picker-reminder-repeat-unit" data-test-skedpal="date-picker-reminder-repeat-days" />
+          <span id="date-picker-reminder-repeat-unit" data-test-skedpal="date-picker-reminder-repeat-unit">days</span>
         </div>
-        <div class="date-picker-weekdays" data-test-skedpal="date-picker-weekdays">
-          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">S</span>
-          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">M</span>
-          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">T</span>
-          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">W</span>
-          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">T</span>
-          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">F</span>
-          <span class="date-picker-weekday" data-test-skedpal="date-picker-weekday">S</span>
-        </div>
-        <div
-          id="date-picker-grid"
-          class="date-picker-grid"
-          data-test-skedpal="date-picker-grid"
-          role="grid"
-        ></div>
-        <div
-          class="date-picker-time hidden"
-          data-test-skedpal="date-picker-time-section"
-          hidden
-        >
-          <label class="date-picker-time-title" data-test-skedpal="date-picker-time-title">
-            <span class="date-picker-time-heading" data-test-skedpal="date-picker-time-heading">
-              <span data-test-skedpal="date-picker-time-label">Include time</span>
-            </span>
-            <span class="settings-switch__control" data-test-skedpal="date-picker-time-toggle-control">
-              <input
-                type="checkbox"
-                class="settings-switch__input"
-                role="switch"
-                aria-label="Include time"
-                data-test-skedpal="date-picker-time-toggle"
-              />
-              <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="date-picker-time-toggle-track">
-                <span class="settings-switch__thumb" data-test-skedpal="date-picker-time-toggle-thumb"></span>
+        <section class="date-picker-reminder-message" data-test-skedpal="date-picker-reminder-message" hidden>
+          <label class="date-picker-time-title" data-test-skedpal="date-picker-reminder-message-label">
+            <span data-test-skedpal="date-picker-reminder-message-heading">Include custom message</span>
+            <span class="settings-switch__control" data-test-skedpal="date-picker-reminder-message-control">
+              <input type="checkbox" class="settings-switch__input" role="switch" data-test-skedpal="date-picker-reminder-message-toggle" />
+              <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="date-picker-reminder-message-track">
+                <span class="settings-switch__thumb" data-test-skedpal="date-picker-reminder-message-thumb"></span>
               </span>
             </span>
           </label>
-          <div
-            class="date-picker-time-spinner"
-            data-test-skedpal="date-picker-time-spinner"
-          >
-            <div class="date-picker-time-spinner__unit" data-test-skedpal="date-picker-time-hour-unit">
-              <button
-                type="button"
-                class="date-picker-time-spinner__step date-picker-time-spinner__step--up"
-                aria-label="Increase hour"
-                data-date-picker-time-step="hour"
-                data-date-picker-time-direction="1"
-                data-test-skedpal="date-picker-time-hour-increase"
-              ></button>
-              <input class="date-picker-time-spinner__value" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Hour" data-date-picker-time-input="hour" data-test-skedpal="date-picker-time-hour" value="12">
-              <button
-                type="button"
-                class="date-picker-time-spinner__step date-picker-time-spinner__step--down"
-                aria-label="Decrease hour"
-                data-date-picker-time-step="hour"
-                data-date-picker-time-direction="-1"
-                data-test-skedpal="date-picker-time-hour-decrease"
-              ></button>
-            </div>
-            <span class="date-picker-time-spinner__separator" data-test-skedpal="date-picker-time-separator">:</span>
-            <div class="date-picker-time-spinner__unit" data-test-skedpal="date-picker-time-minute-unit">
-              <button
-                type="button"
-                class="date-picker-time-spinner__step date-picker-time-spinner__step--up"
-                aria-label="Increase minutes"
-                data-date-picker-time-step="minute"
-                data-date-picker-time-direction="1"
-                data-test-skedpal="date-picker-time-minute-increase"
-              ></button>
-              <input class="date-picker-time-spinner__value" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Minute" data-date-picker-time-input="minute" data-test-skedpal="date-picker-time-minute" value="00">
-              <button
-                type="button"
-                class="date-picker-time-spinner__step date-picker-time-spinner__step--down"
-                aria-label="Decrease minutes"
-                data-date-picker-time-step="minute"
-                data-date-picker-time-direction="-1"
-                data-test-skedpal="date-picker-time-minute-decrease"
-              ></button>
-            </div>
-            <button
-              type="button"
-              class="date-picker-time-spinner__meridiem"
-              aria-label="Toggle AM or PM"
-              data-date-picker-time-step="meridiem"
-              data-test-skedpal="date-picker-time-meridiem"
-            >AM</button>
-          </div>
-          <div class="date-picker-time-caption" data-test-skedpal="date-picker-time-caption">From now</div>
-          <div
-            id="date-picker-time-quick"
-            class="date-picker-time-list"
-            data-test-skedpal="date-picker-time-quick"
-          ></div>
-        </div>
-        <div
-          id="task-deadline-notification-field"
-          class="date-picker-deadline-notification hidden"
-          data-test-skedpal="task-deadline-notification-field"
-          aria-hidden="true"
-        >
-          <h4 class="task-form-property-group__title" data-test-skedpal="task-deadline-notification-title">Notifications</h4>
-          <div
-            id="task-deadline-notification-wrap"
-            class="task-deadline-notification-list hidden"
-            data-test-skedpal="task-deadline-notification-wrap"
-          ></div>
-          <button
-            id="task-deadline-notification-add"
-            type="button"
-            class="task-deadline-notification-add hidden"
-            data-test-skedpal="task-deadline-notification-add"
-          >
-            <span data-test-skedpal="task-deadline-notification-add-label">Add notification</span>
-          </button>
-        </div>
-      </section>
+          <textarea class="field-input field-input--compact" rows="2" aria-label="Custom reminder message" data-test-skedpal="date-picker-reminder-message-input"></textarea>
+        </section>
+      </div>
       <section class="date-picker-quick" aria-label="Quick dates" data-test-skedpal="date-picker-quick">
         <div class="date-picker-card hidden" data-test-skedpal="date-picker-card-suggested">
           <h4 class="date-picker-card-title" data-test-skedpal="date-picker-card-title-suggested">Suggested</h4>

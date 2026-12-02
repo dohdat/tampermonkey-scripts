@@ -7,7 +7,7 @@ import {
   handleTaskMenuToggle,
   openTaskActionMenu
 } from "../src/ui/tasks/task-list-menu.js";
-import { domRefs } from "../src/ui/constants.js";
+import { domRefs, TASK_DEADLINE_NOTIFICATION_SOURCE } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
 
 class FakeElement {
@@ -273,22 +273,27 @@ describe("task list menu", () => {
     assert.strictEqual(toggle.attributes["aria-expanded"], "false");
   });
 
-  it("opens only the requested date menu from a detail pencil and cleans up when dismissed", () => {
+  it("opens only the requested menu from a detail pencil and cleans up when dismissed", () => {
     const { root, card, menu: moreActions } = buildTaskMenuDom();
     const listeners = installDomStub(root);
     const originalTasks = state.tasksCache;
-    const task = { id: "task-1", startFrom: new Date().toISOString(), deadline: new Date().toISOString() };
+    const now = new Date().toISOString();
+    const task = {
+      id: "task-1", startFrom: now, deadline: now,
+      reminders: [{ remindAt: now, source: TASK_DEADLINE_NOTIFICATION_SOURCE }]
+    };
     state.tasksCache = [task];
     try {
-      for (const [panel, field, presets] of [
-        ["start-from", "StartFrom", ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week"]],
-        ["due", "Deadline", ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]]
+      for (const [panel, pickerKey, clearKey, presets] of [
+        ["start-from", "openTaskStartFromPicker", "setTaskStartFrom", ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week"]],
+        ["due", "openTaskDeadlinePicker", "setTaskDeadline", ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]],
+        ["remind", "openTaskReminderPicker", "clearReminders", ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]]
       ]) {
         const anchor = card.appendChild(new FakeElement("div"));
-        anchor.setAttribute("data-task-date-menu-anchor", "true");
+        anchor.setAttribute("data-task-detail-menu-anchor", "true");
         const pencil = anchor.appendChild(new FakeElement("button"));
-        pencil.dataset.taskDateMenu = panel;
-        pencil.dataset.taskDateMenuTaskId = task.id;
+        pencil.dataset.taskDetailMenu = panel;
+        pencil.dataset.taskDetailMenuTaskId = task.id;
         pencil.setAttribute("aria-label", "Edit date");
         pencil.setAttribute("aria-expanded", "false");
 
@@ -296,8 +301,9 @@ describe("task list menu", () => {
         const popup = anchor.querySelector(`[data-test-skedpal="task-menu-${panel}-panel"]`);
         const options = popup.querySelectorAll("button");
         assert.deepStrictEqual(options.map((button) => button.textContent), [...presets, "Custom...", "Clear"]);
-        assert.strictEqual(options.at(-2).dataset[`openTask${field}Picker`], task.id);
-        assert.strictEqual(options.at(-1).dataset[`setTask${field}`], task.id);
+        assert.strictEqual(options.at(-2).dataset[pickerKey], task.id);
+        assert.strictEqual(options.at(-1).dataset[clearKey], task.id);
+        assert.strictEqual(options.at(-1).dataset.preserveDeadlineReminders, panel === "remind" ? "false" : undefined);
         assert.strictEqual(options[0].focused, true);
         assert.strictEqual(pencil.getAttribute("aria-expanded"), "true");
         assert.strictEqual(popup.classList.contains("hidden"), false);
@@ -723,6 +729,59 @@ describe("task list menu", () => {
       handleTaskMenuPanelToggle({ taskMenuPanelToggleId: "priority" }, strayButton),
       false
     );
+  });
+
+  it("opens the More branch for the reminder shortcut and closes one level at a time", () => {
+    const { root, menu } = buildTaskMenuDom();
+    const moreToggle = menu.appendChild(new FakeElement("button"));
+    moreToggle.setAttribute("data-task-menu-panel-toggle", "more");
+    moreToggle.getBoundingClientRect = () => ({ left: 980, top: 450, width: 180, height: 28 });
+    const morePanel = menu.appendChild(new FakeElement("div"));
+    morePanel.setAttribute("data-task-menu-panel", "more");
+    morePanel.classList.add("hidden");
+    morePanel.getBoundingClientRect = () => ({ width: 220, height: 160 });
+    const reminderToggle = morePanel.appendChild(new FakeElement("button"));
+    reminderToggle.setAttribute("data-task-menu-panel-toggle", "remind");
+    reminderToggle.setAttribute("data-test-skedpal", "task-menu-remind");
+    reminderToggle.getBoundingClientRect = () => ({ left: 760, top: 520, width: 208, height: 28 });
+    reminderToggle.listeners.click = () => handleTaskMenuPanelToggle({}, reminderToggle);
+    const reminderPanel = morePanel.appendChild(new FakeElement("div"));
+    reminderPanel.setAttribute("data-task-menu-panel", "remind");
+    reminderPanel.classList.add("hidden");
+    reminderPanel.getBoundingClientRect = () => ({ width: 220, height: 180 });
+    const option = reminderPanel.appendChild(new FakeElement("button"));
+    const listeners = installDomStub(root);
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }), true);
+    const keydown = listeners.get("keydown");
+    const press = (key, target = option) => keydown({ key, target, preventDefault() {} });
+
+    press("r");
+    assert.strictEqual(morePanel.classList.contains("hidden"), false);
+    assert.strictEqual(reminderPanel.classList.contains("hidden"), false);
+    assert.strictEqual(moreToggle.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(reminderToggle.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(morePanel.style.left, "754px");
+    assert.strictEqual(reminderPanel.style.left, "534px");
+    listeners.get("pointerdown")({ target: option });
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+
+    press("Escape");
+    assert.strictEqual(morePanel.classList.contains("hidden"), false);
+    assert.strictEqual(reminderPanel.classList.contains("hidden"), true);
+    assert.strictEqual(reminderToggle.focused, true);
+    reminderToggle.click();
+    assert.strictEqual(reminderPanel.classList.contains("hidden"), false);
+    assert.strictEqual(handleTaskMenuPanelToggle({}, moreToggle), true);
+    assert.strictEqual(morePanel.classList.contains("hidden"), true);
+    assert.strictEqual(reminderPanel.classList.contains("hidden"), true);
+
+    press("r");
+    press("Escape");
+    press("Escape", reminderToggle);
+    assert.strictEqual(moreToggle.focused, true);
+    assert.strictEqual(menu.classList.contains("hidden"), false);
+    press("Escape", moreToggle);
+    assert.strictEqual(menu.classList.contains("hidden"), true);
   });
 
   it("returns false when a submenu toggle is inside a menu without a matching panel", () => {

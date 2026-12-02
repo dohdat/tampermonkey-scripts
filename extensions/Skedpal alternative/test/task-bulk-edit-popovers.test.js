@@ -348,6 +348,33 @@ describe("task bulk edit popovers", () => {
     };
   });
 
+  it("opens Reminder under More and passes quick dates or Custom", () => {
+    const nodes = buildNodes();
+    nodes.reminderBtn = new FakeElement("button");
+    nodes.reminderBtn.setAttribute("data-bulk-edit-popover-trigger", "reminder");
+    nodes.footerActions.appendChild(nodes.reminderBtn);
+    ensureBulkEditPopoverUi(nodes);
+    const selections = [];
+    const cleanup = setupBulkEditPopoverListeners(nodes, {
+      onReminderSelect: (selection) => selections.push(selection)
+    });
+    const more = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-trigger"]');
+    const panel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-reminder-panel"]');
+    more.trigger("click");
+    nodes.reminderBtn.trigger("click");
+    assert.strictEqual(panel.classList.contains("hidden"), false);
+    assert.deepStrictEqual(panel.children.map((button) => button.textContent), [
+      "Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom..."
+    ]);
+    panel.children[0].trigger("click");
+    panel.children.at(-1).trigger("click");
+    assert.deepStrictEqual(selections, [{ offsetDays: "0" }, null]);
+    panel.children[0].trigger("keydown", { key: "Escape" });
+    assert.strictEqual(nodes.reminderBtn.focusCalls, 1);
+    assert.strictEqual(panel.classList.contains("hidden"), true);
+    cleanup();
+  });
+
   it("wraps bulk edit fields in pill popovers and syncs labels", () => {
     const nodes = buildNodes();
     nodes.zoneInput = new FakeElement("select");

@@ -15,7 +15,7 @@ import {
   UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX
 } from "../constants.js";
 import { mountTaskActionMenuItems } from "./task-card-actions-menu.js";
-import { buildTaskDateMenuPanel } from "./task-action-menu-submenus.js";
+import { buildReminderTaskMenuPanel, buildTaskDateMenuPanel } from "./task-action-menu-submenus.js";
 import { resetTaskMenuMovePanelFilter } from "./task-menu-move-search.js";
 import { selectSingleTask } from "./task-selection-utils.js";
 
@@ -140,20 +140,21 @@ function getTaskActionSubmenuSize(panel) {
   };
 }
 
+function getParentTaskActionSubmenu(panel) {
+  return panel.parentElement?.closest?.("[data-task-menu-panel]");
+}
+
 function positionTaskActionSubmenu(panel, toggleBtn) {
   if (!panel?.style || !toggleBtn) {return;}
   const viewport = getTaskActionMenuViewport();
   const panelSize = getTaskActionSubmenuSize(panel);
   const toggleRect = getTaskActionToggleRect(toggleBtn);
-  const openLeft =
-    toggleRect.left +
-      toggleRect.width +
-      TASK_ACTION_SUBMENU_OFFSET_PX +
-      panelSize.width >
-    viewport.width - TASK_ACTION_MENU_VIEWPORT_PADDING_PX;
-  const desiredLeft = openLeft
-    ? toggleRect.left - TASK_ACTION_SUBMENU_OFFSET_PX - panelSize.width
-    : toggleRect.right + TASK_ACTION_SUBMENU_OFFSET_PX;
+  const left = toggleRect.left - TASK_ACTION_SUBMENU_OFFSET_PX - panelSize.width;
+  const right = toggleRect.right + TASK_ACTION_SUBMENU_OFFSET_PX;
+  const prefersLeft = getParentTaskActionSubmenu(panel)?.dataset.taskMenuSide === "left";
+  const openLeft = right + panelSize.width > viewport.width - TASK_ACTION_MENU_VIEWPORT_PADDING_PX ||
+    (prefersLeft && left >= TASK_ACTION_MENU_VIEWPORT_PADDING_PX);
+  const desiredLeft = openLeft ? left : right;
   const desiredTop = clampTaskActionMenuCoordinate(
     toggleRect.top,
     panelSize.height,
@@ -163,6 +164,7 @@ function positionTaskActionSubmenu(panel, toggleBtn) {
   panel.style.left = `${clampTaskActionMenuCoordinate(desiredLeft, panelSize.width, viewport.width)}px`;
   panel.style.right = "auto";
   panel.style.top = `${desiredTop}px`;
+  panel.dataset.taskMenuSide = openLeft ? "left" : "right";
 }
 
 function focusTaskActionSubmenuSearchInput(panel) {
@@ -200,18 +202,25 @@ function setTaskActionSubmenuToggleState(toggleBtn, isOpen) {
   }
 }
 
+function getTaskActionSubmenuToggle(menu, panelKey) {
+  return menu.querySelector?.(`[data-task-menu-panel-toggle="${panelKey}"]`) || null;
+}
+
 export function closeTaskActionSubmenus(menu, exceptPanelKey = "") {
   if (!menu?.querySelectorAll) {return false;}
+  const retainedPanel = exceptPanelKey ? menu.querySelector?.(`[data-task-menu-panel="${exceptPanelKey}"]`) : null;
   let closedAny = false;
   const panels = menu.querySelectorAll("[data-task-menu-panel]") || [];
   panels.forEach((panel) => {
-    const panelKey = panel.dataset.taskMenuPanel || "";
-    const shouldStayOpen = exceptPanelKey && panelKey === exceptPanelKey;
+    const shouldStayOpen = panel === retainedPanel || Boolean(retainedPanel && panel.contains(retainedPanel));
     const isOpen = !panel.classList.contains("hidden");
     panel.classList.toggle("hidden", !shouldStayOpen);
-    const toggleBtn =
-      menu.querySelector?.(`[data-task-menu-panel-toggle="${panelKey}"]`) || null;
+    const toggleBtn = getTaskActionSubmenuToggle(menu, panel.dataset.taskMenuPanel);
     setTaskActionSubmenuToggleState(toggleBtn, shouldStayOpen);
+    if (shouldStayOpen && !isOpen) {
+      resetTaskMenuMovePanelFilter(panel);
+      positionTaskActionSubmenu(panel, toggleBtn);
+    }
     if (isOpen && !shouldStayOpen) {
       closedAny = true;
     }
@@ -219,20 +228,24 @@ export function closeTaskActionSubmenus(menu, exceptPanelKey = "") {
   return closedAny;
 }
 
+function closeInnermostTaskActionSubmenu(menu) {
+  const panels = Array.from(menu.querySelectorAll?.("[data-task-menu-panel]") || []);
+  const panel = panels.findLast((entry) => !entry.classList.contains("hidden"));
+  if (!panel) {return false;}
+  closeTaskActionSubmenus(menu, getParentTaskActionSubmenu(panel)?.dataset.taskMenuPanel);
+  getTaskActionSubmenuToggle(menu, panel.dataset.taskMenuPanel)?.focus?.({ preventScroll: true });
+  return true;
+}
+
 function toggleTaskActionSubmenu(menu, panelKey) {
   if (!menu || !panelKey) {return false;}
   const panel = menu.querySelector?.(`[data-task-menu-panel="${panelKey}"]`) || null;
-  const toggleBtn = menu.querySelector?.(`[data-task-menu-panel-toggle="${panelKey}"]`) || null;
+  const toggleBtn = getTaskActionSubmenuToggle(menu, panelKey);
   if (!panel || !toggleBtn) {return false;}
   const shouldOpen = panel.classList.contains("hidden");
-  closeTaskActionSubmenus(menu, shouldOpen ? panelKey : "");
-  panel.classList.toggle("hidden", !shouldOpen);
-  setTaskActionSubmenuToggleState(toggleBtn, shouldOpen);
-  if (shouldOpen) {
-    resetTaskMenuMovePanelFilter(panel);
-    positionTaskActionSubmenu(panel, toggleBtn);
-    focusTaskActionSubmenuSearchInput(panel);
-  }
+  const retainedPanelKey = shouldOpen ? panelKey : getParentTaskActionSubmenu(panel)?.dataset.taskMenuPanel;
+  closeTaskActionSubmenus(menu, retainedPanelKey);
+  if (shouldOpen) {focusTaskActionSubmenuSearchInput(panel);}
   return true;
 }
 
@@ -277,7 +290,7 @@ function createTaskMenuHandlers(taskId, options = {}) {
     const menu = scopedMenu || document.querySelector?.(`[data-task-menu="${taskId}"]`);
     if (!menu || menu.classList.contains("hidden")) {return;}
     if (key === "escape") {
-      if (closeTaskActionSubmenus(menu)) {
+      if (closeInnermostTaskActionSubmenu(menu)) {
         event.preventDefault();
         return;
       }
@@ -418,9 +431,9 @@ function handleMenuToggleActionForButton(btn) {
   return true;
 }
 
-function handleTaskDateMenuToggle(btn) {
-  const { taskDateMenu: panelKey, taskDateMenuTaskId: taskId } = btn.dataset;
-  const anchor = btn.closest("[data-task-date-menu-anchor]");
+function handleTaskDetailMenuToggle(btn) {
+  const { taskDetailMenu: panelKey, taskDetailMenuTaskId: taskId } = btn.dataset;
+  const anchor = btn.closest("[data-task-detail-menu-anchor]");
   const task = state.tasksCache.find((entry) => entry.id === taskId);
   if (btn.disabled || !anchor || !task) {return false;}
   if (btn.getAttribute("aria-expanded") === "true") {
@@ -428,7 +441,7 @@ function handleTaskDateMenuToggle(btn) {
     return true;
   }
 
-  const menu = buildTaskDateMenuPanel(task, panelKey);
+  const menu = panelKey === "remind" ? buildReminderTaskMenuPanel(task) : buildTaskDateMenuPanel(task, panelKey);
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", btn.getAttribute("aria-label"));
   const options = menu.querySelectorAll("button");
@@ -445,7 +458,7 @@ function handleTaskDateMenuToggle(btn) {
 }
 
 export function handleTaskMenuToggle(action, btn) {
-  if (btn?.dataset?.taskDateMenu) {return handleTaskDateMenuToggle(btn);}
+  if (btn?.dataset?.taskDetailMenu) {return handleTaskDetailMenuToggle(btn);}
   if (action.taskMenuToggleId === undefined) {return false;}
   if (handleMenuToggleActionForButton(btn)) {return true;}
   return handleMenuToggleAction(action);

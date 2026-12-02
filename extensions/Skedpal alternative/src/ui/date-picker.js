@@ -12,9 +12,12 @@ import {
 import { BULK_EDIT_HOLD_DATE_INPUT_TEST_ID, DATE_PICKER_UNTIL_RELEASE_LABEL, ENTER_KEY, ESC_KEY, NEXT_MONTH_OFFSET, SPACE_KEY } from "../constants.js";
 import { buildReportDelaySuggestions } from "./date-picker-suggestions.js";
 import {
+  bindDatePickerReminderControls,
   buildIndefiniteQuickPickOption,
+  captureDatePickerReminderOptions,
   isIndefiniteInputValue,
-  isIndefiniteQuickPickValue
+  isIndefiniteQuickPickValue,
+  syncDatePickerReminderRepeatField
 } from "./date-picker-custom-options.js";
 import {
   getTimeControlDateValue,
@@ -46,6 +49,7 @@ function resolveNodes() {
   if (!modal) {return null;}
   return {
     modal,
+    title: modal.querySelector("#date-picker-title"),
     summaryValue: modal.querySelector("#date-picker-summary-value"),
     monthLabel: modal.querySelector("#date-picker-month"),
     grid: modal.querySelector("#date-picker-grid"),
@@ -69,6 +73,12 @@ function resolveNodes() {
     cancelBtn: modal.querySelector("[data-date-picker-cancel]"),
     applyBtn: modal.querySelector("[data-date-picker-apply]"),
     footer: modal.querySelector("[data-test-skedpal='date-picker-footer']"),
+    reminderRepeatField: modal.querySelector("[data-test-skedpal='date-picker-reminder-repeat-field']"),
+    reminderInterval: modal.querySelector("#date-picker-reminder-repeat-days"),
+    reminderPreview: modal.querySelector("[data-test-skedpal='date-picker-reminder-preview']"),
+    reminderMessageField: modal.querySelector("[data-test-skedpal='date-picker-reminder-message']"),
+    reminderMessageToggle: modal.querySelector("[data-test-skedpal='date-picker-reminder-message-toggle']"),
+    reminderMessage: modal.querySelector("[data-test-skedpal='date-picker-reminder-message-input']"),
     deadlineNotificationField: modal.querySelector("[data-test-skedpal='task-deadline-notification-field']")
   };
 }
@@ -300,6 +310,7 @@ function openDatePicker(state, nodes, quickPickMap, input) {
   setFooterVisibility(nodes, true);
   setJumpTodayVisibility(nodes, !isSameDate(now, excludedDate));
   setDeadlineNotificationPickerVisibility(nodes, input);
+  syncDatePickerReminderRepeatField(nodes, input);
   setDatePickerOpenAnimationState(nodes, input);
   nodes.modal.classList.remove("hidden");
   nodes.modal.setAttribute("aria-hidden", "false");
@@ -373,7 +384,7 @@ function setTimeEnabled(state, nodes, enabled) {
 }
 
 function applySelectedDate(state, nodes) {
-  if (!state.selectedDate) {return;}
+  if (!state.selectedDate || !captureDatePickerReminderOptions(nodes, state.activeInput)) {return;}
   updateInputValue(state, state.selectedDate, state.selectedValue);
   closeDatePicker(state, nodes);
 }
@@ -630,6 +641,7 @@ function setupDatePicker(nodes) {
   bindQuickPickListeners(nodes, handlers, cleanupFns);
   bindCalendarListeners(nodes, handlers, cleanupFns);
   bindModalListeners(nodes, handlers, cleanupFns);
+  cleanupFns.push(bindDatePickerReminderControls(nodes));
 
   return cleanup;
 }

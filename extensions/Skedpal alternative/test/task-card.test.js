@@ -1954,6 +1954,7 @@ describe("task card", () => {
     const card = renderTaskCard(task, context);
     openCardMenu(card);
     const remindBtn = findByTestAttr(card, "task-menu-remind");
+    const remindPanel = findByTestAttr(card, "task-menu-remind-panel");
     const priorityBtn = findByTestAttr(card, "task-menu-priority");
     const priorityPanel = findByTestAttr(card, "task-menu-priority-panel");
     const durationBtn = findByTestAttr(card, "task-menu-duration");
@@ -1973,6 +1974,15 @@ describe("task card", () => {
     const completionModalBtn = findByTestAttr(card, "task-menu-completion-modal");
     const menu = findByTestAttr(card, "task-actions-menu");
     assert.ok(remindBtn);
+    assert.strictEqual(remindBtn.dataset.taskMenuPanelToggle, "remind");
+    assert.ok(remindBtn.innerHTML.includes(">One-time</span>"));
+    assert.deepStrictEqual(
+      Array.from(remindPanel.children).filter((node) => node.dataset.addTaskReminder).map((node) => [node.textContent, node.dataset.reminderOffsetDays]),
+      [["Today", "0"], ["Tomorrow", "1"], ["In 2 days", "2"], ["Next week", "7"], ["In 2 weeks", "14"]]
+    );
+    assert.strictEqual(findByTestAttr(remindPanel, "task-menu-remind-option-picker").dataset.openTaskReminderPicker, task.id);
+    assert.strictEqual(findByTestAttr(remindPanel, "task-menu-remind-manage"), null);
+    assert.strictEqual(findByTestAttr(remindPanel, "task-menu-remind-option-clear").dataset.preserveDeadlineReminders, "true");
     assert.ok(priorityBtn);
     assert.ok(priorityPanel);
     assert.ok(durationBtn);
@@ -2035,7 +2045,7 @@ describe("task card", () => {
         "task-menu-hold",
         "task-menu-completion-modal",
         "task-menu-duplicate",
-        "task-menu-remind"
+        "task-menu-remind-wrap"
       ]
     );
     assert.strictEqual(card.classList.contains("task-card--reminder-alert"), true);
@@ -2408,11 +2418,13 @@ describe("task card", () => {
     const card = renderTaskCard(task, context);
     const reminders = findByTestAttr(card, "task-reminders");
     const acceptBtn = findByTestAttr(card, "task-reminder-accept");
-    const clearBtn = findByTestAttr(card, "task-reminder-clear");
+    const editBtn = findByTestAttr(card, "task-reminder-edit");
     const reminderLabel = findByTestAttr(card, "task-reminders-label");
     assert.ok(reminders);
     assert.ok(acceptBtn);
-    assert.ok(clearBtn);
+    assert.ok(editBtn);
+    assert.strictEqual(editBtn.dataset.taskDetailMenu, "remind");
+    assert.strictEqual(findByTestAttr(card, "task-reminder-clear"), null);
     assert.ok(reminderLabel);
     assert.ok(reminderLabel.textContent.includes("1 reminder"));
   });

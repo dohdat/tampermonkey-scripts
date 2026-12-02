@@ -8,7 +8,6 @@ import {
   holdIconSvg,
   moreHorizontalIconSvg,
   plusIconSvg,
-  reminderIconSvg,
   removeIconSvg,
   releaseHoldIconSvg,
   sparklesIconSvg
@@ -23,6 +22,7 @@ import {
   buildMinDurationTaskMenuItem,
   buildMoveTaskMenuItem,
   buildPriorityTaskMenuItem,
+  buildReminderTaskMenuItem,
   buildStartFromTaskMenuItem
 } from "./task-action-menu-submenus.js";
 import { isGrammarFixEnabled } from "./task-grammar-feature.js";
@@ -121,13 +121,7 @@ function buildTaskMoreMenuItem(task) {
         iconSvg: duplicateIconSvg,
         testAttr: "task-menu-duplicate"
       }),
-      buildTaskActionButton({
-        taskId: task.id,
-        label: "Remind me",
-        dataset: { remindTask: task.id },
-        iconSvg: reminderIconSvg,
-        testAttr: "task-menu-remind"
-      })
+      ...buildReminderTaskMenuItem(task)
     ]
   });
 }

@@ -80,9 +80,9 @@ export function resolveBulkEditTargetIds() {
   return bulkEditFallbackId ? [bulkEditFallbackId] : [];
 }
 
-export function openBulkEditReminderEditor(event, deps = {}) {
+export function applyBulkEditReminderSelection(selection, deps = {}) {
   const runReminderActionFn = deps.runBulkEditReminderAction || runBulkEditReminderAction;
-  return runReminderActionFn(resolveBulkEditTargetIds(), event);
+  return runReminderActionFn(resolveBulkEditTargetIds(), selection);
 }
 
 export function openBulkEditHoldEditor() {
@@ -493,10 +493,6 @@ function handleBulkEditSelectionUpdate() {
   if (count === 0) {closeBulkEditBanner();}
 }
 
-function handleBulkEditReminderClick(event) {
-  openBulkEditReminderEditor(event);
-}
-
 function handleBulkEditPageHide() { closeBulkEditBanner(); }
 function isVisibleBulkEditModalTarget(modalId, target) {
   const modal = document?.getElementById?.(modalId);
@@ -552,9 +548,8 @@ function setupBulkEditListeners(nodes) {
   addBulkEditListener(cleanupFns, nodes.closeBtn, "click", handleBulkEditCancelClick);
   addBulkEditListener(cleanupFns, nodes.cancelBtn, "click", handleBulkEditCancelClick);
   addBulkEditListener(cleanupFns, nodes.applyBtn, "click", handleBulkEditApplyClick);
-  addBulkEditListener(cleanupFns, nodes.reminderBtn, "click", handleBulkEditReminderClick);
   cleanupFns.push(setupBulkEditFieldControlListeners(nodes));
-  cleanupFns.push(setupBulkEditPopoverListeners(nodes));
+  cleanupFns.push(setupBulkEditPopoverListeners(nodes, { onReminderSelect: applyBulkEditReminderSelection }));
   cleanupFns.push(setupBulkEditMoveUi(nodes, () => state.settingsCache, {
     onBeforeOpen: () => closeBulkEditNestedFieldPopovers(nodes)
   }));

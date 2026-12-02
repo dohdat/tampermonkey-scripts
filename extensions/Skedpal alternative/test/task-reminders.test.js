@@ -5,6 +5,7 @@ import {
   buildReminderTaskUpdate,
   buildReminderTaskUpdates,
   buildReminderEntry,
+  getActiveReminderTypeSummary,
   mergeReminderEntries,
   normalizeReminders,
   removeReminderEntry
@@ -1662,6 +1663,32 @@ describe("task reminders", () => {
     assert.strictEqual(savedTasks.length, 2);
     assert.deepStrictEqual(savedTasks[1], originalTask);
     assert.strictEqual(reloadCount, 2);
+  });
+
+  it("summarizes the saved types using only active task reminders", () => {
+    const once = { remindAt: "2026-12-03T10:00:00.000Z" };
+    const repeat = { ...once, cadence: "repeat" };
+    const deadline = { ...once, source: TASK_DEADLINE_NOTIFICATION_SOURCE };
+    const dismissed = { ...repeat, dismissedAt: once.remindAt };
+    assert.strictEqual(getActiveReminderTypeSummary({ reminders: [deadline, dismissed] }), "None");
+    assert.strictEqual(getActiveReminderTypeSummary({ reminders: [once, dismissed] }), "One-time");
+    assert.strictEqual(getActiveReminderTypeSummary({ reminders: [repeat, deadline] }), "Repeating");
+    assert.strictEqual(getActiveReminderTypeSummary({ reminders: [once, repeat] }), "Both types");
+  });
+
+  it("can clear task reminders without removing the deadline notification", async () => {
+    const { clearTaskReminders } = await import("../src/ui/tasks/task-reminders.js");
+    const deadline = { id: "deadline", source: TASK_DEADLINE_NOTIFICATION_SOURCE };
+    const task = { id: "task-clear", reminders: [{ id: "reminder" }, deadline] };
+    state.tasksCache = [task];
+    const saved = [];
+    assert.strictEqual(await clearTaskReminders(task.id, {
+      preserveDeadlineReminders: true,
+      saveTaskFn: async (updated) => saved.push(updated),
+      reloadTasksFn: async () => {},
+      showUndoBannerFn: () => {}
+    }), true);
+    assert.deepStrictEqual(saved, [{ ...task, reminders: [deadline] }]);
   });
 
   it("removes a reminder by id", () => {

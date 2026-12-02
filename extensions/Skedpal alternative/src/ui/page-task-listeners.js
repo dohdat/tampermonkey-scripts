@@ -172,8 +172,8 @@ function openBulkEditDuplicateEditor(event) {
   return runBulkEditDuplicateAction(resolveBulkEditTargetIds(), { triggerElement: event?.currentTarget });
 }
 
-function handleTaskSelectionReminderClick(event) {
-  runBulkEditReminderAction(getSelectedTaskIds(), event);
+async function handleTaskSelectionReminderClick() {
+  await runBulkEditReminderAction(getSelectedTaskIds());
 }
 
 function handleTaskSelectionScheduleGroupClick(event) {
@@ -495,7 +495,7 @@ function setupTaskSelectionBar(cleanupFns) {
     [domRefs.taskSelectionDeleteBtn, handleTaskSelectionDeleteClick], [domRefs.taskSelectionClearBtn, handleTaskSelectionClearClick]
   ];
   const bulkEditControls = [
-    [domRefs.taskBulkEditDuplicateBtn, openBulkEditDuplicateEditor], [domRefs.taskBulkEditHoldBtn, openBulkEditHoldEditor], [domRefs.taskBulkEditReminderBtn, handleTaskSelectionReminderClick],
+    [domRefs.taskBulkEditDuplicateBtn, openBulkEditDuplicateEditor], [domRefs.taskBulkEditHoldBtn, openBulkEditHoldEditor],
     [domRefs.taskBulkEditCompleteBtn, handleTaskSelectionCompleteClick], [domRefs.taskBulkEditDeleteBtn, handleTaskSelectionDeleteClick],
     [domRefs.taskBulkEditGrammarBtn, applyBulkEditGrammarFix]
   ];

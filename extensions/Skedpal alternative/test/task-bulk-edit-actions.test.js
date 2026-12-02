@@ -232,43 +232,23 @@ describe("task bulk edit actions", () => {
     assert.strictEqual(notificationMessage.textContent, "No duplicates.");
   });
 
-  it("opens the real bulk reminder modal from the selection action", () => {
-    const taskReminderModal = new FakeElement();
-    const taskReminderCustomInput = new FakeElement();
-    const taskReminderRepeatInput = new FakeElement();
-    const taskReminderDays = new FakeElement();
-    const taskReminderExistingWrap = new FakeElement();
-    const taskReminderExistingList = new FakeElement();
-    const taskReminderExistingEmpty = new FakeElement();
-    const taskReminderTitle = new FakeElement();
-    const taskReminderSubtitle = new FakeElement();
-    const taskReminderSaveBtn = new FakeElement();
+  it("saves one shared reminder for the selected task ids", async () => {
+    const reminder = { repeatDays: 3, message: "Check for replies" };
+    const writes = [];
+    const deps = {
+      promptForTaskMenuReminder: async () => reminder,
+      addQuickTaskReminders: async (...args) => {
+        writes.push(args);
+        return true;
+      }
+    };
 
-    taskReminderModal.classList.add("hidden");
-    domRefs.taskReminderModal = taskReminderModal;
-    domRefs.taskReminderCustomInput = taskReminderCustomInput;
-    domRefs.taskReminderRepeatInput = taskReminderRepeatInput;
-    domRefs.taskReminderDays = taskReminderDays;
-    domRefs.taskReminderExistingWrap = taskReminderExistingWrap;
-    domRefs.taskReminderExistingList = taskReminderExistingList;
-    domRefs.taskReminderExistingEmpty = taskReminderExistingEmpty;
-    domRefs.taskReminderTitle = taskReminderTitle;
-    domRefs.taskReminderSubtitle = taskReminderSubtitle;
-    domRefs.taskReminderSaveBtn = taskReminderSaveBtn;
-    state.tasksCache = [{ id: "task-1", reminders: [] }, { id: "task-2", reminders: [] }];
-
-    const opened = runBulkEditReminderAction(["task-1", "task-2"], {
-      clientX: 120,
-      clientY: 180
-    });
-
-    assert.strictEqual(opened, true);
-    assert.strictEqual(taskReminderModal.classList.contains("hidden"), false);
-    assert.strictEqual(taskReminderTitle.textContent, "Add reminders");
-    assert.strictEqual(taskReminderSaveBtn.textContent, "Add reminders");
+    assert.strictEqual(await runBulkEditReminderAction(["one", "two", "one"], null, deps), true);
+    assert.strictEqual(await runBulkEditReminderAction(["two"], { offsetDays: "0" }, deps), true);
+    assert.deepStrictEqual(writes, [[["one", "two"], reminder], [["two"], { offsetDays: "0" }]]);
   });
 
-  it("dismisses the More menu when the bulk reminder opens", () => {
+  it("closes More when opening Custom and writes nothing on cancel", async () => {
     const originalBanner = domRefs.taskBulkEditBanner;
     const morePanel = new FakeElement();
     const moreTrigger = new FakeElement();
@@ -281,11 +261,17 @@ describe("task bulk edit actions", () => {
       querySelector: (selector) => menuNodes[selector] || null
     };
     try {
-      runBulkEditReminderAction([], null, { openBulkTaskReminderModal: () => false });
+      assert.strictEqual(await runBulkEditReminderAction([], null), false);
       assert.strictEqual(morePanel.classList.contains("hidden"), false);
-      runBulkEditReminderAction(["task-1", "task-2"], null, { openBulkTaskReminderModal: () => true });
-      assert.strictEqual(morePanel.classList.contains("hidden"), true);
-      assert.strictEqual(moreTrigger.attributes["aria-expanded"], "false");
+      const saved = await runBulkEditReminderAction(["task-1", "task-2"], null, {
+        promptForTaskMenuReminder: async () => {
+          assert.strictEqual(morePanel.classList.contains("hidden"), true);
+          assert.strictEqual(moreTrigger.attributes["aria-expanded"], "false");
+          return null;
+        },
+        addQuickTaskReminders: async () => assert.fail("Canceled reminder was saved")
+      });
+      assert.strictEqual(saved, false);
     } finally {
       domRefs.taskBulkEditBanner = originalBanner;
     }

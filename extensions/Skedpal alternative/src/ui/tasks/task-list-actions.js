@@ -24,7 +24,8 @@ import {
   viewTaskOnCalendar
 } from "./tasks-actions.js";
 import { openTaskCompletionModal } from "./task-completion-modal-action.js";
-import { hasReminderAction, handleReminderAction } from "./task-list-reminder-actions.js";
+import { hasReminderAction, handleReminderAction, parseTaskReminderAction } from "./task-list-reminder-actions.js";
+import { addQuickTaskReminder } from "./task-quick-reminder.js";
 import { handleAddTaskRowClick } from "./task-add-row.js";
 import { computeSingleExpandedCollapsedSet } from "./task-collapse-utils.js";
 import { applyCollapsedTaskDomState } from "./task-collapse-dom.js";
@@ -219,12 +220,7 @@ function parseTaskListClick(btn) {
     duplicateTaskId: btn.dataset.duplicateTask,
     favoriteTaskId: btn.dataset.favoriteTask,
     openCompletionModalTaskId: btn.dataset.openCompletionModal,
-    remindTaskId: btn.dataset.remindTask,
-    dismissReminderTaskId: btn.dataset.dismissReminder,
-    dismissReminderSource: btn.dataset.dismissReminderSource,
-    acceptReminderTaskId: btn.dataset.acceptReminder,
-    acceptReminderId: btn.dataset.acceptReminderId,
-    clearRemindersTaskId: btn.dataset.clearReminders,
+    ...parseTaskReminderAction(btn.dataset),
     addSubtaskId: btn.dataset.addSubtask,
     viewTaskAttachmentsId: btn.dataset.viewTaskAttachments,
     toggleTaskDetailsId: btn.dataset.toggleTaskDetails,
@@ -488,12 +484,13 @@ async function handleTaskActions(action, options = {}) {
     { when: Boolean(action.setTaskStartFromId), run: () => applyTaskMenuStartFromUpdate(action.setTaskStartFromId, action.startFromValue) },
     { when: Boolean(action.setTaskDeadlineId), run: () => applyTaskMenuDeadlineUpdate(action.setTaskDeadlineId, action.deadlineValue) },
     {
-      when: Boolean(action.openTaskStartFromPickerId || action.openTaskDeadlinePickerId),
+      when: Boolean(action.openTaskStartFromPickerId || action.openTaskDeadlinePickerId || action.openTaskReminderPickerId),
       run: () => handleTaskMenuDatePickerAction(action, {
         tasks: state.tasksCache,
         closeTaskActionMenusFn: closeTaskActionMenus,
         applyStartFromUpdateFn: applyTaskMenuStartFromUpdate,
-        applyDeadlineUpdateFn: applyTaskMenuDeadlineUpdate
+        applyDeadlineUpdateFn: applyTaskMenuDeadlineUpdate,
+        applyReminderDateFn: addQuickTaskReminder
       })
     },
     { when: Boolean(action.setTaskHoldId), run: () => handleTaskHoldMenuAction(action) },
@@ -525,7 +522,7 @@ async function handleTaskActions(action, options = {}) {
     },
     {
       when: hasReminderAction(action),
-      run: () => handleReminderAction(action, options)
+      run: () => handleReminderAction(action, { ...options, closeTaskActionMenusFn: closeTaskActionMenus })
     },
     {
       when: Boolean(action.viewTaskAttachmentsId),

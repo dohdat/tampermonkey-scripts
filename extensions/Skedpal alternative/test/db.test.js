@@ -30,6 +30,7 @@ import {
   trimTaskCollection
 } from "../src/data/db.js";
 import { saveTaskOrders } from "../src/data/task-orders.js";
+import { updateTaskReminders, updateTasksReminders } from "../src/data/task-reminder-list.js";
 import {
   DB_VERSION,
   DEFAULT_WORK_TIMEMAP,
@@ -101,6 +102,32 @@ describe("db", () => {
     const saved = await saveTasks(tasks);
     assert.deepStrictEqual(saved, tasks);
     assert.deepStrictEqual(await getAllTasks(), tasks);
+  });
+
+  it("applies concurrent reminder additions to the latest task record", async () => {
+    const task = { id: "reminder-task", title: "Task", reminders: [{ id: "existing" }] };
+    await saveTask(task);
+    const add = (id) => updateTaskReminders(task.id, (current) => [...current.reminders, { id }]);
+    assert.deepStrictEqual(await Promise.all([add("first"), add("second")]), [true, true]);
+    assert.strictEqual(await updateTaskReminders(task.id, () => null), false);
+    assert.strictEqual(await updateTaskReminders("missing", () => assert.fail("Missing task was updated")), false);
+    await assert.rejects(updateTaskReminders(task.id, () => {throw new Error("invalid update");}), /invalid update/);
+    assert.deepStrictEqual(await getAllTasks(), [{ ...task, reminders: [{ id: "existing" }, { id: "first" }, { id: "second" }] }]);
+  });
+
+  it("commits bulk reminder edits together and skips missing or duplicate tasks", async () => {
+    const tasks = [{ id: "one", reminders: [] }, { id: "two", reminders: [] }];
+    await saveTasks(tasks);
+    const update = (task) => [...task.reminders, { id: "new" }];
+    await assert.rejects(updateTasksReminders(["one", "two"], (task) => {
+      if (task.id === "two") {throw new Error("cannot build second reminder");}
+      return update(task);
+    }), /cannot build second reminder/);
+    assert.deepStrictEqual(await getAllTasks(), tasks);
+    assert.strictEqual(await updateTasksReminders(["one", "two", "one", "missing"], update), 2);
+    assert.deepStrictEqual(await getAllTasks(), tasks.map((task) => ({
+      ...task, reminders: [{ id: "new" }]
+    })));
   });
 
   it("changes only task orders and preserves fields edited since the reorder was planned", async () => {

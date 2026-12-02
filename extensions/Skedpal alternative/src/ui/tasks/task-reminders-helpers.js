@@ -4,6 +4,8 @@ import {
   REMINDER_CADENCE_ONCE,
   REMINDER_CADENCE_REPEAT,
   REMINDER_REPEAT_MODE_LAST_REMINDER,
+  TASK_DATED_REMINDER_SOURCE,
+  TASK_DEADLINE_NOTIFICATION_SOURCE,
   THIRTY_SIX,
   TIME_MAP_RULE_MODE_FALLBACK,
   TWO
@@ -30,8 +32,16 @@ function normalizeReminderRepeatMode(_value, cadence) {
   return REMINDER_REPEAT_MODE_LAST_REMINDER;
 }
 
-function buildReminderCollisionKey(entry) {
-  return `${entry.cadence}:${entry.days}:${entry.repeatMode || ""}`;
+export function buildReminderCollisionKey(entry) {
+  const message = normalizeReminderMessage(entry.message);
+  if (entry.source === TASK_DATED_REMINDER_SOURCE && !isRecurringReminder(entry)) {
+    return `${entry.source}:${entry.remindAt}:${message}`;
+  }
+  return `${entry.cadence}:${entry.days}:${entry.repeatMode || ""}:${message}`;
+}
+
+export function normalizeReminderMessage(value) {
+  return typeof value === "string" ? value.trim() : "";
 }
 
 function readReminderText(value) {
@@ -124,6 +134,7 @@ export function resolveReminderTimeMapDate(candidate, options = {}) {
 
 function normalizeReminderEntry(entry) {
   const cadence = normalizeReminderCadence(entry.cadence);
+  const message = normalizeReminderMessage(entry.message);
   return {
     id: resolveReminderId(entry.id),
     days: readReminderNumber(entry.days),
@@ -136,7 +147,8 @@ function normalizeReminderEntry(entry) {
     source: readReminderText(entry.source),
     deadline: readReminderText(entry.deadline),
     offsetValue: readReminderNumber(entry.offsetValue),
-    offsetUnit: readReminderText(entry.offsetUnit)
+    offsetUnit: readReminderText(entry.offsetUnit),
+    ...(message && { message })
   };
 }
 
@@ -155,6 +167,7 @@ export function isRecurringReminder(entry) {
 export function buildReminderEntry(days, now = new Date(), options = {}) {
   const safeNow = getSafeDate(now);
   const cadence = normalizeReminderCadence(options.cadence);
+  const message = normalizeReminderMessage(options.message);
   const rawRemindAt = new Date(safeNow.getTime() + days * MS_PER_DAY);
   const remindAt = resolveReminderTimeMapDate(rawRemindAt, options).toISOString();
   return {
@@ -165,7 +178,25 @@ export function buildReminderEntry(days, now = new Date(), options = {}) {
     dismissedAt: "",
     cadence,
     repeatMode: normalizeReminderRepeatMode(options.repeatMode, cadence),
-    lastRemindedAt: options.lastRemindedAt || ""
+    lastRemindedAt: options.lastRemindedAt || "",
+    ...(message && { message })
+  };
+}
+
+export function mergeDatedReminderEntry(existingReminders, remindAt, now, message) {
+  const reminders = normalizeReminders(existingReminders);
+  const normalizedMessage = normalizeReminderMessage(message);
+  if (reminders.some((entry) =>
+    !entry.dismissedAt && entry.remindAt === remindAt &&
+    !isRecurringReminder(entry) && (entry.message || "") === normalizedMessage
+  )) {
+    return { reminders, added: false };
+  }
+  const days = (Date.parse(remindAt) - now.getTime()) / MS_PER_DAY;
+  const entry = buildReminderEntry(days, now, { message: normalizedMessage });
+  return {
+    reminders: [...reminders, { ...entry, remindAt, source: TASK_DATED_REMINDER_SOURCE }],
+    added: true
   };
 }
 
@@ -190,7 +221,7 @@ export function mergeReminderEntries(existingReminders = [], reminderDays = [], 
       .map((entry) => buildReminderCollisionKey(entry))
   );
   const additions = uniqueDays
-    .filter((day) => !existingDays.has(`${cadence}:${day}:${repeatMode || ""}`))
+    .filter((days) => !existingDays.has(buildReminderCollisionKey({ cadence, days, repeatMode, message: options.message })))
     .map((day) => buildReminderEntry(day, now, { ...options, cadence, repeatMode }));
   if (!additions.length) {
     return { reminders: existing, added: false };
@@ -225,6 +256,23 @@ export function removeReminderEntry(reminders = [], reminderId = "") {
   if (!reminderId) {return { reminders: [...reminders], removed: false };}
   const filtered = reminders.filter((entry) => entry?.id !== reminderId);
   return { reminders: filtered, removed: filtered.length !== reminders.length };
+}
+
+export function getRemindersAfterClear(task, preserveDeadlineReminders) {
+  const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
+  const remaining = preserveDeadlineReminders
+    ? reminders.filter((entry) => entry?.source === TASK_DEADLINE_NOTIFICATION_SOURCE)
+    : [];
+  return remaining.length < reminders.length ? remaining : null;
+}
+
+export function getActiveReminderTypeSummary(task) {
+  const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
+  const activeReminders = reminders.filter((entry) => entry?.remindAt && !entry.dismissedAt &&
+    entry.source !== TASK_DEADLINE_NOTIFICATION_SOURCE);
+  const repeatingCount = activeReminders.filter(isRecurringReminder).length;
+  if (!repeatingCount) {return activeReminders.length ? "One-time" : "None";}
+  return repeatingCount === activeReminders.length ? "Repeating" : "Both types";
 }
 
 export function acceptReminderEntry(reminders = [], reminderId = "", now = new Date(), options = {}) {

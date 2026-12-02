@@ -193,7 +193,7 @@ describe("notification center task rows", () => {
         deadline,
         repeat: { type: "none" },
         reminders: [
-          { remindAt: past, dismissedAt: "" },
+          { remindAt: past, dismissedAt: "", message: "Bring <notes>\nAsk for an update" },
           {
             remindAt: past,
             dismissedAt: "",
@@ -242,6 +242,7 @@ describe("notification center task rows", () => {
     ]);
     assert.strictEqual(comboRow.notificationReminderCount, 1);
     assert.strictEqual(comboRow.notificationDeadlineNotificationCount, 1);
+    assert.deepStrictEqual(comboRow.notificationReminderMessages, ["Bring <notes>\nAsk for an update"]);
     assert.strictEqual(expectedRow.notificationSummaryTexts[0], "Missed 1 of 2");
     assert.strictEqual(reminderOnlyRow.title, "Untitled task");
     assert.strictEqual(reminderOnlyRow.notificationSummaryTexts[0], `Due soon: ${deadlineLabel}`);
@@ -274,6 +275,26 @@ describe("notification center task rows", () => {
       findByTestId(wrapper, "notification-center-task-type-icon")[0].dataset.notificationType,
       NOTIFICATION_TYPE_DUE_SOON
     );
+  });
+
+  it("renders due reminder messages as text and omits future or dismissed ones", () => {
+    const now = new Date("2026-05-01T12:00:00Z");
+    const [row] = getNotificationTaskRows([{
+      id: "task-with-messages",
+      reminders: [
+        { remindAt: "2026-05-01T11:00:00Z", message: "Read <draft>\nCall Alex" },
+        { remindAt: "2026-05-01T10:00:00Z", message: "Read <draft>\nCall Alex" },
+        { remindAt: "2026-05-01T09:00:00Z", message: "Have the invoice ready" },
+        { remindAt: "2026-05-01T13:00:00Z", message: "Future message" },
+        { remindAt: "2026-05-01T09:00:00Z", dismissedAt: "2026-05-01T10:00:00Z", message: "Dismissed message" },
+        { remindAt: "2026-05-01T09:00:00Z", message: "  " }
+      ]
+    }], { now });
+    const wrapper = buildNotificationCenterTaskRow(row, buildNotificationTaskRowContext([row]));
+    const messages = findByTestId(wrapper, "notification-center-reminder-message");
+    assert.deepStrictEqual(messages.map(({ textContent }) => textContent), [
+      "Read <draft>\nCall Alex", "Have the invoice ready"
+    ]);
   });
 
   it("shows incomplete tasks with past deadlines as overdue notifications", () => {

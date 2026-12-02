@@ -58,6 +58,8 @@ function installDomStubs() {
   const body = new FakeElement("body");
   global.document = {
     body,
+    getElementById: () => null,
+    querySelectorAll: () => [],
     createElement: (tag) => new FakeElement(tag)
   };
   return { body };
@@ -220,5 +222,161 @@ describe("task menu date picker prompt", () => {
         }
       });
     }
+  });
+
+  it("passes the schedule and optional message from the shared reminder picker", async () => {
+    const task = { id: "task-reminder" };
+    const actions = [];
+    let input;
+    const prompt = handleTaskMenuDatePickerAction({ openTaskReminderPickerId: task.id }, {
+      tasks: [task],
+      closeTaskActionMenusFn: () => actions.push("closed"),
+      applyReminderDateFn: (...args) => actions.push(args),
+      openDatePickerForInputFn: (element) => {
+        input = element;
+        return true;
+      }
+    });
+    assert.strictEqual(input.dataset.datePickerTimeEnabled, "true");
+    assert.strictEqual(input.dataset.datePickerReminder, "true");
+    assert.strictEqual(input.attributes["data-test-skedpal"], "task-menu-reminder-date-input");
+    assert.match(input.value, /\d{4}-\d{2}-\d{2} \d{1,2}:\d{2} (AM|PM)/);
+    input.value = "2027-02-01 3:30 PM";
+    input.dataset.datePickerReminderRepeatDays = "5";
+    input.dataset.datePickerReminderMessage = "Check for a reply";
+    input.dispatch("change");
+    assert.strictEqual(await prompt, true);
+    assert.deepStrictEqual(actions, ["closed", [task.id, { repeatDays: 5, message: "Check for a reply" }]]);
+
+    const oneTimePrompt = handleTaskMenuDatePickerAction({ openTaskReminderPickerId: task.id }, {
+      tasks: [task],
+      applyReminderDateFn: (...args) => actions.push(args),
+      openDatePickerForInputFn: (element) => {
+        input = element;
+        return true;
+      }
+    });
+    input.value = "2027-02-01 3:30 PM";
+    input.dataset.datePickerReminderMessage = "Ask for the invoice";
+    input.dispatch("change");
+    assert.strictEqual(await oneTimePrompt, true);
+    assert.deepStrictEqual(actions.at(-1), [task.id, {
+      date: "2027-02-01 3:30 PM", message: "Ask for the invoice"
+    }]);
+  });
+
+  it("starts in one-time mode and only reads the interval while repeating is selected", async () => {
+    const { syncDatePickerReminderRepeatField, captureDatePickerReminderOptions } = await import("../src/ui/date-picker-custom-options.js");
+    const interval = { value: "5", defaultValue: "1", reportValidity() {return this.value !== "0";} };
+    const oneTime = { checked: false };
+    const repeating = { checked: false };
+    const field = {
+      hidden: false,
+      querySelector(selector) {
+        if (selector === 'input[value="once"]') {return oneTime;}
+        return repeating.checked ? repeating : null;
+      }
+    };
+    const title = {};
+    const applyBtn = {};
+    const messageField = { hidden: false };
+    const messageToggle = { checked: true };
+    const messageInput = { value: "A previous draft" };
+    const nodes = {
+      reminderRepeatField: field,
+      reminderInterval: interval,
+      reminderMessageField: messageField,
+      reminderMessageToggle: messageToggle,
+      reminderMessage: messageInput,
+      title,
+      applyBtn
+    };
+    const due = { dataset: {} };
+    const reminder = { dataset: { datePickerReminder: "true" } };
+
+    syncDatePickerReminderRepeatField(nodes, due);
+    assert.strictEqual(field.hidden, true);
+    assert.strictEqual(messageField.hidden, true);
+    assert.strictEqual(title.textContent, "Choose a date");
+    assert.strictEqual(applyBtn.textContent, "Apply");
+    assert.strictEqual(captureDatePickerReminderOptions(nodes, due), true);
+    assert.deepStrictEqual(due.dataset, {});
+
+    syncDatePickerReminderRepeatField(nodes, reminder);
+    assert.strictEqual(field.hidden, false);
+    assert.strictEqual(messageField.hidden, false);
+    assert.strictEqual(messageToggle.checked, false);
+    assert.strictEqual(messageInput.value, "");
+    assert.strictEqual(oneTime.checked, true);
+    assert.strictEqual(interval.value, "1");
+    assert.strictEqual(title.textContent, "Add reminder");
+    assert.strictEqual(applyBtn.textContent, "Save reminder");
+    messageToggle.checked = true;
+    messageInput.value = "  Follow up\nBring the notes  ";
+    assert.strictEqual(captureDatePickerReminderOptions(nodes, reminder), true);
+    assert.strictEqual(reminder.dataset.datePickerReminderRepeatDays, undefined);
+    assert.strictEqual(reminder.dataset.datePickerReminderMessage, "Follow up\nBring the notes");
+
+    repeating.checked = true;
+    interval.value = "0";
+    assert.strictEqual(captureDatePickerReminderOptions(nodes, reminder), false);
+    interval.value = "3";
+    assert.strictEqual(captureDatePickerReminderOptions(nodes, reminder), true);
+    assert.strictEqual(reminder.dataset.datePickerReminderRepeatDays, "3");
+    assert.strictEqual(reminder.dataset.datePickerReminderMessage, "Follow up\nBring the notes");
+    repeating.checked = false;
+    messageToggle.checked = false;
+    assert.strictEqual(captureDatePickerReminderOptions(nodes, reminder), true);
+    assert.strictEqual(reminder.dataset.datePickerReminderRepeatDays, undefined);
+    assert.strictEqual(reminder.dataset.datePickerReminderMessage, undefined);
+  });
+
+  it("keeps the one-time height and refreshes the repeat preview until teardown", async () => {
+    const { bindDatePickerReminderControls } = await import("../src/ui/date-picker-custom-options.js");
+    const { DATE_PICKER_ONE_TIME_HEIGHT_PROPERTY } = await import("../src/constants.js");
+    const panel = {};
+    const properties = new Map();
+    let resized;
+    let disconnected = false;
+    class ResizeObserver {
+      constructor(callback) {resized = callback;}
+      observe(element, options) {
+        assert.strictEqual(element, panel);
+        assert.strictEqual(options.box, "border-box");
+      }
+      disconnect() {disconnected = true;}
+    }
+    const field = { hidden: false, repeating: false, querySelector() {return this.repeating;} };
+    const modal = {
+      ownerDocument: { defaultView: { ResizeObserver } },
+      querySelector: () => panel,
+      style: {
+        setProperty: (key, value) => properties.set(key, value),
+        removeProperty: (key) => properties.delete(key)
+      }
+    };
+    const interval = new FakeElement("input");
+    const preview = {};
+    const cleanup = bindDatePickerReminderControls({
+      modal, reminderRepeatField: field, reminderInterval: interval, reminderPreview: preview
+    });
+    resized([{ borderBoxSize: [{ blockSize: 580.5 }] }]);
+    assert.strictEqual(properties.get(DATE_PICKER_ONE_TIME_HEIGHT_PROPERTY), "580.5px");
+    field.repeating = true;
+    resized([{ borderBoxSize: [{ blockSize: 209 }] }]);
+    assert.strictEqual(properties.get(DATE_PICKER_ONE_TIME_HEIGHT_PROPERTY), "580.5px");
+    interval.value = "1";
+    interval.dispatch("input");
+    assert.strictEqual(preview.textContent, "First reminder after 1 day");
+    interval.value = "3";
+    interval.dispatch("input");
+    assert.strictEqual(preview.textContent, "First reminder after 3 days");
+    interval.value = "";
+    interval.dispatch("input");
+    assert.strictEqual(preview.textContent, "");
+    cleanup();
+    assert.strictEqual(interval.listeners.get("input").size, 0);
+    assert.strictEqual(disconnected, true);
+    assert.strictEqual(properties.has(DATE_PICKER_ONE_TIME_HEIGHT_PROPERTY), false);
   });
 });

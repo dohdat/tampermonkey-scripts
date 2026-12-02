@@ -587,7 +587,7 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const markup = readProjectFile("pages", "partials", "app-shell.html");
     const indexMarkup = readProjectFile("pages", "index.html");
-    const bulkEditPopoversSource = readProjectFile("src", "ui", "tasks", "task-bulk-edit-popovers.js");
+    const bulkEditPopoversSource = readProjectFile("src", "ui", "tasks", "task-bulk-edit-popover-fields.js");
     const constantsSource = readProjectFile("src", "ui", "constants.js");
 
     assert.ok(

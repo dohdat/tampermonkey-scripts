@@ -6,10 +6,12 @@ import {
   REMINDER_CADENCE_REPEAT,
   REMINDER_REPEAT_MODE_LAST_REMINDER,
   SECONDS_PER_MINUTE,
+  TASK_DATED_REMINDER_SOURCE,
   TASK_DEADLINE_NOTIFICATION_SOURCE
 } from "../constants.js";
 import {
   buildReminderEntry,
+  buildReminderCollisionKey,
   isRecurringReminder,
   normalizeReminders
 } from "./task-reminders-helpers.js";
@@ -38,10 +40,6 @@ function formatReminderRepeatLabel(days) {
   return `Every ${days} day${days === 1 ? "" : "s"}`;
 }
 
-function buildReminderKey({ cadence, days, repeatMode }) {
-  return `${cadence}:${days}:${repeatMode || ""}`;
-}
-
 function formatDeadlineNotificationUnit(value, unit) {
   const normalizedUnit = unit || "minutes";
   if (value === 1 && normalizedUnit.endsWith("s")) {
@@ -54,7 +52,7 @@ function buildPendingOnceEntries(activeKeys, pendingDays, options = {}) {
   return pendingDays
     .filter((day) => Number.isFinite(day) && day > 0)
     .sort((a, b) => a - b)
-    .filter((day) => !activeKeys.has(buildReminderKey({
+    .filter((day) => !activeKeys.has(buildReminderCollisionKey({
       cadence: REMINDER_CADENCE_ONCE,
       days: day,
       repeatMode: ""
@@ -69,7 +67,7 @@ function buildPendingRepeatEntries(activeKeys, pendingRepeatDays, options = {}) 
   return pendingRepeatDays
     .filter((day) => Number.isFinite(day) && day > 0)
     .sort((a, b) => a - b)
-    .filter((day) => !activeKeys.has(buildReminderKey({
+    .filter((day) => !activeKeys.has(buildReminderCollisionKey({
       cadence: REMINDER_CADENCE_REPEAT,
       days: day,
       repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER
@@ -102,6 +100,7 @@ export function buildReminderLabel(entry) {
     const value = Number(entry.offsetValue) || Math.max(1, Math.round(entry.days * SECONDS_PER_DAY / SECONDS_PER_MINUTE));
     return `${value} ${formatDeadlineNotificationUnit(value, entry.offsetUnit)} before deadline - ${dateLabel} ${timeLabel}`;
   }
+  if (entry.source === TASK_DATED_REMINDER_SOURCE) {return `On ${dateLabel} at ${timeLabel}`;}
   return `${formatReminderOffsetLabel(entry.days)} at ${dateLabel} ${timeLabel}`;
 }
 
@@ -110,7 +109,7 @@ export function buildPendingReminderEntries(task, pendingDays = [], pendingRepea
   const activeKeys = new Set(
     reminders
       .filter((entry) => !entry.dismissedAt)
-      .map((entry) => buildReminderKey(entry))
+      .map((entry) => buildReminderCollisionKey(entry))
   );
   return {
     reminders,

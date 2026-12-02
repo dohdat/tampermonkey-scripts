@@ -9,6 +9,7 @@ import {
 import { writeTextToClipboard } from "../clipboard.js";
 import { buildIconButton } from "../icon-button.js";
 import { formatDateTime as formatTaskDateTime } from "../utils.js";
+import { formatCalendarEventDateTime } from "../calendar-event-formatting.js";
 import {
   extractTaskNotesPlainText,
   hasTaskNotesContent,
@@ -20,7 +21,12 @@ import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
 import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
 import { setupTaskNotesFocus } from "./task-notes-focus.js";
 import { addTaskNotesGrammarButton } from "./task-notes-grammar.js";
-import { buildTaskDetailMenuButton } from "./task-card-detail-controls.js";
+import {
+  buildReminderDeleteButton,
+  buildTaskDetailEditButton,
+  buildTaskDetailMenuButton
+} from "./task-card-detail-controls.js";
+import { getEditableTaskReminders } from "./task-reminders-helpers.js";
 
 function getTaskCreatedHelperText(task) {
   if (!task.createdAt) {return "";}
@@ -39,18 +45,34 @@ export function buildTaskCreatedHelper(task) {
   return helper;
 }
 
-export function buildReminderDetailItem({ task, buildDetailItemElement, formatDateTime, reminderIconSvg, disableInteractions = false }) {
+function appendReminderEditButton(item, valueEl, task, disabled) {
+  const reminders = getEditableTaskReminders(task);
+  if (!reminders.length) {return;}
+  const testId = "task-reminder-edit";
+  const button = reminders.length === 1
+    ? buildTaskDetailEditButton({
+      label: "Edit reminder", testId, disabled,
+      dataset: { openTaskReminderPicker: task.id, editTaskReminderId: reminders[0].id }
+    })
+    : buildTaskDetailMenuButton({
+      anchor: item, label: "Edit reminders", testId, panelKey: "remind", taskId: task.id, disabled
+    });
+  valueEl.appendChild(button);
+  if (reminders.length === 1) {
+    valueEl.appendChild(buildReminderDeleteButton(task.id, reminders[0].id, { disabled }));
+  }
+}
+
+export function buildReminderDetailItem({ task, buildDetailItemElement, reminderIconSvg, disableInteractions = false }) {
   const reminders = Array.isArray(task.reminders) ? task.reminders : [];
-  const activeReminders = reminders.filter((entry) => !entry.dismissedAt);
+  const activeReminders = reminders.filter((entry) => entry && !entry.dismissedAt);
   if (!activeReminders.length) {return null;}
-  const nextReminder = [...activeReminders].sort((a, b) => {
-    const aTime = new Date(a.remindAt).getTime();
-    const bTime = new Date(b.remindAt).getTime();
-    if (!Number.isFinite(aTime) || !Number.isFinite(bTime)) {return 0;}
-    return aTime - bTime;
-  })[0];
-  const nextLabel = nextReminder?.remindAt
-    ? formatDateTime(nextReminder.remindAt)
+  const nextTime = activeReminders.reduce((earliest, entry) => {
+    const time = Date.parse(entry.remindAt);
+    return Number.isFinite(time) ? Math.min(earliest, time) : earliest;
+  }, Number.POSITIVE_INFINITY);
+  const nextLabel = Number.isFinite(nextTime)
+    ? formatCalendarEventDateTime(new Date(nextTime))
     : "Unknown time";
   const { item, valueEl } = buildDetailItemElement({
     key: "reminders",
@@ -58,34 +80,13 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, formatDa
     iconSvg: reminderIconSvg,
     valueTestId: "task-reminders"
   });
-  const countLabel = `${activeReminders.length} reminder${activeReminders.length === 1 ? "" : "s"}`;
   valueEl.textContent = "";
   valueEl.classList.add("task-reminder-value");
   const label = document.createElement("span");
-  label.textContent = `${countLabel} - next ${nextLabel}`;
+  label.textContent = nextLabel;
   label.setAttribute("data-test-skedpal", "task-reminders-label");
-  const acceptBtn = document.createElement("button");
-  acceptBtn.type = "button";
-  acceptBtn.className = "task-reminder-accept-btn";
-  acceptBtn.dataset.acceptReminder = task.id;
-  acceptBtn.dataset.acceptReminderId = nextReminder?.id || "";
-  acceptBtn.innerHTML = grammarSuccessIconSvg.replace(
-    "<svg ",
-    '<svg data-test-skedpal="task-reminder-accept-icon" '
-  );
-  acceptBtn.setAttribute("aria-label", "Accept reminder");
-  acceptBtn.setAttribute("data-skedpal-tooltip", "Accept reminder");
-  acceptBtn.setAttribute("data-test-skedpal", "task-reminder-accept");
   valueEl.appendChild(label);
-  valueEl.appendChild(acceptBtn);
-  valueEl.appendChild(buildTaskDetailMenuButton({
-    anchor: item,
-    label: "Edit reminders",
-    testId: "task-reminder-edit",
-    panelKey: "remind",
-    taskId: task.id,
-    disabled: disableInteractions
-  }));
+  appendReminderEditButton(item, valueEl, task, disableInteractions);
   return item;
 }
 

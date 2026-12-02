@@ -4,6 +4,12 @@ export function isDeadlineNotificationReminder(entry) {
   return entry?.source === TASK_DEADLINE_NOTIFICATION_SOURCE;
 }
 
+export function getDueReminderTime(entry, nowTime) {
+  if (!entry || entry.dismissedAt) {return Number.NaN;}
+  const time = Date.parse(entry.remindAt);
+  return time <= nowTime ? time : Number.NaN;
+}
+
 function resolveDeadlineTime(value) {
   const time = Date.parse(value || "");
   return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;

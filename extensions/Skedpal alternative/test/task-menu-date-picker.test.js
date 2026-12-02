@@ -265,6 +265,68 @@ describe("task menu date picker prompt", () => {
     }]);
   });
 
+  it("prefills the saved reminder and sends an edit for its id", async () => {
+    const [once, repeat] = [
+      { id: "once", remindAt: "2027-02-01T09:12:35.123Z", message: "Existing message" },
+      { id: "repeat", remindAt: "2027-02-03T09:12:35.123Z", cadence: "repeat", days: 3 }
+    ];
+    const task = { id: "edit-task", reminders: [once, repeat] };
+    const edits = [];
+    let input;
+    const options = {
+      tasks: [task],
+      applyReminderDateFn: () => assert.fail("An edit added a new reminder"),
+      applyReminderEditFn: (...args) => edits.push(args),
+      openDatePickerForInputFn: (element) => {
+        input = element;
+        return true;
+      }
+    };
+    const open = (id) => handleTaskMenuDatePickerAction({
+      openTaskReminderPickerId: task.id, editTaskReminderId: id
+    }, options);
+    const editDate = open(once.id);
+    assert.strictEqual(input.dataset.datePickerReminderInitialMessage, once.message);
+    assert.strictEqual(input.dataset.datePickerReminderEditAt, once.remindAt);
+    input.dataset.datePickerReminderMessage = "Updated message";
+    input.dispatch("change");
+    assert.strictEqual(await editDate, true);
+    assert.deepStrictEqual(edits, [[task.id, once.id, { date: once.remindAt, message: "Updated message" }]]);
+
+    const editRepeat = open(repeat.id);
+    assert.strictEqual(input.dataset.datePickerReminderInitialRepeatDays, "3");
+    input.dispatch("date-picker-close");
+    assert.strictEqual(await editRepeat, true);
+    assert.strictEqual(edits.length, 1);
+    assert.strictEqual(await open("missing"), false);
+  });
+
+  it("seeds the saved repeat interval and message in Edit reminder", async () => {
+    const { syncDatePickerReminderRepeatField } = await import("../src/ui/date-picker-custom-options.js");
+    const repeat = { checked: false };
+    const nodes = {
+      reminderRepeatField: { querySelector: (selector) => selector === 'input[value="repeat"]' ? repeat : null },
+      reminderInterval: { value: "1", defaultValue: "1" },
+      reminderMessageField: { hidden: true },
+      reminderMessageToggle: { checked: false },
+      reminderMessage: { value: "" },
+      reminderPreview: { textContent: "" },
+      title: { textContent: "" }
+    };
+    syncDatePickerReminderRepeatField(nodes, { dataset: {
+      datePickerReminder: "true",
+      datePickerReminderEditAt: "2027-02-03T09:12:35.123Z",
+      datePickerReminderInitialRepeatDays: "3",
+      datePickerReminderInitialMessage: "Check replies"
+    } });
+    assert.strictEqual(nodes.title.textContent, "Edit reminder");
+    assert.strictEqual(repeat.checked, true);
+    assert.strictEqual(nodes.reminderInterval.value, "3");
+    assert.match(nodes.reminderPreview.textContent, /^Next reminder · /);
+    assert.strictEqual(nodes.reminderMessageToggle.checked, true);
+    assert.strictEqual(nodes.reminderMessage.value, "Check replies");
+  });
+
   it("starts in one-time mode and only reads the interval while repeating is selected", async () => {
     const { syncDatePickerReminderRepeatField, captureDatePickerReminderOptions } = await import("../src/ui/date-picker-custom-options.js");
     const interval = { value: "5", defaultValue: "1", reportValidity() {return this.value !== "0";} };

@@ -1,4 +1,6 @@
+import { reminderIconSvg } from "../constants.js";
 import { buildCustomTimeMapIndicator } from "../time-map-override-indicator.js";
+import { hasActiveTaskReminder } from "./task-reminders-helpers.js";
 import { hasAnyTaskTimeMapOverride } from "./task-timemap-overrides-state.js";
 import { getTaskNotesTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
 
@@ -25,4 +27,16 @@ export function buildTaskTitleText(task, titleMarkup, isSubtask) {
 export function buildTaskTitleModifiedTimeMapIcon(task) {
   if (!hasAnyTaskTimeMapOverride(task?.timeMapOverrides)) {return null;}
   return buildCustomTimeMapIndicator("task-title-modified-timemap");
+}
+
+export function buildTaskTitleReminderIcon(task) {
+  if (!hasActiveTaskReminder(task)) {return null;}
+  const icon = document.createElement("span");
+  icon.className = "task-title-reminder-indicator";
+  icon.setAttribute("role", "img");
+  icon.setAttribute("aria-label", "This task has reminders");
+  icon.setAttribute("data-skedpal-tooltip", "This task has reminders");
+  icon.setAttribute("data-test-skedpal", "task-title-reminder");
+  icon.innerHTML = reminderIconSvg;
+  return icon;
 }

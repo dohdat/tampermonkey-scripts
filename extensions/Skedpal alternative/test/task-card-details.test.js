@@ -91,6 +91,8 @@ const {
   buildTaskNotesActions,
   buildTaskNotesDetails
 } = await import("../src/ui/tasks/task-card-details.js");
+const { formatCalendarEventDateTime, formatCalendarEventTiming, formatEventStartTime } =
+  await import("../src/ui/calendar-event-formatting.js");
 
 function buildDetailItemElement() {
   const item = new FakeElement("div");
@@ -270,7 +272,6 @@ describe("task card details", () => {
         reminders: [{ remindAt: "2026-02-01T09:00:00Z", dismissedAt: "2026-02-01T08:00:00Z" }]
       },
       buildDetailItemElement,
-      formatDateTime: (value) => value,
       reminderIconSvg: "<svg />"
     });
     assert.strictEqual(result, null);
@@ -287,7 +288,6 @@ describe("task card details", () => {
         ]
       },
       buildDetailItemElement,
-      formatDateTime: (value) => `formatted:${value}`,
       reminderIconSvg: "<svg />"
     });
     assert.ok(item);
@@ -295,26 +295,34 @@ describe("task card details", () => {
     const label = valueEl.children.find(
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminders-label"
     );
-    assert.ok(label.textContent.includes("Unknown time"));
+    assert.strictEqual(label.textContent, "Unknown time");
   });
 
   it("renders singular reminder labels with formatted times", () => {
     installDomStubs();
+    const date = new Date(2026, 1, 1, 9, 0, 49);
+    const scheduled = formatCalendarEventTiming(date, new Date(2026, 1, 1, 9, 30, 49));
     const item = buildReminderDetailItem({
       task: {
         id: "task-3",
-        reminders: [{ remindAt: "2026-02-01T09:00:00Z", dismissedAt: null }]
+        reminders: [{ id: "reminder-3", remindAt: date.toISOString(), dismissedAt: null }]
       },
       buildDetailItemElement,
-      formatDateTime: () => "formatted",
       reminderIconSvg: "<svg />"
     });
     const valueEl = item.children[0];
     const label = valueEl.children.find(
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminders-label"
     );
-    assert.ok(label.textContent.includes("1 reminder"));
-    assert.ok(label.textContent.includes("formatted"));
+    assert.strictEqual(label.textContent, `${scheduled.date} · ${formatEventStartTime(date)}`);
+    const editBtn = valueEl.children.find((child) => child.attributes?.["data-test-skedpal"] === "task-reminder-edit");
+    assert.strictEqual(editBtn.attributes["aria-label"], "Edit reminder");
+    assert.strictEqual(editBtn.attributes["aria-haspopup"], undefined);
+    assert.strictEqual(editBtn.dataset.openTaskReminderPicker, "task-3");
+    assert.strictEqual(editBtn.dataset.editTaskReminderId, "reminder-3");
+    const deleteBtn = valueEl.children.find((child) => child.attributes?.["data-test-skedpal"] === "task-reminder-delete");
+    assert.strictEqual(deleteBtn.dataset.deleteTaskReminder, "task-3");
+    assert.strictEqual(deleteBtn.dataset.deleteTaskReminderId, "reminder-3");
   });
 
   it("returns no created helper for missing or invalid dates", () => {
@@ -324,7 +332,7 @@ describe("task card details", () => {
     assert.strictEqual(buildTaskCreatedHelper({ createdAt: "bad-date" }), null);
   });
 
-  it("renders separate accept and edit controls for active reminders", () => {
+  it("renders the edit control without an accept button in task details", () => {
     installDomStubs();
     const item = buildReminderDetailItem({
       task: {
@@ -335,7 +343,6 @@ describe("task card details", () => {
         ]
       },
       buildDetailItemElement,
-      formatDateTime: () => "formatted",
       reminderIconSvg: "<svg />"
     });
 
@@ -344,10 +351,7 @@ describe("task card details", () => {
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminder-accept"
     );
 
-    assert.ok(acceptBtn);
-    assert.strictEqual(acceptBtn.dataset.acceptReminder, "task-accept");
-    assert.strictEqual(acceptBtn.dataset.acceptReminderId, "next");
-    assert.strictEqual(acceptBtn.attributes["aria-label"], "Accept reminder");
+    assert.strictEqual(acceptBtn, undefined);
     const editBtn = valueEl.children.find(
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminder-edit"
     );
@@ -358,28 +362,27 @@ describe("task card details", () => {
     assert.strictEqual(item.attributes["data-task-detail-menu-anchor"], "true");
   });
 
-  it("sorts reminders by valid dates and ignores invalid ones", () => {
+  it("uses a valid reminder date when an older record has an invalid time", () => {
     installDomStubs();
     const item = buildReminderDetailItem({
       task: {
         id: "task-4",
         reminders: [
-          { remindAt: "2026-02-01T09:00:00Z", dismissedAt: null },
-          { remindAt: "bad", dismissedAt: null }
+          { remindAt: "bad", dismissedAt: null },
+          { remindAt: "2026-02-01T09:00:00Z", dismissedAt: null }
         ]
       },
       buildDetailItemElement,
-      formatDateTime: () => "formatted",
       reminderIconSvg: "<svg />"
     });
     const valueEl = item.children[0];
     const label = valueEl.children.find(
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminders-label"
     );
-    assert.ok(label.textContent.includes("formatted"));
+    assert.strictEqual(label.textContent, formatCalendarEventDateTime(new Date("2026-02-01T09:00:00Z")));
   });
 
-  it("sorts reminders by earliest valid date", () => {
+  it("shows only the earliest reminder date when several are active", () => {
     installDomStubs();
     const item = buildReminderDetailItem({
       task: {
@@ -390,14 +393,13 @@ describe("task card details", () => {
         ]
       },
       buildDetailItemElement,
-      formatDateTime: (value) => `formatted:${value}`,
       reminderIconSvg: "<svg />"
     });
     const valueEl = item.children[0];
     const label = valueEl.children.find(
       (child) => child.attributes?.["data-test-skedpal"] === "task-reminders-label"
     );
-    assert.ok(label.textContent.includes("formatted:2026-02-02T08:00:00Z"));
+    assert.strictEqual(label.textContent, formatCalendarEventDateTime(new Date("2026-02-02T08:00:00Z")));
   });
 
   it("renders the notes editor immediately when the task has no notes content", () => {

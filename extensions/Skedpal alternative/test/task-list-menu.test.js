@@ -5,6 +5,7 @@ import {
   handleTaskMenuPanelToggle,
   handleTaskContextMenu,
   handleTaskMenuToggle,
+  keepReminderEditMenuOpen,
   openTaskActionMenu
 } from "../src/ui/tasks/task-list-menu.js";
 import { domRefs, TASK_DEADLINE_NOTIFICATION_SOURCE } from "../src/ui/constants.js";
@@ -53,6 +54,7 @@ class FakeElement {
   }
 
   appendChild(child) {
+    if (child.parentElement) {child.remove();}
     child.parentElement = this;
     child.parentNode = this;
     this.children.push(child);
@@ -93,6 +95,10 @@ class FakeElement {
 
   getAttribute(name) {
     return this.attributes[name] ?? null;
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
   }
 
   matches(selector) {
@@ -157,6 +163,7 @@ function installDomStub(root) {
     innerHeight: 720
   };
   global.document = {
+    body: root,
     createElement: (tagName) => new FakeElement(tagName),
     addEventListener: (type, handler) => {
       listeners.set(type, handler);
@@ -279,15 +286,13 @@ describe("task list menu", () => {
     const originalTasks = state.tasksCache;
     const now = new Date().toISOString();
     const task = {
-      id: "task-1", startFrom: now, deadline: now,
-      reminders: [{ remindAt: now, source: TASK_DEADLINE_NOTIFICATION_SOURCE }]
+      id: "task-1", startFrom: now, deadline: now
     };
     state.tasksCache = [task];
     try {
       for (const [panel, pickerKey, clearKey, presets] of [
         ["start-from", "openTaskStartFromPicker", "setTaskStartFrom", ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week"]],
-        ["due", "openTaskDeadlinePicker", "setTaskDeadline", ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]],
-        ["remind", "openTaskReminderPicker", "clearReminders", ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]]
+        ["due", "openTaskDeadlinePicker", "setTaskDeadline", ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]]
       ]) {
         const anchor = card.appendChild(new FakeElement("div"));
         anchor.setAttribute("data-task-detail-menu-anchor", "true");
@@ -303,7 +308,6 @@ describe("task list menu", () => {
         assert.deepStrictEqual(options.map((button) => button.textContent), [...presets, "Custom...", "Clear"]);
         assert.strictEqual(options.at(-2).dataset[pickerKey], task.id);
         assert.strictEqual(options.at(-1).dataset[clearKey], task.id);
-        assert.strictEqual(options.at(-1).dataset.preserveDeadlineReminders, panel === "remind" ? "false" : undefined);
         assert.strictEqual(options[0].focused, true);
         assert.strictEqual(pencil.getAttribute("aria-expanded"), "true");
         assert.strictEqual(popup.classList.contains("hidden"), false);
@@ -322,6 +326,115 @@ describe("task list menu", () => {
         assert.deepStrictEqual(anchor.children, [pencil]);
         assert.strictEqual(listeners.size, 0);
       }
+    } finally {
+      closeTaskActionMenus();
+      state.tasksCache = originalTasks;
+    }
+  });
+
+  it("lists active editable reminders in next-occurrence order from the reminder pencil", () => {
+    const { root, card } = buildTaskMenuDom();
+    installDomStub(root);
+    const originalTasks = state.tasksCache;
+    const task = {
+      id: "task-1",
+      reminders: [
+        { id: "later", remindAt: "2026-12-04T10:00:00Z", cadence: "repeat", days: 2, message: "Follow up" },
+        { id: "deadline", remindAt: "2026-12-01T10:00:00Z", source: TASK_DEADLINE_NOTIFICATION_SOURCE },
+        { id: "first", remindAt: "2026-12-02T10:00:00Z" },
+        { id: "dismissed", remindAt: "2026-12-03T10:00:00Z", dismissedAt: "2026-12-04T10:00:00Z" }
+      ]
+    };
+    state.tasksCache = [task];
+    try {
+      const anchor = card.appendChild(new FakeElement("div"));
+      anchor.setAttribute("data-task-detail-menu-anchor", "true");
+      const pencil = anchor.appendChild(new FakeElement("button"));
+      pencil.dataset.taskDetailMenu = "remind";
+      pencil.dataset.taskDetailMenuTaskId = task.id;
+      pencil.setAttribute("aria-label", "Edit reminders");
+      assert.strictEqual(handleTaskMenuToggle({}, pencil), true);
+      const popup = anchor.querySelector('[data-test-skedpal="task-menu-edit-reminder-panel"]');
+      const rows = popup.querySelectorAll('[data-test-skedpal="task-menu-edit-reminder-row"]');
+      const options = rows.map((row) => row.querySelector('[data-test-skedpal="task-menu-edit-reminder-option"]'));
+      const deleteButtons = rows.map((row) => row.querySelector('[data-test-skedpal="task-reminder-delete"]'));
+      assert.deepStrictEqual(options.map((button) => button.dataset.editTaskReminderId), ["first", "later"]);
+      assert.ok(options.every((button) => button.dataset.openTaskReminderPicker === task.id));
+      assert.deepStrictEqual(deleteButtons.map((button) => button.dataset.deleteTaskReminderId), ["first", "later"]);
+      assert.ok(deleteButtons.every((button) => button.dataset.deleteTaskReminder === task.id));
+      assert.strictEqual(options[0].title, undefined);
+      assert.strictEqual(options[1].title, undefined);
+      const label = options[1].querySelector('[data-test-skedpal="task-menu-edit-reminder-option-label"]');
+      assert.match(label.textContent, /Every 2 days.*Follow up/);
+      assert.strictEqual(label.getAttribute("data-skedpal-tooltip"), label.textContent);
+      assert.strictEqual(label.getAttribute("data-skedpal-tooltip-overflow-target"), "self");
+      assert.strictEqual(options[0].focused, true);
+    } finally {
+      closeTaskActionMenus();
+      state.tasksCache = originalTasks;
+    }
+  });
+
+  it("keeps the menu and surviving reminder row in place during a deletion refresh", async () => {
+    const { root, card } = buildTaskMenuDom();
+    installDomStub(root);
+    const originalTasks = state.tasksCache;
+    const task = {
+      id: "task-1",
+      reminders: [
+        { id: "remove", remindAt: "2026-12-02T10:00:00Z" },
+        { id: "keep", remindAt: "2026-12-04T10:00:00Z" }
+      ]
+    };
+    const panelSelector = '[data-test-skedpal="task-menu-edit-reminder-panel"]';
+    const removeSelector = '[data-test-skedpal="task-reminder-delete"]';
+    state.tasksCache = [task];
+    try {
+      const anchor = card.appendChild(new FakeElement("div"));
+      anchor.setAttribute("data-task-detail-menu-anchor", "true");
+      const pencil = anchor.appendChild(new FakeElement("button"));
+      pencil.dataset.taskDetailMenu = "remind";
+      pencil.dataset.taskDetailMenuTaskId = task.id;
+      pencil.setAttribute("aria-label", "Edit reminders");
+      assert.strictEqual(handleTaskMenuToggle({}, pencil), true);
+
+      const panel = card.querySelector(panelSelector);
+      panel.ownerDocument = document;
+      panel.getBoundingClientRect = () => ({ width: 240, height: 70 });
+      const position = [panel.style.left, panel.style.top];
+      const [deletedButton, keptButton] = panel.querySelectorAll(removeSelector);
+      document.activeElement = deletedButton;
+      const replacement = new FakeElement("div");
+      replacement.setAttribute("data-test-skedpal", "task-card");
+      replacement.setAttribute("data-task-id", task.id);
+      const newAnchor = replacement.appendChild(new FakeElement("div"));
+      newAnchor.setAttribute("data-test-skedpal", "task-detail-reminders");
+      const newPencil = newAnchor.appendChild(new FakeElement("button"));
+      newPencil.setAttribute("data-test-skedpal", "task-reminder-edit");
+      newPencil.dataset.openTaskReminderPicker = task.id;
+      await keepReminderEditMenuOpen(deletedButton, async () => {
+        assert.strictEqual(panel.parentElement, root);
+        assert.strictEqual(panel.classList.contains("hidden"), false);
+        assert.deepStrictEqual(panel.querySelectorAll(removeSelector), [keptButton]);
+        card.remove();
+        root.appendChild(replacement);
+        state.tasksCache = [{ ...task, reminders: [task.reminders[1]] }];
+      });
+
+      const remainingPanel = newAnchor.querySelector(panelSelector);
+      assert.strictEqual(remainingPanel, panel);
+      assert.strictEqual(remainingPanel.style.width, "240px");
+      assert.deepStrictEqual([remainingPanel.style.left, remainingPanel.style.top], position);
+      assert.strictEqual(newPencil.getAttribute("aria-expanded"), "true");
+      assert.deepStrictEqual(remainingPanel.querySelectorAll(removeSelector), [keptButton]);
+      assert.strictEqual(remainingPanel.querySelector(removeSelector).dataset.deleteTaskReminderId, "keep");
+
+      remainingPanel.ownerDocument = document;
+      await keepReminderEditMenuOpen(remainingPanel.querySelector(removeSelector), async () => {
+        closeTaskActionMenus();
+      });
+      assert.strictEqual(root.querySelector(panelSelector), null);
+      assert.strictEqual(newPencil.getAttribute("aria-expanded"), null);
     } finally {
       closeTaskActionMenus();
       state.tasksCache = originalTasks;

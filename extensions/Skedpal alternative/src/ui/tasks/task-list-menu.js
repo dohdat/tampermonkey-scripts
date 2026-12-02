@@ -10,16 +10,24 @@ import {
   TASK_ACTION_MENU_POINTER_OFFSET_PX,
   TASK_ACTION_MENU_TOGGLE_OFFSET_PX,
   TASK_ACTION_MENU_VIEWPORT_PADDING_PX,
+  TASK_FLOATING_PANEL_ANIMATION_MS,
   TASK_NOTES_INTERACTION_SELECTOR,
   UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX
 } from "../constants.js";
 import { mountTaskActionMenuItems } from "./task-card-actions-menu.js";
-import { buildReminderTaskMenuPanel, buildTaskDateMenuPanel } from "./task-action-menu-submenus.js";
+import {
+  buildReminderEditMenuPanel,
+  buildTaskDateMenuPanel,
+  getReminderEditOptionLabel
+} from "./task-action-menu-submenus.js";
 import { resetTaskMenuMovePanelFilter } from "./task-menu-move-search.js";
 import { selectSingleTask } from "./task-selection-utils.js";
+import { getEditableTaskReminders } from "./task-reminders-helpers.js";
+import { areAnimationsEnabled } from "../theme.js";
 
 const TASK_ACTION_SUBMENU_OFFSET_PX = 6;
+const reminderMenuToggles = new WeakMap();
 
 function getTaskMenuOpenContainers(menu) {
   const containers = [
@@ -257,9 +265,12 @@ export function handleTaskMenuPanelToggle(action, btn) {
   return toggleTaskActionSubmenu(menu, panelKey);
 }
 
+function getTaskMenuToggle(options) {
+  return options.getToggle?.() || options.toggleBtn;
+}
+
 function createTaskMenuHandlers(taskId, options = {}) {
   const scopedMenu = options.menu || null;
-  const scopedToggle = options.toggleBtn || null;
   function isEditableTarget(target) {
     if (!(target instanceof HTMLElement)) {return false;}
     if (target.isContentEditable) {return true;}
@@ -277,7 +288,7 @@ function createTaskMenuHandlers(taskId, options = {}) {
   function onTaskMenuPointerDown(event) {
     const menu = scopedMenu || document.querySelector?.(`[data-task-menu="${taskId}"]`);
     const toggleBtn =
-      scopedToggle || document.querySelector?.(`[data-task-menu-toggle="${taskId}"]`);
+      getTaskMenuToggle(options) || document.querySelector?.(`[data-task-menu-toggle="${taskId}"]`);
     const target = event.target;
     if (menu?.contains?.(target)) {return;}
     if (toggleBtn?.contains?.(target)) {return;}
@@ -294,10 +305,11 @@ function createTaskMenuHandlers(taskId, options = {}) {
         event.preventDefault();
         return;
       }
+      const toggleBtn = getTaskMenuToggle(options);
       closeTaskActionMenus();
       if (options.focusToggleOnEscape) {
         event.preventDefault();
-        scopedToggle?.focus({ preventScroll: true });
+        toggleBtn?.focus({ preventScroll: true });
       }
       return;
     }
@@ -311,7 +323,7 @@ function createTaskMenuHandlers(taskId, options = {}) {
 }
 
 function setupTaskMenuListeners(taskId, options = {}) {
-  const { menu, toggleBtn, releaseItems, onClose, focusToggleOnEscape = false } = options;
+  const { menu, releaseItems, onClose, focusToggleOnEscape = false } = options;
   const { onTaskMenuPointerDown, onTaskMenuKeyDown } = createTaskMenuHandlers(taskId, options);
   document.addEventListener("pointerdown", onTaskMenuPointerDown, true);
   document.addEventListener("keydown", onTaskMenuKeyDown, focusToggleOnEscape);
@@ -332,9 +344,10 @@ function setupTaskMenuListeners(taskId, options = {}) {
     menu.classList.add("hidden");
     resetTaskActionMenuPosition(menu);
     setTaskMenuOpenState(menu, false);
+    const toggleBtn = getTaskMenuToggle(options);
     toggleBtn?.setAttribute("aria-expanded", "false");
     releaseItems?.();
-    onClose?.();
+    onClose?.(toggleBtn);
     const header = menu.closest?.('[data-test-skedpal="task-title-row"]');
     const card = header?.closest('[data-test-skedpal="task-card"]');
     queueMicrotask(() => {
@@ -431,6 +444,32 @@ function handleMenuToggleActionForButton(btn) {
   return true;
 }
 
+function openTaskDetailMenu(task, panelKey, btn, anchor) {
+  const menu = panelKey === "remind" ? buildReminderEditMenuPanel(task) : buildTaskDateMenuPanel(task, panelKey);
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", btn.getAttribute("aria-label"));
+  const options = menu.querySelectorAll("button");
+  options.forEach((option) => option.setAttribute("role", "menuitem"));
+  if (panelKey === "remind") {reminderMenuToggles.set(menu, btn);}
+  anchor.appendChild(menu);
+  openTaskActionMenu(task.id, {
+    menu,
+    toggleBtn: btn,
+    focusToggleOnEscape: true,
+    getToggle: () => reminderMenuToggles.get(menu),
+    onClose: (toggle) => {
+      reminderMenuToggles.delete(menu);
+      menu.remove();
+      if (toggle && !toggle.dataset.taskDetailMenu) {
+        toggle.removeAttribute("aria-haspopup");
+        toggle.removeAttribute("aria-expanded");
+      }
+    }
+  });
+  options[0]?.focus({ preventScroll: true });
+  return true;
+}
+
 function handleTaskDetailMenuToggle(btn) {
   const { taskDetailMenu: panelKey, taskDetailMenuTaskId: taskId } = btn.dataset;
   const anchor = btn.closest("[data-task-detail-menu-anchor]");
@@ -440,25 +479,87 @@ function handleTaskDetailMenuToggle(btn) {
     closeTaskActionMenus();
     return true;
   }
+  return openTaskDetailMenu(task, panelKey, btn, anchor);
+}
 
-  const menu = panelKey === "remind" ? buildReminderTaskMenuPanel(task) : buildTaskDateMenuPanel(task, panelKey);
-  menu.setAttribute("role", "menu");
-  menu.setAttribute("aria-label", btn.getAttribute("aria-label"));
-  const options = menu.querySelectorAll("button");
-  options.forEach((option) => option.setAttribute("role", "menuitem"));
+function syncReminderEditMenuRows(menu, task, reminders) {
+  const buttons = Array.from(menu.querySelectorAll("[data-edit-task-reminder-id]"));
+  if (buttons.length === reminders.length && buttons.every((button, index) => {
+    const label = button.querySelector('[data-test-skedpal="task-menu-edit-reminder-option-label"]');
+    const reminder = reminders[index];
+    return button.dataset.editTaskReminderId === reminder.id && label?.textContent === getReminderEditOptionLabel(reminder);
+  })) {return;}
+  const updatedMenu = buildReminderEditMenuPanel(task);
+  updatedMenu.querySelectorAll("button").forEach((button) => button.setAttribute("role", "menuitem"));
+  menu.replaceChildren(...updatedMenu.children);
+}
+
+function restoreReminderEditMenu(menu, scope, taskId, shouldFocus) {
+  const task = state.tasksCache.find((entry) => entry.id === taskId);
+  const reminders = getEditableTaskReminders(task);
+  if (!reminders.length) {return false;}
+  const card = Array.from(scope.querySelectorAll('[data-test-skedpal="task-card"]'))
+    .find((entry) => entry.dataset.taskId === taskId);
+  const anchor = card?.querySelector('[data-test-skedpal="task-detail-reminders"]');
+  const pencil = anchor?.querySelector('[data-test-skedpal="task-reminder-edit"]');
+  if (!pencil || pencil.disabled) {return false;}
+  syncReminderEditMenuRows(menu, task, reminders);
   anchor.appendChild(menu);
-  openTaskActionMenu(taskId, {
-    menu,
-    toggleBtn: btn,
-    focusToggleOnEscape: true,
-    onClose: () => menu.remove()
-  });
-  options[0]?.focus({ preventScroll: true });
+  reminderMenuToggles.set(menu, pencil);
+  pencil.setAttribute("aria-haspopup", "menu");
+  pencil.setAttribute("aria-expanded", "true");
+  if (shouldFocus) {menu.querySelector("button")?.focus({ preventScroll: true });}
   return true;
+}
+
+async function removeReminderMenuRow(row) {
+  const allowMotion = typeof row.animate === "function" && areAnimationsEnabled() &&
+    !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  if (allowMotion) {
+    const height = row.getBoundingClientRect().height;
+    row.inert = true;
+    row.style.overflow = "hidden";
+    const collapse = row.animate([
+      { height: `${height}px`, opacity: 1 },
+      { height: "0px", opacity: 0 }
+    ], { duration: TASK_FLOATING_PANEL_ANIMATION_MS, easing: "ease-out", fill: "forwards" });
+    await collapse.finished.catch(() => {});
+    collapse.cancel();
+  }
+  row.remove();
+}
+
+export async function keepReminderEditMenuOpen(trigger, reload) {
+  const menu = trigger?.closest?.('[data-test-skedpal="task-menu-edit-reminder-panel"]');
+  const card = menu?.closest('[data-test-skedpal="task-card"]');
+  const row = trigger?.closest?.('[data-test-skedpal="task-menu-edit-reminder-row"]');
+  const ownerDocument = menu?.ownerDocument;
+  const cleanup = state.taskMenuCleanup;
+  if (!card || !row || !ownerDocument?.body || !cleanup || menu.classList.contains("hidden")) {return reload();}
+  const scope = card.closest("#notification-center-panel, #global-search-results, .view") || ownerDocument;
+  const { taskId } = card.dataset;
+  const width = menu.getBoundingClientRect?.().width;
+  if (width) {menu.style.width = `${width}px`;}
+  const shouldFocus = menu.contains(ownerDocument.activeElement);
+  // Keep the fixed menu mounted while the task refresh replaces its card.
+  ownerDocument.body.appendChild(menu);
+  const removal = removeReminderMenuRow(row);
+  try {
+    return await reload();
+  } finally {
+    await removal;
+    if (state.taskMenuCleanup === cleanup && !restoreReminderEditMenu(menu, scope, taskId, shouldFocus)) {
+      closeTaskActionMenus();
+    }
+  }
 }
 
 export function handleTaskMenuToggle(action, btn) {
   if (btn?.dataset?.taskDetailMenu) {return handleTaskDetailMenuToggle(btn);}
+  if (btn?.dataset?.openTaskReminderPicker && btn.getAttribute("aria-expanded") === "true") {
+    closeTaskActionMenus();
+    return true;
+  }
   if (action.taskMenuToggleId === undefined) {return false;}
   if (handleMenuToggleActionForButton(btn)) {return true;}
   return handleMenuToggleAction(action);

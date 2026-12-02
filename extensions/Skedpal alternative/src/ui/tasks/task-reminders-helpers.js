@@ -266,6 +266,22 @@ export function getRemindersAfterClear(task, preserveDeadlineReminders) {
   return remaining.length < reminders.length ? remaining : null;
 }
 
+function isActiveTaskReminder(entry) {
+  return Boolean(entry && !entry.dismissedAt &&
+    entry.source !== TASK_DEADLINE_NOTIFICATION_SOURCE && Number.isFinite(Date.parse(entry.remindAt)));
+}
+
+export function hasActiveTaskReminder(task) {
+  return !task?.completed && Array.isArray(task?.reminders) && task.reminders.some(isActiveTaskReminder);
+}
+
+export function getEditableTaskReminders(task) {
+  const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
+  return reminders
+    .filter((entry) => entry?.id && isActiveTaskReminder(entry))
+    .sort((a, b) => Date.parse(a.remindAt) - Date.parse(b.remindAt));
+}
+
 export function getActiveReminderTypeSummary(task) {
   const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
   const activeReminders = reminders.filter((entry) => entry?.remindAt && !entry.dismissedAt &&

@@ -106,6 +106,7 @@ export const PRIORITY_COLOR_PRESET_ROW_LENGTHS = Object.freeze([SEVEN, EIGHT, NI
 export const NOTIFICATION_ACTIVITY_SETTINGS_KEY = "notificationActivities";
 export const TASK_COMPLETION_UNDO_ACTION = "task-completion";
 export const TASK_DELETE_UNDO_ACTION = "task-delete";
+export const TASK_REMINDER_REMOVAL_UNDO_ACTION = "task-reminder-removal";
 export const NOTIFICATION_ACTIVITY_RETENTION_MS = TWO * MS_PER_DAY;
 export const NOTIFICATION_ACTIVITY_PAGE_SIZE = TWENTY;
 export const NOTEPAD_AUTO_OPEN_URL_PATTERNS_SETTINGS_KEY = "notepadAutoOpenUrlPatterns";

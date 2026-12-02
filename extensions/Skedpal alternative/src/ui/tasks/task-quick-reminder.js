@@ -1,14 +1,37 @@
 import { updateTaskReminders, updateTasksReminders } from "../../data/task-reminder-list.js";
 import { endOfDay } from "../../core/scheduler/date-utils.js";
-import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE, REMINDER_CADENCE_REPEAT, TWO_THOUSAND_FIVE_HUNDRED } from "../constants.js";
+import {
+  MS_PER_DAY,
+  MS_PER_HOUR,
+  MS_PER_MINUTE,
+  REMINDER_CADENCE_ONCE,
+  REMINDER_CADENCE_REPEAT,
+  REMINDER_REPEAT_MODE_LAST_REMINDER,
+  TASK_DATED_REMINDER_SOURCE,
+  TWO_THOUSAND_FIVE_HUNDRED
+} from "../constants.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { parseLocalDateInput } from "../utils.js";
-import { mergeDatedReminderEntry, mergeReminderEntries } from "./task-reminders-helpers.js";
+import { removeTaskRemindersWithUndo } from "./task-reminder-removal.js";
+import {
+  getEditableTaskReminders,
+  isRecurringReminder,
+  mergeDatedReminderEntry,
+  mergeReminderEntries,
+  normalizeReminderMessage,
+  removeReminderEntry,
+  resolveReminderTimeMapDate
+} from "./task-reminders-helpers.js";
 
 async function reloadTasks() {
   const { loadTasks } = await import("./tasks-actions.js");
   await loadTasks();
+}
+
+async function reloadTasksAfterReminderDelete(triggerElement) {
+  const { keepReminderEditMenuOpen } = await import("./task-list-menu.js");
+  await keepReminderEditMenuOpen(triggerElement, reloadTasks);
 }
 
 function resolvePresetReminderTime(offsetDays, now) {
@@ -23,7 +46,7 @@ function resolvePresetReminderTime(offsetDays, now) {
   return date.setSeconds(0, 0);
 }
 
-function resolveQuickReminderSchedule({ offsetDays, date, repeatDays }, now) {
+function resolveQuickReminderSchedule({ offsetDays, date, repeatDays }, now, existingTime) {
   if (repeatDays !== undefined) {
     const nextTime = new Date(now.getTime() + repeatDays * MS_PER_DAY);
     if (!Number.isInteger(repeatDays) || repeatDays <= 0 || !Number.isFinite(nextTime.getTime())) {
@@ -32,10 +55,103 @@ function resolveQuickReminderSchedule({ offsetDays, date, repeatDays }, now) {
     return { repeatDays };
   }
   const remindTime = date ? Date.parse(parseLocalDateInput(date)) : resolvePresetReminderTime(offsetDays, now);
-  if (!(remindTime > now.getTime())) {
+  if (remindTime !== existingTime && !(remindTime > now.getTime())) {
     return { error: "Choose a reminder date and time in the future" };
   }
   return { remindAt: new Date(remindTime).toISOString() };
+}
+
+function applyEditedReminderSchedule(task, entry, schedule, now) {
+  const recurring = isRecurringReminder(entry);
+  if (!schedule.repeatDays) {
+    const remindTime = Date.parse(schedule.remindAt);
+    if (!recurring && Date.parse(entry.remindAt) === remindTime) {return entry;}
+    return {
+      ...entry,
+      cadence: REMINDER_CADENCE_ONCE,
+      days: (remindTime - now.getTime()) / MS_PER_DAY,
+      remindAt: schedule.remindAt,
+      source: TASK_DATED_REMINDER_SOURCE,
+      repeatMode: "",
+      lastRemindedAt: ""
+    };
+  }
+  if (recurring && Number(entry.days) === schedule.repeatDays) {return entry;}
+  const candidate = new Date(now.getTime() + schedule.repeatDays * MS_PER_DAY);
+  const remindAt = resolveReminderTimeMapDate(candidate, {
+    task,
+    timeMaps: state.tasksTimeMapsCache,
+    settings: state.settingsCache
+  }).toISOString();
+  return {
+    ...entry,
+    cadence: REMINDER_CADENCE_REPEAT,
+    days: schedule.repeatDays,
+    remindAt,
+    source: "",
+    repeatMode: REMINDER_REPEAT_MODE_LAST_REMINDER,
+    lastRemindedAt: recurring ? entry.lastRemindedAt || "" : ""
+  };
+}
+
+function buildEditedReminder(entry, nextSchedule, message) {
+  const normalized = normalizeReminderMessage(message);
+  if (nextSchedule === entry && normalized === normalizeReminderMessage(entry.message)) {return null;}
+  const updated = { ...nextSchedule };
+  if (normalized) {updated.message = normalized;}
+  else {delete updated.message;}
+  return updated;
+}
+
+export async function editQuickTaskReminder(taskId, reminderId, selection, {
+  now = new Date(),
+  updateTaskRemindersFn = updateTaskReminders,
+  reloadTasksFn = reloadTasks,
+  showNotificationBannerFn = showNotificationBanner
+} = {}) {
+  if (!taskId || !reminderId) {return false;}
+  let error = "";
+  const changed = await updateTaskRemindersFn(taskId, (task) => {
+    const entry = getEditableTaskReminders(task).find((reminder) => reminder.id === reminderId);
+    if (!entry) {
+      error = "This reminder is no longer active";
+      return null;
+    }
+    const existingTime = isRecurringReminder(entry) ? undefined : Date.parse(entry.remindAt);
+    const schedule = resolveQuickReminderSchedule(selection, now, existingTime);
+    if (schedule.error) {
+      error = schedule.error;
+      return null;
+    }
+    const updated = buildEditedReminder(entry, applyEditedReminderSchedule(task, entry, schedule, now), selection.message);
+    return updated ? task.reminders.map((reminder) => reminder === entry ? updated : reminder) : null;
+  });
+  const feedback = { autoHideMs: TWO_THOUSAND_FIVE_HUNDRED, trackActivity: false };
+  if (error) {showNotificationBannerFn(error, feedback);}
+  if (changed) {
+    await reloadTasksFn();
+    showNotificationBannerFn("Reminder updated", feedback);
+  }
+  return changed;
+}
+
+export async function deleteQuickTaskReminder(taskId, reminderId, {
+  triggerElement,
+  updateTaskRemindersFn,
+  reloadTasksFn = () => reloadTasksAfterReminderDelete(triggerElement),
+  showUndoBannerFn
+} = {}) {
+  if (!taskId || !reminderId) {return false;}
+  return removeTaskRemindersWithUndo(taskId, (task) => {
+    if (!getEditableTaskReminders(task).some((reminder) => reminder.id === reminderId)) {return null;}
+    return removeReminderEntry(task.reminders, reminderId).reminders;
+  }, {
+    updateTaskRemindersFn,
+    reloadTasksFn,
+    showUndoBannerFn,
+    message: "Reminder deleted",
+    activityLabel: "Deleted a reminder for"
+  });
 }
 
 function mergeQuickReminder(task, schedule, now, message) {

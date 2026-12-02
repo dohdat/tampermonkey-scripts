@@ -1637,13 +1637,17 @@ describe("task reminders", () => {
     let reloadCount = 0;
     let undoMessage = "";
     let undoHandler = null;
+    let currentTask = originalTask;
 
     const result = await module.clearTaskReminders("task-clear", {
       reloadTasksFn: async () => {
         reloadCount += 1;
       },
-      saveTaskFn: async (task) => {
-        savedTasks.push(task);
+      updateTaskRemindersFn: async (id, build) => {
+        assert.strictEqual(id, originalTask.id);
+        currentTask = { ...currentTask, reminders: build(currentTask) };
+        savedTasks.push(currentTask);
+        return true;
       },
       showUndoBannerFn: (message, handler) => {
         undoMessage = message;
@@ -1684,7 +1688,10 @@ describe("task reminders", () => {
     const saved = [];
     assert.strictEqual(await clearTaskReminders(task.id, {
       preserveDeadlineReminders: true,
-      saveTaskFn: async (updated) => saved.push(updated),
+      updateTaskRemindersFn: async (_id, build) => {
+        saved.push({ ...task, reminders: build(task) });
+        return true;
+      },
       reloadTasksFn: async () => {},
       showUndoBannerFn: () => {}
     }), true);
@@ -1804,12 +1811,16 @@ describe("task reminders", () => {
     global.document = originalDocument;
 
     state.tasksCache = [];
-    assert.strictEqual(await module.clearTaskReminders("missing"), false);
+    assert.strictEqual(await module.clearTaskReminders("missing", {
+      updateTaskRemindersFn: async () => false
+    }), false);
     await module.dismissOverdueTaskReminders("");
     await module.dismissOverdueTaskReminders("missing");
 
     state.tasksCache = [{ id: "task-1", reminders: [] }];
-    assert.strictEqual(await module.clearTaskReminders("task-1"), false);
+    assert.strictEqual(await module.clearTaskReminders("task-1", {
+      updateTaskRemindersFn: async (_id, build) => Boolean(build(state.tasksCache[0]))
+    }), false);
     await module.dismissOverdueTaskReminders("task-1");
   });
 

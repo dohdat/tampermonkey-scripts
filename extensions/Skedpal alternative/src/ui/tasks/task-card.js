@@ -32,6 +32,7 @@ import { appendTaskDetailsToSurface } from "./task-card-details-panel.js";
 import { applyCompletedTaskVisualState } from "./task-completion-feedback.js";
 import {
   buildTaskTitleModifiedTimeMapIcon,
+  buildTaskTitleReminderIcon,
   buildTaskTitleText
 } from "./task-title-elements.js";
 import { state } from "../state/page-state.js";
@@ -192,6 +193,10 @@ function buildTitleWrap(task, options) {
   const modifiedTimeMapIcon = buildTaskTitleModifiedTimeMapIcon(task);
   if (modifiedTimeMapIcon) {
     titleWrap.appendChild(modifiedTimeMapIcon);
+  }
+  const reminderIcon = buildTaskTitleReminderIcon(task);
+  if (reminderIcon) {
+    titleWrap.appendChild(reminderIcon);
   }
   if (hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "")) {
     titleWrap.appendChild(buildTaskNotesButton(task.id, detailsOpen));

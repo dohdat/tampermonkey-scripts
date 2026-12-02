@@ -1,6 +1,12 @@
 import { CALENDAR_ALL_DAY_LABEL, MINUTES_PER_HOUR, MS_PER_MINUTE } from "./constants.js";
 
 const eventTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const eventDateOptions = { weekday: "short", month: "short", day: "numeric" };
+const eventDateFormatter = new Intl.DateTimeFormat(undefined, eventDateOptions);
+
+export function formatCalendarEventDateTime(date) {
+  return `${eventDateFormatter.format(date)} · ${formatEventStartTime(date)}`;
+}
 
 export function formatEventTimeRange(start, end) {
   const startLabel = formatEventStartTime(start);
@@ -13,7 +19,7 @@ export function formatCalendarEventTiming(start, end, allDay = false) {
   const first = new Date(start);
   const last = new Date(end);
   if (!(last > first)) {return null;}
-  const dateOptions = { weekday: "short", month: "short", day: "numeric" };
+  const dateOptions = { ...eventDateOptions };
   if (first.getFullYear() !== last.getFullYear()) {dateOptions.year = "numeric";}
   const dateFormat = new Intl.DateTimeFormat(undefined, dateOptions);
   if (allDay) {

@@ -1,6 +1,6 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
-import { REMINDER_CADENCE_REPEAT, TASK_DATED_REMINDER_SOURCE } from "../src/constants.js";
+import { REMINDER_CADENCE_REPEAT, TASK_DATED_REMINDER_SOURCE, TASK_DEADLINE_NOTIFICATION_SOURCE } from "../src/constants.js";
 
 const originalDocument = global.document;
 
@@ -183,6 +183,96 @@ describe("task list reminder actions", () => {
     ]);
     assert.deepStrictEqual(messages.slice(-3), [
       "Choose a reminder date and time in the future", "Choose a valid repeat interval", "Choose a reminder date and time in the future"
+    ]);
+  });
+
+  it("deletes only the selected active reminder and updates the task list", async () => {
+    const { handleReminderAction, hasReminderAction, parseTaskReminderAction } = await import("../src/ui/tasks/task-list-reminder-actions.js");
+    const { deleteQuickTaskReminder } = await import("../src/ui/tasks/task-quick-reminder.js");
+    const remindAt = "2026-12-03T18:45:00.000Z";
+    const other = { id: "keep", days: 3, remindAt };
+    const deadline = { id: "deadline", days: 1, remindAt, source: TASK_DEADLINE_NOTIFICATION_SOURCE };
+    const removed = { id: "remove", days: 1, remindAt };
+    const task = { id: "task", title: "Pick up supplies", reminders: [other, removed, deadline] };
+    const events = [];
+    let undo;
+    const deleteOptions = {
+      updateTaskRemindersFn: async (taskId, update) => {
+        assert.strictEqual(taskId, task.id);
+        const result = update(task);
+        if (result) {task.reminders = result;}
+        return Boolean(result);
+      },
+      reloadTasksFn: async () => events.push("reloaded"),
+      showUndoBannerFn: (message, handler, options) => {
+        events.push(message);
+        undo = handler;
+        assert.strictEqual(options.activityMessage, 'Deleted a reminder for "Pick up supplies".');
+        assert.deepStrictEqual(options.activityUndoAction.reminders, [removed]);
+      }
+    };
+    const action = parseTaskReminderAction({ deleteTaskReminder: task.id, deleteTaskReminderId: "remove" });
+    assert.strictEqual(hasReminderAction(action), true);
+    await handleReminderAction(action, {
+      closeTaskActionMenusFn: () => events.push("closed"),
+      deleteQuickTaskReminderFn: (taskId, reminderId) => deleteQuickTaskReminder(taskId, reminderId, deleteOptions)
+    });
+    assert.strictEqual(await deleteQuickTaskReminder(task.id, "remove", deleteOptions), false);
+    assert.strictEqual(await deleteQuickTaskReminder(task.id, deadline.id, deleteOptions), false);
+    assert.deepStrictEqual(task.reminders, [other, deadline]);
+    assert.deepStrictEqual(events, ["reloaded", "Reminder deleted"]);
+    task.title = "Pick up paint";
+    const newer = { id: "newer", days: 2, remindAt };
+    task.reminders.push(newer);
+    assert.strictEqual(await undo(), true);
+    assert.strictEqual(await undo(), true);
+    assert.strictEqual(task.title, "Pick up paint");
+    assert.deepStrictEqual(task.reminders, [other, deadline, newer, removed]);
+  });
+
+  it("edits saved reminder ids in place and only reschedules when their timing changes", async () => {
+    const { editQuickTaskReminder } = await import("../src/ui/tasks/task-quick-reminder.js");
+    const date = "2026-12-01T14:00:29.053Z";
+    const deadline = { id: "due", days: 1, remindAt: date, source: TASK_DEADLINE_NOTIFICATION_SOURCE };
+    const once = { id: "once", days: 1, remindAt: date, createdAt: "2026-11-30T14:00:29.053Z", message: "Old" };
+    const repeat = { id: "repeat", days: 2, cadence: REMINDER_CADENCE_REPEAT, remindAt: date, lastRemindedAt: once.createdAt };
+    const task = { id: "task", reminders: [deadline, once, repeat] };
+    const messages = [];
+    let reloads = 0;
+    const options = {
+      now: new Date("2026-12-01T16:00:00.000Z"),
+      updateTaskRemindersFn: async (id, build) => {
+        assert.strictEqual(id, task.id);
+        const updates = build(task);
+        if (updates) {task.reminders = updates;}
+        return Boolean(updates);
+      },
+      reloadTasksFn: async () => {reloads += 1;},
+      showNotificationBannerFn: (message) => messages.push(message)
+    };
+    const edit = (entry, selection) => editQuickTaskReminder(task.id, entry.id, selection, options);
+    assert.strictEqual(await edit(once, { date, message: "  Updated  " }), true);
+    assert.deepStrictEqual(task.reminders[1], { ...once, message: "Updated" });
+    assert.strictEqual(await edit(once, { date, message: "Updated" }), false);
+    assert.strictEqual(await edit(repeat, { repeatDays: 2, message: "Check in" }), true);
+    assert.deepStrictEqual(task.reminders[2], { ...repeat, message: "Check in" });
+    assert.strictEqual(await edit(repeat, { repeatDays: 3 }), true);
+    assert.strictEqual(task.reminders[2].remindAt, "2026-12-04T16:00:00.000Z");
+    assert.strictEqual(Object.hasOwn(task.reminders[2], "message"), false);
+    assert.strictEqual(task.reminders[2].lastRemindedAt, repeat.lastRemindedAt);
+    assert.strictEqual(await edit(once, { repeatDays: 1 }), true);
+    assert.strictEqual(task.reminders[1].cadence, REMINDER_CADENCE_REPEAT);
+    assert.strictEqual(task.reminders[1].createdAt, once.createdAt);
+    assert.strictEqual(await edit(once, { date: "2026-12-05T16:00:00.000Z" }), true);
+    assert.strictEqual(task.reminders[1].source, TASK_DATED_REMINDER_SOURCE);
+    assert.strictEqual(task.reminders[1].remindAt, "2026-12-05T16:00:00.000Z");
+    assert.strictEqual(await edit(once, { date: "2026-11-30" }), false);
+    assert.strictEqual(await edit(deadline, { date }), false);
+    assert.deepStrictEqual(task.reminders.map((entry) => entry.id), ["due", "once", "repeat"]);
+    assert.strictEqual(task.reminders[0], deadline);
+    assert.strictEqual(reloads, 5);
+    assert.deepStrictEqual(messages.slice(-2), [
+      "Choose a reminder date and time in the future", "This reminder is no longer active"
     ]);
   });
 

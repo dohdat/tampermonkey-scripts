@@ -1109,6 +1109,61 @@ describe("notifications", () => {
     }
   });
 
+  it("restores deleted and cleared reminders from Activities after hydration", async () => {
+    const { default: FDBFactory } = await import("fake-indexeddb/lib/FDBFactory.js");
+    const { getAllTasks, getSettings, saveTask } = await import("../src/data/db.js");
+    const { TASK_DEADLINE_NOTIFICATION_SOURCE } = await import("../src/constants.js");
+    const { deleteQuickTaskReminder } = await import("../src/ui/tasks/task-quick-reminder.js");
+    const { clearTaskReminders } = await import("../src/ui/tasks/task-reminders.js");
+    const { createSequentialCrypto, setTestCrypto } = await import("./test-crypto.js");
+    const previousCrypto = globalThis.crypto;
+    const previousIndexedDb = globalThis.indexedDB;
+    const previousState = { ...state };
+    globalThis.indexedDB = new FDBFactory();
+    setTestCrypto(createSequentialCrypto("reminder-undo"));
+    try {
+      state.settingsCache = await getSettings();
+      const [section] = state.settingsCache.sections;
+      const date = "2027-01-05T16:30:00.000Z";
+      const repeating = { id: "repeat", days: 3, cadence: "repeat", remindAt: date, message: "Ask for replies" };
+      const oneTime = { id: "once", days: 1, remindAt: date, message: "Bring notes" };
+      const deadline = { id: "deadline", days: 1, remindAt: date, source: TASK_DEADLINE_NOTIFICATION_SOURCE };
+      const newer = { id: "new", days: 1, remindAt: date };
+      const task = { id: "activity-reminder-task", section: section.id, title: "Prepare agenda", reminders: [repeating, oneTime, deadline] };
+      await saveTask(task);
+      const options = { reloadTasksFn: async () => {} };
+      assert.strictEqual(await deleteQuickTaskReminder(task.id, repeating.id, options), true);
+      assert.strictEqual(await clearTaskReminders(task.id, { ...options, preserveDeadlineReminders: true }), true);
+      const readTask = async () => (await getAllTasks()).find(({ id }) => id === task.id);
+      assert.deepStrictEqual((await readTask()).reminders, [deadline]);
+      await saveTask({ ...await readTask(), title: "Prepare final agenda", reminders: [deadline, newer] });
+
+      hydrateNotificationActivities(await getSettings());
+      openNotificationCenter({ tab: "activities" });
+      const content = elements.get("notification-center-content");
+      const entries = [
+        'Cleared reminders for "Prepare agenda".',
+        'Deleted a reminder for "Prepare agenda".'
+      ];
+      const undoIds = entries.map((message, index) => {
+        assert.strictEqual(findByTestId(content, `notification-center-activity-message-${index}`)[0].textContent, message);
+        return findByTestId(content, `notification-center-activity-undo-${index}`)[0].dataset.undoActivityId;
+      });
+      assert.notStrictEqual(undoIds[0], undoIds[1]);
+      assert.strictEqual(await undoNotificationActivity(undoIds[0]), true);
+      assert.strictEqual(await undoNotificationActivity(undoIds[1]), true);
+      const restored = await readTask();
+      assert.strictEqual(restored.title, "Prepare final agenda");
+      assert.deepStrictEqual(restored.reminders, [deadline, newer, oneTime, repeating]);
+      hydrateNotificationActivities(await getSettings());
+      assert.ok(state.notificationActivityItems.slice(0, 2).every((entry) => !entry.undoHandler));
+    } finally {
+      setTestCrypto(previousCrypto);
+      globalThis.indexedDB = previousIndexedDb;
+      Object.assign(state, previousState);
+    }
+  });
+
   it("uses one undo for the banner and its activity and reopens the same activity", async () => {
     let undoCalls = 0;
     let finishUndo;

@@ -25,7 +25,7 @@ import {
 } from "./tasks-actions.js";
 import { openTaskCompletionModal } from "./task-completion-modal-action.js";
 import { hasReminderAction, handleReminderAction, parseTaskReminderAction } from "./task-list-reminder-actions.js";
-import { addQuickTaskReminder } from "./task-quick-reminder.js";
+import { addQuickTaskReminder, editQuickTaskReminder } from "./task-quick-reminder.js";
 import { handleAddTaskRowClick } from "./task-add-row.js";
 import { computeSingleExpandedCollapsedSet } from "./task-collapse-utils.js";
 import { applyCollapsedTaskDomState } from "./task-collapse-dom.js";
@@ -490,7 +490,8 @@ async function handleTaskActions(action, options = {}) {
         closeTaskActionMenusFn: closeTaskActionMenus,
         applyStartFromUpdateFn: applyTaskMenuStartFromUpdate,
         applyDeadlineUpdateFn: applyTaskMenuDeadlineUpdate,
-        applyReminderDateFn: addQuickTaskReminder
+        applyReminderDateFn: addQuickTaskReminder,
+        applyReminderEditFn: editQuickTaskReminder
       })
     },
     { when: Boolean(action.setTaskHoldId), run: () => handleTaskHoldMenuAction(action) },
@@ -579,7 +580,7 @@ async function handleChildSubsectionActions(action, btn) {
 
 async function handleTaskActionsWithClose(action, options = {}) {
   const handled = await handleTaskActions(action, options);
-  if (handled) {
+  if (handled && !action.deleteReminderTaskId) {
     closeTaskActionMenus();
   }
   return handled;

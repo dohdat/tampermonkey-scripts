@@ -1699,8 +1699,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;min-height:var(--size-26px);overflow:hidden}
 .task-title-text{display:flex;align-items:center;flex:1 1 auto;min-width:0;min-height:var(--size-26px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-sm-plus);font-weight:normal}
 .task-title-main .task-title-text{transform:translateY(calc(var(--size-1px) * -1))}
-.custom-timemap-indicator{display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);color:var(--color-lime-200);flex:none;line-height:1;vertical-align:-0.125em}
-.custom-timemap-indicator svg{display:block;width:100%;height:100%}
+:is(.custom-timemap-indicator,.task-title-reminder-indicator){display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);color:var(--color-lime-200);flex:none;line-height:1;vertical-align:-0.125em}
+:is(.custom-timemap-indicator,.task-title-reminder-indicator) svg{display:block;width:100%;height:100%}
 .task-notes-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--size-12px);height:var(--size-20px);padding:0;border:0;line-height:1;cursor:pointer}
 .task-notes-btn,.task-notes-btn:hover{background:transparent}
 .task-notes-btn:focus-visible{outline:var(--size-1px) solid currentColor;outline-offset:calc(-1 * var(--size-1px));border-radius:var(--size-2px)}
@@ -1729,6 +1729,11 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-title-hover-actions{display:inline-flex;align-items:center;gap:var(--space-0-3);transition:none}
 .task-actions-menu,.task-actions-submenu{padding:var(--size-6px);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.25);border-radius:var(--size-8px);background:var(--color-slate-900);box-shadow:var(--shadow-tooltip)}
 .task-actions-menu{width:var(--size-240px);max-width:calc(100vw - var(--space-1))}
+[data-test-skedpal="task-menu-edit-reminder-panel"]{max-width:min(var(--size-240px),calc(100vw - var(--space-1)))}
+.task-reminder-edit-menu-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-0-25)}
+@media (hover:hover){
+  :is(.task-reminder-edit-menu-row,.task-reminder-value):not(:hover)>[data-test-skedpal="task-reminder-delete"]:not(:focus-visible){opacity:0;pointer-events:none}
+}
 :is(.task-action-menu-item,.favorite-context-menu__item){display:flex;width:100%;min-height:var(--size-28px);align-items:center;gap:var(--space-0-5);padding:var(--size-2px) var(--space-0-5);border:var(--size-1px) solid transparent;border-radius:var(--radius-ui-sm);background:transparent;color:var(--color-slate-200);text-align:left;font-size:var(--font-size-sm-plus);font-weight:400;line-height:var(--size-20px)}
 .task-action-menu-item:hover,.task-action-menu-item:focus-visible,.task-action-menu-item.task-actions-submenu-toggle-open{border-color:transparent!important;background:rgba(var(--color-slate-400-rgb),.13)!important;outline:none}
 .task-action-menu-item:focus-visible{box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-sky-400-rgb),.45)}

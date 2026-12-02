@@ -1,5 +1,6 @@
 import { openDatePickerForInput } from "../date-picker.js";
 import { toDateTimeInputValue } from "../date-picker-utils.js";
+import { getEditableTaskReminders, isRecurringReminder, normalizeReminderMessage } from "./task-reminders-helpers.js";
 
 let activeTaskMenuDatePickerCleanup = null;
 
@@ -49,6 +50,15 @@ function findTaskForMenuDatePicker(tasks, taskId) {
   return tasks.find((task) => task.id === taskId) || null;
 }
 
+function seedReminderEdit(input, reminderEntry) {
+  if (!reminderEntry) {return;}
+  input.dataset.datePickerReminderEditAt = reminderEntry.remindAt;
+  input.dataset.datePickerReminderInitialMessage = normalizeReminderMessage(reminderEntry.message);
+  if (isRecurringReminder(reminderEntry)) {
+    input.dataset.datePickerReminderInitialRepeatDays = String(reminderEntry.days);
+  }
+}
+
 export function promptForTaskMenuDate(
   currentValue = "",
   {
@@ -57,6 +67,7 @@ export function promptForTaskMenuDate(
     className = "task-menu-date-input sr-only",
     timeEnabled = false,
     reminder = false,
+    reminderEntry,
     openDatePickerForInputFn = openDatePickerForInput
   } = {}
 ) {
@@ -72,6 +83,7 @@ export function promptForTaskMenuDate(
     input.dataset.datePickerTimeEnabled = String(timeEnabled);
     input.dataset.datePickerManual = "true";
     if (reminder) {input.dataset.datePickerReminder = "true";}
+    seedReminderEdit(input, reminderEntry);
     input.className = className;
     input.setAttribute("aria-label", ariaLabel);
     input.setAttribute("data-test-skedpal", testId);
@@ -106,7 +118,8 @@ export function promptForTaskMenuDate(
         return;
       }
       const repeatDays = Number(input.dataset.datePickerReminderRepeatDays);
-      const selection = repeatDays ? { repeatDays } : input.value && { date: input.value };
+      const date = reminderEntry && input.value === currentValue ? reminderEntry.remindAt : input.value;
+      const selection = repeatDays ? { repeatDays } : date && { date };
       const message = input.dataset.datePickerReminderMessage;
       if (selection && message) {selection.message = message;}
       finishTaskMenuDatePicker(selection);
@@ -126,13 +139,28 @@ export function promptForTaskMenuDate(
   });
 }
 
-export function promptForTaskMenuReminder(options = {}) {
+export function promptForTaskMenuReminder({ reminderEntry, ...options } = {}) {
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
-  return promptForTaskMenuDate(toDateTimeInputValue(tomorrow), {
+  const date = reminderEntry ? new Date(reminderEntry.remindAt) : tomorrow;
+  return promptForTaskMenuDate(toDateTimeInputValue(date), {
     ...TASK_MENU_REMINDER_PICKER_CONFIG,
+    reminderEntry,
     ...options
   });
+}
+
+async function editTaskMenuReminder(task, reminderId, options) {
+  const entry = getEditableTaskReminders(task).find((reminder) => reminder.id === reminderId);
+  if (!entry) {return false;}
+  options.closeTaskActionMenusFn?.();
+  const selection = await promptForTaskMenuReminder({
+    reminderEntry: entry,
+    ariaLabel: "Edit reminder",
+    openDatePickerForInputFn: options.openDatePickerForInputFn
+  });
+  if (selection) {await options.applyReminderEditFn?.(task.id, reminderId, selection);}
+  return true;
 }
 
 export async function handleTaskMenuDatePickerAction(action = {}, options = {}) {
@@ -141,6 +169,9 @@ export async function handleTaskMenuDatePickerAction(action = {}, options = {}) 
   const taskId = action[config.idKey] || "";
   const task = findTaskForMenuDatePicker(options.tasks, taskId);
   if (!task) {return false;}
+  if (config.reminder && action.editTaskReminderId) {
+    return editTaskMenuReminder(task, action.editTaskReminderId, options);
+  }
   options.closeTaskActionMenusFn?.();
   const pickerOptions = { ...config, openDatePickerForInputFn: options.openDatePickerForInputFn };
   const selectedDate = config.reminder

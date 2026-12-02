@@ -193,7 +193,7 @@ describe("notification center task rows", () => {
         deadline,
         repeat: { type: "none" },
         reminders: [
-          { remindAt: past, dismissedAt: "", message: "Bring <notes>\nAsk for an update" },
+          { id: "combo-reminder", remindAt: past, dismissedAt: "", message: "Bring <notes>\nAsk for an update" },
           {
             remindAt: past,
             dismissedAt: "",
@@ -212,7 +212,8 @@ describe("notification center task rows", () => {
         priority: 2,
         durationMin: 20,
         timeMapIds: [],
-        repeat: { type: "none" }
+        repeat: { type: "none" },
+        reminders: [{ id: "future-reminder", remindAt: deadline }]
       },
       {
         reminders: [
@@ -242,8 +243,10 @@ describe("notification center task rows", () => {
     ]);
     assert.strictEqual(comboRow.notificationReminderCount, 1);
     assert.strictEqual(comboRow.notificationDeadlineNotificationCount, 1);
+    assert.strictEqual(comboRow.notificationAcceptReminderId, "combo-reminder");
     assert.deepStrictEqual(comboRow.notificationReminderMessages, ["Bring <notes>\nAsk for an update"]);
     assert.strictEqual(expectedRow.notificationSummaryTexts[0], "Missed 1 of 2");
+    assert.strictEqual(expectedRow.notificationAcceptReminderId, undefined);
     assert.strictEqual(reminderOnlyRow.title, "Untitled task");
     assert.strictEqual(reminderOnlyRow.notificationSummaryTexts[0], `Due soon: ${deadlineLabel}`);
     assert.deepStrictEqual(reminderOnlyRow.notificationTypes, [NOTIFICATION_TYPE_DUE_SOON]);
@@ -282,11 +285,11 @@ describe("notification center task rows", () => {
     const [row] = getNotificationTaskRows([{
       id: "task-with-messages",
       reminders: [
-        { remindAt: "2026-05-01T11:00:00Z", message: "Read <draft>\nCall Alex" },
+        { id: "later", remindAt: "2026-05-01T11:00:00Z", message: "Read <draft>\nCall Alex" },
         { remindAt: "2026-05-01T10:00:00Z", message: "Read <draft>\nCall Alex" },
-        { remindAt: "2026-05-01T09:00:00Z", message: "Have the invoice ready" },
-        { remindAt: "2026-05-01T13:00:00Z", message: "Future message" },
-        { remindAt: "2026-05-01T09:00:00Z", dismissedAt: "2026-05-01T10:00:00Z", message: "Dismissed message" },
+        { id: "earliest", remindAt: "2026-05-01T09:00:00Z", message: "Have the invoice ready" },
+        { id: "future", remindAt: "2026-05-01T13:00:00Z", message: "Future message" },
+        { id: "dismissed", remindAt: "2026-05-01T08:00:00Z", dismissedAt: "2026-05-01T10:00:00Z", message: "Dismissed message" },
         { remindAt: "2026-05-01T09:00:00Z", message: "  " }
       ]
     }], { now });
@@ -295,6 +298,10 @@ describe("notification center task rows", () => {
     assert.deepStrictEqual(messages.map(({ textContent }) => textContent), [
       "Read <draft>\nCall Alex", "Have the invoice ready"
     ]);
+    const [accept] = findByTestId(wrapper, "task-reminder-accept");
+    assert.strictEqual(accept.dataset.acceptReminder, "task-with-messages");
+    assert.strictEqual(accept.dataset.acceptReminderId, "earliest");
+    assert.strictEqual(accept.attributes["aria-label"], "Accept reminder");
   });
 
   it("shows incomplete tasks with past deadlines as overdue notifications", () => {

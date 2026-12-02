@@ -67,7 +67,6 @@ function appendReminderDetailItem(meta, task, disableInteractions) {
   const reminderItem = buildReminderDetailItem({
     task,
     buildDetailItemElement,
-    formatDateTime,
     reminderIconSvg,
     disableInteractions
   });

@@ -34,7 +34,9 @@ import {
   encodeBulkEditMoveTarget
 } from "./task-bulk-edit-move.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
-import { getActiveReminderTypeSummary, getRemindersAfterClear } from "./task-reminders-helpers.js";
+import { getActiveReminderTypeSummary, getEditableTaskReminders, getRemindersAfterClear } from "./task-reminders-helpers.js";
+import { buildReminderLabel } from "./task-reminder-preview.js";
+import { buildReminderDeleteButton } from "./task-card-detail-controls.js";
 
 const TASK_MENU_PANEL_MAX_HEIGHT_PX = 220;
 const TASK_MENU_SUBMENU_MIN_WIDTH_PX = 220;
@@ -496,7 +498,7 @@ export function buildDueTaskMenuItem(task) {
   return buildTaskActionSubmenuItem(toggle, buildTaskDateMenuPanel(task, "due"), "due");
 }
 
-function buildReminderTaskMenuOptions(task, preserveDeadlineReminders) {
+function buildReminderTaskMenuOptions(task) {
   const options = TASK_DATE_QUICK_OPTIONS.filter(({ offsetDays }) => offsetDays !== null)
     .map(({ label, offsetDays }) => buildTaskActionSubmenuOptionButton({
       label,
@@ -508,12 +510,12 @@ function buildReminderTaskMenuOptions(task, preserveDeadlineReminders) {
     dataset: { openTaskReminderPicker: task.id },
     testAttr: "task-menu-remind-option-picker"
   }));
-  if (getRemindersAfterClear(task, preserveDeadlineReminders)) {
+  if (getRemindersAfterClear(task, true)) {
     options.push(
       buildTaskActionSubmenuDivider("task-menu-remind-clear-divider"),
       buildTaskActionSubmenuOptionButton({
         label: "Clear",
-        dataset: { clearReminders: task.id, preserveDeadlineReminders: String(preserveDeadlineReminders) },
+        dataset: { clearReminders: task.id, preserveDeadlineReminders: "true" },
         testAttr: "task-menu-remind-option-clear",
         destructive: true
       })
@@ -522,8 +524,37 @@ function buildReminderTaskMenuOptions(task, preserveDeadlineReminders) {
   return options;
 }
 
-export function buildReminderTaskMenuPanel(task) {
-  return buildTaskActionSubmenuPanel("remind", "task-menu-remind-panel", buildReminderTaskMenuOptions(task, false));
+export function getReminderEditOptionLabel(reminder) {
+  const schedule = buildReminderLabel(reminder);
+  return reminder.message ? `${schedule} · ${reminder.message}` : schedule;
+}
+
+function buildReminderEditOption(task, reminder) {
+  const testAttr = "task-menu-edit-reminder-option";
+  const content = document.createElement("span");
+  content.className = "min-w-0 truncate";
+  content.setAttribute("data-test-skedpal", `${testAttr}-label`);
+  content.textContent = getReminderEditOptionLabel(reminder);
+  content.setAttribute("data-skedpal-tooltip", content.textContent);
+  content.setAttribute("data-skedpal-tooltip-overflow-target", "self");
+  return buildTaskActionSubmenuOptionButton({
+    dataset: { openTaskReminderPicker: task.id, editTaskReminderId: reminder.id },
+    testAttr,
+    contentNode: content
+  });
+}
+
+export function buildReminderEditMenuPanel(task) {
+  const options = getEditableTaskReminders(task).map((reminder) => {
+    const row = document.createElement("div");
+    row.className = "task-reminder-edit-menu-row";
+    row.setAttribute("role", "presentation");
+    row.setAttribute("data-test-skedpal", "task-menu-edit-reminder-row");
+    row.appendChild(buildReminderEditOption(task, reminder));
+    row.appendChild(buildReminderDeleteButton(task.id, reminder.id));
+    return row;
+  });
+  return buildTaskActionSubmenuPanel("remind", "task-menu-edit-reminder-panel", options, { scrollable: true });
 }
 
 export function buildReminderTaskMenuItem(task) {
@@ -533,7 +564,7 @@ export function buildReminderTaskMenuItem(task) {
     iconSvg: reminderIconSvg,
     testAttr: "task-menu-remind",
     summary: getActiveReminderTypeSummary(task),
-    options: buildReminderTaskMenuOptions(task, true)
+    options: buildReminderTaskMenuOptions(task)
   });
 }
 

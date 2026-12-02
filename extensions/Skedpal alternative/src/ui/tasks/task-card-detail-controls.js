@@ -12,18 +12,40 @@ export function buildTaskDetailClearButton(label, testId) {
   });
 }
 
-export function buildTaskDetailMenuButton({ anchor, label, testId, panelKey, taskId, disabled }) {
-  anchor.setAttribute("data-task-detail-menu-anchor", "true");
+export function buildReminderDeleteButton(taskId, reminderId, { disabled = false } = {}) {
+  const button = buildIconButton({
+    preset: "delete",
+    label: "Delete reminder",
+    className: "task-detail-icon-btn",
+    dataset: { deleteTaskReminder: taskId, deleteTaskReminderId: reminderId },
+    testId: "task-reminder-delete",
+    iconTestId: "task-reminder-delete-icon",
+    labelTestId: "task-reminder-delete-label"
+  });
+  button.disabled = disabled;
+  return button;
+}
+
+export function buildTaskDetailEditButton({ label, testId, dataset, disabled }) {
   const button = buildIconButton({
     label,
     testId,
     iconSvg: editIconSvg,
     className: "task-detail-icon-btn",
-    dataset: { taskDetailMenu: panelKey, taskDetailMenuTaskId: taskId },
+    dataset,
     iconTestId: `${testId}-icon`,
     labelTestId: `${testId}-label`
   });
   button.disabled = disabled;
+  return button;
+}
+
+export function buildTaskDetailMenuButton({ anchor, label, testId, panelKey, taskId, disabled }) {
+  anchor.setAttribute("data-task-detail-menu-anchor", "true");
+  const button = buildTaskDetailEditButton({
+    label, testId, disabled,
+    dataset: { taskDetailMenu: panelKey, taskDetailMenuTaskId: taskId }
+  });
   button.setAttribute("aria-haspopup", "menu");
   button.setAttribute("aria-expanded", "false");
   return button;

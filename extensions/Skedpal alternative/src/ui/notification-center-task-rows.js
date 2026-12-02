@@ -7,23 +7,24 @@ import {
   NOTIFICATION_TYPE_STALE_ONE_OFF,
   NOTIFICATION_TYPE_STREAK,
   STALE_ONE_OFF_SUMMARY_REGEX,
-  TASK_DEADLINE_NOTIFICATION_SOURCE,
   TASK_REPEAT_NONE,
   TASK_STATUS_UNSCHEDULED,
   calendarIconSvg,
   clockIconSvg,
   deferIconSvg,
+  grammarSuccessIconSvg,
   reminderIconSvg,
   streakIconSvg,
   unscheduledIconSvg
 } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
 import { formatFirstUnscheduledTaskMessage } from "./repeat-unscheduled-message.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { buildSchedulingDisabledTaskIdSet } from "../core/scheduler/subsection-scheduling-utils.js";
 import { state } from "./state/page-state.js";
 import { getMissedTaskRows } from "./report.js";
 import { renderTaskCard } from "./tasks/task-card.js";
-import { formatDueSoonDeadlineDate } from "./tasks/task-reminder-notification-summary.js";
+import { formatDueSoonDeadlineDate, getDueReminderTime, isDeadlineNotificationReminder } from "./tasks/task-reminder-notification-summary.js";
 import { normalizeReminderMessage } from "./tasks/task-reminders-helpers.js";
 import { buildOverdueDeadlineSummary } from "./notification-overdue-deadline.js";
 import {
@@ -81,10 +82,6 @@ function toNumber(value) {
 
 function toText(value, fallback = "") {
   return typeof value === "string" ? value : fallback;
-}
-
-function isDeadlineNotificationReminder(entry) {
-  return entry?.source === TASK_DEADLINE_NOTIFICATION_SOURCE;
 }
 
 function getOverdueReminderSummaryText(count) {
@@ -276,6 +273,17 @@ function buildNotificationTaskSummaryRow(row) {
     );
     summaryRow.appendChild(summaryText);
   });
+  if (row.notificationAcceptReminderId) {
+    summaryRow.appendChild(buildIconButton({
+      label: "Accept reminder",
+      iconSvg: grammarSuccessIconSvg,
+      className: "task-reminder-accept-btn shrink-0",
+      testId: "task-reminder-accept",
+      iconTestId: "task-reminder-accept-icon",
+      labelTestId: "task-reminder-accept-label",
+      dataset: { acceptReminder: row.id, acceptReminderId: row.notificationAcceptReminderId }
+    }));
+  }
   if (row.repeat && row.repeat.type !== TASK_REPEAT_NONE) {
     const delayBtn = document.createElement("button");
     delayBtn.type = "button";
@@ -336,6 +344,7 @@ function buildReminderNotificationRow(task, summary = {}) {
     notificationTypes: getReminderNotificationTypes(summary),
     notificationSummaryTexts: buildReminderNotificationSummaryTexts(summary),
     notificationReminderMessages: summary.reminderMessages,
+    notificationAcceptReminderId: summary.acceptReminderId,
     notificationReminderCount: Number(summary.overdueReminderCount) || 0,
     notificationDeadlineNotificationCount: Number(summary.dueSoonNotificationCount) || 0,
     notificationCreatedAt:
@@ -369,6 +378,7 @@ function appendReminderSummary(existing, summary) {
     appendNotificationSummary(existing, summaryText);
   });
   existing.notificationReminderMessages = summary.reminderMessages;
+  existing.notificationAcceptReminderId = summary.acceptReminderId;
   existing.notificationReminderCount =
     (Number(existing.notificationReminderCount) || 0) +
     (Number(summary.overdueReminderCount) || 0);
@@ -411,6 +421,7 @@ function buildStaleOneOffNotificationRow(task, nowTime, thresholdDays, ageTask =
 function buildTaskReminderNotificationSummary(task, nowTime) {
   const reminders = Array.isArray(task?.reminders) ? task.reminders : [];
   const messages = new Set();
+  let earliestAcceptableTime = Number.POSITIVE_INFINITY;
   const summary = {
     overdueReminderCount: 0,
     dueSoonNotificationCount: 0,
@@ -419,9 +430,12 @@ function buildTaskReminderNotificationSummary(task, nowTime) {
     earliestTime: Number.POSITIVE_INFINITY
   };
   reminders.forEach((entry) => {
-    if (!entry || entry.dismissedAt) {return;}
-    const remindTime = Date.parse(entry.remindAt);
-    if (!Number.isFinite(remindTime) || remindTime > nowTime) {return;}
+    const remindTime = getDueReminderTime(entry, nowTime);
+    if (!Number.isFinite(remindTime)) {return;}
+    if (entry.id && remindTime < earliestAcceptableTime) {
+      summary.acceptReminderId = entry.id;
+      earliestAcceptableTime = remindTime;
+    }
     if (isDeadlineNotificationReminder(entry)) {
       summary.dueSoonNotificationCount += 1;
       const deadline = entry.deadline || task?.deadline || "";

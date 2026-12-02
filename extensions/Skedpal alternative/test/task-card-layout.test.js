@@ -13,6 +13,11 @@ function readProjectFile(...segments) {
 }
 
 describe("task card layout styles", () => {
+  it("hides reminder delete buttons on pointer devices until row hover or button focus", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /@media \(hover:hover\)\{\s*:is\(\.task-reminder-edit-menu-row,\.task-reminder-value\):not\(:hover\)>\[data-test-skedpal="task-reminder-delete"\]:not\(:focus-visible\)\{opacity:0;pointer-events:none\}/);
+  });
+
   it("truncates long task titles and keeps the task row on one line in tasks view", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(
@@ -150,9 +155,9 @@ describe("task card layout styles", () => {
     assert.ok(
       css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-repeat-streak-badge,.task-card-shell:focus-within .task-repeat-streak-badge,.task-repeat-streak-badge:hover:not(:where([data-task-hover-suppressed] *)),.task-repeat-streak-badge:focus-visible{background-color:var(--task-repeat-streak-fill);opacity:1}")
     );
-    const customTimeMapIcon = css.match(/\.custom-timemap-indicator\{([^}]+)\}/)?.[1] || "";
-    assert.match(customTimeMapIcon, /width:var\(--size-12px\);height:var\(--size-12px\);color:var\(--color-lime-200\)/);
-    assert.doesNotMatch(customTimeMapIcon, /border|background|shadow/);
+    const titleIndicatorStyle = css.match(/:is\(\.custom-timemap-indicator,\.task-title-reminder-indicator\)\{([^}]+)\}/)?.[1] || "";
+    assert.match(titleIndicatorStyle, /width:var\(--size-12px\);height:var\(--size-12px\);color:var\(--color-lime-200\)/);
+    assert.doesNotMatch(titleIndicatorStyle, /border|background|shadow/);
     assert.match(css, /\.task-notes-btn,\.task-notes-btn:hover\{background:transparent\}/);
     assert.match(css, /\.task-notes-btn svg\{display:block;width:var\(--size-12px\);height:var\(--size-12px\)\}/);
     assert.ok(

@@ -125,9 +125,12 @@ const { updateTaskDetailField } = await import("../src/ui/tasks/task-detail-upda
 const {
   caretRightIconSvg, domRefs,
   EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
-  SUBSECTION_HOLD_UNTIL_RELEASE
+  reminderIconSvg,
+  SUBSECTION_HOLD_UNTIL_RELEASE,
+  TASK_DEADLINE_NOTIFICATION_SOURCE
 } = await import("../src/ui/constants.js");
 const { themeColors } = await import("../src/ui/theme.js");
+const { formatCalendarEventDateTime } = await import("../src/ui/calendar-event-formatting.js");
 const { parseLocalDateInput } = await import("../src/ui/utils.js");
 const { buildSequentialFutureBlockedReasonMap } = await import("../src/ui/report-sequential.js");
 const { saveTask, getAllTasks } = await import("../src/data/db.js");
@@ -1750,6 +1753,50 @@ describe("task card", () => {
     assert.strictEqual(indicator.attributes["data-skedpal-tooltip"], "This task uses a custom TimeMap");
   });
 
+  it("shows a bell beside the TimeMap clock only for active task reminders", () => {
+    const task = {
+      id: "t-title-reminder",
+      title: "Review work",
+      durationMin: 30,
+      timeMapIds: ["tm-1"],
+      timeMapOverrides: {
+        "tm-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
+      }
+    };
+    const context = {
+      tasks: [task],
+      timeMapById: new Map(),
+      collapsedTasks: new Set(),
+      expandedTaskDetails: new Set(),
+      computeTotalDuration: () => 0,
+      getTaskDepthById: () => 0,
+      getSectionName: () => "",
+      getSubsectionName: () => ""
+    };
+    const once = { id: "once", days: 1, remindAt: "2027-02-01T12:00:00.000Z" };
+    const repeat = { ...once, cadence: "repeat" };
+    const render = (overrides) => renderTaskCard({ ...task, ...overrides }, context);
+    [once, repeat].forEach((reminder) => {
+      const card = render({ reminders: [reminder] });
+      const titleWrap = findByTestAttr(card, "task-title-wrap");
+      const clock = findByTestAttr(card, "task-title-modified-timemap");
+      const bell = findByTestAttr(card, "task-title-reminder");
+      assert.deepStrictEqual(titleWrap.children.slice(-2), [clock, bell]);
+      assert.strictEqual(bell.innerHTML, reminderIconSvg);
+      assert.strictEqual(bell.attributes["aria-label"], "This task has reminders");
+      assert.strictEqual(bell.attributes["data-skedpal-tooltip"], "This task has reminders");
+    });
+    [
+      {},
+      { reminders: [{ ...once, dismissedAt: once.remindAt }] },
+      { reminders: [{ ...once, source: TASK_DEADLINE_NOTIFICATION_SOURCE }] },
+      { reminders: [{ ...once, remindAt: "invalid" }] },
+      { reminders: [once], completed: true }
+    ].forEach((overrides) => {
+      assert.strictEqual(findByTestAttr(render(overrides), "task-title-reminder"), null);
+    });
+  });
+
   it("shows out-of-range indicator in the summary row", () => {
     const task = {
       id: "t7",
@@ -2421,11 +2468,12 @@ describe("task card", () => {
     const editBtn = findByTestAttr(card, "task-reminder-edit");
     const reminderLabel = findByTestAttr(card, "task-reminders-label");
     assert.ok(reminders);
-    assert.ok(acceptBtn);
+    assert.strictEqual(acceptBtn, null);
     assert.ok(editBtn);
-    assert.strictEqual(editBtn.dataset.taskDetailMenu, "remind");
+    assert.strictEqual(editBtn.dataset.openTaskReminderPicker, task.id);
+    assert.strictEqual(editBtn.dataset.editTaskReminderId, "r1");
     assert.strictEqual(findByTestAttr(card, "task-reminder-clear"), null);
     assert.ok(reminderLabel);
-    assert.ok(reminderLabel.textContent.includes("1 reminder"));
+    assert.strictEqual(reminderLabel.textContent, formatCalendarEventDateTime(new Date(future)));
   });
 });

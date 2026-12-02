@@ -506,7 +506,7 @@ export function buildSubsectionActionButtons({
   });
 
   const favoriteSubBtn = buildIconButton({
-    label: sub.favorite ? "Unfavorite subsection" : "Favorite subsection",
+    label: sub.favorite ? "Remove subsection from favorites" : "Add subsection to favorites",
     iconSvg: icons.favoriteIconSvg,
     className: sub.favorite ? "title-icon-btn favorite-active" : "title-icon-btn",
     dataset: { favoriteSubsection: sub.id, parentSection: sectionId },
@@ -514,7 +514,7 @@ export function buildSubsectionActionButtons({
   });
 
   const removeSubBtn = buildIconButton({
-    label: "Remove subsection",
+    label: "Delete subsection",
     preset: "delete",
     variant: ICON_BUTTON_VARIANT_DEFAULT,
     dataset: { removeSubsection: sub.id, parentSection: sectionId },
@@ -576,14 +576,14 @@ export function buildSectionActionButtons({ section, isCollapsed, canDelete = tr
     testId: "section-edit-btn"
   });
   const favoriteSectionBtn = isDefaultSection ? null : buildIconButton({
-    label: section.favorite ? "Unfavorite section" : "Favorite section",
+    label: section.favorite ? "Remove section from favorites" : "Add section to favorites",
     iconSvg: icons.favoriteIconSvg,
     className: section.favorite ? "title-icon-btn favorite-active" : "title-icon-btn",
     dataset: { favoriteSection: section.id },
     testId: "section-favorite-btn"
   });
   const removeSectionBtn = buildIconButton({
-    label: "Remove section",
+    label: "Delete section",
     preset: "delete",
     variant: ICON_BUTTON_VARIANT_DEFAULT,
     dataset: { removeSection: section.id },

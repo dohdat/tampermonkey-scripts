@@ -1,4 +1,6 @@
 import {
+  TASK_FIELD_LABELS,
+  TASK_MIN_BLOCK_LABEL,
   calendarIconSvg,
   clockIconSvg,
   priorityFlagIconSvg,
@@ -32,7 +34,7 @@ export const FIELD_DEFS = Object.freeze([
   },
   {
     key: "minBlock",
-    label: "Min block",
+    label: TASK_MIN_BLOCK_LABEL,
     iconSvg: clockIconSvg,
     fieldTestId: "task-bulk-edit-min-block-field",
     inputKey: "minBlockInput",
@@ -42,7 +44,7 @@ export const FIELD_DEFS = Object.freeze([
   },
   {
     key: "startFrom",
-    label: "Start",
+    label: TASK_FIELD_LABELS.startFrom,
     iconSvg: calendarIconSvg,
     fieldTestId: "task-bulk-edit-start-from-field",
     inputKey: "startFromInput",
@@ -51,7 +53,7 @@ export const FIELD_DEFS = Object.freeze([
   },
   {
     key: "deadline",
-    label: "Deadline",
+    label: TASK_FIELD_LABELS.deadline,
     iconSvg: calendarIconSvg,
     fieldTestId: "task-bulk-edit-deadline-field",
     inputKey: "deadlineInput",
@@ -60,7 +62,7 @@ export const FIELD_DEFS = Object.freeze([
   },
   {
     key: "timeMap",
-    label: "TimeMaps",
+    label: TASK_FIELD_LABELS.allowedTimeMaps,
     iconSvg: timeMapIconSvg,
     fieldTestId: "task-bulk-edit-timemap-mode-field",
     inputKey: "timeMapMode",
@@ -91,7 +93,7 @@ export const FIELD_DEFS = Object.freeze([
   },
   {
     key: "reminder",
-    label: "Reminder",
+    label: TASK_FIELD_LABELS.reminders,
     triggerTestId: "task-bulk-edit-reminder",
     panelTestId: "task-bulk-edit-reminder-panel"
   }

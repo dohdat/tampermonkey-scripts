@@ -1,6 +1,5 @@
 import {
   DEFAULT_TASK_DURATION_MIN,
-  DEFAULT_TASK_MIN_BLOCK_MIN,
   DEFAULT_TASK_PRIORITY,
   EIGHT,
   FIVE,
@@ -15,6 +14,8 @@ import {
   TASK_DATE_QUICK_OPTIONS,
   TASK_START_FROM_QUICK_OPTIONS,
   TASK_DURATION_PRESET_MINUTES,
+  TASK_MIN_BLOCK_LABEL,
+  TASK_FIELD_LABELS,
   UI_PRIORITY_COLOR_VAR_BY_VALUE,
   caretRightIconSvg,
   calendarIconSvg,
@@ -33,6 +34,7 @@ import {
   buildBulkEditMoveOptionDefs,
   encodeBulkEditMoveTarget
 } from "./task-bulk-edit-move.js";
+import { getCurrentMinBlock } from "./task-duration-rules.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
 import { getActiveReminderTypeSummary, getEditableTaskReminders, getRemindersAfterClear } from "./task-reminders-helpers.js";
 import { buildReminderLabel } from "./task-reminder-preview.js";
@@ -44,7 +46,7 @@ const TASK_MENU_DURATION_PRESET_OPTIONS = Object.freeze(
   TASK_DURATION_PRESET_MINUTES.slice(ZERO, TASK_ACTION_MENU_DURATION_PRESET_COUNT)
 );
 const TASK_MENU_CUSTOM_DURATION_LABEL = "Custom...";
-const taskMenuMinDurationIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="12" height="4" rx="1.5"></rect><rect x="4" y="11" width="12" height="4" rx="1.5"></rect></svg>`;
+const taskMenuMinBlockIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="12" height="4" rx="1.5"></rect><rect x="4" y="11" width="12" height="4" rx="1.5"></rect></svg>`;
 function getTaskActionDatasetAttrName(key = "") {
   return `data-${String(key).replace(/([A-Z])/g, "-$1").toLowerCase()}`;
 }
@@ -322,28 +324,19 @@ function buildDurationTaskMenuOptions(task) {
   return options;
 }
 
-function getTaskMenuMinDuration(task) {
-  const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
-  const currentMinBlock = Number(task.minBlockMin);
-  if (Number.isFinite(currentMinBlock) && currentMinBlock > 0) {
-    return Math.min(currentMinBlock, currentDuration);
-  }
-  return Math.min(DEFAULT_TASK_MIN_BLOCK_MIN, currentDuration);
-}
-
-function buildMinDurationTaskMenuOptions(task) {
-  const currentMinDuration = getTaskMenuMinDuration(task);
+function buildMinBlockTaskMenuOptions(task) {
+  const currentMinBlock = getCurrentMinBlock(task);
   const options = [];
   TASK_MENU_DURATION_PRESET_OPTIONS.forEach((duration) => {
     options.push(
       buildTaskActionSubmenuOptionButton({
         label: formatDurationShort(duration),
         dataset: {
-          setTaskMinDuration: task.id,
-          minDurationValue: String(duration)
+          setTaskMinBlock: task.id,
+          minBlockValue: String(duration)
         },
-        testAttr: `task-menu-min-duration-option-${duration}`,
-        active: duration === currentMinDuration
+        testAttr: `task-menu-min-block-option-${duration}`,
+        active: duration === currentMinBlock
       })
     );
   });
@@ -351,9 +344,9 @@ function buildMinDurationTaskMenuOptions(task) {
     buildTaskActionSubmenuOptionButton({
       label: TASK_MENU_CUSTOM_DURATION_LABEL,
       dataset: {
-        openTaskMinDurationEditor: task.id
+        openTaskMinBlockEditor: task.id
       },
-      testAttr: "task-menu-min-duration-option-custom"
+      testAttr: "task-menu-min-block-option-custom"
     })
   );
   return options;
@@ -447,21 +440,21 @@ export function buildDurationTaskMenuItem(task) {
   return buildTaskActionSubmenuItem(toggle, panel, "duration");
 }
 
-export function buildMinDurationTaskMenuItem(task) {
-  const currentMinDuration = getTaskMenuMinDuration(task);
+export function buildMinBlockTaskMenuItem(task) {
+  const currentMinBlock = getCurrentMinBlock(task);
   const toggle = buildTaskActionSubmenuToggle({
-    label: "Minimum duration",
-    panelKey: "min-duration",
-    iconSvg: taskMenuMinDurationIconSvg,
-    testAttr: "task-menu-min-duration",
-    summary: formatDurationShort(currentMinDuration)
+    label: TASK_MIN_BLOCK_LABEL,
+    panelKey: "min-block",
+    iconSvg: taskMenuMinBlockIconSvg,
+    testAttr: "task-menu-min-block",
+    summary: formatDurationShort(currentMinBlock)
   });
   const panel = buildTaskActionSubmenuPanel(
-    "min-duration",
-    "task-menu-min-duration-panel",
-    buildMinDurationTaskMenuOptions(task)
+    "min-block",
+    "task-menu-min-block-panel",
+    buildMinBlockTaskMenuOptions(task)
   );
-  return buildTaskActionSubmenuItem(toggle, panel, "min-duration");
+  return buildTaskActionSubmenuItem(toggle, panel, "min-block");
 }
 
 export function buildTaskDateMenuPanel(task, panelKey) {
@@ -478,7 +471,7 @@ export function buildTaskDateMenuPanel(task, panelKey) {
 
 export function buildStartFromTaskMenuItem(task) {
   const toggle = buildTaskActionSubmenuToggle({
-    label: "Start from",
+    label: TASK_FIELD_LABELS.startFrom,
     panelKey: "start-from",
     iconSvg: deferIconSvg,
     testAttr: "task-menu-start-from",
@@ -489,7 +482,7 @@ export function buildStartFromTaskMenuItem(task) {
 
 export function buildDueTaskMenuItem(task) {
   const toggle = buildTaskActionSubmenuToggle({
-    label: "Due",
+    label: TASK_FIELD_LABELS.deadline,
     panelKey: "due",
     iconSvg: calendarIconSvg,
     testAttr: "task-menu-due",
@@ -559,7 +552,7 @@ export function buildReminderEditMenuPanel(task) {
 
 export function buildReminderTaskMenuItem(task) {
   return buildCustomTaskMenuSubmenuItem({
-    label: "Remind me",
+    label: TASK_FIELD_LABELS.reminders,
     panelKey: "remind",
     iconSvg: reminderIconSvg,
     testAttr: "task-menu-remind",

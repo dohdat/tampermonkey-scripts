@@ -1,7 +1,7 @@
 const CALENDAR_CREATE_COPY = {
   create: {
-    heading: "New event",
-    submit: "Create event"
+    heading: "Add event",
+    submit: "Add event"
   },
   edit: {
     heading: "Edit event",

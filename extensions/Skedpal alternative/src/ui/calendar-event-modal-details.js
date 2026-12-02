@@ -3,7 +3,7 @@ import { buildTaskModifiedTimeMapIndicator } from "./calendar-event-icons.js";
 import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
 import {
   CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ICONS,
-  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, closeIconSvg, linkIconSvg, THREE, TWO
+  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, TASK_FIELD_LABELS, TASK_MIN_BLOCK_LABEL, closeIconSvg, linkIconSvg, THREE, TWO
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
@@ -540,7 +540,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     {
       title: "Constraints",
       testId: "calendar-event-modal-constraints-section",
-      labels: new Set(["Priority", "Duration", "Min duration", "Task batch", "Deadline", "Start from", "TimeMap", "Repeat schedule", "Track"])
+      labels: new Set(["Priority", "Duration", TASK_MIN_BLOCK_LABEL, "Task batch", TASK_FIELD_LABELS.deadline, TASK_FIELD_LABELS.startFrom, "TimeMap", TASK_FIELD_LABELS.repeat, TASK_FIELD_LABELS.streak])
     },
     {
       title: "Details",

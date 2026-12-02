@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)] [ValidateSet('Run', 'CaptureWindow', 'OpenRemote', 'StartThread')] [string] $Action,
+    [Parameter(Mandatory)] [ValidateSet('Run', 'CaptureWindow', 'OpenRemote', 'TriggerShortcut')] [string] $Action,
     [string] $NodeExecutable,
     [string] $Coordinator,
     [string] $PlanFile,
@@ -81,7 +81,7 @@ public static class ZedTerminalWindow {
         finally { AttachThreadInput(current, foreground, false); }
     }
 
-    public static void StartTerminalThread(IntPtr hwnd, int functionKey) {
+    public static void SendFunctionKey(IntPtr hwnd, int functionKey) {
         if (!IsZedWindow(hwnd)) throw new InvalidOperationException("The original Zed window closed.");
         uint keyCode = (uint)(0x70 + functionKey - 1);
         uint keyDown = 1 | (MapVirtualKey(keyCode, 0) << 16);
@@ -106,10 +106,10 @@ if ($Action -eq 'CaptureWindow') {
 }
 
 $window = [IntPtr] $WindowHandle
-if ($Action -eq 'StartThread') {
-    # Give Zed's file watchers time to reload the startup command and shortcut.
+if ($Action -eq 'TriggerShortcut') {
+    # Give Zed's file watchers time to reload the staged launch and shortcut.
     Start-Sleep -Milliseconds 400
-    [ZedTerminalWindow]::StartTerminalThread($window, $FunctionKey)
+    [ZedTerminalWindow]::SendFunctionKey($window, $FunctionKey)
     return
 }
 

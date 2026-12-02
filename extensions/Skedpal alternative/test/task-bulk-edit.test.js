@@ -1097,14 +1097,14 @@ describe("task bulk edit", () => {
         timeMapMode: "keep",
         timeMapIds: []
       }),
-      "Min block length cannot be more than duration."
+      "Min block cannot be more than duration."
     );
   });
 
   it("maps bulk edit validation errors to short banner copy", () => {
     assert.strictEqual(buildBulkEditBannerMessage("Priority must be a number between 1 and 5."), "Fix priority.");
     assert.strictEqual(buildBulkEditBannerMessage("Duration must be a number."), "Fix duration.");
-    assert.strictEqual(buildBulkEditBannerMessage("Min block length must be a number."), "Fix min block.");
+    assert.strictEqual(buildBulkEditBannerMessage("Min block must be a number."), "Fix min block.");
     assert.strictEqual(buildBulkEditBannerMessage("Enter a valid date or leave the field blank."), "Fix dates.");
     assert.strictEqual(buildBulkEditBannerMessage("Start from cannot be after deadline."), "Fix dates.");
     assert.strictEqual(buildBulkEditBannerMessage("Something else broke."), "Fix inputs.");

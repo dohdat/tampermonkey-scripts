@@ -149,7 +149,7 @@ export function buildRepeatScheduleCard(rows, options = {}) {
   const header = document.createElement("div");
   header.className = "text-base font-semibold text-slate-100";
   header.setAttribute("data-test-skedpal", "report-repeat-title");
-  header.textContent = "Repeat schedules";
+  header.textContent = "Repeats";
 
   const subtitle = document.createElement("div");
   subtitle.className = "mt-1 text-xs text-slate-400";

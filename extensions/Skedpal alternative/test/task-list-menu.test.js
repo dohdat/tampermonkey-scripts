@@ -553,14 +553,14 @@ describe("task list menu", () => {
     priorityButton.setAttribute("data-test-skedpal", "task-menu-priority");
     const durationButton = new FakeElement("button");
     durationButton.setAttribute("data-test-skedpal", "task-menu-duration");
-    const minDurationButton = new FakeElement("button");
-    minDurationButton.setAttribute("data-test-skedpal", "task-menu-min-duration");
+    const minBlockButton = new FakeElement("button");
+    minBlockButton.setAttribute("data-test-skedpal", "task-menu-min-block");
     const moveButton = new FakeElement("button");
     moveButton.setAttribute("data-test-skedpal", "task-menu-move");
     menu.appendChild(editButton);
     menu.appendChild(priorityButton);
     menu.appendChild(durationButton);
-    menu.appendChild(minDurationButton);
+    menu.appendChild(minBlockButton);
     menu.appendChild(moveButton);
     menu.appendChild(deleteButton);
     const insideTarget = new FakeElement("span");
@@ -675,16 +675,16 @@ describe("task list menu", () => {
     assert.strictEqual(durationPrevented, true);
     assert.strictEqual(durationButton.clickCount, 1);
 
-    let minDurationPrevented = false;
+    let minBlockPrevented = false;
     keydownHandler({
       key: "n",
       target: new FakeElement("div"),
       preventDefault() {
-        minDurationPrevented = true;
+        minBlockPrevented = true;
       }
     });
-    assert.strictEqual(minDurationPrevented, true);
-    assert.strictEqual(minDurationButton.clickCount, 1);
+    assert.strictEqual(minBlockPrevented, true);
+    assert.strictEqual(minBlockButton.clickCount, 1);
 
     let movePrevented = false;
     keydownHandler({
@@ -707,7 +707,7 @@ describe("task list menu", () => {
     assert.strictEqual(deleteButton.clickCount, 2);
     assert.strictEqual(priorityButton.clickCount, 1);
     assert.strictEqual(durationButton.clickCount, 1);
-    assert.strictEqual(minDurationButton.clickCount, 1);
+    assert.strictEqual(minBlockButton.clickCount, 1);
     assert.strictEqual(moveButton.clickCount, 1);
 
     pointerdownHandler({ target: insideTarget });

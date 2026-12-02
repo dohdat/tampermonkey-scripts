@@ -1,4 +1,5 @@
 import {
+  TASK_FIELD_LABELS,
   CALENDAR_EVENT_NOTES_COPY_FEEDBACK_MS,
   TASK_NOTES_EDITOR_TEST_ATTR,
   copyIconSvg,
@@ -76,7 +77,7 @@ export function buildReminderDetailItem({ task, buildDetailItemElement, reminder
     : "Unknown time";
   const { item, valueEl } = buildDetailItemElement({
     key: "reminders",
-    label: editableReminders.length > 1 ? `Reminders (${editableReminders.length})` : "Reminders",
+    label: editableReminders.length > 1 ? `${TASK_FIELD_LABELS.reminders} (${editableReminders.length})` : TASK_FIELD_LABELS.reminders,
     iconSvg: reminderIconSvg,
     valueTestId: "task-reminders"
   });

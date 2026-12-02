@@ -52,7 +52,7 @@ const {
   applyTaskMenuDurationUpdate,
   applyTaskMenuGrammarFix,
   applyTaskMenuHoldUpdate,
-  applyTaskMenuMinDurationUpdate,
+  applyTaskMenuMinBlockUpdate,
   applyTaskMenuMoveUpdate,
   applyTaskMenuPriorityUpdate,
   applyTaskMenuStartFromUpdate
@@ -219,7 +219,7 @@ describe("task menu action updates", () => {
     }
   });
 
-  it("updates task priority, duration, and min duration directly from the menu", async () => {
+  it("updates task priority, duration, and min block directly from the menu", async () => {
     const task = {
       id: "task-menu-update",
       title: "Menu update",
@@ -234,7 +234,10 @@ describe("task menu action updates", () => {
 
     assert.strictEqual(await applyTaskMenuPriorityUpdate(task.id, "5"), true);
     assert.strictEqual(await applyTaskMenuDurationUpdate(task.id, "90"), true);
-    assert.strictEqual(await applyTaskMenuMinDurationUpdate(task.id, "45"), true);
+    const { handleTaskListClick } = await import("../src/ui/tasks/task-list-actions.js");
+    const button = { dataset: { setTaskMinBlock: task.id, minBlockValue: "45" }, getAttribute: () => null };
+    const event = { target: { closest: (selector) => selector === "button" ? button : null } };
+    assert.strictEqual(await handleTaskListClick(event), true);
 
     const saved = await getAllTasks();
     const updated = saved.find((entry) => entry.id === task.id);
@@ -265,10 +268,10 @@ describe("task menu action updates", () => {
     assert.strictEqual(updated?.minBlockMin, 60);
   });
 
-  it("keeps duration linked when the menu changes a linked min duration", async () => {
+  it("keeps duration linked when the menu changes a linked min block", async () => {
     const task = {
-      id: "task-menu-linked-min-duration",
-      title: "Linked min duration",
+      id: "task-menu-linked-min-block",
+      title: "Linked min block",
       priority: 2,
       durationMin: 30,
       minBlockMin: 30,
@@ -278,7 +281,7 @@ describe("task menu action updates", () => {
     state.tasksCache = [task];
     await saveTask(task);
 
-    assert.strictEqual(await applyTaskMenuMinDurationUpdate(task.id, "60"), true);
+    assert.strictEqual(await applyTaskMenuMinBlockUpdate(task.id, "60"), true);
 
     const saved = await getAllTasks();
     const updated = saved.find((entry) => entry.id === task.id);
@@ -286,7 +289,7 @@ describe("task menu action updates", () => {
     assert.strictEqual(updated?.minBlockMin, 60);
   });
 
-  it("clamps min duration when the menu lowers task duration", async () => {
+  it("clamps min block when the menu lowers task duration", async () => {
     const task = {
       id: "task-menu-duration-clamp",
       title: "Menu duration clamp",
@@ -668,7 +671,7 @@ describe("task menu action updates", () => {
 
     assert.strictEqual(await applyTaskMenuPriorityUpdate(task.id, "bad"), false);
     assert.strictEqual(await applyTaskMenuDurationUpdate("missing", "30"), false);
-    assert.strictEqual(await applyTaskMenuMinDurationUpdate(task.id, "bad"), false);
+    assert.strictEqual(await applyTaskMenuMinBlockUpdate(task.id, "bad"), false);
     assert.strictEqual(await applyTaskMenuMoveUpdate(task.id, "not-json"), false);
     assert.strictEqual(await applyTaskMenuHoldUpdate(task.id, "bad-date"), false);
   });

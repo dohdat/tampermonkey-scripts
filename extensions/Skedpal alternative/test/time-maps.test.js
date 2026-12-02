@@ -1283,7 +1283,7 @@ describe("time maps", () => {
     const sectionContent = elements.get("timemap-section-content");
     sectionContent.appendChild(modal);
     const sectionToggle = elements.get("timemap-section-toggle");
-    toggle.title = "New TimeMap";
+    toggle.title = "Add TimeMap";
     modal.classList.add("hidden");
     formWrap.classList.add("hidden");
     sectionContent.classList.add("hidden");
@@ -1297,14 +1297,14 @@ describe("time maps", () => {
     assert.strictEqual(sectionToggle.title, undefined);
     assert.strictEqual(sectionToggle.attributes["data-skedpal-tooltip"], "Collapse TimeMaps");
     assert.strictEqual(sectionToggle.attributes["aria-expanded"], "true");
-    assert.strictEqual(toggle.title, "New TimeMap");
+    assert.strictEqual(toggle.title, "Add TimeMap");
     assert.strictEqual(document.body.classList.contains("modal-open"), true);
     closeTimeMapForm();
     assert.strictEqual(modal.parentNode, sectionContent);
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(modal.attributes["aria-hidden"], "true");
     assert.strictEqual(formWrap.classList.contains("hidden"), true);
-    assert.strictEqual(toggle.title, "New TimeMap");
+    assert.strictEqual(toggle.title, "Add TimeMap");
     assert.strictEqual(document.body.classList.contains("modal-open"), false);
 
     elements.get("timemap-id").value = "tm-1";
@@ -1313,7 +1313,7 @@ describe("time maps", () => {
     elements.get("timemap-skip-holidays").checked = true;
     elements.get("timemap-holiday-fallback-options").children = [new FakeElement("label")];
     resetTimeMapForm();
-    assert.strictEqual(elements.get("timemap-modal-title").textContent, "New TimeMap");
+    assert.strictEqual(elements.get("timemap-modal-title").textContent, "Add TimeMap");
     assert.strictEqual(elements.get("timemap-id").value, "");
     assert.strictEqual(elements.get("timemap-name").value, "");
     assert.strictEqual(elements.get("timemap-set-default").checked, false);

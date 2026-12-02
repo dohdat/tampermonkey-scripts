@@ -1,10 +1,11 @@
 import {
   DEFAULT_TASK_DURATION_MIN,
-  DEFAULT_TASK_MIN_BLOCK_MIN
+  DEFAULT_TASK_MIN_BLOCK_MIN,
+  TASK_MIN_BLOCK_LABEL
 } from "../constants.js";
 
 export const MIN_BLOCK_EXCEEDS_DURATION_MESSAGE =
-  "Min block length cannot be more than duration.";
+  `${TASK_MIN_BLOCK_LABEL} cannot be more than duration.`;
 
 function hasPositiveNumber(value) {
   return Number.isFinite(Number(value)) && Number(value) > 0;

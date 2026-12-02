@@ -2989,7 +2989,7 @@ describe("sections ui", () => {
     assert.strictEqual(elementMap.get("task-subsection").value, "");
     resetTaskForm(true);
     assert.strictEqual(wrap.dataset.taskPropertyLayout, undefined);
-    assert.strictEqual(elementMap.get("task-modal-title").textContent, "Plan a new task");
+    assert.strictEqual(elementMap.get("task-modal-title").textContent, "Add task");
   });
 
   it("opens task edit directly and by task id", async () => {

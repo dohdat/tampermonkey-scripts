@@ -318,7 +318,7 @@ describe("task card detail edit builders", () => {
     assert.strictEqual(button.dataset.testSkedpal, "task-detail-duration-sync-btn");
     assert.strictEqual(button.attributes["aria-pressed"], "false");
     assert.strictEqual(button.attributes["aria-label"], "Sync with duration");
-    assert.strictEqual(label.textContent, "Sync");
+    assert.strictEqual(label.textContent, "Sync with duration");
     assert.strictEqual(track.dataset.testSkedpal, "task-detail-duration-sync-track");
     assert.strictEqual(track.children[0].dataset.testSkedpal, "task-detail-duration-sync-thumb");
 

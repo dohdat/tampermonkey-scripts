@@ -363,7 +363,7 @@ describe("task form helpers", () => {
       subsection: "sub-1",
       startFrom: "",
       deadline: ""
-    }), "Min block length cannot be more than duration.");
+    }), "Min block cannot be more than duration.");
 
     assert.strictEqual(validateTaskForm({
       title: "Task",
@@ -1896,7 +1896,7 @@ describe("tasks actions", () => {
     assert.ok(scheduleSummary.innerHTML.includes('data-schedule-summary-unscheduled-task="unscheduled-1"'));
     assert.ok(scheduleSummary.innerHTML.includes("Call dentist"));
     assert.ok(scheduleSummary.innerHTML.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
-    assert.ok(scheduleSummary.innerHTML.includes("Beyond planning window"));
+    assert.ok(scheduleSummary.innerHTML.includes("No action needed"));
   });
 
   it("does not notify for needs scheduling tasks during summary refresh", async () => {

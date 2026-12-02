@@ -128,7 +128,7 @@ export const BULK_EDIT_HOLD_DATE_INPUT_TEST_ID = "bulk-task-hold-date-input";
 export const TASK_BULK_DUPLICATE_DIALOG_ID = "task-bulk-duplicate-dialog";
 export const DATE_PICKER_UNTIL_RELEASE_LABEL = "Until release";
 export const DATE_PICKER_ONE_TIME_HEIGHT_PROPERTY = "--date-picker-one-time-height";
-export const TIMEMAP_CREATE_TITLE = "New TimeMap", TIMEMAP_EDIT_TITLE = "Edit TimeMap";
+export const TIMEMAP_CREATE_TITLE = "Add TimeMap", TIMEMAP_EDIT_TITLE = "Edit TimeMap";
 export const CALENDAR_SYNC_START_REQUEST_TYPE = "calendar-sync-start";
 export const SUBTASK_SCHEDULE_PARALLEL = "parallel";
 export const SUBTASK_SCHEDULE_SEQUENTIAL = "sequential";

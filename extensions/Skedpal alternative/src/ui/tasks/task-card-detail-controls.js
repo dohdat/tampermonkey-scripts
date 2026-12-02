@@ -15,7 +15,7 @@ export function buildTaskDetailClearButton(label, testId) {
 export function buildReminderDeleteButton(taskId, reminderId, { disabled = false } = {}) {
   const button = buildIconButton({
     preset: "delete",
-    label: "Delete reminder",
+    label: "Remove reminder",
     className: "task-detail-icon-btn",
     dataset: { deleteTaskReminder: taskId, deleteTaskReminderId: reminderId },
     testId: "task-reminder-delete",

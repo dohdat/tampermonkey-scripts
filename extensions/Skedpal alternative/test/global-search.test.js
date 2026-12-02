@@ -1468,7 +1468,7 @@ describe("global search", () => {
     );
     assert.strictEqual(
       entries.find((entry) => entry.kind === "timemap")?.subtitle,
-      "Availability map"
+      "TimeMap"
     );
   });
 
@@ -2079,7 +2079,7 @@ describe("global search", () => {
     assert.ok(indicator);
     assert.strictEqual(
       indicator.attributes["data-skedpal-tooltip"],
-      "First occurrence is outside the scheduling horizon"
+      "First occurrence is outside the planning window"
     );
 
     cleanup();
@@ -3423,9 +3423,9 @@ describe("global search", () => {
     const clearedAfterOptionSelect = findByTestAttr(findFilterGroup(filters, "moreOptions"), "global-search-filter-option-search-input");
     assert.strictEqual(clearedAfterOptionSelect, null);
     assert.strictEqual(findByTestAttr(filters, "global-search-filter-option-search-input"), null);
-    const fallbackModeChip = findActiveFilterChip(filters, "Task data", "Fallback mode");
+    const fallbackModeChip = findActiveFilterChip(filters, "Task data", "Fallback TimeMaps");
     assert.ok(fallbackModeChip);
-    assert.strictEqual(fallbackModeChip.attributes["aria-label"], "Remove Task data filter: Fallback mode");
+    assert.strictEqual(fallbackModeChip.attributes["aria-label"], "Remove Task data filter: Fallback TimeMaps");
     assert.ok(getActiveFilterChipParts(fallbackModeChip).removeIcon?.includes("modal-close-icon"));
     filters.listeners.click({
       ...createHandledEvent(),
@@ -3605,16 +3605,16 @@ describe("global search", () => {
     assert.ok(linksOption);
     assert.ok(customTimeMapsOption);
     assert.ok(multiTimeMapOption);
-    assert.strictEqual(findByTestAttr(multiTimeMapOption, "global-search-filter-option-text")?.textContent, "Multi maps");
+    assert.strictEqual(findByTestAttr(multiTimeMapOption, "global-search-filter-option-text")?.textContent, "Multiple TimeMaps");
     assert.ok(fallbackTimeMapOption);
     assert.strictEqual(
       findByTestAttr(fallbackTimeMapOption, "global-search-filter-option-text")?.textContent,
-      "Fallback mode"
+      "Fallback TimeMaps"
     );
     assert.ok(recurringOption);
     assert.ok(oneOffOption);
     assert.ok(skipAlertsOption);
-    assert.strictEqual(findByTestAttr(skipAlertsOption, "global-search-filter-option-text")?.textContent, "Skip alerts");
+    assert.strictEqual(findByTestAttr(skipAlertsOption, "global-search-filter-option-text")?.textContent, "Skip missed repeat alerts");
     assert.ok(futureStartOption);
     assert.ok(notFutureStartOption);
     assert.strictEqual(
@@ -3624,7 +3624,7 @@ describe("global search", () => {
     assert.ok(outsideHorizonOption);
     assert.strictEqual(
       findByTestAttr(outsideHorizonOption, "global-search-filter-option-text")?.textContent,
-      "Outside horizon"
+      "Outside planning window"
     );
     assert.ok(linkedDurationOption);
     assert.strictEqual(findByTestAttr(linkedDurationOption, "global-search-filter-option-text")?.textContent, "Linked");
@@ -3662,7 +3662,7 @@ describe("global search", () => {
     );
     assert.strictEqual(
       outsideHorizonOption.attributes["data-skedpal-tooltip"],
-      "Tasks whose first occurrence is outside the scheduling horizon."
+      "Tasks whose first occurrence is outside the planning window."
     );
     assert.strictEqual(
       parentTasksOption.attributes["data-skedpal-tooltip"],

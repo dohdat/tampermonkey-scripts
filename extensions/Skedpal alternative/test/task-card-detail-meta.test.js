@@ -154,6 +154,9 @@ describe("task card detail meta", () => {
     assert.ok(durationIndex < minBlockIndex);
     const minBlockValue = findByTestAttr(meta.children[minBlockIndex], "task-min-block");
     assert.strictEqual(minBlockValue.children.at(-1).dataset.testSkedpal, "task-detail-duration-sync");
+    assert.strictEqual(findByTestAttr(meta, "task-detail-start-from-label")?.textContent, "Start from");
+    assert.strictEqual(findByTestAttr(meta, "task-detail-deadline-label")?.textContent, "Deadline");
+    assert.strictEqual(findByTestAttr(meta, "task-detail-timemaps-label")?.textContent, "Allowed TimeMaps");
     assert.ok(findByTestAttr(meta, "task-detail-min-block-select"));
     assert.doesNotThrow(() => cleanup());
   });

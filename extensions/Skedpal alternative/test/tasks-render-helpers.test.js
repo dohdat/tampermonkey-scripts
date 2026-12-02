@@ -160,10 +160,10 @@ describe("tasks render helpers", () => {
     );
     assert.strictEqual(
       subsectionButtons.favoriteSubBtn.attributes["aria-label"],
-      "Favorite subsection"
+      "Add subsection to favorites"
     );
     assert.strictEqual(defaultSectionButtons.favoriteSectionBtn, null);
-    assert.strictEqual(sectionButtons.favoriteSectionBtn.attributes["aria-label"], "Favorite section");
+    assert.strictEqual(sectionButtons.favoriteSectionBtn.attributes["aria-label"], "Add section to favorites");
     assert.strictEqual(subsectionButtons.favoriteSubBtn.className.includes("favorite-active"), false);
     assert.ok(noSectionSubsectionButtons.favoriteSubBtn.className.includes("favorite-active"));
     assert.ok(noSectionSubsectionButtons.holdSubBtn.className.includes("subsection-hold-active"));

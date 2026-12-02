@@ -61,7 +61,7 @@ function buildFavoriteContextMenu(favoriteTarget, onRemoveClick) {
   copyFavoriteTargetDataset(removeBtn, favoriteTarget);
   removeBtn.setAttribute("role", "menuitem");
   removeBtn.setAttribute("data-test-skedpal", "favorite-context-menu-remove");
-  removeBtn.innerHTML = `${favoriteIconSvg}<span>Remove favorite</span>`;
+  removeBtn.innerHTML = `${favoriteIconSvg}<span data-test-skedpal="favorite-context-menu-remove-label">Remove from favorites</span>`;
   menu.appendChild(removeBtn);
   menu.addEventListener("click", onRemoveClick);
   return menu;

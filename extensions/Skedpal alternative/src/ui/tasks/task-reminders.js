@@ -1,6 +1,6 @@
 import { saveTask } from "../../data/db.js";
 import { updateTaskReminders } from "../../data/task-reminder-list.js";
-import { MS_PER_DAY, MS_PER_SECOND, REMINDER_DAY_OPTIONS, REMINDER_PANEL_FOCUS_DELAY_MS, REMINDER_CADENCE_REPEAT, SORT_AFTER, SORT_BEFORE, domRefs } from "../constants.js";
+import { MS_PER_DAY, MS_PER_SECOND, REMINDER_DAY_OPTIONS, REMINDER_PANEL_FOCUS_DELAY_MS, REMINDER_CADENCE_REPEAT, SORT_AFTER, SORT_BEFORE, TASK_FIELD_LABELS, domRefs } from "../constants.js";
 import { state } from "../state/page-state.js";
 import { showNotificationBanner, hideNotificationBanner, syncNotificationToggleState } from "../notifications.js";
 import { normalizeReminders, buildReminderTaskUpdates, getRemindersAfterClear, removeReminderEntry, resolveReminderOnDismiss } from "./task-reminders-helpers.js";
@@ -23,7 +23,6 @@ let reminderPanelPosition = null;
 let reminderZoomCleanup = null;
 let reminderZoomTarget = null;
 let reminderModalPersistenceOverrides = null;
-const REMINDER_MODAL_DEFAULT_TITLE = "Remind me";
 const REMINDER_MODAL_DEFAULT_SAVE_LABEL = "Save reminders";
 
 function syncReminderAddButtons() {
@@ -304,7 +303,7 @@ function setReminderTargetIds(taskIds = []) { reminderTargetIds = [...new Set((t
 function getReminderTargetIds() { return Array.isArray(reminderTargetIds) ? reminderTargetIds.filter(Boolean) : []; } function isBulkReminderMode() { return getReminderTargetIds().length > 1; } function getPrimaryReminderTargetId() { return getReminderTargetIds()[0] || ""; }
 
 function setReminderModalCopy({
-  title = REMINDER_MODAL_DEFAULT_TITLE,
+  title = TASK_FIELD_LABELS.reminders,
   subtitle = "",
   saveLabel = REMINDER_MODAL_DEFAULT_SAVE_LABEL
 } = {}) {

@@ -16,7 +16,7 @@ const TASK_MENU_START_FROM_PICKER_CONFIG = Object.freeze({
 const TASK_MENU_DUE_PICKER_CONFIG = Object.freeze({
   idKey: "openTaskDeadlinePickerId",
   field: "deadline",
-  ariaLabel: "Pick task due date",
+  ariaLabel: "Pick task deadline",
   testId: "task-menu-due-date-input",
   className: "task-menu-due-date-input sr-only",
   applyKey: "applyDeadlineUpdateFn"

@@ -322,12 +322,12 @@ describe("calendar event modal details", () => {
       null
     );
 
-    const repeatRow = findRowByLabel(container, "Repeat schedule");
+    const repeatRow = findRowByLabel(container, "Repeat");
     assert.ok(repeatRow);
     assert.strictEqual(repeatRow.children?.[1]?.textContent, "Every 2 weeks, on Mon, Wed");
   });
 
-  it("renders duration and min duration rows for tasks", () => {
+  it("renders duration and min block rows for tasks", () => {
     const container = new FakeElement("div");
     renderTaskDetailRows(
       { id: "task-1", durationMin: 45, minBlockMin: 15 },
@@ -337,9 +337,9 @@ describe("calendar event modal details", () => {
     );
 
     const durationRow = findRowByLabel(container, "Duration");
-    const minDurationRow = findRowByLabel(container, "Min duration");
+    const minBlockRow = findRowByLabel(container, "Min block");
     assert.strictEqual(durationRow?.children?.[1]?.textContent, "45 min");
-    assert.strictEqual(minDurationRow?.children?.[1]?.textContent, "15 min");
+    assert.strictEqual(minBlockRow?.children?.[1]?.textContent, "15 min");
   });
 
   it("renders the TimeMap detail as an edit action", () => {
@@ -742,7 +742,7 @@ describe("calendar event modal details", () => {
     assert.ok(startClear);
     assert.strictEqual(dueClear.dataset.detailDateClearTaskId, "task-1");
     assert.strictEqual(startClear.dataset.detailDateClearTaskId, "task-1");
-    assert.strictEqual(dueClear.attributes["aria-label"], "Clear due date");
+    assert.strictEqual(dueClear.attributes["aria-label"], "Clear deadline");
     assert.strictEqual(startClear.attributes["aria-label"], "Clear start from");
     assert.strictEqual(
       findByTestId(container, "calendar-event-modal-clear-deadline")?.[0],
@@ -889,10 +889,10 @@ describe("calendar event modal details", () => {
       null
     );
 
-    const trackRow = findRowByLabel(container, "Track");
-    assert.ok(trackRow);
-    assert.ok(trackRow.children?.[1]?.textContent.includes("Current 2"));
-    assert.ok(trackRow.children?.[1]?.textContent.includes("Best 2"));
+    const streakRow = findRowByLabel(container, "Streak");
+    assert.ok(streakRow);
+    assert.ok(streakRow.children?.[1]?.textContent.includes("Current 2"));
+    assert.ok(streakRow.children?.[1]?.textContent.includes("Best 2"));
   });
 
   it("renders a last-chance streak label when the open cycle is nearly due", () => {
@@ -916,9 +916,9 @@ describe("calendar event modal details", () => {
         null
       );
 
-      const trackRow = findRowByLabel(container, "Track");
-      assert.ok(trackRow);
-      assert.ok(trackRow.children?.[1]?.textContent.includes("Last chance"));
+      const streakRow = findRowByLabel(container, "Streak");
+      assert.ok(streakRow);
+      assert.ok(streakRow.children?.[1]?.textContent.includes("Last chance"));
     } finally {
       Date.now = originalNow;
     }
@@ -945,9 +945,9 @@ describe("calendar event modal details", () => {
         null
       );
 
-      const trackRow = findRowByLabel(container, "Track");
-      assert.ok(trackRow);
-      assert.ok(trackRow.children?.[1]?.textContent.includes("At risk"));
+      const streakRow = findRowByLabel(container, "Streak");
+      assert.ok(streakRow);
+      assert.ok(streakRow.children?.[1]?.textContent.includes("At risk"));
     } finally {
       Date.now = originalNow;
     }
@@ -974,9 +974,9 @@ describe("calendar event modal details", () => {
         null
       );
 
-      const trackRow = findRowByLabel(container, "Track");
-      assert.ok(trackRow);
-      assert.ok(trackRow.children?.[1]?.textContent.includes("Reset"));
+      const streakRow = findRowByLabel(container, "Streak");
+      assert.ok(streakRow);
+      assert.ok(streakRow.children?.[1]?.textContent.includes("Reset"));
     } finally {
       Date.now = originalNow;
     }
@@ -999,8 +999,8 @@ describe("calendar event modal details", () => {
       null
     );
 
-    const trackRow = findRowByLabel(container, "Track");
-    assert.strictEqual(trackRow, undefined);
+    const streakRow = findRowByLabel(container, "Streak");
+    assert.strictEqual(streakRow, undefined);
   });
 
   it("cleans up zoom listeners and renders external rows without links", () => {

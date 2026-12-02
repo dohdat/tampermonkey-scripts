@@ -947,7 +947,7 @@ describe("calendar render", () => {
     assert.strictEqual(numbers[0].attributes["aria-hidden"], "true");
     assert.strictEqual(rails[0].dataset.scheduleGroupId, "parents-errands");
     assert.strictEqual(rails[0].dataset.scheduleGroupName, "Parents errands");
-    const tooltip = "Task Batch: Parents errands. Drag any linked task to move the batch. Shift-drag to move only this task.";
+    const tooltip = "Task batch: Parents errands. Drag any linked task to move the batch. Shift-drag to move only this task.";
     assert.strictEqual(rails[0].attributes["data-skedpal-tooltip"], tooltip);
     assert.strictEqual(rails[0].attributes["aria-label"], tooltip);
     assert.strictEqual(icons[0].attributes["data-skedpal-tooltip"], tooltip);

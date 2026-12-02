@@ -257,8 +257,8 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateAvailabilitySelect.value, "opaque");
     assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
-    assert.strictEqual(domRefs.calendarCreateHeading.textContent, "New event");
-    assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Create event");
+    assert.strictEqual(domRefs.calendarCreateHeading.textContent, "Add event");
+    assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Add event");
     assert.strictEqual(domRefs.calendarCreateGuestsField.hidden, false);
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
   });

@@ -150,7 +150,7 @@ describe("codex chat actions", () => {
     assert.ok(preview.includes('Create task "Restart phone"; section: Personal; subsection: Maintenance; priority: 2; duration: 10; deadline: 2026-06-05; repeat: weekly.'));
     assert.ok(preview.includes('CHANGE: Task "Plan project"'));
     assert.ok(preview.includes('**Repeat:** none -> **every 2 weeks on 1, 3** **CHANGE**'));
-    assert.ok(preview.includes('**Start:** 2026-06-01 -> **2026-06-04** **CHANGE**'));
+    assert.ok(preview.includes('**Start from:** 2026-06-01 -> **2026-06-04** **CHANGE**'));
     assert.ok(preview.includes('CHANGE: Task "Same task"'));
     assert.ok(preview.includes('Repeat: day -> day (same)'));
     assert.ok(preview.includes('Duration: 30 min -> 30 min (same)'));

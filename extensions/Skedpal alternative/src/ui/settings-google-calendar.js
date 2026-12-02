@@ -159,7 +159,7 @@ function buildCalendarTimeMapToggle(entry, calendarTaskSettings) {
     calendarId: entry.id,
     datasetKey: "calendarTimemapToggle",
     column: "timemaps",
-    label: `Show ${calendarName} in allowed timemaps`,
+    label: `Show ${calendarName} in allowed TimeMaps`,
     checked: calendarTaskSettings.showInAllowedTimeMaps !== false
   });
 }

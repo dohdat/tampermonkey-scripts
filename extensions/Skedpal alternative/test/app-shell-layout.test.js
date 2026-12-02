@@ -13,6 +13,34 @@ function readProjectFile(...segments) {
 }
 
 describe("app shell layout", () => {
+  it("uses consistent task field labels in the page and its partials", () => {
+    const index = readProjectFile("pages", "index.html");
+    const partials = {
+      "app-shell.html": {
+        "task-bulk-edit-min-block-label": "Min block",
+        "task-bulk-edit-start-from-label": "Start from",
+        "task-bulk-edit-timemap-label": "Allowed TimeMaps",
+        "task-bulk-edit-reminder-label": "Reminders"
+      },
+      "modals.html": {
+        "task-min-block-label": "Min block",
+        "subsection-task-min-block-label": "Min block",
+        "task-subtask-schedule-label": "Subtask scheduling",
+        "subsection-subtask-schedule-label": "Subtask scheduling",
+        "task-priority-label": "Priority",
+        "subsection-task-priority-label": "Priority"
+      }
+    };
+    for (const [partial, labels] of Object.entries(partials)) {
+      const markup = readProjectFile("pages", "partials", partial);
+      for (const [testId, label] of Object.entries(labels)) {
+        const expected = `data-test-skedpal="${testId}">${label}<`;
+        assert.ok(markup.includes(expected), testId);
+        assert.ok(index.includes(expected), testId);
+      }
+    }
+  });
+
   it("uses the current anchor visibility value for anchored popovers", () => {
     for (const stylesheet of ["tailwind.input.css", "tailwind.css"]) {
       const css = readProjectFile("styles", stylesheet);
@@ -648,10 +676,10 @@ describe("app shell layout", () => {
     assert.ok(constantsSource.includes("export const timeMapIconSvg"));
     assert.ok(constantsSource.includes("export const zoneIconSvg"));
     assert.ok(constantsSource.includes("export const taskBatchIconSvg"));
-    assert.ok(bulkEditPopoversSource.includes('key: "timeMap",\n    label: "TimeMaps",\n    iconSvg: timeMapIconSvg,'));
+    assert.ok(bulkEditPopoversSource.includes('key: "timeMap",\n    label: TASK_FIELD_LABELS.allowedTimeMaps,\n    iconSvg: timeMapIconSvg,'));
     assert.ok(bulkEditPopoversSource.includes('key: "zone",\n    label: "Zone",\n    iconSvg: zoneIconSvg,'));
     assert.ok(bulkEditPopoversSource.includes('key: "taskBatch",\n    label: "Task batch",\n    iconSvg: taskBatchIconSvg,'));
-    assert.ok(!bulkEditPopoversSource.includes('label: "TimeMaps",\n    iconSvg: bulletIconSvg'));
+    assert.ok(!bulkEditPopoversSource.includes('label: TASK_FIELD_LABELS.allowedTimeMaps,\n    iconSvg: bulletIconSvg'));
     assert.ok(!bulkEditPopoversSource.includes('label: "Zone",\n    iconSvg: bulletIconSvg'));
     assert.ok(!bulkEditPopoversSource.includes('label: "Task batch",\n    iconSvg: bulletIconSvg'));
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-footer"'));
@@ -1014,7 +1042,7 @@ describe("app shell layout", () => {
     assert.ok(contextMenu.includes('sidebarFavorites.addEventListener("contextmenu", handleContextMenu);'));
     assert.ok(contextMenu.includes('sidebarFavorites.removeEventListener("contextmenu", handleContextMenu);'));
     assert.ok(contextMenu.includes('removeBtn.setAttribute("data-test-skedpal", "favorite-context-menu-remove");'));
-    assert.ok(contextMenu.includes("Remove favorite"));
+    assert.ok(contextMenu.includes("Remove from favorites"));
   });
 
   it("keeps the task templates settings area compact", () => {
@@ -1304,14 +1332,14 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="stale-one-off-task-days-input"'));
     assert.ok(markup.includes("Auto-sort new tasks"));
     assert.ok(markup.includes("Feedback & Notifications"));
-    assert.ok(markup.includes("Planning & Automation"));
+    assert.ok(markup.includes('data-test-skedpal="reschedule-title">Scheduling<'));
     assert.ok(markup.includes("Planning window"));
-    assert.ok(markup.includes("Group window"));
+    assert.ok(markup.includes("Task batch window"));
     assert.ok(markup.includes("One-off task alerts"));
-    assert.ok(markup.includes("Tasks beyond this are counted outside the horizon"));
-    assert.ok(markup.includes("Grouped tasks are pulled together when their natural dates land within this many days"));
-    assert.ok(markup.includes("Run scheduling algorithm periodically"));
-    assert.ok(markup.includes("Reschedule tasks automatically"));
+    assert.ok(markup.includes("Tasks beyond this window are left unscheduled"));
+    assert.ok(markup.includes("Tasks in a batch can be scheduled together within this many days"));
+    assert.ok(markup.includes("Run scheduling at regular intervals"));
+    assert.ok(markup.includes("Time between automatic runs"));
     assert.ok(markup.includes('data-test-skedpal="auto-reschedule-last-run-inline"'));
     assert.ok(markup.includes("Last run:"));
     assert.ok(markup.includes("Flag old, unscheduled one-time tasks"));

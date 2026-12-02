@@ -314,8 +314,8 @@ export function buildScheduleSummaryMarkup({
       ${buildNeedsSchedulingRowMarkup(unscheduled, unscheduledTasks.length > 0)}
       ${buildNeedsSchedulingTasksMarkup(unscheduledTasks)}
       <span class="schedule-summary-row schedule-summary-row--ignored" data-test-skedpal="schedule-summary-ignored">
-        <span class="schedule-summary-row__label" data-test-skedpal="schedule-summary-ignored-label">Outside horizon</span>
-        <span class="schedule-summary-row__help" data-test-skedpal="schedule-summary-ignored-help">Beyond planning window</span>
+        <span class="schedule-summary-row__label" data-test-skedpal="schedule-summary-ignored-label">No action needed</span>
+        <span class="schedule-summary-row__help" data-test-skedpal="schedule-summary-ignored-help">Includes tasks outside the planning window</span>
         <span class="schedule-summary-row__value" data-test-skedpal="schedule-summary-ignored-value">${ignored}</span>
       </span>
     </div>

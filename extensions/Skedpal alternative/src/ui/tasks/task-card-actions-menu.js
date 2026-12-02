@@ -19,7 +19,7 @@ import {
   buildCustomTaskMenuSubmenuItem,
   buildDurationTaskMenuItem,
   buildDueTaskMenuItem,
-  buildMinDurationTaskMenuItem,
+  buildMinBlockTaskMenuItem,
   buildMoveTaskMenuItem,
   buildPriorityTaskMenuItem,
   buildReminderTaskMenuItem,
@@ -122,7 +122,7 @@ function buildTaskMoreMenuItem(task) {
         testAttr: "task-menu-duplicate"
       }),
       buildTaskActionButton({
-        label: task.favorite ? "Remove favorite" : "Favorite",
+        label: task.favorite ? "Remove from favorites" : "Add to favorites",
         dataset: { favoriteTask: task.id },
         iconSvg: favoriteIconSvg,
         testAttr: "task-menu-favorite",
@@ -175,7 +175,7 @@ function buildTaskActionMenuItems(task) {
     ...buildStartFromTaskMenuItem(task),
     ...buildDueTaskMenuItem(task),
     ...buildDurationTaskMenuItem(task),
-    ...buildMinDurationTaskMenuItem(task),
+    ...buildMinBlockTaskMenuItem(task),
     ...buildMoveTaskMenuItem(task, state.settingsCache),
     ...buildTaskMoreMenuItem(task),
     buildTaskActionMenuDivider(),

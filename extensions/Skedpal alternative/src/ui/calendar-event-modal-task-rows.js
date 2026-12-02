@@ -6,7 +6,9 @@ import { buildRepeatSummary } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import {
   CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
-  CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP
+  CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP,
+  TASK_FIELD_LABELS,
+  TASK_MIN_BLOCK_LABEL
 } from "./constants.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
 import { getTaskChecklistTitleItems } from "./tasks/task-checklist-title.js";
@@ -54,7 +56,7 @@ function getTaskDurationLabel(task) {
   return getTaskMinutesLabel(task.durationMin);
 }
 
-function getTaskMinDurationLabel(task) {
+function getTaskMinBlockLabel(task) {
   return getTaskMinutesLabel(task.minBlockMin);
 }
 
@@ -72,7 +74,7 @@ function getTaskRepeatScheduleLabel(task) {
   return buildRepeatSummary(task.repeat, []);
 }
 
-function getTaskTrackLabel(task) {
+function getTaskStreakLabel(task) {
   const streak = getRepeatStreak(task);
   if (!streak?.shouldDisplay) {return "";}
   const segments = [`Current ${streak.current}`, `Best ${Math.max(streak.best, streak.current)}`];
@@ -159,9 +161,9 @@ export function buildTaskDetailRows(task, eventMeta) {
     modifiedTimeMap: hasTaskTimeMapOverride(task?.timeMapOverrides, eventMeta?.timeMapId),
     textColor: getTimeMapColor(eventMeta?.timeMapId)
   });
-  pushDetailRow(rows, "Deadline", getTaskDateLabel(task.deadline), {
+  pushDetailRow(rows, TASK_FIELD_LABELS.deadline, getTaskDateLabel(task.deadline), {
     clearDateField: "deadline",
-    clearDateLabel: "Clear due date",
+    clearDateLabel: "Clear deadline",
     taskId: task?.id || ""
   });
   pushDetailRow(rows, "Section", getSectionLabel(task.section), {
@@ -175,19 +177,19 @@ export function buildTaskDetailRows(task, eventMeta) {
     subsectionId: task.subsection || ""
   });
   pushDetailRow(rows, "Duration", getTaskDurationLabel(task));
-  pushDetailRow(rows, "Min duration", getTaskMinDurationLabel(task));
+  pushDetailRow(rows, TASK_MIN_BLOCK_LABEL, getTaskMinBlockLabel(task));
   pushDetailRow(rows, "Task batch", getTaskBatchLabel(task, eventMeta), {
     actionType: CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
     scheduleGroupId: task?.scheduleGroupId || eventMeta?.scheduleGroupId || "",
     title: "Open task batches report"
   });
-  pushDetailRow(rows, "Start from", getTaskDateLabel(task.startFrom), {
+  pushDetailRow(rows, TASK_FIELD_LABELS.startFrom, getTaskDateLabel(task.startFrom), {
     clearDateField: "startFrom",
     clearDateLabel: "Clear start from",
     taskId: task?.id || ""
   });
-  pushDetailRow(rows, "Repeat schedule", getTaskRepeatScheduleLabel(task));
-  pushDetailRow(rows, "Track", getTaskTrackLabel(task));
+  pushDetailRow(rows, TASK_FIELD_LABELS.repeat, getTaskRepeatScheduleLabel(task));
+  pushDetailRow(rows, TASK_FIELD_LABELS.streak, getTaskStreakLabel(task));
   const { link, notesOverride } = resolveScheduledTaskContent(task, eventMeta?.timeMapId, eventMeta?.start);
   pushTaskLinkRows(rows, link, task.openAllLinks);
   pushTaskNotesRows(rows, task, notesOverride);

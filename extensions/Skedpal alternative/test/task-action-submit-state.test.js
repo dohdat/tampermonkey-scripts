@@ -51,7 +51,7 @@ describe("task action submit state", () => {
         startFrom: "",
         deadline: ""
       }, options),
-      "Min block length cannot be more than duration."
+      "Min block cannot be more than duration."
     );
 
     assert.strictEqual(

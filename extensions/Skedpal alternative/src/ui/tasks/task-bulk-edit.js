@@ -1,5 +1,5 @@
 import { saveTask } from "../../data/db.js";
-import { PRIORITY_MAX, PRIORITY_MIN, TIME_MAP_MODE_KEEP, TIME_MAP_MODE_REPLACE, TASK_BULK_DUPLICATE_DIALOG_ID, TASK_DURATION_STEP_MIN, TASK_SELECTED_CLASS, TASK_STATUS_UNSCHEDULED, domRefs } from "../constants.js";
+import { PRIORITY_MAX, PRIORITY_MIN, TIME_MAP_MODE_KEEP, TIME_MAP_MODE_REPLACE, TASK_BULK_DUPLICATE_DIALOG_ID, TASK_DURATION_STEP_MIN, TASK_MIN_BLOCK_LABEL, TASK_SELECTED_CLASS, TASK_STATUS_UNSCHEDULED, domRefs } from "../constants.js";
 import { showNotificationBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { getNextOrder, getTaskAndDescendants, parseLocalDateInput } from "../utils.js";
@@ -343,7 +343,7 @@ function validateDuration(values) {
 function validateMinBlock(values) {
   if (values.minBlockMin === undefined) {return "";}
   if (!Number.isFinite(values.minBlockMin)) {
-    return "Min block length must be a number.";
+    return `${TASK_MIN_BLOCK_LABEL} must be a number.`;
   }
   return getMinBlockDurationError(values);
 }
@@ -378,7 +378,7 @@ export function validateBulkEditValues(values) {
 }
 export function buildBulkEditBannerMessage(error) {
   if (typeof error !== "string" || !error) {return "Fix inputs.";}
-  const match = [["Priority", "Fix priority."], ["Duration", "Fix duration."], ["Min block", "Fix min block."]].find(([label]) => error.startsWith(label));
+  const match = [["Priority", "Fix priority."], ["Duration", "Fix duration."], [TASK_MIN_BLOCK_LABEL, "Fix min block."]].find(([label]) => error.startsWith(label));
   return match?.[1] || (error.includes("date") || error.includes("deadline") ? "Fix dates." : "Fix inputs.");
 }
 

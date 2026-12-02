@@ -3,7 +3,9 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { prepareRemoteReview, finishRemoteReview } = require("./zed-ssh-workspace.js");
-const { ensureZedSshProject, ensureZedTerminalBinding, stageZedStartupCommand } = require("./zed-ssh-project-settings.js");
+const {
+  ensureZedSshProject, ensureZedTerminalBinding, stageZedLocalReviewTask, stageZedStartupCommand,
+} = require("./zed-ssh-project-settings.js");
 
 const ZED_START_SCRIPT = path.join(__dirname, "start-zed-terminal.ps1");
 const REVIEW_SESSION_FLAG = "--run-zed-session";
@@ -88,7 +90,7 @@ function runZedReview({ zed, cwd, prompt, repositoryUrl, remoteWorkspace }, stag
   const { waitFor } = require("./zed-review-window.js");
   const promptFile = path.join(staging, "prompt.txt");
   let remote;
-  let restoreSettings;
+  let restoreLaunch;
   try {
     if (remoteWorkspace) {
       remote = prepareRemoteReview(remoteWorkspace, execFile);
@@ -99,19 +101,25 @@ function runZedReview({ zed, cwd, prompt, repositoryUrl, remoteWorkspace }, stag
 
     const target = remote ? { remote: remote.url } : { cwd, identityPath: fs.realpathSync(cwd) };
     const handle = openWindow(zed, target, execFile, settingsPath);
-    const startupCommand = remote ? "bash " + remote.scriptPath : buildLocalReviewStartupCommand(target, promptFile);
-    const functionKey = ensureZedTerminalBinding(settingsPath);
-    restoreSettings = stageZedStartupCommand(startupCommand, settingsPath);
-    invokeZedHelper(execFile, "StartThread", ["-WindowHandle", handle, "-FunctionKey", String(functionKey)]);
+    let functionKey;
+    if (remote) {
+      functionKey = ensureZedTerminalBinding(settingsPath);
+      restoreLaunch = stageZedStartupCommand("bash " + remote.scriptPath, settingsPath);
+    } else {
+      const task = stageZedLocalReviewTask(buildLocalReviewStartupCommand(target, promptFile), target.identityPath, settingsPath);
+      functionKey = task.functionKey;
+      restoreLaunch = task.restore;
+    }
+    invokeZedHelper(execFile, "TriggerShortcut", ["-WindowHandle", handle, "-FunctionKey", String(functionKey)]);
     if (remote) {
       finishRemoteReview(remote, execFile, true);
       remote = undefined;
     } else {
-      waitFor(() => !fs.existsSync(promptFile), 18_000, "The Zed terminal did not start the local review.");
+      waitFor(() => !fs.existsSync(promptFile), 18_000, "The Zed task did not start the local review.");
     }
   } finally {
     try {
-      restoreSettings?.();
+      restoreLaunch?.();
     } finally {
       fs.rmSync(promptFile, { force: true });
       if (remote) {

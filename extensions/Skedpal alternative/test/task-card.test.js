@@ -2010,8 +2010,8 @@ describe("task card", () => {
     const priorityPanel = findByTestAttr(card, "task-menu-priority-panel");
     const durationBtn = findByTestAttr(card, "task-menu-duration");
     const durationPanel = findByTestAttr(card, "task-menu-duration-panel");
-    const minDurationBtn = findByTestAttr(card, "task-menu-min-duration");
-    const minDurationPanel = findByTestAttr(card, "task-menu-min-duration-panel");
+    const minBlockBtn = findByTestAttr(card, "task-menu-min-block");
+    const minBlockPanel = findByTestAttr(card, "task-menu-min-block-panel");
     const startFromBtn = findByTestAttr(card, "task-menu-start-from");
     const startFromPanel = findByTestAttr(card, "task-menu-start-from-panel");
     const dueBtn = findByTestAttr(card, "task-menu-due");
@@ -2038,8 +2038,8 @@ describe("task card", () => {
     assert.ok(priorityPanel);
     assert.ok(durationBtn);
     assert.ok(durationPanel);
-    assert.ok(minDurationBtn);
-    assert.ok(minDurationPanel);
+    assert.ok(minBlockBtn);
+    assert.ok(minBlockPanel);
     assert.ok(startFromBtn);
     assert.ok(startFromPanel);
     assert.ok(dueBtn);
@@ -2057,7 +2057,7 @@ describe("task card", () => {
     assert.strictEqual(priorityBtn.dataset.taskMenuPanelToggle, "priority");
     assert.strictEqual(priorityBtn.className.includes("task-action-menu-item"), true);
     assert.strictEqual(durationBtn.dataset.taskMenuPanelToggle, "duration");
-    assert.strictEqual(minDurationBtn.dataset.taskMenuPanelToggle, "min-duration");
+    assert.strictEqual(minBlockBtn.dataset.taskMenuPanelToggle, "min-block");
     assert.strictEqual(startFromBtn.dataset.taskMenuPanelToggle, "start-from");
     assert.strictEqual(dueBtn.dataset.taskMenuPanelToggle, "due");
     assert.strictEqual(moveBtn.dataset.taskMenuPanelToggle, "move");
@@ -2069,7 +2069,7 @@ describe("task card", () => {
     assert.strictEqual(favoriteMenuBtn.dataset.favoriteTask, task.id);
     assert.strictEqual(favoriteMenuBtn.className.includes("task-action-menu-item"), true);
     assert.strictEqual(holdBtn.className.includes("task-action-menu-item"), true);
-    assert.strictEqual(favoriteMenuBtn.innerHTML.includes("Favorite"), true);
+    assert.match(favoriteMenuBtn.innerHTML, />Add to favorites</);
     assert.strictEqual(editMenuBtn.style.color, undefined);
     assert.strictEqual(editMenuBtn.attributes["aria-keyshortcuts"], "E");
     assert.strictEqual(findByTestAttr(editMenuBtn, "task-menu-edit-shortcut")?.textContent, "E");
@@ -2082,7 +2082,7 @@ describe("task card", () => {
         "task-menu-start-from-wrap",
         "task-menu-due-wrap",
         "task-menu-duration-wrap",
-        "task-menu-min-duration-wrap",
+        "task-menu-min-block-wrap",
         "task-menu-move-wrap",
         "task-menu-more-wrap",
         "task-menu-delete-divider",
@@ -2328,20 +2328,20 @@ describe("task card", () => {
     openCardMenu(card);
     const moveBtn = findByTestAttr(card, "task-menu-move");
     const durationPanel = findByTestAttr(card, "task-menu-duration-panel");
-    const minDurationPanel = findByTestAttr(card, "task-menu-min-duration-panel");
+    const minBlockPanel = findByTestAttr(card, "task-menu-min-block-panel");
     const customDurationOption = findByTestAttr(card, "task-menu-duration-option-custom");
-    const minDurationOption = findByTestAttr(card, "task-menu-min-duration-option-custom");
+    const minBlockOption = findByTestAttr(card, "task-menu-min-block-option-custom");
 
     assert.ok(moveBtn);
     assert.ok(!moveBtn.innerHTML.includes("No section"));
     assert.strictEqual(customDurationOption.textContent, "Custom...");
     assert.strictEqual(customDurationOption.dataset.openTaskDurationEditor, "t-custom-duration");
     assert.strictEqual(durationPanel.children[6], customDurationOption);
-    assert.strictEqual(minDurationOption.textContent, "Custom...");
-    assert.strictEqual(minDurationOption.dataset.openTaskMinDurationEditor, "t-custom-duration");
-    assert.strictEqual(minDurationPanel.children[6], minDurationOption);
+    assert.strictEqual(minBlockOption.textContent, "Custom...");
+    assert.strictEqual(minBlockOption.dataset.openTaskMinBlockEditor, "t-custom-duration");
+    assert.strictEqual(minBlockPanel.children[6], minBlockOption);
     assert.strictEqual(findByTestAttr(card, "task-menu-duration-option-25"), null);
-    assert.strictEqual(findByTestAttr(card, "task-menu-min-duration-option-25"), null);
+    assert.strictEqual(findByTestAttr(card, "task-menu-min-block-option-25"), null);
   });
 
   it("hides reminder alert when dismissed", () => {

@@ -1,6 +1,7 @@
 import {
   calendarIconSvg,
   DEFAULT_TASK_REPEAT,
+  TASK_FIELD_LABELS,
   TASK_REPEAT_NONE,
   openInNewTabIconSvg,
   reminderIconSvg,
@@ -94,7 +95,7 @@ function appendDerivedStartFromDetailItem(meta, derivedStartFrom) {
   if (Number.isNaN(startDate.getTime())) {return;}
   const { item, valueEl } = buildDetailItemElement({
     key: "start-from",
-    label: "Start",
+    label: TASK_FIELD_LABELS.startFrom,
     iconSvg: detailClockIconSvg,
     valueTestId: "task-start-from"
   });
@@ -265,7 +266,7 @@ function appendStreakDetailItem(meta, task, streak) {
   if (!streak?.shouldDisplay) {return;}
   const { item, valueEl } = buildDetailItemElement({
     key: "streak",
-    label: "Streak",
+    label: TASK_FIELD_LABELS.streak,
     iconSvg: streakIconSvg,
     valueTestId: "task-streak"
   });

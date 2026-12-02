@@ -110,7 +110,7 @@ describe("task duration listeners", () => {
 
     assert.ok(icon.innerHTML.includes("<svg"));
     assert.strictEqual(syncButton.dataset.syncState, "connected");
-    assert.strictEqual(syncButton.getAttribute("aria-label"), "Disconnect duration and minimum block length");
+    assert.strictEqual(syncButton.getAttribute("aria-label"), "Sync with duration");
     assert.strictEqual(syncButton.getAttribute("data-skedpal-tooltip"), "Linked");
     assert.strictEqual(minBlockInput.value, "30m");
 
@@ -155,7 +155,7 @@ describe("task duration listeners", () => {
 
     assert.ok(icon.innerHTML.includes("M4 4l12 12"));
     assert.strictEqual(syncButton.dataset.syncState, "disconnected");
-    assert.strictEqual(syncButton.getAttribute("aria-label"), "Connect duration and minimum block length");
+    assert.strictEqual(syncButton.getAttribute("aria-label"), "Sync with duration");
     assert.strictEqual(syncButton.getAttribute("data-skedpal-tooltip"), "Unlinked");
 
     syncButton.listeners.click(clickEvent);

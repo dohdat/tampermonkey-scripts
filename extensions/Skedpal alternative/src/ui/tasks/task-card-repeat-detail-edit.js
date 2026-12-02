@@ -1,4 +1,4 @@
-import { TASK_REPEAT_SCHEDULE_LABELS } from "../constants.js";
+import { TASK_FIELD_LABELS, TASK_REPEAT_SCHEDULE_LABELS } from "../constants.js";
 import { buildTaskDetailClearButton, buildTaskDetailSelect } from "./task-card-detail-controls.js";
 
 const TASK_DETAIL_REPEAT_CURRENT_VALUE = "__current__";
@@ -31,7 +31,7 @@ export function buildRepeatDetailItem({
 }) {
   const { item, valueEl } = buildDetailItemElement({
     key: "repeat",
-    label: "Repeat",
+    label: TASK_FIELD_LABELS.repeat,
     iconSvg,
     valueTestId: "task-repeat"
   });

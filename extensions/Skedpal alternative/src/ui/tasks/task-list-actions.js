@@ -40,7 +40,7 @@ import {
   applyTaskMenuDurationUpdate,
   applyTaskMenuDeadlineUpdate,
   applyTaskMenuGrammarFix,
-  applyTaskMenuMinDurationUpdate,
+  applyTaskMenuMinBlockUpdate,
   applyTaskMenuMoveUpdate,
   applyTaskMenuPriorityUpdate,
   applyTaskMenuStartFromUpdate
@@ -201,10 +201,10 @@ function parseTaskListClick(btn) {
     priorityValue: btn.dataset.priorityValue,
     setTaskDurationId: btn.dataset.setTaskDuration,
     durationValue: btn.dataset.durationValue,
-    setTaskMinDurationId: btn.dataset.setTaskMinDuration,
-    minDurationValue: btn.dataset.minDurationValue,
+    setTaskMinBlockId: btn.dataset.setTaskMinBlock,
+    minBlockValue: btn.dataset.minBlockValue,
     openTaskDurationEditorId: btn.dataset.openTaskDurationEditor,
-    openTaskMinDurationEditorId: btn.dataset.openTaskMinDurationEditor,
+    openTaskMinBlockEditorId: btn.dataset.openTaskMinBlockEditor,
     setTaskStartFromId: btn.dataset.setTaskStartFrom,
     startFromValue: btn.dataset.startFromValue,
     setTaskDeadlineId: btn.dataset.setTaskDeadline,
@@ -452,7 +452,7 @@ function handleTaskEditAction(action, options = {}) {
   const editTargets = [
     { taskId: action.editId, focusTarget: "" },
     { taskId: action.openTaskDurationEditorId, focusTarget: "duration" },
-    { taskId: action.openTaskMinDurationEditorId, focusTarget: "minBlock" }
+    { taskId: action.openTaskMinBlockEditorId, focusTarget: "minBlock" }
   ];
   const target = editTargets.find((item) => Boolean(item.taskId));
   if (!target) {return false;}
@@ -473,13 +473,13 @@ async function handleTaskActions(action, options = {}) {
       when: action.toggleSubsectionFor !== undefined || action.addSubsectionFor !== undefined,
       run: () => openSubsectionModal(action.toggleSubsectionFor || action.addSubsectionFor, "")
     },
-    { when: Boolean(action.editId || action.openTaskDurationEditorId || action.openTaskMinDurationEditorId), run: () => handleTaskEditAction(action, options) },
+    { when: Boolean(action.editId || action.openTaskDurationEditorId || action.openTaskMinBlockEditorId), run: () => handleTaskEditAction(action, options) },
     { when: Boolean(action.setTaskPriorityId), run: () => applyTaskMenuPriorityUpdate(action.setTaskPriorityId, action.priorityValue) },
     { when: Boolean(action.setTaskDurationId), run: () => applyTaskMenuDurationUpdate(action.setTaskDurationId, action.durationValue) },
     {
-      when: Boolean(action.setTaskMinDurationId),
+      when: Boolean(action.setTaskMinBlockId),
       run: () =>
-        applyTaskMenuMinDurationUpdate(action.setTaskMinDurationId, action.minDurationValue)
+        applyTaskMenuMinBlockUpdate(action.setTaskMinBlockId, action.minBlockValue)
     },
     { when: Boolean(action.setTaskStartFromId), run: () => applyTaskMenuStartFromUpdate(action.setTaskStartFromId, action.startFromValue) },
     { when: Boolean(action.setTaskDeadlineId), run: () => applyTaskMenuDeadlineUpdate(action.setTaskDeadlineId, action.deadlineValue) },

@@ -53,7 +53,7 @@ installDomStubs();
 const {
   buildDurationTaskMenuItem,
   buildDueTaskMenuItem,
-  buildMinDurationTaskMenuItem,
+  buildMinBlockTaskMenuItem,
   buildMoveTaskMenuItem,
   buildPriorityTaskMenuItem,
   buildStartFromTaskMenuItem
@@ -115,32 +115,34 @@ describe("task action menu submenus", () => {
     assert.strictEqual(durationPanel.style.overflowY, undefined);
   });
 
-  it("limits min duration submenu presets and opens full edit for custom values", () => {
-    const [wrap] = buildMinDurationTaskMenuItem({
+  it("limits min block submenu presets and opens full edit for custom values", () => {
+    const [wrap] = buildMinBlockTaskMenuItem({
       id: "task-2b",
       durationMin: 45,
       minBlockMin: 30
     });
-    const minDurationToggle = findByTestAttr(wrap, "task-menu-min-duration");
-    const activeMinDuration = findByTestAttr(wrap, "task-menu-min-duration-option-30");
-    const customMinDurationOption = findByTestAttr(wrap, "task-menu-min-duration-option-custom");
-    const sevenHourDurationOption = findByTestAttr(wrap, "task-menu-min-duration-option-420");
-    const minDurationPanel = findByTestAttr(wrap, "task-menu-min-duration-panel");
+    const minBlockToggle = findByTestAttr(wrap, "task-menu-min-block");
+    const activeMinBlock = findByTestAttr(wrap, "task-menu-min-block-option-30");
+    const customMinBlockOption = findByTestAttr(wrap, "task-menu-min-block-option-custom");
+    const sevenHourDurationOption = findByTestAttr(wrap, "task-menu-min-block-option-420");
+    const minBlockPanel = findByTestAttr(wrap, "task-menu-min-block-panel");
 
-    assert.ok(minDurationToggle);
-    assert.ok(minDurationToggle.innerHTML.includes("30m"));
-    assert.ok(customMinDurationOption);
-    assert.strictEqual(customMinDurationOption.textContent, "Custom...");
-    assert.strictEqual(customMinDurationOption.dataset.openTaskMinDurationEditor, "task-2b");
-    assert.ok(activeMinDuration);
-    assert.strictEqual(activeMinDuration.attributes["aria-pressed"], "true");
-    assert.ok(findByTestAttr(wrap, "task-menu-min-duration-option-120"));
-    assert.strictEqual(findByTestAttr(wrap, "task-menu-min-duration-option-150"), null);
+    assert.match(minBlockToggle?.innerHTML ?? "", />Min block</);
+    assert.ok(minBlockToggle.innerHTML.includes("30m"));
+    assert.ok(customMinBlockOption);
+    assert.strictEqual(customMinBlockOption.textContent, "Custom...");
+    assert.strictEqual(customMinBlockOption.dataset.openTaskMinBlockEditor, "task-2b");
+    assert.ok(activeMinBlock);
+    assert.strictEqual(activeMinBlock.attributes["aria-pressed"], "true");
+    assert.strictEqual(activeMinBlock.dataset.setTaskMinBlock, "task-2b");
+    assert.strictEqual(activeMinBlock.dataset.minBlockValue, "30");
+    assert.ok(findByTestAttr(wrap, "task-menu-min-block-option-120"));
+    assert.strictEqual(findByTestAttr(wrap, "task-menu-min-block-option-150"), null);
     assert.strictEqual(sevenHourDurationOption, null);
-    assert.strictEqual(minDurationPanel.children.length, 7);
-    assert.strictEqual(minDurationPanel.children[6], customMinDurationOption);
-    assert.strictEqual(minDurationPanel.style.maxHeight, undefined);
-    assert.strictEqual(minDurationPanel.style.overflowY, undefined);
+    assert.strictEqual(minBlockPanel.children.length, 7);
+    assert.strictEqual(minBlockPanel.children[6], customMinBlockOption);
+    assert.strictEqual(minBlockPanel.style.maxHeight, undefined);
+    assert.strictEqual(minBlockPanel.style.overflowY, undefined);
   });
 
   it("builds start-from and due date submenus without clear when dates are empty", () => {
@@ -188,7 +190,7 @@ describe("task action menu submenus", () => {
     assert.strictEqual(startPicker.dataset.openTaskStartFromPicker, "task-date");
     assert.strictEqual(startPicker.textContent, "Custom...");
     assert.ok(dueToggle);
-    assert.ok(dueToggle.innerHTML.includes("Due"));
+    assert.match(dueToggle.innerHTML, />Deadline</);
     assert.deepStrictEqual(
       duePanel.children.map((option) => option.textContent),
       ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom..."]

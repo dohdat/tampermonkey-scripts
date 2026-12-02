@@ -1,4 +1,5 @@
 import {
+  OUTSIDE_PLANNING_WINDOW_LABEL,
   caretRightIconSvg,
   checkboxCheckedIconSvg,
   REPEAT_COMPLETE_EDIT_LATEST_LABEL,
@@ -293,7 +294,7 @@ function buildRepeatCompleteSeparator({ title, label, count, testId, isCollapsed
 
 export function buildOutOfRangeSeparator({ label, count, isCollapsed, controlsId }) {
   return buildRepeatCompleteSeparator({
-    title: "Outside scheduling horizon",
+    title: OUTSIDE_PLANNING_WINDOW_LABEL,
     label,
     count,
     testId: "repeat-complete-separator",

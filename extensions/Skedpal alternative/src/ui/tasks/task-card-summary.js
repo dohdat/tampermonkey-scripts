@@ -236,7 +236,7 @@ function appendOccurrenceStatusIcon(summaryRow, options) {
   }
   if (options.showOutOfRangeIcon) {
     summaryRow.appendChild(buildSummaryIcon({
-      tooltip: "First occurrence is outside the scheduling horizon",
+      tooltip: "First occurrence is outside the planning window",
       testId: "task-summary-out-of-range",
       iconSvg: outOfRangeIconSvg,
       color: TASK_CARD_WARNING_COLOR

@@ -1,11 +1,9 @@
 import { setupMinutesFieldControls } from "../duration-stepper.js";
 import { parseMinutesInputValue, setMinutesInputValue } from "../duration-utils.js";
-import { linkIconSvg } from "../constants.js";
+import { TASK_DURATION_SYNC_LABEL, linkIconSvg } from "../constants.js";
 
 const SYNC_ENABLED_VALUE = "true";
 const SYNC_DISABLED_VALUE = "false";
-const SYNC_CONNECTED_LABEL = "Disconnect duration and minimum block length";
-const SYNC_DISCONNECTED_LABEL = "Connect duration and minimum block length";
 const SYNC_CONNECTED_TOOLTIP = "Linked";
 const SYNC_DISCONNECTED_TOOLTIP = "Unlinked";
 const disconnectedLinkIconSvg = `<svg aria-hidden="true" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 12.2 7 13.4a3 3 0 0 1-4.2-4.2l1.4-1.4"></path><path d="M11.8 7.8 13 6.6a3 3 0 0 1 4.2 4.2l-1.4 1.4"></path><path d="M8.6 11.4 11.4 8.6"></path><path d="M4 4l12 12"></path></svg>`;
@@ -32,10 +30,9 @@ function isSyncEnabled(syncButton) {
 export function setTaskDurationSyncButtonState(syncButton, isPressed) {
   if (!syncButton) {return;}
   const icon = syncButton?.querySelector?.("[data-test-skedpal='task-duration-sync-icon']");
-  const nextLabel = isPressed ? SYNC_CONNECTED_LABEL : SYNC_DISCONNECTED_LABEL;
   const nextTooltip = isPressed ? SYNC_CONNECTED_TOOLTIP : SYNC_DISCONNECTED_TOOLTIP;
   syncButton.setAttribute("aria-pressed", isPressed ? SYNC_ENABLED_VALUE : SYNC_DISABLED_VALUE);
-  syncButton.setAttribute("aria-label", nextLabel);
+  syncButton.setAttribute("aria-label", TASK_DURATION_SYNC_LABEL);
   syncButton.setAttribute("data-skedpal-tooltip", nextTooltip);
   if (syncButton.dataset) {
     syncButton.dataset.syncState = isPressed ? "connected" : "disconnected";

@@ -529,7 +529,7 @@
                   <path d="M5.5 8.5a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1a1 1 0 0 1-.85 1.5H5.05a1 1 0 0 1-.85-1.5l1.3-2.1V8.5Z"></path>
                   <path d="M8 16.5a2 2 0 0 0 4 0" stroke-linecap="round"></path>
                 </svg>
-                <span data-test-skedpal="task-selection-reminder-label">Reminder</span>
+                <span data-test-skedpal="task-selection-reminder-label">Reminders</span>
               </button>
               <button
                 id="task-selection-schedule-group"
@@ -633,7 +633,7 @@
               </select>
             </label>
             <label class="field min-w-0" data-test-skedpal="task-bulk-edit-start-from-field">
-              <span class="field-label text-[10px]">Start</span>
+              <span class="field-label text-[10px]" data-test-skedpal="task-bulk-edit-start-from-label">Start from</span>
               <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-start-from-wrap">
                 <input
                   id="task-bulk-edit-start-from"
@@ -652,7 +652,7 @@
                 <button
                   type="button"
                   class="modal-close-btn field-clear-btn hidden"
-                  aria-label="Clear selected start-date change"
+                  aria-label="Clear start from change"
                   data-test-skedpal="task-bulk-edit-start-from-clear"
                 >
                   <svg
@@ -748,17 +748,17 @@
                 id="task-bulk-edit-duration-sync"
                 type="button"
                 class="title-icon-btn task-duration-sync-btn task-bulk-edit-duration-sync-btn"
-                aria-label="Connect duration and minimum block length"
+                aria-label="Sync with duration"
                 aria-pressed="false"
                 data-skedpal-tooltip="Unlinked"
                 data-test-skedpal="task-bulk-edit-duration-sync-btn"
               >
                 <span class="pointer-events-none" data-test-skedpal="task-duration-sync-icon"></span>
-                <span class="sr-only" data-test-skedpal="task-bulk-edit-duration-sync-label">Connect duration and minimum block length</span>
+                <span class="sr-only" data-test-skedpal="task-bulk-edit-duration-sync-label">Sync with duration</span>
               </button>
             </div>
             <label class="field min-w-0" data-test-skedpal="task-bulk-edit-min-block-field">
-              <span class="field-label text-[10px]">Min block</span>
+              <span class="field-label text-[10px]" data-test-skedpal="task-bulk-edit-min-block-label">Min block</span>
               <div class="field-input-wrap" data-test-skedpal="task-bulk-edit-min-block-wrap">
                 <input
                   id="task-bulk-edit-min-block"
@@ -772,20 +772,20 @@
                   <button
                     type="button"
                     class="field-stepper-btn field-stepper-btn--up"
-                    aria-label="Increase minimum block length"
+                    aria-label="Increase min block"
                     data-test-skedpal="task-bulk-edit-min-block-increase"
                   ></button>
                   <button
                     type="button"
                     class="field-stepper-btn field-stepper-btn--down"
-                    aria-label="Decrease minimum block length"
+                    aria-label="Decrease min block"
                     data-test-skedpal="task-bulk-edit-min-block-decrease"
                   ></button>
                 </div>
               </div>
             </label>
             <label class="field min-w-0" data-test-skedpal="task-bulk-edit-timemap-mode-field">
-              <span class="field-label text-[10px]">TimeMaps</span>
+              <span class="field-label text-[10px]" data-test-skedpal="task-bulk-edit-timemap-label">Allowed TimeMaps</span>
               <select
                 id="task-bulk-edit-timemap-mode"
                 class="field-input text-[11px] py-1"
@@ -935,7 +935,7 @@
                 data-test-skedpal="task-bulk-edit-reminder"
               >
                 <span aria-hidden="true" data-test-skedpal="task-bulk-edit-reminder-icon"></span>
-                <span data-test-skedpal="task-bulk-edit-reminder-label">Reminder</span>
+                <span data-test-skedpal="task-bulk-edit-reminder-label">Reminders</span>
               </button>
               <button
                 id="task-bulk-edit-complete"
@@ -1128,7 +1128,7 @@
                     class="settings-switch__input"
                     role="switch"
                     data-test-skedpal="auto-sort-new-tasks-checkbox"
-                    aria-label="Automatically sort new tasks"
+                    aria-label="Auto-sort new tasks"
                   />
                   <span class="settings-switch__track" data-test-skedpal="auto-sort-new-tasks-track">
                     <span class="settings-switch__thumb" data-test-skedpal="auto-sort-new-tasks-thumb"></span>
@@ -1137,7 +1137,7 @@
               </div>
               <label class="settings-general-field-row settings-general-field-row--switch" data-test-skedpal="sidebar-always-open-label">
                 <span class="settings-general-field-copy" data-test-skedpal="sidebar-always-open-copy">
-                  <span class="settings-general-field-label" data-test-skedpal="sidebar-always-open-text">Always keep side panel open</span>
+                  <span class="settings-general-field-label" data-test-skedpal="sidebar-always-open-text">Keep sidebar open</span>
                   <span class="settings-general-field-help" data-test-skedpal="sidebar-always-open-help">
                     Keep navigation visible beside the current view
                   </span>
@@ -1149,7 +1149,7 @@
                     class="settings-switch__input"
                     role="switch"
                     data-test-skedpal="sidebar-always-open-checkbox"
-                    aria-label="Always keep side panel open"
+                    aria-label="Keep sidebar open"
                   />
                   <span class="settings-switch__track" data-test-skedpal="sidebar-always-open-track">
                     <span class="settings-switch__thumb" data-test-skedpal="sidebar-always-open-thumb"></span>
@@ -1631,7 +1631,7 @@
                     data-test-skedpal="timemap-form-wrap"
                   >
                     <div class="task-modal__header" data-test-skedpal="timemap-form-header">
-                      <h3 id="timemap-modal-title" class="task-modal__title" data-test-skedpal="timemap-form-title">New TimeMap</h3>
+                      <h3 id="timemap-modal-title" class="task-modal__title" data-test-skedpal="timemap-form-title">Add TimeMap</h3>
                       <div class="flex items-center gap-2" data-test-skedpal="timemap-form-header-actions">
                         <button
                           class="dialog-close-btn"
@@ -2086,7 +2086,7 @@
                     </svg>
                   </span>
                   <div class="settings-general-card__title-block" data-test-skedpal="reschedule-title-block">
-                    <h2 class="settings-panel-title" data-test-skedpal="reschedule-title">Planning & Automation</h2>
+                    <h2 class="settings-panel-title" data-test-skedpal="reschedule-title">Scheduling</h2>
                     <p class="settings-general-card__subtitle" data-test-skedpal="reschedule-description">Choose when Skedpal schedules tasks automatically.</p>
                   </div>
                 </div>
@@ -2104,7 +2104,7 @@
                         ></button>
                       </span>
                       <span class="settings-general-field-help" data-test-skedpal="horizon-help">
-                        Tasks beyond this are counted outside the horizon
+                        Tasks beyond this window are left unscheduled
                       </span>
                     </div>
                     <span class="settings-general-inline-input" data-test-skedpal="horizon-input-row">
@@ -2115,7 +2115,7 @@
                             max="60"
                             class="settings-general-number-input"
                             data-test-skedpal="horizon-input"
-                            aria-label="Planning horizon, in days"
+                            aria-label="Planning window, in days"
                           />
                           <span class="settings-general-unit" data-test-skedpal="horizon-label-suffix">days</span>
                     </span>
@@ -2123,17 +2123,17 @@
                   <div class="settings-general-field-row" data-test-skedpal="schedule-group-window-row">
                     <div class="settings-general-field-copy" data-test-skedpal="schedule-group-window-copy">
                       <span class="field-label--with-help" data-test-skedpal="scheduling-group-window-label-row">
-                        <label class="settings-general-field-label" for="schedule-group-window-days" data-test-skedpal="schedule-group-window-label">Group window</label>
+                        <label class="settings-general-field-label" for="schedule-group-window-days" data-test-skedpal="schedule-group-window-label">Task batch window</label>
                         <button
                           type="button"
                           data-field-help
                           data-test-skedpal="scheduling-group-window-help"
-                          aria-label="About group window"
+                          aria-label="About task batch window"
                           aria-description="Uses the dates tasks in a batch would land on individually. A 4-day window starting Monday includes Monday through Thursday. If the tasks fit, SkedPal tries to place them on the same day."
                         ></button>
                       </span>
                       <span class="settings-general-field-help" data-test-skedpal="schedule-group-window-help">
-                        Grouped tasks are pulled together when their natural dates land within this many days
+                        Tasks in a batch can be scheduled together within this many days
                       </span>
                     </div>
                     <span class="settings-general-inline-input" data-test-skedpal="schedule-group-window-input-row">
@@ -2144,7 +2144,7 @@
                             max="60"
                             class="settings-general-number-input"
                             data-test-skedpal="schedule-group-window-input"
-                            aria-label="Schedule group window, in days"
+                            aria-label="Task batch window, in days"
                           />
                           <span class="settings-general-unit" data-test-skedpal="schedule-group-window-label-suffix">days</span>
                     </span>
@@ -2153,17 +2153,17 @@
                   <div class="settings-general-field-row settings-general-field-row--switch settings-general-switch--with-help" data-test-skedpal="auto-reschedule-enabled-label">
                     <span class="settings-general-field-copy" data-test-skedpal="auto-reschedule-enabled-copy">
                       <span class="field-label--with-help" data-test-skedpal="scheduling-automatic-scheduling-label-row">
-                        <label class="settings-general-field-label" for="auto-reschedule-enabled" data-test-skedpal="auto-reschedule-enabled-text">Turn on automatic scheduling</label>
+                        <label class="settings-general-field-label" for="auto-reschedule-enabled" data-test-skedpal="auto-reschedule-enabled-text">Automatic scheduling</label>
                         <button
                           type="button"
                           data-field-help
                           data-test-skedpal="scheduling-automatic-scheduling-help"
-                          aria-label="About turn on automatic scheduling"
+                          aria-label="About automatic scheduling"
                           aria-description="Runs scheduling in the background at the interval below. You can also reschedule manually at any time."
                         ></button>
                       </span>
                       <span class="settings-general-field-help" data-test-skedpal="auto-reschedule-enabled-help">
-                        Run scheduling algorithm periodically
+                        Run scheduling at regular intervals
                       </span>
                     </span>
                     <span class="settings-switch__control shrink-0" data-test-skedpal="auto-reschedule-enabled-control">
@@ -2173,7 +2173,7 @@
                         class="settings-switch__input"
                         role="switch"
                         data-test-skedpal="auto-reschedule-enabled-checkbox"
-                        aria-label="Turn on automatic scheduling"
+                        aria-label="Automatic scheduling"
                       />
                       <span class="settings-switch__track" data-test-skedpal="auto-reschedule-enabled-track">
                         <span class="settings-switch__thumb" data-test-skedpal="auto-reschedule-enabled-thumb"></span>
@@ -2194,7 +2194,7 @@
                           ></button>
                         </span>
                         <span class="settings-general-field-help" data-test-skedpal="auto-reschedule-help">
-                          <span data-test-skedpal="auto-reschedule-help-text">Reschedule tasks automatically</span>
+                          <span data-test-skedpal="auto-reschedule-help-text">Time between automatic runs</span>
                           <span data-test-skedpal="auto-reschedule-last-run-inline">
                             | Last run:
                             <span
@@ -2215,7 +2215,7 @@
                               step="1"
                               class="settings-general-number-input"
                               data-test-skedpal="auto-reschedule-hours-input"
-                              aria-label="Hours between automatic reschedules"
+                              aria-label="Hours between automatic scheduling runs"
                             />
                             <span class="settings-general-unit" data-test-skedpal="auto-reschedule-hours-suffix">hours</span>
                       </span>

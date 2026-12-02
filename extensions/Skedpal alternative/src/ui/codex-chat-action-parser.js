@@ -2,7 +2,8 @@ import {
   CODEX_CHATBOT_ACTIONS_CLOSE_TAG,
   CODEX_CHATBOT_ACTIONS_OPEN_TAG,
   FIVE,
-  SIX
+  SIX,
+  TASK_FIELD_LABELS
 } from "./constants.js";
 
 function normalizeParsedActions(actions) {
@@ -177,7 +178,7 @@ function hasActionField(action = {}, keys = []) {
 
 function appendTaskUpdateChangeLines(lines, action, task, settings) {
   if (hasActionField(action, ["repeat", "repeatText", "repeat_text", "repeatRule", "repeat_rule", "recurrence", "recurrenceText", "recurrence_text"])) {
-    appendChangeLine(lines, "Repeat", previewRepeatValue(task?.repeat), previewRepeat(action));
+    appendChangeLine(lines, TASK_FIELD_LABELS.repeat, previewRepeatValue(task?.repeat), previewRepeat(action));
   }
   if (hasActionField(action, ["sectionId", "section_id", "sectionName", "section", "subsectionId", "subsection_id", "subsectionName", "subsection"])) {
     appendChangeLine(
@@ -195,10 +196,10 @@ function appendTaskUpdateChangeLines(lines, action, task, settings) {
     appendChangeLine(lines, "Priority", formatPriorityPreview(task?.priority), formatPriorityPreview(action.priority));
   }
   if (hasActionField(action, ["deadline"])) {
-    appendChangeLine(lines, "Deadline", formatDatePreview(task?.deadline), formatDatePreview(action.deadline));
+    appendChangeLine(lines, TASK_FIELD_LABELS.deadline, formatDatePreview(task?.deadline), formatDatePreview(action.deadline));
   }
   if (hasActionField(action, ["startFrom", "start_from"])) {
-    appendChangeLine(lines, "Start", formatDatePreview(task?.startFrom), formatDatePreview(firstActionValue(action, ["startFrom", "start_from"])));
+    appendChangeLine(lines, TASK_FIELD_LABELS.startFrom, formatDatePreview(task?.startFrom), formatDatePreview(firstActionValue(action, ["startFrom", "start_from"])));
   }
 }
 
@@ -224,7 +225,7 @@ function appendTaskPreviewDetails(details, action = {}) {
   appendPreviewDetail(details, "duration", action.durationMin, action.durationMinutes, action.duration_min);
   appendPreviewDetail(details, "min block", action.minBlockMin, action.minBlockMinutes, action.min_block_min);
   appendPreviewDetail(details, "deadline", action.deadline);
-  appendPreviewDetail(details, "start", action.startFrom, action.start_from);
+  appendPreviewDetail(details, "start from", action.startFrom, action.start_from);
   details.push(`repeat: ${previewRepeat(action)}`);
 }
 

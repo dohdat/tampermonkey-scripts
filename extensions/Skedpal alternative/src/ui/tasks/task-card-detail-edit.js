@@ -5,6 +5,9 @@ import {
   TASK_ACTION_MENU_DURATION_PRESET_COUNT,
   TASK_DETAIL_SUBTASK_SCHEDULE_OPTIONS,
   TASK_DURATION_PRESET_MINUTES,
+  TASK_DURATION_SYNC_LABEL,
+  TASK_FIELD_LABELS,
+  TASK_MIN_BLOCK_LABEL,
   SUBTASK_SCHEDULE_PARALLEL,
   PRIORITY_MAX,
   PRIORITY_MIN
@@ -267,7 +270,7 @@ export function buildDurationSyncDetailItem({
   const label = document.createElement("span");
   label.className = "task-duration-sync-label";
   label.setAttribute("data-test-skedpal", "task-detail-duration-sync-label");
-  label.textContent = "Sync";
+  label.textContent = TASK_DURATION_SYNC_LABEL;
   button.appendChild(label);
 
   const track = document.createElement("span");
@@ -281,10 +284,9 @@ export function buildDurationSyncDetailItem({
   button.appendChild(track);
 
   setTaskDurationSyncButtonState(button, isDurationLinked(task));
-  button.setAttribute("aria-label", "Sync with duration");
   button.setAttribute("data-skedpal-tooltip", isDurationLinked(task)
     ? "Stop syncing with duration"
-    : "Sync with duration");
+    : TASK_DURATION_SYNC_LABEL);
   item.appendChild(button);
 
   async function handleDurationSyncClick(event) {
@@ -325,7 +327,7 @@ export function buildMinBlockDetailItem({
 }) {
   const { item, valueEl } = buildDetailItemElement({
     key: "min-block",
-    label: "Min block",
+    label: TASK_MIN_BLOCK_LABEL,
     iconSvg,
     valueTestId: "task-min-block"
   });
@@ -351,7 +353,7 @@ export function buildMinBlockDetailItem({
       await onUpdate(buildMinBlockUpdatePayload(task, nextMinBlock));
     } catch (error) {
       select.value = getDurationSelectValue(getCurrentMinBlock(task));
-      console.error("Failed to update task minimum duration", error);
+      console.error("Failed to update task min block", error);
     }
   }
 
@@ -382,7 +384,7 @@ export function buildTimeMapDetailItem({
 }) {
   const { item, valueEl } = buildDetailItemElement({
     key: "timemaps",
-    label: "TimeMaps",
+    label: TASK_FIELD_LABELS.allowedTimeMaps,
     iconSvg,
     valueTestId: "task-timemaps"
   });
@@ -436,7 +438,7 @@ export function buildSubtaskScheduleDetailItem({
 }) {
   const { item, valueEl } = buildDetailItemElement({
     key: "subtask-schedule",
-    label: "Subtasks",
+    label: TASK_FIELD_LABELS.subtaskSchedule,
     iconSvg,
     valueTestId: "task-subtask-schedule-detail"
   });
@@ -496,7 +498,7 @@ export function buildDateDetailItem({
   const key = isStartFrom ? "start-from" : "deadline";
   const { item, valueEl } = buildDetailItemElement({
     key,
-    label: isStartFrom ? "Start" : "Due",
+    label: isStartFrom ? TASK_FIELD_LABELS.startFrom : TASK_FIELD_LABELS.deadline,
     iconSvg,
     valueTestId: `task-${key}`
   });

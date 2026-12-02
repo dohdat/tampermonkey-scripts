@@ -139,9 +139,9 @@ export async function applyTaskMenuDurationUpdate(taskId, durationValue) {
   return updateTaskFromMenu(taskId, buildDurationUpdatePayload(task, durationMin));
 }
 
-export async function applyTaskMenuMinDurationUpdate(taskId, minDurationValue) {
+export async function applyTaskMenuMinBlockUpdate(taskId, minBlockValue) {
   const task = findTaskInCache(taskId);
-  const minBlockMin = parseTaskMenuNumber(minDurationValue);
+  const minBlockMin = parseTaskMenuNumber(minBlockValue);
   if (!task || !Number.isFinite(minBlockMin)) {return false;}
   return updateTaskFromMenu(taskId, buildMinBlockUpdatePayload(task, minBlockMin));
 }

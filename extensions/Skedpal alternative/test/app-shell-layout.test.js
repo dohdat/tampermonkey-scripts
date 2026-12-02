@@ -1541,6 +1541,16 @@ describe("app shell layout", () => {
     );
   });
 
+  it("limits stacked checklist titles and reserves space for the time range", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const card = ".calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)";
+    const checklist = '[data-test-skedpal="task-checklist-title-suffix"]';
+
+    assert.ok(css.includes(`${card}:has(>.calendar-event-title ${checklist}){display:flex;flex-direction:column}`));
+    assert.ok(css.includes(`${card}>.calendar-event-title:has(${checklist}){display:-webkit-box;min-height:0;-webkit-line-clamp:2}`));
+    assert.ok(css.includes(`${card}>.calendar-event-time{flex-shrink:0}`));
+  });
+
   it("adds zones settings for scheduler caps", () => {
     const markup = readProjectFile("pages", "partials", "app-shell.html");
 

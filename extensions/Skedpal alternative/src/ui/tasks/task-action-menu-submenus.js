@@ -507,7 +507,7 @@ function buildReminderTaskMenuOptions(task) {
     options.push(
       buildTaskActionSubmenuDivider("task-menu-remind-clear-divider"),
       buildTaskActionSubmenuOptionButton({
-        label: "Clear",
+        label: "Delete reminders",
         dataset: { clearReminders: task.id, preserveDeadlineReminders: "true" },
         testAttr: "task-menu-remind-option-clear",
         destructive: true

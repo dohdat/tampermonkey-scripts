@@ -113,6 +113,7 @@ function buildDomRefs() {
   actions[1].dataset.calendarEventAction = "zoom";
   actions[1].className = "calendar-event-modal__icon-btn";
   actions[2].dataset.calendarEventAction = "defer";
+  actions[2].className = "calendar-event-modal__icon-btn";
   actions[3].dataset.calendarEventAction = "history";
   actions[4].dataset.calendarEventAction = "edit";
   actions[5].dataset.calendarEventAction = "delete";
@@ -389,13 +390,15 @@ describe("calendar event modal", () => {
     assert.strictEqual(priorityBadge?.dataset.priority, "3");
     const constraintRows = timeMapRow.parentElement.children;
     assert.strictEqual(constraintRows[constraintRows.indexOf(timeMapRow) - 1], priorityRow);
-    refs.actions.filter((button) => button.dataset.calendarEventAction !== "zoom").forEach((btn) => {
+    refs.actions.filter((button) => !["zoom", "defer"].includes(button.dataset.calendarEventAction)).forEach((btn) => {
       assert.ok(btn.innerHTML.length > 0);
     });
     assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-default"));
     assert.ok(refs.actions[0].innerHTML.includes("calendar-event-modal-complete-icon-hover"));
     const [zoomIcon] = findByTestId(refs.actions[1], "calendar-event-modal-zoom-icon");
     assert.match(zoomIcon?.innerHTML, /class="task-drag-handle__dot"/);
+    const [deferIcon] = findByTestId(refs.actions[2], "calendar-event-modal-defer-icon");
+    assert.match(deferIcon?.innerHTML, /<svg/);
     assert.strictEqual(refs.actions[0].attributes["data-skedpal-tooltip"], "Complete");
     assert.strictEqual(refs.actions[1].attributes["data-skedpal-tooltip"], "Zoom in");
     assert.strictEqual(refs.actions[2].attributes["data-skedpal-tooltip"], "Defer");

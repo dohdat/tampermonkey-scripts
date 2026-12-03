@@ -430,7 +430,9 @@ describe("task card details", () => {
     assert.strictEqual(actions.children[1].attributes["data-test-skedpal"], "task-notes-more");
     assert.strictEqual(actions.children[1].popoverTargetElement, actions.children[2]);
     assert.strictEqual(actions.children[2].attributes.popover, "auto");
-    assert.strictEqual(actions.children[2].children[0].attributes["data-test-skedpal"], "task-notes-clear");
+    const deleteNotes = actions.children[2].children[0];
+    assert.strictEqual(deleteNotes.attributes["data-test-skedpal"], "task-notes-clear");
+    assert.strictEqual(deleteNotes.children[1].textContent, "Delete notes");
   });
 
   it("copies live notes, clears notes, and cleans up note action listeners", async () => {

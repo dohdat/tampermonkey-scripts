@@ -1,4 +1,5 @@
 import {
+  DELETE_ACTION_LABEL,
   INDEX_NOT_FOUND,
   checkboxCheckedIconSvg,
   checkboxIconSvg,
@@ -45,7 +46,7 @@ const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
   defer: { iconSvg: deferIconSvg, tooltip: "Defer" },
   edit: { iconSvg: editIconSvg, tooltip: "Edit" },
   duplicate: { iconSvg: duplicateIconSvg, tooltip: "Duplicate" },
-  delete: { iconSvg: removeIconSvg, tooltip: "Delete" },
+  delete: { iconSvg: removeIconSvg, tooltip: DELETE_ACTION_LABEL },
   collapse: { iconSvg: eyeOffIconSvg, tooltip: "Collapse on calendar" }
 });
 
@@ -98,14 +99,14 @@ export function applyCalendarEventActionIcons(buttons = [], setTooltip) {
     const action = button?.dataset?.calendarEventAction;
     const config = action ? CALENDAR_EVENT_ACTION_ICON_MAP[action] : null;
     if (!button || !config) {return;}
-    if (action === "zoom") {
+    if (action === "zoom" || action === "defer") {
       button.textContent = "";
       buildIconButton({
         button,
         label: config.tooltip,
         iconSvg: config.iconSvg,
-        iconTestId: "calendar-event-modal-zoom-icon",
-        labelTestId: "calendar-event-modal-zoom-label"
+        iconTestId: `calendar-event-modal-${action}-icon`,
+        labelTestId: `calendar-event-modal-${action}-label`
       });
       return;
     }

@@ -283,6 +283,14 @@ describe("app shell layout", () => {
     );
   });
 
+  it("puts Defer between Edit and More actions in both calendar preview templates", () => {
+    for (const markup of [readProjectFile("pages", "index.html"), readProjectFile("pages", "partials", "modals.html")]) {
+      const toolbar = markup.match(/<div id="calendar-event-modal-toolbar"[^>]*>[\s\S]*?<\/div>/)?.[0];
+      assert.match(toolbar, /data-calendar-event-action="edit"[\s\S]*class="calendar-event-modal__icon-btn" data-calendar-event-action="defer"[\s\S]*data-test-skedpal="calendar-event-modal-more-control"/);
+      assert.strictEqual(markup.match(/data-calendar-event-action="defer"/g)?.length, 1);
+    }
+  });
+
   it("renders the same bulk duplicate dialog in both page templates", () => {
     const dialogPattern = /<dialog[^>]+id="task-bulk-duplicate-dialog"[\s\S]*?<\/dialog>/;
     const dialog = readProjectFile("pages", "partials", "modals.html").match(dialogPattern)?.[0];

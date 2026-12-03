@@ -1,5 +1,6 @@
 import {
   ADD_TASK_GRAMMAR_DEFAULT_LABEL,
+  DELETE_ACTION_LABEL,
   TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS,
   completionHistoryIconSvg,
   duplicateIconSvg,
@@ -181,7 +182,7 @@ function buildTaskActionMenuItems(task) {
     buildTaskActionMenuDivider(),
     buildTaskActionButton({
       taskId: task.id,
-      label: "Delete",
+      label: DELETE_ACTION_LABEL,
       dataset: { delete: task.id },
       iconSvg: removeIconSvg,
       testAttr: "task-menu-delete",

@@ -157,7 +157,7 @@ function buildTaskNotesClearMenu() {
   icon.innerHTML = removeAllIconSvg;
   const label = document.createElement("span");
   label.setAttribute("data-test-skedpal", "task-notes-clear-label");
-  label.textContent = "Clear notes";
+  label.textContent = "Delete notes";
   clearButton.appendChild(icon);
   clearButton.appendChild(label);
   menu.appendChild(clearButton);

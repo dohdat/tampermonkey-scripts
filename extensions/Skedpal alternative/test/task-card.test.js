@@ -2035,7 +2035,9 @@ describe("task card", () => {
     );
     assert.strictEqual(findByTestAttr(remindPanel, "task-menu-remind-option-picker").dataset.openTaskReminderPicker, task.id);
     assert.strictEqual(findByTestAttr(remindPanel, "task-menu-remind-manage"), null);
-    assert.strictEqual(findByTestAttr(remindPanel, "task-menu-remind-option-clear").dataset.preserveDeadlineReminders, "true");
+    const deleteReminders = findByTestAttr(remindPanel, "task-menu-remind-option-clear");
+    assert.strictEqual(deleteReminders.textContent, "Delete reminders");
+    assert.strictEqual(deleteReminders.dataset.preserveDeadlineReminders, "true");
     assert.ok(priorityBtn);
     assert.ok(priorityPanel);
     assert.ok(durationBtn);

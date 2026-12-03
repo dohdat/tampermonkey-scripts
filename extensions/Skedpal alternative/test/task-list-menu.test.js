@@ -305,7 +305,7 @@ describe("task list menu", () => {
         assert.strictEqual(handleTaskMenuToggle({}, pencil), true);
         const popup = anchor.querySelector(`[data-test-skedpal="task-menu-${panel}-panel"]`);
         const options = popup.querySelectorAll("button");
-        assert.deepStrictEqual(options.map((button) => button.textContent), [...presets, "Custom...", "Clear"]);
+        assert.deepStrictEqual(options.map((button) => button.textContent), [...presets, "Custom...", "Delete"]);
         assert.strictEqual(options.at(-2).dataset[pickerKey], task.id);
         assert.strictEqual(options.at(-1).dataset[clearKey], task.id);
         assert.strictEqual(options[0].focused, true);

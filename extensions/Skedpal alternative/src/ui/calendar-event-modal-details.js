@@ -3,7 +3,7 @@ import { buildTaskModifiedTimeMapIndicator } from "./calendar-event-icons.js";
 import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
 import {
   CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ICONS,
-  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, TASK_FIELD_LABELS, TASK_MIN_BLOCK_LABEL, closeIconSvg, linkIconSvg, THREE, TWO
+  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, DELETE_ACTION_LABEL, TASK_FIELD_LABELS, TASK_MIN_BLOCK_LABEL, closeIconSvg, linkIconSvg, THREE, TWO
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
@@ -115,9 +115,10 @@ function buildDetailValueNode(row) {
 }
 
 function buildDetailDateClearButton(row) {
-  const testSuffix = row.clearDateField === "startFrom" ? "start-from" : "deadline";
+  const isStartDate = row.clearDateField === "startFrom";
+  const testSuffix = isStartDate ? "start-from" : "deadline";
   const button = buildIconButton({
-    label: row.clearDateLabel || `Clear ${row.label.toLowerCase()}`,
+    label: `${DELETE_ACTION_LABEL} ${isStartDate ? "start date" : "deadline"}`,
     iconSvg: closeIconSvg,
     className: "calendar-event-modal__detail-clear-btn",
     testId: `calendar-event-modal-clear-${testSuffix}`,

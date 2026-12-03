@@ -1004,7 +1004,7 @@ describe("task bulk edit", () => {
     assert.strictEqual(parseBulkEditDateInput(input), undefined);
 
     setBulkEditDateMode(input, "clear");
-    assert.strictEqual(input.placeholder, "Clear");
+    assert.strictEqual(input.placeholder, "Delete");
     assert.strictEqual(parseBulkEditDateInput(input), null);
 
     input.value = "2026-04-14";
@@ -1676,14 +1676,14 @@ describe("task bulk edit", () => {
     elements["task-bulk-edit-deadline"].trigger("input");
     elements["task-bulk-edit-deadline-clear"].click();
     assert.strictEqual(elements["task-bulk-edit-deadline"].value, "");
-    assert.strictEqual(elements["task-bulk-edit-deadline"].placeholder, "Clear");
+    assert.strictEqual(elements["task-bulk-edit-deadline"].placeholder, "Delete");
     assert.strictEqual(elements["task-bulk-edit-deadline-clear"].classList.contains("hidden"), false);
 
     elements["task-bulk-edit-start-from"].value = "2026-04-15";
     elements["task-bulk-edit-start-from"].trigger("change");
     elements["task-bulk-edit-start-from-clear"].click();
     assert.strictEqual(elements["task-bulk-edit-start-from"].value, "");
-    assert.strictEqual(elements["task-bulk-edit-start-from"].placeholder, "Clear");
+    assert.strictEqual(elements["task-bulk-edit-start-from"].placeholder, "Delete");
     assert.strictEqual(elements["task-bulk-edit-start-from-clear"].classList.contains("hidden"), false);
 
     elements["task-bulk-edit-cancel"].click();

@@ -163,7 +163,6 @@ export function buildTaskDetailRows(task, eventMeta) {
   });
   pushDetailRow(rows, TASK_FIELD_LABELS.deadline, getTaskDateLabel(task.deadline), {
     clearDateField: "deadline",
-    clearDateLabel: "Clear deadline",
     taskId: task?.id || ""
   });
   pushDetailRow(rows, "Section", getSectionLabel(task.section), {
@@ -185,7 +184,6 @@ export function buildTaskDetailRows(task, eventMeta) {
   });
   pushDetailRow(rows, TASK_FIELD_LABELS.startFrom, getTaskDateLabel(task.startFrom), {
     clearDateField: "startFrom",
-    clearDateLabel: "Clear start from",
     taskId: task?.id || ""
   });
   pushDetailRow(rows, TASK_FIELD_LABELS.repeat, getTaskRepeatScheduleLabel(task));

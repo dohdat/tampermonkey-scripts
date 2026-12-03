@@ -1807,7 +1807,7 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 .task-details__icon svg{width:var(--size-12px);height:var(--size-12px)}
 .task-details__content{display:flex;flex-direction:row;align-items:center;gap:var(--space-0-25);min-width:0}
 .task-details__label{font-size:var(--font-size-sm);color:var(--task-details-label-color,var(--color-slate-400))}
-.task-details__value{min-width:0;max-width:100%;font-size:var(--font-size-sm);color:var(--color-slate-100);font-weight:var(--font-weight-medium);line-height:var(--line-height-tight);word-break:break-word}
+.task-details__value{min-width:0;max-width:100%;font-size:var(--font-size-sm);color:var(--color-slate-100);font-weight:var(--font-weight-medium);line-height:inherit;word-break:break-word}
 .task-details__links{display:inline-flex;align-items:center;gap:var(--space-0-25);flex-wrap:wrap}
 .task-details__link{color:var(--color-lime-300);text-decoration:underline;text-decoration-color:var(--color-lime-400)}
 .task-title-link-count{display:inline-flex;align-items:center;justify-content:center;min-width:var(--size-20px);height:var(--size-18px);border-radius:var(--size-9999px);background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-lime-200);font-size:var(--font-size-tw-10px);font-weight:var(--font-weight-bold);line-height:1}
@@ -3716,7 +3716,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .task-duration-sync-btn.task-duration-sync-btn--labeled>[data-test-skedpal="task-duration-sync-icon"]{display:none}
 .task-duration-sync-btn.task-duration-sync-btn--labeled>.task-duration-sync-label{display:inline}
 .task-duration-sync-btn.task-duration-sync-btn--labeled>.settings-switch__track{display:inline-flex;flex:none}
-.task-detail-duration-sync-slot>.task-duration-sync-btn--labeled{gap:var(--space-0-25);padding:0 var(--space-0-25);font-size:var(--font-size-sm);color:var(--task-details-label-color,var(--color-slate-400))}
+.task-detail-duration-sync-slot>.task-duration-sync-btn--labeled{gap:var(--space-0-25);padding:0 var(--space-0-25);font-size:var(--font-size-sm);line-height:inherit;color:var(--task-details-label-color,var(--color-slate-400))}
 .task-detail-duration-sync-slot .settings-switch__track{width:var(--size-24px);height:var(--size-14px)}
 .task-detail-duration-sync-slot .settings-switch__thumb{width:var(--size-10px);height:var(--size-10px)}
 .task-detail-duration-sync-slot .task-duration-sync-btn[aria-pressed="true"] .settings-switch__thumb{transform:translateX(var(--size-10px))}

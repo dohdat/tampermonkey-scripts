@@ -1,4 +1,4 @@
-import { domRefs } from "../constants.js";
+import { DELETE_ACTION_LABEL, domRefs } from "../constants.js";
 import { formatMinutesInputValue } from "../duration-utils.js";
 
 export const BULK_EDIT_DATE_MODE_KEEP = "keep";
@@ -71,7 +71,7 @@ export function getBulkEditDateMode(input) {
 export function setBulkEditDateMode(input, mode) {
   if (!input?.dataset) {return;}
   input.dataset.bulkEditDateMode = mode;
-  input.placeholder = mode === BULK_EDIT_DATE_MODE_CLEAR ? "Clear" : "";
+  input.placeholder = mode === BULK_EDIT_DATE_MODE_CLEAR ? DELETE_ACTION_LABEL : "";
 }
 
 export function syncBulkEditDateField(input, clearButton) {

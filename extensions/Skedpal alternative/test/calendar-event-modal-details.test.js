@@ -742,8 +742,8 @@ describe("calendar event modal details", () => {
     assert.ok(startClear);
     assert.strictEqual(dueClear.dataset.detailDateClearTaskId, "task-1");
     assert.strictEqual(startClear.dataset.detailDateClearTaskId, "task-1");
-    assert.strictEqual(dueClear.attributes["aria-label"], "Clear deadline");
-    assert.strictEqual(startClear.attributes["aria-label"], "Clear start from");
+    assert.strictEqual(dueClear.attributes["aria-label"], "Delete deadline");
+    assert.strictEqual(startClear.attributes["aria-label"], "Delete start date");
     assert.strictEqual(
       findByTestId(container, "calendar-event-modal-clear-deadline")?.[0],
       dueClear

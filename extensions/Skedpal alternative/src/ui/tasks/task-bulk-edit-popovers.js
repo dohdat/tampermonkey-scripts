@@ -1,4 +1,5 @@
 import {
+  DELETE_ACTION_LABEL,
   caretRightIconSvg,
   holdIconSvg,
   sparklesIconSvg,
@@ -78,7 +79,7 @@ function getMinutesSummary(input) {
 
 function getDateSummary(input) {
   const mode = getBulkEditDateMode(input);
-  if (mode === BULK_EDIT_DATE_MODE_CLEAR) {return "Clear";}
+  if (mode === BULK_EDIT_DATE_MODE_CLEAR) {return DELETE_ACTION_LABEL;}
   if (mode !== BULK_EDIT_DATE_MODE_SET) {return "";}
   return String(input?.value || "").trim();
 }

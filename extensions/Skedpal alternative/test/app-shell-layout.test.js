@@ -382,7 +382,7 @@ describe("app shell layout", () => {
     ));
   });
 
-  it("fits inline TimeMap selects to the chosen label and caps long names", () => {
+  it("aligns expanded task details and sizes the inline TimeMap select to its value", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const detailRule = css.match(/^\.task-details__value\s*\{([^}]*)\}/m)?.[1];
     const selectRule = css.match(/^select\.task-detail-select\.task-timemap-select\s*\{([^}]*)\}/m)?.[1];
@@ -391,6 +391,8 @@ describe("app shell layout", () => {
     assert.ok(selectRule, "Missing the inline TimeMap select rule");
     assert.match(detailRule, /(?:^|;)\s*min-width\s*:\s*0\s*(?=;|$)/);
     assert.match(detailRule, /(?:^|;)\s*max-width\s*:\s*100%\s*(?=;|$)/);
+    assert.match(detailRule, /(?:^|;)\s*line-height\s*:\s*inherit\s*(?=;|$)/);
+    assert.match(css, /\.task-detail-duration-sync-slot>\.task-duration-sync-btn--labeled\{[^}]*line-height:inherit/);
 
     const selectDeclarations = selectRule.replace(/\s+/g, "").split(";");
     for (const declaration of [

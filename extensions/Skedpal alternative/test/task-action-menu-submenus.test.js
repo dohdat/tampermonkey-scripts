@@ -203,7 +203,7 @@ describe("task action menu submenus", () => {
     assert.strictEqual(duePicker.textContent, "Custom...");
   });
 
-  it("puts destructive clear last when start-from and due dates exist", () => {
+  it("labels the last action Delete when a start date or deadline exists", () => {
     const existingDate = new Date();
     existingDate.setDate(existingDate.getDate() + 30);
     const [startWrap] = buildStartFromTaskMenuItem({
@@ -223,7 +223,7 @@ describe("task action menu submenus", () => {
 
     assert.deepStrictEqual(
       startPanel.children.map((option) => option.textContent),
-      ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week", "Custom...", "", "Clear"]
+      ["Tomorrow", "In 3 days", "This weekend", "Next Monday", "Next week", "Custom...", "", "Delete"]
     );
     assert.strictEqual(startClearDivider.className, "task-action-menu-divider");
     assert.strictEqual(startClear.dataset.setTaskStartFrom, "task-date");
@@ -232,7 +232,7 @@ describe("task action menu submenus", () => {
     assert.strictEqual(startClear.style.color, themeColors.red400);
     assert.deepStrictEqual(
       duePanel.children.map((option) => option.textContent),
-      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "", "Clear"]
+      ["Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks", "Custom...", "", "Delete"]
     );
     assert.strictEqual(dueClearDivider.className, "task-action-menu-divider");
     assert.strictEqual(dueClear.dataset.setTaskDeadline, "task-date");

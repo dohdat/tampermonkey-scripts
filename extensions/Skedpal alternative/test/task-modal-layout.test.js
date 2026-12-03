@@ -219,8 +219,16 @@ describe("task modal layout", () => {
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch"'));
       assert.ok(sourceMarkup.includes('aria-label="Clear task batch search"'));
       assert.deepStrictEqual(
-        [...sourceMarkup.matchAll(/class="modal-close-btn field-clear-btn field-clear-btn--compact hidden"\s+aria-label="[^"]+"\s+data-test-skedpal="([^"]+)"/g)].map(([, id]) => id),
-        ["task-start-from-clear", "task-deadline-clear", "task-schedule-group-clear", "subsection-task-schedule-group-clear", "subsection-task-start-from-clear", "subsection-task-deadline-clear", "subsection-task-deadline-days-clear"]
+        [...sourceMarkup.matchAll(/class="modal-close-btn field-clear-btn field-clear-btn--compact hidden"\s+aria-label="([^"]+)"\s+data-test-skedpal="([^"]+)"/g)].map(([, label, id]) => [id, label]),
+        [
+          ["task-start-from-clear", "Delete start date"],
+          ["task-deadline-clear", "Delete deadline"],
+          ["task-schedule-group-clear", "Clear task batch"],
+          ["subsection-task-schedule-group-clear", "Clear task batch"],
+          ["subsection-task-start-from-clear", "Delete start date"],
+          ["subsection-task-deadline-clear", "Delete deadline"],
+          ["subsection-task-deadline-days-clear", "Delete deadline days"]
+        ]
       );
       assert.ok(sourceMarkup.includes('data-test-skedpal="task-schedule-group-clear-icon"'));
       assert.ok(sourceMarkup.includes('data-test-skedpal="subsection-task-zone-select"'));

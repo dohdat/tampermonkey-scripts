@@ -486,7 +486,7 @@ describe("task bulk edit popovers", () => {
     const startOptions = nodes.banner.querySelectorAll('[data-bulk-edit-date-option="startFrom"]');
     assert.deepStrictEqual(
       startOptions.map((option) => option.textContent),
-      ["Clear", "Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]
+      ["Delete", "Today", "Tomorrow", "In 2 days", "Next week", "In 2 weeks"]
     );
     assert.strictEqual(
       nodes.startFromInput.closest('[data-test-skedpal="task-bulk-edit-start-from-field"]').classList.contains("task-bulk-edit-date-backing-field"),
@@ -521,7 +521,7 @@ describe("task bulk edit popovers", () => {
     assert.strictEqual(nodes.deadlineInput.dataset.bulkEditDateMode, "clear");
     const deadlineLabel = deadlineTrigger.querySelector('[data-test-skedpal="task-bulk-edit-deadline-trigger-label"]').textContent;
     assert.ok(deadlineLabel.startsWith("Deadline"));
-    assert.ok(deadlineLabel.includes("Clear"));
+    assert.ok(deadlineLabel.includes("Delete"));
 
     cleanup();
   });

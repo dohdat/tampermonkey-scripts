@@ -30,6 +30,12 @@ describe("tooltip layout styles", () => {
     assert.ok(css.includes(":root:has(select:open) .ui-tooltip{opacity:0;visibility:hidden;transition:none}"));
   });
 
+  it("keeps popover tooltips anchored to their calculated coordinates and shows their arrow", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".ui-tooltip[popover]{right:auto;bottom:auto;margin:0;overflow:visible}"));
+  });
+
   it("does not keep the removed modal notes editor toolbar styles", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

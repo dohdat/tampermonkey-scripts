@@ -1,5 +1,7 @@
+import { isModalSuspended } from "./modal-stack.js";
+
 function isModalOpen(modal) {
-  return Boolean(modal && !modal.classList?.contains("hidden"));
+  return Boolean(modal && !modal.classList?.contains("hidden") && !isModalSuspended(modal));
 }
 
 function isEditableTarget(target) {

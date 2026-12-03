@@ -1,3 +1,5 @@
+import { isModalSuspended } from "./modal-stack.js";
+
 function isNodeWithin(parent, node) {
   if (!parent || !node) {return false;}
   if (typeof parent.contains === "function") {return parent.contains(node);}
@@ -10,6 +12,7 @@ function isNodeWithin(parent, node) {
 }
 
 export function shouldHandleGlobalSearchModalKeydown(event, modal) {
+  if (isModalSuspended(modal)) {return false;}
   const target = event?.target || null;
   if (!target || target === document || target === document.body || target === globalThis.window) {
     return true;

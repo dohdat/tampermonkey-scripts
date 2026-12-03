@@ -1,6 +1,7 @@
 import { getTaskImagesByTaskId } from "../../data/db.js";
 import {
   DIALOG_CLOSE_BUTTON_CLASS,
+  MODAL_OPEN_ATTR,
   TASK_IMAGE_DELETED_ALL_LABEL,
   TASK_IMAGE_DELETED_LABEL,
   TASK_IMAGE_DELETE_ALL_LABEL,
@@ -359,6 +360,7 @@ function handleTaskImageViewerAfterOpen() {
   viewerState.isOpen = true;
   document.body?.classList?.add("modal-open");
   syncTaskImageViewerDom();
+  viewerState.dom?.container?.setAttribute(MODAL_OPEN_ATTR, "");
 }
 function handleTaskImageViewerBeforeSlide(event) {
   const nextIndex = Number(event?.detail?.index);
@@ -367,6 +369,7 @@ function handleTaskImageViewerBeforeSlide(event) {
 function handleTaskImageViewerAfterSlide() { syncTaskImageViewerDom(); }
 function handleTaskImageViewerAfterClose() {
   viewerState.isOpen = false;
+  viewerState.dom?.container?.removeAttribute(MODAL_OPEN_ATTR);
   viewerState.dom = null;
   teardownTaskImageViewerControls();
   viewerState.cleanupFns.forEach((cleanup) => cleanup());

@@ -104,6 +104,20 @@ describe("modal keyboard", () => {
     assert.strictEqual(triggered, 0);
   });
 
+  it("allows Escape to close only the visible dialog regardless of shortcut registration order", () => {
+    const closed = [];
+    const modal = (suspended) => ({
+      classList: { contains: () => false },
+      hasAttribute: (name) => name === "data-skedpal-modal-suspended" && suspended
+    });
+    initModalKeyboardShortcuts([
+      { getModal: () => modal(false), onClose: () => closed.push("override") },
+      { getModal: () => modal(true), onClose: () => closed.push("task") }
+    ]);
+    documentListeners.keydown({ key: "Escape" });
+    assert.deepStrictEqual(closed, ["override"]);
+  });
+
   it("supports command-enter shortcuts from inputs", () => {
     let submitted = 0;
     initModalKeyboardShortcuts([

@@ -36,6 +36,7 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes(".task-modal:not(.hidden){animation:modalOverlayFadeIn"));
+    assert.ok(css.includes(".task-modal[data-skedpal-modal-skip-overlay-fade]:not(.hidden){animation:none}"));
     assert.ok(css.includes(".task-modal .task-modal__panel{animation:taskModalPanelIn"));
     assert.ok(css.includes(".task-modal[data-task-form-skip-open-animation=\"true\"]:not(.hidden),.task-modal[data-task-form-skip-open-animation=\"true\"] .task-modal__panel{animation:none}"));
     assert.ok(css.includes(".task-modal[data-repeat-complete-skip-open-animation=\"true\"]:not(.hidden),.task-modal[data-repeat-complete-skip-open-animation=\"true\"] .repeat-complete-panel{animation:none}"));
@@ -75,6 +76,15 @@ describe("animation styles", () => {
     const highlight = css.match(/\.task-timemap-override-btn:hover,\.task-timemap-override-btn:focus-visible\{([^}]+)\}/)?.[1] || "";
     assert.match(highlight, /background:/);
     assert.doesNotMatch(highlight, /\b(?:transform|translate):/);
+  });
+
+  it("keeps the destination panel visible while the backdrop dims during a modal handoff", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".task-modal[data-skedpal-modal-from-transparent-overlay]:not(.hidden){animation-name:modalBackdropIn}"));
+    assert.ok(css.includes(".task-modal[data-skedpal-modal-from-transparent-overlay] .task-modal__panel{animation-name:modalHandoffPanelIn}"));
+    assert.ok(css.includes("@keyframes modalBackdropIn{from{background-color:transparent}}"));
+    assert.ok(css.includes("@keyframes modalHandoffPanelIn{from{transform:translateY(var(--space-0-25))}to{transform:translateY(0)}}"));
   });
 
   it("styles calendar event delete as a flat control using the event foreground", () => {

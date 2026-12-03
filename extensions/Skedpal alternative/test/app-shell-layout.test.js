@@ -268,7 +268,7 @@ describe("app shell layout", () => {
     assert.ok(normalizedIndexMarkup.includes('id="task-guests-entry"'));
     assert.ok(normalizedIndexMarkup.includes('placeholder="Add guest email"'));
     assert.ok(normalizedIndexMarkup.includes('id="task-guests"'));
-    const deferInput = /id="calendar-event-modal-defer-date"\s+type="text"\s+class="calendar-event-modal__defer-input"\s+data-date-picker="true"\s+data-date-picker-hours="true"\s+data-date-picker-manual="true"\s+data-date-picker-default-next-day-when-today="true"\s+data-date-picker-skip-open-animation="true"/;
+    const deferInput = /id="calendar-event-modal-defer-date"\s+type="text"\s+class="calendar-event-modal__defer-input"\s+data-date-picker="true"\s+data-date-picker-hours="true"\s+data-date-picker-manual="true"\s+data-date-picker-default-next-day-when-today="true"\s+data-test-skedpal="calendar-event-modal-defer-date"/;
     assert.match(normalizedModals, deferInput);
     assert.match(normalizedIndexMarkup, deferInput);
     assert.ok(!normalizedModals.includes('data-test-skedpal="calendar-event-modal-pin"'));
@@ -583,7 +583,9 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"]{display:grid;gap:var(--space-1);align-items:start;min-width:0}')
     );
     assert.ok(css.includes("html{overflow-y:scroll;scrollbar-gutter:stable}"));
-    assert.ok(css.includes("body.modal-open{overflow:hidden}"));
+    assert.ok(css.includes("html:has(>body:is(.modal-open,[data-skedpal-modal-scroll-lock])){overflow:hidden}"));
+    assert.ok(css.includes('html:has(>body>[data-test-skedpal="modal-scrollbar"]){scrollbar-gutter:auto;padding-inline-end:var(--modal-scrollbar-gutter,0px)}'));
+    assert.ok(css.includes('[data-test-skedpal="floating-actions"]{margin-right:var(--modal-scrollbar-gutter,0px)}'));
     assert.ok(
       css.includes("html[data-skedpal-view-switching]{overflow-x:hidden;overflow-y:scroll;scrollbar-gutter:stable}")
     );

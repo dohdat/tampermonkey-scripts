@@ -299,6 +299,22 @@ function positionTooltip(anchor) {
   tooltip.style.setProperty("--skedpal-tooltip-arrow-left", `${Math.round(arrowLeft)}px`);
 }
 
+function placeTooltipInLayer(tooltip, anchor) {
+  if (typeof tooltip.showPopover !== "function") {return;}
+  // Document z-index cannot put a tooltip above the browser's top layer.
+  const layer = anchor.closest(":popover-open, dialog:modal");
+  const parent = layer || tooltip.ownerDocument.body;
+  if (tooltip.parentElement !== parent) {
+    parent.appendChild(tooltip);
+  }
+  if (layer) {
+    tooltip.setAttribute("popover", "manual");
+    if (!tooltip.matches(":popover-open")) {tooltip.showPopover();}
+  } else {
+    tooltip.removeAttribute("popover");
+  }
+}
+
 function showTooltip(anchor, mode) {
   const text = readTooltipPayload(anchor);
   const tooltip = ensureTooltip();
@@ -311,6 +327,7 @@ function showTooltip(anchor, mode) {
   tooltipState.activeText = text;
   tooltipState.label.textContent = text;
   tooltip.setAttribute("aria-hidden", "false");
+  placeTooltipInLayer(tooltip, anchor);
   positionTooltip(anchor);
   tooltip.classList.add(TOOLTIP_VISIBLE_CLASS);
 }
@@ -370,6 +387,9 @@ function hideTooltip() {
   if (tooltip) {
     tooltip.classList.remove(TOOLTIP_VISIBLE_CLASS);
     tooltip.setAttribute("aria-hidden", "true");
+    if (tooltip.getAttribute("popover") && tooltip.matches(":popover-open")) {
+      tooltip.hidePopover();
+    }
   }
   clearTooltipState();
 }

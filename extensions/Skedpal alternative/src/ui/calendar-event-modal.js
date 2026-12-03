@@ -92,7 +92,6 @@ function dispatchTaskEditEvent(taskId, options = {}) {
       detail: {
         taskId,
         switchView: false,
-        skipOpenAnimation: true,
         skipBodyScrollLock: true,
         focusImmediately: true,
         ...(options.focusTarget ? { focusTarget: options.focusTarget } : {})

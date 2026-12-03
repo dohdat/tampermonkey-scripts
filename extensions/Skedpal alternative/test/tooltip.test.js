@@ -37,6 +37,7 @@ class FakeElement {
   }
 
   appendChild(child) {
+    child.parentElement?.removeChild(child);
     child.parentElement = this;
     child.ownerDocument = this.ownerDocument;
     this.children.push(child);
@@ -236,6 +237,42 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
     cleanup();
     assert.strictEqual(button.getAttribute("title"), null);
+  });
+
+  it("promotes tooltips inside a native popover and restores ordinary tooltips after dismissal", () => {
+    const { body } = global.document;
+    const panel = body.appendChild(global.document.createElement("div"));
+    const addLink = panel.appendChild(global.document.createElement("button"));
+    const editTask = body.appendChild(global.document.createElement("button"));
+    addLink.setAttribute("aria-label", "Add link");
+    editTask.setAttribute("aria-label", "Edit task");
+    addLink.closest = (selector) => selector === ":popover-open, dialog:modal" ? panel : null;
+    editTask.closest = () => null;
+    initTooltipController();
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    let open = false;
+    tooltip.matches = (selector) => selector === ":popover-open" && open;
+    tooltip.showPopover = () => {
+      assert.equal(tooltip.getAttribute("popover"), "manual");
+      assert.equal(tooltip.parentElement, panel);
+      open = true;
+    };
+    tooltip.hidePopover = () => { open = false; };
+
+    global.document._dispatch("mousemove", { target: addLink });
+    flushTimers();
+    assert.equal(tooltip.children[0].textContent, "Add link");
+    assert.equal(open, true);
+    global.document._dispatch("mouseout", { target: addLink, relatedTarget: null });
+    flushTimers();
+    assert.equal(open, false);
+    assert.equal(tooltip.getAttribute("aria-hidden"), "true");
+
+    global.document._dispatch("focusin", { target: editTask });
+    assert.equal(tooltip.children[0].textContent, "Edit task");
+    assert.equal(tooltip.parentElement, body);
+    assert.equal(tooltip.getAttribute("popover"), null);
+    assert.equal(tooltip.getAttribute("aria-hidden"), "false");
   });
 
   it("converts titles on inserted controls and updates a visible tooltip when its title changes", () => {

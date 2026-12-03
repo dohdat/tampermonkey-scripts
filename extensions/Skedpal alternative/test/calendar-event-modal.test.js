@@ -1095,7 +1095,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(dispatched.type, "skedpal:task-edit");
     assert.strictEqual(dispatched.detail.taskId, "task-1");
     assert.strictEqual(dispatched.detail.switchView, false);
-    assert.strictEqual(dispatched.detail.skipOpenAnimation, true);
+    assert.strictEqual(dispatched.detail.skipOpenAnimation, undefined);
     assert.strictEqual(dispatched.detail.skipBodyScrollLock, true);
     assert.strictEqual(dispatched.detail.focusImmediately, true);
   });

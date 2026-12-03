@@ -41,10 +41,16 @@ button[class]{border-radius:var(--radius-ui-sm)}
 
 /* Task image viewer */
 html{overflow-y:scroll;scrollbar-gutter:stable}
-body.modal-open{overflow:hidden}
+/* Lock the viewport without making body a scroll container for sticky navigation. */
+html:has(>body:is(.modal-open,[data-skedpal-modal-scroll-lock])){overflow:hidden}
 html[data-skedpal-view-switching]{overflow-x:hidden;overflow-y:scroll;scrollbar-gutter:stable}
 body[data-skedpal-view-switching]{overflow-x:hidden}
 html:has(#task-form-wrap:not(.hidden)){overflow:hidden}
+/* Replace Chrome's clipped gutter with equivalent layout space during the lock. */
+html:has(>body>[data-test-skedpal="modal-scrollbar"]){scrollbar-gutter:auto;padding-inline-end:var(--modal-scrollbar-gutter,0px)}
+[data-test-skedpal="floating-actions"]{margin-right:var(--modal-scrollbar-gutter,0px)}
+[data-test-skedpal="modal-scrollbar"]{position:fixed;inset-block:0;inset-inline-start:0;z-index:var(--z-tooltip);overflow:hidden scroll;pointer-events:none}
+[data-test-skedpal="modal-scrollbar"]::before{content:"";display:block;block-size:var(--modal-scroll-height)}
 .task-image-viewer-gallery.lg-container{
   --viewer-toolbar-control-size:calc(var(--size-24px) + var(--size-20px));
   --viewer-toolbar-icon-size:calc(var(--size-20px) + var(--size-2px));
@@ -130,10 +136,17 @@ html:has(#task-form-wrap:not(.hidden)){overflow:hidden}
   .task-image-viewer-gallery .lg-toolbar :is(.lg-close,.task-image-viewer__toolbar-separator){margin-inline:0}
 }
 .task-modal{position:fixed;inset:0;z-index:var(--z-modal);display:flex;align-items:center;justify-content:center;padding:var(--space-1-25);background:rgba(var(--color-slate-980-rgb), .82)}
+.task-modal{inset-inline-end:var(--modal-scrollbar-gutter,0px)}
 #task-timemap-override-modal{z-index:calc(var(--z-modal) + 10)}
 .task-modal.hidden{display:none!important}
+:where([data-skedpal-modal-suspended],[data-skedpal-modal-suspended] *):not(:where([data-skedpal-modal-active],[data-skedpal-modal-active] *)){visibility:hidden!important}
+[data-skedpal-modal-suspended]::backdrop{visibility:hidden}
+[data-skedpal-modal-suspended] [data-skedpal-modal-active]{visibility:visible}
 .task-modal:not(.hidden){animation:modalOverlayFadeIn var(--motion-base) ease-out}
+.task-modal[data-skedpal-modal-skip-overlay-fade]:not(.hidden){animation:none}
 .task-modal .task-modal__panel{animation:taskModalPanelIn var(--motion-ui) ease-out}
+.task-modal[data-skedpal-modal-from-transparent-overlay]:not(.hidden){animation-name:modalBackdropIn}
+.task-modal[data-skedpal-modal-from-transparent-overlay] .task-modal__panel{animation-name:modalHandoffPanelIn}
 .task-modal[data-task-form-skip-open-animation="true"]:not(.hidden),.task-modal[data-task-form-skip-open-animation="true"] .task-modal__panel{animation:none}
 .task-modal[data-repeat-complete-skip-open-animation="true"]:not(.hidden),.task-modal[data-repeat-complete-skip-open-animation="true"] .repeat-complete-panel{animation:none}
 .date-picker-modal[data-date-picker-skip-open-animation="true"]:not(.hidden),.date-picker-modal[data-date-picker-skip-open-animation="true"] .date-picker-panel{animation:none}
@@ -148,6 +161,8 @@ html:has(#task-form-wrap:not(.hidden)){overflow:hidden}
 .calendar-event-modal__panel{transition:none}
 @keyframes modalOverlayFadeIn{from{opacity:0}to{opacity:1}}
 @keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes modalBackdropIn{from{background-color:transparent}}
+@keyframes modalHandoffPanelIn{from{transform:translateY(var(--space-0-25))}to{transform:translateY(0)}}
 @keyframes reminderBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.85)}}
 @keyframes taskCompleteCardFlash{0%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.18)}22%{transform:scale(.992) translateY(1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.34),0 12px 24px rgba(var(--color-green-500-rgb),.08)}62%{transform:scale(1.006) translateY(-1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.4),0 20px 36px rgba(var(--color-green-500-rgb),.14)}100%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.4)}}
 @keyframes taskCompleteCheckPop{0%{transform:scale(.88)}28%{transform:scale(1.08)}58%{transform:scale(.97)}100%{transform:scale(1)}}
@@ -162,6 +177,7 @@ html:has(#task-form-wrap:not(.hidden)){overflow:hidden}
 @keyframes calendarViewModeBackward{0%{opacity:.7;transform:translate3d(-8px,0,0) scale(.996)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 .task-zoom-view--enter{transform-origin:top center;animation:taskZoomViewIn var(--motion-medium) cubic-bezier(.2,.9,.2,1)}
 .ui-tooltip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);max-width:min(240px,calc(100vw - var(--space-2)));padding:var(--space-0-45) var(--space-0-65);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--radius-ui-sm);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-tight);line-height:1.25;box-shadow:var(--shadow-tooltip);opacity:0;visibility:hidden;pointer-events:none;transform:translate3d(0,3px,0) scale(.985);transform-origin:center top;transition:opacity var(--motion-medium) cubic-bezier(.2,.9,.2,1),transform var(--motion-medium) cubic-bezier(.2,.9,.2,1),visibility 0s linear var(--motion-medium)}
+.ui-tooltip[popover]{right:auto;bottom:auto;margin:0;overflow:visible}
 .ui-tooltip--visible{opacity:1;visibility:visible;transition-delay:0s}
 :root:has(select:open) .ui-tooltip{opacity:0;visibility:hidden;transition:none}
 .ui-tooltip[data-placement="top"]{transform:translate3d(0,3px,0) scale(.985);transform-origin:center bottom}

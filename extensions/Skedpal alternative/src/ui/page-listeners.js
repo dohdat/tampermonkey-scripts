@@ -47,6 +47,7 @@ import { clearSubsectionTimeMapValidation } from "./subsection-timemap-validatio
 import { initTaskFloatingPanelPositioning } from "./tasks/task-floating-panel.js";
 import { prepareViewStateForNavigation } from "./navigation-helpers.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
+import { initModalStack } from "./modal-stack.js";
 import { initModalBackdropClose } from "./modal-backdrop.js";
 import { buildPageModalKeyboardConfigs } from "./page-modal-keyboard.js";
 import { cleanupCodexChatbotFeature, syncCodexChatbotFeature } from "./codex-chat-feature.js";
@@ -289,6 +290,7 @@ export function registerEventListeners() {
     registerListHandlers(),
     registerSubsectionHandlers(),
     registerModalHandlers(),
+    initModalStack(),
     initTooltipController(),
     initTaskFloatingPanelPositioning(),
     syncCodexChatbotFeature(),

@@ -212,7 +212,7 @@ describe("app shell layout", () => {
     const appShell = readProjectFile("pages", "partials", "app-shell.html");
 
     assert.ok(
-      css.includes(".task-modal--floating{background:transparent;backdrop-filter:none;pointer-events:none}")
+      css.includes(".task-modal--floating{pointer-events:none}")
     );
     assert.ok(
       css.includes(".task-modal__panel--surface{border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.82);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));box-shadow:0 28px 72px rgba(var(--color-black-rgb),.52),0 0 0 1px rgba(var(--color-slate-700-rgb),.55)}")
@@ -346,7 +346,7 @@ describe("app shell layout", () => {
   it("keeps the image viewer canvas and controls quiet while preserving zoom sizing", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.match(css, /\.task-image-viewer-gallery \.lg-backdrop\{background:rgba\(var\(--color-slate-980-rgb\),\.98\)\}/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-backdrop\{background:transparent;backdrop-filter:none\}/);
     assert.match(css, /\.task-image-viewer-gallery \.lg-outer,\.task-image-viewer-gallery \.lg-item\{background:transparent\}/);
     assert.doesNotMatch(css, /\.task-image-viewer-gallery \.lg-content\{[^}]*border:/);
     assert.match(css, /\.task-image-viewer-gallery \.lg-object\{[^}]*max-width:100%!important;max-height:100%!important/);
@@ -363,7 +363,6 @@ describe("app shell layout", () => {
     assert.match(css, /--viewer-arrow-icon-size:var\(--size-30px\)/);
     assert.match(css, /:is\(\.lg-prev,\.lg-next\)\{[^}]*width:var\(--viewer-arrow-size\);height:var\(--viewer-arrow-size\)[^}]*font-size:var\(--viewer-arrow-icon-size\)/);
     assert.match(css, /\.lg-single-item :is\(\.lg-prev,\.lg-next\)\{display:none\}/);
-    assert.doesNotMatch(css, /\.task-image-viewer-gallery \.lg-backdrop\{[^}]*backdrop-filter/);
   });
 
   it("keeps notes code blocks at the compact corner radius", () => {
@@ -475,9 +474,6 @@ describe("app shell layout", () => {
     );
     assert.ok(
       !css.includes('.calendar-event-modal__panel:has([data-test-skedpal="calendar-event-modal-notes-expand"]')
-    );
-    assert.ok(
-      css.includes('.notes-focus-dialog:modal::backdrop{background:rgba(var(--color-slate-950-rgb),.22);backdrop-filter:blur(var(--size-6px));pointer-events:auto}')
     );
     assert.ok(
       !css.includes(".calendar-event-modal__notes-editor.task-notes-editorjs > .codex-editor .ce-toolbar{transform:")
@@ -847,7 +843,7 @@ describe("app shell layout", () => {
     assert.match(css, /\.global-search-trigger-shortcut\{[^}]*flex-shrink:0;[^}]*min-height:var\(--size-18px\)/);
     assert.ok(!css.includes(".global-search-shortcut"));
     assert.ok(
-      css.includes("#global-search-modal{background:rgba(var(--color-slate-980-rgb), .82);backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden;overscroll-behavior:contain}")
+      css.includes("#global-search-modal{overflow:hidden;overscroll-behavior:contain}")
     );
     assert.ok(
       css.includes(".global-search-panel{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;")

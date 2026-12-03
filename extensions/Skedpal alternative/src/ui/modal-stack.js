@@ -1,11 +1,9 @@
 import {
   MODAL_ACTIVE_ATTR,
-  MODAL_FROM_TRANSPARENT_OVERLAY_ATTR,
   MODAL_HANDOFF_ATTR,
   MODAL_OPEN_ATTR,
   MODAL_SCROLL_LOCK_ATTR,
   MODAL_SUSPENDED_ATTR,
-  MODAL_TRANSPARENT_OVERLAY_SELECTOR,
   ONE
 } from "./constants.js";
 import { initModalScrollbar } from "./modal-scrollbar.js";
@@ -23,7 +21,6 @@ function setModalLayer(modal, active, suspended) {
 function clearModalLayer(modal) {
   setModalLayer(modal, false, false);
   modal.removeAttribute(MODAL_HANDOFF_ATTR);
-  modal.removeAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR);
 }
 
 function isOpenModal(modal, appModals) {
@@ -42,11 +39,10 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   const modalScrollbar = initModalScrollbar(doc);
   let activeModal = null;
 
-  function syncOpenState(modal, fromTransparentOverlay = false) {
+  function syncOpenState(modal) {
     const open = isOpenModal(modal, appModals);
     if (open && !openModals.has(modal)) {
       modal.toggleAttribute(MODAL_HANDOFF_ATTR, Boolean(activeModal));
-      modal.toggleAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR, fromTransparentOverlay);
       openModals.add(modal);
       if (doc.body.classList.contains("modal-open")) {scrollLockedModals.add(modal);}
     } else if (!open && openModals.delete(modal)) {
@@ -77,11 +73,8 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   }
 
   function handleModalChanges(records) {
-    // Capture the previous backdrop before processing a dialog replacement.
-    const fromTransparentOverlay = Boolean(activeModal?.matches(MODAL_TRANSPARENT_OVERLAY_SELECTOR) ||
-      activeModal?.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR));
     for (const { target } of records) {
-      syncOpenState(target, fromTransparentOverlay);
+      syncOpenState(target);
     }
     updateLayers();
   }

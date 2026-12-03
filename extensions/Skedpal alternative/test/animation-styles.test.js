@@ -85,10 +85,12 @@ describe("animation styles", () => {
     assert.match(css, /\.task-modal:where\(\[data-skedpal-modal-handoff\]\) > :is\(\.task-modal__panel,\.global-search-panel\),\s*dialog:modal:where\(\[data-skedpal-modal-handoff\]\)\{\s*--modal-start-opacity:1;\s*--modal-start-offset:var\(--size-2px\);\s*animation-duration:var\(--motion-fast\)\s*\}/);
   });
 
-  it("keeps task form, date picker, and calendar handoff backdrops transparent", () => {
+  it("keeps shared task modal and native dialog backdrops clear", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.match(css, /:is\(#task-form-wrap,#date-picker-modal\):not\(\.hidden\),\s*\.task-modal\[data-skedpal-modal-from-transparent-overlay\]:not\(\.hidden\)\{background:transparent\}/);
+    assert.match(css, /\.task-modal\{[^}]*background:transparent;backdrop-filter:none\}/);
+    assert.match(css, /dialog::backdrop\{background:transparent;backdrop-filter:none;pointer-events:auto\}/);
+    assert.doesNotMatch(css, /::backdrop\{[^}]*backdrop-filter:blur\(/);
   });
 
   it("styles calendar event delete as a flat control using the event foreground", () => {

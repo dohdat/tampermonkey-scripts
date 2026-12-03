@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { MODAL_ACTIVE_ATTR, MODAL_FROM_TRANSPARENT_OVERLAY_ATTR, MODAL_HANDOFF_ATTR, MODAL_OPEN_ATTR, MODAL_SCROLL_LOCK_ATTR, MODAL_TRANSPARENT_OVERLAY_SELECTOR } from "../src/ui/constants.js";
+import { MODAL_ACTIVE_ATTR, MODAL_HANDOFF_ATTR, MODAL_OPEN_ATTR, MODAL_SCROLL_LOCK_ATTR } from "../src/ui/constants.js";
 import { initModalStack, isModalSuspended } from "../src/ui/modal-stack.js";
 
 function createModal() {
@@ -9,10 +9,8 @@ function createModal() {
     hidden: true,
     isConnected: true,
     nativeOpen: false,
-    transparentBackdrop: false,
     classList: { contains: () => false },
     matches(selector) {
-      if (selector === MODAL_TRANSPARENT_OVERLAY_SELECTOR) {return this.transparentBackdrop;}
       return selector === "dialog:modal" && this.nativeOpen;
     },
     contains(node) { return node?.closest?.() === this; },
@@ -55,48 +53,40 @@ function setupStack(appModals, { lockScroll = false } = {}) {
 }
 
 describe("modal stack", () => {
-  it("uses the transparent handoff for stacked and replacement dialogs until they close", () => {
+  it("marks stacked and replacement dialog handoffs until they close", () => {
     const popup = createModal();
     const picker = createModal();
     const edit = createModal();
     popup.hidden = false;
-    popup.transparentBackdrop = true;
     const stack = setupStack([popup, picker, edit]);
     assert.equal(popup.hasAttribute(MODAL_HANDOFF_ATTR), false);
     picker.hidden = false;
     stack.notify(picker);
     assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), true);
-    assert.equal(picker.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), true);
     assert.equal(isModalSuspended(popup), true);
 
     edit.hidden = false;
     stack.notify(edit);
     assert.equal(edit.hasAttribute(MODAL_HANDOFF_ATTR), true);
-    assert.equal(edit.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), true);
     edit.hidden = true;
     stack.notify(edit);
     picker.hidden = true;
     stack.notify(picker);
     assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), false);
-    assert.equal(picker.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), false);
 
     popup.hidden = true;
     edit.hidden = false;
     stack.notify(popup, edit);
     assert.equal(edit.hasAttribute(MODAL_HANDOFF_ATTR), true);
-    assert.equal(edit.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), true);
 
     edit.hidden = true;
     picker.hidden = false;
     stack.notify(edit, picker);
     assert.equal(edit.hasAttribute(MODAL_HANDOFF_ATTR), false);
-    assert.equal(edit.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), false);
     assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), true);
-    assert.equal(picker.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), true);
 
     stack.cleanup();
     assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), false);
-    assert.equal(picker.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), false);
   });
 
   it("shows the most recently opened dialog and resumes the previous one with its focus", () => {
@@ -113,7 +103,6 @@ describe("modal stack", () => {
     stack.notify(override, date);
     assert.equal(date.hasAttribute(MODAL_ACTIVE_ATTR), true);
     assert.equal(date.hasAttribute(MODAL_HANDOFF_ATTR), true);
-    assert.equal(date.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), false);
     assert.equal(isModalSuspended(task), true);
     assert.equal(isModalSuspended(override), true);
 

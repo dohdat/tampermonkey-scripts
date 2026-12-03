@@ -514,7 +514,10 @@ describe("app shell layout", () => {
       css.includes('[data-test-skedpal="calendar-event-modal-complete-btn"]{position:relative;overflow:visible;border-color:transparent!important;background:transparent;color:var(--color-slate-400);box-shadow:none;opacity:.8}')
     );
     assert.ok(
-      css.includes('.task-complete-btn:disabled,[data-test-skedpal="calendar-event-modal-complete-btn"]:disabled{cursor:not-allowed;color:var(--color-slate-500);opacity:.32;pointer-events:auto}')
+      css.includes('[data-test-skedpal="calendar-event-modal-complete-btn"]:disabled{pointer-events:auto;cursor:not-allowed;color:var(--color-slate-500);opacity:.32}')
+    );
+    assert.ok(
+      css.includes('[data-test-skedpal="calendar-event-modal-complete-btn"]:disabled:hover{background:transparent;color:var(--color-slate-300);opacity:.85}')
     );
     assert.ok(
       css.includes('[data-test-skedpal="calendar-event-modal-complete-btn"]:hover .task-complete-btn__icon--hover,')

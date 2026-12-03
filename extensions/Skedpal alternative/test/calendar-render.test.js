@@ -841,6 +841,7 @@ describe("calendar render", () => {
     assert.strictEqual(hoverIcons.length, 1);
     assert.ok(defaultIcons[0].className.includes("calendar-event-complete__icon--default"));
     assert.ok(hoverIcons[0].className.includes("calendar-event-complete__icon--hover"));
+    assert.match(hoverIcons[0].innerHTML, /<circle\b/);
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 
@@ -864,6 +865,9 @@ describe("calendar render", () => {
     assert.strictEqual(complete.disabled, true);
     assert.strictEqual(complete.attributes["aria-disabled"], "true");
     assert.strictEqual(complete.attributes["data-skedpal-tooltip"], "Complete every checklist item first");
+    const hoverIcon = findByTestId(complete, "calendar-event-complete-icon-hover")[0];
+    assert.match(hoverIcon.innerHTML, /data-test-skedpal="checkbox-blocked-icon"/);
+    assert.match(hoverIcon.innerHTML, /<circle\b[^>]*><\/circle><path d="M5 15L15 5"/);
   });
 
   it("links same-day schedule group events with card-edge connectors", async () => {

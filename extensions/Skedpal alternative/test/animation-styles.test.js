@@ -269,4 +269,12 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-event-complete__icon{display:inline-flex;align-items:center;justify-content:center;transition:opacity var(--motion-base) ease}"));
     assert.ok(!css.includes(".calendar-event-complete__icon--hover{position:absolute;inset:0;opacity:0;transform:scale(.72)}"));
   });
+
+  it("reveals the disabled completion icon without button chrome when hovering its calendar event", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.ok(css.includes(".calendar-event:hover .calendar-event-complete:disabled .calendar-event-complete__icon--default{opacity:0}"));
+    assert.ok(css.includes(".calendar-event:hover .calendar-event-complete:disabled .calendar-event-complete__icon--hover{opacity:1}"));
+    assert.ok(css.includes(".calendar-event:hover .calendar-event-complete:disabled{opacity:.85;pointer-events:auto;color:var(--color-slate-300);border-color:transparent;background:transparent}"));
+  });
 });

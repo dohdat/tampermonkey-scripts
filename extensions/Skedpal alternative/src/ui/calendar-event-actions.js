@@ -1,6 +1,7 @@
 import {
   DELETE_ACTION_LABEL,
   INDEX_NOT_FOUND,
+  checkboxBlockedIconSvg,
   checkboxCheckedIconSvg,
   checkboxIconSvg,
   completionHistoryIconSvg,
@@ -50,13 +51,14 @@ const CALENDAR_EVENT_ACTION_ICON_MAP = Object.freeze({
   collapse: { iconSvg: eyeOffIconSvg, tooltip: "Collapse on calendar" }
 });
 
-function buildCalendarEventCompleteIconMarkup(checked = false) {
+function buildCalendarEventCompleteIconMarkup(checked = false, disabled = false) {
   if (checked) {
     return `<span class="task-complete-btn__icon task-complete-btn__icon--checked" data-test-skedpal="calendar-event-modal-complete-icon-checked" aria-hidden="true">${checkboxCheckedIconSvg}</span>`;
   }
+  const hoverIcon = disabled ? checkboxBlockedIconSvg : checkboxCheckedIconSvg;
   return [
     `<span class="task-complete-btn__icon task-complete-btn__icon--default" data-test-skedpal="calendar-event-modal-complete-icon-default" aria-hidden="true">${checkboxIconSvg}</span>`,
-    `<span class="task-complete-btn__icon task-complete-btn__icon--hover" data-test-skedpal="calendar-event-modal-complete-icon-hover" aria-hidden="true">${checkboxCheckedIconSvg}</span>`
+    `<span class="task-complete-btn__icon task-complete-btn__icon--hover" data-test-skedpal="calendar-event-modal-complete-icon-hover" aria-hidden="true">${hoverIcon}</span>`
   ].join("");
 }
 
@@ -85,7 +87,7 @@ export function setCalendarEventCompleteButtonState(buttons = [], checked = fals
   const completeButton = buttons.find((button) => button?.dataset?.calendarEventAction === "complete");
   if (!completeButton) {return;}
   const disabled = Boolean(options.disabled && !checked);
-  completeButton.innerHTML = buildCalendarEventCompleteIconMarkup(Boolean(checked));
+  completeButton.innerHTML = buildCalendarEventCompleteIconMarkup(Boolean(checked), disabled);
   completeButton.classList?.toggle?.("calendar-event-modal__complete-btn--checked", Boolean(checked));
   completeButton.setAttribute?.("aria-pressed", checked ? "true" : "false");
   completeButton.disabled = disabled;

@@ -476,15 +476,18 @@ describe("calendar event modal", () => {
 
     openCalendarEventModal(eventMeta);
 
+    const completeAction = getActionButton(refs, "complete");
     assert.strictEqual(refs.complete.disabled, true);
-    assert.strictEqual(getActionButton(refs, "complete").disabled, true);
-    assert.strictEqual(getActionButton(refs, "complete").attributes["data-skedpal-tooltip"], "Complete every checklist item first");
+    assert.strictEqual(completeAction.disabled, true);
+    assert.strictEqual(completeAction.attributes["data-skedpal-tooltip"], "Complete every checklist item first");
+    assert.match(completeAction.innerHTML, /calendar-event-modal-complete-icon-hover[^>]*><svg data-test-skedpal="checkbox-blocked-icon"/);
 
     state.tasksCache[0].notes = "[x] Milk\n[x] Prune juice";
     openCalendarEventModal(eventMeta);
 
     assert.strictEqual(refs.complete.disabled, false);
     assert.strictEqual(getActionButton(refs, "complete").disabled, false);
+    assert.doesNotMatch(getActionButton(refs, "complete").innerHTML, /checkbox-blocked-icon/);
   });
 
   it("opens and closes the task modal and releases deferred checklist titles", async () => {

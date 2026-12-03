@@ -16,6 +16,7 @@ import {
   TWO_FIFTY_FIVE,
   pinActiveIconSvg,
   pinIconSvg,
+  checkboxBlockedIconSvg,
   checkboxCheckedIconSvg,
   checkboxIconSvg,
   streakIconSvg
@@ -206,7 +207,7 @@ function buildCompleteButton(event) {
   completeBtn.appendChild(
     buildCalendarCompleteIcon(
       "calendar-event-complete-icon-hover",
-      checkboxCheckedIconSvg,
+      completionBlocked ? checkboxBlockedIconSvg : checkboxCheckedIconSvg,
       "calendar-event-complete__icon--hover"
     )
   );

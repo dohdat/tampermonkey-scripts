@@ -310,7 +310,7 @@ describe("task form attachments", () => {
     }
   });
 
-  it("renders saved thumbnails in attachment order and opens the selected image", async () => {
+  it("reserves thumbnail slots before storage resolves and opens the selected image after loading", async () => {
     const task = { id: "task-form-preview", imageIds: ["form-preview-b", "form-preview-a"] };
     const dataUrl = "data:image/png;base64,dGVzdA==";
     await saveTaskImage({ id: "form-preview-a", taskId: task.id, name: "a.png", dataUrl });
@@ -322,8 +322,16 @@ describe("task form attachments", () => {
     const cleanup = setupTaskFormAttachments();
 
     try {
-      await renderTaskFormAttachments(task);
       const thumbnails = domRefs.taskFormAttachmentThumbnails;
+      const loading = renderTaskFormAttachments(task);
+      assert.strictEqual(thumbnails.children.length, task.imageIds.length);
+      for (const slot of thumbnails.children) {
+        assert.strictEqual(slot.tagName, "SPAN");
+        assert.strictEqual(slot.className, "task-form-attachments__thumbnail");
+        assert.strictEqual(slot.dataset.testSkedpal, "task-form-attachment-thumbnail-placeholder");
+        assert.strictEqual(slot.attributes["aria-hidden"], "true");
+      }
+      await loading;
       const [first, second] = thumbnails.children;
       assert.deepStrictEqual(thumbnails.children.map((button) => button.dataset.taskImageId), task.imageIds);
       assert.match(first.children[0].src, /^data:image\/svg\+xml/);
@@ -344,6 +352,7 @@ describe("task form attachments", () => {
     const task = { id: "task-form-preview-close", imageIds: ["form-preview-close"] };
     await saveTaskImage({ id: "form-preview-close", taskId: task.id, name: "close.png" });
     const pending = renderTaskFormAttachments(task);
+    assert.strictEqual(domRefs.taskFormAttachmentThumbnails.children.length, 1);
     clearTaskFormAttachmentThumbnails();
     await pending;
     assert.deepStrictEqual(domRefs.taskFormAttachmentThumbnails.children, []);

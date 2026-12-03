@@ -57,6 +57,8 @@ export function buildTaskImageViewerSettings(globals) {
     showZoomInOutIcons: true,
     mode: "lg-fade",
     easing: "ease-out",
+    // The viewer has a transparent backdrop and fades its panel in CSS.
+    backdropDuration: 0,
     speed: animate ? TASK_IMAGE_VIEWER_SLIDE_MOTION_MS : 0,
     slideDelay: 0,
     zoomFromOrigin: false,

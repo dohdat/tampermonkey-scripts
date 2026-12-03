@@ -13,27 +13,33 @@ function readProjectFile(...segments) {
 }
 
 describe("tooltip layout styles", () => {
+  it("loads the local Popper and Tippy scripts in order with the selected animation", () => {
+    const html = readProjectFile("pages", "index.html");
+    const popper = html.indexOf('src="../vendor/tippy-6.3.7/popper-2.11.8.min.js"');
+    const tippy = html.indexOf('src="../vendor/tippy-6.3.7/tippy.umd.min.js"');
+    assert.ok(popper >= 0 && popper < tippy);
+    assert.ok(tippy < html.indexOf('src="../src/ui/page.js"'));
+    assert.match(html, /href="\.\.\/vendor\/tippy-6\.3\.7\/tippy\.css"/u);
+    assert.match(html, /href="\.\.\/vendor\/tippy-6\.3\.7\/shift-away-subtle\.css"/u);
+  });
+
   it("uses the shared compact radius and dark modal surface", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(
-      css.includes(".ui-tooltip{position:fixed;left:0;top:0;z-index:var(--z-tooltip);max-width:min(240px,calc(100vw - var(--space-2)));padding:var(--space-0-45) var(--space-0-65);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--radius-ui-sm);background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));")
-    );
-    assert.ok(
-      css.includes(".ui-tooltip__arrow{position:absolute;left:var(--skedpal-tooltip-arrow-left,50%);width:var(--size-10px);height:var(--size-10px);border-radius:var(--size-2px);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);background:var(--color-slate-900);")
-    );
+    assert.match(css, /\.tippy-box\[data-theme="skedpal"\]\{[^}]*border-radius:var\(--radius-ui-sm\);background:var\(--color-slate-900\)/u);
+    assert.ok(css.includes('.tippy-box[data-theme="skedpal"] .tippy-arrow{color:var(--color-slate-900)}'));
   });
 
   it("hides tooltips immediately while a select picker is open", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(":root:has(select:open) .ui-tooltip{opacity:0;visibility:hidden;transition:none}"));
+    assert.ok(css.includes(':root:has(select:open) [data-test-skedpal="ui-tooltip"]{visibility:hidden!important}'));
   });
 
   it("keeps popover tooltips anchored to their calculated coordinates and shows their arrow", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".ui-tooltip[popover]{right:auto;bottom:auto;margin:0;overflow:visible}"));
+    assert.ok(css.includes('[data-test-skedpal="ui-tooltip"][popover]{inset:auto;margin:0;padding:0;border:0;background:transparent;overflow:visible}'));
   });
 
   it("does not keep the removed modal notes editor toolbar styles", () => {

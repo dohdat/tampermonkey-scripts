@@ -1,4 +1,5 @@
 import { parse as chronoParse } from "../../vendor/chrono-node/locales/en/index.js";
+import { TIME_UNITS_PATTERN } from "../../vendor/chrono-node/locales/en/constants.js";
 import {
   MS_PER_DAY,
   ONE,
@@ -22,6 +23,15 @@ export { formatLocalDateInputValue };
 
 const TITLE_START_KEYWORDS = /\b(from|start|starting|begin|beginning|after)\s*$/i;
 const TITLE_DEADLINE_KEYWORDS = /\b(by|due|until|before|deadline)\s*$/i;
+const BARE_DURATION = new RegExp(`^${TIME_UNITS_PATTERN}$`, "iu");
+
+function isDescriptiveDuration(title, { index, text }) {
+  const followingText = title.slice(index + text.length).trimStart();
+  if (!/^\p{L}/u.test(followingText) || !BARE_DURATION.test(text)) {return false;}
+  const precedingText = title.slice(0, index);
+  return !TITLE_START_KEYWORDS.test(precedingText) && !TITLE_DEADLINE_KEYWORDS.test(precedingText);
+}
+
 function resolveTitleDateIntent(rawTitle, matchIndex, matchText) {
   if (!rawTitle || !matchText || !Number.isFinite(matchIndex)) {return "deadline";}
   const before = rawTitle.slice(0, matchIndex).toLowerCase();
@@ -35,9 +45,9 @@ function resolveReferenceDate(options) {
 }
 
 function getChronoMatch(title, referenceDate) {
-  const results = chronoParse(title, referenceDate, { forwardDate: true }) || [];
-  if (!results.length) {return null;}
-  const [result] = results;
+  const result = chronoParse(title, referenceDate, { forwardDate: true })
+    .find((match) => !isDescriptiveDuration(title, match));
+  if (!result) {return null;}
   const matchText = result?.text || "";
   /* c8 ignore next 3 */
   const matchIndex = Number.isFinite(result?.index)

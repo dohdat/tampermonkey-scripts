@@ -11,6 +11,7 @@ vendor/
 !extensions/Skedpal alternative/vendor/
 extensions/Skedpal alternative/vendor/*
 !extensions/Skedpal alternative/vendor/sortable.esm.js
+!extensions/Skedpal alternative/vendor/tippy-6.3.7/
 !extensions/Skedpal alternative/vendor/tiny-editor/
 extensions/Skedpal alternative/vendor/tiny-editor/*
 !extensions/Skedpal alternative/vendor/tiny-editor/bundle.js

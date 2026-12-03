@@ -4,6 +4,7 @@ import { setTaskFormPropertyLayout } from "./task-form-property-layout.js";
 import { focusTaskNotesEditor } from "./tasks/task-notes.js";
 import { closeTaskCustomSelectMenus } from "./tasks/task-custom-select.js";
 import { clearTaskFormAttachmentThumbnails } from "./tasks/task-form-attachments.js";
+import { syncTaskTitleParserPreviewLayout } from "./tasks/task-title-parser-preview.js";
 
 function getTaskFormRefs() {
   return {
@@ -104,6 +105,7 @@ export function openTaskForm(options = {}) {
     taskToggle.textContent = "Add task";
   }
   setTaskFormBodyLockState(taskFormWrap, options);
+  syncTaskTitleParserPreviewLayout(domRefs.taskTitleInput, domRefs.taskTitleConversionPreview);
   if (options.focusImmediately === true) {
     focusTaskFormTarget(focusTarget);
     return;

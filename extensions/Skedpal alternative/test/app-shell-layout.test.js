@@ -343,24 +343,27 @@ describe("app shell layout", () => {
     assert.match(picker, /<\/section>\s*<\/div>\s*<div class="task-modal__actions" data-test-skedpal="date-picker-footer"/);
   });
 
-  it("keeps the image viewer canvas and controls quiet while preserving zoom sizing", () => {
+  it("frames the image viewer and fits attachments between the toolbar and footer", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.match(css, /\.task-image-viewer-gallery \.lg-backdrop\{background:transparent;backdrop-filter:none\}/);
-    assert.match(css, /\.task-image-viewer-gallery \.lg-outer,\.task-image-viewer-gallery \.lg-item\{background:transparent\}/);
-    assert.doesNotMatch(css, /\.task-image-viewer-gallery \.lg-content\{[^}]*border:/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-backdrop\{background:transparent;backdrop-filter:none;transition:none\}/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-outer\{[^}]*inset:var\(--viewer-frame-gutter\) 0[^}]*margin-inline:auto[^}]*grid-template-rows:auto minmax\(0,1fr\) auto[^}]*background:var\(--color-slate-900\)[^}]*transition:opacity var\(--motion-ui\) ease-out/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-outer\.lg-fullscreen-on\{inset:0;width:100%;border:0;border-radius:0\}/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-content\{\s*grid-row:2;position:relative;inset:auto!important;min-width:0;min-height:0[^}]*overflow:hidden[^}]*background:var\(--color-slate-980\)/);
+    assert.match(css, /\.lg-outer:not\(\.lg-single-item\) \.lg-inner\{\s*inset-inline:calc\(var\(--viewer-arrow-size\) \+ 2 \* var\(--viewer-arrow-inset\)\);width:auto/);
+    assert.match(css, /\.lg-outer:not\(\.lg-single-item\) \.lg-inner\{\s*inset-inline:0;bottom:calc\(var\(--viewer-arrow-size\) \+ 2 \* var\(--viewer-arrow-inset\)\)/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-components\{\s*grid-row:3;position:relative;inset:auto/);
     assert.match(css, /\.task-image-viewer-gallery \.lg-object\{[^}]*max-width:100%!important;max-height:100%!important/);
     assert.match(css, /\.task-image-viewer-gallery \.lg-img-wrap,[^{]+\{[^}]*align-items:center!important;justify-content:center!important/);
     assert.doesNotMatch(css, /\.task-image-viewer-gallery \.lg-zoomed \.lg-current/);
-    assert.match(css, /\.task-image-viewer-gallery \.lg-toolbar\{[^}]*justify-content:flex-end[^}]*background:none\}/);
-    assert.match(css, /--viewer-toolbar-control-size:calc\(var\(--size-24px\) \+ var\(--size-20px\)\)/);
+    assert.match(css, /\.task-image-viewer-gallery \.lg-toolbar\{\s*grid-row:1;position:relative[^}]*justify-content:flex-end[^}]*background:var\(--color-slate-900\)/);
+    assert.match(css, /--viewer-toolbar-control-size:var\(--space-2-4\)/);
     assert.match(css, /\.lg-toolbar \.lg-icon\{\s*width:var\(--viewer-toolbar-control-size\);height:var\(--viewer-toolbar-control-size\)/);
-    assert.match(css, /--viewer-toolbar-icon-size:calc\(var\(--size-20px\) \+ var\(--size-2px\)\)/);
+    assert.match(css, /--viewer-toolbar-icon-size:var\(--size-18px\)/);
     assert.match(css, /\.task-image-viewer__custom-btn-icon svg\{\s*width:var\(--viewer-toolbar-icon-size\);height:var\(--viewer-toolbar-icon-size\)/);
-    assert.match(css, /\.lg-content\{top:calc\(var\(--viewer-toolbar-control-size\) \+ 2 \* var\(--viewer-toolbar-padding-block\)/);
     assert.match(css, /\.task-image-viewer-gallery \.lg-single-item :is\(\.lg-counter,\.lg-toolbar \.task-image-viewer__custom-btn--delete-all\)\{display:none\}/);
-    assert.match(css, /--viewer-arrow-size:var\(--size-60px\)/);
-    assert.match(css, /--viewer-arrow-icon-size:var\(--size-30px\)/);
+    assert.match(css, /--viewer-arrow-size:var\(--space-2-5\)/);
+    assert.match(css, /--viewer-arrow-icon-size:var\(--size-24px\)/);
     assert.match(css, /:is\(\.lg-prev,\.lg-next\)\{[^}]*width:var\(--viewer-arrow-size\);height:var\(--viewer-arrow-size\)[^}]*font-size:var\(--viewer-arrow-icon-size\)/);
     assert.match(css, /\.lg-single-item :is\(\.lg-prev,\.lg-next\)\{display:none\}/);
   });

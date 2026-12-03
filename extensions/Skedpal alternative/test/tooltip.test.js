@@ -1,5 +1,6 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
+import { createTippyStub } from "./support/tippy-stub.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -9,31 +10,9 @@ class FakeElement {
     this.ownerDocument = null;
     this.attributes = {};
     this.dataset = {};
-    this.textContent = "";
-    this.className = "";
-    this.style = {
-      setProperty: (name, value) => {
-        this.style[name] = value;
-      }
-    };
-    this._classSet = new Set();
-    this.classList = {
-      add: (...names) => names.forEach((name) => this._classSet.add(name)),
-      remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
-      contains: (name) => this._classSet.has(name)
-    };
-    this.offsetWidth = 140;
-    this.offsetHeight = 38;
     this.clientWidth = 140;
     this.clientHeight = 38;
-    this._rect = {
-      left: 100,
-      top: 60,
-      width: 32,
-      height: 32,
-      right: 132,
-      bottom: 92
-    };
+    this._rect = { left: 100, top: 60, width: 32, height: 32, right: 132, bottom: 92 };
   }
 
   appendChild(child) {
@@ -58,13 +37,6 @@ class FakeElement {
 
   setAttribute(name, value) {
     this.attributes[name] = String(value);
-    if (name === "class") {
-      this.className = String(value);
-      this._classSet = new Set(String(value).split(/\s+/).filter(Boolean));
-    }
-    if (name === "id") {
-      this.id = String(value);
-    }
     if (name.startsWith("data-")) {
       const key = name
         .slice(5)
@@ -104,7 +76,6 @@ class FakeElement {
 
 function createDocumentStub() {
   const body = new FakeElement("body");
-  const elementsById = new Map();
   const handlers = {};
   const doc = {
     body,
@@ -124,26 +95,21 @@ function createDocumentStub() {
     _dispatch: (type, event) => {
       (handlers[type] || []).forEach((handler) => handler(event));
     },
-    getElementById: (id) => elementsById.get(id) || null,
     querySelector: () => null,
-    querySelectorAll: () => []
+    querySelectorAll: () => [],
+    pointerTarget: null,
+    elementFromPoint: () => doc.pointerTarget,
+    _movePointer: (target) => {
+      doc.pointerTarget = target;
+      doc._dispatch("mousemove", { target, movementX: 1, movementY: 0, clientX: 110, clientY: 72 });
+    },
+    _focusWithKeyboard: (target) => {
+      doc._dispatch("keydown", { key: "Tab" });
+      doc._dispatch("focusin", { target });
+      doc._dispatch("keyup", { key: "Tab" });
+    }
   };
   body.ownerDocument = doc;
-  const originalAppendChild = body.appendChild.bind(body);
-  body.appendChild = (child) => {
-    const appended = originalAppendChild(child);
-    if (child.id) {
-      elementsById.set(child.id, child);
-    }
-    return appended;
-  };
-  const originalRemoveChild = body.removeChild.bind(body);
-  body.removeChild = (child) => {
-    if (child.id) {
-      elementsById.delete(child.id);
-    }
-    return originalRemoveChild(child);
-  };
   return doc;
 }
 
@@ -176,8 +142,10 @@ describe("tooltip controller", () => {
   let dismissTooltipUntilInteraction = null;
   let restoreFocusWithoutTooltip = null;
   let flushTimers = null;
+  let renderer;
 
   beforeEach(async () => {
+    renderer = createTippyStub();
     global.document = createDocumentStub();
     global.window = createWindowStub();
     let nextTimerId = 0;
@@ -197,7 +165,7 @@ describe("tooltip controller", () => {
     };
     const tooltipModule = await import(`../src/ui/tooltip.js?test=${Date.now()}`);
     cleanupTooltipController = tooltipModule.cleanupTooltipController;
-    initTooltipController = tooltipModule.initTooltipController;
+    initTooltipController = () => tooltipModule.initTooltipController(renderer.create);
     dismissTooltipUntilInteraction = tooltipModule.dismissTooltipUntilInteraction;
     restoreFocusWithoutTooltip = tooltipModule.restoreFocusWithoutTooltip;
   });
@@ -215,66 +183,71 @@ describe("tooltip controller", () => {
     button.setAttribute("title", "Previous week");
     global.document.body.appendChild(button);
     const cleanup = initTooltipController();
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
     assert.strictEqual(button.getAttribute("title"), null);
     assert.strictEqual(button.dataset.skedpalTooltipTitle, "Previous week");
 
     for (const exit of ["mouseout", "keydown", "pointerdown"]) {
-      global.document._dispatch("mousemove", { target: button });
-      assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+      global.document._movePointer(button);
+      assert.strictEqual(renderer.visible, false);
       assert.strictEqual(button.getAttribute("title"), null);
       flushTimers();
-      assert.strictEqual(tooltip.children[0].textContent, "Previous week");
-      assert.strictEqual(tooltip.classList.contains("ui-tooltip--visible"), true);
+      assert.strictEqual(renderer.content, "Previous week");
+      assert.strictEqual(renderer.visible, true);
       global.document._dispatch(exit, { target: button, key: "Escape", relatedTarget: null });
       flushTimers();
-      assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+      assert.strictEqual(renderer.visible, false);
       assert.strictEqual(button.getAttribute("title"), null);
     }
 
     global.document._dispatch("keydown", { key: "Tab" });
     global.document._dispatch("focusin", { target: button });
-    assert.strictEqual(tooltip.children[0].textContent, "Previous week");
+    assert.strictEqual(renderer.content, "Previous week");
     global.window._dispatch("blur");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
     cleanup();
     assert.strictEqual(button.getAttribute("title"), null);
   });
 
-  it("promotes tooltips inside a native popover and restores ordinary tooltips after dismissal", () => {
+  it("uses Tippy's manual trigger and promotes tooltips above native popovers", () => {
     const { body } = global.document;
     const panel = body.appendChild(global.document.createElement("div"));
     const addLink = panel.appendChild(global.document.createElement("button"));
-    const editTask = body.appendChild(global.document.createElement("button"));
     addLink.setAttribute("aria-label", "Add link");
-    editTask.setAttribute("aria-label", "Edit task");
     addLink.closest = (selector) => selector === ":popover-open, dialog:modal" ? panel : null;
-    editTask.closest = () => null;
     initTooltipController();
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    let open = false;
-    tooltip.matches = (selector) => selector === ":popover-open" && open;
-    tooltip.showPopover = () => {
-      assert.equal(tooltip.getAttribute("popover"), "manual");
-      assert.equal(tooltip.parentElement, panel);
-      open = true;
-    };
-    tooltip.hidePopover = () => { open = false; };
-
-    global.document._dispatch("mousemove", { target: addLink });
+    global.document._movePointer(addLink);
     flushTimers();
-    assert.equal(tooltip.children[0].textContent, "Add link");
-    assert.equal(open, true);
-    global.document._dispatch("mouseout", { target: addLink, relatedTarget: null });
-    flushTimers();
-    assert.equal(open, false);
-    assert.equal(tooltip.getAttribute("aria-hidden"), "true");
 
-    global.document._dispatch("focusin", { target: editTask });
-    assert.equal(tooltip.children[0].textContent, "Edit task");
-    assert.equal(tooltip.parentElement, body);
-    assert.equal(tooltip.getAttribute("popover"), null);
-    assert.equal(tooltip.getAttribute("aria-hidden"), "false");
+    const { props } = renderer.latest;
+    assert.equal(props.trigger, "manual");
+    assert.equal(props.animation, "shift-away-subtle");
+    assert.equal(props.allowHTML, false);
+    assert.equal(props.appendTo(), panel);
+
+    const popper = global.document.createElement("div");
+    const label = global.document.createElement("div");
+    popper.querySelector = () => label;
+    popper.matches = () => false;
+    popper.showPopover = () => { assert.equal(popper.getAttribute("popover"), "manual"); };
+    let updates = 0;
+    const popperInstance = { forceUpdate: () => { updates += 1; } };
+    props.onCreate({ popper });
+    props.onMount({ popper, popperInstance });
+    assert.equal(popper.getAttribute("data-test-skedpal"), "ui-tooltip");
+    assert.equal(label.getAttribute("data-test-skedpal"), "ui-tooltip-label");
+    assert.equal(updates, 1);
+    props.onHidden({ popper });
+    assert.equal(popper.getAttribute("popover"), null);
+
+    const editTask = body.appendChild(global.document.createElement("button"));
+    editTask.setAttribute("aria-label", "Edit task");
+    const first = renderer.latest;
+    global.document._focusWithKeyboard(editTask);
+    assert.equal(first.destroyed, true);
+    assert.equal(renderer.latest.props.appendTo(), body);
+    renderer.latest.props.onMount({ popper, popperInstance });
+    assert.equal(updates, 1);
+    assert.equal(renderer.content, "Edit task");
   });
 
   it("converts titles on inserted controls and updates a visible tooltip when its title changes", () => {
@@ -294,9 +267,8 @@ describe("tooltip controller", () => {
     button.setAttribute("title", "Copy");
     observer.deliver([{ type: "childList", addedNodes: [container] }]);
     assert.strictEqual(button.getAttribute("title"), null);
-    global.document._dispatch("focusin", { target: button });
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.strictEqual(tooltip.children[0].textContent, "Copy");
+    global.document._focusWithKeyboard(button);
+    assert.strictEqual(renderer.content, "Copy");
 
     const updateTitle = (title) => {
       button.setAttribute("title", title);
@@ -304,10 +276,10 @@ describe("tooltip controller", () => {
     };
     updateTitle("Copied");
     assert.strictEqual(button.getAttribute("title"), null);
-    assert.strictEqual(tooltip.children[0].textContent, "Copied");
+    assert.strictEqual(renderer.content, "Copied");
     updateTitle("");
     assert.strictEqual(button.getAttribute("data-skedpal-tooltip-title"), null);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
     cleanup();
     assert.strictEqual(observer.disconnected, true);
   });
@@ -323,9 +295,8 @@ describe("tooltip controller", () => {
     button.setAttribute("data-skedpal-tooltip", "Current label");
     initTooltipController();
 
-    global.document._dispatch("focusin", { target: button });
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.strictEqual(tooltip.children[0].textContent, "Current label");
+    global.document._focusWithKeyboard(button);
+    assert.strictEqual(renderer.content, "Current label");
     assert.strictEqual(button.getAttribute("title"), null);
     assert.strictEqual(iframe.getAttribute("title"), "Embedded preview");
     assert.strictEqual(abbr.getAttribute("title"), "Estimated time of arrival");
@@ -338,19 +309,16 @@ describe("tooltip controller", () => {
     button.textContent = ">";
     global.document.body.appendChild(button);
 
-    global.document._dispatch("focusin", { target: button });
+    global.document._focusWithKeyboard(button);
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.children[0].textContent, "Next period");
-    assert.strictEqual(tooltip.dataset.placement, "top");
+    assert.strictEqual(renderer.content, "Next period");
 
     global.document._dispatch("focusout", {
       target: button,
       relatedTarget: null
     });
 
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("does not show a focus tooltip immediately after clicking a control", () => {
@@ -363,15 +331,13 @@ describe("tooltip controller", () => {
     global.document._dispatch("focusin", { target: button });
     global.document._dispatch("click", { target: button });
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
     global.document._dispatch("keydown", { key: "Tab" });
     global.document._dispatch("focusin", { target: button });
 
-    assert.strictEqual(tooltip.children[0].textContent, "Sort tasks");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Sort tasks");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("restores focus without showing a tooltip until pointer movement or Tab", () => {
@@ -379,7 +345,6 @@ describe("tooltip controller", () => {
     const button = global.document.createElement("button");
     button.setAttribute("aria-label", "Open search");
     global.document.body.appendChild(button);
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
 
     button.focus = (options) => {
       assert.deepStrictEqual(options, { preventScroll: true });
@@ -388,16 +353,16 @@ describe("tooltip controller", () => {
     restoreFocusWithoutTooltip(button);
     global.document._dispatch("mouseover", { target: button });
     flushTimers();
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
-    global.document._dispatch("mousemove", { target: button });
+    global.document._movePointer(button);
     flushTimers();
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, true);
 
     dismissTooltipUntilInteraction(button);
     global.document._dispatch("keydown", { key: "Tab" });
     global.document._dispatch("focusin", { target: button });
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("shows click-enabled help after pointer focus suppression and hides it on blur", () => {
@@ -412,18 +377,17 @@ describe("tooltip controller", () => {
     global.document._dispatch("focusin", { target: button });
     global.document._dispatch("click", { target: icon });
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.strictEqual(tooltip.children[0].textContent, "Sets the zone for new tasks.");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Sets the zone for new tasks.");
+    assert.strictEqual(renderer.visible, true);
 
     global.document._dispatch("focusout", { target: button, relatedTarget: null });
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
     cleanup();
     global.document._dispatch("click", { target: icon });
-    assert.strictEqual(global.document.getElementById("skedpal-ui-tooltip"), null);
+    assert.equal(renderer.latest.destroyed, true);
   });
 
-  it("clears click focus suppression when focus lands on a non-tooltip target", () => {
+  it("shows tooltips only after intentional keyboard focus navigation", () => {
     initTooltipController();
     const plain = global.document.createElement("div");
     const button = global.document.createElement("button");
@@ -435,10 +399,13 @@ describe("tooltip controller", () => {
     global.document._dispatch("focusin", { target: plain });
     global.document._dispatch("focusin", { target: button });
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.children[0].textContent, "Edit task");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, false);
+    global.document._dispatch("keydown", { key: "Tab", altKey: true });
+    global.document._dispatch("focusin", { target: button });
+    assert.strictEqual(renderer.visible, false);
+    global.document._focusWithKeyboard(button);
+    assert.strictEqual(renderer.content, "Edit task");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("supports explicit data tooltips on nested non-interactive targets", () => {
@@ -449,13 +416,11 @@ describe("tooltip controller", () => {
     card.appendChild(icon);
     global.document.body.appendChild(card);
 
-    global.document._dispatch("mouseover", { target: icon });
+    global.document._movePointer(icon);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.children[0].textContent, "Open quick actions");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Open quick actions");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("only shows overflow-gated tooltips when the measured target is clipped", () => {
@@ -475,19 +440,17 @@ describe("tooltip controller", () => {
     card.appendChild(title);
     global.document.body.appendChild(card);
 
-    global.document._dispatch("mouseover", { target: title });
+    global.document._movePointer(title);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
     title.scrollWidth = 180;
-    global.document._dispatch("mouseover", { target: title });
+    global.document._movePointer(title);
     flushTimers();
 
-    assert.strictEqual(tooltip.children[0].textContent, "Planning");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Planning");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("supports self overflow targets for clipped tooltip anchors", () => {
@@ -501,13 +464,11 @@ describe("tooltip controller", () => {
     badge.scrollHeight = 36;
     global.document.body.appendChild(badge);
 
-    global.document._dispatch("mouseover", { target: badge });
+    global.document._movePointer(badge);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.children[0].textContent, "Long badge label");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Long badge label");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("suppresses fallback tooltips when the overflow target cannot be measured", () => {
@@ -519,27 +480,9 @@ describe("tooltip controller", () => {
     card.setAttribute("data-skedpal-tooltip-overflow-target", "[data-test-skedpal='missing']");
     global.document.body.appendChild(card);
 
-    global.document._dispatch("focusin", { target: card });
+    global.document._focusWithKeyboard(card);
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
-  });
-
-  it("still shows tooltip text when an anchor cannot be positioned", () => {
-    initTooltipController();
-    const label = global.document.createElement("span");
-    label.setAttribute("data-skedpal-tooltip", "Static label");
-    label.getBoundingClientRect = null;
-    global.document.body.appendChild(label);
-
-    global.document._dispatch("mouseover", { target: label });
-    flushTimers();
-
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.children[0].textContent, "Static label");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("keeps the tooltip hidden when delayed hover payload is removed", () => {
@@ -548,13 +491,11 @@ describe("tooltip controller", () => {
     label.setAttribute("data-skedpal-tooltip", "Temporary label");
     global.document.body.appendChild(label);
 
-    global.document._dispatch("mouseover", { target: label });
+    global.document._movePointer(label);
     label.removeAttribute("data-skedpal-tooltip");
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("ignores aria-label tooltips for text inputs but allows role buttons", () => {
@@ -564,21 +505,19 @@ describe("tooltip controller", () => {
     textInput.setAttribute("aria-label", "Zone name");
     global.document.body.appendChild(textInput);
 
-    global.document._dispatch("focusin", { target: textInput });
+    global.document._focusWithKeyboard(textInput);
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
     const pseudoButton = global.document.createElement("div");
     pseudoButton.setAttribute("role", "button");
     pseudoButton.setAttribute("aria-label", "Role button");
     global.document.body.appendChild(pseudoButton);
 
-    global.document._dispatch("focusin", { target: pseudoButton });
+    global.document._focusWithKeyboard(pseudoButton);
 
-    assert.strictEqual(tooltip.children[0].textContent, "Role button");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Role button");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("skips tooltip rendering for inputs that opt out via data-skedpal-tooltip-ignore", () => {
@@ -588,11 +527,9 @@ describe("tooltip controller", () => {
     input.setAttribute("data-skedpal-tooltip-ignore", "true");
     global.document.body.appendChild(input);
 
-    global.document._dispatch("focusin", { target: input });
+    global.document._focusWithKeyboard(input);
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("skips tooltip rendering inside an ignored container", () => {
@@ -604,12 +541,10 @@ describe("tooltip controller", () => {
     container.appendChild(button);
     global.document.body.appendChild(container);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("supports aria-label tooltips on links with href values", () => {
@@ -619,12 +554,10 @@ describe("tooltip controller", () => {
     link.setAttribute("aria-label", "Open example");
     global.document.body.appendChild(link);
 
-    global.document._dispatch("focusin", { target: link });
+    global.document._focusWithKeyboard(link);
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.children[0].textContent, "Open example");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Open example");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("keeps the tooltip open while the pointer moves within the same target", () => {
@@ -635,69 +568,45 @@ describe("tooltip controller", () => {
     button.appendChild(child);
     global.document.body.appendChild(button);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    const initialLeft = tooltip.style.left;
-    button._rect.left = 180;
-    button._rect.right = 212;
 
     global.document._dispatch("mouseout", {
       target: button,
       relatedTarget: child
     });
-    global.document._dispatch("mouseover", { target: child });
+    global.document._movePointer(child);
 
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
-    assert.notStrictEqual(tooltip.style.left, initialLeft);
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("retargets an already visible tooltip immediately when hovering the next item", () => {
     initTooltipController();
     const first = global.document.createElement("button");
     first.setAttribute("data-skedpal-tooltip", "First action");
-    first._rect = {
-      left: 100,
-      top: 60,
-      width: 32,
-      height: 32,
-      right: 132,
-      bottom: 92
-    };
     const second = global.document.createElement("button");
     second.setAttribute("data-skedpal-tooltip", "Second action");
-    second._rect = {
-      left: 220,
-      top: 60,
-      width: 32,
-      height: 32,
-      right: 252,
-      bottom: 92
-    };
     global.document.body.appendChild(first);
     global.document.body.appendChild(second);
 
-    global.document._dispatch("mouseover", { target: first });
+    global.document._movePointer(first);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    const initialLeft = tooltip.style.left;
-    assert.strictEqual(tooltip.children[0].textContent, "First action");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "First action");
+    assert.strictEqual(renderer.visible, true);
 
     global.document._dispatch("mouseout", {
       target: first,
       relatedTarget: second
     });
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
-    assert.strictEqual(tooltip.children[0].textContent, "First action");
+    assert.strictEqual(renderer.visible, true);
+    assert.strictEqual(renderer.content, "First action");
 
-    global.document._dispatch("mouseover", { target: second });
+    global.document._movePointer(second);
 
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
-    assert.strictEqual(tooltip.children[0].textContent, "Second action");
-    assert.notStrictEqual(tooltip.style.left, initialLeft);
+    assert.strictEqual(renderer.visible, true);
+    assert.strictEqual(renderer.content, "Second action");
   });
 
   it("retargets nested action link tooltips on pointer movement", () => {
@@ -710,17 +619,16 @@ describe("tooltip controller", () => {
     card.appendChild(link);
     global.document.body.appendChild(card);
 
-    global.document._dispatch("mouseover", { target: card });
+    global.document._movePointer(card);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.strictEqual(tooltip.children[0].textContent, "Calendar title");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Calendar title");
+    assert.strictEqual(renderer.visible, true);
 
-    global.document._dispatch("mousemove", { target: link });
+    global.document._movePointer(link);
 
-    assert.strictEqual(tooltip.children[0].textContent, "Open in new tab");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Open in new tab");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("dismisses a new-tab link tooltip on click and keeps it closed when focus returns", () => {
@@ -731,21 +639,21 @@ describe("tooltip controller", () => {
     link.setAttribute("data-skedpal-tooltip", "Open in new tab");
     const icon = link.appendChild(global.document.createElement("span"));
     global.document.body.appendChild(link);
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
 
-    global.document._dispatch("focusin", { target: link });
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    global.document._focusWithKeyboard(link);
+    assert.strictEqual(renderer.visible, true);
     global.document._dispatch("click", { target: icon });
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
     global.window._dispatch("blur");
     global.document._dispatch("focusin", { target: link });
     global.document._dispatch("mouseover", { target: icon });
+    global.document._dispatch("mousemove", { target: icon, movementX: 0, movementY: 0 });
     flushTimers();
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
-    global.document._dispatch("mousemove", { target: icon });
+    global.document._movePointer(icon);
     flushTimers();
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, true);
   });
 
   it("hides and cancels hover tooltips when the browser tab loses focus", () => {
@@ -753,20 +661,41 @@ describe("tooltip controller", () => {
     const button = global.document.createElement("button");
     button.setAttribute("data-skedpal-tooltip", "Open task");
     global.document.body.appendChild(button);
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
+    global.document.hidden = true;
+    global.document._dispatch("visibilitychange", {});
+    flushTimers();
+    assert.strictEqual(renderer.visible, false);
+    global.document.hidden = false;
+    global.document._dispatch("visibilitychange", {});
+    global.document._dispatch("focusin", { target: button });
+    assert.strictEqual(renderer.visible, false);
+
+    global.document._movePointer(button);
     global.window._dispatch("blur");
     flushTimers();
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
-    global.document._dispatch("mousemove", { target: button });
+    global.document._movePointer(button);
     flushTimers();
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, true);
     global.window._dispatch("blur");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
     cleanup();
     assert.strictEqual(global.window._handlers.blur.length, 0);
+    assert.strictEqual(global.document._handlers.visibilitychange.length, 0);
+  });
+
+  it("checks the current hit target before showing a delayed hover tooltip", () => {
+    initTooltipController();
+    const button = global.document.body.appendChild(global.document.createElement("button"));
+    button.setAttribute("data-skedpal-tooltip", "Previous attachment");
+    global.document._movePointer(button);
+    global.document.pointerTarget = global.document.body;
+    flushTimers();
+
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("keeps the tooltip visible briefly while moving between list items", () => {
@@ -775,36 +704,27 @@ describe("tooltip controller", () => {
     first.setAttribute("data-skedpal-tooltip", "First task");
     const second = global.document.createElement("div");
     second.setAttribute("data-skedpal-tooltip", "Second task");
-    second._rect = {
-      left: 100,
-      top: 108,
-      width: 32,
-      height: 32,
-      right: 132,
-      bottom: 140
-    };
     global.document.body.appendChild(first);
     global.document.body.appendChild(second);
 
-    global.document._dispatch("mouseover", { target: first });
+    global.document._movePointer(first);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.strictEqual(tooltip.children[0].textContent, "First task");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "First task");
+    assert.strictEqual(renderer.visible, true);
 
     global.document._dispatch("mouseout", {
       target: first,
       relatedTarget: null
     });
 
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, true);
 
-    global.document._dispatch("mouseover", { target: second });
+    global.document._movePointer(second);
     flushTimers();
 
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
-    assert.strictEqual(tooltip.children[0].textContent, "Second task");
+    assert.strictEqual(renderer.visible, true);
+    assert.strictEqual(renderer.content, "Second task");
   });
 
   it("hides the tooltip after the pointer exit grace period", () => {
@@ -813,11 +733,10 @@ describe("tooltip controller", () => {
     button.setAttribute("data-skedpal-tooltip", "Create task");
     global.document.body.appendChild(button);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, true);
 
     global.document._dispatch("mouseout", {
       target: button,
@@ -825,7 +744,7 @@ describe("tooltip controller", () => {
     });
     flushTimers();
 
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("hides stale pointer tooltips when the pointer moves onto a non-tooltip target", () => {
@@ -836,16 +755,15 @@ describe("tooltip controller", () => {
     global.document.body.appendChild(button);
     global.document.body.appendChild(plain);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.strictEqual(tooltip.children[0].textContent, "Close bulk edit");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.content, "Close bulk edit");
+    assert.strictEqual(renderer.visible, true);
 
-    global.document._dispatch("mousemove", { target: plain });
+    global.document._movePointer(plain);
 
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("hides the tooltip on escape, pointerdown, and when the anchor is removed", () => {
@@ -854,54 +772,22 @@ describe("tooltip controller", () => {
     button.setAttribute("title", "Open notifications");
     global.document.body.appendChild(button);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
     global.document._dispatch("keydown", { key: "Escape" });
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     flushTimers();
     global.document._dispatch("pointerdown", { target: button });
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     flushTimers();
     global.document.body.removeChild(button);
     global.window._dispatch("scroll");
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
-  });
-
-  it("uses fallback sizing and bottom placement near the viewport edge", () => {
-    initTooltipController();
-    global.window.innerWidth = 100;
-    global.window.innerHeight = 100;
-
-    const button = global.document.createElement("button");
-    button.setAttribute("title", "Short");
-    button._rect = {
-      left: 12,
-      top: 4,
-      width: 20,
-      height: 20,
-      right: 32,
-      bottom: 24
-    };
-    global.document.body.appendChild(button);
-
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    tooltip.offsetWidth = 0;
-    tooltip.offsetHeight = 0;
-    tooltip.clientWidth = 0;
-    tooltip.clientHeight = 0;
-
-    global.document._dispatch("mouseover", { target: button });
-    flushTimers();
-
-    assert.strictEqual(tooltip.dataset.placement, "bottom");
-    assert.strictEqual(tooltip.style.left, "8px");
-    assert.ok(tooltip.style.top.endsWith("px"));
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("ignores non-tooltip targets and inert viewport events", () => {
@@ -909,43 +795,30 @@ describe("tooltip controller", () => {
     const plain = global.document.createElement("div");
     global.document.body.appendChild(plain);
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    global.document._dispatch("mouseover", { target: plain });
+    global.document._movePointer(plain);
     global.document._dispatch("focusin", { target: plain });
     global.document._dispatch("mouseout", { target: plain, relatedTarget: null });
     global.document._dispatch("focusout", { target: plain, relatedTarget: null });
     global.window._dispatch("resize");
 
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
   });
 
-  it("repositions on viewport changes and fully cleans up listeners and tooltip DOM", () => {
+  it("destroys the Tippy instance and removes delegated listeners on cleanup", () => {
     const cleanup = initTooltipController();
     const button = global.document.createElement("button");
     button.setAttribute("title", "Notifications");
-    button._rect = {
-      left: 20,
-      top: 12,
-      width: 32,
-      height: 32,
-      right: 52,
-      bottom: 44
-    };
     global.document.body.appendChild(button);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    global.window._dispatch("resize");
-    assert.ok(typeof tooltip.style.left === "string");
-    assert.ok(typeof tooltip.style.top === "string");
+    assert.ok(renderer.latest);
 
     cleanup();
 
-    assert.strictEqual(global.document.getElementById("skedpal-ui-tooltip"), null);
-    assert.strictEqual((global.document._handlers.mouseover || []).length, 0);
+    assert.equal(renderer.latest.destroyed, true);
+    assert.strictEqual((global.document._handlers.mousemove || []).length, 0);
     assert.strictEqual((global.window._handlers.resize || []).length, 0);
   });
 
@@ -959,16 +832,44 @@ describe("tooltip controller", () => {
     button.setAttribute("title", "Previous week");
     global.document.body.appendChild(button);
 
-    global.document._dispatch("mouseover", { target: button });
+    global.document._movePointer(button);
     global.document._dispatch("mouseout", {
       target: button,
       relatedTarget: null
     });
     flushTimers();
 
-    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
+  });
+
+  it("uses a virtual reference for a disabled control", () => {
+    const button = global.document.createElement("button");
+    button.setAttribute("disabled", "");
+    button.setAttribute("aria-label", "Complete every checklist item first");
+    global.document.body.appendChild(button);
+    initTooltipController();
+
+    global.document._movePointer(button);
+    flushTimers();
+    const { reference, props } = renderer.latest;
+    assert.notEqual(reference, button);
+    assert.equal(props.getReferenceClientRect.contextElement, button);
+    assert.deepEqual(props.getReferenceClientRect(), button.getBoundingClientRect());
+    assert.equal(renderer.visible, true);
+  });
+
+  it("respects the animation setting when showing and reusing a tooltip", () => {
+    const button = global.document.body.appendChild(global.document.createElement("button"));
+    button.setAttribute("aria-label", "Previous attachment");
+    global.document.documentElement = { dataset: { animationsEnabled: "false" } };
+    initTooltipController();
+    global.document._focusWithKeyboard(button);
+    assert.equal(renderer.latest.props.duration, 0);
+
+    global.document.documentElement.dataset.animationsEnabled = "true";
+    global.document._dispatch("focusout", { target: button });
+    global.document._focusWithKeyboard(button);
+    assert.ok(renderer.latest.props.duration > 0);
   });
 
   it("returns a no-op initializer when the document cannot host a tooltip", async () => {
@@ -985,7 +886,7 @@ describe("tooltip controller", () => {
     global.window = createWindowStub();
 
     const tooltipModule = await import(`../src/ui/tooltip.js?empty=${Date.now()}`);
-    const cleanup = tooltipModule.initTooltipController();
+    const cleanup = tooltipModule.initTooltipController(renderer.create);
 
     assert.strictEqual(typeof cleanup, "function");
     assert.doesNotThrow(() => cleanup());

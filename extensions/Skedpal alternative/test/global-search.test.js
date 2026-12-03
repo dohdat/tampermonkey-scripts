@@ -1,3 +1,4 @@
+import { createTippyStub } from "./support/tippy-stub.js";
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 import { CALENDAR_TASK_PATTERNS } from "../src/core/constants.js";
@@ -1851,11 +1852,11 @@ describe("global search", () => {
     const hoveredTask = new FakeElement("button");
     hoveredTask.setAttribute("data-skedpal-tooltip", "Calendar task behind search");
     fakeDocument.body.appendChild(hoveredTask);
-    initTooltipController();
+    const renderer = createTippyStub();
+    initTooltipController(renderer.create);
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Tab" }));
     fakeDocument.listeners.focusin({ target: hoveredTask });
-    const tooltip = fakeDocument.body.children.find((node) => node.id === "skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, true);
 
     const trigger = fakeDocument.createElement("button");
     trigger.setAttribute("aria-label", "Open search");
@@ -1873,12 +1874,12 @@ describe("global search", () => {
     trigger.listeners.click(createHandledEvent());
 
     assert.strictEqual(modal.classList.contains("hidden"), false);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
     assert.strictEqual(modal.classList.contains("hidden"), true);
     fakeDocument.listeners.focusin({ target: trigger });
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
 
     cleanup();
   });
@@ -3188,19 +3189,21 @@ describe("global search", () => {
     const filters = fakeDocument.createElement("div");
     const controller = { nodes: { filters }, filters: {}, filtersOpen: true };
     syncGlobalSearchFilters(controller);
-    initTooltipController();
+    const renderer = createTippyStub();
+    initTooltipController(renderer.create);
 
-    const tooltip = findByTestAttr(fakeDocument.body, "ui-tooltip");
     const priorityToggle = findByTestAttr(findFilterGroup(filters, "priority"), "global-search-filter-category-toggle");
     const label = findByTestAttr(priorityToggle, "global-search-filter-category-label");
     label.clientWidth = 50;
     label.scrollWidth = 50;
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Tab" }));
     fakeDocument.listeners.focusin({ target: priorityToggle });
-    assert.strictEqual(tooltip.getAttribute("aria-hidden"), "true");
+    assert.strictEqual(renderer.visible, false);
 
     label.clientWidth = 30;
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Tab" }));
     fakeDocument.listeners.focusin({ target: priorityToggle });
-    assert.strictEqual(tooltip.getAttribute("aria-hidden"), "false");
+    assert.strictEqual(renderer.visible, true);
     fakeDocument.listeners.focusout({ target: priorityToggle });
 
     controller.openFilterCategoryId = "priority";
@@ -3211,8 +3214,9 @@ describe("global search", () => {
     openedLabel.scrollWidth = 50;
     assert.strictEqual(openedToggle.getAttribute("aria-expanded"), "true");
     assert.strictEqual(openedToggle.getAttribute("aria-label"), "Priority");
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Tab" }));
     fakeDocument.listeners.focusin({ target: openedToggle });
-    assert.strictEqual(tooltip.getAttribute("aria-hidden"), "true");
+    assert.strictEqual(renderer.visible, false);
   });
 
   it("renders dropdown task filters and applies them without typing", async () => {
@@ -4287,18 +4291,18 @@ describe("global search", () => {
     assert.strictEqual(results.attributes["aria-busy"], "false");
     assert.ok(!results.classList.contains("global-search-results--pending"));
 
-    initTooltipController();
+    const renderer = createTippyStub();
+    initTooltipController(renderer.create);
     renderedInitialResults[0].setAttribute("data-skedpal-tooltip", "Scrolled result tooltip");
+    fakeDocument.listeners.keydown(createHandledEvent({ key: "Tab" }));
     fakeDocument.listeners.focusin({ target: renderedInitialResults[0] });
-    const tooltip = fakeDocument.body.children.find((node) => node.id === "skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
+    assert.strictEqual(renderer.visible, true);
 
     const initialPaddingTop = virtualizedList.style.paddingTop;
     results.scrollTop = 20;
     results.listeners.scroll({ currentTarget: results });
     await waitForGlobalSearchRenderFrame();
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    assert.strictEqual(renderer.visible, false);
     assert.strictEqual(virtualizedList.style.paddingTop, initialPaddingTop);
     assert.strictEqual(findAllGlobalSearchResults(results)[0], renderedInitialResults[0]);
 

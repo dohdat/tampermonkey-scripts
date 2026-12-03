@@ -104,6 +104,14 @@ export function clearTaskFormAttachmentThumbnails() {
   domRefs.taskFormAttachmentThumbnails?.replaceChildren();
 }
 
+function buildTaskFormAttachmentThumbnailPlaceholder() {
+  const placeholder = document.createElement("span");
+  placeholder.className = "task-form-attachments__thumbnail";
+  placeholder.setAttribute("aria-hidden", "true");
+  placeholder.setAttribute("data-test-skedpal", "task-form-attachment-thumbnail-placeholder");
+  return placeholder;
+}
+
 function buildTaskFormAttachmentThumbnail(taskImage) {
   const button = document.createElement("button");
   button.type = "button";
@@ -125,15 +133,18 @@ function buildTaskFormAttachmentThumbnail(taskImage) {
 }
 
 async function renderTaskFormAttachmentThumbnails(task, count) {
-  clearTaskFormAttachmentThumbnails();
+  const version = ++thumbnailRenderVersion;
   const container = domRefs.taskFormAttachmentThumbnails;
-  if (!container || !task?.id || !count) {return;}
-  const version = thumbnailRenderVersion;
+  if (!container) {return;}
+  const slotCount = task?.id ? count : 0;
+  container.replaceChildren(...Array.from({ length: slotCount }, buildTaskFormAttachmentThumbnailPlaceholder));
+  if (!slotCount) {return;}
   try {
     const images = await getTaskImagesByTaskId(task.id);
     if (version !== thumbnailRenderVersion) {return;}
     container.replaceChildren(...sortTaskImages(task, images).map(buildTaskFormAttachmentThumbnail));
   } catch (error) {
+    if (version === thumbnailRenderVersion) {container.replaceChildren();}
     console.error("Failed to load task attachment thumbnails.", error);
   }
 }

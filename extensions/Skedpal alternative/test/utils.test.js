@@ -144,6 +144,21 @@ describe("utils date parsing", () => {
     assert.strictEqual(parsed.hasDate, false);
   });
 
+  it("keeps descriptive durations in titles and still recognizes scheduling phrases", () => {
+    const referenceDate = new Date(2026, 0, 5, 9, 0, 0);
+    for (const title of ["Remove 6 months clothes for cece", "Pack six month old clothes"]) {
+      assert.strictEqual(buildTitleConversionPreviewHtml(title, { referenceDate }).hasRanges, false);
+      assert.strictEqual(parseTitleDates(title, { referenceDate }).title, title);
+      assert.strictEqual(parseTitleDates(title, { referenceDate }).deadline, null);
+    }
+    const withDeadline = "Pack 6 months clothes by Friday";
+    assert.strictEqual(parseTitleDates(withDeadline, { referenceDate }).title, "Pack 6 months clothes");
+    assert.strictEqual(parseTitleDates(withDeadline, { referenceDate }).deadline, parseLocalDateInput("2026-01-09"));
+    for (const title of ["Review in 6 months", "Review 6 months", "Review by 6 months and send notes"]) {
+      assert.strictEqual(parseTitleDates(title, { referenceDate }).deadline, parseLocalDateInput("2026-07-05"));
+    }
+  });
+
   it("extracts reminder days from titles", () => {
     const parsed = parseTitleDates("Call mom remind 2 days");
     assert.strictEqual(parsed.title, "Call mom");

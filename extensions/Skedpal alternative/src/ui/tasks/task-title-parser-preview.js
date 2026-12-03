@@ -58,6 +58,13 @@ function syncPreviewInputBox(input, preview) {
   preview.style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
 }
 
+export function syncTaskTitleParserPreviewLayout(input, preview) {
+  if (!preview || !input?.classList?.contains?.(HIGHLIGHTED_INPUT_CLASS)) {return;}
+  syncPreviewTypography(input, preview);
+  syncPreviewInputBox(input, preview);
+  preview.scrollLeft = input.scrollLeft || 0;
+}
+
 function canRenderMeasuredPreview(input, preview) {
   const doc = input?.ownerDocument;
   const view = doc?.defaultView;
@@ -161,12 +168,10 @@ export function renderTaskTitleParserPreview(input, preview, value, options = {}
     clearTaskTitleParserPreview(input, preview);
     return result;
   }
-  syncPreviewTypography(input, preview);
-  syncPreviewInputBox(input, preview);
   preview.innerHTML = result.html;
-  preview.scrollLeft = input.scrollLeft || 0;
-  preview.classList.remove("opacity-0", "pointer-events-none");
   input.classList.add(HIGHLIGHTED_INPUT_CLASS);
+  syncTaskTitleParserPreviewLayout(input, preview);
+  preview.classList.remove("opacity-0", "pointer-events-none");
   return result;
 }
 

@@ -23,6 +23,7 @@ import {
 import { applyDialogCloseButton } from "../icon-button.js";
 import { showUndoBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
+import { restoreFocusWithoutTooltip } from "../tooltip.js";
 import {
   createTaskImageViewerToolbarButton,
   findTaskImageViewerNodeByClass,
@@ -385,7 +386,7 @@ function handleTaskImageViewerAfterClose() {
   const trigger = viewerState.returnFocusTo;
   viewerState.returnFocusTo = null;
   if (trigger?.isConnected) {
-    trigger.focus({ preventScroll: true });
+    restoreFocusWithoutTooltip(trigger);
   }
 }
 

@@ -1089,6 +1089,7 @@ describe("task image viewer", () => {
     const { settings } = global.window.__lastLightGalleryInstance;
     assert.strictEqual(settings.mode, "lg-fade");
     assert.strictEqual(settings.easing, "ease-out");
+    assert.strictEqual(settings.backdropDuration, 0);
     assert.strictEqual(settings.speed, TASK_IMAGE_VIEWER_SLIDE_MOTION_MS);
     assert.strictEqual(global.window.__lastLightGalleryInstance.settings.slideDelay, 0);
     assert.strictEqual(global.window.__lastLightGalleryInstance.settings.zoomFromOrigin, false);

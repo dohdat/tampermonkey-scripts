@@ -1,40 +1,30 @@
 import {
-  HALF,
   HTML_NAMESPACE,
   ONE,
   TASK_HOVER_SUPPRESSED_SELECTOR,
-  UI_TOOLTIP_ARROW_PADDING_PX,
-  UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX,
-  UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX,
+  UI_TOOLTIP_ANIMATION_MS,
   UI_TOOLTIP_EDGE_PADDING_PX,
-  UI_TOOLTIP_FALLBACK_BASE_HEIGHT_PX,
-  UI_TOOLTIP_FALLBACK_CHAR_WIDTH_PX,
-  UI_TOOLTIP_FALLBACK_LINE_CHAR_COUNT,
-  UI_TOOLTIP_FALLBACK_LINE_HEIGHT_PX,
   UI_TOOLTIP_LEGACY_TITLE_ATTR,
   UI_TOOLTIP_MAX_WIDTH_PX,
-  UI_TOOLTIP_MIN_WIDTH_PX,
   UI_TOOLTIP_OFFSET_PX,
   UI_TOOLTIP_POINTER_DELAY_MS,
   UI_TOOLTIP_POINTER_EXIT_GRACE_MS,
   ZERO
 } from "./constants.js";
-
-const TOOLTIP_ID = "skedpal-ui-tooltip";
-const TOOLTIP_VISIBLE_CLASS = "ui-tooltip--visible";
+import { areAnimationsEnabled } from "./theme.js";
 
 const tooltipState = {
   cleanup: null,
-  root: null,
-  label: null,
-  arrow: null,
+  createTooltip: null,
+  instance: null,
+  instanceAnchor: null,
   activeAnchor: null,
   activeMode: "",
-  activeText: "",
+  pointerPosition: null,
   pendingAnchor: null,
   pendingPointerTimer: null,
   pendingPointerHideTimer: null,
-  suppressNextFocusTooltip: false,
+  keyboardNavigation: false,
   dismissedAnchor: null
 };
 
@@ -76,8 +66,12 @@ function handleNativeTitleMutations(records) {
       record.addedNodes.forEach(migrateNativeTitlesInTree);
     }
   }
-  if (anchor?.isConnected === false) {hideTooltip();}
-  else if (activeTitleChanged) {showTooltip(anchor, tooltipState.activeMode);}
+  if (tooltipState.instanceAnchor?.isConnected === false) {
+    hideTooltip();
+    destroyTooltip();
+  } else if (activeTitleChanged) {
+    showTooltip(anchor, tooltipState.activeMode);
+  }
 }
 
 function observeNativeTitles(root) {
@@ -183,153 +177,90 @@ function isAnchorInDocument(anchor) {
   return nodeContains(anchor.ownerDocument.body, anchor);
 }
 
-function ensureTooltip() {
-  const doc = typeof document !== "undefined" ? document : null;
-  if (!doc?.body || typeof doc.createElement !== "function") {
-    return null;
-  }
-  if (tooltipState.root?.ownerDocument === doc) {
-    return tooltipState.root;
-  }
-  const tooltip = doc.createElement("div");
-  tooltip.id = TOOLTIP_ID;
-  tooltip.setAttribute("class", "ui-tooltip");
-  tooltip.setAttribute("role", "tooltip");
-  tooltip.setAttribute("aria-hidden", "true");
-  tooltip.setAttribute("data-test-skedpal", "ui-tooltip");
-
-  const label = doc.createElement("div");
-  label.setAttribute("class", "ui-tooltip__label");
-  label.setAttribute("data-test-skedpal", "ui-tooltip-label");
-
-  const arrow = doc.createElement("div");
-  arrow.setAttribute("class", "ui-tooltip__arrow");
-  arrow.setAttribute("aria-hidden", "true");
-  arrow.setAttribute("data-test-skedpal", "ui-tooltip-arrow");
-
-  tooltip.appendChild(label);
-  tooltip.appendChild(arrow);
-  doc.body.appendChild(tooltip);
-
-  tooltipState.root = tooltip;
-  tooltipState.label = label;
-  tooltipState.arrow = arrow;
-  return tooltip;
+function tooltipLayer(anchor) {
+  return anchor.closest?.(":popover-open, dialog:modal");
 }
 
-function getTooltipHeight(root, text) {
-  const measured = Number(root?.offsetHeight) || Number(root?.clientHeight) || ZERO;
-  if (measured > ZERO) {
-    return measured;
+function tooltipDuration() {
+  const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  return areAnimationsEnabled() && !prefersReducedMotion ? UI_TOOLTIP_ANIMATION_MS : ZERO;
+}
+
+function destroyTooltip() {
+  tooltipState.instance?.destroy();
+  tooltipState.instance = null;
+  tooltipState.instanceAnchor = null;
+}
+
+function createTippyTooltip(anchor, content) {
+  // Tippy skips disabled references. Use their bounds to show why the control is disabled.
+  const disabled = anchor.getAttribute("disabled") !== null;
+  const reference = disabled ? anchor.ownerDocument.createElement("span") : anchor;
+  const getReferenceClientRect = disabled ? () => anchor.getBoundingClientRect() : null;
+  if (disabled) {
+    reference.setAttribute("data-test-skedpal", "ui-tooltip-disabled-reference");
+    getReferenceClientRect.contextElement = anchor;
   }
-  const lineCount = Math.max(
-    ONE,
-    Math.ceil(String(text || "").length / UI_TOOLTIP_FALLBACK_LINE_CHAR_COUNT)
-  );
-  return UI_TOOLTIP_FALLBACK_BASE_HEIGHT_PX + lineCount * UI_TOOLTIP_FALLBACK_LINE_HEIGHT_PX;
+  return tooltipState.createTooltip(reference, {
+    content,
+    duration: tooltipDuration(),
+    trigger: "manual",
+    theme: "skedpal",
+    animation: "shift-away-subtle",
+    allowHTML: false,
+    ignoreAttributes: true,
+    touch: false,
+    hideOnClick: false,
+    maxWidth: UI_TOOLTIP_MAX_WIDTH_PX,
+    offset: [ZERO, UI_TOOLTIP_OFFSET_PX],
+    zIndex: "var(--z-tooltip)",
+    getReferenceClientRect,
+    appendTo: () => tooltipLayer(anchor) || anchor.ownerDocument.body,
+    popperOptions: {
+      strategy: "fixed",
+      modifiers: [
+        { name: "flip", options: { padding: UI_TOOLTIP_EDGE_PADDING_PX } },
+        { name: "preventOverflow", options: { padding: UI_TOOLTIP_EDGE_PADDING_PX } }
+      ]
+    },
+    onCreate({ popper }) {
+      popper.setAttribute("data-test-skedpal", "ui-tooltip");
+      popper.querySelector(".tippy-content").setAttribute("data-test-skedpal", "ui-tooltip-label");
+    },
+    onMount({ popper, popperInstance }) {
+      if (!tooltipLayer(anchor) || !popper.showPopover) {return;}
+      // Escape clipping and stack above the native dialog or popover containing the anchor.
+      popper.setAttribute("popover", "manual");
+      if (!popper.matches(":popover-open")) {popper.showPopover();}
+      popperInstance.forceUpdate();
+    },
+    onHidden({ popper }) {
+      popper.removeAttribute("popover");
+    }
+  });
 }
 
-function getTooltipWidth(root, text) {
-  const measured = Number(root?.offsetWidth) || Number(root?.clientWidth) || ZERO;
-  if (measured > ZERO) {
-    return measured;
-  }
-  const estimated = Math.max(
-    UI_TOOLTIP_MIN_WIDTH_PX,
-    String(text || "").length * UI_TOOLTIP_FALLBACK_CHAR_WIDTH_PX
-  );
-  return Math.min(estimated, UI_TOOLTIP_MAX_WIDTH_PX);
-}
-
-function clamp(value, min, max) {
-  if (max < min) {return min;}
-  return Math.min(Math.max(value, min), max);
-}
-
-function getViewportWidth() {
-  return Number(window?.innerWidth) || UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX;
-}
-
-function getViewportHeight() {
-  return Number(window?.innerHeight) || UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX;
-}
-
-function positionTooltip(anchor) {
-  const tooltip = tooltipState.root;
-  const label = tooltipState.label;
-  if (!tooltip || !label || !anchor || typeof anchor.getBoundingClientRect !== "function") {
-    return;
-  }
-  const rect = anchor.getBoundingClientRect();
-  const tooltipWidth = getTooltipWidth(tooltip, label.textContent);
-  const tooltipHeight = getTooltipHeight(tooltip, label.textContent);
-  const viewportWidth = getViewportWidth();
-  const viewportHeight = getViewportHeight();
-  const centeredLeft = rect.left + rect.width * HALF - tooltipWidth * HALF;
-  const left = clamp(
-    centeredLeft,
-    UI_TOOLTIP_EDGE_PADDING_PX,
-    viewportWidth - tooltipWidth - UI_TOOLTIP_EDGE_PADDING_PX
-  );
-  const topPlacement = rect.top - tooltipHeight - UI_TOOLTIP_OFFSET_PX;
-  const bottomPlacement = rect.bottom + UI_TOOLTIP_OFFSET_PX;
-  const placeAbove =
-    topPlacement >= UI_TOOLTIP_EDGE_PADDING_PX ||
-    bottomPlacement + tooltipHeight > viewportHeight - UI_TOOLTIP_EDGE_PADDING_PX;
-  const top = placeAbove
-    ? clamp(
-      topPlacement,
-      UI_TOOLTIP_EDGE_PADDING_PX,
-      viewportHeight - tooltipHeight - UI_TOOLTIP_EDGE_PADDING_PX
-    )
-    : clamp(
-      bottomPlacement,
-      UI_TOOLTIP_EDGE_PADDING_PX,
-      viewportHeight - tooltipHeight - UI_TOOLTIP_EDGE_PADDING_PX
-    );
-  const arrowLeft = clamp(
-    rect.left + rect.width * HALF - left,
-    UI_TOOLTIP_ARROW_PADDING_PX,
-    Math.max(UI_TOOLTIP_ARROW_PADDING_PX, tooltipWidth - UI_TOOLTIP_ARROW_PADDING_PX)
-  );
-
-  tooltip.dataset.placement = placeAbove ? "top" : "bottom";
-  tooltip.style.left = `${Math.round(left)}px`;
-  tooltip.style.top = `${Math.round(top)}px`;
-  tooltip.style.setProperty("--skedpal-tooltip-arrow-left", `${Math.round(arrowLeft)}px`);
-}
-
-function placeTooltipInLayer(tooltip, anchor) {
-  if (typeof tooltip.showPopover !== "function") {return;}
-  // Document z-index cannot put a tooltip above the browser's top layer.
-  const layer = anchor.closest(":popover-open, dialog:modal");
-  const parent = layer || tooltip.ownerDocument.body;
-  if (tooltip.parentElement !== parent) {
-    parent.appendChild(tooltip);
-  }
-  if (layer) {
-    tooltip.setAttribute("popover", "manual");
-    if (!tooltip.matches(":popover-open")) {tooltip.showPopover();}
-  } else {
-    tooltip.removeAttribute("popover");
-  }
+function isTooltipDocumentActive() {
+  return !document.hidden && document.hasFocus?.() !== false;
 }
 
 function showTooltip(anchor, mode) {
+  if (!isTooltipDocumentActive() || (mode === "pointer" && !isPointerOver(anchor))) {return;}
   const text = readTooltipPayload(anchor);
-  const tooltip = ensureTooltip();
-  if (!text || !tooltip || !tooltipState.label || anchor.isConnected === false) {
+  if (!text || anchor.isConnected === false) {
     hideTooltip();
     return;
   }
+  if (tooltipState.instanceAnchor !== anchor) {
+    destroyTooltip();
+    tooltipState.instance = createTippyTooltip(anchor, text);
+    tooltipState.instanceAnchor = anchor;
+  } else {
+    tooltipState.instance.setProps({ content: text, duration: tooltipDuration() });
+  }
   tooltipState.activeAnchor = anchor;
   tooltipState.activeMode = mode;
-  tooltipState.activeText = text;
-  tooltipState.label.textContent = text;
-  tooltip.setAttribute("aria-hidden", "false");
-  placeTooltipInLayer(tooltip, anchor);
-  positionTooltip(anchor);
-  tooltip.classList.add(TOOLTIP_VISIBLE_CLASS);
+  tooltipState.instance.show();
 }
 
 function clearPendingPointerTooltip() {
@@ -377,20 +308,12 @@ function shouldHideAnchorOnMouseOut(anchor, event) {
 function clearTooltipState() {
   tooltipState.activeAnchor = null;
   tooltipState.activeMode = "";
-  tooltipState.activeText = "";
 }
 
 function hideTooltip() {
   clearPendingPointerTooltip();
   clearPendingPointerHide();
-  const tooltip = tooltipState.root;
-  if (tooltip) {
-    tooltip.classList.remove(TOOLTIP_VISIBLE_CLASS);
-    tooltip.setAttribute("aria-hidden", "true");
-    if (tooltip.getAttribute("popover") && tooltip.matches(":popover-open")) {
-      tooltip.hidePopover();
-    }
-  }
+  tooltipState.instance?.hide();
   clearTooltipState();
 }
 
@@ -409,11 +332,15 @@ export function restoreFocusWithoutTooltip(anchor) {
   anchor.focus({ preventScroll: true });
 }
 
-function handleDocumentMouseOver(event) {
-  handlePointerTooltipTarget(event);
+function isPointerOver(anchor) {
+  const point = tooltipState.pointerPosition;
+  return point && nodeContains(anchor, document.elementFromPoint(...point));
 }
 
 function handleDocumentMouseMove(event) {
+  // Layout changes and tab activation can retarget the mouse without moving it.
+  if ((!event.movementX && !event.movementY) || !isTooltipDocumentActive()) {return;}
+  tooltipState.pointerPosition = [event.clientX, event.clientY];
   tooltipState.dismissedAnchor = null;
   handlePointerTooltipTarget(event);
 }
@@ -433,7 +360,6 @@ function handlePointerTooltipTarget(event) {
   }
   clearPendingPointerHide();
   if (tooltipState.activeAnchor === target && tooltipState.activeMode === "pointer") {
-    positionTooltip(target);
     return;
   }
   if (tooltipState.activeMode === "pointer" && tooltipState.activeAnchor && tooltipState.activeAnchor !== target) {
@@ -446,33 +372,21 @@ function handlePointerTooltipTarget(event) {
 }
 
 function handleDocumentMouseOut(event) {
-  const nextTarget = findPointerTooltipTarget(event?.relatedTarget || null);
-  if (
-    shouldHideAnchorOnMouseOut(tooltipState.pendingAnchor, event) &&
-    !nextTarget
-  ) {
+  if (shouldHideAnchorOnMouseOut(tooltipState.pendingAnchor, event)) {
     clearPendingPointerTooltip();
   }
   if (tooltipState.activeMode !== "pointer" || !tooltipState.activeAnchor) {return;}
-  if (
-    shouldHideAnchorOnMouseOut(tooltipState.activeAnchor, event) &&
-    !nextTarget
-  ) {
+  if (shouldHideAnchorOnMouseOut(tooltipState.activeAnchor, event)) {
     schedulePointerHide(tooltipState.activeAnchor);
   }
 }
 
 function handleDocumentFocusIn(event) {
+  if (!tooltipState.keyboardNavigation) {return;}
+  tooltipState.keyboardNavigation = false;
   const target = findTooltipTarget(event?.target || null);
-  if (!target) {
-    tooltipState.suppressNextFocusTooltip = false;
-    return;
-  }
+  if (!target) {return;}
   clearPendingPointerTooltip();
-  if (tooltipState.suppressNextFocusTooltip) {
-    tooltipState.suppressNextFocusTooltip = false;
-    return;
-  }
   showTooltip(target, "focus");
 }
 
@@ -486,7 +400,7 @@ function handleDocumentFocusOut(event) {
 }
 
 function handleDocumentPointerDown() {
-  tooltipState.suppressNextFocusTooltip = true;
+  tooltipState.keyboardNavigation = false;
   hideTooltip();
 }
 
@@ -501,27 +415,35 @@ function handleDocumentClick(event) {
   }
 }
 
-function handleWindowBlur() {
-  const anchor = tooltipState.activeAnchor || tooltipState.pendingAnchor;
-  if (anchor) {dismissTooltipUntilInteraction(anchor);}
+function resetTooltipInteraction() {
+  tooltipState.keyboardNavigation = false;
+  tooltipState.pointerPosition = null;
+  hideTooltip();
+}
+
+function handleDocumentVisibilityChange() {
+  if (document.hidden) {resetTooltipInteraction();}
 }
 
 function handleDocumentKeydown(event) {
-  tooltipState.suppressNextFocusTooltip = false;
-  if (event?.key === "Tab") {tooltipState.dismissedAnchor = null;}
+  tooltipState.keyboardNavigation = !event?.altKey && !event?.ctrlKey && !event?.metaKey &&
+    /^(?:Tab|Arrow(?:Down|Left|Right|Up)|Home|End)$/u.test(event?.key || "");
+  if (tooltipState.keyboardNavigation) {tooltipState.dismissedAnchor = null;}
   if (event?.key === "Escape") {
     hideTooltip();
   }
 }
 
+function handleDocumentKeyup() {
+  tooltipState.keyboardNavigation = false;
+}
+
 function handleViewportChange() {
   const anchor = tooltipState.activeAnchor;
   if (!anchor) {return;}
-  if (!isAnchorInDocument(anchor)) {
+  if (!isAnchorInDocument(anchor) || (tooltipState.activeMode === "pointer" && !isPointerOver(anchor))) {
     hideTooltip();
-    return;
   }
-  positionTooltip(anchor);
 }
 
 export function cleanupTooltipController() {
@@ -531,48 +453,48 @@ export function cleanupTooltipController() {
     return;
   }
   tooltipState.dismissedAnchor = null;
-  hideTooltip();
+  resetTooltipInteraction();
 }
 
-export function initTooltipController() {
+export function initTooltipController(createTooltip = globalThis.tippy) {
   cleanupTooltipController();
-  const tooltip = ensureTooltip();
-  if (!tooltip || !document?.addEventListener || !window?.addEventListener) {
+  if (typeof createTooltip !== "function" || !globalThis.document?.body || !globalThis.window) {
     return () => {};
   }
+  tooltipState.createTooltip = createTooltip;
   const stopObservingNativeTitles = observeNativeTitles(document.body);
 
-  document.addEventListener("mouseover", handleDocumentMouseOver);
   document.addEventListener("mousemove", handleDocumentMouseMove);
   document.addEventListener("mouseout", handleDocumentMouseOut);
   document.addEventListener("focusin", handleDocumentFocusIn);
   document.addEventListener("focusout", handleDocumentFocusOut);
   document.addEventListener("pointerdown", handleDocumentPointerDown);
   document.addEventListener("click", handleDocumentClick);
-  document.addEventListener("keydown", handleDocumentKeydown);
-  window.addEventListener("blur", handleWindowBlur);
+  document.addEventListener("keydown", handleDocumentKeydown, true);
+  document.addEventListener("keyup", handleDocumentKeyup, true);
+  document.addEventListener("visibilitychange", handleDocumentVisibilityChange);
+  window.addEventListener("blur", resetTooltipInteraction);
   window.addEventListener("resize", handleViewportChange);
   window.addEventListener("scroll", handleViewportChange, true);
 
   const cleanup = () => {
     stopObservingNativeTitles();
-    document.removeEventListener("mouseover", handleDocumentMouseOver);
     document.removeEventListener("mousemove", handleDocumentMouseMove);
     document.removeEventListener("mouseout", handleDocumentMouseOut);
     document.removeEventListener("focusin", handleDocumentFocusIn);
     document.removeEventListener("focusout", handleDocumentFocusOut);
     document.removeEventListener("pointerdown", handleDocumentPointerDown);
     document.removeEventListener("click", handleDocumentClick);
-    document.removeEventListener("keydown", handleDocumentKeydown);
-    window.removeEventListener("blur", handleWindowBlur);
+    document.removeEventListener("keydown", handleDocumentKeydown, true);
+    document.removeEventListener("keyup", handleDocumentKeyup, true);
+    document.removeEventListener("visibilitychange", handleDocumentVisibilityChange);
+    window.removeEventListener("blur", resetTooltipInteraction);
     window.removeEventListener("resize", handleViewportChange);
     window.removeEventListener("scroll", handleViewportChange, true);
-    hideTooltip();
+    resetTooltipInteraction();
     tooltipState.dismissedAnchor = null;
-    tooltipState.root?.remove?.();
-    tooltipState.root = null;
-    tooltipState.label = null;
-    tooltipState.arrow = null;
+    destroyTooltip();
+    tooltipState.createTooltip = null;
     tooltipState.cleanup = null;
   };
 

@@ -169,6 +169,7 @@ function installDomStubs() {
 installDomStubs();
 const { domRefs } = await import("../src/ui/constants.js");
 const { openTaskForm, closeTaskForm } = await import("../src/ui/ui.js");
+const { renderTaskTitleParserPreview } = await import("../src/ui/tasks/task-title-parser-preview.js");
 
 describe("task form ui", () => {
   beforeEach(() => {
@@ -357,7 +358,28 @@ describe("task form ui", () => {
     const originalFields = [...fields.children];
     const originalForm = [...form.children];
 
-    openTaskForm({ propertyLayout: true });
+    const titleInput = add(title, "task-title-input");
+    const titlePreview = add(title, "task-title-conversion-preview");
+    titleInput.ownerDocument.defaultView = {
+      getComputedStyle: () => wrap.dataset.taskPropertyLayout === "true"
+        ? { fontSize: "24px", fontWeight: "700", lineHeight: "32.4px" }
+        : { fontSize: "12px", fontWeight: "400", lineHeight: "18px" }
+    };
+    renderTaskTitleParserPreview(titleInput, titlePreview, "Pay bill tomorrow");
+    assert.strictEqual(titlePreview.style.fontSize, "12px");
+    const previousTitleNodes = {
+      taskTitleInput: domRefs.taskTitleInput,
+      taskTitleConversionPreview: domRefs.taskTitleConversionPreview
+    };
+    try {
+      Object.assign(domRefs, { taskTitleInput: titleInput, taskTitleConversionPreview: titlePreview });
+      openTaskForm({ propertyLayout: true });
+      assert.strictEqual(titlePreview.style.fontSize, "24px");
+      assert.strictEqual(titlePreview.style.fontWeight, "700");
+      assert.strictEqual(titlePreview.style.lineHeight, "32.4px");
+    } finally {
+      Object.assign(domRefs, previousTitleNodes);
+    }
     assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
     assert.strictEqual(properties.hidden, false);
     assert.strictEqual(related.hidden, false);

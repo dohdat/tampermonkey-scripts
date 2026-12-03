@@ -159,7 +159,7 @@ export function buildScheduledEvent(
     calendarPattern: normalizeTaskCalendarPattern(task.calendarPattern),
     notes: notesOverride ?? occurrenceNotes,
     checklistNotes: occurrenceNotes,
-    checklistTitleEnabled: Boolean(task.checklistTitleEnabled),
+    checklistTitleEnabled: task.checklistTitleEnabled !== false,
     ...resolveCalendarTaskScheduleGroupFields(task),
     priority: Number(task.priority) || 0,
     timeMapOverrides: task.timeMapOverrides || {},

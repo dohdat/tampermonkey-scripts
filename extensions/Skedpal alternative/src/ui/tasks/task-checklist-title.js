@@ -53,8 +53,19 @@ export function getTaskChecklistCompletionState(task = {}) {
   return { disabled: false, tooltip: "Mark completed" };
 }
 
+export function isTaskChecklistTitleEnabled(task) {
+  if (task?.checklistTitleEnabled !== false) {return true;}
+  // Older tasks could inherit false before they ever had a checklist.
+  return !task.checklistTitleOptOut && !task.checklistNotesByOccurrence &&
+    getTaskChecklistTitleItems(task.notes).length === 0;
+}
+
+export function buildTaskChecklistTitleFields(enabled) {
+  return { checklistTitleEnabled: Boolean(enabled), checklistTitleOptOut: !enabled };
+}
+
 export function shouldShowTaskChecklistTitle(task = {}) {
-  return Boolean(task?.checklistTitleEnabled && getTaskChecklistTitleItems(task?.notes || "").length);
+  return task?.checklistTitleEnabled !== false && getTaskChecklistTitleItems(task?.notes || "").length > 0;
 }
 
 function getChecklistItemsInTitleOrder(notes) {

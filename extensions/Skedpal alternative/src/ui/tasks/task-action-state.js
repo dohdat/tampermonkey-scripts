@@ -17,6 +17,7 @@ import { normalizeGuestEmails } from "../calendar-create-guests.js";
 import { normalizeTaskCalendarPattern } from "../../core/task-calendar-pattern.js";
 import { applyTaskTemplateOrganizationDefaults } from "../../core/task-template-organization.js";
 import { isTaskOpenAllLinksEnabled } from "./task-links.js";
+import { buildTaskChecklistTitleFields, isTaskChecklistTitleEnabled } from "./task-checklist-title.js";
 
 function formatParsedTaskDateValue(value, formatLocalDateInputValue) {
   const date = new Date(value);
@@ -155,8 +156,8 @@ function resolveTaskGuestEmails(values) {
   return normalizeGuestEmails(values.guestEmails || []);
 }
 
-function resolveChecklistTitleEnabled(values, existingTask) {
-  return Boolean(values.checklistTitleEnabled ?? existingTask?.checklistTitleEnabled);
+function resolveChecklistTitleFields(values, existingTask) {
+  return buildTaskChecklistTitleFields(values.checklistTitleEnabled ?? isTaskChecklistTitleEnabled(existingTask));
 }
 
 function resolveOpenAllLinks(values, existingTask) {
@@ -210,7 +211,7 @@ export function buildTaskActionPayload(options = {}) {
     openAllLinks: resolveOpenAllLinks(values, existingTask),
     calendarPattern: resolveTaskActionCalendarPattern(values, existingTask, subsectionCalendarPattern),
     notes: values.notes || "",
-    checklistTitleEnabled: resolveChecklistTitleEnabled(values, existingTask),
+    ...resolveChecklistTitleFields(values, existingTask),
     templateId: resolveTaskTemplateId(values, existingTask),
     createdAt: existingTask?.createdAt || now.toISOString(),
     timeMapIds: values.timeMapIds,

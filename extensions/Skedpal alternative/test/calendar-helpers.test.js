@@ -107,11 +107,10 @@ describe("calendar helper branches", () => {
     assert.strictEqual(noLinks.notes, "");
   });
 
-  it("uses enabled Notes checklist items in a scheduled event title", () => {
+  it("uses Notes checklist items by default in a scheduled event title", () => {
     const task = {
       id: "task-checklist-title",
       title: "Prep",
-      checklistTitleEnabled: true,
       notes: "<ul><li>[ ] Milk</li><li>[x] Prune juice</li></ul>"
     };
     const event = buildScheduledEvent(task, {

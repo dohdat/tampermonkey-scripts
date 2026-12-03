@@ -107,6 +107,7 @@ const { setupTaskNotesTitleDeferral } = await import("../src/ui/tasks/task-notes
 const {
   previewTaskNotesDraft,
   refreshCalendarViewFromCache,
+  updateTaskChecklistTitleSetting,
   updateTaskDetailField,
   updateTaskNotesDraft
 } = await import("../src/ui/tasks/task-detail-updates.js");
@@ -268,6 +269,34 @@ describe("task detail updates", () => {
     } finally {
       controller.cleanup();
     }
+  });
+
+  it("enables a first checklist on an older task and persists a later opt-out", async () => {
+    const task = { id: "checklist-default", title: "Prep", notes: "Plain notes", checklistTitleEnabled: false };
+    const notes = "[ ] Milk";
+    state.tasksCache = [{ ...task }];
+
+    previewTaskNotesDraft(task, notes);
+    assert.strictEqual(task.checklistTitleEnabled, true);
+    assert.strictEqual(state.tasksCache[0].checklistTitleEnabled, true);
+    await updateTaskNotesDraft(task, notes);
+    assert.strictEqual((await getAllTasks()).find((entry) => entry.id === task.id).checklistTitleEnabled, true);
+
+    await updateTaskChecklistTitleSetting(task, false);
+    await updateTaskNotesDraft(task, "");
+    const savedTask = (await getAllTasks()).find((entry) => entry.id === task.id);
+    await updateTaskNotesDraft(savedTask, notes);
+    const reloadedTask = (await getAllTasks()).find((entry) => entry.id === task.id);
+    assert.strictEqual(reloadedTask.checklistTitleEnabled, false);
+    assert.strictEqual(reloadedTask.checklistTitleOptOut, true);
+  });
+
+  it("retains the off setting on an older task with an existing checklist", async () => {
+    const task = { id: "checklist-disabled", title: "Prep", notes: "[ ] Milk", checklistTitleEnabled: false };
+
+    await updateTaskNotesDraft(task, "[ ] Milk\n[ ] Bottles");
+
+    assert.strictEqual((await getAllTasks()).find((entry) => entry.id === task.id).checklistTitleEnabled, false);
   });
 
   it("persists checklist changes while a calendar modal has deferred title updates", async () => {

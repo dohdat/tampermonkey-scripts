@@ -71,17 +71,17 @@ describe("task checklist title", () => {
     ]);
   });
 
-  it("uses the checklist only after the task setting is enabled", () => {
+  it("shows checklist items by default and respects an off setting", () => {
     const task = {
       title: "Prep",
       notes: "<ul><li>[ ] Milk</li><li>[x] Prune juice</li></ul>"
     };
 
-    assert.strictEqual(shouldShowTaskChecklistTitle(task), false);
-    assert.strictEqual(getTaskChecklistTitleText(task), "Prep");
-    task.checklistTitleEnabled = true;
     assert.strictEqual(shouldShowTaskChecklistTitle(task), true);
     assert.strictEqual(getTaskChecklistTitleText(task), "Prep: Milk, Prune juice");
+    task.checklistTitleEnabled = false;
+    assert.strictEqual(shouldShowTaskChecklistTitle(task), false);
+    assert.strictEqual(getTaskChecklistTitleText(task), "Prep");
   });
 
   it("requires every checklist item to be checked before completing a task", () => {

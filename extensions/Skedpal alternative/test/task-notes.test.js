@@ -983,6 +983,7 @@ describe("task notes", () => {
         onChecklistTitleChange: async (checked) => {
           checklistTitleEnabled = checked;
           task.checklistTitleEnabled = checked;
+          task.checklistTitleOptOut = !checked;
         },
         onSave: async (notes) => {
           savedNotes = notes;
@@ -1056,19 +1057,19 @@ describe("task notes", () => {
       const checklistSettings = listTool.renderSettings();
       assert.deepStrictEqual(
         checklistSettings.map((setting) => setting.label),
-        ["Convert to", "Show in title", "Move up", "Delete", "Move down"]
+        ["Convert to", "Shown in title", "Move up", "Delete", "Move down"]
       );
       assert.strictEqual(checklistSettings[1].name, "task-notes-checklist-title");
       assert.match(checklistSettings[1].icon, /data-test-skedpal="task-notes-checklist-title-icon"/);
       assert.doesNotMatch(checklistSettings[1].icon, /<circle/);
-      assert.strictEqual(checklistSettings[1].isActive(), false);
+      assert.strictEqual(checklistSettings[1].isActive(), true);
       assert.strictEqual(checklistSettings[1].toggle, true);
       await checklistSettings[1].onActivate();
-      assert.strictEqual(checklistTitleEnabled, true);
-      assert.strictEqual(checklistSettings[1].isActive(), true);
+      assert.strictEqual(checklistTitleEnabled, false);
+      assert.strictEqual(checklistSettings[1].isActive(), false);
       const refreshedListTool = new editorConfig.tools.list.class();
       refreshedListTool.listStyle = "checklist";
-      assert.strictEqual(refreshedListTool.renderSettings()[1].label, "Shown in title");
+      assert.strictEqual(refreshedListTool.renderSettings()[1].label, "Show in title");
       assert.strictEqual(editorConfig.tools.strikethrough.class.isInline, true);
       assert.deepStrictEqual(editorConfig.tools.strikethrough.class.sanitize, {
         s: {},

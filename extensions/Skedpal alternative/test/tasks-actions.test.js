@@ -521,6 +521,20 @@ describe("task action state", () => {
     assert.strictEqual(save(disabled).openAllLinks, false);
   });
 
+  it("defaults checklist title visibility on and preserves a saved opt-out in the task form", () => {
+    const save = (existingTask) => buildTaskActionPayload({
+      values: { id: "checklist-form", title: "Prep", durationMin: 30, notes: "[ ] Milk" },
+      existingTask,
+      parseLocalDateInput: () => null,
+      resolveRepeatAnchor: () => null
+    });
+
+    assert.strictEqual(save().checklistTitleEnabled, true);
+    const disabled = save({ id: "checklist-form", checklistTitleEnabled: false, checklistTitleOptOut: true });
+    assert.strictEqual(disabled.checklistTitleEnabled, false);
+    assert.strictEqual(disabled.checklistTitleOptOut, true);
+  });
+
   it("builds task payloads with notes reminders time maps and schedule resets", () => {
     const payload = buildTaskActionPayload({
       values: {

@@ -1,6 +1,6 @@
 import { state } from "../state/page-state.js";
 import { refreshCalendarViewFromCache, syncTaskChecklistTitle, syncTaskNotesSummaryButtons } from "./task-detail-updates.js";
-import { deferTaskNotesTitle, releaseTaskNotesTitle } from "./task-checklist-title.js";
+import { deferTaskNotesTitle, isTaskChecklistTitleEnabled, releaseTaskNotesTitle } from "./task-checklist-title.js";
 
 export function setupTaskNotesTitleDeferral(task, taskCard) {
   let editing = Boolean(taskCard);
@@ -13,7 +13,7 @@ export function setupTaskNotesTitleDeferral(task, taskCard) {
     snapshot = null;
     const currentTask = state.tasksCache.find((entry) => entry.id === task.id) || task;
     syncTaskNotesSummaryButtons(currentTask);
-    if (!currentTask.checklistTitleEnabled) {return;}
+    if (!isTaskChecklistTitleEnabled(currentTask)) {return;}
     syncTaskChecklistTitle(currentTask);
     void refreshCalendarViewFromCache().catch((error) => console.warn("Failed to refresh calendar checklist titles.", error));
   }
@@ -28,7 +28,7 @@ export function setupTaskNotesTitleDeferral(task, taskCard) {
   }
 
   function isChecklistTitleDeferred() {
-    return Boolean(snapshot && task.checklistTitleEnabled);
+    return Boolean(snapshot && isTaskChecklistTitleEnabled(task));
   }
 
   eventTarget?.addEventListener("click", handleClick, true);

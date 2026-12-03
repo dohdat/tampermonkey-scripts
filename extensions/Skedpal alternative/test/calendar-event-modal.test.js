@@ -211,6 +211,7 @@ describe("calendar event modal", () => {
     const windowListeners = {};
     global.document = {
       createElement: (tagName) => new FakeElement(tagName),
+      createTextNode: (textContent) => ({ textContent }),
       querySelectorAll: () => [],
       addEventListener: (type, handler) => {
         documentListeners[type] = handler;

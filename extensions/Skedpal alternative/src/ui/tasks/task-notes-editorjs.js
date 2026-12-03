@@ -23,6 +23,7 @@ import {
   TASK_NOTES_PLACEHOLDER
 } from "./task-notes-constants.js";
 import { fixTaskNotesGrammar } from "./task-notes-grammar.js";
+import { isTaskChecklistTitleEnabled } from "./task-checklist-title.js";
 import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 import {
   closeIconSvg,
@@ -135,14 +136,14 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitle
 
   function buildChecklistTitleSetting() {
     return {
-      label: task?.checklistTitleEnabled ? "Shown in title" : TASK_CHECKLIST_TITLE_CONTROL_LABEL,
+      label: isTaskChecklistTitleEnabled(task) ? "Shown in title" : TASK_CHECKLIST_TITLE_CONTROL_LABEL,
       icon: grammarSuccessIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-checklist-title-icon" '),
       name: "task-notes-checklist-title",
-      isActive: () => Boolean(task?.checklistTitleEnabled),
+      isActive: () => isTaskChecklistTitleEnabled(task),
       toggle: true,
       closeOnActivate: false,
       onActivate: async () => {
-        const enabled = !task?.checklistTitleEnabled;
+        const enabled = !isTaskChecklistTitleEnabled(task);
         try {
           await onChecklistTitleChange?.(enabled);
         } catch (error) {

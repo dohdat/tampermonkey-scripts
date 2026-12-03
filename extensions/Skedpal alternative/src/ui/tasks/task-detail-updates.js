@@ -12,7 +12,14 @@ import { hasTaskNotesContent } from "./task-notes.js";
 import { buildTaskNotesButton, updateTaskNotesButtonState } from "./task-notes-button.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
 import { setTaskNotesForRepeatOccurrence } from "./task-repeat-checklist.js";
-import { getTaskChecklistCompletionState, getTaskNotesTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
+import {
+  buildTaskChecklistTitleFields,
+  getTaskChecklistCompletionState,
+  getTaskChecklistTitleText,
+  getTaskNotesTitleDisplayTask,
+  isTaskChecklistTitleEnabled,
+  syncTaskChecklistTitleSuffix
+} from "./task-checklist-title.js";
 
 function emitTaskCacheUpdated() {
   if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
@@ -95,12 +102,20 @@ export function syncTaskChecklistCompletionControl(task) {
   });
 }
 
+function buildTaskNotesDraft(task, notes, occurrence, titleEnabled = isTaskChecklistTitleEnabled(task)) {
+  return {
+    ...setTaskNotesForRepeatOccurrence(task, notes, occurrence),
+    ...buildTaskChecklistTitleFields(titleEnabled)
+  };
+}
+
 export function previewTaskNotesDraft(task, notes, { deferTitleUpdates = false, occurrence } = {}) {
   if (!task) {return;}
-  Object.assign(task, setTaskNotesForRepeatOccurrence(task, notes, occurrence));
   const cachedTask = state.tasksCache?.find?.((entry) => entry?.id === task.id);
-  if (cachedTask) {
-    Object.assign(cachedTask, setTaskNotesForRepeatOccurrence(cachedTask, notes, occurrence));
+  const titleEnabled = isTaskChecklistTitleEnabled(cachedTask || task);
+  Object.assign(task, buildTaskNotesDraft(task, notes, occurrence, titleEnabled));
+  if (cachedTask && cachedTask !== task) {
+    Object.assign(cachedTask, buildTaskNotesDraft(cachedTask, notes, occurrence, titleEnabled));
   }
   syncTaskChecklistCompletionControl(task);
   if (deferTitleUpdates) {return;}
@@ -132,6 +147,24 @@ export async function updateTaskDetailField(task, updates) {
   await saveTaskDetailChanges(mergeTasksIntoCache(cachedUpdates, sortUpdates));
 }
 
+export async function updateTaskChecklistTitleSetting(task, enabled, onChange) {
+  const cachedTask = state.tasksCache?.find?.((entry) => entry?.id === task.id);
+  const previous = {
+    checklistTitleEnabled: task.checklistTitleEnabled,
+    checklistTitleOptOut: task.checklistTitleOptOut
+  };
+  const updates = buildTaskChecklistTitleFields(enabled);
+  Object.assign(task, updates);
+  onChange?.();
+  try {
+    await updateTaskDetailField(cachedTask || task, updates);
+  } catch (error) {
+    Object.assign(task, previous);
+    onChange?.();
+    throw error;
+  }
+}
+
 export async function updateTaskTitles(updates) {
   await saveTaskDetailChanges(updates.map(({ task, title }) => ({ ...task, title })));
 }
@@ -147,7 +180,7 @@ async function saveTaskDetailChanges(tasks) {
 export async function updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates, occurrence } = {}) {
   if (!task) {return;}
   const cachedTask = state.tasksCache?.find?.((entry) => entry?.id === task.id);
-  const updatedTask = setTaskNotesForRepeatOccurrence(cachedTask || task, notes, occurrence);
+  const updatedTask = buildTaskNotesDraft(cachedTask || task, notes, occurrence);
   await saveTask(updatedTask);
   state.tasksCache = mergeTasksIntoCache(state.tasksCache, [updatedTask]);
   Object.assign(task, updatedTask);

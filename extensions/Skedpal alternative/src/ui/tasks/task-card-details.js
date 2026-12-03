@@ -17,7 +17,7 @@ import {
   renderTaskNotesHtml
 } from "./task-notes.js";
 import { renderTaskNotesCheckboxes } from "./task-notes-checkboxes.js";
-import { previewTaskNotesDraft, updateTaskDetailField, updateTaskNotesDraft } from "./task-detail-updates.js";
+import { previewTaskNotesDraft, updateTaskChecklistTitleSetting, updateTaskNotesDraft } from "./task-detail-updates.js";
 import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
 import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
 import { setupTaskNotesFocus } from "./task-notes-focus.js";
@@ -267,16 +267,7 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
       titleDeferral.defer();
       return updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates: titleDeferral.isChecklistTitleDeferred });
     },
-    onChecklistTitleChange: async (checked) => {
-      const previousValue = Boolean(task.checklistTitleEnabled);
-      task.checklistTitleEnabled = checked;
-      try {
-        await updateTaskDetailField(task, { checklistTitleEnabled: checked });
-      } catch (error) {
-        task.checklistTitleEnabled = previousValue;
-        throw error;
-      }
-    }
+    onChecklistTitleChange: (checked) => updateTaskChecklistTitleSetting(task, checked)
   });
   const { actions, cleanup: cleanupActions } = buildTaskNotesActions({
     task,

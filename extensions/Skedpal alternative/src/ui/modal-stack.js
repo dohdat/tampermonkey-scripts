@@ -7,6 +7,7 @@ import {
   ONE
 } from "./constants.js";
 import { initModalScrollbar } from "./modal-scrollbar.js";
+import { closeModalFocusTrap, openModalFocusTrap } from "./modal-micromodal.js";
 import { restoreFocusWithoutTooltip } from "./tooltip.js";
 
 export function isModalSuspended(modal) {
@@ -30,6 +31,20 @@ function isOpenModal(modal, appModals) {
   );
 }
 
+function transitionModalFocus(doc, previous, active, target) {
+  if (previous?.contains(doc.activeElement)) {doc.activeElement.blur?.();}
+  closeModalFocusTrap(previous);
+  if (active) {
+    const remembered = target && active.contains(target) ? target : null;
+    openModalFocusTrap(active, remembered);
+    if (!active.contains(doc.activeElement)) {restoreFocusWithoutTooltip(remembered);}
+    return;
+  }
+  if (target?.focus && (!doc.activeElement || doc.activeElement === doc.body)) {
+    restoreFocusWithoutTooltip(target);
+  }
+}
+
 export function initModalStack(doc = document, Observer = globalThis.MutationObserver) {
   if (!doc.body || typeof Observer !== "function") {return () => {};}
   const appModals = new Set(doc.querySelectorAll(".task-modal"));
@@ -38,6 +53,7 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   const rememberedFocus = new WeakMap();
   const modalScrollbar = initModalScrollbar(doc);
   let activeModal = null;
+  let pageFocus = doc.activeElement;
 
   function syncOpenState(modal) {
     const open = isOpenModal(modal, appModals);
@@ -62,14 +78,16 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
     }
     doc.body.toggleAttribute(MODAL_SCROLL_LOCK_ATTR, scrollLockedModals.has(activeModal));
     modalScrollbar.sync(activeModal);
-    if (previous && activeModal && !openModals.has(previous) && !activeModal.contains(doc.activeElement)) {
-      restoreFocusWithoutTooltip(rememberedFocus.get(activeModal));
-    }
+    if (previous === activeModal) {return;}
+    let returnTarget = pageFocus;
+    if (activeModal) {returnTarget = openModals.has(previous) ? null : rememberedFocus.get(activeModal);}
+    transitionModalFocus(doc, previous, activeModal, returnTarget?.isConnected === false ? null : returnTarget);
   }
 
   function rememberModalFocus(event) {
     const modal = event.target.closest?.(`.task-modal, dialog:modal, [${MODAL_OPEN_ATTR}]`);
     if (modal) {rememberedFocus.set(modal, event.target);}
+    else if (!activeModal) {pageFocus = event.target;}
   }
 
   function handleModalChanges(records) {
@@ -94,6 +112,7 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
 
   return () => {
     observer.disconnect();
+    closeModalFocusTrap(activeModal);
     modalScrollbar.cleanup();
     doc.removeEventListener("focusin", rememberModalFocus);
     doc.body.removeAttribute(MODAL_SCROLL_LOCK_ATTR);

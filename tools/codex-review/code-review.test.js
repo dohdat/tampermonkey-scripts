@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { runInNewContext } = require("node:vm");
 
 const GitLabAutoReviewers = require("./code-review.js");
 
@@ -38,11 +40,27 @@ class FakeElement {
     return this.children[0] || null;
   }
 
+  get firstElementChild() {
+    return this.firstChild;
+  }
+
+  get lastElementChild() {
+    return this.children.at(-1) || null;
+  }
+
+  get parentNode() {
+    return this.parentElement;
+  }
+
   appendChild(child) {
     child.remove();
     child.parentElement = this;
     this.children.push(child);
     return child;
+  }
+
+  append(...children) {
+    children.forEach((child) => this.appendChild(child));
   }
 
   replaceChildren(...children) {
@@ -63,6 +81,11 @@ class FakeElement {
     return this.parentElement.appendChild(child);
   }
 
+  after(child) {
+    const siblings = this.parentElement.children;
+    this.parentElement.insertBefore(child, siblings[siblings.indexOf(this) + 1]);
+  }
+
   addEventListener(name, listener) {
     this.listeners[name] = listener;
   }
@@ -77,6 +100,10 @@ class FakeElement {
     this.parentElement = null;
   }
 
+  removeChild(child) {
+    child.remove();
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
   }
@@ -85,13 +112,35 @@ class FakeElement {
     return this.attributes[name];
   }
 
+  hasAttribute(name) {
+    return Object.hasOwn(this.attributes, name);
+  }
+
+  removeAttribute(name) {
+    delete this.attributes[name];
+    if (name === "id") delete this.id;
+  }
+
+  toggleAttribute(name, enabled) {
+    if (enabled) this.setAttribute(name, "");
+    else this.removeAttribute(name);
+  }
+
+  matches(selector) {
+    return selector.split(",").some((part) => matchesSelector(this, part.trim()));
+  }
+
+  closest(selector) {
+    return this.matches(selector) ? this : this.parentElement?.closest(selector) || null;
+  }
+
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] || null;
   }
 
   querySelectorAll(selector, matches = []) {
     this.children.forEach((child) => {
-      if (matchesSelector(child, selector)) {
+      if (child.matches(selector)) {
         matches.push(child);
       }
       child.querySelectorAll?.(selector, matches);
@@ -101,6 +150,8 @@ class FakeElement {
 }
 
 function matchesSelector(element, selector) {
+  if (selector.startsWith("#")) return element.id === selector.slice(1);
+  if (selector === "time[datetime]") return element.tagName === "time" && element.hasAttribute("datetime");
   const roleMatch = selector.match(/^\[data-auto-reviewers-role="([^"]+)"\]$/);
   if (roleMatch) return element.dataset.autoReviewersRole === roleMatch[1];
 
@@ -113,6 +164,171 @@ function matchesSelector(element, selector) {
 
   return false;
 }
+
+function runUserscript(url, document, savedState = {}) {
+  const source = readFileSync(require.resolve("./code-review.js"), "utf8");
+  const storage = new Map(Object.entries(savedState));
+  const observers = [];
+  const window = new FakeElement("window");
+  window.location = new URL(url);
+  window.setTimeout = () => 1;
+  window.clearTimeout = () => {};
+  window.getComputedStyle = (element) => element.style;
+  window.requestIdleCallback = (callback) => callback();
+
+  document.head = document.appendChild(new FakeElement("head"));
+  document.createElement = (tag) => new FakeElement(tag);
+  document.getElementById = (id) => document.querySelector("#" + id);
+
+  class MutationObserver {
+    constructor() { observers.push(this); }
+    observe() { this.active = true; }
+    disconnect() { this.active = false; }
+  }
+
+  window.MutationObserver = MutationObserver;
+  const context = {
+    document,
+    window,
+    MutationObserver,
+    console: { log() {}, warn() {} },
+    setTimeout: window.setTimeout,
+    clearTimeout: window.clearTimeout,
+    queueMicrotask: (callback) => callback(),
+    URL,
+    URLSearchParams,
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+  };
+
+  function inject() {
+    runInNewContext(source, context);
+  }
+
+  inject();
+  return { window, storage, observers, inject };
+}
+
+function appendTestElement(parent, tag, testId, text = "") {
+  const element = new FakeElement(tag);
+  element.dataset.testid = testId;
+  element.textContent = text;
+  return parent.appendChild(element);
+}
+
+test("the merged userscript filters the GitLab dashboard using the existing hidden MR data", () => {
+  const document = new FakeElement("html");
+  document.readyState = "loading";
+  const { window, storage } = runUserscript("https://cd.splunkdev.com/dashboard/merge_requests", document, {
+    hiddenMRs: '["29","30"]',
+    hiddenMRsMeta: '{"30":{"updatedAt":"2026-12-01T00:00:00Z"}}',
+  });
+  const filterStyle = document.getElementById("custom-mr-hide-style");
+  assert.equal(filterStyle.hasAttribute("data-dashboard-loading"), true);
+
+  document.body = document.appendChild(new FakeElement("body"));
+  const list = appendTestElement(document.body, "div", "merge-request-dashboard-list");
+  const approved = appendTestElement(list, "div", "merge-request");
+  appendTestElement(approved, "span", "mr-approvals", "2/2");
+  const approvedByYou = appendTestElement(list, "div", "merge-request");
+  appendTestElement(approvedByYou, "span", "mr-appovals", "1/2")
+    .setAttribute("aria-label", "1 of 2 given. You've approved");
+  const assigned = appendTestElement(list, "div", "merge-request");
+  const cells = Array.from({ length: 3 }, () => assigned.appendChild(new FakeElement("div")));
+  cells.forEach((cell) => cell.setAttribute("role", "cell"));
+  appendTestElement(cells[2], "span", "assigned-user").setAttribute("data-username", "DDO");
+  const draft = appendTestElement(list, "div", "merge-request");
+  appendTestElement(draft, "a", "issuable-title", "Draft: refactor tests");
+  const hidden = appendTestElement(list, "div", "merge-request");
+  hidden.setAttribute("data-iid", "29");
+  const updated = appendTestElement(list, "div", "merge-request");
+  updated.setAttribute("data-iid", "30");
+  updated.appendChild(new FakeElement("time")).setAttribute("datetime", "2026-12-02T00:00:00Z");
+
+  document.listeners.DOMContentLoaded();
+  assert.equal(filterStyle.hasAttribute("data-dashboard-loading"), false);
+  assert.equal(document.getElementById("auto-reviewers-style"), null);
+  assert.ok(document.getElementById("go-my-mr-btn"));
+  assert.equal(approved.style.display, "none");
+  assert.equal(approvedByYou.style.display, "none");
+  assert.equal(assigned.style.display, "none");
+  assert.equal(draft.style.display, "none");
+  assert.equal(hidden.style.display, "none");
+  assert.equal(updated.style.display, "");
+  assert.deepEqual(JSON.parse(storage.get("hiddenMRs")), ["29"]);
+
+  document.getElementById("toggle-approved-btn").listeners.click();
+  assert.equal(approved.style.display, "");
+  assert.equal(approvedByYou.style.display, "");
+  assert.equal(assigned.style.display, "");
+  assert.equal(draft.style.display, "");
+  assert.equal(hidden.style.display, "none");
+
+  const hideAll = document.getElementById("hide-all-btn");
+  hideAll.listeners.click();
+  assert.equal(updated.style.display, "none");
+  assert.equal(approved.style.display, "");
+  assert.deepEqual(JSON.parse(storage.get("hiddenMRs")), ["29", "30"]);
+  hideAll.listeners.click();
+  assert.equal(updated.style.display, "");
+  assert.equal(hidden.style.display, "");
+  assert.equal(storage.has("hiddenMRs"), false);
+  window.__gitlabMrHideState.teardown();
+});
+
+test("the review workspace follows internal MR navigation and remains single on reinjection", () => {
+  const document = new FakeElement("html");
+  document.body = document.appendChild(new FakeElement("body"));
+  const unrelatedRow = appendTestElement(document.body, "div", "merge-request");
+  const { window, observers, inject } = runUserscript("https://cd.splunkdev.com/dashboard/issues", document);
+  assert.equal(unrelatedRow.querySelector(".custom-hide-mr-btn"), null);
+  assert.ok(document.getElementById("go-my-mr-btn"));
+  assert.equal(document.getElementById("auto-reviewers-style"), null);
+
+  const description = appendTestElement(document.body, "div", "description-content");
+  description.scrollHeight = 800;
+  window.location = new URL("https://cd.splunkdev.com/team/project/-/merge_requests/12");
+  window.listeners.popstate();
+  assert.ok(document.getElementById("auto-reviewers-style"));
+  assert.ok(document.getElementById("go-my-mr-btn"));
+  const oldToggle = document.querySelector('[data-auto-reviewers-role="description-toggle"]');
+  assert.ok(oldToggle.listeners.click);
+
+  inject();
+  assert.equal(oldToggle.listeners.click, undefined);
+  assert.equal(document.querySelectorAll("#gitlab-mr-actions").length, 1);
+  assert.equal(document.querySelectorAll("#auto-reviewers-style").length, 1);
+  assert.equal(observers.filter((observer) => observer.active).length, 2);
+
+  window.location = new URL("https://cd.splunkdev.com/dashboard/merge_requests/search?assignee_username=ddo");
+  window.listeners.popstate();
+  assert.equal(document.getElementById("auto-reviewers-style"), null);
+  assert.equal(observers.filter((observer) => observer.active).length, 1);
+  assert.ok(document.getElementById("go-review-mr-btn"));
+  window.__gitlabMrHideState.teardown();
+});
+
+test("public GitLab gets MR filters without internal Codex controls or navigation links", () => {
+  const document = new FakeElement("html");
+  document.body = document.appendChild(new FakeElement("body"));
+  const row = appendTestElement(document.body, "div", "merge-request");
+  appendTestElement(row, "a", "issuable-title", "Draft: refactor tests");
+  const { window } = runUserscript("https://gitlab.com/team/project/-/merge_requests", document, {
+    hiddenMRs: "invalid old data",
+  });
+  assert.equal(row.style.display, "none");
+  assert.ok(document.getElementById("toggle-approved-btn"));
+  assert.equal(document.getElementById("go-my-mr-btn"), null);
+
+  window.location = new URL("https://gitlab.com/team/project/-/merge_requests/12");
+  window.listeners.popstate();
+  assert.equal(document.getElementById("auto-reviewers-style"), null);
+  assert.equal(document.getElementById("gitlab-mr-actions"), null);
+  window.__gitlabMrHideState.teardown();
+});
 
 test("buildCodexLaunchUrl includes cwd, title, and prompt for the launcher protocol", () => {
   const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
@@ -516,7 +732,7 @@ test("addCustomButtons includes the reviewer action", () => {
   assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="approval-group"]'));
 });
 
-test("the review panel docks inside the scroll track and returns to the sidebar as space shrinks", () => {
+test("the MR shortcut follows the docked review panel as the scroll track resizes", () => {
   const originalDocument = global.document;
   const originalWindow = global.window;
   const reviewerBlock = new FakeElement("div");
@@ -524,6 +740,8 @@ test("the review panel docks inside the scroll track and returns to the sidebar 
   const overview = new FakeElement("div");
   const scrollPanel = new FakeElement("div");
   const body = new FakeElement("body");
+  const actions = new FakeElement("div");
+  actions.id = "gitlab-mr-actions";
   const viewport = { clientWidth: 740 };
   const observed = [];
   let activeReviewerBlock = reviewerBlock;
@@ -531,6 +749,7 @@ test("the review panel docks inside the scroll track and returns to the sidebar 
   let disconnected = false;
 
   body.appendChild(scrollPanel);
+  body.appendChild(actions);
   scrollPanel.appendChild(overview);
   overview.appendChild(sidebar);
   sidebar.appendChild(reviewerBlock);
@@ -552,7 +771,7 @@ test("the review panel docks inside the scroll track and returns to the sidebar 
     body,
     documentElement: viewport,
     createElement: (tagName) => new FakeElement(tagName),
-    querySelector: (selector) => selector === ".block.reviewer" ? activeReviewerBlock : null,
+    querySelector: (selector) => selector === ".block.reviewer" ? activeReviewerBlock : body.querySelector(selector),
     querySelectorAll: () => [],
   };
 
@@ -562,18 +781,26 @@ test("the review panel docks inside the scroll track and returns to the sidebar 
     assert.equal(panel.parentElement, body);
     assert.equal(panel.dataset.placement, "right");
     assert.equal(panel.style.right, "54px");
+    assert.equal(actions.style.right, panel.style.right);
     assert.ok(observed.includes(scrollPanel));
+
+    scrollPanel.clientWidth = 710;
+    resize();
+    assert.equal(panel.style.right, "34px");
+    assert.equal(actions.style.right, panel.style.right);
 
     scrollPanel.clientWidth = 675;
     resize();
     assert.equal(panel.parentElement, reviewerBlock);
     assert.equal(panel.dataset.placement, "inline");
     assert.equal(panel.style.right, "");
+    assert.equal(actions.style.right, "");
 
     scrollPanel.clientWidth = 690;
     resize();
     GitLabAutoReviewers.addCustomButtons();
     assert.equal(panel.parentElement, body);
+    assert.equal(actions.style.right, panel.style.right);
     assert.deepEqual(body.querySelectorAll('[data-auto-reviewers-role="toolbar"]'), [panel]);
 
     activeReviewerBlock = null;
@@ -581,6 +808,7 @@ test("the review panel docks inside the scroll track and returns to the sidebar 
     resize();
     assert.equal(panel.parentElement, null);
     assert.equal(panel.onchange, null);
+    assert.equal(actions.style.right, "");
     assert.equal(disconnected, true);
   } finally {
     global.document = originalDocument;

@@ -164,13 +164,21 @@ describe("task bulk edit actions", () => {
     const title = new FakeElement();
     const listeners = new Map();
     const dialog = {
-      open: false,
-      returnValue: "duplicate",
-      querySelector: () => title,
-      showModal() { this.open = true; },
+      hidden: true,
+      classList: { toggle() {}, contains: () => dialog.hidden },
+      toggleAttribute() {},
+      setAttribute() {},
+      hasAttribute: () => false,
+      querySelector: (selector) => selector === "form" ? form : title,
       addEventListener: (type, handler) => listeners.set(type, handler),
       removeEventListener: (type) => listeners.delete(type)
     };
+    const form = {
+      querySelector: () => null,
+      addEventListener: dialog.addEventListener,
+      removeEventListener: dialog.removeEventListener
+    };
+    const submit = (value) => listeners.get("submit")({ preventDefault() {}, submitter: { value } });
     document.getElementById = (id) => id === "task-bulk-duplicate-dialog" ? dialog : null;
     let copiedIds = null;
     const duplicate = () => runBulkEditDuplicateAction(["task-1", "task-2", "task-1"], {
@@ -185,18 +193,21 @@ describe("task bulk edit actions", () => {
 
     const cancelled = duplicate();
     assert.strictEqual(title.textContent, "Duplicate 2 selected tasks?");
-    assert.strictEqual(dialog.returnValue, "");
+    assert.strictEqual(dialog.hidden, false);
     assert.strictEqual(await duplicate(), false);
     assert.strictEqual(copiedIds, null);
-    dialog.open = false;
-    listeners.get("close")();
+    submit("cancel");
     assert.strictEqual(await cancelled, false);
     assert.strictEqual(listeners.size, 0);
 
+    const escaped = duplicate();
+    listeners.get("keydown")({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+    assert.strictEqual(await escaped, false);
+    assert.strictEqual(dialog.hidden, true);
+    assert.strictEqual(listeners.size, 0);
+
     const confirmed = duplicate();
-    dialog.open = false;
-    dialog.returnValue = "duplicate";
-    listeners.get("close")();
+    submit("duplicate");
     assert.strictEqual(await confirmed, true);
     assert.deepStrictEqual(copiedIds, ["task-1", "task-2"]);
     assert.strictEqual(listeners.size, 0);

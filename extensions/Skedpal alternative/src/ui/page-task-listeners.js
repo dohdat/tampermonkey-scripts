@@ -193,7 +193,7 @@ function handleDocumentTaskSelectionClick(event) {
 function handleDocumentTaskSelectionPaste(event) { void taskSelectionImagePasteController.handlePaste(event); }
 
 function handleDocumentTaskSelectionKeydown(event) {
-  if (document.getElementById(TASK_BULK_DUPLICATE_DIALOG_ID)?.open) {return;}
+  if (document.getElementById(TASK_BULK_DUPLICATE_DIALOG_ID)?.hidden === false) {return;}
   handleTaskSelectionKeydown(event, { closeBulkEditBanner });
 }
 

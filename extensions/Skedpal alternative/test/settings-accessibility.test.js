@@ -124,10 +124,11 @@ describe("settings accessibility", () => {
       assert.match(markup.match(actions)?.[0] || "", edit);
       assert.doesNotMatch(markup, /fix-grammar-prompt-row/);
     }
-    const dialog = /<dialog\s+id="fix-grammar-prompt-dialog"[\s\S]*?<\/dialog>/;
+    const dialog = /<div\s+id="fix-grammar-prompt-dialog"[\s\S]*?form="fix-grammar-prompt-form"[^>]*>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/;
     const markup = modals.match(dialog)?.[0] || "";
     assert.strictEqual(index.match(dialog)?.[0], markup);
     assert.match(markup, /aria-labelledby="fix-grammar-prompt-title"/);
+    assert.match(markup, /role="dialog"/);
     assert.match(markup, /class="task-modal__header"[^>]*>[\s\S]*?class="dialog-close-btn"[\s\S]*?<\/div>\s*<form id="fix-grammar-prompt-form"/);
     assert.match(markup, /<\/form>\s*<div class="task-modal__actions task-modal__actions--fixed"[^>]*>[\s\S]*?<button type="submit" form="fix-grammar-prompt-form"/);
     assert.match(markup, /<label for="fix-grammar-prompt"/);

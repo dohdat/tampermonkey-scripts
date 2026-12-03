@@ -601,7 +601,7 @@ export function initCalendarEventModal() {
   calendarEventModalCleanupFns.push(
     initModalKeyboardShortcuts([
       {
-        getModal: () => domRefs.calendarEventModal?.querySelector?.(TASK_NOTES_OPEN_DIALOG_SELECTOR)
+        getModal: () => document.querySelector?.(TASK_NOTES_OPEN_DIALOG_SELECTOR)
           ? null : domRefs.calendarEventModal,
         onClose: () => {
           if (!closeCalendarEventActionMenu()) {

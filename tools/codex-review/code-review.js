@@ -1,22 +1,68 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      0.90
-// @description  Automatically add reviewers to GitLab merge requests and expose review prompt tooling
+// @version      1.33
+// @description  Filter GitLab merge-request lists, navigate between dashboards, and use reviewer and Codex launch tools on internal merge requests.
 // @author       Mohammad Sh + Dat Do
-// @match        https://cd.splunkdev.com/it-markets/app-itsi/-/merge_requests/*
-// @match        https://cd.splunkdev.com/sparta/aie/itsi-ai-assistants/episode-summarization/-/merge_requests/*
-// @match        https://cd.splunkdev.com/observability/aidd/aidd-ims/-/merge_requests/*
-// @match        https://cd.splunkdev.com/observability/shared/olly/-/merge_requests/*
-// @match        https://cd.splunkdev.com/observability/platform/notification-server/-/merge_requests/*
-// @match        https://cd.splunkdev.com/observability/aidd/aidd-anomaly-detection/-/merge_requests/*
-// @match        https://cd.splunkdev.com/*/-/merge_requests/*
+// @match        https://gitlab.com/*
+// @match        https://cd.splunkdev.com/*
+// @exclude      https://cd.splunkdev.com/-/user_settings/ssh_keys
+// @run-at       document-start
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=gitlab.com
 // @updateURL    file:///D:/tampermonkey-scripts/tools/codex-review/code-review.js
 // @downloadURL  file:///D:/tampermonkey-scripts/tools/codex-review/code-review.js
 // @grant        none
 // @license MIT
 // ==/UserScript==
+
+(function () {
+'use strict';
+
+const internalHost = 'cd.splunkdev.com';
+const dashboardPath = '/dashboard/merge_requests';
+const dashboardUrl = 'https://' + internalHost + dashboardPath;
+const ownUsername = 'ddo';
+const routes = {
+    ownUsername,
+    dashboardUrl,
+    myRequestsUrl: dashboardUrl + '/search?assignee_username=' + ownUsername,
+    isDashboard(location) {
+        return location.hostname === internalHost && location.pathname.replace(/\/$/, '') === dashboardPath;
+    },
+    isMyRequests(location) {
+        return location.hostname === internalHost &&
+            location.pathname.replace(/\/$/, '') === dashboardPath + '/search' &&
+            new URLSearchParams(location.search).getAll('assignee_username')
+                .some((username) => username.trim().toLowerCase() === ownUsername);
+    },
+    isList(location) {
+        return /^\/dashboard\/merge_requests(?:\/search)?\/?$/.test(location.pathname) ||
+            /\/-\/merge_requests\/?$/.test(location.pathname);
+    }
+};
+
+function isMergeRequestDetailPage(location) {
+    return /\/-\/merge_requests\/\d+(?:\/|$)/.test(location.pathname);
+}
+
+function syncNavigationDock(actions, toolbar) {
+    if (!actions) return;
+    const right = actions.dataset.placement !== 'inline' && toolbar?.dataset.placement === 'right'
+        ? toolbar.style.right
+        : '';
+    if ((actions.style.right || '') !== right) actions.style.right = right;
+}
+
+function markTestAttr(element, testId) {
+    element.dataset.testSkedpal = testId;
+}
+
+function createTestElement(tag, testId, properties, reviewRole) {
+    const element = Object.assign(document.createElement(tag), properties);
+    markTestAttr(element, testId);
+    if (reviewRole) element.dataset.autoReviewersRole = reviewRole;
+    return element;
+}
 
 var GitLabAutoReviewers = (function () {
     'use strict';
@@ -119,6 +165,7 @@ var GitLabAutoReviewers = (function () {
     var PREVIEW_ORIGIN = 'https://preview-server.lab0.observability.splunkcloud.com';
 
     var STATE = {
+        reviewPath: null,
         expanded: false,
         refreshTimer: null,
         toolbarActionsRefreshTimer: null,
@@ -175,16 +222,13 @@ var GitLabAutoReviewers = (function () {
         return input;
     }
 
-    async function waitForOpenReviewerSearchInput() {
-        var startedAt = Date.now();
-
-        while (Date.now() - startedAt < TIMING.MAX_WAIT_TIME) {
-            var input = getOpenReviewerSearchInput();
-            if (input) return input;
-
+    async function waitForReviewerPicker(find) {
+        const deadline = Date.now() + TIMING.MAX_WAIT_TIME;
+        while (Date.now() < deadline) {
+            const match = find();
+            if (match) return match;
             await sleep(TIMING.SHORT_DELAY);
         }
-
         return null;
     }
 
@@ -529,39 +573,30 @@ var GitLabAutoReviewers = (function () {
         setReviewerLoading(true, message);
     }
 
-    function createButton(options) {
-        var getLabel = typeof options.label === 'function'
-            ? options.label
-            : function () { return options.label; };
-        var btn = document.createElement('button');
-        btn.textContent = getLabel();
-        btn.className = 'auto-reviewers-btn';
-        btn.type = 'button';
-        btn.dataset.variant = options.variant;
-        btn.dataset.testSkedpal = options.testId;
-        if (options.title) btn.title = options.title;
-        btn.onclick = async function (e) {
-            e.stopPropagation();
-            e.preventDefault();
+    function createButton({ label, busyLabel, variant, testId, title, role, callback }) {
+        const button = createTestElement('button', testId, {
+            type: 'button', className: 'auto-reviewers-btn', textContent: label
+        }, role);
+        button.dataset.variant = variant;
+        if (title) button.title = title;
+        button.onclick = async function (event) {
+            event.stopPropagation();
+            event.preventDefault();
+            if (button.disabled) return;
 
-            if (btn.disabled) return;
-
-            btn.disabled = true;
-            if (options.busyLabel) {
-                btn.textContent = options.busyLabel;
-            }
-
+            button.disabled = true;
+            if (busyLabel) button.textContent = busyLabel;
             try {
-                await options.callback();
-            } catch (err) {
+                await callback();
+            } catch (error) {
                 setStatusMessage('Action failed. Check console for details.', 'error');
-                log('Button callback error: ' + err, 'error');
+                log('Button callback error: ' + error, 'error');
             } finally {
-                btn.disabled = false;
-                btn.textContent = getLabel();
+                button.disabled = false;
+                button.textContent = label;
             }
         };
-        return btn;
+        return button;
     }
 
     function normalizePreviewDeploymentUrl(value) {
@@ -722,6 +757,8 @@ var GitLabAutoReviewers = (function () {
     function scheduleToolbarActionsRefresh() {
         clearTimeout(STATE.toolbarActionsRefreshTimer);
         STATE.toolbarActionsRefreshTimer = setTimeout(function () {
+            if (STATE.reviewPath !== window.location.pathname) return;
+            syncDescriptionCollapse();
             addCustomButtons();
         }, 100);
     }
@@ -791,11 +828,10 @@ var GitLabAutoReviewers = (function () {
         description.classList.add('auto-reviewers-description-collapsed');
 
         if (!toggle) {
-            toggle = document.createElement('button');
-            toggle.type = 'button';
-            toggle.className = 'btn gl-button btn-default btn-sm btn-default-tertiary auto-reviewers-description-toggle';
-            toggle.dataset.autoReviewersRole = 'description-toggle';
-            toggle.dataset.testSkedpal = 'gitlab-description-toggle';
+            toggle = createTestElement('button', 'gitlab-description-toggle', {
+                type: 'button',
+                className: 'btn gl-button btn-default btn-sm btn-default-tertiary auto-reviewers-description-toggle'
+            }, 'description-toggle');
             toggle.addEventListener('click', onDescriptionToggle);
             description.insertAdjacentElement('afterend', toggle);
         }
@@ -864,11 +900,10 @@ var GitLabAutoReviewers = (function () {
         }
 
         if (!approvalProxy) {
-            approvalProxy = document.createElement('button');
-            approvalProxy.type = 'button';
-            approvalProxy.className = 'auto-reviewers-btn';
+            approvalProxy = createTestElement('button', 'gitlab-' + action + '-merge-request-proxy', {
+                type: 'button', className: 'auto-reviewers-btn'
+            }, 'approve');
             approvalProxy.dataset.variant = 'backend';
-            approvalProxy.dataset.autoReviewersRole = 'approve';
             approvalProxy.onclick = onApprovalProxyClick;
             approvalActions.appendChild(approvalProxy);
         }
@@ -896,48 +931,30 @@ var GitLabAutoReviewers = (function () {
         return getMergeRequestAuthor() === 'ddo';
     }
 
-    function createChoiceControl(key, label, selected, choices) {
-        var control = document.createElement('div');
-        control.className = 'auto-reviewers-choice';
-        control.dataset.testSkedpal = 'gitlab-' + key;
-
-        var title = document.createElement('span');
-        title.className = 'auto-reviewers-choice-title';
-        title.id = 'auto-reviewers-' + key + '-title';
-        title.dataset.testSkedpal = 'gitlab-' + key + '-title';
-        title.textContent = label;
-
-        var options = document.createElement('div');
-        options.className = 'auto-reviewers-choice-options';
-        options.dataset.testSkedpal = 'gitlab-' + key + '-options';
+    function createReviewModeControl() {
+        const control = createTestElement('div', 'gitlab-review-mode', {
+            className: 'auto-reviewers-choice'
+        }, 'review-mode');
+        const title = createTestElement('span', 'gitlab-review-mode-title', {
+            className: 'auto-reviewers-choice-title',
+            id: 'auto-reviewers-review-mode-title',
+            textContent: 'Review mode'
+        });
+        const options = createTestElement('div', 'gitlab-review-mode-options', {
+            className: 'auto-reviewers-choice-options'
+        });
         options.setAttribute('role', 'radiogroup');
         options.setAttribute('aria-labelledby', title.id);
-
-        choices.forEach(function (choice) {
-            var testId = 'gitlab-' + key + '-' + choice.value;
-            var option = document.createElement('label');
-            option.className = 'auto-reviewers-choice-option';
-            option.dataset.testSkedpal = testId + '-label';
-
-            var radio = document.createElement('input');
-            radio.type = 'radio';
-            radio.name = 'auto-reviewers-' + key;
-            radio.value = choice.value;
-            radio.checked = choice.value === selected;
-            radio.dataset.autoReviewersRole = key + '-option';
-            radio.dataset.testSkedpal = testId;
-
-            var text = document.createElement('span');
-            text.dataset.testSkedpal = testId + '-text';
-            text.textContent = choice.label;
-
-            option.appendChild(radio);
-            option.appendChild(text);
+        for (const [value, label] of [[REVIEW_MODE.MAKE_CHANGES, 'Make changes'], [REVIEW_MODE.REVIEW_ONLY, 'Review only']]) {
+            const testId = 'gitlab-review-mode-' + value;
+            const option = createTestElement('label', testId + '-label', { className: 'auto-reviewers-choice-option' });
+            const radio = createTestElement('input', testId, {
+                type: 'radio', name: 'auto-reviewers-review-mode', value, checked: value === STATE.reviewMode
+            }, 'review-mode-option');
+            option.append(radio, createTestElement('span', testId + '-text', { textContent: label }));
             options.appendChild(option);
-        });
-
-        control.appendChild(title);
-        control.appendChild(options);
+        }
+        control.append(title, options);
         return control;
     }
 
@@ -949,11 +966,7 @@ var GitLabAutoReviewers = (function () {
         }
         if (mode) return;
 
-        mode = createChoiceControl('review-mode', 'Review mode', STATE.reviewMode, [
-            { value: REVIEW_MODE.MAKE_CHANGES, label: 'Make changes' },
-            { value: REVIEW_MODE.REVIEW_ONLY, label: 'Review only' }
-        ]);
-        mode.dataset.autoReviewersRole = 'review-mode';
+        mode = createReviewModeControl();
         var config = toolbar.querySelector('.auto-reviewers-config');
         config.insertBefore(mode, config.firstChild);
     }
@@ -965,50 +978,38 @@ var GitLabAutoReviewers = (function () {
         }
     }
 
-    function createActionGroup(labelText, role, testId) {
-        var group = document.createElement('div');
-        group.className = 'auto-reviewers-action-group';
-        group.dataset.autoReviewersRole = role;
-        group.dataset.testSkedpal = testId;
-
-        var label = document.createElement('p');
-        label.className = 'auto-reviewers-actions-label';
-        label.dataset.testSkedpal = testId + '-label';
-        label.textContent = labelText;
-
-        var actions = document.createElement('div');
-        actions.className = 'auto-reviewers-actions';
-        actions.dataset.autoReviewersRole = role + '-actions';
-        actions.dataset.testSkedpal = testId + '-actions';
-
-        group.appendChild(label);
-        group.appendChild(actions);
+    function createActionGroup(label, role, testId) {
+        const group = createTestElement('div', testId, { className: 'auto-reviewers-action-group' }, role);
+        group.append(
+            createTestElement('p', testId + '-label', { className: 'auto-reviewers-actions-label', textContent: label }),
+            createTestElement('div', testId + '-actions', { className: 'auto-reviewers-actions' }, role + '-actions')
+        );
         return group;
     }
 
-    function syncToolbarPlacement(toolbar, reviewerBlock) {
-        var parent = reviewerBlock;
-        var rightInset = REVIEW_DOCK.RIGHT_INSET;
-        if (document.body && document.documentElement) {
-            var sidebar = reviewerBlock.closest(SELECTORS.MR_SIDEBAR) || reviewerBlock;
-            var bounds = sidebar.getBoundingClientRect();
-            var viewportRight = document.documentElement.clientWidth;
-            var dockRight = viewportRight;
-            var scrollPanel = sidebar.closest(SELECTORS.MR_SCROLL_PANEL);
-            if (scrollPanel && scrollPanel.clientWidth > 0) {
-                var contentRight = scrollPanel.getBoundingClientRect().left + scrollPanel.clientLeft + scrollPanel.clientWidth;
-                dockRight = Math.min(dockRight, Math.floor(contentRight));
-            }
-            var gutter = dockRight - bounds.right;
-            if (bounds.width > 0 && gutter >= REVIEW_DOCK.WIDTH + REVIEW_DOCK.RIGHT_INSET + REVIEW_DOCK.SIDEBAR_GAP) {
-                parent = document.body;
-                rightInset += viewportRight - dockRight;
-            }
-        }
+    function getDockInset(reviewerBlock) {
+        if (!document.body || !document.documentElement) return null;
+        const sidebar = reviewerBlock.closest(SELECTORS.MR_SIDEBAR) || reviewerBlock;
+        const bounds = sidebar.getBoundingClientRect();
+        const viewportRight = document.documentElement.clientWidth;
+        const scrollPanel = sidebar.closest(SELECTORS.MR_SCROLL_PANEL);
+        const contentRight = scrollPanel?.clientWidth > 0
+            ? scrollPanel.getBoundingClientRect().left + scrollPanel.clientLeft + scrollPanel.clientWidth
+            : viewportRight;
+        const dockRight = Math.min(viewportRight, Math.floor(contentRight));
+        const requiredGutter = REVIEW_DOCK.WIDTH + REVIEW_DOCK.RIGHT_INSET + REVIEW_DOCK.SIDEBAR_GAP;
+        return bounds.width > 0 && dockRight - bounds.right >= requiredGutter
+            ? viewportRight - dockRight + REVIEW_DOCK.RIGHT_INSET
+            : null;
+    }
 
-        var placement = parent === reviewerBlock ? 'inline' : 'right';
+    function syncToolbarPlacement(toolbar, reviewerBlock) {
+        const rightInset = getDockInset(reviewerBlock);
+        const placement = rightInset === null ? 'inline' : 'right';
+        const parent = rightInset === null ? reviewerBlock : document.body;
         if (toolbar.dataset.placement !== placement) toolbar.dataset.placement = placement;
         toolbar.style.right = placement === 'right' ? rightInset + 'px' : '';
+        syncNavigationDock(findElement('#gitlab-mr-actions'), toolbar);
         if (toolbar.parentElement !== parent) {
             var focused = document.activeElement;
             var restoreFocus = focused && toolbar.contains(focused);
@@ -1042,86 +1043,50 @@ var GitLabAutoReviewers = (function () {
         STATE.toolbar.remove();
         STATE.toolbar = null;
         STATE.toolbarHost = null;
+        syncNavigationDock(findElement('#gitlab-mr-actions'), null);
     }
 
-    function ensureActionToolbar(reviewerBlock) {
-        var toolbar = STATE.toolbar;
-        if (toolbar) {
-            syncReviewModeControl(toolbar);
-            syncToolbarPlacement(toolbar, reviewerBlock);
-            return toolbar;
-        }
+    function createToolbar(reviewerBlock) {
+        const toolbar = createTestElement('section', 'gitlab-reviewer-toolbar', {
+            className: 'auto-reviewers-toolbar', onchange: onToolbarChoiceChange
+        }, 'toolbar');
+        const title = createTestElement('h2', 'gitlab-review-title', {
+            id: 'auto-reviewers-toolbar-title', className: 'auto-reviewers-toolbar-title', textContent: 'Review workspace'
+        });
+        const config = createTestElement('div', 'gitlab-review-config', { className: 'auto-reviewers-config' });
+        const launchActions = createTestElement('div', 'gitlab-codex-review-actions', {
+            className: 'auto-reviewers-actions'
+        }, 'codex-group-actions');
+        const environment = createActionGroup('Environment', 'environment-group', 'gitlab-environment');
+        const approval = createActionGroup('Approval', 'approval-group', 'gitlab-approval');
+        const status = createTestElement('div', 'gitlab-reviewer-status', { className: 'auto-reviewers-status' }, 'status');
 
-        toolbar = document.createElement('section');
-        toolbar.className = 'auto-reviewers-toolbar';
-        toolbar.dataset.autoReviewersRole = 'toolbar';
-        toolbar.dataset.testSkedpal = 'gitlab-reviewer-toolbar';
-        toolbar.setAttribute('aria-labelledby', 'auto-reviewers-toolbar-title');
-        toolbar.onchange = onToolbarChoiceChange;
-        STATE.toolbar = toolbar;
-        STATE.toolbarHost = reviewerBlock;
-
-        var title = document.createElement('h2');
-        title.id = 'auto-reviewers-toolbar-title';
-        title.className = 'auto-reviewers-toolbar-title';
-        title.dataset.testSkedpal = 'gitlab-review-title';
-        title.textContent = 'Review workspace';
-        toolbar.appendChild(title);
-
-        var config = document.createElement('div');
-        config.className = 'auto-reviewers-config';
-        config.dataset.testSkedpal = 'gitlab-review-config';
-        toolbar.appendChild(config);
-        syncReviewModeControl(toolbar);
-
-        var codexActions = document.createElement('div');
-        codexActions.className = 'auto-reviewers-actions';
-        codexActions.dataset.autoReviewersRole = 'codex-group-actions';
-        codexActions.dataset.testSkedpal = 'gitlab-codex-review-actions';
-        toolbar.appendChild(codexActions);
-        toolbar.appendChild(createActionGroup('Reviewers', 'reviewer-group', 'gitlab-reviewer-management'));
-
-        var environment = createActionGroup('Environment', 'environment-group', 'gitlab-environment');
-        var approval = createActionGroup('Approval', 'approval-group', 'gitlab-approval');
+        toolbar.setAttribute('aria-labelledby', title.id);
         environment.classList.add('auto-reviewers-hidden');
         approval.classList.add('auto-reviewers-hidden');
-        toolbar.appendChild(environment);
-        toolbar.appendChild(approval);
-
-        var status = document.createElement('div');
-        status.className = 'auto-reviewers-status';
-        status.dataset.autoReviewersRole = 'status';
-        status.dataset.testSkedpal = 'gitlab-reviewer-status';
         status.dataset.tone = 'neutral';
         status.setAttribute('role', 'status');
-        toolbar.appendChild(status);
-
-        syncToolbarPlacement(toolbar, reviewerBlock);
+        toolbar.append(title, config, launchActions,
+            createActionGroup('Reviewers', 'reviewer-group', 'gitlab-reviewer-management'), environment, approval, status);
+        STATE.toolbar = toolbar;
+        STATE.toolbarHost = reviewerBlock;
         watchToolbarPlacement(toolbar, reviewerBlock);
         return toolbar;
     }
 
+    function ensureActionToolbar(reviewerBlock) {
+        const toolbar = STATE.toolbar || createToolbar(reviewerBlock);
+        syncReviewModeControl(toolbar);
+        syncToolbarPlacement(toolbar, reviewerBlock);
+        return toolbar;
+    }
+
     function getReviewerElements() {
-        var reviewerBlock = findElement(SELECTORS.REVIEWER_BLOCK);
-        if (!reviewerBlock) return {};
-
-        var valueContainer = findElement(SELECTORS.REVIEWER_VALUE_CONTAINER, reviewerBlock);
-        if (!valueContainer) return { reviewerBlock: reviewerBlock };
-
-        var allReviewers = Array.prototype.slice.call(
-            valueContainer.querySelectorAll(SELECTORS.REVIEWER_GRID)
-        );
-
-        allReviewers.forEach(function (row) {
-            row.dataset.testSkedpal = 'gitlab-reviewer-row';
-        });
-
-        return {
-            reviewerBlock: reviewerBlock,
-            valueContainer: valueContainer,
-            allReviewers: allReviewers,
-            reviewers: allReviewers
-        };
+        const block = findElement(SELECTORS.REVIEWER_BLOCK);
+        const valueContainer = block?.querySelector(SELECTORS.REVIEWER_VALUE_CONTAINER);
+        const reviewers = Array.from(valueContainer?.querySelectorAll(SELECTORS.REVIEWER_GRID) || []);
+        reviewers.forEach((row) => markTestAttr(row, 'gitlab-reviewer-row'));
+        return { valueContainer, reviewers };
     }
 
     function getReviewerSortPriority(row) {
@@ -1137,68 +1102,34 @@ var GitLabAutoReviewers = (function () {
         return 3;
     }
 
-    function sortReviewersByApproval() {
-        var result = getReviewerElements();
-        if (!result.valueContainer || !result.reviewers || !result.reviewers.length) return;
-
-        var reviewers = result.reviewers.slice();
-
-        reviewers.sort(function (a, b) {
-            var priorityA = getReviewerSortPriority(a);
-            var priorityB = getReviewerSortPriority(b);
-
-            if (priorityA !== priorityB) {
-                return priorityA - priorityB;
-            }
-
-            var nameA = a.textContent.trim().toLowerCase();
-            var nameB = b.textContent.trim().toLowerCase();
-            if (nameA < nameB) return -1;
-            if (nameA > nameB) return 1;
-            return 0;
-        });
-
-        reviewers.forEach(function (row) {
-            result.valueContainer.appendChild(row);
-        });
+    function compareReviewerRows(a, b) {
+        const priority = getReviewerSortPriority(a) - getReviewerSortPriority(b);
+        if (priority) return priority;
+        const nameA = a.textContent.trim().toLowerCase();
+        const nameB = b.textContent.trim().toLowerCase();
+        if (nameA === nameB) return 0;
+        return nameA < nameB ? -1 : 1;
     }
 
-    function applyReviewerCollapse() {
-        var result = getReviewerElements();
-        if (!result.reviewers) return 0;
-
-        var reviewers = result.reviewers;
-        var count = reviewers.length;
-        var shouldCollapse = count > COLLAPSE_CONFIG.ENABLE_WHEN_OVER;
-
-        reviewers.forEach(function (row, index) {
-            var hide = shouldCollapse && !STATE.expanded && index >= COLLAPSE_CONFIG.SHOW_FIRST;
+    function syncReviewerRows(valueContainer, reviewers) {
+        const ordered = reviewers.slice().sort(compareReviewerRows);
+        const collapsible = ordered.length > COLLAPSE_CONFIG.ENABLE_WHEN_OVER;
+        ordered.forEach((row, index) => {
+            valueContainer.appendChild(row);
+            const hide = collapsible && !STATE.expanded && index >= COLLAPSE_CONFIG.SHOW_FIRST;
             row.classList.toggle('auto-reviewers-hidden', hide);
         });
 
-        return count;
-    }
-
-    function updateToggleButtonLabel() {
-        var toggleBtn = document.querySelector('[data-auto-reviewers-role="toggle"]');
-        if (!toggleBtn) return;
-
-        var result = getReviewerElements();
-        var count = result.reviewers ? result.reviewers.length : 0;
-
-        if (count > COLLAPSE_CONFIG.ENABLE_WHEN_OVER) {
-            toggleBtn.style.display = '';
-            toggleBtn.textContent = STATE.expanded
-                ? 'Show fewer reviewers'
-                : 'Show all reviewers (' + count + ')';
-        } else {
-            toggleBtn.style.display = 'none';
-        }
+        const toggle = findElement('[data-auto-reviewers-role="toggle"]');
+        if (!toggle) return;
+        toggle.style.display = collapsible ? '' : 'none';
+        if (collapsible) toggle.textContent = STATE.expanded
+            ? 'Show fewer reviewers' : 'Show all reviewers (' + ordered.length + ')';
     }
 
     function refreshReviewerUI() {
-        var result = getReviewerElements();
-        var currentCount = result.allReviewers ? result.allReviewers.length : 0;
+        const { valueContainer, reviewers } = getReviewerElements();
+        const currentCount = reviewers.length;
         var loadingTimedOut =
             Date.now() - STATE.reviewerLoadStartedAt > TIMING.REVIEWER_READY_TIMEOUT;
 
@@ -1219,14 +1150,13 @@ var GitLabAutoReviewers = (function () {
             setReviewerLoading(false);
         }
 
-        sortReviewersByApproval();
-        applyReviewerCollapse();
-        updateToggleButtonLabel();
+        syncReviewerRows(valueContainer, reviewers);
     }
 
     function scheduleRefresh() {
         clearTimeout(STATE.refreshTimer);
         STATE.refreshTimer = setTimeout(function () {
+            if (STATE.reviewPath !== window.location.pathname) return;
             refreshReviewerUI();
         }, TIMING.REVIEWER_STABLE_DELAY);
     }
@@ -1248,7 +1178,7 @@ var GitLabAutoReviewers = (function () {
 
         button.focus();
         button.click();
-        var input = await waitForOpenReviewerSearchInput();
+        var input = await waitForReviewerPicker(getOpenReviewerSearchInput);
 
         if (!input) {
             log('Reviewers dropdown did not open', 'error');
@@ -1276,34 +1206,24 @@ var GitLabAutoReviewers = (function () {
     }
 
     async function findAndClickReviewer(reviewer) {
-        var startTime = Date.now();
-
-        while (Date.now() - startTime < TIMING.MAX_WAIT_TIME) {
-            var items = Array.prototype.slice.call(
-                document.querySelectorAll(SELECTORS.DROPDOWN_ITEM)
-            ).filter(isElementVisible);
-
-            for (var i = 0; i < items.length; i++) {
-                var item = items[i];
-                var nameEl =
-                    item.querySelector(SELECTORS.USERNAME_ELEMENT) ||
+        const username = reviewer.toLowerCase();
+        function findReviewer() {
+            return Array.from(document.querySelectorAll(SELECTORS.DROPDOWN_ITEM)).find((item) => {
+                if (!isElementVisible(item)) return false;
+                const name = item.querySelector(SELECTORS.USERNAME_ELEMENT) ||
                     item.querySelector('.gl-avatar-labeled-title');
-
-                if (
-                    nameEl &&
-                    nameEl.textContent.trim().toLowerCase() === reviewer.toLowerCase()
-                ) {
-                    item.click();
-                    await sleep(TIMING.SHORT_DELAY);
-                    return true;
-                }
-            }
-
-            await sleep(200);
+                return name?.textContent.trim().toLowerCase() === username;
+            });
         }
 
-        log('Reviewer not found: ' + reviewer, 'error');
-        return false;
+        const item = await waitForReviewerPicker(findReviewer);
+        if (!item) {
+            log('Reviewer not found: ' + reviewer, 'error');
+            return false;
+        }
+        item.click();
+        await sleep(TIMING.SHORT_DELAY);
+        return true;
     }
 
     function getSelectedReviewers() {
@@ -1773,19 +1693,17 @@ var GitLabAutoReviewers = (function () {
                 callback: copyReviewPrompt
             }
         ].forEach(function (action) {
-            var button = createButton(Object.assign({}, action, {
+            panel.appendChild(createButton({
+                ...action,
                 variant: 'menu',
                 callback: function () {
                     panel.hidePopover();
                     return action.callback();
                 }
             }));
-            button.dataset.autoReviewersRole = action.role;
-            panel.appendChild(button);
         });
 
-        actions.appendChild(trigger);
-        actions.appendChild(panel);
+        actions.append(trigger, panel);
     }
 
     function syncReviewLaunchActions(actions) {
@@ -1793,9 +1711,7 @@ var GitLabAutoReviewers = (function () {
         var primary = ownMergeRequest ? REVIEW_LAUNCH_ACTIONS.ZED : REVIEW_LAUNCH_ACTIONS.REMOTE;
         if (actions.firstChild?.dataset?.autoReviewersRole === primary.role) return;
 
-        var button = createButton(Object.assign({}, primary, { variant: 'launch' }));
-        button.dataset.autoReviewersRole = primary.role;
-        actions.replaceChildren(button);
+        actions.replaceChildren(createButton({ ...primary, variant: 'launch' }));
         appendMoreReviewActions(actions, ownMergeRequest ? REVIEW_LAUNCH_ACTIONS.REMOTE : REVIEW_LAUNCH_ACTIONS.ZED);
     }
 
@@ -1807,9 +1723,7 @@ var GitLabAutoReviewers = (function () {
         if (!reviewerBlock) return;
 
         var toolbar = ensureActionToolbar(reviewerBlock);
-        var reviewerActions = toolbar.querySelector(
-            '[data-auto-reviewers-role="reviewer-group-actions"]'
-        );
+        var reviewerActions = toolbar.querySelector('[data-auto-reviewers-role="reviewer-group-actions"]');
         var codexActions = toolbar.querySelector('[data-auto-reviewers-role="codex-group-actions"]');
         var environmentActions = toolbar.querySelector(
             '[data-auto-reviewers-role="environment-group-actions"]'
@@ -1818,9 +1732,16 @@ var GitLabAutoReviewers = (function () {
             '[data-auto-reviewers-role="approval-group-actions"]'
         );
         if (!reviewerActions || !codexActions || !environmentActions || !approvalActions) return;
+        syncReviewerButtons(reviewerActions);
+        syncReviewLaunchActions(codexActions);
+        syncPreviewButton(environmentActions);
+        syncApproveButton(approvalActions);
+    }
 
+    function syncReviewerButtons(reviewerActions) {
         if (!reviewerActions.querySelector('[data-auto-reviewers-role="toggle"]')) {
             var toggleBtn = createButton({
+                role: 'toggle',
                 label: 'Show all reviewers',
                 busyLabel: 'Updating...',
                 variant: 'toggle',
@@ -1835,12 +1756,12 @@ var GitLabAutoReviewers = (function () {
                     );
                 }
             });
-            toggleBtn.dataset.autoReviewersRole = 'toggle';
             reviewerActions.appendChild(toggleBtn);
         }
 
         if (!reviewerActions.querySelector('[data-auto-reviewers-role="add-reviewers"]')) {
             var addReviewersBtn = createButton({
+                role: 'add-reviewers',
                 label: 'Add reviewers',
                 busyLabel: 'Adding reviewers...',
                 variant: 'frontend',
@@ -1850,18 +1771,12 @@ var GitLabAutoReviewers = (function () {
                     return addReviewers(defaultReviewers);
                 }
             });
-            addReviewersBtn.dataset.autoReviewersRole = 'add-reviewers';
             reviewerActions.insertBefore(addReviewersBtn, reviewerActions.firstChild);
         }
-
-        syncReviewLaunchActions(codexActions);
-
-        syncPreviewButton(environmentActions);
-        syncApproveButton(approvalActions);
     }
 
-    function init() {
-        if (document.getElementById('auto-reviewers-style')) return;
+    function init(pathname) {
+        STATE.reviewPath = pathname;
         injectStyles();
         syncDescriptionCollapse();
         addCustomButtons();
@@ -1873,16 +1788,36 @@ var GitLabAutoReviewers = (function () {
         log('GitLab Auto Reviewers initialized');
     }
 
-    function onReady() {
-        document.removeEventListener('DOMContentLoaded', onReady);
-        init();
+    function teardown() {
+        if (!STATE.reviewPath) return;
+        STATE.reviewPath = null;
+        STATE.expanded = false;
+        STATE.previewLookup = null;
+        clearTimeout(STATE.refreshTimer);
+        clearTimeout(STATE.toolbarActionsRefreshTimer);
+        clearTimeout(STATE.statusTimer);
+        STATE.toolbarActionsObserver?.disconnect();
+        STATE.toolbarActionsObserver = null;
+        if (STATE.toolbar) removeActionToolbar();
+        removeDescriptionToggle(findElement('[data-auto-reviewers-role="description-toggle"]'));
+
+        var description = findElement('[data-auto-reviewers-role="description-content"]');
+        if (description) {
+            description.classList.remove('auto-reviewers-description-collapsed');
+            delete description.dataset.autoReviewersDescriptionManaged;
+            delete description.dataset.autoReviewersRole;
+            if (description.id === 'auto-reviewers-description-content') description.removeAttribute('id');
+        }
+        document.getElementById('auto-reviewers-style')?.remove();
     }
 
-    if (typeof document !== 'undefined') {
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', onReady);
-        } else {
-            onReady();
+    function syncRoute() {
+        var location = window.location;
+        if (STATE.reviewPath === location.pathname) return;
+        teardown();
+        if (location.hostname === internalHost && isMergeRequestDetailPage(location) &&
+            !document.getElementById('auto-reviewers-style')) {
+            init(location.pathname);
         }
     }
 
@@ -1901,10 +1836,1117 @@ var GitLabAutoReviewers = (function () {
         isCurrentUserApproved: isCurrentUserApproved,
         sanitizeCodexTitleSegment: sanitizeCodexTitleSegment,
         syncApproveButton: syncApproveButton,
-        syncDescriptionCollapse: syncDescriptionCollapse
+        syncDescriptionCollapse: syncDescriptionCollapse,
+        syncRoute: syncRoute,
+        teardown: teardown
     };
 })();
 
+function injectGitLabDashboardStyles() {
+    if (document.getElementById('custom-mr-hide-style')) return;
+    const parent = document.head || document.documentElement;
+    if (!parent) return;
+    const style = document.createElement('style');
+    style.id = 'custom-mr-hide-style';
+    markTestAttr(style, 'gitlab-mr-hide-style');
+    style.textContent = `
+      #gitlab-mr-actions {
+    --mr-action-surface: var(--gl-background-color-default, Canvas);
+    --mr-action-hover: var(--gl-background-color-subtle, ButtonFace);
+    --mr-action-selected: var(--gl-background-color-strong, ButtonFace);
+    --mr-action-border: var(--gl-border-color-subtle, ButtonFace);
+    --mr-action-color: var(--gl-text-color-default, CanvasText);
+    --mr-action-muted: var(--gl-text-color-subtle, CanvasText);
+    position: fixed;
+    inset-block-start: 64px;
+    right: 52px;
+    z-index: 100;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    box-sizing: border-box;
+    inline-size: max-content;
+    max-inline-size: calc(100% - 64px);
+    padding: 3px;
+    background: var(--mr-action-surface);
+    border: 1px solid var(--mr-action-border);
+    border-radius: 9px;
+    box-shadow: var(--gl-shadow-sm, none);
+    color: var(--mr-action-color);
+      }
+      #gitlab-mr-actions[data-placement="inline"] {
+    position: static;
+    max-inline-size: 100%;
+    margin-block: 12px 4px;
+    margin-inline-start: auto;
+    box-shadow: none;
+      }
+      body:has(#gitlab-mr-actions:not([data-placement="inline"]) .mr-action-link)
+    .auto-reviewers-toolbar[data-placement="right"] {
+    --review-dock-top: 110px;
+      }
+      #gitlab-mr-actions .mr-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    min-inline-size: 0;
+      }
+      #gitlab-mr-actions:not(:has(.mr-action)),
+      #gitlab-mr-actions .mr-filter-actions:empty,
+      #gitlab-mr-actions .mr-action[hidden] {
+    display: none;
+      }
+      #gitlab-mr-actions .mr-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-block-size: 30px;
+    padding: 4px 9px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    line-height: 18px;
+    text-decoration: none;
+      }
+      #gitlab-mr-actions .mr-action:hover {
+    background: var(--mr-action-hover);
+    color: var(--mr-action-color);
+      }
+      #gitlab-mr-actions .mr-action:active,
+      #gitlab-mr-actions .mr-action[data-active="true"] {
+    background: var(--mr-action-selected);
+      }
+      #gitlab-mr-actions .mr-action:focus-visible {
+    outline: 2px solid var(--gl-focus-ring-outer-color, Highlight);
+    outline-offset: -2px;
+      }
+      #gitlab-mr-actions .mr-action-count {
+    min-inline-size: 2ch;
+    padding-inline: 4px;
+    border-radius: 4px;
+    background: var(--mr-action-hover);
+    color: var(--mr-action-muted);
+    font-size: 11px;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+      }
+      #gitlab-mr-actions .mr-action-link {
+    position: relative;
+    font-weight: 600;
+      }
+      #gitlab-mr-actions .mr-action-arrow {
+    color: var(--mr-action-muted);
+      }
+      #gitlab-mr-actions .mr-filter-actions:not(:empty) + .mr-action-link {
+    margin-inline-start: 6px;
+      }
+      #gitlab-mr-actions .mr-filter-actions:not(:empty) + .mr-action-link::before {
+    position: absolute;
+    inset-block: 6px;
+    inset-inline-start: -5px;
+    inline-size: 1px;
+    background: var(--mr-action-border);
+    content: "";
+      }
+      @container panel (max-width: 35rem) {
+    #gitlab-mr-actions .mr-filter-actions:not(:empty) + .mr-action-link {
+      margin-inline-start: 0;
+    }
+    #gitlab-mr-actions .mr-action-link::before {
+      display: none;
+    }
+      }
+      [data-test-skedpal="gitlab-mr-title-actions"]:has(> .custom-hide-mr-btn) {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr);
+    align-content: start;
+      }
+      [data-test-skedpal="gitlab-mr-title-actions"] > a[href*="/-/merge_requests/"] {
+    grid-area: 1 / 1;
+    overflow-wrap: anywhere;
+      }
+      [data-test-skedpal="gitlab-mr-title-actions"] > :not(a[href*="/-/merge_requests/"], .custom-hide-mr-btn) {
+    grid-column: 1 / -1;
+    min-inline-size: 0;
+      }
+      .custom-hide-mr-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 38px;
+    min-block-size: 24px;
+    padding: 2px 6px;
+    margin-block: -4px;
+    margin-inline-start: 6px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--gl-text-color-subtle, CanvasText);
+    font: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    vertical-align: middle;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+      }
+      [data-test-skedpal="gitlab-mr-title-actions"] > .custom-hide-mr-btn {
+    grid-area: 1 / 2;
+    align-self: start;
+    margin-inline-start: 0;
+      }
+      [data-test-skedpal="gitlab-mr-item"]:is(:hover, :focus-within) .custom-hide-mr-btn,
+      .custom-hide-mr-btn:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+      }
+      .custom-hide-mr-btn:hover {
+    background: var(--gl-background-color-subtle, ButtonFace);
+    color: var(--gl-text-color-default, CanvasText);
+      }
+      .custom-hide-mr-btn:focus-visible {
+    outline: 2px solid var(--gl-focus-ring-outer-color, Highlight);
+    outline-offset: -2px;
+      }
+      html:has(#custom-mr-hide-style[data-dashboard-loading]) #gitlab-mr-actions,
+      html:has(#custom-mr-hide-style[data-dashboard-loading]) main [data-testid="base-layout-content"] {
+    display: none !important;
+      }
+      /* Empty state overlay */
+      #mr-empty-message {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 2147483646; /* just under the buttons */
+      }
+      #mr-empty-message .msg {
+    pointer-events: auto;
+    font: 600 20px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    color: #8b949e;
+    background: rgba(0,0,0,0.04);
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 12px;
+    padding: 20px 28px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      }
+      @media (prefers-color-scheme: dark) {
+    #mr-empty-message .msg {
+      color: #c9d1d9;
+      background: rgba(255,255,255,0.03);
+      border-color: rgba(255,255,255,0.08);
+    }
+      }
+      #mr-loading-message {
+    position: fixed;
+    top: 45vh;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 2147483645;
+      }
+      #mr-loading-message .msg {
+    font: 500 13px/1.4 system-ui, sans-serif;
+    color: var(--gl-text-color-subtle, CanvasText);
+    white-space: nowrap;
+      }
+    `;
+    parent.appendChild(style);
+}
+
+const GITLAB_MR_ROW_SELECTOR = '[data-testid="merge-request"], .merge-request, .gl-list-item, .issuable-row';
+const GITLAB_MR_APPROVAL_SELECTOR = '[data-testid="mr-approvals"], [data-testid="mr-appovals"]';
+
+function createGitLabMrFilters({ listenForButtonClick, buttonCleanupMap, onChange }) {
+    const OWN_USERNAME = routes.ownUsername;
+    const MR_ROW_SELECTOR = GITLAB_MR_ROW_SELECTOR;
+    const approvedMRs = new Set();
+    let hidden = true;
+    const savedHiddenMRs = readHiddenState('hiddenMRs');
+    const manualHiddenMRs = new Set(Array.isArray(savedHiddenMRs) ? savedHiddenMRs : []);
+
+    // metadata: { [mrId]: { updatedAt: string } }
+    const savedHiddenMeta = readHiddenState('hiddenMRsMeta');
+    const manualHiddenMeta = savedHiddenMeta && typeof savedHiddenMeta === 'object' &&
+        !Array.isArray(savedHiddenMeta) ? savedHiddenMeta : {};
+
+    function readHiddenState(key) {
+        try {
+            return JSON.parse(localStorage.getItem(key));
+        } catch (error) {
+            console.warn('[GitLab MR filters] Could not read ' + key, error);
+            return null;
+        }
+    }
+
+
+    function hasOwnAssigneeLink(link) {
+        try {
+            const url = new URL(link.getAttribute('href') || link.href, routes.dashboardUrl);
+            return url.searchParams.getAll('assignee_username')
+                .some((value) => value.trim().toLowerCase() === OWN_USERNAME);
+        } catch {
+            return false;
+        }
+    }
+
+    function shouldHideOwnAssigneeRow(row) {
+        if (!routes.isDashboard(window.location)) return false;
+        const assigneeCell = Array.from(row.children).filter((child) => child.getAttribute('role') === 'cell')[2];
+        const assignees = assigneeCell?.querySelectorAll('[data-testid="assigned-user"], [data-username]') || [];
+        return Array.from(assignees).some((user) =>
+            (user.getAttribute('data-username') || user.dataset.username || '').trim().toLowerCase() === OWN_USERNAME
+        ) || Array.from(row.querySelectorAll('a[href*="assignee_username="]')).some(hasOwnAssigneeLink);
+    }
+
+    function getMRTitleElement(mrItem) {
+        return (
+            mrItem.querySelector('a[href*="/-/merge_requests/"] .issuable-title-text') ||
+            mrItem.querySelector(
+                'a[href*="/-/merge_requests/"], .issuable-title-text, [data-testid="issuable-title"], .gl-link'
+            )
+        );
+    }
+
+    function getMRTitleText(mrItem) {
+        return (getMRTitleElement(mrItem)?.textContent || '').trim();
+    }
+
+    function shouldIgnoreDraftTitleHide() {
+        const params = new URLSearchParams(window.location.search || '');
+        return (
+            params.getAll('author_username').includes(OWN_USERNAME) ||
+            params.getAll('assignee_username').includes(OWN_USERNAME)
+        );
+    }
+
+    function getMRId(mrItem) {
+        const idAttr =
+              mrItem.getAttribute('data-iid') || mrItem.dataset.id || mrItem.id;
+        if (idAttr) return idAttr;
+        const link = mrItem.querySelector('a[href*="/-/merge_requests/"]');
+        if (link && link.href) {
+            const match = link.href.match(/\/merge_requests\/(\d+)/);
+            if (match) return match[1];
+        }
+        const titleText = getMRTitleText(mrItem) || mrItem.textContent.trim();
+        return `mr:${titleText.slice(0, 100)}`;
+    }
+
+    function hasDraftTitle(mrItem) {
+        if (shouldIgnoreDraftTitleHide()) return false;
+        return /\bdraft\b/i.test(getMRTitleText(mrItem));
+    }
+
+    // Get "Updated <time datetime="...">" value
+    function getMRUpdatedAt(mrItem) {
+        const timeEl = mrItem.querySelector('time[datetime]');
+        return timeEl ? timeEl.getAttribute('datetime') : null;
+    }
+
+    function saveHiddenMeta(mrId, mrItem) {
+        const updatedAt = getMRUpdatedAt(mrItem);
+        if (!updatedAt) return;
+        manualHiddenMeta[mrId] = { updatedAt };
+        localStorage.setItem('hiddenMRsMeta', JSON.stringify(manualHiddenMeta));
+    }
+
+    function removeHiddenMeta(mrId) {
+        delete manualHiddenMeta[mrId];
+        localStorage.setItem('hiddenMRsMeta', JSON.stringify(manualHiddenMeta));
+    }
+
+    function updatedSinceHidden(mrItem, mrId) {
+        const meta = manualHiddenMeta[mrId];
+        if (!meta || !meta.updatedAt) return false;
+
+        const current = getMRUpdatedAt(mrItem);
+        if (!current) return false;
+
+        const oldTime = Date.parse(meta.updatedAt);
+        const newTime = Date.parse(current);
+
+        if (Number.isNaN(oldTime) || Number.isNaN(newTime)) return false;
+
+        return newTime > oldTime;
+    }
+
+    function hasApproval(badge, row) {
+        const status = row.querySelector('[data-testid="merge-request-status-badge"] .gl-badge-content');
+        return isApprovalSatisfied(badge) || /approved/i.test(status?.textContent || '');
+    }
+
+    function shouldDisableManualHideButton() {
+        return (
+            window.location.hostname === 'cd.splunkdev.com' &&
+            window.location.pathname.startsWith(
+                '/it-markets/app-itsi/-/merge_requests/'
+            )
+        );
+    }
+
+    function addHideButton(mrItem) {
+        if (shouldDisableManualHideButton()) return;
+        const existingButton = mrItem.querySelector('.custom-hide-mr-btn');
+        if (existingButton && buttonCleanupMap.has(existingButton)) return;
+        existingButton?.remove();
+        markTestAttr(mrItem, 'gitlab-mr-item');
+
+        const btn = createTestElement('button', 'gitlab-hide-mr-btn', {
+            type: 'button', className: 'custom-hide-mr-btn', textContent: 'Hide'
+        });
+        btn.setAttribute('aria-label', 'Hide merge request');
+
+        function onHideClick(e) {
+            e.stopPropagation();
+            e.preventDefault();
+            const mrId = getMRId(mrItem);
+            if (mrId) {
+                manualHiddenMRs.add(mrId);
+                localStorage.setItem('hiddenMRs', JSON.stringify([...manualHiddenMRs]));
+                saveHiddenMeta(mrId, mrItem);
+            }
+            setRowHidden(mrItem, true);
+            onChange();
+        }
+
+        listenForButtonClick(btn, onHideClick);
+
+        const titleLink =
+              mrItem.querySelector('a[href*="/-/merge_requests/"]') ||
+              mrItem.querySelector('.issuable-title-text, .gl-link');
+        if (titleLink) {
+            const titleCell = titleLink.parentElement;
+            if (titleLink.matches('a[href*="/-/merge_requests/"]') && titleCell.matches('[role="cell"]')) {
+                markTestAttr(titleCell, 'gitlab-mr-title-actions');
+            }
+            titleLink.after(btn);
+        } else {
+            mrItem.appendChild(btn);
+        }
+    }
+
+
+    function collectRowsWithApprovals() {
+        const rows = new Map(Array.from(document.querySelectorAll(MR_ROW_SELECTOR), (row) => [row, false]));
+        for (const badge of document.querySelectorAll(GITLAB_MR_APPROVAL_SELECTOR)) {
+            const row = badge.closest('[data-testid="merge-request"]') ||
+                badge.closest('.merge-request, .gl-list-item, .issuable-row');
+            if (row) rows.set(row, rows.get(row) || hasApproval(badge, row));
+        }
+        return rows;
+    }
+
+    function applyManualHide(row) {
+        const id = getMRId(row);
+        if (!manualHiddenMRs.has(id)) return false;
+        if (updatedSinceHidden(row, id)) {
+            manualHiddenMRs.delete(id);
+            localStorage.setItem('hiddenMRs', JSON.stringify([...manualHiddenMRs]));
+            removeHiddenMeta(id);
+            setRowHidden(row, false);
+            return false;
+        }
+        setRowHidden(row, true);
+        return true;
+    }
+
+    function findApprovedMRs() {
+        approvedMRs.clear();
+        for (const [row, approved] of collectRowsWithApprovals()) {
+            addHideButton(row);
+            const manuallyHidden = applyManualHide(row);
+            if (hasDraftTitle(row) || shouldHideOwnAssigneeRow(row) ||
+                (!manuallyHidden && approved)) {
+                approvedMRs.add(row);
+            }
+        }
+        if (hidden) hideApproved();
+    }
+
+    function setRowHidden(row, hide) {
+        row.style.display = hide ? 'none' : '';
+        markTestAttr(row, 'gitlab-mr-item');
+    }
+
+    function hideApproved() {
+        approvedMRs.forEach((row) => setRowHidden(row, true));
+    }
+
+    function showApproved() {
+        approvedMRs.forEach((row) => {
+            if (!manualHiddenMRs.has(getMRId(row))) setRowHidden(row, false);
+        });
+    }
+
+    function toggleApproved() {
+        hidden = !hidden;
+        hidden ? hideApproved() : showApproved();
+        onChange();
+    }
+
+    function isApprovedMR(row) {
+        if (approvedMRs.has(row) || hasDraftTitle(row)) return true;
+        const badge = row.querySelector(GITLAB_MR_APPROVAL_SELECTOR);
+        return Boolean(badge && (hasApproval(badge, row) || shouldHideOwnAssigneeRow(row)));
+    }
+
+    function isVisibleNonApproved(row) {
+        const style = window.getComputedStyle(row);
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+            row.offsetParent !== null && !isApprovedMR(row);
+    }
+
+    function hasVisibleNonApprovedMRs() {
+        return Array.from(document.querySelectorAll(MR_ROW_SELECTOR)).some(isVisibleNonApproved);
+    }
+
+    function hideAllVisibleMRs() {
+        const visibleRows = Array.from(document.querySelectorAll(MR_ROW_SELECTOR)).filter(isVisibleNonApproved);
+        visibleRows.forEach((row) => {
+            const id = getMRId(row);
+            if (id) {
+                manualHiddenMRs.add(id);
+                saveHiddenMeta(id, row);
+            }
+            setRowHidden(row, true);
+        });
+        if (visibleRows.length > 0) {
+            localStorage.setItem('hiddenMRs', JSON.stringify([...manualHiddenMRs]));
+        }
+        onChange();
+    }
+
+    function clearHiddenState() {
+        manualHiddenMRs.clear();
+        localStorage.removeItem('hiddenMRs');
+
+        for (const id in manualHiddenMeta) {
+            delete manualHiddenMeta[id];
+        }
+        localStorage.removeItem('hiddenMRsMeta');
+    }
+
+    function unhideAllMRs() {
+        clearHiddenState();
+        document.querySelectorAll(MR_ROW_SELECTOR).forEach((row) => setRowHidden(row, false));
+    }
+
+    return {
+        findApprovedMRs, toggleApproved, hideAllVisibleMRs, unhideAllMRs, hasVisibleNonApprovedMRs,
+        approvedCount: () => approvedMRs.size,
+        hiddenCount: () => manualHiddenMRs.size,
+        approvalsHidden: () => hidden
+    };
+}
+
+function isApprovalSatisfied(badge) {
+    const aria = badge.getAttribute('aria-label') || '';
+    if (/you'?ve approved/i.test(aria)) return true;
+    const content = badge.querySelector('.gl-badge-content')?.textContent ?? badge.textContent ?? '';
+    const counts = aria.match(/(\d+)\s+of\s+(\d+)\s+given/i) || content.match(/(\d+)\s*\/\s*(\d+)/);
+    return Boolean(counts && Number(counts[1]) === Number(counts[2]));
+}
+
+function createGitLabDashboardActions({ filters, setTextIfChanged, listenForButtonClick, removeButton, refresh }) {
+    let container;
+    let filterGroup;
+    let toggleButton;
+    let resetButton;
+    let hideAllButton;
+    let navigationLink;
+
+    function buildFilterButton(id, testId, label, onClick, withCount = false) {
+        const button = createTestElement('button', testId, {
+            id, type: 'button', className: 'mr-action'
+        });
+        if (withCount) {
+            button.append(
+                createTestElement('span', testId + '-label', { textContent: label }),
+                createTestElement('span', testId + '-count', { className: 'mr-action-count' })
+            );
+        } else {
+            button.textContent = label;
+        }
+        listenForButtonClick(button, onClick);
+        filterGroup.appendChild(button);
+        return button;
+    }
+
+    function mount(inDashboard) {
+        if (!container) {
+            container = createTestElement('div', 'gitlab-mr-actions', { id: 'gitlab-mr-actions' });
+            container.setAttribute('role', 'group');
+            container.setAttribute('aria-label', 'Merge request actions');
+            filterGroup = createTestElement('div', 'gitlab-mr-filter-actions', { className: 'mr-filter-actions' });
+            container.appendChild(filterGroup);
+        }
+
+        const heading = inDashboard
+            ? document.querySelector('main [data-testid="page-heading"]')?.closest('header')
+            : null;
+        if (heading?.parentElement) {
+            container.dataset.placement = 'inline';
+            if (heading.nextElementSibling !== container) heading.after(container);
+        } else {
+            delete container.dataset.placement;
+            if (container.parentElement !== document.body) document.body.appendChild(container);
+        }
+        syncNavigationDock(container, document.querySelector('[data-auto-reviewers-role="toolbar"]'));
+    }
+
+    function syncNavigationLink(onMyRequests) {
+        const id = onMyRequests ? 'go-review-mr-btn' : 'go-my-mr-btn';
+        if (navigationLink?.id === id) return;
+        navigationLink?.remove();
+        const testId = onMyRequests ? 'gitlab-review-mr-btn' : 'gitlab-go-my-mr-btn';
+        navigationLink = createTestElement('a', testId, {
+            id, className: 'mr-action mr-action-link',
+            href: onMyRequests ? routes.dashboardUrl : routes.myRequestsUrl,
+            textContent: onMyRequests ? 'Review requests' : 'My merge requests'
+        });
+        const arrow = createTestElement('span', testId + '-arrow', { className: 'mr-action-arrow', textContent: '→' });
+        arrow.setAttribute('aria-hidden', 'true');
+        navigationLink.appendChild(arrow);
+        container.appendChild(navigationLink);
+    }
+
+    function resetHidden() {
+        filters.unhideAllMRs();
+        refresh();
+    }
+
+    function onHideAllClick() {
+        if (hideAllButton.dataset.mode === 'unhide') resetHidden();
+        else filters.hideAllVisibleMRs();
+    }
+
+    function removeFilterButtons() {
+        removeButton(toggleButton);
+        removeButton(resetButton);
+        removeButton(hideAllButton);
+        toggleButton = resetButton = hideAllButton = null;
+    }
+
+    function update() {
+        if (!toggleButton) return;
+        setTextIfChanged(toggleButton.firstElementChild, filters.approvalsHidden() ? 'Show approved' : 'Hide approved');
+        setTextIfChanged(toggleButton.lastElementChild, String(filters.approvedCount()));
+        setTextIfChanged(resetButton.lastElementChild, String(filters.hiddenCount()));
+        const canHide = filters.hasVisibleNonApprovedMRs();
+        setTextIfChanged(hideAllButton, canHide ? 'Hide all visible' : 'Unhide all');
+        hideAllButton.dataset.mode = canHide ? 'hide' : 'unhide';
+    }
+
+    function sync(hasMRContext) {
+        const internal = window.location.hostname === internalHost;
+        if (!internal && !hasMRContext) {
+            teardown();
+            return;
+        }
+        const onMyRequests = routes.isMyRequests(window.location);
+        const inDashboard = onMyRequests || routes.isDashboard(window.location);
+        mount(inDashboard);
+        if (hasMRContext && (!internal || inDashboard)) {
+            if (!toggleButton) {
+                toggleButton = buildFilterButton(
+                    'toggle-approved-btn', 'gitlab-toggle-approved-btn', 'Show approved', filters.toggleApproved, true
+                );
+                resetButton = buildFilterButton(
+                    'reset-hidden-btn', 'gitlab-reset-hidden-btn', 'Reset hidden', resetHidden, true
+                );
+                hideAllButton = buildFilterButton(
+                    'hide-all-btn', 'gitlab-hide-all-btn', 'Hide all visible', onHideAllClick
+                );
+            }
+        } else {
+            removeFilterButtons();
+        }
+        if (internal) syncNavigationLink(onMyRequests);
+    }
+
+    function teardown() {
+        removeFilterButtons();
+        container?.remove();
+        container = filterGroup = navigationLink = null;
+    }
+
+    return { sync, update, teardown };
+}
+
+function startGitLabDashboard() {
+    const GLOBAL_STATE_KEY = '__gitlabMrHideState';
+    window[GLOBAL_STATE_KEY]?.teardown();
+
+    let runScheduled = false;
+    let isTornDown = false;
+    let wasOnDashboard = isCdMergeRequestsDashboard();
+    let hasCompletedInitialRun = false;
+    let clearInitialLoadingTimeout;
+    let clearEmptyMessageShowTimeout;
+    let hasEmptyMessageDelayElapsed = false;
+    const cleanupFns = new Set();
+    const buttonCleanupMap = new WeakMap();
+    const INITIAL_LOADING_TIMEOUT_MS = 2500;
+    const DASHBOARD_MOUNT_TIMEOUT_MS = 15000;
+    const EMPTY_MESSAGE_SHOW_DELAY_MS = 500;
+    const DASHBOARD_LIST_SELECTOR = '[data-testid="merge-request-dashboard-list"]';
+    const DASHBOARD_TAB_SELECTOR = '[data-testid="merge-request-dashboard-tab"]';
+    const MR_ROW_SELECTOR = GITLAB_MR_ROW_SELECTOR;
+    const filters = createGitLabMrFilters({
+        listenForButtonClick, buttonCleanupMap, onChange: updateFilteredView
+    });
+    const actions = createGitLabDashboardActions({
+        filters, setTextIfChanged, listenForButtonClick, removeButton, refresh: runAll
+    });
+
+    function updateFilteredView(showEmptyImmediately = false) {
+        hideEmptySections();
+        updateEmptyMessage(showEmptyImmediately);
+        actions.update();
+    }
+
+    function setTextIfChanged(el, text) {
+        if (!el) return;
+        if (el.textContent !== text) el.textContent = text;
+    }
+
+    function isOwnedNode(node) {
+        if (!node) return false;
+        const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        if (!el) return false;
+        return Boolean(
+            el.closest('#gitlab-mr-actions, #mr-empty-message, #mr-loading-message, .custom-hide-mr-btn')
+        );
+    }
+
+    function addListener(target, type, handler, options) {
+        target.addEventListener(type, handler, options);
+        const cleanup = () => target.removeEventListener(type, handler, options);
+        cleanupFns.add(cleanup);
+        return cleanup;
+    }
+
+    function addTimeout(callback, delay) {
+        let cleanup;
+        const timeoutId = window.setTimeout(() => {
+            cleanupFns.delete(cleanup);
+            cleanup = null;
+            callback();
+        }, delay);
+
+        cleanup = () => {
+            if (!cleanup) return;
+            window.clearTimeout(timeoutId);
+            cleanupFns.delete(cleanup);
+            cleanup = null;
+        };
+
+        cleanupFns.add(cleanup);
+        return cleanup;
+    }
+
+    function listenForButtonClick(button, onClick) {
+        buttonCleanupMap.set(button, addListener(button, 'click', onClick));
+    }
+
+    function cleanupButtonListener(btn) {
+        const cleanup = buttonCleanupMap.get(btn);
+        if (cleanup) {
+            cleanup();
+            cleanupFns.delete(cleanup);
+            buttonCleanupMap.delete(btn);
+        }
+    }
+
+    function removeButton(btn) {
+        if (!btn) return;
+        cleanupButtonListener(btn);
+        btn.remove();
+    }
+
+    function hideEmptySections() {
+        const isDashboard = isCdMergeRequestsDashboard();
+        document.querySelectorAll('section.crud').forEach((section) => {
+            const hasUnfilteredRows = Array.from(section.querySelectorAll(MR_ROW_SELECTOR)).some(
+                (item) => item.style.display !== 'none'
+            );
+            const hasListStatus = isDashboard &&
+                section.matches(DASHBOARD_LIST_SELECTOR) &&
+                isDashboardListUnsettled(section);
+            markTestAttr(section, 'gitlab-mr-section');
+            section.style.display = hasUnfilteredRows || hasListStatus ? '' : 'none';
+        });
+    }
+
+    function updateNavigationCounts() {
+        const reviewBadge = document.querySelector('a[href*="reviewer_username"] .gl-badge-content');
+        const review = Number.parseInt(reviewBadge?.textContent, 10);
+        if (Number.isNaN(review)) return;
+        let adjustedReview = review;
+        if (reviewBadge.dataset.adjusted !== 'true') {
+            const approvals = Array.from(document.querySelectorAll(GITLAB_MR_APPROVAL_SELECTOR));
+            adjustedReview = Math.max(0, review - approvals.filter(isApprovalSatisfied).length);
+            reviewBadge.textContent = String(adjustedReview);
+            reviewBadge.dataset.adjusted = 'true';
+            markTestAttr(reviewBadge, 'gitlab-review-count-badge');
+        }
+
+        const assignedBadge = document.querySelector('a[href*="assignee_username"] .gl-badge-content');
+        const assigned = Number.parseInt(assignedBadge?.textContent, 10);
+        const topNav = document.querySelector('[data-testid="merge-requests-shortcut-button"] .gl-ml-1');
+        if (topNav && !topNav.dataset.adjusted && !Number.isNaN(assigned)) {
+            topNav.textContent = String(assigned + adjustedReview);
+            topNav.dataset.adjusted = 'true';
+            markTestAttr(topNav, 'gitlab-top-nav-count');
+        }
+    }
+
+    function getActiveDashboardLists() {
+        return Array.from(document.querySelectorAll(DASHBOARD_LIST_SELECTOR)).filter(
+            (list) => !list.closest('[role="tabpanel"][aria-hidden="true"], [role="tabpanel"][hidden]')
+        );
+    }
+
+    function hasDashboardListError(list) {
+        return Boolean(list.querySelector('[role="alert"]'));
+    }
+
+    function isDashboardListLoading(list) {
+        if (hasDashboardListError(list)) return false;
+        const count = list.querySelector('[data-testid="merge-request-list-count"]');
+        return count?.textContent.trim() === '-' ||
+            list.matches('[aria-busy="true"]') ||
+            Boolean(list.querySelector('[aria-busy="true"]')) ||
+            Array.from(list.querySelectorAll('[role="row"]')).some(
+                (row) => /^Loading(?:…|\.\.\.)?$/.test(row.textContent.trim())
+            );
+    }
+
+    function isDashboardListUnsettled(list) {
+        return isDashboardListLoading(list) || hasDashboardListError(list);
+    }
+
+    function hasOnlyFilteredDashboardRows(lists) {
+        const rows = lists.flatMap((list) => Array.from(list.querySelectorAll(MR_ROW_SELECTOR)));
+        return rows.length > 0 && rows.every((row) => row.style.display === 'none');
+    }
+
+    function getDashboardMessage(id, testId, text, announce = false) {
+        const existing = document.getElementById(id);
+        if (existing) return existing;
+        const overlay = createTestElement('div', testId, { id });
+        overlay.setAttribute('role', 'status');
+        if (announce) overlay.setAttribute('aria-live', 'polite');
+        overlay.appendChild(createTestElement('div', testId + '-text', { className: 'msg', textContent: text }));
+        document.body.appendChild(overlay);
+        return overlay;
+    }
+
+    function isCdMergeRequestsDashboard() {
+        return routes.isDashboard(window.location);
+    }
+
+    function hasMergeRequestContext() {
+        return routes.isList(window.location) && Boolean(
+            document.querySelector(MR_ROW_SELECTOR + ', section.crud')
+        );
+    }
+
+    function hasMergeRequestRows() {
+        return Boolean(document.querySelector(MR_ROW_SELECTOR));
+    }
+
+    function hasKnownEmptyState() {
+        return Boolean(
+            document.querySelector(
+                '[data-testid="empty-state"], [data-testid="empty-state-message"], .gl-empty-state, .empty-state, .nothing-here-block'
+            )
+        );
+    }
+
+    function setLoadingState(isLoading) {
+        const overlay = document.getElementById('mr-loading-message');
+        const dashboardLoading = isLoading && isCdMergeRequestsDashboard();
+        if (dashboardLoading) injectGitLabDashboardStyles();
+        document.getElementById('custom-mr-hide-style')
+            ?.toggleAttribute('data-dashboard-loading', dashboardLoading);
+        const showLoading = isLoading && (dashboardLoading || hasMergeRequestContext() || routes.isMyRequests(window.location));
+
+        if (!showLoading) {
+            if (overlay) overlay.style.display = 'none';
+            return;
+        }
+
+        if (!document.body) return;
+        const text = dashboardLoading ? 'Loading…' : 'Filtering merge requests…';
+        const message = getDashboardMessage('mr-loading-message', 'gitlab-loading-message', text, true);
+        setTextIfChanged(message.firstElementChild, text);
+        message.style.display = '';
+    }
+
+    function isDashboardLoading() {
+        return document.getElementById('custom-mr-hide-style')
+            ?.hasAttribute('data-dashboard-loading') === true;
+    }
+
+    function shouldWaitForInitialContent() {
+        if (!routes.isList(window.location)) return false;
+        if (isCdMergeRequestsDashboard()) {
+            const lists = getActiveDashboardLists();
+            return lists.length > 0
+                ? lists.some(isDashboardListLoading)
+                : !hasCompletedInitialRun;
+        }
+        return !hasCompletedInitialRun && (hasMergeRequestContext() || routes.isMyRequests(window.location)) &&
+            !hasMergeRequestRows() && !hasKnownEmptyState();
+    }
+
+    function clearPendingInitialLoadingTimeout() {
+        if (!clearInitialLoadingTimeout) return;
+        clearInitialLoadingTimeout();
+        clearInitialLoadingTimeout = null;
+    }
+
+    function clearPendingEmptyMessageShowTimeout() {
+        if (!clearEmptyMessageShowTimeout) return;
+        clearEmptyMessageShowTimeout();
+        clearEmptyMessageShowTimeout = null;
+    }
+
+    function scheduleEmptyMessageShow() {
+        if (clearEmptyMessageShowTimeout || hasEmptyMessageDelayElapsed) return;
+        function onEmptyMessageDelay() {
+            clearEmptyMessageShowTimeout = null;
+            hasEmptyMessageDelayElapsed = true;
+            updateEmptyMessage();
+        }
+        clearEmptyMessageShowTimeout = addTimeout(
+            onEmptyMessageDelay,
+            EMPTY_MESSAGE_SHOW_DELAY_MS
+        );
+    }
+
+    function armInitialLoadingTimeout() {
+        clearPendingInitialLoadingTimeout();
+        function onInitialLoadingTimeout() {
+            clearInitialLoadingTimeout = null;
+            if (hasCompletedInitialRun) return;
+            if (isCdMergeRequestsDashboard() && getActiveDashboardLists().length > 0) return;
+            hasCompletedInitialRun = true;
+            runAll();
+        }
+        clearInitialLoadingTimeout = addTimeout(
+            onInitialLoadingTimeout,
+            isCdMergeRequestsDashboard() ? DASHBOARD_MOUNT_TIMEOUT_MS : INITIAL_LOADING_TIMEOUT_MS
+        );
+    }
+
+    function beginInitialLoading() {
+        hasCompletedInitialRun = false;
+        resetEmptyMessage();
+        setLoadingState(true);
+        armInitialLoadingTimeout();
+    }
+
+    function syncDashboardRoute() {
+        const onDashboard = isCdMergeRequestsDashboard();
+        if (onDashboard === wasOnDashboard) return;
+        wasOnDashboard = onDashboard;
+        if (onDashboard) beginInitialLoading();
+        else if (isDashboardLoading()) setLoadingState(false);
+    }
+
+    function resetEmptyMessage() {
+        hasEmptyMessageDelayElapsed = false;
+        clearPendingEmptyMessageShowTimeout();
+        const overlay = document.getElementById('mr-empty-message');
+        if (overlay) overlay.style.display = 'none';
+    }
+
+    function updateEmptyMessage(showImmediately = false) {
+        const lists = isCdMergeRequestsDashboard() ? getActiveDashboardLists() : [];
+        const canShowEmptyMessage = hasCompletedInitialRun &&
+            !lists.some(isDashboardListUnsettled) && hasOnlyFilteredDashboardRows(lists);
+        if (isDashboardLoading() || !canShowEmptyMessage) {
+            resetEmptyMessage();
+        } else if (!showImmediately && !hasEmptyMessageDelayElapsed) {
+            scheduleEmptyMessageShow();
+        } else {
+            clearPendingEmptyMessageShowTimeout();
+            hasEmptyMessageDelayElapsed = true;
+            const message = getDashboardMessage('mr-empty-message', 'gitlab-empty-message',
+                'All current merge requests are hidden by filters');
+            message.style.display = '';
+        }
+    }
+
+
+    function runAll() {
+        if (isTornDown) return;
+        GitLabAutoReviewers.syncRoute();
+        syncDashboardRoute();
+        if (isDashboardLoading() && shouldWaitForInitialContent()) {
+            setLoadingState(true);
+            return;
+        }
+        try {
+            injectGitLabDashboardStyles();
+            actions.sync(hasMergeRequestContext());
+            if (routes.isList(window.location)) {
+                filters.findApprovedMRs();
+                updateNavigationCounts();
+                document
+                    .querySelectorAll('[data-testid="merge-request-count-explanation"]')
+                    .forEach((el) => {
+                    el.style.display = 'none';
+                    markTestAttr(el, 'gitlab-mr-count-explanation');
+                });
+            }
+        } catch (e) {
+            // no-op: keep the script resilient on unknown DOMs
+        } finally {
+            if (shouldWaitForInitialContent()) {
+                resetEmptyMessage();
+                setLoadingState(true);
+                return;
+            }
+            const revealingDashboard = isDashboardLoading();
+            hasCompletedInitialRun = true;
+            clearPendingInitialLoadingTimeout();
+            setLoadingState(false);
+            if (routes.isList(window.location)) updateFilteredView(revealingDashboard);
+        }
+    }
+
+    function scheduleRunAll(showLoading = false) {
+        syncDashboardRoute();
+        if (!isDashboardLoading() && isCdMergeRequestsDashboard() && shouldWaitForInitialContent()) {
+            resetEmptyMessage();
+            setLoadingState(true);
+        }
+        if (runScheduled) return;
+        runScheduled = true;
+        if (showLoading || !hasCompletedInitialRun) {
+            setLoadingState(true);
+        }
+        function onScheduledRun() {
+            runScheduled = false;
+            runAll();
+        }
+        if (isDashboardLoading()) {
+            queueMicrotask(onScheduledRun);
+            return;
+        }
+        const ric = window.requestIdleCallback || ((fn) => setTimeout(fn, 50));
+        ric(onScheduledRun, { timeout: 500 });
+    }
+
+    function cleanupRemovedHideButtons(nodes) {
+        for (const node of nodes) {
+            if (!(node instanceof HTMLElement)) continue;
+            if (node.matches('.custom-hide-mr-btn')) cleanupButtonListener(node);
+            else node.querySelectorAll('.custom-hide-mr-btn').forEach(cleanupButtonListener);
+        }
+    }
+
+    function onDashboardMutations(mutations) {
+        let shouldRun = false;
+        for (const mutation of mutations) {
+            if (isOwnedNode(mutation.target)) continue;
+            if (mutation.type === 'childList') {
+                cleanupRemovedHideButtons(mutation.removedNodes);
+                shouldRun ||= [...mutation.addedNodes, ...mutation.removedNodes].some((node) => !isOwnedNode(node));
+            } else {
+                const target = mutation.target;
+                const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
+                shouldRun ||= Boolean(element?.closest(DASHBOARD_TAB_SELECTOR + ', ' + DASHBOARD_LIST_SELECTOR));
+            }
+        }
+        if (shouldRun) scheduleRunAll();
+    }
+
+    function safeInit() {
+        beginInitialLoading();
+        runAll();
+        const observer = new MutationObserver(onDashboardMutations);
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ['aria-busy', 'aria-hidden', 'hidden'],
+        });
+        cleanupFns.add(() => observer.disconnect());
+
+        function onNavigation() {
+            beginInitialLoading();
+            scheduleRunAll(true);
+        }
+        function onVisibilityChange() {
+            if (!document.hidden) scheduleRunAll();
+        }
+
+        addListener(window, 'popstate', onNavigation);
+        addListener(window, 'hashchange', onNavigation);
+        addListener(document, 'visibilitychange', onVisibilityChange);
+    }
+
+    if (document.readyState === 'loading') {
+        if (isCdMergeRequestsDashboard()) {
+            setLoadingState(true);
+            if (!document.body) {
+                const loadingObserver = new MutationObserver(() => {
+                    setLoadingState(true);
+                    if (document.body) loadingObserver.disconnect();
+                });
+                loadingObserver.observe(document, { childList: true, subtree: true });
+                cleanupFns.add(() => loadingObserver.disconnect());
+            }
+        }
+        function onDomContentLoaded() {
+            safeInit();
+            cleanupDomReady();
+        }
+        const cleanupDomReady = addListener(
+            document,
+            'DOMContentLoaded',
+            onDomContentLoaded
+        );
+    } else {
+        safeInit();
+    }
+
+    function teardown() {
+        isTornDown = true;
+        GitLabAutoReviewers.teardown();
+        actions.teardown();
+        cleanupFns.forEach((cleanup) => cleanup());
+        cleanupFns.clear();
+        document.querySelectorAll('.custom-hide-mr-btn').forEach((button) => {
+            if (buttonCleanupMap.has(button)) button.remove();
+        });
+        document.getElementById('mr-loading-message')?.remove();
+        document.getElementById('mr-empty-message')?.remove();
+        document.getElementById('custom-mr-hide-style')?.remove();
+    }
+
+    window[GLOBAL_STATE_KEY] = { teardown, runAll };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = GitLabAutoReviewers;
+} else if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    startGitLabDashboard();
 }
+})();

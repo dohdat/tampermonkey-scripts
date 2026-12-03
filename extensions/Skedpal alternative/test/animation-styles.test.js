@@ -51,10 +51,10 @@ describe("animation styles", () => {
   it("disables the added UI animations when reduced motion is requested", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(':root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s}'));
+    assert.ok(css.includes(':root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s;--motion-modal-open:0s}'));
     assert.ok(css.includes(':root[data-animations-enabled="false"] *,:root[data-animations-enabled="false"] :before,:root[data-animations-enabled="false"] :after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}'));
     assert.ok(css.includes("@media (prefers-reduced-motion: reduce){"));
-    assert.ok(css.includes(".task-modal > :is(.task-modal__panel,.global-search-panel),"));
+    assert.ok(css.includes(".task-modal > :is(.task-modal__panel,.global-search-panel,.notes-focus-panel:where([data-notes-expanded])),"));
     assert.ok(css.includes("dialog:modal,"));
     assert.ok(css.includes(".notification-center,"));
     assert.ok(css.includes(".view,"));
@@ -68,15 +68,22 @@ describe("animation styles", () => {
     assert.doesNotMatch(highlight, /\b(?:transform|translate):/);
   });
 
-  it("shares the calendar preview animation across dialog panels", () => {
+  it("slides dialog panels up by 15 percent with the MicroModal demo easing", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.match(css, /\.task-modal > :is\(\.task-modal__panel,\.global-search-panel\),dialog:modal\{\s*--modal-start-opacity:0;\s*--modal-start-offset:var\(--size-8px\);\s*animation:modalPanelIn var\(--motion-base\) ease-out\s*\}/);
+    assert.match(css, /\.task-modal > :is\(\.task-modal__panel,\.global-search-panel,\.notes-focus-panel:where\(\[data-notes-expanded\]\)\),dialog:modal\{\s*--modal-start-opacity:0;\s*--modal-start-offset:15%;\s*animation:modalPanelIn var\(--motion-modal-open\) cubic-bezier\(0,0,\.2,1\)\s*\}/);
     assert.ok(css.includes("@keyframes modalPanelIn{from{opacity:var(--modal-start-opacity);translate:0 var(--modal-start-offset)}to{opacity:1;translate:0 0}}"));
     assert.doesNotMatch(css, /modalOverlayFadeIn|calendarModalIn|taskModalPanelIn|repeatModalPanelIn/);
     assert.ok(css.includes('.task-modal[data-task-form-skip-open-animation="true"] > .task-modal__panel,'));
     assert.ok(css.includes('.task-modal[data-repeat-complete-skip-open-animation="true"] > .repeat-complete-panel,'));
     assert.ok(css.includes('.date-picker-modal[data-date-picker-skip-open-animation="true"] > .date-picker-panel{animation:none}'));
+  });
+
+  it("fades in the backdrop for dialogs while keeping floating panels clear", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.task-modal\[role="dialog"\]:is\(\[data-skedpal-modal-active\],\[data-skedpal-modal-suspended\]\):not\(\.calendar-event-modal-overlay,\.task-modal--floating\)::before\{[^}]*pointer-events:none;background-color:rgba\(var\(--color-black-rgb\),\.48\);\s*animation:modalBackdropIn var\(--motion-modal-open\) cubic-bezier\(0,0,\.2,1\)\s*\}/);
+    assert.ok(css.includes("@keyframes modalBackdropIn{from{opacity:0}to{opacity:1}}"));
+    assert.ok(css.includes(':root:has(.task-modal[role="dialog"][data-skedpal-modal-suspended]:not(.calendar-event-modal-overlay,.task-modal--floating)) .task-modal[data-skedpal-modal-active]::before{animation-duration:0s}'));
   });
 
   it("keeps incoming panels opaque throughout a shorter dialog switch", () => {

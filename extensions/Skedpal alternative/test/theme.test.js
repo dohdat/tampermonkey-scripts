@@ -51,6 +51,7 @@ describe("theme", () => {
     assert.ok(style.textContent.includes("--motion-disclosure:.06s"));
     assert.ok(style.textContent.includes("--motion-medium:.14s"));
     assert.ok(style.textContent.includes("--motion-slow:.18s"));
+    assert.ok(style.textContent.includes("--motion-modal-open:.3s"));
     assert.ok(style.textContent.includes("--radius-ui-sm:6px"));
     assert.ok(style.textContent.includes("--color-priority-2-rgb:163, 230, 53"));
 

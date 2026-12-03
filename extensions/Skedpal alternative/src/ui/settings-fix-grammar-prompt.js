@@ -1,5 +1,7 @@
 import { DEFAULT_FIX_GRAMMAR_PROMPT, domRefs, ICON_BUTTON_VARIANT_DEFAULT } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
+import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
+import { setManagedDialogOpen } from "./modal-micromodal.js";
 import { state } from "./state/page-state.js";
 import { resolveFixGrammarPrompt } from "./tasks/task-grammar-feature.js";
 
@@ -26,18 +28,15 @@ export function initFixGrammarPromptDialog(persistSettings) {
   const closeButtons = dialog.querySelectorAll("[data-fix-grammar-prompt-close]");
 
   function openPromptEditor() {
-    if (dialog.open || saveButton.disabled) {return;}
+    if (!dialog.hidden || saveButton.disabled) {return;}
     input.value = resolveFixGrammarPrompt(state.settingsCache.fixGrammarPrompt);
     status.textContent = "";
-    dialog.showModal();
+    setManagedDialogOpen(dialog, true);
+    input.focus?.({ preventScroll: true });
   }
 
   function closePromptEditor() {
-    if (!saveButton.disabled) {dialog.close();}
-  }
-
-  function handleEscape(event) {
-    if (saveButton.disabled) {event.preventDefault();}
+    if (!saveButton.disabled) {setManagedDialogOpen(dialog, false);}
   }
 
   async function savePrompt(event) {
@@ -50,7 +49,7 @@ export function initFixGrammarPromptDialog(persistSettings) {
     status.textContent = "";
     try {
       await persistSettings({ fixGrammarPrompt: nextPrompt });
-      dialog.close();
+      setManagedDialogOpen(dialog, false);
     } catch (error) {
       if (state.settingsCache.fixGrammarPrompt === nextPrompt) {
         state.settingsCache = { ...state.settingsCache, fixGrammarPrompt: previousPrompt };
@@ -64,13 +63,13 @@ export function initFixGrammarPromptDialog(persistSettings) {
 
   editButton.addEventListener("click", openPromptEditor);
   form.addEventListener("submit", savePrompt);
-  dialog.addEventListener("cancel", handleEscape);
+  const cleanupKeyboard = initModalKeyboardShortcuts([{ getModal: () => dialog, onClose: closePromptEditor }], dialog);
   closeButtons.forEach((button) => button.addEventListener("click", closePromptEditor));
   return () => {
     editButton.removeEventListener("click", openPromptEditor);
     form.removeEventListener("submit", savePrompt);
-    dialog.removeEventListener("cancel", handleEscape);
+    cleanupKeyboard();
     closeButtons.forEach((button) => button.removeEventListener("click", closePromptEditor));
-    if (dialog.open) {dialog.close();}
+    if (!dialog.hidden) {setManagedDialogOpen(dialog, false);}
   };
 }

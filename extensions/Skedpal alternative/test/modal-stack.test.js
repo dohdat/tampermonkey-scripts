@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { MODAL_ACTIVE_ATTR, MODAL_HANDOFF_ATTR, MODAL_OPEN_ATTR, MODAL_SCROLL_LOCK_ATTR } from "../src/ui/constants.js";
+import { MICRO_MODAL_OPEN_CLASS, MODAL_ACTIVE_ATTR, MODAL_HANDOFF_ATTR, MODAL_OPEN_ATTR, MODAL_SCROLL_LOCK_ATTR } from "../src/ui/constants.js";
+import { closeModalFocusTrap, openModalFocusTrap } from "../src/ui/modal-micromodal.js";
 import { initModalStack, isModalSuspended } from "../src/ui/modal-stack.js";
 
 function createModal() {
@@ -53,6 +54,63 @@ function setupStack(appModals, { lockScroll = false } = {}) {
 }
 
 describe("modal stack", () => {
+  it("uses MicroModal to wrap Tab while leaving Escape to the owning dialog", () => {
+    const previous = { document: global.document, HTMLElement: global.HTMLElement, getComputedStyle: global.getComputedStyle };
+    const listeners = new Map();
+    const pageListeners = new Map();
+    const attributes = new Map();
+    const classes = new Set(["task-modal"]);
+    const doc = {
+      defaultView: {}, activeElement: null,
+      addEventListener: (type, handler) => pageListeners.set(type, handler),
+      removeEventListener: (type) => pageListeners.delete(type)
+    };
+    const modal = Object.assign(new (class TestElement {})(), {
+      id: "focus-demo", ownerDocument: doc,
+      classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name), contains: (name) => classes.has(name) },
+      getAttribute: (name) => attributes.get(name), setAttribute: (name, value) => attributes.set(name, value),
+      matches: () => true,
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      removeEventListener: (type) => listeners.delete(type)
+    });
+    function control({ visible = true } = {}) {
+      return {
+        tabIndex: 0, matches: () => false, closest: () => null, hasAttribute: () => false,
+        getClientRects: () => visible ? [{}] : [],
+        focus() {doc.activeElement = this;}
+      };
+    }
+    const first = control();
+    const last = control();
+    modal.querySelectorAll = () => [control({ visible: false }), first, last];
+    modal.contains = (target) => target === first || target === last;
+    global.HTMLElement = modal.constructor;
+    global.document = doc;
+    global.getComputedStyle = () => ({ visibility: "visible" });
+    try {
+      openModalFocusTrap(modal);
+      assert.equal(doc.activeElement, first);
+      assert.equal(modal.getAttribute("aria-hidden"), "false");
+      let backdropPrevented = false;
+      listeners.get("mousedown")({ target: modal, currentTarget: modal, preventDefault() {backdropPrevented = true;} });
+      assert.equal(backdropPrevented, true);
+      listeners.get("keydown")({ key: "Tab", shiftKey: true, preventDefault() {} });
+      assert.equal(doc.activeElement, last);
+      listeners.get("keydown")({ key: "Tab", preventDefault() {} });
+      assert.equal(doc.activeElement, first);
+      listeners.get("keydown")({ key: "Escape" });
+      assert.equal(classes.has(MICRO_MODAL_OPEN_CLASS), true);
+      closeModalFocusTrap(modal);
+      assert.equal(modal.getAttribute("aria-hidden"), "true");
+      assert.equal(classes.has(MICRO_MODAL_OPEN_CLASS), false);
+      assert.equal(listeners.size, 0);
+      assert.equal(pageListeners.size, 0);
+    } finally {
+      closeModalFocusTrap(modal);
+      Object.assign(global, previous);
+    }
+  });
+
   it("marks stacked and replacement dialog handoffs until they close", () => {
     const popup = createModal();
     const picker = createModal();

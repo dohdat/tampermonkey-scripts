@@ -1,14 +1,19 @@
-<dialog
+<div
   id="fix-grammar-prompt-dialog"
-  class="task-modal__panel task-modal__panel--surface fix-grammar-prompt-dialog"
+  class="task-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  hidden
   aria-labelledby="fix-grammar-prompt-title"
   data-test-skedpal="fix-grammar-prompt-dialog"
 >
+ <div class="task-modal__panel task-modal__panel--surface fix-grammar-prompt-dialog" data-test-skedpal="fix-grammar-prompt-panel">
   <div class="task-modal__header" data-test-skedpal="fix-grammar-prompt-header">
     <h2 id="fix-grammar-prompt-title" class="task-modal__title" data-test-skedpal="fix-grammar-prompt-title">Fix grammar prompt</h2>
     <button type="button" class="dialog-close-btn" data-fix-grammar-prompt-close aria-label="Close prompt editor" data-test-skedpal="fix-grammar-prompt-close"></button>
   </div>
-  <form id="fix-grammar-prompt-form" method="dialog" class="task-modal__form" data-test-skedpal="fix-grammar-prompt-form">
+  <form id="fix-grammar-prompt-form" class="task-modal__form" data-test-skedpal="fix-grammar-prompt-form">
     <div class="fix-grammar-prompt-dialog__body" data-test-skedpal="fix-grammar-prompt-body">
       <label for="fix-grammar-prompt" class="sr-only" data-test-skedpal="fix-grammar-prompt-label">Prompt</label>
       <textarea
@@ -27,16 +32,21 @@
     <button type="button" class="btn muted" data-fix-grammar-prompt-close data-test-skedpal="fix-grammar-prompt-cancel">Cancel</button>
     <button type="submit" form="fix-grammar-prompt-form" class="btn primary" data-test-skedpal="fix-grammar-prompt-save">Save prompt</button>
   </div>
-</dialog>
+ </div>
+</div>
 
-<dialog
+<div
   id="task-bulk-duplicate-dialog"
-  class="task-modal__panel task-modal__panel--surface task-bulk-duplicate-dialog"
+  class="task-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  hidden
   aria-labelledby="task-bulk-duplicate-title"
   aria-describedby="task-bulk-duplicate-description"
   data-test-skedpal="task-bulk-duplicate-dialog"
 >
-  <form method="dialog" data-test-skedpal="task-bulk-duplicate-form">
+  <form class="task-modal__panel task-modal__panel--surface task-bulk-duplicate-dialog" data-test-skedpal="task-bulk-duplicate-form">
     <h2 id="task-bulk-duplicate-title" data-test-skedpal="task-bulk-duplicate-title">Duplicate selected tasks?</h2>
     <p id="task-bulk-duplicate-description" data-test-skedpal="task-bulk-duplicate-description">Subtasks are included in the copies.</p>
     <div class="task-modal__actions" data-test-skedpal="task-bulk-duplicate-actions">
@@ -44,7 +54,7 @@
       <button type="submit" value="duplicate" class="btn primary" data-test-skedpal="task-bulk-duplicate-confirm">Duplicate</button>
     </div>
   </form>
-</dialog>
+</div>
 
 <div
   id="section-modal"

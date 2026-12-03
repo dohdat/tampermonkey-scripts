@@ -1,5 +1,6 @@
 import { addNotesFocusButton } from "../notes-focus-button.js";
 import { TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_EDITOR_SELECTOR } from "../constants.js";
+import { setManagedDialogOpen } from "../modal-micromodal.js";
 import {
   TASK_NOTES_BULK_ALL_ATTRIBUTE,
   TASK_NOTES_BULK_CONTROLS_SELECTOR,
@@ -44,25 +45,34 @@ function isNotesActionMenuOpen(body) {
 
 export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-expand", taskTitle = "" } = {}) {
   const ownerDocument = body.ownerDocument;
-  const dialog = ownerDocument?.createElement("dialog");
-  if (typeof dialog?.showModal !== "function") {return () => {};}
+  const dialog = ownerDocument?.createElement("div");
+  if (!dialog) {return () => {};}
   const escapeTarget = ownerDocument.defaultView ?? ownerDocument;
-  dialog.className = "notes-focus-dialog";
+  dialog.className = "task-modal hidden notes-focus-dialog";
+  dialog.hidden = true;
   dialog.setAttribute("data-test-skedpal", TASK_NOTES_DIALOG_TEST_ID);
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-label", "Expanded notes");
   const header = buildNotesFocusHeader(ownerDocument, taskTitle);
   body.classList.add("notes-focus-panel");
   body.appendChild(header);
   let restoreButton = null;
+  let originalParent = null;
+  let originalNextSibling = null;
 
   function closeExpandedNotes() {
     if (!restoreButton) {return;}
-    dialog.close();
+    setManagedDialogOpen(dialog, false);
     body.removeAttribute(TASK_NOTES_EXPANDED_ATTRIBUTE);
-    if (body.parentNode === dialog) {dialog.parentNode?.insertBefore(body, dialog);}
+    if (body.parentNode === dialog) {
+      originalParent?.insertBefore(body, originalNextSibling?.parentNode === originalParent ? originalNextSibling : null);
+    }
     dialog.remove();
     escapeTarget.removeEventListener("keydown", handleEscape, true);
     restoreButton = null;
+    originalParent = null;
+    originalNextSibling = null;
   }
 
   function handleEscape(event) {
@@ -75,24 +85,20 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
     restoreButton?.click();
   }
 
-  function handleCancel(event) {
-    event.preventDefault();
-    if (!isNotesActionMenuOpen(body) && !isEditorHandlingEscape(body, ownerDocument.activeElement)) {
-      restoreButton?.click();
-    }
-  }
-
   function containDialogEvent(event) {
     if (event.target === dialog || event.type === "keydown") {event.stopPropagation();}
   }
 
   function toggleExpandedNotes(expanded, button) {
     if (expanded) {
+      if (!body.parentNode) {return;}
       restoreButton = button;
-      body.parentNode.insertBefore(dialog, body);
+      originalParent = body.parentNode;
+      originalNextSibling = body.nextSibling;
+      (ownerDocument.body ?? originalParent).appendChild(dialog);
       dialog.appendChild(body);
       body.setAttribute(TASK_NOTES_EXPANDED_ATTRIBUTE, "");
-      dialog.showModal();
+      setManagedDialogOpen(dialog, true);
       escapeTarget.addEventListener("keydown", handleEscape, true);
     } else {
       closeExpandedNotes();
@@ -101,12 +107,10 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
   }
 
   const cleanupButton = addNotesFocusButton(actions, buttonTestId, toggleExpandedNotes);
-  dialog.addEventListener("cancel", handleCancel);
   TASK_NOTES_DIALOG_CONTAINED_EVENTS.forEach((type) => dialog.addEventListener(type, containDialogEvent));
   return () => {
     closeExpandedNotes();
     cleanupButton();
-    dialog.removeEventListener("cancel", handleCancel);
     TASK_NOTES_DIALOG_CONTAINED_EVENTS.forEach((type) => dialog.removeEventListener(type, containDialogEvent));
     header.remove();
     body.classList.remove("notes-focus-panel");

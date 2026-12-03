@@ -165,16 +165,21 @@ html:has(>body>[data-test-skedpal="modal-scrollbar"]){scrollbar-gutter:auto;padd
 }
 .task-modal{position:fixed;inset:0;z-index:var(--z-modal);display:flex;align-items:center;justify-content:center;padding:var(--space-1-25);background:transparent;backdrop-filter:none}
 .task-modal{inset-inline-end:var(--modal-scrollbar-gutter,0px)}
+.task-modal[role="dialog"]:is([data-skedpal-modal-active],[data-skedpal-modal-suspended]):not(.calendar-event-modal-overlay,.task-modal--floating)::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-color:rgba(var(--color-black-rgb),.48);
+  animation:modalBackdropIn var(--motion-modal-open) cubic-bezier(0,0,.2,1)
+}
+:root:has(.task-modal[role="dialog"][data-skedpal-modal-suspended]:not(.calendar-event-modal-overlay,.task-modal--floating)) .task-modal[data-skedpal-modal-active]::before{animation-duration:0s}
 dialog::backdrop{background:transparent;backdrop-filter:none;pointer-events:auto}
 #task-timemap-override-modal{z-index:calc(var(--z-modal) + 10)}
 .task-modal.hidden{display:none!important}
 :where([data-skedpal-modal-suspended],[data-skedpal-modal-suspended] *):not(:where([data-skedpal-modal-active],[data-skedpal-modal-active] *)){visibility:hidden!important}
 [data-skedpal-modal-suspended]::backdrop{visibility:hidden}
 [data-skedpal-modal-suspended] [data-skedpal-modal-active]{visibility:visible}
-.task-modal > :is(.task-modal__panel,.global-search-panel),dialog:modal{
+.task-modal > :is(.task-modal__panel,.global-search-panel,.notes-focus-panel:where([data-notes-expanded])),dialog:modal{
   --modal-start-opacity:0;
-  --modal-start-offset:var(--size-8px);
-  animation:modalPanelIn var(--motion-base) ease-out
+  --modal-start-offset:15%;
+  animation:modalPanelIn var(--motion-modal-open) cubic-bezier(0,0,.2,1)
 }
 .task-modal:where([data-skedpal-modal-handoff]) > :is(.task-modal__panel,.global-search-panel),
 dialog:modal:where([data-skedpal-modal-handoff]){
@@ -193,6 +198,7 @@ dialog:modal:where([data-skedpal-modal-handoff]){
 .calendar-event-modal-overlay--under-date-picker .calendar-event-modal__panel{opacity:0;transform:scale(.985);pointer-events:none}
 .calendar-event-modal__panel{transition:none}
 @keyframes modalPanelIn{from{opacity:var(--modal-start-opacity);translate:0 var(--modal-start-offset)}to{opacity:1;translate:0 0}}
+@keyframes modalBackdropIn{from{opacity:0}to{opacity:1}}
 @keyframes reminderBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.85)}}
 @keyframes taskCompleteCardFlash{0%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.18)}22%{transform:scale(.992) translateY(1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.34),0 12px 24px rgba(var(--color-green-500-rgb),.08)}62%{transform:scale(1.006) translateY(-1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.4),0 20px 36px rgba(var(--color-green-500-rgb),.14)}100%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.4)}}
 @keyframes taskCompleteCheckPop{0%{transform:scale(.88)}28%{transform:scale(1.08)}58%{transform:scale(.97)}100%{transform:scale(1)}}
@@ -211,11 +217,11 @@ dialog:modal:where([data-skedpal-modal-handoff]){
 .tippy-box[data-theme="skedpal"]{border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--radius-ui-sm);background:var(--color-slate-900);color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-tight);line-height:1.25;box-shadow:var(--shadow-tooltip)}
 .tippy-box[data-theme="skedpal"] .tippy-content{padding:var(--space-0-45) var(--space-0-65);overflow-wrap:anywhere}
 .tippy-box[data-theme="skedpal"] .tippy-arrow{color:var(--color-slate-900)}
-:root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s}
+:root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s;--motion-modal-open:0s}
 :root[data-animations-enabled="false"] *,:root[data-animations-enabled="false"] :before,:root[data-animations-enabled="false"] :after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
 @media (prefers-reduced-motion: reduce){
-  :root{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s}
-  .task-modal > :is(.task-modal__panel,.global-search-panel),
+  :root{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s;--motion-modal-open:0s}
+  .task-modal > :is(.task-modal__panel,.global-search-panel,.notes-focus-panel:where([data-notes-expanded])),
   dialog:modal,
   .notification-center,
   .view,
@@ -251,11 +257,11 @@ dialog:modal:where([data-skedpal-modal-handoff]){
 .chat-skill-instructions-input{height:clamp(24rem,calc(100vh - 14rem),34rem);min-height:clamp(20rem,calc(100vh - 16rem),28rem)}
 .task-modal--floating{pointer-events:none}
 .task-modal--floating .task-modal__panel{pointer-events:auto}
-.task-bulk-duplicate-dialog{position:fixed;inset:0;margin:auto;width:min(var(--size-360px),calc(100dvw - var(--space-2)));max-height:calc(100dvh - var(--space-2));padding:var(--space-1);overflow:auto;background:var(--color-slate-900)}
+.task-bulk-duplicate-dialog{width:min(var(--size-360px),100%);max-height:calc(100dvh - var(--space-2));padding:var(--space-1);overflow:auto;background:var(--color-slate-900)}
 .task-bulk-duplicate-dialog h2{margin:0;color:var(--color-slate-100);font-size:var(--font-size-lg);font-weight:var(--font-weight-semibold)}
 .task-bulk-duplicate-dialog p{margin:var(--space-0-35) 0 0;color:var(--color-slate-400);font-size:var(--font-size-sm)}
 .task-bulk-duplicate-dialog .task-modal__actions{margin-top:var(--space-1);padding:0}
-.fix-grammar-prompt-dialog{position:fixed;inset:0;margin:auto;width:min(var(--size-520px),calc(100dvw - var(--space-2)));max-height:calc(100dvh - var(--space-2))}
+.fix-grammar-prompt-dialog{width:min(var(--size-520px),100%);max-height:calc(100dvh - var(--space-2))}
 .fix-grammar-prompt-dialog__body{display:grid;gap:var(--space-0-5)}
 .fix-grammar-prompt-dialog__body>textarea{resize:vertical;min-height:var(--size-90px)}
 .fix-grammar-prompt-dialog__status{font-size:var(--font-size-sm);color:var(--color-red-300)}
@@ -451,19 +457,15 @@ body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-
 .notes-focus-panel>.task-notes-editorjs[data-notes-empty="true"]+.task-notes-section__actions{display:flex}
 .task-notes-editorjs[data-notes-empty="true"]+.task-notes-section__actions>[data-test-skedpal]:not([data-notes-focus-toggle]){display:none}
 .notes-focus__header{display:none}
-.notes-focus-dialog:modal{
-  position:fixed;inset:0;margin:auto;width:min(var(--size-900px),calc(100vw - var(--space-2)));
-  height:calc(100dvh - var(--space-2));max-width:none;max-height:none;padding:0;overflow:hidden;
+.notes-focus-dialog>.notes-focus-panel[data-notes-expanded]{
+  position:relative;width:min(var(--size-900px),100%);height:100%;margin:0;padding:0;overflow:hidden;
   border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--radius-ui-sm);
   background:color-mix(in srgb,var(--color-slate-950) 78%,var(--color-slate-800));
   box-shadow:var(--shadow-modal);
-}
-:root:has(.notes-focus-dialog:modal){overflow:hidden}
-.notes-focus-panel[data-notes-expanded]{
-  position:relative;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;
   display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
   color:var(--color-slate-100);font-size:var(--font-size-sm);line-height:var(--line-height-base);
 }
+:root:has(.notes-focus-dialog[data-skedpal-modal-active]){overflow:hidden}
 .notes-focus-panel[data-notes-expanded]>.notes-focus__header{
   display:flex;align-items:baseline;gap:var(--space-0-55);grid-area:1/1;min-width:0;
   padding:var(--space-0-85) calc(var(--size-90px) + var(--space-1)) var(--space-0-85) var(--space-1-5);

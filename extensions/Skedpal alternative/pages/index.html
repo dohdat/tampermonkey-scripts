@@ -1290,7 +1290,7 @@
                 Run repeat chat workflows with triggers like $daily-standup.
               </p>
               <div id="chat-skill-list" class="mt-3 grid gap-2" data-test-skedpal="chat-skill-list"></div>
-              <div id="chat-skill-modal" class="task-modal hidden" data-test-skedpal="chat-skill-modal" hidden>
+              <div id="chat-skill-modal" class="task-modal hidden" data-test-skedpal="chat-skill-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="chat-skill-modal-title" hidden>
                 <form id="chat-skill-form" class="task-modal__panel task-modal__panel--surface chat-skill-form grid w-[min(62rem,calc(100vw-2rem))] gap-3 p-4" data-test-skedpal="chat-skill-form">
                   <div class="flex items-start justify-between gap-3" data-test-skedpal="chat-skill-modal-header">
                     <div class="min-w-0" data-test-skedpal="chat-skill-modal-title-block">
@@ -2306,17 +2306,22 @@
   ><span class="calendar-reschedule-loading__message" data-test-skedpal="calendar-reschedule-loading-message">Updating schedule…</span></div>
 </div>
 
-<dialog
+<div
   id="fix-grammar-prompt-dialog"
-  class="task-modal__panel task-modal__panel--surface fix-grammar-prompt-dialog"
+  class="task-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  hidden
   aria-labelledby="fix-grammar-prompt-title"
   data-test-skedpal="fix-grammar-prompt-dialog"
 >
+ <div class="task-modal__panel task-modal__panel--surface fix-grammar-prompt-dialog" data-test-skedpal="fix-grammar-prompt-panel">
   <div class="task-modal__header" data-test-skedpal="fix-grammar-prompt-header">
     <h2 id="fix-grammar-prompt-title" class="task-modal__title" data-test-skedpal="fix-grammar-prompt-title">Fix grammar prompt</h2>
     <button type="button" class="dialog-close-btn" data-fix-grammar-prompt-close aria-label="Close prompt editor" data-test-skedpal="fix-grammar-prompt-close"></button>
   </div>
-  <form id="fix-grammar-prompt-form" method="dialog" class="task-modal__form" data-test-skedpal="fix-grammar-prompt-form">
+  <form id="fix-grammar-prompt-form" class="task-modal__form" data-test-skedpal="fix-grammar-prompt-form">
     <div class="fix-grammar-prompt-dialog__body" data-test-skedpal="fix-grammar-prompt-body">
       <label for="fix-grammar-prompt" class="sr-only" data-test-skedpal="fix-grammar-prompt-label">Prompt</label>
       <textarea
@@ -2335,16 +2340,21 @@
     <button type="button" class="btn muted" data-fix-grammar-prompt-close data-test-skedpal="fix-grammar-prompt-cancel">Cancel</button>
     <button type="submit" form="fix-grammar-prompt-form" class="btn primary" data-test-skedpal="fix-grammar-prompt-save">Save prompt</button>
   </div>
-</dialog>
+ </div>
+</div>
 
-<dialog
+<div
   id="task-bulk-duplicate-dialog"
-  class="task-modal__panel task-modal__panel--surface task-bulk-duplicate-dialog"
+  class="task-modal hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+  hidden
   aria-labelledby="task-bulk-duplicate-title"
   aria-describedby="task-bulk-duplicate-description"
   data-test-skedpal="task-bulk-duplicate-dialog"
 >
-  <form method="dialog" data-test-skedpal="task-bulk-duplicate-form">
+  <form class="task-modal__panel task-modal__panel--surface task-bulk-duplicate-dialog" data-test-skedpal="task-bulk-duplicate-form">
     <h2 id="task-bulk-duplicate-title" data-test-skedpal="task-bulk-duplicate-title">Duplicate selected tasks?</h2>
     <p id="task-bulk-duplicate-description" data-test-skedpal="task-bulk-duplicate-description">Subtasks are included in the copies.</p>
     <div class="task-modal__actions" data-test-skedpal="task-bulk-duplicate-actions">
@@ -2352,7 +2362,7 @@
       <button type="submit" value="duplicate" class="btn primary" data-test-skedpal="task-bulk-duplicate-confirm">Duplicate</button>
     </div>
   </form>
-</dialog>
+</div>
 
 <div
   id="section-modal"

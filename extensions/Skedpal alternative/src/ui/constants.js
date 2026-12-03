@@ -248,6 +248,7 @@ export const TASK_ZONE_CLASS = "task-drop-zone", TASK_ZOOM_ENTER_CLASS = "task-z
 export const TASK_PLACEHOLDER_CLASS = "task-drop-placeholder", TASK_DRAG_HIDDEN_CLASS = "task-drag-hidden";
 export const TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS = "min-h-8", TASK_SORT_GROUP = "tasks-board", TASK_SORTABLE_STYLE_ID = "task-sortable-styles", SECTION_SORTABLE_STYLE_ID = "section-sortable-styles";
 export const MODAL_ACTIVE_ATTR = "data-skedpal-modal-active", MODAL_SUSPENDED_ATTR = "data-skedpal-modal-suspended", MODAL_OPEN_ATTR = "data-skedpal-modal-open", MODAL_SCROLL_LOCK_ATTR = "data-skedpal-modal-scroll-lock", MODAL_HANDOFF_ATTR = "data-skedpal-modal-handoff";
+export const MICRO_MODAL_OPEN_CLASS = "skedpal-micromodal-open";
 export const TASK_CARD_SELECTOR = "[data-task-id]", TASK_CARD_DETAILS_SELECTOR = '[data-test-skedpal="task-details"]', TASK_HOVER_SUPPRESSED_SELECTOR = "[data-task-hover-suppressed]", OPEN_TASK_REORDER_DIALOG_SELECTOR = 'dialog[open], [aria-modal="true"]:not(dialog):not(.hidden):not([aria-hidden="true"]):not([hidden])';
 export const TASK_SELECTING_ACTION_SELECTOR = '[data-test-skedpal="task-details-toggle"], [data-toggle-task-collapse], [data-task-menu-toggle]';
 export const TASK_SELECTED_CLASS = "sortable-selected", TASK_SELECTION_MIN_COUNT = TWO;

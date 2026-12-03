@@ -23,6 +23,7 @@ class FakeElement {
         names.forEach((name) => current.delete(name));
         this.className = Array.from(current).join(" ");
       },
+      toggle: (name, enabled) => enabled ? this.classList.add(name) : this.classList.remove(name),
       contains: (name) => this.className.split(" ").includes(name)
     };
   }
@@ -45,6 +46,9 @@ class FakeElement {
   }
 
   removeAttribute(name) { delete this.attributes[name]; }
+  toggleAttribute(name, enabled) {
+    if (enabled) {this.setAttribute(name, "");} else {this.removeAttribute(name);}
+  }
 
   remove() {
     if (this.parentElement) {
@@ -169,10 +173,6 @@ describe("calendar event modal details", () => {
         node.ownerDocument = global.document;
         node.showPopover = () => { node.popoverOpen = true; };
         node.hidePopover = () => { node.popoverOpen = false; };
-        if (tagName === "dialog") {
-          node.showModal = () => { node.open = true; };
-          node.close = () => { node.open = false; };
-        }
         return node;
       },
       querySelectorAll: () => [],
@@ -494,13 +494,13 @@ describe("calendar event modal details", () => {
       assert.notStrictEqual(expandButton.children[0].innerHTML, expandIcon);
       assert.strictEqual(findByTestId(notesRow, "task-notes-editorjs")[0], editorHolder);
       const [dialog] = findByTestId(notesRow, "notes-focus-dialog");
-      assert.strictEqual(dialog.open, true);
+      assert.strictEqual(dialog.hidden, false);
       assert.strictEqual(editorHolder.parentElement.parentElement, dialog);
       assert.ok(findByTestId(notesRow, "notes-focus-header")[0]);
       focused = false;
       global.document.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
       assert.strictEqual(focused, true);
-      assert.strictEqual(dialog.open, false);
+      assert.strictEqual(dialog.hidden, true);
       assert.strictEqual(findByTestId(notesRow, "notes-focus-dialog").length, 0);
       assert.strictEqual(global.document.keydown, null);
       assert.strictEqual(expandButton.attributes["aria-expanded"], "false");

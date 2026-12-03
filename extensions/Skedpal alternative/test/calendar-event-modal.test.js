@@ -1388,9 +1388,9 @@ describe("calendar event modal", () => {
     openCalendarEventModal(eventMeta);
 
     let notesExpanded = true;
-    const querySelector = refs.modal.querySelector?.bind(refs.modal);
-    refs.modal.querySelector = (selector) => {
-      if (selector === '[data-test-skedpal="notes-focus-dialog"]:modal') {return notesExpanded ? {} : null;}
+    const querySelector = document.querySelector?.bind(document);
+    document.querySelector = (selector) => {
+      if (selector === '[data-test-skedpal="notes-focus-dialog"]:not([hidden])') {return notesExpanded ? {} : null;}
       return querySelector?.(selector);
     };
     for (const key of ["e", "Escape"]) {

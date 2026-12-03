@@ -277,6 +277,7 @@ export const themeVars = {
   "--motion-ui": ".12s",
   "--motion-medium": ".14s",
   "--motion-slow": ".18s",
+  "--motion-modal-open": ".3s",
   "--blur-modal": "8px",
   "--blur-calendar": "6px",
   "--z-modal": "40",

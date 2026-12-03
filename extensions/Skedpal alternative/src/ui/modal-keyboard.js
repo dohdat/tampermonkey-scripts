@@ -54,8 +54,8 @@ function findActiveModalConfig(configs) {
   return [...configs].reverse().find((config) => isModalOpen(config?.getModal?.()));
 }
 
-export function initModalKeyboardShortcuts(configs = []) {
-  if (typeof document?.addEventListener !== "function") {
+export function initModalKeyboardShortcuts(configs = [], target = document) {
+  if (typeof target?.addEventListener !== "function") {
     return () => {};
   }
 
@@ -80,8 +80,8 @@ export function initModalKeyboardShortcuts(configs = []) {
     runShortcut(event, matchedShortcut);
   }
 
-  document.addEventListener("keydown", handleDocumentKeydown);
+  target.addEventListener("keydown", handleDocumentKeydown);
   return () => {
-    document.removeEventListener("keydown", handleDocumentKeydown);
+    target.removeEventListener("keydown", handleDocumentKeydown);
   };
 }

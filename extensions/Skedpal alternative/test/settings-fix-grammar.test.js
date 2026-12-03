@@ -49,11 +49,11 @@ describe("Fix grammar prompt settings", () => {
     };
     const dialog = {
       ...createControl(),
-      open: false,
+      hidden: true,
+      classList: { toggle() {} },
+      toggleAttribute() {},
       querySelector: (selector) => selector === "form" ? form : saveButton,
-      querySelectorAll: () => [cancel],
-      showModal() {this.open = true;},
-      close() {this.open = false;}
+      querySelectorAll: () => [cancel]
     };
     const customPrompt = "Use sentence case.\nKeep technical abbreviations.";
     let cleanup = () => {};
@@ -79,18 +79,18 @@ describe("Fix grammar prompt settings", () => {
       const open = edit.listeners.get("click");
       const submit = () => form.listeners.get("submit")({ preventDefault() {} });
       open();
-      assert.strictEqual(dialog.open, true);
+      assert.strictEqual(dialog.hidden, false);
       assert.strictEqual(input.value, DEFAULT_FIX_GRAMMAR_PROMPT);
       input.value = "Draft to discard";
       cancel.listeners.get("click")();
-      assert.strictEqual(dialog.open, false);
+      assert.strictEqual(dialog.hidden, true);
       assert.strictEqual(saves, 0);
 
       open();
       assert.strictEqual(input.value, DEFAULT_FIX_GRAMMAR_PROMPT);
       input.value = ` ${customPrompt} `;
       await submit();
-      assert.strictEqual(dialog.open, false);
+      assert.strictEqual(dialog.hidden, true);
       assert.strictEqual((await getSettings()).fixGrammarPrompt, customPrompt);
       assert.strictEqual(state.settingsCache.fixGrammarEnabled, true);
 
@@ -105,22 +105,21 @@ describe("Fix grammar prompt settings", () => {
       } finally {
         console.warn = originalWarn;
       }
-      assert.strictEqual(dialog.open, true);
+      assert.strictEqual(dialog.hidden, false);
       assert.strictEqual(input.value, " \n ");
       assert.match(status.textContent, /Could not save/);
       assert.strictEqual(state.settingsCache.fixGrammarPrompt, customPrompt);
 
       shouldFail = false;
       await submit();
-      assert.strictEqual(dialog.open, false);
+      assert.strictEqual(dialog.hidden, true);
       assert.strictEqual((await getSettings()).fixGrammarPrompt, "");
       open();
       assert.strictEqual(input.value, DEFAULT_FIX_GRAMMAR_PROMPT);
       cleanup();
-      assert.strictEqual(dialog.open, false);
+      assert.strictEqual(dialog.hidden, true);
       assert.strictEqual(edit.listeners.has("click"), false);
       assert.strictEqual(form.listeners.has("submit"), false);
-      assert.strictEqual(dialog.listeners.has("cancel"), false);
       assert.strictEqual(saves, 2);
     } finally {
       cleanup();

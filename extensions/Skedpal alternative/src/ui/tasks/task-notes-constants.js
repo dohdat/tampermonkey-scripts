@@ -71,7 +71,7 @@ export const TASK_NOTES_QUOTE_ICON = '<svg aria-hidden="true" data-test-skedpal=
 export const TASK_NOTES_CALLOUT_ICON = '<svg aria-hidden="true" data-test-skedpal="task-notes-callout-tool-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="M10 9.5v4m0-7v.25"/></svg>';
 export const TASK_NOTES_EXPANDED_ATTRIBUTE = "data-notes-expanded";
 export const TASK_NOTES_DIALOG_TEST_ID = "notes-focus-dialog";
-export const TASK_NOTES_OPEN_DIALOG_SELECTOR = `[data-test-skedpal="${TASK_NOTES_DIALOG_TEST_ID}"]:modal`;
+export const TASK_NOTES_OPEN_DIALOG_SELECTOR = `[data-test-skedpal="${TASK_NOTES_DIALOG_TEST_ID}"]:not([hidden])`;
 export const TASK_NOTES_DIALOG_CONTAINED_EVENTS = Object.freeze([
   "pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "keydown"
 ]);

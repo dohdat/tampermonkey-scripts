@@ -292,11 +292,12 @@ describe("app shell layout", () => {
   });
 
   it("renders the same bulk duplicate dialog in both page templates", () => {
-    const dialogPattern = /<dialog[^>]+id="task-bulk-duplicate-dialog"[\s\S]*?<\/dialog>/;
+    const dialogPattern = /<div\s+id="task-bulk-duplicate-dialog"[\s\S]*?<\/form>\s*<\/div>/;
     const dialog = readProjectFile("pages", "partials", "modals.html").match(dialogPattern)?.[0];
     assert.ok(dialog);
     assert.strictEqual(readProjectFile("pages", "index.html").match(dialogPattern)?.[0], dialog);
-    assert.match(dialog, /<form method="dialog"/);
+    assert.match(dialog, /role="dialog"/);
+    assert.match(dialog, /<form[^>]*data-test-skedpal="task-bulk-duplicate-form"/);
     assert.match(dialog, /value="cancel"[^>]+autofocus/);
     assert.match(dialog, /value="duplicate"/);
   });

@@ -284,7 +284,7 @@ describe("task card layout styles", () => {
     assert.ok(
       css.includes(".task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-5));padding-right:var(--space-0-5);color:var(--color-slate-100);font-size:var(--font-size-sm)}")
     );
-    const expandedNotesStyles = css.match(/\.notes-focus-dialog:modal\{([^}]*)\}/)?.[1];
+    const expandedNotesStyles = css.match(/\.notes-focus-dialog>\.notes-focus-panel\[data-notes-expanded\]\{([^}]*)\}/)?.[1];
     assert.ok(expandedNotesStyles);
     assert.match(expandedNotesStyles, /background:color-mix/);
     assert.ok(css.includes(".task-notes-editorjs:focus{outline:none}"));

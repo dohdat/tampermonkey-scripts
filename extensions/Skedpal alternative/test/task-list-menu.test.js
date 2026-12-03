@@ -844,6 +844,26 @@ describe("task list menu", () => {
     );
   });
 
+  it("activates Fix grammar with G while leaving input and browser shortcuts alone", () => {
+    const { root, menu } = buildTaskMenuDom();
+    const action = menu.appendChild(new FakeElement("button"));
+    action.setAttribute("data-test-skedpal", "task-menu-fix-grammar");
+    const listeners = installDomStub(root);
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }), true);
+    const keydown = listeners.get("keydown");
+    let prevented = 0;
+    const event = { key: "g", target: action, preventDefault: () => { prevented += 1; } };
+
+    keydown({ ...event, target: new FakeElement("input") });
+    keydown({ ...event, ctrlKey: true });
+    assert.strictEqual(action.clickCount, 0);
+    assert.strictEqual(prevented, 0);
+
+    keydown(event);
+    assert.strictEqual(action.clickCount, 1);
+    assert.strictEqual(prevented, 1);
+  });
+
   it("opens the More branch for the reminder shortcut and closes one level at a time", () => {
     const { root, menu } = buildTaskMenuDom();
     const moreToggle = menu.appendChild(new FakeElement("button"));

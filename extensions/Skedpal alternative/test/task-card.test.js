@@ -164,6 +164,8 @@ describe("task card", () => {
       const action = findByTestAttr(menu, "task-menu-fix-grammar");
       assert.equal(action.dataset.fixTaskGrammar, "menu-grammar");
       assert.equal(action.attributes.role, "menuitem");
+      assert.equal(action.attributes["aria-keyshortcuts"], "G");
+      assert.equal(findByTestAttr(action, "task-menu-fix-grammar-shortcut")?.textContent, "G");
       assert.match(action.innerHTML, /Fix grammar/);
       assert.equal(menu.children[menu.children.indexOf(action) - 1].attributes["data-test-skedpal"], "task-menu-edit");
     } finally {

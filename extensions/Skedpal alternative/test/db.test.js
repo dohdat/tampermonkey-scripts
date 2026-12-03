@@ -145,6 +145,19 @@ describe("db", () => {
     ]);
   });
 
+  it("moves a branch to a subsection without overwriting its saved schedule or child order", async () => {
+    const parent = { id: "one", section: "s1", subsection: "todo", order: 1, scheduledStart: "2026-12-02T18:00:00Z" };
+    const child = { id: "two", section: "s1", subsection: "todo", subtaskParentId: parent.id, order: 4 };
+    await saveTasks([parent, child]);
+    await saveTaskOrders([
+      { id: parent.id, section: "s1", previousSubsection: "todo", subsection: "review", order: 2 },
+      { id: child.id, section: "s1", previousSubsection: "todo", subsection: "review", subtaskParentId: parent.id }
+    ]);
+    assert.deepStrictEqual(await getAllTasks(), [
+      { ...parent, order: 2, subsection: "review" }, { ...child, subsection: "review" }
+    ]);
+  });
+
   it("rolls back the order batch if a task has moved or been deleted", async () => {
     const task = { id: "one", section: "s1", order: 1 };
     const moved = { id: "two", section: "s2", order: 2 };

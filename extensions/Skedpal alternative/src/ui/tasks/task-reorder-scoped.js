@@ -1,4 +1,4 @@
-import { getContainerKey, sortTasksByOrder } from "../utils.js";
+import { getContainerKey, getTaskAndDescendants, sortTasksByOrder } from "../utils.js";
 import { groupTasksByFutureStart } from "./task-future-start.js";
 
 function getTaskParentKey(task) {
@@ -71,6 +71,26 @@ export function computeAdjacentTaskReorderPlan(tasks, taskId, moveUp, { groupFut
     reorderParentId: parentId
   });
   return { updates, neighborId: neighbor.id, parentId };
+}
+
+export function computeSubsectionBoundaryReorderPlan(tasks, taskId, targetSubsection, moveUp) {
+  const task = tasks.find((entry) => entry.id === taskId);
+  if (!task?.subsection || !targetSubsection || task.subsection === targetSubsection ||
+      task.completed || getTaskParentKey(task)) {return null;}
+  const branch = getTaskAndDescendants(taskId, tasks);
+  if (branch.some((entry) => entry.section !== task.section || entry.subsection !== task.subsection)) {return null;}
+  const destinationKey = getContainerKey(task.section, targetSubsection);
+  const firstDestinationId = moveUp ? undefined : getScopedSiblings(tasks, destinationKey, "")[0]?.id;
+  const { updates } = computeScopedTaskReorderUpdates(tasks, taskId, task.section, targetSubsection, firstDestinationId);
+  const previousSubsection = task.subsection;
+  return {
+    updates: [
+      ...updates.map((update) => update.id === taskId ? { ...update, previousSubsection } : update),
+      ...branch.slice(1).map(({ id, section, subtaskParentId }) => ({
+        id, section, subtaskParentId, previousSubsection, subsection: targetSubsection
+      }))
+    ]
+  };
 }
 
 function shouldUpdateSibling(original, section, subsection, parentId, desiredOrder) {

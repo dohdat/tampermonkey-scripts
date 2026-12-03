@@ -99,9 +99,12 @@ function createReorderZone(rows) {
   const zone = {
     children: rows,
     classList: new FakeClassList(),
+    get firstElementChild() {return rows[0] ?? null;},
     insertBefore(row, reference) {
-      rows.splice(rows.indexOf(row), 1);
-      rows.splice(rows.indexOf(reference), 0, row);
+      const source = row.parentElement.children;
+      source.splice(source.indexOf(row), 1);
+      rows.splice(reference ? rows.indexOf(reference) : rows.length, 0, row);
+      row.parentElement = zone;
     },
     getBoundingClientRect: () => ({ top: 0 })
   };
@@ -111,7 +114,12 @@ function createReorderZone(rows) {
     row.dataset.sectionId = "";
     row.dataset.subsectionId = "";
     row.getBoundingClientRect = () => ({ top: rows.indexOf(row) * 20 });
-    Object.defineProperty(row, "nextElementSibling", { get: () => rows[rows.indexOf(row) + 1] });
+    Object.defineProperty(row, "nextElementSibling", {
+      get() {
+        const siblings = this.parentElement.children;
+        return siblings[siblings.indexOf(this) + 1];
+      }
+    });
   });
   return zone;
 }
@@ -602,6 +610,87 @@ describe("task selection utils", () => {
       state.tasksViewNeedsRender = previousRenderNeeded;
     }
     assert.deepStrictEqual(saved, [{ t2: 1, t1: 2 }, { t1: 2, t3: 3 }]);
+  });
+
+  it("moves a selected branch through an empty sibling subsection and saves its final placement", async () => {
+    const previousTasks = state.tasksCache;
+    const previousZoom = state.zoomFilter;
+    const previousRenderNeeded = state.tasksViewNeedsRender;
+    const previousPendingSignature = state.tasksViewPendingSignature;
+    const previousSetTimeout = globalThis.setTimeout;
+    const selected = createFakeCard("selected");
+    selected.scrollIntoView = () => {};
+    const child = createFakeCard("child");
+    const reviewTask = createFakeCard("review-task");
+    const allCards = [selected, child, reviewTask];
+    const subsections = [
+      { id: "todo", rows: [selected, child] },
+      { id: "progress", rows: [] },
+      { id: "review", rows: [reviewTask] }
+    ].map(({ id, rows }) => {
+      const addRow = createFakeCard("");
+      const zone = createReorderZone([...rows, addRow]);
+      zone.dataset = { dropSubsection: id };
+      for (const row of rows) {
+        row.dataset.sectionId = "work";
+        row.dataset.subsectionId = id;
+      }
+      const body = { style: {}, querySelector: () => zone };
+      const subsection = { dataset: { sectionId: "work", subsectionCard: id }, querySelector: () => body };
+      zone.closest = () => subsection;
+      return { zone, addRow, body, subsection };
+    });
+    subsections.forEach(({ subsection }, index) => {
+      subsection.previousElementSibling = subsections[index - 1]?.subsection;
+      subsection.nextElementSibling = subsections[index + 1]?.subsection;
+    });
+    const [todo, progress, review] = subsections;
+    domRefs.taskList = createTaskList(allCards);
+    domRefs.appShell = { dataset: { activeView: "tasks" } };
+    state.zoomFilter = { type: "subsection", sectionId: "work", subsectionId: "stories" };
+    state.tasksViewNeedsRender = false;
+    state.tasksCache = [
+      { id: "selected", section: "work", subsection: "todo", order: 1 },
+      { id: "child", section: "work", subsection: "todo", order: 4, subtaskParentId: "selected" },
+      { id: "review-task", section: "work", subsection: "review", order: 1 }
+    ];
+    selectSingleTask("selected");
+    const saved = [];
+    let render;
+    globalThis.setTimeout = (callback) => { render = callback; };
+    const press = (up) => queueSelectedTaskReorder(up, { save: async (updates) => saved.push(updates) });
+    try {
+      progress.body.style.display = "none";
+      await press(false);
+      assert.deepStrictEqual(todo.zone.children, [selected, child, todo.addRow]);
+      progress.body.style.display = "";
+      const save = press(false);
+      assert.deepStrictEqual(progress.zone.children, [selected, child, progress.addRow]);
+      press(false);
+      assert.deepStrictEqual(review.zone.children, [selected, child, reviewTask, review.addRow]);
+      press(true);
+      assert.deepStrictEqual(progress.zone.children, [selected, child, progress.addRow]);
+      assert.deepStrictEqual(todo.zone.children, [todo.addRow]);
+      assert.deepStrictEqual(getSelectedTaskIds(), ["selected"]);
+      assert.strictEqual(child.dataset.subsectionId, "progress");
+      assert.strictEqual(state.tasksCache.find((task) => task.id === "child").order, 4);
+      await save;
+      assert.strictEqual(saved.length, 1);
+      for (const id of ["selected", "child"]) {
+        const update = saved[0].find((task) => task.id === id);
+        assert.strictEqual(update.previousSubsection, "todo");
+        assert.strictEqual(update.subsection, "progress");
+      }
+      assert.strictEqual(saved[0].find((task) => task.id === "child").subtaskParentId, "selected");
+    } finally {
+      state.tasksViewNeedsRender = false;
+      render?.();
+      globalThis.setTimeout = previousSetTimeout;
+      state.tasksCache = previousTasks;
+      state.zoomFilter = previousZoom;
+      state.tasksViewNeedsRender = previousRenderNeeded;
+      state.tasksViewPendingSignature = previousPendingSignature;
+    }
   });
 
   it("restores task hover only on pointer input and cleans up the listeners", () => {

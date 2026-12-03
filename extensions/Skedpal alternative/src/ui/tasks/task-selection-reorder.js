@@ -9,8 +9,8 @@ import {
 import { debounce } from "../debounce.js";
 import { state } from "../state/page-state.js";
 import { getTaskAndDescendants, isStartFromNotToday } from "../utils.js";
-import { moveRenderedTaskBranch } from "./task-keyboard-reorder-dom.js";
-import { computeAdjacentTaskReorderPlan } from "./task-reorder-scoped.js";
+import { getAdjacentSubsectionZone, moveRenderedTaskBranch, moveRenderedTaskBranchToSubsection } from "./task-keyboard-reorder-dom.js";
+import { computeAdjacentTaskReorderPlan, computeSubsectionBoundaryReorderPlan } from "./task-reorder-scoped.js";
 import { getSelectedTaskCards } from "./task-selection-utils.js";
 import { emitTaskCacheUpdated, renderTimeMapsAndTasks } from "./task-view-refresh.js";
 import { markTasksViewNeedsRender, syncRenderedTasksViewSignature } from "./task-view-signature.js";
@@ -63,10 +63,13 @@ function needsSequentialReorderRefresh(tasks, parentId) {
 }
 
 function applyTaskOrderToCache(updates) {
-  const orderById = new Map(updates.map(({ id, order }) => [id, order]));
+  const byId = new Map(updates.map((update) => [update.id, update]));
   state.tasksCache = state.tasksCache.map((task) => {
     // Existing cards and deferred rows can still hold references to these tasks.
-    if (orderById.has(task.id)) {task.order = orderById.get(task.id);}
+    const update = byId.get(task.id);
+    if (!update) {return task;}
+    if (Object.hasOwn(update, "order")) {task.order = update.order;}
+    if (update.previousSubsection !== undefined) {task.subsection = update.subsection;}
     return task;
   });
 }
@@ -93,7 +96,14 @@ async function flushTaskOrders(batch, save, reload) {
 
 function queueTaskOrderSave(updates, save, reload) {
   if (pendingSave) {
-    updates.forEach((task) => pendingSave.updates.set(task.id, task));
+    for (const update of updates) {
+      const previous = pendingSave.updates.get(update.id);
+      const merged = previous ? { ...previous, ...update } : update;
+      if (previous && merged.previousSubsection !== undefined) {
+        merged.previousSubsection = previous.previousSubsection ?? previous.subsection;
+      }
+      pendingSave.updates.set(update.id, merged);
+    }
     return pendingSave.promise;
   }
   const batch = { updates: new Map(updates.map((task) => [task.id, task])), recovering: false };
@@ -114,16 +124,25 @@ export async function saveTaskPointerOrder(save) {
   }
 }
 
-export function queueSelectedTaskReorder(moveUp, { save = saveTaskOrders, reload = reloadSavedTasks } = {}) {
-  const card = getSingleSelectedListCard();
-  if (!card) {return null;}
+function moveSelectedTaskToAdjacentSubsection(card, moveUp, save, reload) {
   const taskId = card.dataset.taskId;
-  const isZoomed = state.zoomFilter?.type === "task";
-  if (isZoomed && state.zoomFilter.taskId === taskId) {return null;}
-  const plan = computeAdjacentTaskReorderPlan(state.tasksCache, taskId, moveUp, { groupFutureStarts: !isZoomed });
-  if (!plan?.updates.length) {return Promise.resolve();}
+  const zone = getAdjacentSubsectionZone(card, moveUp);
+  const plan = computeSubsectionBoundaryReorderPlan(state.tasksCache, taskId, zone?.dataset.dropSubsection, moveUp);
+  if (!plan) {return Promise.resolve();}
+  moveRenderedTaskBranchToSubsection(card, zone, moveUp, state.tasksCache);
+  applyTaskOrderToCache(plan.updates);
+  markTasksViewNeedsRender();
+  refreshTaskOrderViews();
+  return queueTaskOrderSave(plan.updates, save, reload);
+}
 
-  const moved = moveRenderedTaskBranch(card, plan, moveUp, state.tasksCache, isZoomed);
+function canReorderRenderedCard(card, isZoomed) {
+  if (isZoomed) {return state.zoomFilter.taskId !== card.dataset.taskId;}
+  const task = state.tasksCache.find((entry) => entry.id === card.dataset.taskId);
+  return (task?.subsection || "") === (card.dataset.subsectionId || "");
+}
+
+function updateTaskReorderView(plan, moved) {
   applyTaskOrderToCache(plan.updates);
   if (!moved || state.tasksViewNeedsRender || needsSequentialReorderRefresh(state.tasksCache, plan.parentId)) {
     markTasksViewNeedsRender();
@@ -131,5 +150,19 @@ export function queueSelectedTaskReorder(moveUp, { save = saveTaskOrders, reload
   } else {
     syncRenderedTasksViewSignature();
   }
+}
+
+export function queueSelectedTaskReorder(moveUp, { save = saveTaskOrders, reload = reloadSavedTasks } = {}) {
+  const card = getSingleSelectedListCard();
+  if (!card) {return null;}
+  const taskId = card.dataset.taskId;
+  const isZoomed = state.zoomFilter?.type === "task";
+  if (!canReorderRenderedCard(card, isZoomed)) {return null;}
+  const plan = computeAdjacentTaskReorderPlan(state.tasksCache, taskId, moveUp, { groupFutureStarts: !isZoomed });
+  if (!plan && !isZoomed) {return moveSelectedTaskToAdjacentSubsection(card, moveUp, save, reload);}
+  if (!plan?.updates.length) {return Promise.resolve();}
+
+  const moved = moveRenderedTaskBranch(card, plan, moveUp, state.tasksCache, isZoomed);
+  updateTaskReorderView(plan, moved);
   return queueTaskOrderSave(plan.updates, save, reload);
 }

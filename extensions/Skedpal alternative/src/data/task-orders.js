@@ -1,9 +1,9 @@
 import { openTransaction } from "./db.js";
 
-function hasMatchingTaskOrderScope(task, update) {
+function hasMatchingTaskOrderScope(task, update, expectedSubsection) {
   return task &&
     (task.section || "") === (update.section || "") &&
-    (task.subsection || "") === (update.subsection || "") &&
+    (task.subsection || "") === (expectedSubsection || "") &&
     (task.subtaskParentId || "") === (update.subtaskParentId || "");
 }
 
@@ -16,12 +16,15 @@ export async function saveTaskOrders(updates) {
       const request = store.get(update.id);
       request.onsuccess = () => {
         const task = request.result;
-        if (!hasMatchingTaskOrderScope(task, update)) {
+        if (!hasMatchingTaskOrderScope(task, update, update.previousSubsection ?? update.subsection)) {
           conflict = new Error("Task moved or was removed before its order was saved");
           transaction.abort();
           return;
         }
-        store.put({ ...task, order: update.order });
+        const changes = {};
+        if (Object.hasOwn(update, "order")) {changes.order = update.order;}
+        if (update.previousSubsection !== undefined) {changes.subsection = update.subsection;}
+        store.put({ ...task, ...changes });
       };
     });
     transaction.oncomplete = () => resolve();

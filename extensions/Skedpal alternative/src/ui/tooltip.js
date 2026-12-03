@@ -1,5 +1,6 @@
 import {
   HALF,
+  HTML_NAMESPACE,
   ONE,
   TASK_HOVER_SUPPRESSED_SELECTOR,
   UI_TOOLTIP_ARROW_PADDING_PX,
@@ -10,6 +11,7 @@ import {
   UI_TOOLTIP_FALLBACK_CHAR_WIDTH_PX,
   UI_TOOLTIP_FALLBACK_LINE_CHAR_COUNT,
   UI_TOOLTIP_FALLBACK_LINE_HEIGHT_PX,
+  UI_TOOLTIP_LEGACY_TITLE_ATTR,
   UI_TOOLTIP_MAX_WIDTH_PX,
   UI_TOOLTIP_MIN_WIDTH_PX,
   UI_TOOLTIP_OFFSET_PX,
@@ -33,9 +35,7 @@ const tooltipState = {
   pendingPointerTimer: null,
   pendingPointerHideTimer: null,
   suppressNextFocusTooltip: false,
-  dismissedAnchor: null,
-  suppressedTitleAnchor: null,
-  suppressedTitleValue: ""
+  dismissedAnchor: null
 };
 
 function normalizeTooltipText(value) {
@@ -44,6 +44,49 @@ function normalizeTooltipText(value) {
 
 function isElementLike(node) {
   return Boolean(node && typeof node.getAttribute === "function");
+}
+
+function migrateNativeTitle(element) {
+  if (element.namespaceURI && element.namespaceURI !== HTML_NAMESPACE) {return false;}
+  if (element.tagName === "IFRAME" || element.tagName === "ABBR") {return false;}
+  const title = element.getAttribute("title");
+  if (title === null) {return false;}
+  const text = normalizeTooltipText(title);
+  const previous = element.getAttribute(UI_TOOLTIP_LEGACY_TITLE_ATTR) || "";
+  if (text) {element.setAttribute(UI_TOOLTIP_LEGACY_TITLE_ATTR, text);}
+  else if (previous) {element.removeAttribute(UI_TOOLTIP_LEGACY_TITLE_ATTR);}
+  if (title) {element.removeAttribute("title");}
+  return text !== previous;
+}
+
+function migrateNativeTitlesInTree(root) {
+  if (!isElementLike(root)) {return;}
+  migrateNativeTitle(root);
+  root.querySelectorAll?.("[title]").forEach(migrateNativeTitle);
+}
+
+function handleNativeTitleMutations(records) {
+  const anchor = tooltipState.activeAnchor;
+  let activeTitleChanged = false;
+  for (const record of records) {
+    if (record.type === "attributes") {
+      const changed = migrateNativeTitle(record.target);
+      activeTitleChanged ||= changed && record.target === anchor;
+    } else {
+      record.addedNodes.forEach(migrateNativeTitlesInTree);
+    }
+  }
+  if (anchor?.isConnected === false) {hideTooltip();}
+  else if (activeTitleChanged) {showTooltip(anchor, tooltipState.activeMode);}
+}
+
+function observeNativeTitles(root) {
+  // Convert titles before Chrome can start its own hover timer, including on newly rendered controls.
+  migrateNativeTitlesInTree(root);
+  if (typeof window.MutationObserver !== "function") {return () => {};}
+  const observer = new window.MutationObserver(handleNativeTitleMutations);
+  observer.observe(root, { subtree: true, childList: true, attributeFilter: ["title"] });
+  return () => observer.disconnect();
 }
 
 function isInteractiveTooltipElement(element) {
@@ -103,22 +146,13 @@ function allowsTooltipPayload(element) {
 
 function readTooltipPayload(element) {
   if (!isElementLike(element)) {return null;}
-  if (hasIgnoredTooltipAncestor(element)) {
-    return null;
-  }
-  const title = normalizeTooltipText(element.getAttribute("title"));
-  if (title && allowsTooltipPayload(element)) {
-    return { source: "title", text: title };
-  }
+  migrateNativeTitle(element);
+  if (hasIgnoredTooltipAncestor(element)) {return null;}
   const explicit = normalizeTooltipText(element.getAttribute("data-skedpal-tooltip"));
-  if (explicit && allowsTooltipPayload(element)) {
-    return { source: "data", text: explicit };
-  }
+  const migratedTitle = normalizeTooltipText(element.getAttribute(UI_TOOLTIP_LEGACY_TITLE_ATTR));
   const ariaLabel = normalizeTooltipText(element.getAttribute("aria-label"));
-  if (ariaLabel && isInteractiveTooltipElement(element) && allowsTooltipPayload(element)) {
-    return { source: "aria-label", text: ariaLabel };
-  }
-  return null;
+  const text = explicit || migratedTitle || (isInteractiveTooltipElement(element) ? ariaLabel : "");
+  return text && allowsTooltipPayload(element) ? text : null;
 }
 
 function findTooltipTarget(startNode) {
@@ -181,26 +215,6 @@ function ensureTooltip() {
   tooltipState.label = label;
   tooltipState.arrow = arrow;
   return tooltip;
-}
-
-function restoreSuppressedTitle() {
-  const anchor = tooltipState.suppressedTitleAnchor;
-  const title = tooltipState.suppressedTitleValue;
-  if (anchor && title && typeof anchor.setAttribute === "function") {
-    anchor.setAttribute("title", title);
-    anchor.removeAttribute?.("data-skedpal-tooltip-title");
-  }
-  tooltipState.suppressedTitleAnchor = null;
-  tooltipState.suppressedTitleValue = "";
-}
-
-function suppressNativeTitle(anchor, payload) {
-  restoreSuppressedTitle();
-  if (!anchor || payload?.source !== "title") {return;}
-  tooltipState.suppressedTitleAnchor = anchor;
-  tooltipState.suppressedTitleValue = payload.text;
-  anchor.setAttribute("data-skedpal-tooltip-title", payload.text);
-  anchor.removeAttribute("title");
 }
 
 function getTooltipHeight(root, text) {
@@ -286,17 +300,16 @@ function positionTooltip(anchor) {
 }
 
 function showTooltip(anchor, mode) {
-  const payload = readTooltipPayload(anchor);
+  const text = readTooltipPayload(anchor);
   const tooltip = ensureTooltip();
-  if (!payload || !tooltip || !tooltipState.label) {
+  if (!text || !tooltip || !tooltipState.label || anchor.isConnected === false) {
     hideTooltip();
     return;
   }
   tooltipState.activeAnchor = anchor;
   tooltipState.activeMode = mode;
-  tooltipState.activeText = payload.text;
-  suppressNativeTitle(anchor, payload);
-  tooltipState.label.textContent = payload.text;
+  tooltipState.activeText = text;
+  tooltipState.label.textContent = text;
   tooltip.setAttribute("aria-hidden", "false");
   positionTooltip(anchor);
   tooltip.classList.add(TOOLTIP_VISIBLE_CLASS);
@@ -353,7 +366,6 @@ function clearTooltipState() {
 function hideTooltip() {
   clearPendingPointerTooltip();
   clearPendingPointerHide();
-  restoreSuppressedTitle();
   const tooltip = tooltipState.root;
   if (tooltip) {
     tooltip.classList.remove(TOOLTIP_VISIBLE_CLASS);
@@ -502,6 +514,7 @@ export function initTooltipController() {
   if (!tooltip || !document?.addEventListener || !window?.addEventListener) {
     return () => {};
   }
+  const stopObservingNativeTitles = observeNativeTitles(document.body);
 
   document.addEventListener("mouseover", handleDocumentMouseOver);
   document.addEventListener("mousemove", handleDocumentMouseMove);
@@ -516,6 +529,7 @@ export function initTooltipController() {
   window.addEventListener("scroll", handleViewportChange, true);
 
   const cleanup = () => {
+    stopObservingNativeTitles();
     document.removeEventListener("mouseover", handleDocumentMouseOver);
     document.removeEventListener("mousemove", handleDocumentMouseMove);
     document.removeEventListener("mouseout", handleDocumentMouseOut);

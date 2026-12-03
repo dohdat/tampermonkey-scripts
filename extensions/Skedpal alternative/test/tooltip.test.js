@@ -91,6 +91,14 @@ class FakeElement {
   getBoundingClientRect() {
     return { ...this._rect };
   }
+
+  querySelectorAll(selector) {
+    assert.strictEqual(selector, "[title]");
+    return this.children.flatMap((child) => [
+      ...(child.getAttribute("title") !== null ? [child] : []),
+      ...child.querySelectorAll(selector)
+    ]);
+  }
 }
 
 function createDocumentStub() {
@@ -199,38 +207,89 @@ describe("tooltip controller", () => {
     global.clearTimeout = originalClearTimeout;
   });
 
-  it("shows a styled tooltip for title attributes and restores the title on hide", () => {
-    const cleanup = initTooltipController();
+  it("converts existing title attributes before hover and keeps them suppressed through repeated mouse and focus changes", () => {
     const button = global.document.createElement("button");
     button.setAttribute("title", "Previous week");
     global.document.body.appendChild(button);
-
-    global.document._dispatch("mouseover", { target: button });
-    let tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
-
-    flushTimers();
-
-    tooltip = global.document.getElementById("skedpal-ui-tooltip");
-    assert.ok(tooltip);
-    assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
-    assert.strictEqual(tooltip.classList.contains("ui-tooltip--visible"), true);
+    const cleanup = initTooltipController();
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
     assert.strictEqual(button.getAttribute("title"), null);
     assert.strictEqual(button.dataset.skedpalTooltipTitle, "Previous week");
+
+    for (const exit of ["mouseout", "keydown", "pointerdown"]) {
+      global.document._dispatch("mousemove", { target: button });
+      assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+      assert.strictEqual(button.getAttribute("title"), null);
+      flushTimers();
+      assert.strictEqual(tooltip.children[0].textContent, "Previous week");
+      assert.strictEqual(tooltip.classList.contains("ui-tooltip--visible"), true);
+      global.document._dispatch(exit, { target: button, key: "Escape", relatedTarget: null });
+      flushTimers();
+      assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+      assert.strictEqual(button.getAttribute("title"), null);
+    }
+
+    global.document._dispatch("keydown", { key: "Tab" });
+    global.document._dispatch("focusin", { target: button });
     assert.strictEqual(tooltip.children[0].textContent, "Previous week");
-
-    global.document._dispatch("mouseout", {
-      target: button,
-      relatedTarget: null
-    });
-    flushTimers();
-
+    global.window._dispatch("blur");
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
-    assert.strictEqual(button.getAttribute("title"), "Previous week");
-    assert.strictEqual(button.getAttribute("data-skedpal-tooltip-title"), null);
-
     cleanup();
+    assert.strictEqual(button.getAttribute("title"), null);
+  });
+
+  it("converts titles on inserted controls and updates a visible tooltip when its title changes", () => {
+    let observer;
+    global.window.MutationObserver = class {
+      constructor(callback) { this.deliver = callback; observer = this; }
+      observe(root, options) { this.root = root; this.options = options; }
+      disconnect() { this.disconnected = true; }
+    };
+    const cleanup = initTooltipController();
+    const root = global.document.body;
+    assert.strictEqual(observer.root, root);
+    assert.deepStrictEqual(observer.options, { subtree: true, childList: true, attributeFilter: ["title"] });
+
+    const container = root.appendChild(global.document.createElement("div"));
+    const button = container.appendChild(global.document.createElement("button"));
+    button.setAttribute("title", "Copy");
+    observer.deliver([{ type: "childList", addedNodes: [container] }]);
+    assert.strictEqual(button.getAttribute("title"), null);
+    global.document._dispatch("focusin", { target: button });
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.strictEqual(tooltip.children[0].textContent, "Copy");
+
+    const updateTitle = (title) => {
+      button.setAttribute("title", title);
+      observer.deliver([{ type: "attributes", target: button }]);
+    };
+    updateTitle("Copied");
+    assert.strictEqual(button.getAttribute("title"), null);
+    assert.strictEqual(tooltip.children[0].textContent, "Copied");
+    updateTitle("");
+    assert.strictEqual(button.getAttribute("data-skedpal-tooltip-title"), null);
+    assert.strictEqual(tooltip.attributes["aria-hidden"], "true");
+    cleanup();
+    assert.strictEqual(observer.disconnected, true);
+  });
+
+  it("preserves semantic titles and prefers explicit tooltip text over migrated titles", () => {
+    const root = global.document.body;
+    const iframe = root.appendChild(global.document.createElement("iframe"));
+    iframe.setAttribute("title", "Embedded preview");
+    const abbr = root.appendChild(global.document.createElement("abbr"));
+    abbr.setAttribute("title", "Estimated time of arrival");
+    const button = root.appendChild(global.document.createElement("button"));
+    button.setAttribute("title", "Old label");
+    button.setAttribute("data-skedpal-tooltip", "Current label");
+    initTooltipController();
+
+    global.document._dispatch("focusin", { target: button });
+    const tooltip = global.document.getElementById("skedpal-ui-tooltip");
+    assert.strictEqual(tooltip.children[0].textContent, "Current label");
+    assert.strictEqual(button.getAttribute("title"), null);
+    assert.strictEqual(iframe.getAttribute("title"), "Embedded preview");
+    assert.strictEqual(abbr.getAttribute("title"), "Estimated time of arrival");
   });
 
   it("falls back to aria-label for interactive controls without title", () => {

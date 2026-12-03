@@ -71,6 +71,18 @@ describe("subsection modal layout", () => {
     assert.match(markup, /id="subsection-timemap-options"[^>]+role="group"[^>]+aria-labelledby="subsection-allowed-timemaps-label"/);
   });
 
+  it("uses the shared tooltip and reserves separate space for the deadline suffix and clear button", () => {
+    const markup = readSubsectionModal("index.html");
+    const deadlineToggle = markup.match(/<input\s+id="subsection-task-deadline-mode"[^>]+>/)?.[0];
+    assert.match(deadlineToggle, /data-skedpal-tooltip="Switch between a fixed date and days after task creation"/);
+    assert.doesNotMatch(deadlineToggle, /\stitle=/);
+
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    assert.match(styles, /--subsection-deadline-suffix-inset:calc\(var\(--task-form-icon-center, var\(--space-0-85\)\) \+ var\(--size-12px\) \+ var\(--space-0-25\)\)/);
+    assert.match(styles, /subsection-task-deadline-days-label"\]\{right:var\(--subsection-deadline-suffix-inset\)\}/);
+    assert.match(styles, /subsection-task-deadline-days-wrap"\] \.field-input\{padding-inline-end:calc\(var\(--subsection-deadline-suffix-inset\) \+ var\(--size-28px\)\)\}/);
+  });
+
   it("places a labelled multiline reference link editor beneath the property rows", () => {
     const markup = readSubsectionModal("index.html");
     const options = markup.indexOf('data-test-skedpal="subsection-options"');

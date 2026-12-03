@@ -17,8 +17,6 @@ describe("animation styles", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(css.includes("@keyframes notificationCenterIn"));
-    assert.ok(css.includes("@keyframes modalOverlayFadeIn"));
-    assert.ok(css.includes("@keyframes taskModalPanelIn"));
     assert.ok(css.includes("@keyframes taskDropSettleFlash"));
     assert.ok(css.includes("@keyframes taskQuickAddIn{from{opacity:0}to{opacity:1}}"));
     assert.ok(!css.includes("@keyframes taskTitleInlineEditIn"));
@@ -30,17 +28,9 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes taskReorderMarkerLineIn"));
     assert.ok(css.includes("@keyframes taskReorderMarkerDotIn"));
     assert.ok(css.includes("@keyframes appViewIn"));
-    assert.ok(css.includes(".calendar-event-modal__panel{animation:calendarModalIn .1s ease-out}"));
     assert.ok(css.includes(".calendar-event-modal__panel{transition:none}"));
-    assert.ok(css.includes("@keyframes taskModalPanelIn{from{opacity:0;transform:translateY(8px) scale(.996)}to{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
-    assert.ok(css.includes(".task-modal:not(.hidden){animation:modalOverlayFadeIn"));
-    assert.ok(css.includes(".task-modal[data-skedpal-modal-skip-overlay-fade]:not(.hidden){animation:none}"));
-    assert.ok(css.includes(".task-modal .task-modal__panel{animation:taskModalPanelIn"));
-    assert.ok(css.includes(".task-modal[data-task-form-skip-open-animation=\"true\"]:not(.hidden),.task-modal[data-task-form-skip-open-animation=\"true\"] .task-modal__panel{animation:none}"));
-    assert.ok(css.includes(".task-modal[data-repeat-complete-skip-open-animation=\"true\"]:not(.hidden),.task-modal[data-repeat-complete-skip-open-animation=\"true\"] .repeat-complete-panel{animation:none}"));
-    assert.ok(css.includes(".date-picker-modal[data-date-picker-skip-open-animation=\"true\"]:not(.hidden),.date-picker-modal[data-date-picker-skip-open-animation=\"true\"] .date-picker-panel{animation:none}"));
     assert.ok(css.includes(".task-card-shell--drop-settle [data-test-skedpal=\"task-card-surface\"]{animation:taskDropSettleFlash .52s ease-out}"));
     assert.ok(css.includes(".task-card-shell--quick-add [data-test-skedpal=\"task-card-surface\"]{animation:taskQuickAddIn var(--motion-fast) ease-out both}"));
     assert.ok(!css.includes("animation:taskTitleInlineEditIn"));
@@ -64,8 +54,8 @@ describe("animation styles", () => {
     assert.ok(css.includes(':root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s}'));
     assert.ok(css.includes(':root[data-animations-enabled="false"] *,:root[data-animations-enabled="false"] :before,:root[data-animations-enabled="false"] :after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}'));
     assert.ok(css.includes("@media (prefers-reduced-motion: reduce){"));
-    assert.ok(css.includes(".task-modal,"));
-    assert.ok(css.includes(".task-modal .task-modal__panel,"));
+    assert.ok(css.includes(".task-modal > :is(.task-modal__panel,.global-search-panel),"));
+    assert.ok(css.includes("dialog:modal,"));
     assert.ok(css.includes(".notification-center,"));
     assert.ok(css.includes(".view,"));
     assert.ok(css.includes("animation:none"));
@@ -78,13 +68,27 @@ describe("animation styles", () => {
     assert.doesNotMatch(highlight, /\b(?:transform|translate):/);
   });
 
-  it("keeps the destination panel visible while the backdrop dims during a modal handoff", () => {
+  it("shares the calendar preview animation across dialog panels", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".task-modal[data-skedpal-modal-from-transparent-overlay]:not(.hidden){animation-name:modalBackdropIn}"));
-    assert.ok(css.includes(".task-modal[data-skedpal-modal-from-transparent-overlay] .task-modal__panel{animation-name:modalHandoffPanelIn}"));
-    assert.ok(css.includes("@keyframes modalBackdropIn{from{background-color:transparent}}"));
-    assert.ok(css.includes("@keyframes modalHandoffPanelIn{from{transform:translateY(var(--space-0-25))}to{transform:translateY(0)}}"));
+    assert.match(css, /\.task-modal > :is\(\.task-modal__panel,\.global-search-panel\),dialog:modal\{\s*--modal-start-opacity:0;\s*--modal-start-offset:var\(--size-8px\);\s*animation:modalPanelIn var\(--motion-base\) ease-out\s*\}/);
+    assert.ok(css.includes("@keyframes modalPanelIn{from{opacity:var(--modal-start-opacity);translate:0 var(--modal-start-offset)}to{opacity:1;translate:0 0}}"));
+    assert.doesNotMatch(css, /modalOverlayFadeIn|calendarModalIn|taskModalPanelIn|repeatModalPanelIn/);
+    assert.ok(css.includes('.task-modal[data-task-form-skip-open-animation="true"] > .task-modal__panel,'));
+    assert.ok(css.includes('.task-modal[data-repeat-complete-skip-open-animation="true"] > .repeat-complete-panel,'));
+    assert.ok(css.includes('.date-picker-modal[data-date-picker-skip-open-animation="true"] > .date-picker-panel{animation:none}'));
+  });
+
+  it("keeps incoming panels opaque throughout a shorter dialog switch", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.task-modal:where\(\[data-skedpal-modal-handoff\]\) > :is\(\.task-modal__panel,\.global-search-panel\),\s*dialog:modal:where\(\[data-skedpal-modal-handoff\]\)\{\s*--modal-start-opacity:1;\s*--modal-start-offset:var\(--size-2px\);\s*animation-duration:var\(--motion-fast\)\s*\}/);
+  });
+
+  it("keeps task form, date picker, and calendar handoff backdrops transparent", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /:is\(#task-form-wrap,#date-picker-modal\):not\(\.hidden\),\s*\.task-modal\[data-skedpal-modal-from-transparent-overlay\]:not\(\.hidden\)\{background:transparent\}/);
   });
 
   it("styles calendar event delete as a flat control using the event foreground", () => {

@@ -364,9 +364,6 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}"));
     assert.ok(styles.includes(".calendar-event-modal-overlay--under-date-picker{background:transparent;pointer-events:none}"));
     assert.ok(styles.includes(".calendar-event-modal-overlay--under-date-picker .calendar-event-modal__panel{opacity:0;transform:scale(.985);pointer-events:none}"));
-    assert.ok(styles.includes("#repeat-modal:not(.hidden){animation:none}"));
-    assert.ok(styles.includes("#repeat-modal .task-modal__panel.task-modal__panel--surface{animation:repeatModalPanelIn var(--motion-ui) ease-out}"));
-    assert.ok(styles.includes("@keyframes repeatModalPanelIn{from{transform:translateY(var(--space-0-4)) scale(.996)}to{transform:translateY(0) scale(1)}}"));
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));
     assert.ok(styles.includes("button[class]{border-radius:var(--radius-ui-sm)}"));

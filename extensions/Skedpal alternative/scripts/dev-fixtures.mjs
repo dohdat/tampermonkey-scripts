@@ -3,12 +3,15 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { FIXTURE_RUN_PARAM, validateFixtureRunId } from "../src/data/fixture-scope.js";
 import { buildNotificationsFixture, buildReminderSummaryFixture } from "../dev/fixtures/notifications.js";
+import { FIXTURE_APP_PAGE, FIXTURE_COMMAND_PAGE } from "../dev/fixtures/tab-request.js";
 import { bridgeFixtureCommand } from "./dev-fixture-bridge.mjs";
+import { fixtureTabBridge } from "./dev-fixture-tabs.mjs";
 import {
-  buildFixturePages, getFixtureExtensionId, getFixtureRuntime, openFixtureUrl
+  buildFixturePages, fixtureProfile, getFixtureExtensionId, getFixtureRuntime
 } from "./dev-fixture-runtime.mjs";
 
 const usage = `Usage
+  npm run dev:fixtures -- connect
   npm run dev:fixtures -- create --title "Example task" [--run RUN] [--open]
   npm run dev:fixtures -- create --file task.json [--run RUN] [--open]
   npm run dev:fixtures -- update TASK --file changes.json --run RUN
@@ -21,6 +24,7 @@ const usage = `Usage
   npm run dev:fixtures -- clear --run RUN
 
 Create and seed generate a run when --run is omitted. Commands print JSON.
+Connect the fixture bridge once, then keep its tab open. Fixture tabs open in the background.
 Existing fixture tabs for the same run refresh after a write.`;
 
 const JSON_INDENT = 2;
@@ -58,28 +62,31 @@ function fixtureUrl(origin, page, runId, view) {
 }
 
 async function runCommand(operation, args, options) {
-  if (!Object.hasOwn(buildCommands, operation)) {
+  if (operation !== "connect" && !Object.hasOwn(buildCommands, operation)) {
     throw new Error("Unknown fixture command. Run npm run dev:fixtures -- --help.");
   }
+  const runtime = await getFixtureRuntime();
+  const extensionId = await getFixtureExtensionId(runtime);
+  const origin = `chrome-extension://${extensionId}`;
+  await buildFixturePages(runtime);
+  const tabs = fixtureTabBridge(origin, fixtureProfile);
+  if (operation === "connect") {return tabs.connect();}
+
   const [operand] = args;
   const fallbackRun = ["create", "seed"].includes(operation) ? randomUUID() : undefined;
   const runId = validateFixtureRunId(options.run || fallbackRun);
   const payload = await buildCommands[operation](operand, options);
   const view = options.view || (operation === "seed" && scenarios.has(operand) ? "notifications" : "tasks");
-  const runtime = await getFixtureRuntime();
-  const extensionId = await getFixtureExtensionId(runtime);
-  const origin = `chrome-extension://${extensionId}`;
-  await buildFixturePages(runtime);
-  const url = fixtureUrl(origin, "dev-fixture-app", runId, view);
+  const url = fixtureUrl(origin, FIXTURE_APP_PAGE, runId, view);
   if (operation === "open") {
-    await openFixtureUrl(url);
+    await tabs.open(url);
     return { ok: true, runId, url: url.href };
   }
   const command = { operation, view, open: options.open, ...payload };
   const result = await bridgeFixtureCommand(origin, command, async (address) => {
-    const commandPage = fixtureUrl(origin, "dev-fixture-command", runId, view);
+    const commandPage = fixtureUrl(origin, FIXTURE_COMMAND_PAGE, runId, view);
     commandPage.hash = address;
-    await openFixtureUrl(commandPage);
+    await tabs.open(commandPage);
   }).catch((error) => {
     throw new Error(`Fixture run "${runId}": ${error.message}`, { cause: error });
   });

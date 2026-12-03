@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { request } from "node:http";
+import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, it } from "mocha";
 import FDBFactoryModule from "fake-indexeddb/build/FDBFactory.js";
 import { runFixtureCommand } from "../dev/fixtures/commands.js";
@@ -7,6 +8,8 @@ import { getAllTasks, getAllTaskImages, getSettings, saveSettings, saveTask, sav
 import { fixtureDatabaseName, getDatabaseName } from "../src/data/fixture-scope.js";
 import { DB_NAME, DEFAULT_WORK_TIMEMAP } from "../src/constants.js";
 import { bridgeFixtureCommand } from "../scripts/dev-fixture-bridge.mjs";
+import { startFixtureTabServer } from "../scripts/dev-fixture-tab-server.mjs";
+import { openInactiveFixtureTab } from "../dev/fixtures/tab-request.js";
 
 let originalGlobals;
 
@@ -139,5 +142,50 @@ describe("developer fixture bridge", () => {
       assert.equal(receipt.status, 204);
     });
     assert.deepEqual(result, { ok: true, tasks: [] });
+  });
+});
+
+describe("fixture tab bridge", () => {
+  it("opens only run-scoped fixture pages in inactive tabs and reports Chrome's response", async () => {
+    const origin = "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const opened = [];
+    const browser = {
+      runtime: { getURL: (path) => `${origin}${path}` },
+      tabs: { create: async (tab) => opened.push(tab) }
+    };
+    const bridge = await startFixtureTabServer(origin, randomBytes(16).toString("hex"));
+    const endpoint = `http://127.0.0.1:${bridge.address}`;
+    const headers = { Origin: origin };
+    async function handleRequest() {
+      const response = await fetch(`${endpoint}/poll`, { headers });
+      const { id, path } = await response.json();
+      let message = "";
+      try {
+        await openInactiveFixtureTab(browser, path);
+      } catch (error) {
+        message = error.message;
+      }
+      await fetch(`${endpoint}/receipt/${id}`, { method: "POST", headers, body: message });
+    }
+    const open = (path) => fetch(`${endpoint}/open`, { method: "POST", body: path });
+    const appPage = "/pages/dev-fixture-app.html?fixtureRun=first&view=tasks";
+    const commandPage = "/pages/dev-fixture-command.html?fixtureRun=second&view=tasks#1234/token";
+    try {
+      const forbidden = await fetch(`${endpoint}/poll`, { headers: { Origin: "https://example.test" } });
+      assert.equal(forbidden.status, 404);
+      const requests = [appPage, commandPage, "/pages/index.html?fixtureRun=first", "/pages/dev-fixture-app.html?view=tasks"].map(open);
+      for (let index = 0; index < requests.length; index += 1) {await handleRequest();}
+      const [app, command, normalWorkspace, invalidRun] = await Promise.all(requests);
+      assert.equal(app.status, 204);
+      assert.equal(command.status, 204);
+      assert.match(await normalWorkspace.text(), /only open SkedPal fixture pages/u);
+      assert.match(await invalidRun.text(), /valid lowercase run ID/u);
+      assert.deepEqual(opened.sort((first, second) => first.url.localeCompare(second.url)), [
+        { url: `${origin}${appPage}`, active: false },
+        { url: `${origin}${commandPage}`, active: false }
+      ]);
+    } finally {
+      bridge.close();
+    }
   });
 });

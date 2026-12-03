@@ -936,7 +936,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
     assert.strictEqual(refs.repeatCompleteModal.classList.contains("hidden"), false);
     assert.strictEqual(refs.repeatCompleteModal.dataset.repeatCompleteTaskId, "task-history");
-    assert.strictEqual(refs.repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation, "true");
+    assert.strictEqual(refs.repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation, undefined);
     assert.strictEqual(refs.repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock, "true");
     const completedWraps = findByTestId(
       refs.repeatCompleteList,

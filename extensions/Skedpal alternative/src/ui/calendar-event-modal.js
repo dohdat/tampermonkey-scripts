@@ -367,7 +367,6 @@ async function handleHistoryAction() {
   closeCalendarEventModal();
   openRepeatCompleteModal(activeTask, {
     expandCompleted: true,
-    skipOpenAnimation: true,
     skipBodyScrollLock: true
   });
 }

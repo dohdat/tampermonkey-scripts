@@ -403,6 +403,12 @@ export function dismissTooltipUntilInteraction(anchor) {
   tooltipState.dismissedAnchor = anchor;
 }
 
+export function restoreFocusWithoutTooltip(anchor) {
+  if (!anchor) {return;}
+  dismissTooltipUntilInteraction(anchor);
+  anchor.focus({ preventScroll: true });
+}
+
 function handleDocumentMouseOver(event) {
   handlePointerTooltipTarget(event);
 }

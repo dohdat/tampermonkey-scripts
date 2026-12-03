@@ -6,14 +6,14 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { FIXTURE_APP_PAGE, FIXTURE_COMMAND_PAGE, FIXTURE_RELAY_PAGE } from "../dev/fixtures/tab-request.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const profileName = process.env.CHROME_PROFILE_NAME || "Default";
 const localAppData = process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
 const profileRoot = process.env.CHROME_USER_DATA_DIR || join(localAppData, "Google", "Chrome", "User Data");
 const extensionIdPattern = /^[a-p]{32}$/u;
-const appPage = "dev-fixture-app";
-const commandPage = "dev-fixture-command";
+export const fixtureProfile = [profileRoot, profileName];
 
 export async function getFixtureRuntime() {
   const directory = await realpath(resolve(process.env.SKEDPAL_RUNTIME_DIR || join(root, "out")));
@@ -83,7 +83,7 @@ function fixtureAppMarkup(markup) {
       <meta http-equiv="Content-Security-Policy" content="connect-src 'self'; form-action 'self'" />`)
     .replace(/<title>[^<]*<\/title>/u, "<title>SkedPal Fixture Run</title>")
     .replace('<script src="../src/ui/theme-bootstrap.js"></script>', "")
-    .replace(pageScript, `./${appPage}.js`)
+    .replace(pageScript, `./${FIXTURE_APP_PAGE}.js`)
     .replace("</body>", `<p data-test-skedpal="fixture-run-banner" role="status"
       style="position:fixed;bottom:var(--space-1);left:var(--space-1);z-index:var(--z-modal);background:var(--color-slate-900);color:var(--color-amber-400);padding:.25rem .5rem;pointer-events:none">
       Mock data
@@ -99,7 +99,22 @@ const commandMarkup = `<!doctype html>
 </head>
 <body>
   <p role="status" data-test-skedpal="fixture-command-status">Running fixture command…</p>
-  <script type="module" src="./${commandPage}.js"></script>
+  <script type="module" src="./${FIXTURE_COMMAND_PAGE}.js"></script>
+</body>
+</html>
+`;
+
+const relayMarkup = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>SkedPal Fixture Bridge</title>
+  <meta http-equiv="Content-Security-Policy" content="connect-src http://127.0.0.1:*" />
+  <link rel="stylesheet" href="../styles/tailwind.css" />
+</head>
+<body class="p-4">
+  <p role="status" data-test-skedpal="fixture-relay-status">Connecting to the fixture bridge…</p>
+  <script type="module" src="./${FIXTURE_RELAY_PAGE}.js"></script>
 </body>
 </html>
 `;
@@ -117,30 +132,38 @@ async function publishAsset(path, content) {
 export async function buildFixturePages(runtime) {
   const output = join(runtime, "pages");
   const markup = await readFile(join(root, "pages", "index.html"), "utf8");
-  const { outputFiles } = await build({
+  const options = {
     absWorkingDir: root,
-    entryPoints: {
-      [appPage]: "./dev/fixtures/app.js",
-      [commandPage]: "./dev/fixtures/command-page.js"
-    },
     outdir: output,
     write: false,
     bundle: true,
     format: "esm",
     platform: "browser",
     target: "es2022",
-    define: {
-      __SKEDPAL_DEV_FIXTURES__: "true",
-      "globalThis.chrome": "fixtureChrome",
-      chrome: "fixtureChrome"
-    },
-    inject: [join(root, "dev", "fixtures", "browser.js")],
     minify: true,
     legalComments: "none"
-  });
+  };
+  const bundles = await Promise.all([
+    build({
+      ...options,
+      entryPoints: { [FIXTURE_APP_PAGE]: "./dev/fixtures/app.js" },
+      define: { __SKEDPAL_DEV_FIXTURES__: "true", "globalThis.chrome": "fixtureChrome", chrome: "fixtureChrome" },
+      inject: [join(root, "dev", "fixtures", "browser.js")]
+    }),
+    build({
+      ...options,
+      entryPoints: {
+        [FIXTURE_COMMAND_PAGE]: "./dev/fixtures/command-page.js",
+        [FIXTURE_RELAY_PAGE]: "./dev/fixtures/tab-relay.js"
+      },
+      define: { __SKEDPAL_DEV_FIXTURES__: "true" }
+    })
+  ]);
+  const outputFiles = bundles.flatMap((bundle) => bundle.outputFiles);
   await Promise.all([
     ...outputFiles.map((file) => publishAsset(file.path, file.contents)),
-    publishAsset(join(output, `${appPage}.html`), fixtureAppMarkup(markup)),
-    publishAsset(join(output, `${commandPage}.html`), commandMarkup)
+    publishAsset(join(output, `${FIXTURE_APP_PAGE}.html`), fixtureAppMarkup(markup)),
+    publishAsset(join(output, `${FIXTURE_COMMAND_PAGE}.html`), commandMarkup),
+    publishAsset(join(output, `${FIXTURE_RELAY_PAGE}.html`), relayMarkup)
   ]);
 }

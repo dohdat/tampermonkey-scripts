@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { MODAL_ACTIVE_ATTR, MODAL_FROM_TRANSPARENT_OVERLAY_ATTR, MODAL_OPEN_ATTR, MODAL_SCROLL_LOCK_ATTR, MODAL_SKIP_OVERLAY_FADE_ATTR, MODAL_TRANSPARENT_OVERLAY_SELECTOR } from "../src/ui/constants.js";
+import { MODAL_ACTIVE_ATTR, MODAL_FROM_TRANSPARENT_OVERLAY_ATTR, MODAL_HANDOFF_ATTR, MODAL_OPEN_ATTR, MODAL_SCROLL_LOCK_ATTR, MODAL_TRANSPARENT_OVERLAY_SELECTOR } from "../src/ui/constants.js";
 import { initModalStack, isModalSuspended } from "../src/ui/modal-stack.js";
 
 function createModal() {
@@ -62,45 +62,41 @@ describe("modal stack", () => {
     popup.hidden = false;
     popup.transparentBackdrop = true;
     const stack = setupStack([popup, picker, edit]);
+    assert.equal(popup.hasAttribute(MODAL_HANDOFF_ATTR), false);
     picker.hidden = false;
     stack.notify(picker);
+    assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), true);
     assert.equal(picker.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), true);
-    assert.equal(picker.hasAttribute(MODAL_SKIP_OVERLAY_FADE_ATTR), false);
     assert.equal(isModalSuspended(popup), true);
+
+    edit.hidden = false;
+    stack.notify(edit);
+    assert.equal(edit.hasAttribute(MODAL_HANDOFF_ATTR), true);
+    assert.equal(edit.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), true);
+    edit.hidden = true;
+    stack.notify(edit);
     picker.hidden = true;
     stack.notify(picker);
+    assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), false);
     assert.equal(picker.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), false);
 
     popup.hidden = true;
     edit.hidden = false;
     stack.notify(popup, edit);
+    assert.equal(edit.hasAttribute(MODAL_HANDOFF_ATTR), true);
     assert.equal(edit.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), true);
-    stack.cleanup();
+
+    edit.hidden = true;
+    picker.hidden = false;
+    stack.notify(edit, picker);
+    assert.equal(edit.hasAttribute(MODAL_HANDOFF_ATTR), false);
     assert.equal(edit.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), false);
-  });
+    assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), true);
+    assert.equal(picker.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), true);
 
-  it("skips the backdrop fade for a stacked dialog until that dialog closes", () => {
-    const task = createModal();
-    const override = createModal();
-    const stack = setupStack([task, override]);
-    task.hidden = false;
-    stack.notify(task);
-    assert.equal(task.hasAttribute(MODAL_SKIP_OVERLAY_FADE_ATTR), false);
-
-    override.hidden = false;
-    stack.notify(override);
-    assert.equal(override.hasAttribute(MODAL_SKIP_OVERLAY_FADE_ATTR), true);
-    task.hidden = true;
-    stack.notify(task);
-    assert.equal(override.hasAttribute(MODAL_SKIP_OVERLAY_FADE_ATTR), true);
-
-    override.hidden = true;
-    stack.notify(override);
-    assert.equal(override.hasAttribute(MODAL_SKIP_OVERLAY_FADE_ATTR), false);
-    override.hidden = false;
-    stack.notify(override);
-    assert.equal(override.hasAttribute(MODAL_SKIP_OVERLAY_FADE_ATTR), false);
     stack.cleanup();
+    assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), false);
+    assert.equal(picker.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), false);
   });
 
   it("shows the most recently opened dialog and resumes the previous one with its focus", () => {
@@ -116,6 +112,8 @@ describe("modal stack", () => {
     override.hidden = false;
     stack.notify(override, date);
     assert.equal(date.hasAttribute(MODAL_ACTIVE_ATTR), true);
+    assert.equal(date.hasAttribute(MODAL_HANDOFF_ATTR), true);
+    assert.equal(date.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR), false);
     assert.equal(isModalSuspended(task), true);
     assert.equal(isModalSuspended(override), true);
 
@@ -124,6 +122,7 @@ describe("modal stack", () => {
     date.hidden = true;
     stack.notify(override, date);
     assert.equal(task.hasAttribute(MODAL_ACTIVE_ATTR), true);
+    assert.equal(task.hasAttribute(MODAL_HANDOFF_ATTR), false);
     assert.equal(isModalSuspended(task), false);
     assert.equal(isModalSuspended(override), false);
     assert.equal(stack.doc.body.hasAttribute(MODAL_SCROLL_LOCK_ATTR), true);

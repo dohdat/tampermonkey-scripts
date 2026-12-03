@@ -174,6 +174,7 @@ describe("tooltip controller", () => {
   let cleanupTooltipController = null;
   let initTooltipController = null;
   let dismissTooltipUntilInteraction = null;
+  let restoreFocusWithoutTooltip = null;
   let flushTimers = null;
 
   beforeEach(async () => {
@@ -198,6 +199,7 @@ describe("tooltip controller", () => {
     cleanupTooltipController = tooltipModule.cleanupTooltipController;
     initTooltipController = tooltipModule.initTooltipController;
     dismissTooltipUntilInteraction = tooltipModule.dismissTooltipUntilInteraction;
+    restoreFocusWithoutTooltip = tooltipModule.restoreFocusWithoutTooltip;
   });
 
   afterEach(() => {
@@ -372,15 +374,18 @@ describe("tooltip controller", () => {
     assert.strictEqual(tooltip.attributes["aria-hidden"], "false");
   });
 
-  it("waits for pointer movement or Tab before showing a dismissed anchor again", () => {
+  it("restores focus without showing a tooltip until pointer movement or Tab", () => {
     initTooltipController();
     const button = global.document.createElement("button");
     button.setAttribute("aria-label", "Open search");
     global.document.body.appendChild(button);
     const tooltip = global.document.getElementById("skedpal-ui-tooltip");
 
-    dismissTooltipUntilInteraction(button);
-    global.document._dispatch("focusin", { target: button });
+    button.focus = (options) => {
+      assert.deepStrictEqual(options, { preventScroll: true });
+      global.document._dispatch("focusin", { target: button });
+    };
+    restoreFocusWithoutTooltip(button);
     global.document._dispatch("mouseover", { target: button });
     flushTimers();
     assert.strictEqual(tooltip.attributes["aria-hidden"], "true");

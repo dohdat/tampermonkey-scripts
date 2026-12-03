@@ -38,8 +38,12 @@ async function executeCommand() {
   const receipt = await fetch(endpoint, { method: "POST", body: JSON.stringify(result) });
   if (!receipt.ok) {throw new Error("The fixture command receipt could not be delivered.");}
   status.textContent = result.ok ? "Fixture command completed." : result.error;
-  if (result.ok && command.open) {openFixtureApp(runId, command.view);}
-  else if (result.ok) {window.close();}
+  if (result.ok && command.open) {
+    openFixtureApp(runId, command.view);
+  } else {
+    const tab = await chrome.tabs.getCurrent();
+    if (tab?.id !== undefined) {await chrome.tabs.remove(tab.id);}
+  }
 }
 
 executeCommand().catch((error) => {status.textContent = error.message;});

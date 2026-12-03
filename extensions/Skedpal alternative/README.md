@@ -34,12 +34,15 @@ Manual, deterministic task scheduler that mirrors SkedPal rules and writes to Go
 
 ### Developer fixture commands
 
-Run these from the extension directory with SkedPal's `out` already loaded as an
-unpacked extension. Chrome opens the real app with a **Mock data** label and a
-separate IndexedDB database for each run. Calendar sync and browser reminders
-are disabled in fixture tabs.
+Run these from the extension directory with SkedPal's `out` loaded as an
+unpacked extension in your regular Chrome profile. `connect` opens the **SkedPal
+Fixture Bridge** tab once. Keep it open while using fixtures. Subsequent
+commands open tabs in the background, and `--open` leaves a **Mock data** tab
+available to select manually. Each run has a separate IndexedDB database.
+Calendar sync and browser reminders are disabled in fixture tabs.
 
 ```powershell
+npm run dev:fixtures -- connect
 npm run dev:fixtures -- create --title "Review the test plan" --run demo --open
 npm run dev:fixtures -- list --run demo
 npm run dev:fixtures -- update TASK_ID --file changes.json --run demo
@@ -48,6 +51,8 @@ npm run dev:fixtures -- clear --run demo
 npm run dev:fixtures -- seed notifications --run alerts-example --open
 npm run dev:fixtures -- seed reminder-summary --open
 ```
+
+Run `connect` again if you close the bridge tab or reload the extension.
 
 `create` and `seed` generate a run ID if omitted. `create --file` accepts a task
 object. `seed --file` accepts an object with `tasks`, `timeMaps`, and `settings`.

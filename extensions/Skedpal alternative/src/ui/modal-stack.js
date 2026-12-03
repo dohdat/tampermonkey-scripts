@@ -1,14 +1,15 @@
 import {
   MODAL_ACTIVE_ATTR,
   MODAL_FROM_TRANSPARENT_OVERLAY_ATTR,
+  MODAL_HANDOFF_ATTR,
   MODAL_OPEN_ATTR,
   MODAL_SCROLL_LOCK_ATTR,
-  MODAL_SKIP_OVERLAY_FADE_ATTR,
   MODAL_SUSPENDED_ATTR,
   MODAL_TRANSPARENT_OVERLAY_SELECTOR,
   ONE
 } from "./constants.js";
 import { initModalScrollbar } from "./modal-scrollbar.js";
+import { restoreFocusWithoutTooltip } from "./tooltip.js";
 
 export function isModalSuspended(modal) {
   return Boolean(modal?.hasAttribute?.(MODAL_SUSPENDED_ATTR));
@@ -21,7 +22,7 @@ function setModalLayer(modal, active, suspended) {
 
 function clearModalLayer(modal) {
   setModalLayer(modal, false, false);
-  modal.removeAttribute(MODAL_SKIP_OVERLAY_FADE_ATTR);
+  modal.removeAttribute(MODAL_HANDOFF_ATTR);
   modal.removeAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR);
 }
 
@@ -41,12 +42,10 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   const modalScrollbar = initModalScrollbar(doc);
   let activeModal = null;
 
-  function syncOpenState(modal) {
+  function syncOpenState(modal, fromTransparentOverlay = false) {
     const open = isOpenModal(modal, appModals);
     if (open && !openModals.has(modal)) {
-      // Keep the backdrop dimmed during a handoff, even if the previous dialog closes later.
-      const fromTransparentOverlay = Boolean(activeModal?.matches(MODAL_TRANSPARENT_OVERLAY_SELECTOR));
-      modal.toggleAttribute(MODAL_SKIP_OVERLAY_FADE_ATTR, Boolean(activeModal) && !fromTransparentOverlay);
+      modal.toggleAttribute(MODAL_HANDOFF_ATTR, Boolean(activeModal));
       modal.toggleAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR, fromTransparentOverlay);
       openModals.add(modal);
       if (doc.body.classList.contains("modal-open")) {scrollLockedModals.add(modal);}
@@ -68,7 +67,7 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
     doc.body.toggleAttribute(MODAL_SCROLL_LOCK_ATTR, scrollLockedModals.has(activeModal));
     modalScrollbar.sync(activeModal);
     if (previous && activeModal && !openModals.has(previous) && !activeModal.contains(doc.activeElement)) {
-      rememberedFocus.get(activeModal)?.focus({ preventScroll: true });
+      restoreFocusWithoutTooltip(rememberedFocus.get(activeModal));
     }
   }
 
@@ -78,8 +77,11 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   }
 
   function handleModalChanges(records) {
+    // Capture the previous backdrop before processing a dialog replacement.
+    const fromTransparentOverlay = Boolean(activeModal?.matches(MODAL_TRANSPARENT_OVERLAY_SELECTOR) ||
+      activeModal?.hasAttribute(MODAL_FROM_TRANSPARENT_OVERLAY_ATTR));
     for (const { target } of records) {
-      syncOpenState(target);
+      syncOpenState(target, fromTransparentOverlay);
     }
     updateLayers();
   }

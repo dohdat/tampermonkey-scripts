@@ -1999,6 +1999,7 @@ select.task-detail-select.task-timemap-select{field-sizing:content;max-inline-si
 .notification-center__task-row .task-title-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:var(--space-0-2);width:100%;min-height:var(--size-26px);overflow:hidden}
 .notification-center__task-row .task-title-main{flex:1 1 auto;overflow:hidden}
 .notification-center__task-row .task-title-text{display:block;font-weight:var(--font-weight-semibold);line-height:var(--size-26px);transform:none}
+.notification-center__task-row .task-title-text:has(>[data-test-skedpal="task-checklist-title-suffix"]){align-content:center;line-height:var(--line-height-base);white-space:normal;overflow-wrap:anywhere}
 .notification-center__task-row .task-title-main>.task-complete-btn{flex:0 0 var(--size-26px)}
 .notification-center__task-row .task-title-actions{flex:none}
 .notification-center__task-row .task-title-hover-actions{opacity:1;pointer-events:auto}
@@ -3127,6 +3128,8 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__hierarchy-breadcrumb .calendar-event-modal__detail-link{font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);text-decoration:none}
 .calendar-event-modal__hierarchy-separator{font-size:var(--font-size-xs);line-height:1;color:var(--color-slate-400)}
 .calendar-event-modal__detail-row{display:grid;grid-template-columns:var(--size-16px) minmax(0,1fr) minmax(0,2fr);column-gap:var(--space-0-55);align-items:start;min-width:0;padding:var(--space-0-35) var(--space-1)}
+.calendar-event-modal__detail-row:has(>.calendar-event-modal__task-links){grid-template-columns:var(--size-16px) max-content minmax(0,1fr)}
+.calendar-event-modal__detail-row:has(>.calendar-event-modal__task-links)>:is(.calendar-event-modal__detail-label,.calendar-event-modal__task-links){align-self:start;font-size:var(--font-size-sm);line-height:var(--size-18px)}
 .calendar-event-modal__details--external .calendar-event-modal__detail-row{padding-block:var(--space-0-55)}
 .calendar-event-modal__details--external .calendar-event-modal__detail-row+.calendar-event-modal__detail-row{border-top:var(--size-1px) solid var(--calendar-event-detail-divider)}
 .calendar-event-modal__detail-icon{grid-column:1;grid-row:1;align-self:start;display:grid;place-items:center;min-height:var(--size-18px);color:var(--color-slate-400)}
@@ -3145,6 +3148,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__notes-copy-btn,.calendar-event-modal__notes-edit-btn{width:var(--size-22px);height:var(--size-22px);color:var(--color-slate-400)}
 .calendar-event-modal__notes-copy-btn svg,.calendar-event-modal__notes-edit-btn svg{width:var(--size-14px);height:var(--size-14px)}
 .calendar-event-modal__detail-value{display:block;min-width:0;align-self:baseline;line-height:var(--line-height-base);color:var(--color-slate-200)}
+.calendar-event-modal__task-links{display:flex;flex-wrap:wrap;gap:var(--space-0-15) var(--space-0-85)}
 .calendar-event-modal__detail-date-value{display:inline-flex;align-items:center;gap:var(--space-0-35)}
 .calendar-event-modal__detail-date-text{display:inline-flex;min-width:0}
 .calendar-event-modal__detail-clear-btn{display:inline-flex;align-items:center;justify-content:center;width:var(--size-18px);height:var(--size-18px);padding:0;border-radius:var(--radius-ui-sm);border:var(--size-1px) solid rgba(var(--color-slate-600-rgb),.7);background:rgba(var(--color-slate-900-rgb),.5);color:var(--color-slate-400);cursor:pointer;transition:background-color var(--motion-base) ease,border-color var(--motion-base) ease,color var(--motion-base) ease}
@@ -3153,6 +3157,8 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__detail-label--multiline,.calendar-event-modal__detail-value--multiline{align-self:start}
 .calendar-event-modal__detail-value--multiline{white-space:pre-wrap;overflow-wrap:anywhere}
 .calendar-event-modal__detail-value--notes-editor{position:relative;width:100%;align-self:stretch;white-space:normal}
+.calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor,
+.calendar-event-modal__range-notes{max-block-size:min(var(--size-180px),45dvh);overflow:auto}
 .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor{--calendar-event-notes-toolbar-gutter:calc((var(--size-24px) * 2) + var(--space-0-75));--task-notes-paragraph-line-height:calc(var(--line-height-base) * 1em + var(--size-2px));min-height:var(--size-70px);padding-top:var(--size-4px);padding-left:calc(var(--calendar-event-notes-toolbar-gutter) + var(--size-6px));padding-bottom:var(--space-0-45);border-radius:var(--radius-ui-sm);background:color-mix(in srgb,var(--color-slate-950) 78%,var(--color-slate-800))}
 .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor>.codex-editor--narrow>.codex-editor__redactor{margin-inline:0}
 .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}
@@ -3161,7 +3167,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 @media (min-width:651px){
   .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]){container-type:inline-size}
   .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) .ce-settings .ce-popover{--width:50cqi}
-  .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) :is(.ce-settings,.ce-toolbox)>.ce-popover>.ce-popover__container{left:0;top:auto;bottom:calc(100% + var(--offset-from-target))}
+  .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) :is(.ce-settings,.ce-toolbox)>.ce-popover>.ce-popover__container{left:0}
   .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) .ce-settings .ce-popover--nested>.ce-popover__container{left:calc(var(--width) - var(--nested-popover-overlap))}
   .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) .ce-settings .ce-popover--nested.ce-popover--open-top>.ce-popover__container{top:calc(var(--trigger-item-top) + var(--item-height) + var(--offset-from-target) + var(--nested-popover-overlap));translate:0 -100%}
 }

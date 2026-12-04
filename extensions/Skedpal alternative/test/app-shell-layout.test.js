@@ -430,6 +430,9 @@ describe("app shell layout", () => {
       );
     }
     assert.match(modals, /id="calendar-event-modal-menu"[^>]+popover="auto"[\s\S]*data-calendar-event-action="duplicate"[\s\S]*data-calendar-event-action="delete"/);
+    assert.match(css, /\.calendar-event-modal__task-links\{display:flex;flex-wrap:wrap;/);
+    assert.ok(css.includes(".calendar-event-modal__detail-row:has(>.calendar-event-modal__task-links){grid-template-columns:var(--size-16px) max-content minmax(0,1fr)}"));
+    assert.ok(css.includes(".calendar-event-modal__detail-row:has(>.calendar-event-modal__task-links)>:is(.calendar-event-modal__detail-label,.calendar-event-modal__task-links){align-self:start;font-size:var(--font-size-sm);line-height:var(--size-18px)}"));
     assert.ok(
       css.includes(".calendar-event-modal__detail-link{display:inline-flex;justify-self:start;align-items:center;gap:var(--space-0-25);width:fit-content;max-width:100%;padding:0;border:0;background:none;color:var(--color-blue-400);text-decoration:underline;text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px);cursor:pointer;transition:color var(--motion-base) ease,text-decoration-color var(--motion-base) ease}")
     );
@@ -456,6 +459,7 @@ describe("app shell layout", () => {
       /\.calendar-event-modal__notes-editor\{[^}]*padding-top:var\(--size-4px\);padding-left:calc\(var\(--calendar-event-notes-toolbar-gutter\) \+ var\(--size-6px\)\)/
     );
     assert.match(css, /\.calendar-event-modal__notes-editor\{[^}]*--task-notes-paragraph-line-height:calc\(var\(--line-height-base\) \* 1em \+ var\(--size-2px\)\)/);
+    assert.match(css, /\.calendar-event-modal__detail-value--notes-editor:not\(\[data-notes-expanded\]\)>\.calendar-event-modal__notes-editor,\s*\.calendar-event-modal__range-notes\{max-block-size:min\(var\(--size-180px\),45dvh\);overflow:auto\}/);
     assert.ok(css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor>.codex-editor--narrow>.codex-editor__redactor{margin-inline:0}"));
     assert.ok(
       !css.includes('[data-test-skedpal="calendar-event-modal-extra-section"]:has(.calendar-event-modal__notes-editor.task-notes-editorjs[data-notes-empty="true"]){padding:')
@@ -491,7 +495,7 @@ describe("app shell layout", () => {
       css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor>.codex-editor:has(.ce-popover--opened){z-index:var(--z-toolbar)}")
     );
     assert.ok(
-      css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) :is(.ce-settings,.ce-toolbox)>.ce-popover>.ce-popover__container{left:0;top:auto;bottom:calc(100% + var(--offset-from-target))}")
+      css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) :is(.ce-settings,.ce-toolbox)>.ce-popover>.ce-popover__container{left:0}")
     );
     assert.match(css, /\.calendar-event-modal__panel\{[^}]*width:min\(var\(--size-420px\),calc\(100vw - var\(--space-2\)\)\);max-width:var\(--size-420px\)/);
     assert.match(css, /\.calendar-event-modal__header\{[^}]*display:flex;flex-direction:column/);
@@ -572,6 +576,7 @@ describe("app shell layout", () => {
     assert.match(css, /\.notification-center__task-controls>\.notification-center__task-zoom\{[^}]*opacity:0;pointer-events:none\}/);
     assert.match(css, /\.notification-center__task-row:hover \.notification-center__task-zoom,\.notification-center__task-controls>\.notification-center__task-zoom:focus-visible\{opacity:1;pointer-events:auto\}/);
     assert.match(css, /\.notification-center__task-row \.task-title-main>\.task-complete-btn\{flex:0 0 var\(--size-26px\)\}/);
+    assert.match(css, /\.notification-center__task-row \.task-title-text:has\(>\[data-test-skedpal="task-checklist-title-suffix"\]\)\{[^}]*white-space:normal;overflow-wrap:anywhere/);
     assert.ok(css.includes(".notification-center__task-row .task-title-hover-actions{opacity:1;pointer-events:auto}"));
     assert.ok(css.includes(".notification-center__task-row .task-actions-wrap:empty{display:none}"));
     assert.match(css, /\.notification-center__reminder-message\{[^}]*white-space:pre-wrap;overflow-wrap:anywhere/);

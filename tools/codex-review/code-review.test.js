@@ -425,41 +425,94 @@ test("buildReviewPrompt falls back to develop when the target branch is unavaila
   );
 });
 
-test("buildReviewPrompt requires first-person example comments without category prefixes", () => {
+test("buildReviewPrompt uses the original prefixes before casual first-person comments", () => {
   const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
-  const openingRule = prompt.split("\n").find((line) => line.includes("Start every Example MR Comment"));
-  const openings = [
-    "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I'd use",
-    "I don't think", "I'd keep", "I'd double-check",
-  ];
 
-  assert.ok(openingRule);
-  for (const opening of openings) {
-    assert.ok(openingRule.includes(`"${opening}"`));
-    assert.ok(prompt.includes(`\n- "${opening} `));
-  }
-  assert.match(prompt, /Example MR Comment:\n> I think /u);
-  assert.match(prompt, /Skip emojis and category labels\./u);
-  assert.doesNotMatch(prompt, /(?:🛑bug|💡suggestion|🔍nit|❓question):/u);
+  assert.match(prompt, /start with exactly one of: 🛑bug:, 💡suggestion:, 🔍nit:, ❓question:/u);
+  assert.match(prompt, /After the prefix, open in first person\./u);
+  assert.match(prompt, /"I think", "I feel like", "I believe"/u);
+  assert.match(prompt, /"I'd probably", "I was expecting", "I'm curious if", "I ran into", or "I got"/u);
+  assert.match(prompt, /Use your own phrasing when it sounds more natural\./u);
+  assert.match(prompt, /Example MR Comment:\n> 🛑bug: I noticed the spinner stays on/u);
+  assert.match(prompt, /💡suggestion: I think we can build `slots_by_band` from the final bounds\./u);
+  assert.match(prompt, /🔍nit: I'd probably use `variables\.borderColorWeak`/u);
+  assert.match(prompt, /❓question: I'm curious if `threshold_to_cron_schedule`/u);
+  assert.doesNotMatch(prompt, /Skip emojis and category labels/iu);
 });
 
-test("buildReviewPrompt requires distinct adjacent comment openings and explicit subjects", () => {
+test("buildReviewPrompt encourages varied phrasing and requires exact identifiers", () => {
   const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
 
-  assert.match(prompt, /Never use the same opening for consecutive findings\./u);
-  assert.match(prompt, /In the first sentence, name the relevant variable, config key, function, or dependency explicitly\. Use its exact identifier when available\./u);
-  assert.match(prompt, /I noticed the web pod still mounts the notification database secret when `ORG_CLEANUP_ENABLED` is `false`\./u);
-  assert.match(prompt, /neighboring Example MR Comments use different openings and that each comment names its subject in the first sentence\./u);
+  assert.match(prompt, /Avoid repeating the same opener in adjacent comments\./u);
+  assert.match(prompt, /avoid ending every comment with "Can we \.\.\.\?"/u);
+  assert.match(prompt, /If the finding points to a function, variable, setting, or test, use its exact identifier in backticks in the first sentence\./u);
+  assert.match(prompt, /Keep the name even if it is long\./u);
+  assert.match(prompt, /I'd add an integration test alongside `test_preview_acquires_and_fits_real_adesca_without_persistence`/u);
+  assert.match(prompt, /check that each comment uses the exact identifier when available/u);
+  assert.match(prompt, /I feel like the web pod can get stuck on startup even with `ORG_CLEANUP_ENABLED` off\./u);
 });
 
 test("buildReviewPrompt asks for plain English and more detail for complex issues", () => {
   const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
 
-  assert.match(prompt, /Use simple grammar, everyday words, and short sentences\./u);
+  assert.match(prompt, /Use simple grammar and everyday words\./u);
   assert.match(prompt, /A small suggestion can be one sentence\./u);
+  assert.match(prompt, /There is no sentence limit for Example MR Comments\./u);
   assert.match(prompt, /For a complex issue, explain what triggers it, why the code behaves that way, and what breaks or who is affected\./u);
-  assert.match(prompt, /If a realm doesn't have the secret, the new web pods won't start there\./u);
-  assert.match(prompt, /Example MR Comment:\n> I think `loadIncidents` leaves the spinner on when the request fails\. Can we turn it off when there's an error too\?/u);
+  assert.match(prompt, /Include enough context for the comment to make sense on its own when pasted into GitLab\./u);
+  assert.match(prompt, /Use another paragraph if it makes the issue easier to follow\./u);
+  assert.match(prompt, /falls below the lower bound\.\n\n  The scheduled refresh uses the same code/u);
+  assert.match(prompt, /even though the request is done\.\n>\n> I'd turn the spinner off/u);
+  assert.match(prompt, /If a test is missing, describe the specific case it should cover\./u);
+});
+
+test("every comment style example starts with a label, a varied opener, and an exact code name", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
+  const examples = prompt.match(/Examples of good comments:\n([\s\S]+?)\n<\/MR Comment Style>/u)?.[1];
+  assert.ok(examples, "the comment style section should include examples");
+
+  const labels = new Set();
+  let previousOpener;
+  for (const example of examples.split(/^- /mu).slice(1)) {
+    const labeledComment = example.match(/^"([^:\n]+): (.+)/u);
+    assert.ok(labeledComment, `missing label in ${example}`);
+    const [, label, openingLine] = labeledComment;
+    labels.add(label);
+
+    const opener = openingLine.match(/^I(?:'[a-z]+)? [a-z]+/iu)?.[0];
+    assert.ok(opener, `missing first-person opener in ${openingLine}`);
+    assert.notEqual(opener, previousOpener, `repeated opener in ${openingLine}`);
+    previousOpener = opener;
+
+    const [firstSentence] = openingLine.split(/[.!?]\s/u, 1);
+    assert.match(firstSentence, /`[^`]+`/u, "put the exact code name in the first sentence");
+  }
+
+  assert.deepEqual(labels, new Set(["🛑bug", "💡suggestion", "🔍nit", "❓question"]));
+});
+
+test("the review template models a multi-paragraph comment with one label", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
+  const comment = prompt.match(/^Example MR Comment:\n((?:>[^\n]*\n)+)\nRules:/mu)?.[1];
+  assert.ok(comment, "all comment paragraphs should be inside the Markdown quote");
+
+  const paragraphs = comment.trimEnd().split("\n>\n");
+  assert.ok(paragraphs.length > 1, "the example should show how to write a longer comment");
+  assert.match(paragraphs[0], /^> 🛑bug: I /u);
+  assert.doesNotMatch(paragraphs.slice(1).join("\n"), /^> (?:🛑bug|💡suggestion|🔍nit|❓question):/mu);
+  assert.match(prompt, /Keep all comment paragraphs in the same Markdown quote\./u);
+  assert.match(prompt, /## Short Overall Summary\nWrite 2 or 3 sentences[^\n]*\n\n## Findings/u);
+});
+
+test("the comment style keeps formal wording and unsupported first-person claims out of paste-ready comments", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
+  const style = prompt.match(/<MR Comment Style>\n([\s\S]+?)\n<\/MR Comment Style>/u)?.[1];
+  assert.ok(style);
+
+  assert.match(style, /Use phrases like "I ran into" and "I got" for things you actually checked\./u);
+  assert.match(style, /Avoid formal phrases like "Please ensure", "Consider implementing"/u);
+  assert.match(style, /Do not mention P1\/P2 severity inside comments\./u);
+  assert.match(style, /Keep the Issue section technical and detailed\. Only Example MR Comment should be casual\./u);
 });
 
 test("getReviewContext reads source and target branches from the merge request header", () => {
@@ -681,6 +734,9 @@ test("the MR author determines the primary launch action and More holds the rest
     await toolbar.querySelector('[data-auto-reviewers-role="copy"]').onclick(event);
     assert.equal(prompts.length, 1);
     assert.match(prompts[0], /Review only\. Do not modify files/u);
+    assert.equal(prompts[0], GitLabAutoReviewers.buildReviewPrompt(
+      "test-review-branch", "ddo", "develop", { reviewMode: "review-only" },
+    ));
     assert.equal(dismissals, 3);
 
     select(makeChanges);
@@ -711,34 +767,52 @@ test("the MR author determines the primary launch action and More holds the rest
   }
 });
 
-test("addCustomButtons includes the reviewer action", () => {
+test("Add reviewers appears only when the MR belongs to the user", () => {
   const originalDocument = global.document;
   const reviewerBlock = new FakeElement("div");
+  const author = new FakeElement("a");
+  const addReviewersSelector = '[data-auto-reviewers-role="add-reviewers"]';
 
   global.document = {
     createElement: (tagName) => new FakeElement(tagName),
-    querySelector: (selector) => (
-      selector === ".block.reviewer" ? reviewerBlock : null
-    ),
+    querySelector(selector) {
+      if (selector === ".block.reviewer") return reviewerBlock;
+      if (selector === ".author-link[data-username]" && author.hasAttribute("data-username")) return author;
+      return null;
+    },
     querySelectorAll: () => [],
   };
 
   try {
     GitLabAutoReviewers.addCustomButtons();
+    const actions = reviewerBlock.querySelector('[data-auto-reviewers-role="reviewer-group-actions"]');
+    const toggle = actions.querySelector('[data-auto-reviewers-role="toggle"]');
+    assert.deepEqual(actions.children, [toggle]);
+    assert.ok(toggle);
+
+    author.setAttribute("data-username", "another-author");
+    GitLabAutoReviewers.addCustomButtons();
+    assert.equal(actions.querySelector(addReviewersSelector), null);
+
+    author.setAttribute("data-username", "@DDO");
+    GitLabAutoReviewers.addCustomButtons();
+    const reviewerButton = actions.querySelector(addReviewersSelector);
+    assert.equal(reviewerButton.textContent, "Add reviewers");
+    assert.equal(reviewerButton.dataset.variant, "frontend");
+    assert.equal(reviewerButton.dataset.testSkedpal, "gitlab-add-reviewers");
+
+    GitLabAutoReviewers.addCustomButtons();
+    assert.deepEqual(actions.children, [reviewerButton, toggle]);
+
+    author.setAttribute("data-username", "another-author");
+    GitLabAutoReviewers.addCustomButtons();
+    assert.deepEqual(actions.children, [toggle]);
+    assert.equal(reviewerButton.onclick, null);
+    assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="environment-group"]'));
+    assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="approval-group"]'));
   } finally {
     global.document = originalDocument;
   }
-
-  const actions = reviewerBlock.querySelector(
-    '[data-auto-reviewers-role="reviewer-group-actions"]',
-  );
-  const reviewerButton = actions.querySelector('[data-auto-reviewers-role="add-reviewers"]');
-
-  assert.equal(reviewerButton.textContent, "Add reviewers");
-  assert.equal(reviewerButton.dataset.variant, "frontend");
-  assert.equal(reviewerButton.dataset.testSkedpal, "gitlab-add-reviewers");
-  assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="environment-group"]'));
-  assert.ok(reviewerBlock.querySelector('[data-auto-reviewers-role="approval-group"]'));
 });
 
 test("the MR shortcut follows the docked review panel as the scroll track resizes", () => {

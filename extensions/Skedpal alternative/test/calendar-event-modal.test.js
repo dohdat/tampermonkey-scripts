@@ -99,6 +99,10 @@ class FakeElement {
 function buildDomRefs() {
   const modal = new FakeElement("div");
   modal.className = "hidden";
+  const body = new FakeElement("div");
+  body.className = "calendar-event-modal__body";
+  modal.appendChild(body);
+  modal.querySelector = (selector) => selector === ".calendar-event-modal__body" ? body : null;
   const actions = [
     new FakeElement("button"),
     new FakeElement("button"),
@@ -123,9 +127,10 @@ function buildDomRefs() {
   repeatCompleteModal.className = "hidden";
   return {
     modal,
+    body,
     title: new FakeElement("h3"),
-    time: new FakeElement("p"),
-    details: new FakeElement("div"),
+    time: body.appendChild(new FakeElement("p")),
+    details: body.appendChild(new FakeElement("div")),
     complete: new FakeElement("input"),
     defer: new FakeElement("input"),
     close: new FakeElement("button"),
@@ -361,6 +366,7 @@ describe("calendar event modal", () => {
   });
 
   it("renders event details and action icons", () => {
+    state.tasksCache[0].link = "[GitLab](https://first.example)\n[Slack](https://second.example)";
     const eventMeta = {
       taskId: "task-1",
       timeMapId: "tm-1",
@@ -374,13 +380,23 @@ describe("calendar event modal", () => {
     assert.ok(typeof domRefs.calendarEventModal.classList.remove === "function");
     const modalFromDom = document.getElementById("calendar-event-modal");
     assert.ok(modalFromDom);
+    refs.body.scrollTop = 100;
     openCalendarEventModal(eventMeta);
 
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
+    assert.strictEqual(refs.body.scrollTop, 0);
     assert.strictEqual(refs.title.textContent, "Prep for interview");
     const notesRow = findDetailRow(refs.details, "Notes");
+    assert.ok(findByTestId(notesRow, "task-notes-editorjs")[0]);
     assert.strictEqual(findByTestId(notesRow, "task-checklist-title-control").length, 0);
-    assert.ok(refs.details.children.length > 0);
+    assert.deepStrictEqual(notesRow.parentElement.children.map((row) => row.children[0].textContent), ["Links", "Notes"]);
+    const [links] = findByTestId(refs.details, "calendar-event-modal-task-links");
+    assert.deepStrictEqual(links?.children.map((link) => link.textContent), ["GitLab", "Slack"]);
+    assert.deepStrictEqual(refs.details.children.map((child) => child.attributes["data-test-skedpal"]), [
+      "calendar-event-modal-hierarchy-section",
+      "calendar-event-modal-extra-section",
+      "calendar-event-modal-constraints-section"
+    ]);
     const timeMapRow = findDetailRow(refs.details, "TimeMap");
     const timeMapValue = timeMapRow?.children?.[1];
     assert.strictEqual(timeMapValue?.style?.color, "#22c55e");
@@ -613,10 +629,7 @@ describe("calendar event modal", () => {
     openCalendarEventModal(eventMeta);
 
     assert.ok(refs.details.children.length > 0);
-    const hasLink = findByTestId(refs.details, "calendar-event-modal-detail-row").some((child) =>
-      child.children.some((inner) => inner.tagName === "A")
-    );
-    assert.strictEqual(hasLink, false);
+    assert.strictEqual(findByTestId(refs.details, "calendar-event-modal-task-links").length, 0);
   });
 
   it("clears task dates from the calendar detail rows and keeps the modal open", async () => {
@@ -1293,6 +1306,7 @@ describe("calendar event modal", () => {
     openCalendarEventModal({ taskId: "task-1", start: externalEvent.start, end: externalEvent.end });
     openExternalEventModal(externalEvent);
 
+    assert.strictEqual(findDetailRow(refs.details, "Notes"), undefined);
     assert.strictEqual(refs.toolbar.className.includes("hidden"), false);
     assert.strictEqual(refs.toolbar.hidden, false);
     ["complete", "zoom", "defer", "history"].forEach((action) => {

@@ -460,6 +460,7 @@ test("Zed review buttons launch the same existing-window coordinator with their 
   for (const remote of [false, true]) {
     const url = makeStructuredZedUrl();
     if (remote) url.searchParams.set("remote", "1");
+    const expectedPrompt = parseProtocolUrl(url.href).review.prompt;
     let finishedPlanFile;
     launchFromProtocol(url.href, () => assert.fail("Zed opened Windows Terminal"), (command, args, options) => {
       assert.equal(command, "powershell.exe");
@@ -470,6 +471,7 @@ test("Zed review buttons launch the same existing-window coordinator with their 
       const plan = JSON.parse(fs.readFileSync(finishedPlanFile, "utf8"));
       assert.equal(plan.cwd, url.searchParams.get("cwd"));
       assert.equal(Boolean(plan.remoteWorkspace), remote);
+      assert.equal(plan.prompt, expectedPrompt);
       assert.match(plan.prompt, /origin\/main\.\.\.origin\/feature\/ALAC-872/u);
       assert.match(plan.prompt, /Review only\. Do not modify files/u);
       assert.doesNotMatch(plan.prompt, /arbitrary protocol prompt/u);
@@ -491,8 +493,13 @@ test("GitLab CLI reviews rebuild the prompt in Windows Terminal without clipboar
     assert.doesNotMatch(command, /Clipboard|last-prompt|arbitrary.protocol.prompt/u);
     const request = command.match(/'(codex-review:\/\/[^']+)'$/u)[1];
     assert.equal(new URL(request).searchParams.has("prompt"), false);
+    const { prompt } = parseProtocolUrl(request).review;
+    const expectedArgument = remote
+      ? buildSshRemoteCommand(buildRemoteCodexCommand(prompt, url.searchParams.get("repository")))
+      : prompt;
     runCliReviewSession(request, (program, args) => {
       assert.equal(program === "ssh", remote);
+      assert.equal(args.at(-1), expectedArgument);
       assert.match(args.at(-1), /origin\/main\.\.\.origin\/feature\/ALAC-872/u);
       assert.match(args.at(-1), /Review only\. Do not modify files/u);
       assert.doesNotMatch(args.at(-1), /arbitrary protocol prompt/u);

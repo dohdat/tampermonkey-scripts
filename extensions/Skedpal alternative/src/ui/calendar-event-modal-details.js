@@ -71,7 +71,7 @@ function applyLinkValueAttributes(node, row, index) {
 
 function buildRangeNotesDetailValue(notes) {
   const value = document.createElement("div");
-  value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-value--multiline task-notes-rich";
+  value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-value--multiline calendar-event-modal__range-notes task-notes-rich";
   value.setAttribute("data-test-skedpal", "calendar-event-modal-range-notes");
   value.innerHTML = renderTaskNotesHtml(notes);
   return value;
@@ -395,6 +395,22 @@ function appendTaskDetailRow(container, row, index, context = {}) {
   container.appendChild(wrap);
 }
 
+function appendTaskLinks(container, links) {
+  const row = { label: links.length === 1 ? "Link" : "Links", isLink: true };
+  const wrap = buildDetailRowFrame(row);
+  const values = document.createElement("div");
+  values.className = "calendar-event-modal__detail-value calendar-event-modal__task-links";
+  values.setAttribute("data-test-skedpal", "calendar-event-modal-task-links");
+  links.forEach(({ row: link, index }) => {
+    const value = buildDetailValueNode(link);
+    applyLinkValueAttributes(value, link, index);
+    values.appendChild(value);
+  });
+  wrap.appendChild(values);
+  appendDetailRowIcon(wrap, row);
+  container.appendChild(wrap);
+}
+
 function appendHierarchyBreadcrumb(container, rows) {
   const breadcrumb = document.createElement("div");
   breadcrumb.className = "calendar-event-modal__hierarchy-breadcrumb";
@@ -520,10 +536,7 @@ export function cleanupCalendarEventModalDetails() {
 
 export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
   if (!container) {return;}
-  clearDetailZoomListeners();
-  clearDetailActionListeners();
-  clearDetailDateClearListeners();
-  clearDetailNotesEditors();
+  cleanupCalendarEventModalDetails();
   detailZoomHandler = onZoom;
   detailActionHandler = onZoom;
   detailDateClearHandler = onZoom;
@@ -539,15 +552,15 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
       render: appendHierarchyBreadcrumb
     },
     {
-      title: "Constraints",
-      testId: "calendar-event-modal-constraints-section",
-      labels: new Set(["Priority", "Duration", TASK_MIN_BLOCK_LABEL, "Task batch", TASK_FIELD_LABELS.deadline, TASK_FIELD_LABELS.startFrom, "TimeMap", TASK_FIELD_LABELS.repeat, TASK_FIELD_LABELS.streak])
-    },
-    {
       title: "Details",
       testId: "calendar-event-modal-extra-section",
       labels: new Set(["Link", "Notes", "Task checklist"]),
       labelPrefixes: ["Link "]
+    },
+    {
+      title: "Constraints",
+      testId: "calendar-event-modal-constraints-section",
+      labels: new Set(["Priority", "Duration", TASK_MIN_BLOCK_LABEL, "Task batch", TASK_FIELD_LABELS.deadline, TASK_FIELD_LABELS.startFrom, "TimeMap", TASK_FIELD_LABELS.repeat, TASK_FIELD_LABELS.streak])
     }
   ];
 
@@ -561,7 +574,10 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     if (typeof sectionConfig.render === "function") {
       sectionConfig.render(body, sectionRows);
     } else {
-      sectionRows.forEach(({ row, index }) => appendTaskDetailRow(body, row, index, { task, eventMeta }));
+      const links = sectionRows.filter(({ row }) => row.isLink);
+      if (links.length) {appendTaskLinks(body, links);}
+      sectionRows.filter(({ row }) => !row.isLink)
+        .forEach(({ row, index }) => appendTaskDetailRow(body, row, index, { task, eventMeta }));
     }
     container.appendChild(section);
   });
@@ -569,10 +585,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
 
 export function renderExternalDetailRows(event, container) {
   if (!container) {return;}
-  clearDetailZoomListeners();
-  clearDetailActionListeners();
-  clearDetailDateClearListeners();
-  clearDetailNotesEditors();
+  cleanupCalendarEventModalDetails();
   clearDetailContainer(container);
   container.classList?.remove("calendar-event-modal__details--task");
   container.classList?.add("calendar-event-modal__details--external");

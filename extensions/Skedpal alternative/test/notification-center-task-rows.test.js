@@ -83,6 +83,7 @@ function toLocalDateKey(date) {
 function installDomStubs() {
   global.document = {
     createElement: (tagName) => new FakeElement(tagName),
+    createTextNode: (textContent) => ({ textContent }),
     getElementById: () => null,
     querySelector: () => null,
     querySelectorAll: () => []
@@ -1067,11 +1068,12 @@ describe("notification center task rows", () => {
     }
   });
 
-  it("suppresses first-occurrence schedule issue rows until manual reschedule enables them", () => {
+  it("shows the task checklist on first-occurrence alerts after manual reschedule", () => {
     const now = new Date(2026, 3, 21, 12, 0, 0, 0);
     const task = {
       id: "quiet-repeat",
       title: "Quiet repeat",
+      notes: "- [x] Write notes\n- [ ] Send update\n- [ ] Save transcript",
       scheduleStatus: "scheduled",
       priority: 3,
       durationMin: 15,
@@ -1097,6 +1099,21 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(rows[0].id, "quiet-repeat");
     assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
+    const card = buildNotificationCenterTaskRow(rows[0], buildNotificationTaskRowContext(rows));
+    const [title] = findByTestId(card, "task-title");
+    assert.deepStrictEqual(findByTestId(title, "task-checklist-title-item").map((item) => item.textContent), [
+      "Send update", "Save transcript", "Write notes"
+    ]);
+    assert.strictEqual(title.attributes["data-skedpal-tooltip"], "Quiet repeat: Send update, Save transcript, Write notes");
+
+    const optedOutRows = getNotificationTaskRows([{ ...task, checklistTitleEnabled: false, checklistTitleOptOut: true }], {
+      now,
+      scheduleIssueNotificationsEnabled: true
+    });
+    const optedOutCard = buildNotificationCenterTaskRow(optedOutRows[0], buildNotificationTaskRowContext(optedOutRows));
+    const [optedOutTitle] = findByTestId(optedOutCard, "task-title");
+    assert.strictEqual(optedOutTitle.attributes["data-skedpal-tooltip"], "Quiet repeat");
+    assert.strictEqual(findByTestId(optedOutTitle, "task-checklist-title-item").length, 0);
   });
 
   it("skips first-occurrence notifications for daily repeats on days outside assigned TimeMaps", () => {

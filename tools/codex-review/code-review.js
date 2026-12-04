@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      1.35
+// @version      1.40
 // @description  Filter GitLab merge-request lists, navigate between dashboards, and use reviewer and Codex launch tools on internal merge requests.
 // @author       Mohammad Sh + Dat Do
 // @match        https://gitlab.com/*
@@ -457,6 +457,7 @@ var GitLabAutoReviewers = (function () {
             .auto-reviewers-status[data-tone="error"] {
                 color: var(--gl-text-color-danger, #c74c58);
             }
+            .auto-reviewers-action-group[data-auto-reviewers-role="reviewer-group"]:not(:has(.auto-reviewers-btn:not([hidden]))),
             .auto-reviewers-reviewers-loading,
             .auto-reviewers-hidden {
                 display: none !important;
@@ -554,7 +555,7 @@ var GitLabAutoReviewers = (function () {
         }
 
         if (toggleBtn) {
-            toggleBtn.style.display = isLoading ? 'none' : '';
+            toggleBtn.hidden = isLoading;
             toggleBtn.disabled = isLoading;
         }
 
@@ -1122,7 +1123,7 @@ var GitLabAutoReviewers = (function () {
 
         const toggle = findElement('[data-auto-reviewers-role="toggle"]');
         if (!toggle) return;
-        toggle.style.display = collapsible ? '' : 'none';
+        toggle.hidden = !collapsible;
         if (collapsible) toggle.textContent = STATE.expanded
             ? 'Show fewer reviewers' : 'Show all reviewers (' + ordered.length + ')';
     }
@@ -1393,29 +1394,27 @@ var GitLabAutoReviewers = (function () {
             '</Context>\n\n' +
 
             '<MR Comment Style>\n' +
-            'Write Example MR Comments like a quick message to a teammate.\n' +
-            '- Use simple grammar, everyday words, and short sentences. Keep exact technical names where they help.\n' +
-            '- Match the length to the issue. A small suggestion can be one sentence. For a complex issue, explain what triggers it, why the code behaves that way, and what breaks or who is affected. Use as many sentences as the author needs to follow the problem.\n' +
-            '- Start every Example MR Comment with one of these first-person openings: "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I\'d use", "I don\'t think", "I\'d keep", or "I\'d double-check".\n' +
-            '- Pick the opening that fits the feedback. Never use the same opening for consecutive findings.\n' +
-            '- In the first sentence, name the relevant variable, config key, function, or dependency explicitly. Use its exact identifier when available. Avoid vague references like "this", "it", or "here" when the subject has not been named. Each comment should make sense on its own.\n' +
-            '- Say what you see. For a bug, say what can go wrong. If there is a clear change, ask for it directly with a question like "Can we ...?".\n' +
-            '- Ask for the specific test case if a test is missing.\n' +
+            'Write Example MR Comments like you\'re talking to a teammate.\n' +
+            '- Use simple grammar and everyday words.\n' +
+            '- Match the length to the issue. A small suggestion can be one sentence. There is no sentence limit for Example MR Comments.\n' +
+            '- For a complex issue, explain what triggers it, why the code behaves that way, and what breaks or who is affected. Include enough context for the comment to make sense on its own when pasted into GitLab. Use another paragraph if it makes the issue easier to follow.\n' +
+            '- After the prefix, open in first person. Try "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I don\'t think", "I\'d use", "I\'d keep", "I\'d double-check", "I\'d probably", "I was expecting", "I\'m curious if", "I ran into", or "I got". Use your own phrasing when it sounds more natural.\n' +
+            '- Avoid repeating the same opener in adjacent comments. Use a question or a direct suggestion when it fits, and avoid ending every comment with "Can we ...?".\n' +
+            '- If the finding points to a function, variable, setting, or test, use its exact identifier in backticks in the first sentence. Keep the name even if it is long. Use the name from the code you reviewed.\n' +
+            '- Say what you saw or what can go wrong. Use phrases like "I ran into" and "I got" for things you actually checked. If you have a change in mind, say it plainly. If a test is missing, describe the specific case it should cover.\n' +
             '- Avoid formal phrases like "Please ensure", "Consider implementing", "To prevent regressions", "This introduces a risk", or "This lacks coverage".\n' +
             '- Avoid corporate language, unnecessary jargon, and overly polished sentences.\n' +
             '- Do not mention P1/P2 severity inside comments.\n' +
             '- Do not exaggerate issues or sound demanding.\n' +
             '- Keep the Issue section technical and detailed. Only Example MR Comment should be casual.\n' +
             'Examples of good comments:\n' +
-            '- "I think we can reuse the `Chip` styles in `ReleaseStatusTag`. The date check can stay in `ReleaseStatusTag`."\n' +
-            '- "I feel like `loadIncidents` can leave the spinner on if the request fails. Can we turn it off when there\'s an error too?"\n' +
-            '- "I believe the Save button selector points to the wrapper. Can we use the SUI suffix so the test clicks the button?"\n' +
-            '- "I noticed the web pod still mounts the notification database secret when `ORG_CLEANUP_ENABLED` is `false`. The flag turns off the cleanup job, but the secret mount is always required. If a realm doesn\'t have the secret, the new web pods won\'t start there. Can we make the pod require the secret only when cleanup is on?"\n' +
-            '- "I wonder if `loadEpisode` can show the wrong episode when I switch before the first request finishes. The first request can finish after the second one. If both responses update the page, the late response can replace the data for the episode I just picked. Can we only use the response from the latest request and add a test for that?"\n' +
-            '- "I\'d use `variables.borderColorWeak` for the card border so it works in dark mode too."\n' +
-            '- "I don\'t think `loadIncidents` needs the empty-list fallback if the API always returns a list. Can we remove it?"\n' +
-            '- "I\'d keep the priority tie-breaker in `sortIncidents` so we only change the sort order in one place."\n' +
-            '- "I\'d double-check what happens if I click Save twice. Can we disable Save until the request finishes?"\n' +
+            '- "🛑bug: I noticed `threshold_to_cron_schedule` floors signed bands too. Preview lets us use `delta()`, which can go negative even if the original metric stays positive. Say we learned a band of [-6, -4] and the signal stays at -5. That reading used to be normal, but after the band becomes [0, 0] it falls below the lower bound.\n\n' +
+            '  The scheduled refresh uses the same code, so an existing detector could start flagging normal readings the next time it learns a schedule. Can we apply the floor only to signals that can\'t go negative and add a test for the signed case?"\n' +
+            '- "💡suggestion: I think we can build `slots_by_band` from the final bounds. If every band ends up at [0, 0], one weekly entry is enough."\n' +
+            '- "💡suggestion: I\'d add an integration test alongside `test_preview_acquires_and_fits_real_adesca_without_persistence` to cover refreshing a saved schedule. We can start with a saved negative lower bound for a signal that can\'t go negative. After the refresh, the old interval should still give us the negative bound. The new interval should give us zero."\n' +
+            '- "❓question: I\'m curious if `threshold_to_cron_schedule` knows which signals can go negative. Where does it get that info?"\n' +
+            '- "🔍nit: I\'d probably use `variables.borderColorWeak` for the card border so it works in dark mode too."\n' +
+            '- "🛑bug: I feel like the web pod can get stuck on startup even with `ORG_CLEANUP_ENABLED` off. It still needs the notification database secret, so it won\'t start in a realm that doesn\'t have it. Can we mount the secret only when cleanup is on?"\n' +
             '</MR Comment Style>\n\n' +
 
             '<Output Format>\n' +
@@ -1442,15 +1441,17 @@ var GitLabAutoReviewers = (function () {
             '> Expected: ...\n' +
             '> Actual: ...\n\n' +
             'Example MR Comment:\n' +
-            '> I think `loadIncidents` leaves the spinner on when the request fails. Can we turn it off when there\'s an error too?\n\n' +
+            '> 🛑bug: I noticed the spinner stays on when `loadIncidents` fails. The success handler turns it off, so an error skips that step. The page still looks like it\'s loading even though the request is done.\n' +
+            '>\n' +
+            '> I\'d turn the spinner off when the request finishes either way. Can we add a test for a rejected request too?\n\n' +
             'Rules:\n' +
             '- Every finding must include an explicit lines line exactly like `Lines: 123-128`.\n' +
             '- Every finding must include an exact clickable file link with a concrete line number.\n' +
             '- If multiple files are involved, still choose one primary file and exact line for the `File:` and `Lines:` fields, then mention the other files in `Issue:`.\n' +
             '- Reproduction is required only for P0 and P1. Omit it for P2 to P4.\n' +
             '- Example MR Comment is required for every finding.\n' +
-            '- After the Markdown quote marker, start directly with one of the first-person openings above. Skip emojis and category labels.\n' +
-            '- Before finishing, check that neighboring Example MR Comments use different openings and that each comment names its subject in the first sentence.\n' +
+            '- In the Example MR Comment quote, start with exactly one of: 🛑bug:, 💡suggestion:, 🔍nit:, ❓question:. Pick the one that fits, then add a space and the first-person comment. Keep all comment paragraphs in the same Markdown quote.\n' +
+            '- Before finishing, check that each comment uses the exact identifier when available, makes sense on its own, and sounds natural.\n' +
             '- Include a fenced code block for every finding whenever possible.\n' +
 //             '- Missing or insufficient Playwright coverage for critical behavior is a valid standalone finding when the diff changes that behavior.\n' +
             '- Before finishing, verify every finding has all required fields: numbered item, Severity, File, Lines, Issue, Snippet, and Example MR Comment.\n' +
@@ -1755,20 +1756,28 @@ var GitLabAutoReviewers = (function () {
             reviewerActions.appendChild(toggleBtn);
         }
 
-        if (!reviewerActions.querySelector('[data-auto-reviewers-role="add-reviewers"]')) {
-            var addReviewersBtn = createButton({
-                role: 'add-reviewers',
-                label: 'Add reviewers',
-                busyLabel: 'Adding reviewers...',
-                variant: 'frontend',
-                testId: 'gitlab-add-reviewers',
-                title: 'Add the usual reviewer group',
-                callback: function () {
-                    return addReviewers(defaultReviewers);
-                }
-            });
-            reviewerActions.insertBefore(addReviewersBtn, reviewerActions.firstChild);
+        var addReviewersBtn = reviewerActions.querySelector('[data-auto-reviewers-role="add-reviewers"]');
+        if (!isOwnMergeRequest()) {
+            if (addReviewersBtn) {
+                addReviewersBtn.onclick = null;
+                addReviewersBtn.remove();
+            }
+            return;
         }
+        if (addReviewersBtn) return;
+
+        addReviewersBtn = createButton({
+            role: 'add-reviewers',
+            label: 'Add reviewers',
+            busyLabel: 'Adding reviewers...',
+            variant: 'frontend',
+            testId: 'gitlab-add-reviewers',
+            title: 'Add the usual reviewer group',
+            callback: function () {
+                return addReviewers(defaultReviewers);
+            }
+        });
+        reviewerActions.insertBefore(addReviewersBtn, reviewerActions.firstChild);
     }
 
     function init(pathname) {

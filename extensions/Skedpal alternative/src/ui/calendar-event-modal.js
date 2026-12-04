@@ -154,6 +154,8 @@ function showCalendarEventModal(calendarEventModal) {
     clearCalendarEventModalDatePickerSuspension(calendarEventModal);
     calendarEventModal.classList.remove("hidden");
     calendarEventModal.hidden = false;
+    const body = calendarEventModal.querySelector?.(".calendar-event-modal__body");
+    if (body) {body.scrollTop = 0;}
   }
 }
 

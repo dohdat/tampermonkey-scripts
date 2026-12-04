@@ -566,6 +566,9 @@ export function getNotificationTaskRows(tasks = state.tasksCache, options = {}) 
     if (!shouldIncludeTaskIssueRow(issueRow)) {return;}
     const entry = {
       ...issueRow,
+      notes: task?.notes,
+      checklistTitleEnabled: task?.checklistTitleEnabled,
+      checklistTitleOptOut: task?.checklistTitleOptOut,
       notificationTypes: getMissedNotificationTypes(issueRow),
       notificationSummaryTexts: buildMissedNotificationSummaryTexts(issueRow),
       notificationCreatedAt: issueRow.deadline || issueRow.startFrom || ""

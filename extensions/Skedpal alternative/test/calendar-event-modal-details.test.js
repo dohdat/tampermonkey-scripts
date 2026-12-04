@@ -692,12 +692,10 @@ describe("calendar event modal details", () => {
       null
     );
 
-    const firstLinkRow = findRowByLabel(container, "Link");
-    const secondLinkRow = findRowByLabel(container, "Link 2");
-    assert.ok(firstLinkRow);
-    assert.ok(secondLinkRow);
-    assert.strictEqual(firstLinkRow.children?.[1]?.href, "https://first.example");
-    assert.strictEqual(secondLinkRow.children?.[1]?.href, "https://second.example/spec");
+    const linksRow = findRowByLabel(container, "Links");
+    assert.deepStrictEqual(findByTestId(linksRow, "calendar-event-modal-task-links")[0]?.children.map((link) => link.href), [
+      "https://first.example", "https://second.example/spec"
+    ]);
   });
 
   it("renders scheduled range notes and keeps the task checklist editable", () => {
@@ -799,7 +797,7 @@ describe("calendar event modal details", () => {
     );
 
     const linkRow = findRowByLabel(container, "Link");
-    const linkValue = linkRow?.children?.[1];
+    const linkValue = findByTestId(linkRow, "calendar-event-modal-task-links")[0]?.children[0];
     assert.ok(linkValue);
     assert.strictEqual(linkValue.href, "https://release.example/notes");
     assert.strictEqual(linkValue.textContent, "Release Notes");
@@ -1275,7 +1273,7 @@ describe("calendar event modal details", () => {
     );
 
     const linkRow = findRowByLabel(container, "Link");
-    const linkValue = linkRow?.children?.[1];
+    const linkValue = findByTestId(linkRow, "calendar-event-modal-task-links")[0]?.children[0];
     assert.ok(linkValue);
     assert.strictEqual(linkValue.tagName, "A");
     assert.strictEqual(linkValue.href, invalidLink);

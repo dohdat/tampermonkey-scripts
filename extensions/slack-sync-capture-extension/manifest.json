@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Slack Sync Capture",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "description": "Capture Slack sync requests and copy ready-to-paste variables for external-script.js.",
   "permissions": [
     "activeTab",

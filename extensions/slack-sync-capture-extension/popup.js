@@ -6,8 +6,23 @@ import {
 } from './capture-utils.js';
 import {
   getAutomationSteps,
-  summarizeAutomationResults
+  getMonthDirection,
+  getStepCapture
 } from './automation-utils.js';
+import {
+  CAPTURE_POLL_MS,
+  CAPTURE_WAIT_MS
+} from './src/core/constants.js';
+import {
+  CALENDAR_DAY_ATTRIBUTE,
+  CALENDAR_MONTH_BUTTONS,
+  CALENDAR_MONTH_LIMIT,
+  CALENDAR_SELECTED_DAY,
+  DATE_PICKER_CALENDAR,
+  DATE_PICKER_INPUT,
+  SLACK_BLOCK_BUTTONS,
+  SLACK_BUTTONS
+} from './src/ui/constants.js';
 
 function $(id) {
   return document.getElementById(id);
@@ -54,12 +69,14 @@ async function copyText(text) {
 function buildButtonSummary(state) {
   const today = state.buttons?.today;
   const tomorrow = state.buttons?.tomorrow;
-  if (!today && !tomorrow) {
+  const dates = Object.keys(state.dateSelections || {}).sort();
+  if (!today && !tomorrow && !dates.length) {
     return 'No button IDs yet';
   }
   return [
     today ? `Today ${today.actionId || '?'} / ${today.blockId || '?'}` : null,
-    tomorrow ? `Tomorrow ${tomorrow.actionId || '?'} / ${tomorrow.blockId || '?'}` : null
+    tomorrow ? `Tomorrow ${tomorrow.actionId || '?'} / ${tomorrow.blockId || '?'}` : null,
+    dates.length ? `Dates: ${dates.join(', ')}` : null
   ].filter(Boolean).join(' | ');
 }
 
@@ -106,16 +123,16 @@ async function getActiveSlackTab() {
   return tab;
 }
 
-async function executeFindTarget(tabId, label) {
+async function executeFindTarget(tabId, selector, label = '') {
   const [result] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: (targetLabel) => {
+    func: (targetSelector, targetLabel) => {
       function normalize(text) {
         return String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
       }
 
-      function isVisible(element) {
-        if (!(element instanceof Element)) {
+      function canClick(element) {
+        if (element.matches(':disabled, [aria-disabled="true"]')) {
           return false;
         }
         const style = window.getComputedStyle(element);
@@ -127,36 +144,88 @@ async function executeFindTarget(tabId, label) {
       }
 
       const labelValue = normalize(targetLabel);
-      const selectors = [
-        'button',
-        '[role="button"]',
-        '[role="tab"]',
-        'a',
-        '[data-qa="bk_button-element"]',
-        '[data-qa="bk_actions_block_action"]',
-        '[tabindex]'
-      ];
-      const elements = Array.from(document.querySelectorAll(selectors.join(',')));
-      const match = elements.find((element) => {
-        if (!isVisible(element)) {
-          return false;
-        }
-        return normalize(element.textContent) === labelValue;
-      });
+      const elements = Array.from(document.querySelectorAll(targetSelector));
+      const match = elements.find((element) => canClick(element) &&
+        (!labelValue || normalize(element.textContent) === labelValue));
       if (!match) {
         return null;
       }
+      match.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       const rect = match.getBoundingClientRect();
-      return {
-        label: targetLabel,
-        x: rect.left + (rect.width / 2),
-        y: rect.top + (rect.height / 2),
-        found: true
-      };
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      return match.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
     },
-    args: [label]
+    args: [selector, label]
   });
   return result?.result || null;
+}
+
+async function waitFor(check) {
+  const deadline = Date.now() + CAPTURE_WAIT_MS;
+  do {
+    const result = await check();
+    if (result) {
+      return result;
+    }
+    await sleep(CAPTURE_POLL_MS);
+  } while (Date.now() < deadline);
+  return null;
+}
+
+async function readVisibleCalendarDate(tabId) {
+  const [result] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (calendarSelector, dateAttribute) => {
+      const cells = document.querySelectorAll(`${calendarSelector} [${dateAttribute}]`);
+      const cell = Array.from(cells).find((element) => element.getClientRects().length);
+      return cell?.getAttribute(dateAttribute);
+    },
+    args: [DATE_PICKER_CALENDAR, CALENDAR_DAY_ATTRIBUTE]
+  });
+  return result?.result || '';
+}
+
+async function selectCalendarDate(tabId, target, date) {
+  let visibleDate = await readVisibleCalendarDate(tabId);
+  if (!visibleDate) {
+    const input = await waitFor(() => executeFindTarget(tabId, DATE_PICKER_INPUT));
+    if (!input) {
+      throw new Error('Could not find the Outlook Calendar date picker.');
+    }
+    await dispatchDebuggerClick(target, input);
+    visibleDate = await waitFor(() => readVisibleCalendarDate(tabId));
+  }
+
+  const daySelector = `[${CALENDAR_DAY_ATTRIBUTE}="${date}"]`;
+  for (let month = 0; visibleDate && month < CALENDAR_MONTH_LIMIT; month += 1) {
+    const direction = getMonthDirection(visibleDate, date);
+    if (!direction) {
+      const selected = await executeFindTarget(
+        tabId, `${DATE_PICKER_CALENDAR} ${CALENDAR_SELECTED_DAY} ${daySelector}`
+      );
+      if (selected) {
+        return false;
+      }
+      const point = await executeFindTarget(tabId, `${DATE_PICKER_CALENDAR} ${daySelector}`);
+      if (point) {
+        await dispatchDebuggerClick(target, point);
+        return true;
+      }
+      break;
+    }
+    const arrow = await executeFindTarget(tabId, `${DATE_PICKER_CALENDAR} ${CALENDAR_MONTH_BUTTONS[direction]}`);
+    if (!arrow) {
+      break;
+    }
+    await dispatchDebuggerClick(target, arrow);
+    const before = visibleDate;
+    visibleDate = await waitFor(async () => {
+      const current = await readVisibleCalendarDate(tabId);
+      return current !== before && current;
+    });
+  }
+  throw new Error(`Could not select ${date} in the Outlook Calendar date picker.`);
 }
 
 async function attachDebugger(tabId) {
@@ -195,48 +264,71 @@ async function dispatchDebuggerClick(target, point) {
 }
 
 async function handleAutoCapture() {
+  const button = $('autoCaptureButton');
+  const steps = getAutomationSteps();
+  const total = steps.filter((step) => !step.optional).length;
+  let captured = 0;
+  button.disabled = true;
   try {
     setText('status', 'Running auto capture...');
     const tab = await getActiveSlackTab();
     const target = await attachDebugger(tab.id);
-    const results = [];
-
     try {
-      for (const step of getAutomationSteps()) {
-        const point = await executeFindTarget(tab.id, step.label);
-        if (!point) {
-          results.push({
-            label: step.label,
-            found: false,
-            optional: step.optional
-          });
-          if (!step.optional) {
-            throw new Error(`Could not find "${step.label}" on the page.`);
+      const deferredDates = new Set();
+      for (let index = 0; index < steps.length; index += 1) {
+        const step = steps[index];
+        const previous = getStepCapture(await readState(), step);
+        if (step.date) {
+          const selected = await selectCalendarDate(tab.id, target, step.date);
+          if (!selected) {
+            const next = steps[index + 1];
+            if (!next?.date || deferredDates.has(step.date)) {
+              throw new Error(`Could not refresh the calendar action for ${step.date}.`);
+            }
+            // Slack keeps the picker's value and only sends an action when it changes.
+            deferredDates.add(step.date);
+            steps[index] = next;
+            steps[index + 1] = step;
+            index -= 1;
+            continue;
           }
+        } else {
+          const selector = step.label === 'Outlook Calendar' ? SLACK_BUTTONS : SLACK_BLOCK_BUTTONS;
+          const findButton = () => executeFindTarget(tab.id, selector, step.label);
+          const point = step.optional ? await findButton() : await waitFor(findButton);
+          if (!point) {
+            if (!step.optional) {
+              throw new Error(`Could not find "${step.label}" on the page.`);
+            }
+            continue;
+          }
+          await dispatchDebuggerClick(target, point);
+        }
+        await sleep(step.delayMs);
+        if (step.optional) {
           continue;
         }
-        await dispatchDebuggerClick(target, point);
-        results.push({
-          label: step.label,
-          found: true,
-          optional: step.optional
+        const capture = await waitFor(async () => {
+          const current = getStepCapture(await readState(), step);
+          return current?.actionId && current?.blockId && current.capturedAt !== previous?.capturedAt;
         });
-        await sleep(step.delayMs);
+        if (!capture) {
+          throw new Error(`Slack did not send a calendar action for ${step.label}.`);
+        }
+        captured += 1;
+        setText('status', `Captured ${captured} of ${total} calendar days…`);
       }
     } finally {
       await detachDebugger(target);
     }
 
-    await sleep(1000);
-    const state = await readState();
-    updateView(state);
-    if (!state.view && !state.action) {
-      setText('status', `${summarizeAutomationResults(results)}. No Slack request captured yet.`);
-      return;
-    }
-    setText('status', `${summarizeAutomationResults(results)}. Slack requests captured.`);
+    updateView(await readState());
+    setText('status', `Captured ${captured} calendar days.`);
   } catch (error) {
-    setText('status', `Auto capture failed: ${error.message}`);
+    updateView(await readState());
+    setText('status', `Captured ${captured} of ${total} calendar days. ${error.message}`);
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -256,9 +348,7 @@ function attachListeners() {
     cleanupFns.push(() => target.removeEventListener(type, handler, options));
   }
 
-  on($('autoCaptureButton'), 'click', () => {
-    void handleAutoCapture();
-  });
+  on($('autoCaptureButton'), 'click', handleAutoCapture);
   on($('copyVariablesButton'), 'click', handleCopyVariables);
   on($('copyDebugButton'), 'click', handleCopyDebug);
   on($('clearButton'), 'click', handleClear);

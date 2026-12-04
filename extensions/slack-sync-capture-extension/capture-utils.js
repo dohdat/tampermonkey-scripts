@@ -7,6 +7,7 @@ export const DEFAULT_STATE = {
     today: null,
     tomorrow: null
   },
+  dateSelections: {},
   updatedAt: ''
 };
 
@@ -174,9 +175,37 @@ export function mergeButtonState(buttons, params, capturedAt) {
   nextButtons[label] = {
     actionId: String(action?.action_id || ''),
     blockId: String(action?.block_id || ''),
+    serviceId: params.service_id || '',
+    viewId: params.container?.view_id || '',
     capturedAt: capturedAt || new Date().toISOString()
   };
   return nextButtons;
+}
+
+export function mergeDateSelections(selections = {}, buttons, params, capturedAt) {
+  const action = params?.actions?.[0];
+  const date = action?.selected_date;
+  if (action?.type !== 'datepicker' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !action.action_id || !action.block_id) {
+    return selections;
+  }
+  const isCalendarSelection = [buttons?.today, buttons?.tomorrow].some((button) => {
+    if (button?.serviceId && params.service_id) {
+      return button.serviceId === params.service_id;
+    }
+    return Boolean(button?.viewId && button.viewId === params.container?.view_id);
+  });
+  if (!isCalendarSelection) {
+    return selections;
+  }
+  return {
+    ...selections,
+    [date]: {
+      actionId: action.action_id,
+      blockId: action.block_id,
+      capturedAt: capturedAt || new Date().toISOString()
+    }
+  };
 }
 
 export function buildWorkspaceOrigin(state) {
@@ -196,6 +225,9 @@ export function buildVariableBlock(state, cookieString) {
   const view = state?.view || {};
   const action = state?.action || {};
   const buttons = state?.buttons || {};
+  const dateSelections = Object.fromEntries(Object.entries(state?.dateSelections || {})
+    .sort(([first], [second]) => first.localeCompare(second))
+    .map(([date, { actionId, blockId }]) => [date, { actionId, blockId }]));
   const headers = view.headers || action.headers || extractBaseHeaders([]);
   return [
     `const SLACK_TOKEN = ${JSON.stringify(view.params?.token || action.params?.token || '')};`,
@@ -209,6 +241,7 @@ export function buildVariableBlock(state, cookieString) {
     `const SLACK_TODAY_ACTION_ID = ${JSON.stringify(buttons.today?.actionId || '')};`,
     `const SLACK_TODAY_BLOCK_ID = ${JSON.stringify(buttons.today?.blockId || '')};`,
     `const SLACK_TOMORROW_ACTION_ID = ${JSON.stringify(buttons.tomorrow?.actionId || '')};`,
-    `const SLACK_TOMORROW_BLOCK_ID = ${JSON.stringify(buttons.tomorrow?.blockId || '')};`
+    `const SLACK_TOMORROW_BLOCK_ID = ${JSON.stringify(buttons.tomorrow?.blockId || '')};`,
+    `const SLACK_DATE_SELECTIONS = ${JSON.stringify(dateSelections, null, 4)};`
   ].join('\n');
 }

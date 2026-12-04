@@ -4,10 +4,12 @@ import {
   detectKind,
   parseRequestBody,
   extractBaseHeaders,
-  mergeButtonState
+  mergeButtonState,
+  mergeDateSelections
 } from './capture-utils.js';
 
 const pendingRequests = new Map();
+let captureWrites = Promise.resolve();
 
 function getPendingEntry(requestId, url, kind) {
   const existing = pendingRequests.get(requestId) || {};
@@ -42,6 +44,9 @@ async function persistCapture(entry) {
   };
   if (entry.kind === 'action') {
     state.buttons = mergeButtonState(state.buttons, entry.params, entry.capturedAt);
+    state.dateSelections = mergeDateSelections(
+      state.dateSelections, state.buttons, entry.params, entry.capturedAt
+    );
   }
   state.updatedAt = entry.capturedAt || new Date().toISOString();
   await writeState(state);
@@ -70,16 +75,16 @@ function handleBeforeSendHeaders(details) {
   entry.headers = extractBaseHeaders(details.requestHeaders);
   entry.capturedAt = new Date().toISOString();
   pendingRequests.set(details.requestId, entry);
-  void persistCapture(entry);
+  captureWrites = captureWrites.then(() => persistCapture(entry)).catch(logCaptureError);
+}
+
+function logCaptureError(error) {
+  console.error('Could not save Slack capture.', error);
 }
 
 function clearPending(details) {
   pendingRequests.delete(details.requestId);
 }
-
-chrome.runtime.onInstalled.addListener(() => {
-  void writeState(cloneDefaultState());
-});
 
 chrome.webRequest.onBeforeRequest.addListener(
   handleBeforeRequest,

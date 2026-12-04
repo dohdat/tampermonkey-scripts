@@ -1,3 +1,6 @@
 {
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "test:coverage": "node --test --experimental-test-coverage"
+  }
 }

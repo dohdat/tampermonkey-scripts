@@ -193,11 +193,11 @@ describe("repeat utils", () => {
     const upcoming = new Date(Date.now() + 3_600_000).toISOString();
     const later = new Date(Date.now() + 7_200_000).toISOString();
     days.reportValidity = () => true;
-    state.settingsCache = { googleCalendarIds: ["cal"] };
+    state.settingsCache = { googleCalendarIds: ["cal", "default-cal"], defaultGoogleCalendarId: "default-cal" };
     globalThis.chrome = { runtime: { sendMessage: async (request) => {
       if (request.type === "calendar-list") {return { ok: true, calendars: [{ id: "cal", summary: "Work" }] };}
       assert.equal(request.type, "calendar-events");
-      assert.deepEqual(request.calendarIds, ["cal"]);
+      assert.deepEqual(request.calendarIds, ["cal", "default-cal"]);
       return { ok: true, events: [
         { calendarId: "cal", recurringEventId: "demo", title: "Demo", start: upcoming },
         { calendarId: "cal", recurringEventId: "demo", title: "Demo", start: later },
@@ -211,6 +211,15 @@ describe("repeat utils", () => {
       repeat.setRepeatDraftFromSelection({ type: "custom", unit: "calendar-event" });
       openRepeatModal();
       assert.equal(domRefs.repeatModalSaveBtn.disabled, true);
+      mode.value = "title";
+      mode._handlers.change();
+      assert.equal(calendar.value, "default-cal", "a new title match starts with the configured default");
+      title.value = "Sprint Demos";
+      title._handlers.input();
+      assert.equal(buildRepeatFromState().calendarId, "default-cal");
+      closeRepeatModal();
+      repeat.setRepeatDraftFromSelection({ type: "custom", unit: "calendar-event" });
+      openRepeatModal();
       await Promise.resolve();
       assert.equal(series.children.length, 2);
       series.value = series.children[1].value;
@@ -256,6 +265,7 @@ describe("repeat utils", () => {
       repeat.setRepeatDraftFromSelection(rule);
       assert.equal(mode.value, "title");
       assert.equal(title.value, rule.matchTitle);
+      assert.equal(calendar.value, "cal", "a saved title match keeps its calendar");
 
       closeRepeatModal();
       state.calendarExternalEvents = [{ calendarId: "cal", title: "Design Review", start: upcoming }];

@@ -3948,6 +3948,8 @@ button.repeat-complete-option--selected:hover{background:rgba(var(--color-lime-4
 #repeat-modal .task-modal__title{font-size:var(--font-size-lg);color:var(--color-slate-100)}
 #task-repeat-custom{scrollbar-width:none}
 .repeat-mode-options:not(.hidden){display:grid;gap:var(--space-0-45);margin-top:var(--space-0-35)}
+#task-repeat-calendar-section:not(.hidden){margin-top:var(--space-0-45)}
+#repeat-modal [data-test-skedpal="task-repeat-calendar-title-fields"]:not(.hidden){margin-top:0}
 .repeat-inline-values{display:flex;align-items:center;gap:var(--space-0-25);font-size:var(--font-size-sm);color:var(--color-slate-300)}
 #repeat-modal [data-test-skedpal="task-repeat-weekly-minimum-gap-value"]{align-items:baseline}
 #repeat-modal .task-repeat-number-wrap{flex:0 0 auto;width:var(--size-60px)}

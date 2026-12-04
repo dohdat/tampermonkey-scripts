@@ -85,7 +85,7 @@ function renderSeries(controls, { draft, seriesByKey, calendarNames }) {
 }
 
 function renderCalendarChoices(controls, { draft, calendarIds, calendarNames }) {
-  const selected = draft.titleCalendarId;
+  const selected = draft.titleCalendarId || "";
   const choices = new Set(calendarIds);
   if (selected) {choices.add(selected);}
   controls.calendar.replaceChildren();
@@ -168,6 +168,12 @@ function syncPickerContent(controls, picker) {
 }
 
 function renderPicker(controls, picker) {
+  const { draft, calendarIds } = picker;
+  if (isTitleMode(draft)) {
+    const preferred = state.settingsCache?.defaultGoogleCalendarId;
+    const defaultId = calendarIds.includes(preferred) ? preferred : "";
+    draft.titleCalendarId ??= draft.calendarId || defaultId || (calendarIds.length === 1 ? calendarIds[0] : "");
+  }
   renderSeries(controls, picker);
   renderCalendarChoices(controls, picker);
   syncPickerContent(controls, picker);
@@ -224,7 +230,6 @@ function openCalendarPicker(controls, draft, task = {}) {
   const calendarIds = state.settingsCache?.googleCalendarIds || [];
   const calendarNames = new Map((state.googleCalendarListCache || [])
     .filter(({ summary }) => summary).map(({ id, summary }) => [id, summary]));
-  draft.titleCalendarId ??= draft.calendarId || (calendarIds.length === 1 ? calendarIds[0] : "");
   const start = new Date();
   const picker = {
     draft, task, calendarIds, calendarNames, start, end: addDays(start, CALENDAR_REPEAT_LOOKAROUND_DAYS),
@@ -306,7 +311,6 @@ export function registerCalendarRepeatHandlers() {
     if (!activePicker) {return;}
     const { draft } = activePicker;
     draft.matchMode = controls.mode.value;
-    if (!draft.titleCalendarId) {draft.titleCalendarId = draft.calendarId || "";}
     renderPicker(controls, activePicker);
     if (isTitleMode(draft)) {void loadCalendarNames(controls, activePicker);}
   }

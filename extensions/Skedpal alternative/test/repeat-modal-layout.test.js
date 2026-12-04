@@ -34,6 +34,9 @@ describe("custom recurrence modal layout", () => {
       assert.ok(ending.includes(`id="${id}"`), id);
     }
     assert.match(schedule, /data-test-skedpal="task-repeat-day-mode-label">Repeat timing<\/span>/);
+    const units = schedule.match(/<select id="task-repeat-unit"[^>]*>([\s\S]*?)<\/select>/)?.[1] || "";
+    const labels = [...units.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map(([, label]) => label);
+    assert.deepEqual(labels, ["Day", "Week", "Month", "Year", "Calendar event"]);
     assert.match(schedule, /<option value="anchor">Fixed schedule<\/option>/);
     assert.match(schedule, /<option value="completion" selected>Count from completion<\/option>/);
     const switches = [...ending.matchAll(/role="switch" id="([^"]+)"/g)].map(([, id]) => id);
@@ -52,6 +55,13 @@ describe("custom recurrence modal layout", () => {
     const markup = readRepeatModal("index.html");
     const [, options] = markup.split('data-test-skedpal="repeat-ending">');
     assert.match(options, /data-test-skedpal="task-repeat-options"[\s\S]*data-test-skedpal="task-repeat-calendar-preview"[\s\S]*data-test-skedpal="task-repeat-calendar-status"/);
+  });
+
+  it("uses a consistent gap across the calendar recurrence schedule fields", () => {
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    assert.match(styles, /\.repeat-mode-options:not\(\.hidden\)\{[^}]*gap:var\(--space-0-45\)/);
+    assert.match(styles, /#task-repeat-calendar-section:not\(\.hidden\)\{margin-top:var\(--space-0-45\)\}/);
+    assert.match(styles, /#repeat-modal \[data-test-skedpal="task-repeat-calendar-title-fields"\]:not\(\.hidden\)\{margin-top:0\}/);
   });
 
   it("pairs the repeat end date with the shared date field icon", () => {

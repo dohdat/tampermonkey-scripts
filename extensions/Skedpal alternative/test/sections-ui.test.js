@@ -391,7 +391,7 @@ function installDomStubs() {
 installDomStubs();
 
 const { state } = await import("../src/ui/state/page-state.js");
-const { domRefs } = await import("../src/ui/constants.js");
+const { CALENDAR_EVENT_MODAL_NAVIGATION_EVENT, domRefs } = await import("../src/ui/constants.js");
 const { repeatStore } = await import("../src/ui/repeat.js");
 const { deleteTaskTemplate, getAllTaskTemplates, getAllTasks, getSettings, saveSettings, saveTask } = await import("../src/data/db.js");
 const originalTaskFormDomRefs = {
@@ -3078,6 +3078,37 @@ describe("sections ui", () => {
       assert.strictEqual(elementMap.get("task-start-from-clear").classList.contains("hidden"), true);
     } finally {
       global.setTimeout = originalSetTimeout;
+    }
+  });
+
+  it("opens a task from Tasks without triggering calendar navigation", () => {
+    const originalAppShell = domRefs.appShell;
+    const originalDispatch = window.dispatchEvent;
+    const appShell = new FakeElement("main");
+    appShell.dataset.activeView = "tasks";
+    domRefs.appShell = appShell;
+    const form = elementMap.get("task-form-wrap");
+    form.classList.add("hidden");
+    domRefs.taskFormWrap = form;
+    state.tasksCache = [{ id: "task-1", title: "Write spec", durationMin: 30 }];
+    const dispatchedEvents = [];
+    window.dispatchEvent = (event) => { dispatchedEvents.push(event.type); };
+
+    try {
+      openTaskEditById("task-1", { focusImmediately: true });
+
+      assert.strictEqual(form.classList.contains("hidden"), false);
+      assert.strictEqual(elementMap.get("task-id").value, "task-1");
+      assert.ok(!dispatchedEvents.includes(CALENDAR_EVENT_MODAL_NAVIGATION_EVENT));
+
+      appShell.dataset.activeView = "today";
+      openTaskEditById("task-1", { focusImmediately: true });
+
+      assert.strictEqual(appShell.dataset.activeView, "tasks");
+      assert.ok(dispatchedEvents.includes(CALENDAR_EVENT_MODAL_NAVIGATION_EVENT));
+    } finally {
+      domRefs.appShell = originalAppShell;
+      window.dispatchEvent = originalDispatch;
     }
   });
 

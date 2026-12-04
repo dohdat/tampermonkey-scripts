@@ -530,7 +530,7 @@ export function openTaskEdit(task, options = {}) {
     skipBodyScrollLock,
     focusImmediately
   });
-  if (shouldSwitchView) {
+  if (shouldSwitchView && domRefs.appShell?.dataset?.activeView !== "tasks") {
     switchView("tasks");
   }
 }

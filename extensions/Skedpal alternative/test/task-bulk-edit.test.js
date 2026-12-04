@@ -1292,9 +1292,10 @@ describe("task bulk edit", () => {
 
   it("applies and clears calendar patterns while preserving scheduled tasks and descendants", async () => {
     const originalIndexedDB = globalThis.indexedDB;
-    const originalRepeatCompleteModal = domRefs.repeatCompleteModal;
+    const { repeatCompleteModal, notificationBanner } = domRefs;
     globalThis.indexedDB = new FDBFactoryModule.default();
     domRefs.repeatCompleteModal = null;
+    domRefs.notificationBanner = null;
     window.setTimeout = () => 0;
     const select = new FakeElement();
     select.ownerDocument = document;
@@ -1340,7 +1341,7 @@ describe("task bulk edit", () => {
       }
     } finally {
       closeBulkEditBanner();
-      domRefs.repeatCompleteModal = originalRepeatCompleteModal;
+      Object.assign(domRefs, { repeatCompleteModal, notificationBanner });
       globalThis.indexedDB = originalIndexedDB;
     }
   });

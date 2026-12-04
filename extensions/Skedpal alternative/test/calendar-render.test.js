@@ -423,7 +423,7 @@ describe("calendar render", () => {
     assert.strictEqual(monthEvent.dataset.calendarPattern, "travelling");
     assert.deepStrictEqual(readMotifLayout(monthEvent), baseLayout);
 
-    for (const calendarPattern of ["church", "cleaning", "shopping"]) {
+    for (const calendarPattern of ["church", "cleaning", "shopping", "meeting-prep"]) {
       await renderCalendar([{ ...patternedTask, calendarPattern }]);
       const [patternedMonthEvent] = findByTestId(domRefs.calendarGrid, "calendar-month-event");
       assert.strictEqual(patternedMonthEvent.dataset.calendarPattern, calendarPattern);

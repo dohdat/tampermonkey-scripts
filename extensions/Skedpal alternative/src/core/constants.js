@@ -22,6 +22,7 @@ import {
 export const CALENDAR_TASK_PATTERNS = Object.freeze({
   warning: "Warning",
   important: "Important",
+  "meeting-prep": "Meeting prep",
   travelling: "Driving",
   eating: "Eating",
   exercise: "Exercise",
@@ -44,6 +45,7 @@ export const CALENDAR_REPEAT_PREVIEW_LIMIT = 3;
 export const CALENDAR_PATTERN_SEARCH_TERMS = Object.freeze({
   warning: "caution, hazard, danger, alert, safety",
   important: "urgent, critical, priority, must do, high priority",
+  "meeting-prep": "agenda, prepare, preparation, sync, standup, briefing, discussion, video call",
   travelling: "travel, travelling, traveling, car, commute, road trip, ride",
   eating: "food, meal, breakfast, brunch, lunch, dinner, supper, snack, restaurant, coffee, takeout",
   exercise: "workout, gym, fitness, sport, soccer, run, walk, training",
@@ -61,6 +63,7 @@ const CALENDAR_PATTERN_EVEN_SPRITE_CUTS = Object.freeze({ first: 192, second: 38
 // Column positions between the three illustrations in each tile.
 export const CALENDAR_PATTERN_SPRITE_CUTS = Object.freeze({
   warning: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
+  "meeting-prep": CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   travelling: Object.freeze({ first: 176, second: 367 }),
   eating: Object.freeze({ first: 215, second: 387 }),
   exercise: Object.freeze({ first: 184, second: 384 }),

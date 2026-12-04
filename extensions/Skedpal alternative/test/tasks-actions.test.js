@@ -1422,8 +1422,8 @@ describe("tasks actions", () => {
         updateParentTaskDescendantsFn: async (taskId, task) => {
           descendantUpdates.push([taskId, task.notes, task.timeMapIds]);
         },
-        resetTaskFormFn: (shouldClose) => {
-          actionsCalled.push(["reset", shouldClose]);
+        closeTaskFormFn: () => {
+          actionsCalled.push("close-task-form");
         },
         maybeAutoSortSubsectionOnAddFn: async () => {
           actionsCalled.push("auto-sort");
@@ -1458,7 +1458,7 @@ describe("tasks actions", () => {
       "repeat-label",
       "template-subtasks",
       "ai",
-      ["reset", true],
+      "close-task-form",
       "load",
       "close-overlay"
     ]);
@@ -1567,8 +1567,8 @@ describe("tasks actions", () => {
         updateParentTaskDescendantsFn: async () => {
           calls.push("update-descendants");
         },
-        resetTaskFormFn: (shouldClose) => {
-          calls.push(["reset", shouldClose]);
+        closeTaskFormFn: () => {
+          calls.push("close-task-form");
         },
         maybeAutoSortSubsectionOnAddFn: async (sectionId, subsectionId) => {
           calls.push(["auto-sort", sectionId, subsectionId]);
@@ -1598,7 +1598,7 @@ describe("tasks actions", () => {
       ["save", "task-new"],
       "template-subtasks",
       "ai",
-      ["reset", true],
+      "close-task-form",
       ["auto-sort", "s1", "sub-1"],
       "load",
       "close-overlay"
@@ -1659,8 +1659,8 @@ describe("tasks actions", () => {
         applyTaskAiSuggestionsFn: async () => {
           calls.push("ai");
         },
-        resetTaskFormFn: (shouldClose) => {
-          calls.push(["reset", shouldClose]);
+        closeTaskFormFn: () => {
+          calls.push("close-task-form");
         },
         maybeAutoSortSubsectionOnAddFn: async () => {
           calls.push("auto-sort");
@@ -1680,7 +1680,7 @@ describe("tasks actions", () => {
       ["save", "task-child"],
       "template-subtasks",
       "ai",
-      ["reset", true],
+      "close-task-form",
       "load",
       "close-overlay"
     ]);
@@ -1750,8 +1750,8 @@ describe("tasks actions", () => {
         updateParentTaskDescendantsFn: async () => {
           calls.push("update-descendants");
         },
-        resetTaskFormFn: (shouldClose) => {
-          calls.push(["reset", shouldClose]);
+        closeTaskFormFn: () => {
+          calls.push("close-task-form");
         },
         maybeAutoSortSubsectionOnAddFn: async (sectionId, subsectionId) => {
           calls.push(["auto-sort", sectionId, subsectionId]);

@@ -1,4 +1,5 @@
 import assert from "assert";
+import FDBFactoryModule from "fake-indexeddb/build/FDBFactory.js";
 import { beforeEach, describe, it } from "mocha";
 import { TASK_STATUS_UNSCHEDULED } from "../src/constants.js";
 
@@ -222,7 +223,8 @@ const {
 } = await import("../src/ui/tasks/task-bulk-edit-actions.js");
 const { parseBulkEditZoneValue } = await import("../src/ui/tasks/task-bulk-edit-zone.js");
 const { parseBulkEditTaskBatchValue } = await import("../src/ui/tasks/task-bulk-edit-task-batch.js");
-const { TASK_SELECTED_CLASS, domRefs } = await import("../src/ui/constants.js");
+const { BULK_EDIT_CALENDAR_PATTERN_NONE_VALUE, TASK_SELECTED_CLASS, domRefs } = await import("../src/ui/constants.js");
+const { getAllTasks, saveTasks } = await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("task bulk edit", () => {
@@ -273,6 +275,7 @@ describe("task bulk edit", () => {
     domRefs.taskBulkEditTimeMapMode = elements["task-bulk-edit-timemap-mode"];
     domRefs.taskBulkEditZoneInput = elements["task-bulk-edit-zone"];
     domRefs.taskBulkEditTaskBatchInput = elements["task-bulk-edit-task-batch"];
+    domRefs.taskBulkEditCalendarPatternInput = null;
     domRefs.taskBulkEditMoveToTrigger = elements["task-bulk-edit-move-to-trigger"];
     domRefs.taskBulkEditMoveToSummary = elements["task-bulk-edit-move-to-summary"];
     domRefs.taskBulkEditMoveToPanel = elements["task-bulk-edit-move-to-panel"];
@@ -407,6 +410,33 @@ describe("task bulk edit", () => {
     assert.strictEqual(updates[0].scheduledEnd, null);
     assert.strictEqual(updates[0].scheduledTimeMapId, null);
     assert.deepStrictEqual(updates[0].scheduledInstances, []);
+  });
+
+  it("sets and clears calendar patterns without rescheduling tasks", () => {
+    const task = {
+      id: "task-1",
+      durationMin: 60,
+      minBlockMin: 30,
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-01-02T10:00:00.000Z",
+      scheduledEnd: "2026-01-02T11:00:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [{ start: "2026-01-02T10:00:00.000Z" }]
+    };
+
+    const patterned = { ...task, calendarPattern: "meeting-prep" };
+    assert.deepStrictEqual(buildBulkEditUpdates([task], [task.id], { calendarPattern: "meeting-prep" }), {
+      updates: [patterned],
+      changed: true
+    });
+    assert.deepStrictEqual(buildBulkEditUpdates([patterned], [task.id], { calendarPattern: "" }), {
+      updates: [{ ...task, calendarPattern: "" }],
+      changed: true
+    });
+    assert.deepStrictEqual(buildBulkEditUpdates([task], [task.id], { calendarPattern: "" }), {
+      updates: [],
+      changed: false
+    });
   });
 
   it("clears zones through bulk edit and skips already unzoned tasks", () => {
@@ -1258,6 +1288,69 @@ describe("task bulk edit", () => {
     const { updates, changed } = buildBulkEditUpdates([task], ["task-2b"], values);
     assert.strictEqual(changed, true);
     assert.deepStrictEqual(updates[0].timeMapIds, ["tm-9"]);
+  });
+
+  it("applies and clears calendar patterns while preserving scheduled tasks and descendants", async () => {
+    const originalIndexedDB = globalThis.indexedDB;
+    const originalRepeatCompleteModal = domRefs.repeatCompleteModal;
+    globalThis.indexedDB = new FDBFactoryModule.default();
+    domRefs.repeatCompleteModal = null;
+    window.setTimeout = () => 0;
+    const select = new FakeElement();
+    select.ownerDocument = document;
+    select.options = select.children;
+    for (const [value, label] of [["", "Keep"], [BULK_EDIT_CALENDAR_PATTERN_NONE_VALUE, "None"]]) {
+      const option = new FakeElement();
+      option.value = value;
+      option.textContent = label;
+      select.appendChild(option);
+    }
+    domRefs.taskBulkEditCalendarPatternInput = select;
+    const schedule = {
+      scheduleStatus: "scheduled",
+      scheduledStart: "2026-06-01T10:00:00.000Z",
+      scheduledEnd: "2026-06-01T10:30:00.000Z",
+      scheduledTimeMapId: "tm-1",
+      scheduledInstances: [{ start: "2026-06-01T10:00:00.000Z" }]
+    };
+    const task = { id: "pattern-root", title: "Meeting", durationMin: 30, minBlockMin: 30, ...schedule };
+    const child = { ...task, id: "pattern-child", subtaskParentId: task.id, minBlockMin: 15 };
+    const other = { ...task, id: "pattern-other", calendarPattern: "study" };
+    const unselected = { ...task, id: "pattern-unselected", calendarPattern: "warning" };
+    const selectionIds = [task.id, other.id];
+    try {
+      state.tasksCache = [task, child, other, unselected];
+      await saveTasks(state.tasksCache);
+      for (const [choice, expected] of [["meeting-prep", "meeting-prep"], [BULK_EDIT_CALENDAR_PATTERN_NONE_VALUE, ""]]) {
+        openBulkEditBanner("", { selectionIds });
+        assert.strictEqual(select.value, "");
+        assert.ok(select.options.some((option) => option.value === "meeting-prep"));
+        select.value = choice;
+        await elements["task-bulk-edit-apply"].listeners.click();
+        const saved = new Map((await getAllTasks()).map((entry) => [entry.id, entry]));
+        for (const original of [task, child, other]) {
+          const updated = saved.get(original.id);
+          assert.strictEqual(updated.calendarPattern, expected);
+          assert.strictEqual(updated.minBlockMin, original.minBlockMin);
+          for (const [key, value] of Object.entries(schedule)) {
+            assert.deepStrictEqual(updated[key], value);
+          }
+        }
+        assert.strictEqual(saved.get(unselected.id).calendarPattern, "warning");
+      }
+    } finally {
+      closeBulkEditBanner();
+      domRefs.repeatCompleteModal = originalRepeatCompleteModal;
+      globalThis.indexedDB = originalIndexedDB;
+    }
+  });
+
+  it("keeps a pattern change when a scheduling edit invalidates the existing schedule", () => {
+    const task = { id: "pattern-scheduling", durationMin: 30, minBlockMin: 30, scheduleStatus: "scheduled" };
+    const { updates } = buildBulkEditUpdates([task], [task.id], { calendarPattern: "study", durationMin: 15 });
+    assert.strictEqual(updates[0].calendarPattern, "study");
+    assert.strictEqual(updates[0].scheduleStatus, TASK_STATUS_UNSCHEDULED);
+    assert.strictEqual(updates[0].minBlockMin, 15);
   });
 
   it("returns no updates when nothing changes", () => {

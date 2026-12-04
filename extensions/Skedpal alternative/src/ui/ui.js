@@ -1,4 +1,4 @@
-import { FIFTY, MODAL_ACTIVE_ATTR, MODAL_FADE_OUT_ANIMATION, domRefs } from "./constants.js";
+import { FIFTY, MODAL_ACTIVE_ATTR, MODAL_CLOSING_ATTR, MODAL_FADE_OUT_ANIMATION, domRefs } from "./constants.js";
 import { expandTaskModalNotesSection, expandTaskModalSection, resetTaskModalSections } from "./task-modal-sections.js";
 import { setTaskFormPropertyLayout } from "./task-form-property-layout.js";
 import { focusTaskNotesEditor } from "./tasks/task-notes.js";
@@ -6,7 +6,7 @@ import { closeTaskCustomSelectMenus } from "./tasks/task-custom-select.js";
 import { clearTaskFormAttachmentThumbnails } from "./tasks/task-form-attachments.js";
 import { syncTaskTitleParserPreviewLayout } from "./tasks/task-title-parser-preview.js";
 
-const taskFormCloseCleanups = new WeakMap();
+const taskFormDismissals = new WeakMap();
 
 function getTaskFormRefs() {
   return {
@@ -98,7 +98,7 @@ function focusTaskFormTarget(focusTarget) {
 export function openTaskForm(options = {}) {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
-  taskFormCloseCleanups.delete(taskFormWrap);
+  taskFormDismissals.delete(taskFormWrap);
   const { focusTarget = "title", propertyLayout = false } = options;
   setTaskFormPropertyLayout(taskFormWrap, propertyLayout);
   setTaskFormOpenAnimationState(taskFormWrap, options);
@@ -120,41 +120,41 @@ export function openTaskForm(options = {}) {
   }, FIFTY);
 }
 
-function resetClosedTaskForm(taskFormWrap) {
+function cleanUpClosedTaskForm(taskFormWrap) {
+  taskFormWrap.removeAttribute?.(MODAL_CLOSING_ATTR);
   clearTaskFormAttachmentThumbnails();
   setTaskFormPropertyLayout(taskFormWrap, false);
 }
 
-function resetTaskFormAfterDismissal(taskFormWrap) {
-  if (taskFormCloseCleanups.has(taskFormWrap)) {return;}
+function cleanUpTaskFormAfterDismissal(taskFormWrap) {
+  const pending = taskFormDismissals.get(taskFormWrap);
+  if (pending) {return pending;}
   if (!taskFormWrap.hasAttribute?.(MODAL_ACTIVE_ATTR) || !taskFormWrap.getAnimations) {
-    resetClosedTaskForm(taskFormWrap);
-    return;
+    return cleanUpClosedTaskForm(taskFormWrap);
   }
 
   function finish() {
-    if (taskFormCloseCleanups.get(taskFormWrap) !== finish) {return;}
-    taskFormCloseCleanups.delete(taskFormWrap);
-    resetClosedTaskForm(taskFormWrap);
+    if (taskFormDismissals.get(taskFormWrap) !== dismissal) {return;}
+    taskFormDismissals.delete(taskFormWrap);
+    cleanUpClosedTaskForm(taskFormWrap);
   }
 
-  taskFormCloseCleanups.set(taskFormWrap, finish);
   // The modal stack observes the hidden class and starts the fade before this runs.
-  queueMicrotask(() => {
-    if (taskFormCloseCleanups.get(taskFormWrap) !== finish) {return;}
+  const dismissal = Promise.resolve().then(() => {
+    if (taskFormDismissals.get(taskFormWrap) !== dismissal) {return undefined;}
     const fade = taskFormWrap.getAnimations().find((animation) => animation.animationName === MODAL_FADE_OUT_ANIMATION);
-    if (fade) {void fade.finished.then(finish, finish);}
-    else {finish();}
+    return fade ? fade.finished.then(finish, finish) : finish();
   });
+  taskFormDismissals.set(taskFormWrap, dismissal);
+  return dismissal;
 }
 
 export function closeTaskForm() {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
-  if (!taskFormWrap) {return;}
+  if (!taskFormWrap) {return undefined;}
   closeTaskCustomSelectMenus();
   const skippedBodyLock = taskFormWrap.dataset.taskFormSkipBodyScrollLock === "true";
   taskFormWrap.classList.add("hidden");
-  resetTaskFormAfterDismissal(taskFormWrap);
   delete taskFormWrap.dataset.taskFormSkipOpenAnimation;
   delete taskFormWrap.dataset.taskFormSkipBodyScrollLock;
   if (taskToggle) {
@@ -163,4 +163,5 @@ export function closeTaskForm() {
   if (!skippedBodyLock) {
     document.body.classList.remove("modal-open");
   }
+  return cleanUpTaskFormAfterDismissal(taskFormWrap);
 }

@@ -4,7 +4,6 @@ import {
   holdIconSvg,
   sparklesIconSvg,
   linkIconSvg,
-  priorityFlagFilledIconSvg,
   reminderIconSvg,
   TASK_DATE_QUICK_OPTIONS,
   TIME_MAP_MODE_REPLACE
@@ -29,6 +28,7 @@ import {
 import { closeBulkEditMovePopover } from "./task-bulk-edit-move-ui.js";
 import { setupTaskDurationControls } from "./task-duration-listeners.js";
 import { FIELD_DEFS, MORE_FIELD_KEYS } from "./task-bulk-edit-popover-fields.js";
+import { ensureBulkEditSelectOptionList } from "./task-bulk-edit-select-options.js";
 
 const BULK_EDIT_VALUE_SEPARATOR = " \u00b7 ";
 
@@ -207,54 +207,6 @@ function enhanceDurationPanel(nodes, def, field) {
   inputWrap.parentNode?.insertBefore?.(stepper, inputWrap);
 }
 
-function ensureSelectOptionList(nodes, def) {
-  const select = nodes?.[def.inputKey];
-  if (!select || select.tagName !== "SELECT") {return;}
-  select.classList.add("task-bulk-edit-select-native");
-  if (def.key === "timeMap") {return;}
-  const field = getFieldNode(nodes, def);
-  if (!field) {return;}
-  let list = field.querySelector?.(`[data-test-skedpal="${def.selectListTestId}"]`);
-  if (!list) {
-    list = document.createElement("div");
-    list.className = "task-bulk-edit-select-list";
-    list.setAttribute("data-bulk-edit-select-list", def.key);
-    list.setAttribute("data-test-skedpal", def.selectListTestId);
-    select.parentNode?.insertBefore?.(list, select.nextSibling);
-  }
-  list.innerHTML = "";
-  Array.from(select.children || []).filter((option) => option.value !== "").forEach((option) => {
-    const optionLabel = String(option.textContent || "").trim();
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "task-bulk-edit-select-option";
-    button.disabled = Boolean(option.disabled);
-    button.setAttribute("aria-label", optionLabel);
-    button.setAttribute("aria-pressed", option.value === select.value ? "true" : "false");
-    button.setAttribute("data-bulk-edit-select-option", def.key);
-    button.setAttribute("data-bulk-edit-select-value", option.value || "");
-    button.setAttribute("data-test-skedpal", `${def.selectListTestId}-option`);
-    if (def.key === "priority") {
-      button.classList.add("priority-dropdown__option");
-      button.setAttribute("data-priority", option.value || "");
-      const icon = document.createElement("span");
-      icon.className = "priority-dropdown__icon";
-      icon.setAttribute("aria-hidden", "true");
-      icon.setAttribute("data-test-skedpal", `${def.selectListTestId}-option-icon`);
-      icon.innerHTML = priorityFlagFilledIconSvg;
-      button.appendChild(icon);
-      const label = document.createElement("span");
-      label.className = "priority-dropdown__label";
-      label.textContent = optionLabel;
-      label.setAttribute("data-test-skedpal", `${def.selectListTestId}-option-label`);
-      button.appendChild(label);
-    } else {
-      button.textContent = optionLabel;
-    }
-    list.appendChild(button);
-  });
-}
-
 function ensureFieldPopover(nodes, def) {
   if (!nodes?.banner || getPopoverWrapper(nodes, def)) {return;}
   if (def.key === "reminder") {
@@ -344,7 +296,7 @@ function syncFieldPill(nodes, def) {
   if (stepValue) {
     stepValue.textContent = summary || "-";
   }
-  ensureSelectOptionList(nodes, def);
+  ensureBulkEditSelectOptionList(getFieldNode(nodes, def), nodes?.[def.inputKey], def);
   syncBulkEditDateQuickOptions(nodes, def, getPopoverPanel(nodes, def));
 }
 
@@ -454,6 +406,7 @@ function handleSelectOptionClick(nodes, event) {
   syncBulkEditFieldPills(nodes);
   if (def.key === "timeMap") {return true;}
   closeBulkEditFieldPopovers(nodes);
+  if (def.key === "calendarPattern") {getMoreTrigger(nodes)?.focus?.({ preventScroll: true });}
   return true;
 }
 
@@ -573,11 +526,13 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
 
   function handleMoreFieldKeydown(event) {
     const key = event.target?.closest?.("[data-bulk-edit-popover]")?.dataset.bulkEditPopover;
-    if (!MORE_FIELD_KEYS.has(key) || (key !== "reminder" && event.key !== "Escape")) {return;}
+    const navigable = key === "reminder" || key === "calendarPattern";
+    if (!MORE_FIELD_KEYS.has(key) || (!navigable && event.key !== "Escape")) {return;}
     const def = FIELD_DEFS.find((candidate) => candidate.key === key);
+    const optionSelector = key === "reminder" ? "[data-bulk-edit-reminder-option]" : "[data-bulk-edit-select-option]";
     handleDropdownKeydown(event, {
       trigger: getPopoverTrigger(nodes, def),
-      options: getPopoverPanel(nodes, def)?.querySelectorAll?.("[data-bulk-edit-reminder-option]") || [],
+      options: getPopoverPanel(nodes, def)?.querySelectorAll?.(optionSelector) || [],
       close: () => setBulkEditFieldPopoverOpen(nodes, def, false)
     });
   }

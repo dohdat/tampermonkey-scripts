@@ -433,6 +433,48 @@ describe("task bulk edit popovers", () => {
     );
   });
 
+  it("opens Calendar pattern from More with previews and can undo a pending choice", () => {
+    const nodes = buildNodes();
+    const select = new FakeElement("select");
+    select.appendChild(createOption("", "Keep"));
+    select.appendChild(createOption("none", "None"));
+    select.appendChild(createOption("meeting-prep", "Meeting prep"));
+    nodes.calendarPatternInput = select;
+    appendField(nodes.banner, "task-bulk-edit-calendar-pattern-field", select);
+    ensureBulkEditPopoverUi(nodes);
+    resetBulkEditFieldPills(nodes);
+    const cleanup = setupBulkEditPopoverListeners(nodes);
+
+    const more = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-trigger"]');
+    const morePanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]');
+    const trigger = morePanel.querySelector('[data-test-skedpal="task-bulk-edit-calendar-pattern-trigger"]');
+    const panel = morePanel.querySelector('[data-test-skedpal="task-bulk-edit-calendar-pattern-panel"]');
+    more.trigger("click");
+    trigger.trigger("click");
+    assert.strictEqual(panel.classList.contains("hidden"), false);
+    const [keep, none, meetingPrep] = panel.querySelectorAll("[data-bulk-edit-select-option]");
+    assert.strictEqual(keep.getAttribute("aria-pressed"), "true");
+    assert.strictEqual(none.textContent, "None");
+    assert.strictEqual(
+      meetingPrep.querySelector(".task-calendar-pattern-preview").getAttribute("data-calendar-pattern"),
+      "meeting-prep"
+    );
+    none.trigger("keydown", { key: "ArrowDown" });
+    assert.strictEqual(meetingPrep.focusCalls, 1);
+    meetingPrep.trigger("click");
+    assert.strictEqual(select.value, "meeting-prep");
+    assert.strictEqual(morePanel.classList.contains("hidden"), true);
+    assert.strictEqual(more.focusCalls, 1);
+    assert.match(trigger.querySelector(".task-bulk-edit-pill__label").textContent, /Meeting prep/);
+
+    more.trigger("click");
+    trigger.trigger("click");
+    keep.trigger("click");
+    assert.strictEqual(select.value, "");
+    assert.strictEqual(trigger.querySelector(".task-bulk-edit-pill__label").textContent, "Calendar pattern");
+    cleanup();
+  });
+
   it("opens one popover, applies select options, and closes on outside mousedown", () => {
     const nodes = buildNodes();
     ensureBulkEditPopoverUi(nodes);

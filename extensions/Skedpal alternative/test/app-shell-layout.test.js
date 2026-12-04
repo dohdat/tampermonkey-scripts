@@ -707,6 +707,7 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-bulk-edit-footer"'));
     assert.ok(!markup.includes('data-test-skedpal="task-bulk-edit-date-action"'));
     for (const source of [markup, indexMarkup]) {
+      assert.match(source, /data-test-skedpal="task-bulk-edit-calendar-pattern-input">\s*<option value=""[^>]*>Keep<\/option>\s*<option value="none"[^>]*>None<\/option>/);
       assert.match(source, /data-test-skedpal="task-bulk-edit-footer-actions">\s*<button\s+id="task-bulk-edit-fix-grammar"[^>]*\bhidden\b/);
     }
     assert.ok(css.includes(".task-bulk-edit-panel__footer-button[hidden]{display:none}"));

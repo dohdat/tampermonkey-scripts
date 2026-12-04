@@ -391,7 +391,7 @@ function installDomStubs() {
 installDomStubs();
 
 const { state } = await import("../src/ui/state/page-state.js");
-const { CALENDAR_EVENT_MODAL_NAVIGATION_EVENT, domRefs } = await import("../src/ui/constants.js");
+const { CALENDAR_EVENT_MODAL_NAVIGATION_EVENT, MODAL_ACTIVE_ATTR, MODAL_FADE_OUT_ANIMATION, domRefs } = await import("../src/ui/constants.js");
 const { repeatStore } = await import("../src/ui/repeat.js");
 const { deleteTaskTemplate, getAllTaskTemplates, getAllTasks, getSettings, saveSettings, saveTask } = await import("../src/data/db.js");
 const originalTaskFormDomRefs = {
@@ -547,6 +547,7 @@ const { handleSectionSubsectionActions } = await import("../src/ui/tasks/task-li
 const { promptForSubsectionHoldUntil } = await import("../src/ui/tasks/subsection-hold-date-picker.js");
 const { setupTaskDurationControls } = await import("../src/ui/tasks/task-duration-listeners.js");
 const { handleTaskSubmit } = await import("../src/ui/tasks/tasks-actions.js");
+const { closeTaskForm } = await import("../src/ui/ui.js");
 const { SUBSECTION_HOLD_UNTIL_RELEASE } = await import("../src/constants.js");
 const {
   handleTaskTitleInputBackspace,
@@ -2869,7 +2870,8 @@ describe("sections ui", () => {
 
     syncTaskDurationHelper();
     syncTaskMinBlockHelper();
-    resetTaskForm(true);
+    closeTaskForm();
+    resetTaskForm();
 
     assert.strictEqual(durationInput.value, "30m");
     assert.strictEqual(minBlockInput.value, "15m");
@@ -2893,6 +2895,62 @@ describe("sections ui", () => {
     assert.strictEqual(repeatStore.repeatTarget, "task");
   });
 
+  it("saves and closes without resetting the displayed task values", async () => {
+    const formWrap = elementMap.get("task-form-wrap");
+    const taskId = elementMap.get("task-id");
+    const titleInput = elementMap.get("task-title");
+    const durationInput = elementMap.get("task-duration");
+    const minBlockInput = elementMap.get("task-min-block");
+    const syncButton = domRefs.taskDurationSyncBtn;
+    const fade = Promise.withResolvers();
+    const fadeStarted = Promise.withResolvers();
+    const saved = [];
+    domRefs.taskFormWrap = formWrap;
+    formWrap.classList.remove("hidden");
+    taskId.value = "task-1";
+    titleInput.value = "Saved task";
+    durationInput.value = "1h";
+    minBlockInput.value = "1h";
+    syncButton.setAttribute("aria-pressed", "true");
+    formWrap.hasAttribute = (attribute) => attribute === MODAL_ACTIVE_ATTR;
+    formWrap.getAnimations = () => {
+      fadeStarted.resolve();
+      return [{ animationName: MODAL_FADE_OUT_ANIMATION, finished: fade.promise }];
+    };
+
+    try {
+      const save = handleTaskSubmit({ preventDefault() {} }, {
+        validateTaskFormFn: () => "",
+        getTaskFormContextFn: () => ({ existingTask: { id: taskId.value } }),
+        buildTaskPayloadFn: (values) => values,
+        saveTaskFn: (values) => saved.push(values),
+        applySelectedTemplateSubtasksFn() {},
+        applyTaskAiSuggestionsFn() {},
+        clearScheduleIssueNotificationsFn() {},
+        loadTasksFn() {},
+        requestCreateTaskOverlayCloseFn() {}
+      });
+      await Promise.race([fadeStarted.promise, save]);
+      assert.strictEqual(formWrap.classList.contains("hidden"), true);
+      assert.strictEqual(syncButton.getAttribute("aria-pressed"), "true");
+      assert.strictEqual(titleInput.value, "Saved task");
+
+      fade.resolve();
+      await save;
+      assert.strictEqual(saved.length, 1);
+      assert.strictEqual(saved[0].syncMinBlockToDuration, true);
+      assert.strictEqual(taskId.value, "task-1");
+      assert.strictEqual(titleInput.value, "Saved task");
+      assert.strictEqual(durationInput.value, "1h");
+      assert.strictEqual(minBlockInput.value, "1h");
+      assert.strictEqual(syncButton.getAttribute("aria-pressed"), "true");
+    } finally {
+      fade.resolve();
+      delete formWrap.hasAttribute;
+      delete formWrap.getAnimations;
+    }
+  });
+
   it("falls back to synthetic priority listeners when Event is unavailable", () => {
     const originalEvent = global.Event;
     let changed = 0;
@@ -2904,7 +2962,7 @@ describe("sections ui", () => {
 
     try {
       global.Event = undefined;
-      resetTaskForm(false);
+      resetTaskForm();
     } finally {
       global.Event = originalEvent;
     }
@@ -2987,9 +3045,12 @@ describe("sections ui", () => {
     startSubtaskFromTask({ id: "parent-3", durationMin: 30 }, { switchView: false });
     assert.strictEqual(elementMap.get("task-section").value, "");
     assert.strictEqual(elementMap.get("task-subsection").value, "");
-    resetTaskForm(true);
+    closeTaskForm();
+    startTaskInSection("s1", "sub1");
     assert.strictEqual(wrap.dataset.taskPropertyLayout, undefined);
     assert.strictEqual(elementMap.get("task-modal-title").textContent, "Add task");
+    assert.strictEqual(elementMap.get("task-parent-id").value, "");
+    assert.strictEqual(elementMap.get("task-template-select").value, "tpl-1");
   });
 
   it("opens task edit directly and by task id", async () => {
@@ -3242,7 +3303,7 @@ describe("sections ui", () => {
       }
     } finally {
       cleanup();
-      resetTaskForm(true);
+      closeTaskForm();
       await deleteTaskTemplate("template-duration-sync");
     }
   });
@@ -3268,9 +3329,10 @@ describe("sections ui", () => {
       assert.strictEqual(links.parentNode, related);
       assert.ok(templateField.classList.contains("hidden"));
 
-      resetTaskForm(true);
+      closeTaskForm();
       assert.strictEqual(wrap.dataset.taskPropertyLayout, undefined);
       assert.strictEqual(zone.parentNode, wrap);
+      startTaskInSection();
       assert.ok(!templateField.classList.contains("hidden"));
     }
   });

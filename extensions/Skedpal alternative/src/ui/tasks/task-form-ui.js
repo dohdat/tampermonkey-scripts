@@ -41,7 +41,7 @@ import {
 } from "./task-deadline-notifications.js";
 import { setTaskNotesEditorValue } from "./task-notes.js";
 import { resetTaskListAssistant } from "./task-ai.js";
-import { openTaskForm, closeTaskForm } from "../ui.js";
+import { openTaskForm } from "../ui.js";
 import { switchView } from "../navigation.js";
 import { isTaskOpenAllLinksEnabled, normalizeTaskLinksInputValue } from "./task-links.js";
 import { getTaskLinkFormValues, renderTaskLinkEditor } from "./task-link-editor.js";
@@ -178,6 +178,7 @@ function setTaskFormMode(mode) {
 
 export function resetTaskFormMode() {
   state.taskTitleNeedsSubsectionPrefix = false;
+  resetTaskDeadlineNotificationUi();
   renderTaskFormAttachments(null);
   setTaskCalendarPatternPicker();
   setTaskFormMode(null);
@@ -252,7 +253,7 @@ export function syncTaskMinBlockHelper() {
   formatMinutesInputValue(taskMinBlockInput);
 }
 
-export function resetTaskForm(shouldClose = false) {
+export function resetTaskForm() {
   resetTaskFormMode();
   repeatStore.repeatTarget = "task";
   document.getElementById("task-id").value = "";
@@ -270,7 +271,6 @@ export function resetTaskForm(shouldClose = false) {
   applyPrioritySelectColor(taskPriorityInput);
   notifyPriorityChange();
   taskDeadlineInput.value = "";
-  resetTaskDeadlineNotificationUi();
   taskStartFromInput.value = "";
   syncTaskDateClearButtons();
   resetTaskAvailabilityRules();
@@ -290,9 +290,6 @@ export function resetTaskForm(shouldClose = false) {
   }
   if (taskSubtaskScheduleSelect) {
     taskSubtaskScheduleSelect.value = SUBTASK_SCHEDULE_PARALLEL;
-  }
-  if (shouldClose) {
-    closeTaskForm();
   }
 }
 
@@ -384,9 +381,9 @@ function applyTaskFormSubsectionTemplate(
 ) {
   const {
     preserveTitle = false,
-    preserveLink = false
+    preserveLink = false,
+    parentId = (taskParentIdInput?.value || "").trim()
   } = options;
-  const parentId = (taskParentIdInput?.value || "").trim();
   const shouldApplyTaskTemplate = !parentId;
   const template = resolveSubsectionTemplate(sectionId, subsectionId);
   const templateSubtaskScheduleMode = normalizeSubtaskScheduleMode(template?.subtaskScheduleMode);
@@ -429,15 +426,14 @@ export function syncTaskFormWithSelectedSubsection() {
 export function startTaskInSection(sectionId = "", subsectionId = "") {
   resetTaskFormMode();
   repeatStore.repeatTarget = "task";
-  applyTaskFormSubsectionTemplate(sectionId, subsectionId);
+  applyTaskFormSubsectionTemplate(sectionId, subsectionId, { parentId: "" });
   openTaskForm();
   switchView("tasks");
 }
 
 export function openNewTaskWithDefaults(options = {}) {
-  resetTaskFormMode();
   const { title = "", link = "", propertyLayout = false } = options;
-  resetTaskForm(false);
+  resetTaskForm();
   setTaskFormBasics({ title, link });
   applyAutoDetectedSubsectionForLink(link);
   state.taskTitleNeedsSubsectionPrefix = Boolean(title.trim());

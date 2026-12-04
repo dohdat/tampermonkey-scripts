@@ -9,7 +9,7 @@ import {
   zoneIconSvg
 } from "../constants.js";
 
-export const MORE_FIELD_KEYS = new Set(["timeMap", "zone", "taskBatch", "reminder"]);
+export const MORE_FIELD_KEYS = new Set(["timeMap", "zone", "taskBatch", "calendarPattern", "reminder"]);
 
 export const FIELD_DEFS = Object.freeze([
   {
@@ -90,6 +90,16 @@ export const FIELD_DEFS = Object.freeze([
     triggerTestId: "task-bulk-edit-task-batch-trigger",
     panelTestId: "task-bulk-edit-task-batch-panel",
     selectListTestId: "task-bulk-edit-task-batch-options"
+  },
+  {
+    key: "calendarPattern",
+    label: TASK_FIELD_LABELS.calendarPattern,
+    iconSvg: calendarIconSvg,
+    fieldTestId: "task-bulk-edit-calendar-pattern-field",
+    inputKey: "calendarPatternInput",
+    triggerTestId: "task-bulk-edit-calendar-pattern-trigger",
+    panelTestId: "task-bulk-edit-calendar-pattern-panel",
+    selectListTestId: "task-bulk-edit-calendar-pattern-options"
   },
   {
     key: "reminder",

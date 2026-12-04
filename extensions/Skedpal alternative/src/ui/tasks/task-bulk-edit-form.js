@@ -28,6 +28,7 @@ export function getBulkEditNodes() {
     timeMapMode: domRefs.taskBulkEditTimeMapMode,
     zoneInput: domRefs.taskBulkEditZoneInput,
     taskBatchInput: domRefs.taskBulkEditTaskBatchInput,
+    calendarPatternInput: domRefs.taskBulkEditCalendarPatternInput,
     moveToTrigger: domRefs.taskBulkEditMoveToTrigger,
     moveToSummary: domRefs.taskBulkEditMoveToSummary,
     moveToPanel: domRefs.taskBulkEditMoveToPanel,

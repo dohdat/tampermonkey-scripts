@@ -395,22 +395,22 @@ describe("task form ui", () => {
     wrap.hasAttribute = (attribute) => attribute === MODAL_ACTIVE_ATTR;
     wrap.getAnimations = () => [{ animationName: MODAL_FADE_OUT_ANIMATION, finished: fade.promise }];
     try {
-      closeTaskForm();
+      const interrupted = closeTaskForm();
       await Promise.resolve();
       assert.strictEqual(wrap.classList.contains("hidden"), true);
       assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
 
       openTaskForm({ propertyLayout: true });
       fade.reject(new Error("Dialog reopened"));
-      await Promise.resolve();
+      await interrupted;
       assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
 
       fade = Promise.withResolvers();
-      closeTaskForm();
+      const dismissal = closeTaskForm();
       await Promise.resolve();
       assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
       fade.resolve();
-      await Promise.resolve();
+      await dismissal;
     } finally {
       delete wrap.hasAttribute;
       delete wrap.getAnimations;

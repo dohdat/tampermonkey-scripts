@@ -67,10 +67,10 @@ import { copyTemplateImagesToTasks } from "./task-template-images.js";
 import { applySelectedTemplateSubtasks } from "./task-template-apply.js";
 import { maybeShowRescheduleFallbackNotification } from "./reschedule-fallback-notice.js";
 import { getTaskFormValues } from "./task-form-values.js";
+import { closeTaskForm } from "../ui.js";
 import { getPendingTaskFormAttachmentUpload } from "./task-form-attachments.js";
 import {
   resetTaskForm,
-  resetTaskFormMode,
   syncTaskDurationHelper,
   syncTaskMinBlockHelper,
   startTaskInSection,
@@ -301,9 +301,8 @@ async function handleTemplateParentSubmit(values) {
     nextOrder: getNextTemplateOrder(state.taskTemplatesCache)
   });
   await saveTaskTemplate(template);
+  await closeTaskForm();
   window.dispatchEvent(new CustomEvent("skedpal:templates-updated"));
-  resetTaskForm(true);
-  resetTaskFormMode();
 }
 
 async function handleTemplateSubtaskSubmit(
@@ -331,9 +330,8 @@ async function handleTemplateSubtaskSubmit(
     subtasks.push(subtaskPayload);
   }
   await saveTaskTemplate({ ...template, subtasks });
+  await closeTaskForm();
   window.dispatchEvent(new CustomEvent("skedpal:templates-updated"));
-  resetTaskForm(true);
-  resetTaskFormMode();
 }
 
 async function maybeHandleTemplateSubmit(values) {
@@ -438,7 +436,7 @@ function getDefaultTaskSubmitDependencies(options = {}) {
     applyTaskAiSuggestionsFn: applyTaskAiSuggestions,
     updateParentTaskDescendantsFn: updateParentTaskDescendants,
     clearScheduleIssueNotificationsFn: clearScheduleIssueNotifications,
-    resetTaskFormFn: resetTaskForm,
+    closeTaskFormFn: closeTaskForm,
     maybeAutoSortSubsectionOnAddFn: maybeAutoSortSubsectionOnAdd,
     loadTasksFn: loadTasks,
     requestCreateTaskOverlayCloseFn: requestCreateTaskOverlayClose,
@@ -488,7 +486,7 @@ export async function handleTaskSubmit(event, options = {}) {
     await deps.updateParentTaskDescendantsFn(values.id, updatedTask);
   }
   deps.clearScheduleIssueNotificationsFn();
-  deps.resetTaskFormFn(true);
+  await deps.closeTaskFormFn();
   if (isNewTask && !updatedTask.subtaskParentId) {
     await deps.maybeAutoSortSubsectionOnAddFn(updatedTask.section, updatedTask.subsection);
   }

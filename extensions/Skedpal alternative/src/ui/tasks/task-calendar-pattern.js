@@ -19,9 +19,18 @@ function preloadCalendarPatternPreviews(select) {
   }
 }
 
+export function buildCalendarPatternPreview(ownerDocument, pattern, testId) {
+  const preview = ownerDocument.createElement("span");
+  preview.className = "task-calendar-pattern-preview";
+  preview.setAttribute("data-calendar-pattern", pattern);
+  preview.setAttribute("data-test-skedpal", testId);
+  preview.setAttribute("aria-hidden", "true");
+  return preview;
+}
+
 export function setCalendarPatternSelectValue(select, value, { preloadPreviews = true } = {}) {
   if (!select) {return;}
-  if (select.options.length === 1) {
+  if (!Array.from(select.options).some((option) => Object.hasOwn(CALENDAR_TASK_PATTERNS, option.value))) {
     const testId = select.id || "task-calendar-pattern";
     for (const [pattern, label] of Object.entries(CALENDAR_TASK_PATTERNS)) {
       const option = select.ownerDocument.createElement("option");
@@ -29,12 +38,7 @@ export function setCalendarPatternSelectValue(select, value, { preloadPreviews =
       option.value = pattern;
       option.textContent = label;
       option.setAttribute("data-search-dropdown-text", `${label}, ${CALENDAR_PATTERN_SEARCH_TERMS[pattern] || ""}`);
-      const preview = select.ownerDocument.createElement("span");
-      preview.className = "task-calendar-pattern-preview";
-      preview.setAttribute("data-calendar-pattern", pattern);
-      preview.setAttribute("data-test-skedpal", `${testId}-option-${pattern}-preview`);
-      preview.setAttribute("aria-hidden", "true");
-      option.appendChild(preview);
+      option.appendChild(buildCalendarPatternPreview(select.ownerDocument, pattern, `${testId}-option-${pattern}-preview`));
       select.appendChild(option);
     }
   }

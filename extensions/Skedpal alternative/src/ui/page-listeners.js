@@ -1,6 +1,6 @@
 import { initTaskTitleActions } from "./tasks/task-title-actions.js";
 import { clearViewRetention } from "./navigation-view-retention.js";
-import { DEFAULT_TASK_REPEAT, domRefs } from "./constants.js";
+import { DEFAULT_TASK_REPEAT, ZERO, domRefs } from "./constants.js";
 import { CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, handleTimeMapListClick, openTimeMapForm, closeTimeMapForm } from "./time-maps.js";
 import { setRepeatFromSelection } from "./repeat.js";
@@ -485,11 +485,17 @@ function registerSubsectionHandlers() {
   };
 }
 
+function preserveTaskEditorFocusOnDismissMouseDown(event) {
+  if (event.button === ZERO) {event.preventDefault();}
+}
+
 function registerModalHandlers() {
   const cleanupFns = [];
   cleanupFns.push(initModalBackdropClose(taskFormWrap, closeTaskForm));
   taskModalCloseButtons.forEach((btn) => {
+    btn.addEventListener("mousedown", preserveTaskEditorFocusOnDismissMouseDown);
     btn.addEventListener("click", closeTaskForm);
+    cleanupFns.push(() => btn.removeEventListener("mousedown", preserveTaskEditorFocusOnDismissMouseDown));
     cleanupFns.push(() => btn.removeEventListener("click", closeTaskForm));
   });
   cleanupFns.push(initModalBackdropClose(repeatCompleteModal, closeRepeatCompleteModal));

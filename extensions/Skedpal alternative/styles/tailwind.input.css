@@ -2812,6 +2812,10 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .task-calendar-pattern-preview[data-calendar-pattern="important"]::before{
   background-position:center;background-size:auto var(--calendar-pattern-tile-height);
 }
+.calendar-event[data-calendar-pattern="meeting-prep"],.task-calendar-pattern-preview[data-calendar-pattern="meeting-prep"]{
+  --calendar-pattern-image:url("../icons/calendar-pattern-meeting-prep.webp?v=sparse");
+  --calendar-pattern-tint:var(--color-blue-500);
+}
 .calendar-event[data-calendar-pattern="travelling"],.task-calendar-pattern-preview[data-calendar-pattern="travelling"]{
   --calendar-pattern-image:url("../icons/calendar-pattern-driving.webp?v=sparse");
   --calendar-pattern-tint:var(--color-blue-400);

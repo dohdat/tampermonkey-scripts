@@ -58,6 +58,16 @@ describe("task calendar pattern picker", () => {
     }
   });
 
+  it("shows a saved Meeting prep pattern and makes it searchable by agenda", () => {
+    const select = buildPatternSelect();
+    setTaskCalendarPatternPicker({ calendarPattern: "meeting-prep" }, select);
+
+    assert.equal(select.value, "meeting-prep");
+    const option = select.options.find(({ value }) => value === "meeting-prep");
+    assert.equal(option.textContent, "Meeting prep");
+    assert.match(option.attributes["data-search-dropdown-text"], /\bagenda\b/);
+  });
+
   it("starts decoding each preview when a modal opens and shares the images across pickers", () => {
     const decoded = [];
     const view = {
@@ -115,6 +125,7 @@ describe("task calendar pattern picker", () => {
     assert.match(artwork, /background-color:var\(--calendar-pattern-surface,color-mix\(in srgb,var\(--calendar-pattern-fill,var\(--color-slate-800\)\) 36%,var\(--calendar-pattern-tint,var\(--color-slate-800\)\)\)\)/);
 
     const tints = {
+      "meeting-prep": "var(--color-blue-500)",
       travelling: "var(--color-blue-400)",
       eating: "var(--color-orange-400)",
       exercise: "var(--color-green-300)",

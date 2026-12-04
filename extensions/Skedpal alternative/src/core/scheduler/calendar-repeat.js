@@ -1,0 +1,96 @@
+import {
+  CALENDAR_REPEAT_DAYS_MODE,
+  CALENDAR_REPEAT_IMMEDIATE_MODE,
+  CALENDAR_REPEAT_MAX_DAYS,
+  CALENDAR_REPEAT_TITLE_MATCH,
+  CALENDAR_REPEAT_UNIT
+} from "../constants.js";
+import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY, MS_PER_DAY } from "../../constants.js";
+import { startOfDay } from "./date-utils.js";
+
+function normalizeEventTitle(title) {
+  return String(title ?? "").normalize("NFKC").replace(/[‐‑‒–—―−]/gu, "-")
+    .replace(/\s*-\s*/gu, " - ").replace(/\s+/gu, " ").trim().toLowerCase();
+}
+
+function getCalendarRepeatSource(repeat) {
+  const { calendarId, seriesId } = repeat;
+  if (repeat.matchMode !== CALENDAR_REPEAT_TITLE_MATCH) {return seriesId ? { calendarId, seriesId } : null;}
+  const matchTitle = String(repeat.matchTitle ?? "").trim();
+  return matchTitle ? { calendarId, matchMode: CALENDAR_REPEAT_TITLE_MATCH, matchTitle } : null;
+}
+
+export function getCalendarRepeatTiming(repeat) {
+  if (repeat.timing === CALENDAR_REPEAT_IMMEDIATE_MODE) {
+    return { timing: CALENDAR_REPEAT_IMMEDIATE_MODE, daysBefore: 0 };
+  }
+  const daysBefore = Math.min(CALENDAR_REPEAT_MAX_DAYS, Math.max(1, Math.floor(Number(repeat.daysBefore) || 1)));
+  return { timing: CALENDAR_REPEAT_DAYS_MODE, daysBefore };
+}
+
+export function getCalendarRepeatSelection(repeat) {
+  if (repeat?.unit !== CALENDAR_REPEAT_UNIT || !repeat.calendarId) {return null;}
+  const source = getCalendarRepeatSource(repeat);
+  return source ? { ...source, ...getCalendarRepeatTiming(repeat) } : null;
+}
+
+export function getCalendarSeriesKey(calendarId, seriesId) {
+  return JSON.stringify([calendarId, seriesId]);
+}
+
+function matchesTitleKeyword(titleWords, word) {
+  if (titleWords.has(word)) {return true;}
+  if (!/^[a-z]{3,}$/u.test(word)) {return false;}
+  if (!word.endsWith("s")) {return titleWords.has(`${word}s`);}
+  return /^[a-z]{2,}[^s]s$/u.test(word) && titleWords.has(word.slice(0, word.length - 1));
+}
+
+export function matchCalendarRepeatEvents(events, { calendarId, matchTitle }) {
+  const needle = normalizeEventTitle(matchTitle);
+  if (!calendarId || !needle) {return [];}
+  const keywords = needle.split(" ");
+  return events.filter((event) => {
+    if (event.calendarId !== calendarId || event.allDay || event.cancelled ||
+      event.extendedProperties?.private?.[GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY]) {return false;}
+    const title = normalizeEventTitle(event.title);
+    if (title.includes(needle)) {return true;}
+    const titleWords = new Set(title.match(/[\p{L}\p{M}\p{N}]+/gu));
+    return keywords.every((word) => matchesTitleKeyword(titleWords, word));
+  });
+}
+
+function isRepeatCacheCurrent(cache, selection) {
+  return Array.isArray(cache?.instances) && cache.calendarId === selection.calendarId &&
+    cache.seriesId === selection.seriesId &&
+    normalizeEventTitle(cache.matchTitle) === normalizeEventTitle(selection.matchTitle);
+}
+
+export function getCalendarRepeatCache(task, selection = getCalendarRepeatSelection(task.repeat)) {
+  const cache = task.calendarRepeatOccurrences;
+  return selection && isRepeatCacheCurrent(cache, selection) ? cache : null;
+}
+
+export function getCalendarRepeatOccurrenceKey(instanceId) {
+  return `calendar-event:${instanceId}`;
+}
+
+export function getCalendarRepeatWindowStart(eventStart, daysBefore) {
+  return new Date(eventStart.getTime() - daysBefore * MS_PER_DAY);
+}
+
+export function buildCalendarRepeatEntries(task, now, horizonEnd) {
+  const selection = getCalendarRepeatSelection(task.repeat);
+  const cache = getCalendarRepeatCache(task, selection);
+  if (!cache) {return [];}
+  const firstDay = startOfDay(now);
+  const fixedEnd = selection.timing === CALENDAR_REPEAT_IMMEDIATE_MODE;
+  return cache.instances.flatMap(({ id, start }) => {
+    const date = new Date(start);
+    if (!id || !Number.isFinite(date.getTime()) || date < firstDay) {return [];}
+    const occurrenceStart = fixedEnd
+      ? new Date(date.getTime() - task.durationMs)
+      : getCalendarRepeatWindowStart(date, selection.daysBefore);
+    if ((fixedEnd ? date : occurrenceStart) > horizonEnd) {return [];}
+    return [{ date, occurrenceStart, fixedEnd, sourceKey: getCalendarRepeatOccurrenceKey(id) }];
+  }).sort((left, right) => left.date - right.date);
+}

@@ -1,4 +1,5 @@
 import { TASK_REPEAT_NONE } from "../constants.js";
+import { CALENDAR_REPEAT_UNIT } from "../core/constants.js";
 
 export function syncRepeatSubtasksInOrderControl(
   repeatStore,
@@ -8,7 +9,7 @@ export function syncRepeatSubtasksInOrderControl(
   const isTaskRepeatTarget =
     repeatStore.repeatTarget === "task" || repeatStore.repeatTarget === "task-detail";
   const isRepeating =
-    repeatStore.repeatState?.unit && repeatStore.repeatState.unit !== TASK_REPEAT_NONE;
+    repeatStore.repeatState?.unit && ![TASK_REPEAT_NONE, CALENDAR_REPEAT_UNIT].includes(repeatStore.repeatState.unit);
   if (taskRepeatOrderedField) {
     taskRepeatOrderedField.classList.toggle("hidden", !isTaskRepeatTarget || !isRepeating);
   }

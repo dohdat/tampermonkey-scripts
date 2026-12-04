@@ -33,6 +33,14 @@ export const CALENDAR_TASK_PATTERNS = Object.freeze({
 });
 
 export const CALENDAR_PATTERN_SEARCH_DEBOUNCE_MS = 180;
+export const CALENDAR_REPEAT_UNIT = "calendar-event";
+export const CALENDAR_REPEAT_DAYS_MODE = "days-before";
+export const CALENDAR_REPEAT_IMMEDIATE_MODE = "right-before";
+export const CALENDAR_REPEAT_SERIES_MATCH = "series";
+export const CALENDAR_REPEAT_TITLE_MATCH = "title";
+export const CALENDAR_REPEAT_MAX_DAYS = 365;
+export const CALENDAR_REPEAT_LOOKAROUND_DAYS = 90;
+export const CALENDAR_REPEAT_PREVIEW_LIMIT = 3;
 export const CALENDAR_PATTERN_SEARCH_TERMS = Object.freeze({
   warning: "caution, hazard, danger, alert, safety",
   important: "urgent, critical, priority, must do, high priority",

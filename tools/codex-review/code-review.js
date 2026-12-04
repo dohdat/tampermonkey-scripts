@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      1.33
+// @version      1.35
 // @description  Filter GitLab merge-request lists, navigate between dashboards, and use reviewer and Codex launch tools on internal merge requests.
 // @author       Mohammad Sh + Dat Do
 // @match        https://gitlab.com/*
@@ -1393,33 +1393,29 @@ var GitLabAutoReviewers = (function () {
             '</Context>\n\n' +
 
             '<MR Comment Style>\n' +
-            'Write Example MR Comments like a real engineer reviewing a coworker\'s code.\n' +
-            '- Be very casual, friendly, direct, and natural.\n' +
-            '- Keep comments usually 3-12 sentences and under 400 words.\n' +
-            '- Sound like a teammate leaving quick GitLab feedback, not an AI reviewer.\n' +
-            '- Start every Example MR Comment with one of these first-person openings: "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I\'d suggest", "I\'m curious if", "I\'d lean toward", or "I\'d double-check".\n' +
+            'Write Example MR Comments like a quick message to a teammate.\n' +
+            '- Use simple grammar, everyday words, and short sentences. Keep exact technical names where they help.\n' +
+            '- Match the length to the issue. A small suggestion can be one sentence. For a complex issue, explain what triggers it, why the code behaves that way, and what breaks or who is affected. Use as many sentences as the author needs to follow the problem.\n' +
+            '- Start every Example MR Comment with one of these first-person openings: "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I\'d use", "I don\'t think", "I\'d keep", or "I\'d double-check".\n' +
             '- Pick the opening that fits the feedback. Never use the same opening for consecutive findings.\n' +
             '- In the first sentence, name the relevant variable, config key, function, or dependency explicitly. Use its exact identifier when available. Avoid vague references like "this", "it", or "here" when the subject has not been named. Each comment should make sense on its own.\n' +
-            '- Mention the actual concern without explaining the entire issue.\n' +
-            '- For bugs, briefly say what might break.\n' +
-            '- For missing tests, ask for the specific scenario.\n' +
-            '- For suggestions, explain what could be simplified.\n' +
-            '- For nits, keep it extremely short.\n' +
+            '- Say what you see. For a bug, say what can go wrong. If there is a clear change, ask for it directly with a question like "Can we ...?".\n' +
+            '- Ask for the specific test case if a test is missing.\n' +
             '- Avoid formal phrases like "Please ensure", "Consider implementing", "To prevent regressions", "This introduces a risk", or "This lacks coverage".\n' +
             '- Avoid corporate language, unnecessary jargon, and overly polished sentences.\n' +
             '- Do not mention P1/P2 severity inside comments.\n' +
             '- Do not exaggerate issues or sound demanding.\n' +
             '- Keep the Issue section technical and detailed. Only Example MR Comment should be casual.\n' +
             'Examples of good comments:\n' +
-            '- "I think we can share the Chip styling and keep the date check in ReleaseStatusTag. Then we only have to update the badge styles in one place."\n' +
-            '- "I feel like the incident list could get stuck loading if `loadIncidents` fails. Can we clear the loading state in the error path too?"\n' +
-            '- "I believe the Save button selector lands on the wrapper. Can we use the SUI suffix so the test clicks the button?"\n' +
-            '- "I noticed the web pod requires the notification database secret at startup even when `ORG_CLEANUP_ENABLED` is `false`. Can we verify that the secret mounts in each realm before rollout?"\n' +
-            '- "I wonder if `loadEpisode` could show stale data when the user switches episodes before the request finishes."\n' +
-            '- "I\'d suggest using `variables.borderColorWeak` for the card border so it works in dark mode too."\n' +
-            '- "I\'m curious if we still need the empty-list fallback in `loadIncidents` now that the API always returns a list."\n' +
-            '- "I\'d lean toward keeping the priority tie-breaker in `sortIncidents` so we only have one place to update the sorting rules."\n' +
-            '- "I\'d double-check what happens if someone clicks Save twice. Can we disable the button while the first request is running?"\n' +
+            '- "I think we can reuse the `Chip` styles in `ReleaseStatusTag`. The date check can stay in `ReleaseStatusTag`."\n' +
+            '- "I feel like `loadIncidents` can leave the spinner on if the request fails. Can we turn it off when there\'s an error too?"\n' +
+            '- "I believe the Save button selector points to the wrapper. Can we use the SUI suffix so the test clicks the button?"\n' +
+            '- "I noticed the web pod still mounts the notification database secret when `ORG_CLEANUP_ENABLED` is `false`. The flag turns off the cleanup job, but the secret mount is always required. If a realm doesn\'t have the secret, the new web pods won\'t start there. Can we make the pod require the secret only when cleanup is on?"\n' +
+            '- "I wonder if `loadEpisode` can show the wrong episode when I switch before the first request finishes. The first request can finish after the second one. If both responses update the page, the late response can replace the data for the episode I just picked. Can we only use the response from the latest request and add a test for that?"\n' +
+            '- "I\'d use `variables.borderColorWeak` for the card border so it works in dark mode too."\n' +
+            '- "I don\'t think `loadIncidents` needs the empty-list fallback if the API always returns a list. Can we remove it?"\n' +
+            '- "I\'d keep the priority tie-breaker in `sortIncidents` so we only change the sort order in one place."\n' +
+            '- "I\'d double-check what happens if I click Save twice. Can we disable Save until the request finishes?"\n' +
             '</MR Comment Style>\n\n' +
 
             '<Output Format>\n' +
@@ -1446,7 +1442,7 @@ var GitLabAutoReviewers = (function () {
             '> Expected: ...\n' +
             '> Actual: ...\n\n' +
             'Example MR Comment:\n' +
-            '> I think we need to clear the loading state when `loadIncidents` fails. Otherwise the spinner can stay up indefinitely.\n\n' +
+            '> I think `loadIncidents` leaves the spinner on when the request fails. Can we turn it off when there\'s an error too?\n\n' +
             'Rules:\n' +
             '- Every finding must include an explicit lines line exactly like `Lines: 123-128`.\n' +
             '- Every finding must include an exact clickable file link with a concrete line number.\n' +

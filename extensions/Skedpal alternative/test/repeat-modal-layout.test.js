@@ -40,10 +40,18 @@ describe("custom recurrence modal layout", () => {
     assert.deepEqual(switches, ["task-repeat-subtasks-in-order", "task-suppress-missed-repeat-notifications"]);
   });
 
-  it("keeps a fixed panel height and hides the form scrollbar", () => {
+  it("fades in at a fixed size and position and hides the form scrollbar", () => {
     const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
-    assert.match(styles, /#repeat-modal \.task-modal__panel\{[^}]*;height:/);
+    const panel = styles.match(/#repeat-modal>\.task-modal__panel\{([^}]+)\}/)?.[1] || "";
+    assert.match(panel, /--modal-start-offset:0px;/);
+    assert.match(panel, /height:calc\(var\(--space-25\) \+ var\(--space-4\)\)/);
     assert.match(styles, /#task-repeat-custom\{scrollbar-width:none\}/);
+  });
+
+  it("keeps calendar recurrence feedback below the controls in the options column", () => {
+    const markup = readRepeatModal("index.html");
+    const [, options] = markup.split('data-test-skedpal="repeat-ending">');
+    assert.match(options, /data-test-skedpal="task-repeat-options"[\s\S]*data-test-skedpal="task-repeat-calendar-preview"[\s\S]*data-test-skedpal="task-repeat-calendar-status"/);
   });
 
   it("pairs the repeat end date with the shared date field icon", () => {

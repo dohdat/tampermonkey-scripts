@@ -1,5 +1,6 @@
 const SCHEDULE_PERSISTENCE_FIELDS = Object.freeze([
   "repeatAnchor",
+  "calendarRepeatOccurrences",
   "scheduledInstances",
   "scheduledStart",
   "scheduledEnd",

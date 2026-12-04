@@ -156,8 +156,163 @@ const {
   syncSubsectionRepeatLabel
 } = repeat;
 const { openTaskDetailRepeatModal } = await import("../src/ui/repeat-task-detail.js");
+const { state } = await import("../src/ui/state/page-state.js");
 
 describe("repeat utils", () => {
+  it("round-trips calendar prep rules and shows known matches before refreshing", async () => {
+    const modal = domRefs.repeatModal;
+    const previousQuery = modal.querySelector;
+    const previousOwnerDocument = modal.ownerDocument;
+    const previousChrome = globalThis.chrome;
+    const previousSettings = state.settingsCache;
+    const previousEvents = state.calendarExternalEvents;
+    const previousTasks = state.tasksCache;
+    const fieldIds = [
+      "task-repeat-calendar-option", "repeat-interval-label", "repeat-ending-title", "repeat-ending-choices",
+      "task-repeat-calendar-section", "task-repeat-calendar-match-mode", "task-repeat-calendar-event-field",
+      "task-repeat-calendar-series", "task-repeat-calendar-title-fields", "task-repeat-calendar-source",
+      "task-repeat-calendar-title", "task-repeat-calendar-preview", "task-repeat-calendar-preview-status",
+      "task-repeat-calendar-preview-list", "task-repeat-calendar-timing", "task-repeat-calendar-days-field",
+      "task-repeat-calendar-days", "task-repeat-calendar-status"
+    ];
+    const fields = new Map(fieldIds.map((id) => [id, new FakeElement()]));
+    modal.querySelector = (selector) => fields.get(selector.match(/"([^"]+)"/)?.[1]);
+    const series = fields.get("task-repeat-calendar-series");
+    const calendar = fields.get("task-repeat-calendar-source");
+    const preview = fields.get("task-repeat-calendar-preview-list");
+    for (const node of [series, calendar, preview]) {
+      node.ownerDocument = { createElement: (tag) => new FakeElement(tag) };
+      node.replaceChildren = (...children) => {node.children = children;};
+    }
+    const timing = fields.get("task-repeat-calendar-timing");
+    const days = fields.get("task-repeat-calendar-days");
+    const mode = fields.get("task-repeat-calendar-match-mode");
+    const title = fields.get("task-repeat-calendar-title");
+    const previewStatus = fields.get("task-repeat-calendar-preview-status");
+    const earlier = new Date(Date.now() - 3_600_000).toISOString();
+    const upcoming = new Date(Date.now() + 3_600_000).toISOString();
+    const later = new Date(Date.now() + 7_200_000).toISOString();
+    days.reportValidity = () => true;
+    state.settingsCache = { googleCalendarIds: ["cal"] };
+    globalThis.chrome = { runtime: { sendMessage: async (request) => {
+      if (request.type === "calendar-list") {return { ok: true, calendars: [{ id: "cal", summary: "Work" }] };}
+      assert.equal(request.type, "calendar-events");
+      assert.deepEqual(request.calendarIds, ["cal"]);
+      return { ok: true, events: [
+        { calendarId: "cal", recurringEventId: "demo", title: "Demo", start: upcoming },
+        { calendarId: "cal", recurringEventId: "demo", title: "Demo", start: later },
+        { calendarId: "cal", title: "AIDD: Incidents, Watch & Nanny – Sprint Demos", start: upcoming }
+      ] };
+    } } };
+
+    const cleanup = registerRepeatEventHandlers();
+    try {
+      repeatStore.repeatTarget = "task";
+      repeat.setRepeatDraftFromSelection({ type: "custom", unit: "calendar-event" });
+      openRepeatModal();
+      assert.equal(domRefs.repeatModalSaveBtn.disabled, true);
+      await Promise.resolve();
+      assert.equal(series.children.length, 2);
+      series.value = series.children[1].value;
+      series._handlers.change();
+      assert.equal(domRefs.repeatModalSaveBtn.disabled, false);
+      days.value = "3";
+      days._handlers.input();
+      const offset = buildRepeatFromState();
+      assert.equal(offset.calendarId, "cal");
+      assert.equal(offset.seriesId, "demo");
+      assert.equal(getRepeatSummary(offset), "Up to 3 days before Demo");
+      repeat.setRepeatDraftFromSelection({ ...offset, timing: "hours-before", daysBefore: 0, hoursBefore: 2.25 });
+      assert.equal(timing.value, "days-before");
+      assert.equal(Number(days.value), 1);
+      const migrated = buildRepeatFromState();
+      assert.equal(migrated.timing, "days-before");
+      assert.equal(migrated.daysBefore, 1);
+      assert.equal(migrated.hoursBefore, undefined);
+      timing.value = "right-before";
+      timing._handlers.change();
+      const immediate = buildRepeatFromState();
+      assert.equal(immediate.daysBefore, 0);
+      assert.equal(getRepeatSummary(immediate), "Right before Demo");
+      repeat.setRepeatDraftFromSelection(immediate);
+      assert.equal(timing.value, "right-before");
+      assert.equal(series.value, series.children[1].value);
+      await Promise.resolve();
+
+      mode.value = "title";
+      mode._handlers.change();
+      assert.equal(domRefs.repeatModalSaveBtn.disabled, true);
+      title.value = "Incident Sprint Demos";
+      title._handlers.input();
+      assert.equal(domRefs.repeatModalSaveBtn.disabled, false);
+      assert.equal(preview.children.length, 1);
+      assert.match(preview.children[0].textContent, /Sprint Demos$/);
+      const rule = buildRepeatFromState();
+      assert.equal(rule.matchMode, "title");
+      assert.equal(rule.calendarId, "cal");
+      assert.equal(rule.matchTitle, title.value);
+      assert.equal(rule.seriesId, undefined);
+      assert.equal(getRepeatSummary(rule), "Right before Incident Sprint Demos");
+      repeat.setRepeatDraftFromSelection(rule);
+      assert.equal(mode.value, "title");
+      assert.equal(title.value, rule.matchTitle);
+
+      closeRepeatModal();
+      state.calendarExternalEvents = [{ calendarId: "cal", title: "Design Review", start: upcoming }];
+      let refresh;
+      globalThis.chrome.runtime.sendMessage = (request) => request.type === "calendar-list"
+        ? Promise.resolve({ ok: true, calendars: [{ id: "cal", summary: "Work" }] })
+        : new Promise((resolve) => {refresh = resolve;});
+      const task = {
+        id: "demo-prep",
+        repeat: rule,
+        calendarRepeatOccurrences: {
+          calendarId: "cal", matchTitle: rule.matchTitle,
+          instances: [{ id: "past-demo", start: earlier }, { id: "next-demo", start: upcoming }]
+        }
+      };
+      openTaskDetailRepeatModal(task);
+      assert.equal(preview.children.length, 1, "the saved future match is visible on open");
+      assert.equal(previewStatus.textContent, "");
+
+      title.value = "unrelated event";
+      title._handlers.input();
+      assert.equal(preview.children.length, 0);
+      assert.match(previewStatus.textContent, /Checking for upcoming matches/);
+      title.value = "design review";
+      title._handlers.input();
+      assert.match(preview.children[0].textContent, /Design Review$/);
+
+      title.value = rule.matchTitle;
+      title._handlers.input();
+      refresh({ ok: true, events: [{ calendarId: "cal", title: "Updated Incidents: Watch & Nanny - Sprint Demos", start: later }] });
+      await Promise.resolve();
+      assert.equal(preview.children.length, 1);
+      assert.match(preview.children[0].textContent, /Updated Incidents: Watch & Nanny - Sprint Demos$/);
+
+      closeRepeatModal();
+      modal.ownerDocument = { getElementById: (id) => id === "task-id" ? { value: task.id } : null };
+      state.tasksCache = [task];
+      repeatStore.repeatTarget = "task";
+      repeat.setRepeatDraftFromSelection(rule);
+      openRepeatModal();
+      assert.equal(preview.children.length, 1, "the task editor also shows the saved match immediately");
+      refresh({ ok: true, events: [] });
+      await Promise.resolve();
+      assert.equal(preview.children.length, 0);
+      assert.match(previewStatus.textContent, /No upcoming events match/);
+    } finally {
+      closeRepeatModal();
+      cleanup();
+      modal.querySelector = previousQuery;
+      modal.ownerDocument = previousOwnerDocument;
+      globalThis.chrome = previousChrome;
+      state.settingsCache = previousSettings;
+      state.calendarExternalEvents = previousEvents;
+      state.tasksCache = previousTasks;
+    }
+  });
+
   beforeEach(() => {
     global.document = {
       createElement: (tag) => new FakeElement(tag),

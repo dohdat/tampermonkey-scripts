@@ -55,7 +55,20 @@ function shouldUseAvailabilityAwareRepeatMetrics(task, timeMaps = []) {
   return Array.isArray(timeMaps) && timeMaps.length > 0;
 }
 
-function hasSchedulableTimeMapDate(task, entry, timeMaps, holidayDateSet) {
+function hasDateInPrepWindow(task, entry, timeMaps, holidayDateSet, windowStart, windowEnd) {
+  const firstTime = Math.max(windowStart, entry.occurrenceStart);
+  const lastTime = Math.min(windowEnd, entry.date.getTime() - 1);
+  if (firstTime > lastTime) {return false;}
+  for (let day = startOfDay(new Date(firstTime)); day <= lastTime; day = addDays(day, 1)) {
+    if (hasTaskTimeMapRuleOnDate(task, day, timeMaps, holidayDateSet)) {return true;}
+  }
+  return false;
+}
+
+function hasSchedulableTimeMapDate(task, entry, timeMaps, holidayDateSet, windowStart, windowEnd) {
+  if (entry?.fixedEnd === false && entry.occurrenceStart) {
+    return hasDateInPrepWindow(task, entry, timeMaps, holidayDateSet, windowStart, windowEnd);
+  }
   const occurrenceDate = entry?.cycleStart || entry?.date;
   if (!(occurrenceDate instanceof Date) || Number.isNaN(occurrenceDate.getTime())) {
     return false;
@@ -68,7 +81,8 @@ function isIncompleteOccurrence(task, normalized, completedStore, entry, index) 
     normalized.id || normalized.taskId || task.id,
     entry.date,
     index,
-    entry.occurrenceIndex
+    entry.occurrenceIndex,
+    entry.sourceKey
   );
   return !isOccurrenceCompleted(completedStore, entry.date, normalized.repeat, occurrenceId);
 }
@@ -86,7 +100,7 @@ function getAvailabilityAwareExpectedOccurrenceCount(
   const completedStore = buildCompletedOccurrenceStore(task.completedOccurrences);
   return getOccurrenceEntries(task, now, horizonEnd, allTasks)
     .filter((entry, index) =>
-      hasSchedulableTimeMapDate(task, entry, timeMaps, holidayDateSet) &&
+      hasSchedulableTimeMapDate(task, entry, timeMaps, holidayDateSet, now, horizonEnd) &&
       isIncompleteOccurrence(task, normalized, completedStore, entry, index)
     ).length;
 }
@@ -107,7 +121,7 @@ function getAvailabilityAwareDueOccurrenceCount(
   const completedStore = buildCompletedOccurrenceStore(task.completedOccurrences);
   return getOccurrenceEntries(task, effectiveStart, windowEnd, allTasks)
     .filter((entry, index) => {
-      if (!hasSchedulableTimeMapDate(task, entry, timeMaps, holidayDateSet)) {
+      if (!hasSchedulableTimeMapDate(task, entry, timeMaps, holidayDateSet, effectiveStart, windowEnd)) {
         return false;
       }
       const dueDate = resolveOccurrenceDueDate(normalized.repeat, entry.date, windowEnd);

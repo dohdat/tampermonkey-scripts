@@ -136,6 +136,8 @@ function compareProtectedDeadline(a, b) {
 
 export function compareCandidateOrder(a, b) {
   const comparisons = [
+    // Calendar prep with a fixed end has one usable slot. Reserve it before movable work.
+    () => compareNumeric(Number(Boolean(b.fixedCalendarPrepEnd)), Number(Boolean(a.fixedCalendarPrepEnd))),
     // A task-specific TimeMap is a hard availability constraint. Keep work
     // with less usable time ahead of flexible, movable work.
     () => compareConstrainedAvailability(a, b),

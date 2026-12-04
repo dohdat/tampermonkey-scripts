@@ -1,7 +1,7 @@
 import { createTippyStub } from "./support/tippy-stub.js";
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
-import { CALENDAR_TASK_PATTERNS } from "../src/core/constants.js";
+import { CALENDAR_REPEAT_TITLE_MATCH, CALENDAR_REPEAT_UNIT, CALENDAR_TASK_PATTERNS } from "../src/core/constants.js";
 
 class FakeClassList {
   constructor() {
@@ -604,6 +604,26 @@ describe("global search", () => {
     assert.deepStrictEqual(matches.map((entry) => entry.id).sort(), patterns.map((pattern) => `task:${pattern}`).sort());
     const completed = filterGlobalSearchEntries(entries, "", 40, { ...filters, completed: "any" });
     assert.deepStrictEqual(completed.map((entry) => entry.id), ["task:completed"]);
+  });
+
+  it("finds calendar event repeats regardless of matching method or scheduling status", () => {
+    const repeat = { type: "custom", unit: CALENDAR_REPEAT_UNIT, calendarId: "work" };
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        { id: "series", title: "Series prep", repeat: { ...repeat, seriesId: "event-series" } },
+        {
+          id: "title",
+          title: "Title prep",
+          repeat: { ...repeat, matchMode: CALENDAR_REPEAT_TITLE_MATCH, matchTitle: "Sprint Demos" },
+          scheduledStart: "2026-12-04T00:00:00.000Z"
+        },
+        { id: "weekly", title: "Weekly task", repeat: { type: "custom", unit: "week" } },
+        { id: "pattern", title: "Calendar pattern only", calendarPattern: "warning" }
+      ]
+    });
+
+    const matches = filterGlobalSearchEntries(entries, "", 40, { moreOptions: ["calendar-event-repeat"] });
+    assert.deepStrictEqual(matches.map((entry) => entry.id).sort(), ["task:series", "task:title"]);
   });
 
   it("filters task results by selected filter values", () => {
@@ -3490,10 +3510,11 @@ describe("global search", () => {
     assert.strictEqual(findFilterGroup(filters, "subsection"), null);
     assert.ok(matchCount.classList.contains("hidden"));
 
-    assert.ok(
-      findAllByTestAttr(filters, "global-search-filter-category-label")
-        .some((node) => node.textContent === "Schedule")
-    );
+    const scheduleGroup = findAllByTestAttr(filters, "global-search-filter-group")
+      .find((node) => node.attributes["data-global-search-filter-category"] === "moreOptions:Schedule");
+    const calendarEventOption = findAllByTestAttr(scheduleGroup, "global-search-filter-option")
+      .find((node) => node.dataset.globalSearchFilterValue === "calendar-event-repeat");
+    assert.strictEqual(findByTestAttr(calendarEventOption, "global-search-filter-option-text")?.textContent, "Calendar event");
     const attachmentsOption = findAllByTestAttr(filters, "global-search-filter-option")
       .find((node) =>
         node.dataset.globalSearchFilter === "moreOptions" &&

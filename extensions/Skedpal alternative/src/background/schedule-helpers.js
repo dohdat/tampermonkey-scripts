@@ -106,7 +106,8 @@ export function getDueOccurrenceCount(task, now, horizonDays, allTasks = null) {
       normalized.id || normalized.taskId || task.id,
       date,
       index,
-      entry.occurrenceIndex
+      entry.occurrenceIndex,
+      entry.sourceKey
     );
     const dueDate = resolveOccurrenceDueDate(normalized.repeat, date, windowEnd);
     if (dueDate > windowEnd) {return false;}

@@ -1,7 +1,7 @@
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 
-import { TASK_CARD_MISSED_COLOR, TASK_CARD_WARNING_COLOR } from "../src/ui/constants.js";
+import { TASK_CARD_MISSED_COLOR, TASK_CARD_WARNING_COLOR, outOfRangeIconSvg } from "../src/ui/constants.js";
 import {
   buildTaskDueReminderBadge,
   buildTaskScheduleGroupBadge,
@@ -69,6 +69,67 @@ describe("task card summary", () => {
   it("returns null when no summary content is available", () => {
     const row = buildTaskSummaryRow({ id: "t1" });
     assert.strictEqual(row, null);
+  });
+
+  it("shows whether a linked calendar repeat has been checked and whether a match was found", () => {
+    const now = new Date(2026, 11, 4, 9);
+    const repeat = { unit: "calendar-event", calendarId: "work", matchMode: "title", matchTitle: "Sprint Demos" };
+    const task = { id: "prep", repeat };
+    const label = () => buildTaskSummaryRow(task, { now }).children[0];
+    assert.strictEqual(label().dataset.testSkedpal, "task-summary-calendar-repeat");
+    assert.strictEqual(label().textContent, "Calendar not checked");
+    assert.match(label().attributes["data-skedpal-tooltip"], /Reschedule Now/);
+
+    task.calendarRepeatOccurrences = { calendarId: "work", matchTitle: "Sprint Demos", instances: [] };
+    const noMatch = label();
+    assert.strictEqual(noMatch.attributes["aria-label"], "No match in range");
+    assert.strictEqual(noMatch.attributes.role, "img");
+    assert.match(noMatch.innerHTML, /data-test-skedpal="calendar-no-match-cross"/);
+    assert.notStrictEqual(noMatch.innerHTML, outOfRangeIconSvg);
+    assert.strictEqual(noMatch.style.color, TASK_CARD_WARNING_COLOR);
+    assert.match(noMatch.attributes["data-skedpal-tooltip"], /No matching calendar event/);
+    task.calendarRepeatOccurrences.refreshFailed = true;
+    assert.strictEqual(label().textContent, "Calendar check failed");
+    task.repeat = { ...repeat, matchTitle: "Another meeting" };
+    assert.strictEqual(label().textContent, "Calendar not checked");
+  });
+
+  it("shows the next event and the prep placement for that event", () => {
+    const now = new Date(2026, 11, 4, 9);
+    const eventStart = new Date(2026, 11, 15, 10, 15);
+    const prepStart = new Date(2026, 11, 14, 9);
+    const prepEnd = new Date(2026, 11, 14, 10);
+    const occurrenceId = "prep-calendar-event:demo";
+    const task = {
+      id: "prep",
+      repeat: { unit: "calendar-event", calendarId: "work", seriesId: "sprint-demos", daysBefore: 1 },
+      calendarRepeatOccurrences: {
+        calendarId: "work", seriesId: "sprint-demos",
+        instances: [{ id: "demo", start: eventStart.toISOString() }]
+      },
+      scheduledInstances: [{ occurrenceId: "different-match", start: prepStart.toISOString(), end: prepEnd.toISOString() }],
+      scheduledStart: prepStart.toISOString()
+    };
+    let row = buildTaskSummaryRow(task, { now });
+    assert.match(row.children[0].textContent, /^Match .* · Not scheduled$/);
+    assert.strictEqual(row.children.length, 1);
+
+    task.scheduledInstances[0].occurrenceId = occurrenceId;
+    row = buildTaskSummaryRow(task, { now });
+    const prepTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(prepStart);
+    assert.strictEqual(row.children[0].textContent, prepTime);
+    assert.strictEqual(row.children[0].dataset.testSkedpal, "task-summary-scheduled-time");
+    assert.match(row.children[0].attributes["data-skedpal-tooltip"], /^Match .* · Prep /);
+    assert.strictEqual(row.children[1].dataset.testSkedpal, "task-summary-view-calendar");
+    assert.strictEqual(row.children[1].dataset.viewCalendarOccurrenceId, occurrenceId);
+
+    task.calendarRepeatOccurrences.refreshFailed = true;
+    row = buildTaskSummaryRow(task, { now });
+    assert.strictEqual(row.children[0].textContent, prepTime);
+    assert.match(row.children[0].attributes["data-skedpal-tooltip"], /^Last match /);
+    task.completedOccurrences = [{ occurrenceId, occurrenceDate: prepStart.toISOString() }];
+    row = buildTaskSummaryRow(task, { now });
+    assert.match(row.children[0].textContent, /Prep done$/);
   });
 
   it("formats due reminder labels for deadlines within three days", () => {

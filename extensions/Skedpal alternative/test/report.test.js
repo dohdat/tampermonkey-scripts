@@ -27,6 +27,7 @@ const {
   getUniqueAvailabilityMinutes
 } = await import("../src/ui/report.js");
 const { sumIntervalsMinutes } = await import("../src/ui/report-timemap-helpers.js");
+const { buildTaskReportMetrics } = await import("../src/ui/report-repeat-metrics.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const {
   CALENDAR_EVENTS_CACHE_PREFIX,
@@ -53,6 +54,25 @@ function buildBufferedRange(range) {
 describe("report", () => {
   beforeEach(() => {
     state.tasksTimeMapsCache = [];
+  });
+
+  it("counts calendar prep when only the preceding day has a TimeMap", () => {
+    const friday = new Date(2026, 11, 4, 8);
+    const saturday = new Date(2026, 11, 5, 10);
+    const task = {
+      id: "prep", durationMin: 30, timeMapIds: ["work"],
+      repeat: { type: "custom", unit: "calendar-event", calendarId: "work", seriesId: "demo", daysBefore: 1 },
+      calendarRepeatOccurrences: {
+        calendarId: "work", seriesId: "demo", instances: [{ id: "meeting", start: saturday.toISOString() }]
+      }
+    };
+    const timeMaps = [{ id: "work", rules: [{ day: friday.getDay(), startTime: "14:00", endTime: "17:00" }] }];
+    assert.deepStrictEqual(buildTaskReportMetrics(task, friday, { schedulingHorizonDays: 1 }, [task], timeMaps), {
+      expectedCount: 1, missedLastRun: 0
+    });
+    assert.deepStrictEqual(buildTaskReportMetrics(task, new Date(2026, 11, 5, 12), { schedulingHorizonDays: 1 }, [task], timeMaps), {
+      expectedCount: 0, missedLastRun: 1
+    });
   });
 
   it("ranks missed tasks by missed percentage then priority", () => {

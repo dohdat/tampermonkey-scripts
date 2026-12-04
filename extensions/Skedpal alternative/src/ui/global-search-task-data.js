@@ -1,4 +1,5 @@
 import { TASK_REPEAT_NONE } from "../constants.js";
+import { CALENDAR_REPEAT_UNIT } from "../core/constants.js";
 import { normalizeTaskCalendarPattern } from "../core/task-calendar-pattern.js";
 import { hasAnyTaskTimeMapOverride, hasTaskTimeMapTitleOverride } from "./tasks/task-timemap-overrides-state.js";
 import { getTaskLinkCount } from "./tasks/task-links.js";
@@ -46,6 +47,7 @@ export function getGlobalSearchTaskData(task = {}) {
     hasTimeMapOverrides: hasAnyTaskTimeMapOverride(task.timeMapOverrides),
     hasTimeMapTitleOverrides: hasTaskTimeMapTitleOverride(task.timeMapOverrides),
     recurring: Boolean(task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE),
+    calendarEventRepeat: task.repeat?.unit === CALENDAR_REPEAT_UNIT,
     skipMissedRepeatAlerts: Boolean(task.suppressMissedRepeatNotifications),
     startsInFuture: isStartFromNotToday(task.startFrom, new Date()),
     subtaskParentId: String(task.subtaskParentId || "").trim(),

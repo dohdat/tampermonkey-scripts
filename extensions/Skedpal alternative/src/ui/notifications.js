@@ -127,7 +127,7 @@ function getUnreadNotificationCount() {
 
 const isNotificationsViewActive = () => domRefs.appShell?.dataset?.activeView === "notifications";
 
-function getNeedsSchedulingAffectedTasks() {
+function getNeedsSchedulingAffectedTasks(taskRows) {
   const noticeCount = Number(state.needsSchedulingNoticeCount) || 0;
   if (noticeCount <= 0) {return [];}
   const counts = getScheduleSummaryCounts(state.tasksCache, {
@@ -135,10 +135,13 @@ function getNeedsSchedulingAffectedTasks() {
     schedulingHorizonDays: state.settingsCache.schedulingHorizonDays,
     settings: state.settingsCache
   });
+  const occurrenceAlertTaskIds = new Set(taskRows
+    .filter((row) => row.firstOccurrenceUnscheduled)
+    .map((row) => row.id));
   return filterActionableNeedsSchedulingTasks(counts.unscheduledTasks, {
     allTasks: state.tasksCache,
     settings: state.settingsCache
-  }).map((task) => ({
+  }).filter((task) => !occurrenceAlertTaskIds.has(task.id)).map((task) => ({
     id: task.id,
     title: task.title,
     sectionId: task.section,
@@ -146,8 +149,8 @@ function getNeedsSchedulingAffectedTasks() {
   }));
 }
 
-function buildNeedsSchedulingNotificationItem() {
-  const affectedTasks = getNeedsSchedulingAffectedTasks();
+function buildNeedsSchedulingNotificationItem(taskRows) {
+  const affectedTasks = getNeedsSchedulingAffectedTasks(taskRows);
   const noticeCount = Number(state.needsSchedulingNoticeCount) || 0;
   const hasLoadedTasks = Array.isArray(state.tasksCache) && state.tasksCache.length > 0;
   const count = affectedTasks.length || (hasLoadedTasks ? 0 : noticeCount);
@@ -204,7 +207,7 @@ function hideDuplicateTaskIssueBanner(tab = state.notificationCenterTab) {
 
 function getNotificationCenterItems(taskRows = []) {
   const items = getOverdueReminderEntries().filter((entry) => entry.id === "reminder-summary");
-  const needsSchedulingItem = buildNeedsSchedulingNotificationItem();
+  const needsSchedulingItem = buildNeedsSchedulingNotificationItem(taskRows);
   if (needsSchedulingItem) {
     items.unshift(needsSchedulingItem);
   }

@@ -189,13 +189,18 @@ function isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now) {
   return comparisonDate instanceof Date && !Number.isNaN(comparisonDate.getTime()) && comparisonDate < now;
 }
 
-function buildCandidateOccurrenceId(task, normalized, occurrenceDate, index, occurrenceIndex) {
+function buildCandidateOccurrenceId(task, normalized, entry, index) {
   return buildOccurrenceId(
     normalized.id || normalized.taskId || task.id,
-    occurrenceDate,
+    entry.date,
     index,
-    occurrenceIndex
+    entry.occurrenceIndex,
+    entry.sourceKey
   );
+}
+
+function resolveCandidateOccurrenceStart(repeat, entry, isRepeating) {
+  return entry.occurrenceStart || (isRepeating ? resolveOccurrenceStart(repeat, entry.date) : null);
 }
 
 function buildScheduleCandidate({
@@ -210,12 +215,12 @@ function buildScheduleCandidate({
   hierarchyRank
 }) {
   const occurrenceDate = entry.date;
-  const occurrenceId = buildCandidateOccurrenceId(task, normalized, occurrenceDate, index, entry.occurrenceIndex);
+  const occurrenceId = buildCandidateOccurrenceId(task, normalized, entry, index);
   if (isOccurrenceCompleted(completedOccurrences, occurrenceDate, normalized.repeat, occurrenceId)) {
     return null;
   }
   const isRepeating = normalized.repeat && normalized.repeat.type !== "none";
-  const occurrenceStart = isRepeating ? resolveOccurrenceStart(normalized.repeat, occurrenceDate) : null;
+  const occurrenceStart = resolveCandidateOccurrenceStart(normalized.repeat, entry, isRepeating);
   const schedulingDeadline = isRepeating
     ? resolveWeeklyAnyDeadline(normalized.repeat, occurrenceDate, horizonEnd)
     : occurrenceDate;
@@ -229,7 +234,8 @@ function buildScheduleCandidate({
   ));
   const candidate = {
     ...normalized,
-    hasExplicitDeadline,
+    hasExplicitDeadline: hasExplicitDeadline || Boolean(entry.sourceKey),
+    fixedCalendarPrepEnd: Boolean(entry.fixedEnd),
     isOverdue: isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now),
     isRepeating,
     repeatWindowDays: isRepeating ? computeRepeatWindowDays(occurrenceStart || earliestStart, schedulingDeadline) : 0,
@@ -333,7 +339,8 @@ function placeTaskInSingleSlot(task, freeSlots, now, options = {}) {
     const slot = slots[i];
     if (!task.timeMapIds.includes(slot.timeMapId)) {continue;}
     const rawStartMs = Math.max(slot.start.getTime(), now.getTime(), task.startFrom.getTime());
-    const slotStartMs = alignStartToSchedulingStep(rawStartMs);
+    const slotStartMs = task.fixedCalendarPrepEnd ? deadlineMs - task.durationMs : alignStartToSchedulingStep(rawStartMs);
+    if (slotStartMs < rawStartMs) {continue;}
     const slotEndLimitMs = Math.min(slot.end.getTime(), deadlineMs);
     const availableMs = slotEndLimitMs - slotStartMs;
     const cappedAvailableMs = getZoneLimitedAvailableMs(task, slotStartMs, availableMs, options);
@@ -432,7 +439,7 @@ function placeTaskInMultipleSlots(task, freeSlots, now, options = {}) {
 }
 
 function attemptPlaceTaskInSlots(task, freeSlots, now, options = {}) {
-  const requireSingleBlock = Boolean(options.requireSingleBlock);
+  const requireSingleBlock = options.requireSingleBlock || task.fixedCalendarPrepEnd;
   if (requireSingleBlock) {
     return placeTaskInSingleSlot(task, freeSlots, now, options);
   }

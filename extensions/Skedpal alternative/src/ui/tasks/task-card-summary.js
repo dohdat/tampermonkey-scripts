@@ -16,6 +16,7 @@ import { themeColors } from "../theme.js";
 import { state } from "../state/page-state.js";
 import { getLocalDateKey } from "../utils.js";
 import { isTaskInactive } from "../../core/task-state.js";
+import { getTaskCalendarRepeatStatus } from "./task-card-calendar-repeat.js";
 
 const taskSummaryDateFormatter = new Intl.DateTimeFormat(undefined, {
   weekday: "short", month: "short", day: "numeric"
@@ -144,9 +145,10 @@ function buildSummaryIcon({ tooltip, testId, iconSvg, color, ariaLabel = "", dat
   return icon;
 }
 
-function appendScheduledTime(summaryRow, scheduledTimeLabel) {
+function appendScheduledTime(summaryRow, scheduledTimeLabel, tooltip = "") {
   const scheduledTime = document.createElement("span");
   scheduledTime.setAttribute("data-test-skedpal", "task-summary-scheduled-time");
+  if (tooltip) {scheduledTime.setAttribute("data-skedpal-tooltip", tooltip);}
   scheduledTime.textContent = scheduledTimeLabel;
   summaryRow.appendChild(scheduledTime);
 }
@@ -194,6 +196,36 @@ function buildViewCalendarButton(task, scheduledDate) {
   return viewCalendarBtn;
 }
 
+function appendCalendarRepeatSummary(summaryRow, task, status) {
+  if (status.scheduledStart) {
+    appendScheduledTime(summaryRow, status.label, status.tooltip);
+    return buildViewCalendarButton(task, status.scheduledStart);
+  }
+  if (status.variant === "no-match") {
+    summaryRow.appendChild(buildSummaryIcon({
+      tooltip: status.tooltip,
+      testId: "task-summary-calendar-repeat",
+      iconSvg: `<svg aria-hidden="true" data-test-skedpal="calendar-no-match-icon" viewBox="0 0 14 14"
+        width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+        <rect data-test-skedpal="calendar-no-match-frame" x="1.5" y="2.5" width="11" height="10" rx="2"></rect>
+        <path data-test-skedpal="calendar-no-match-header" d="M4 1.5v2M10 1.5v2M1.5 5h11"></path>
+        <path data-test-skedpal="calendar-no-match-cross" d="M5 7l4 3.5M9 7l-4 3.5"></path>
+      </svg>`,
+      color: TASK_CARD_WARNING_COLOR,
+      ariaLabel: status.label
+    }));
+    return null;
+  }
+  const label = document.createElement("span");
+  label.className = "task-summary-calendar-repeat";
+  label.setAttribute("data-test-skedpal", "task-summary-calendar-repeat");
+  label.setAttribute("data-skedpal-tooltip", status.tooltip);
+  label.dataset.status = status.variant;
+  label.textContent = status.label;
+  summaryRow.appendChild(label);
+  return null;
+}
+
 function appendScheduleSummary(summaryRow, task) {
   if (!task.scheduledStart) {return null;}
   const scheduledDate = new Date(task.scheduledStart);
@@ -219,7 +251,7 @@ function getOnHoldReleaseDataset(options) {
   return null;
 }
 
-function appendOccurrenceStatusIcon(summaryRow, options) {
+function appendOccurrenceStatusIcon(summaryRow, options, task) {
   if (options.showOnHoldIcon) {
     const releaseDataset = getOnHoldReleaseDataset(options);
     const canReleaseHold = Boolean(releaseDataset);
@@ -254,7 +286,7 @@ function appendOccurrenceStatusIcon(summaryRow, options) {
   }
   if (options.showUnscheduledIcon) {
     summaryRow.appendChild(buildSummaryIcon({
-      tooltip: formatFirstUnscheduledTaskMessage(options.unscheduledOccurrenceDate),
+      tooltip: formatFirstUnscheduledTaskMessage(options.unscheduledOccurrenceDate, task.repeat),
       testId: "task-summary-unscheduled",
       iconSvg: unscheduledIconSvg,
       color: themeColors.red400
@@ -266,12 +298,12 @@ function appendOccurrenceStatusIcon(summaryRow, options) {
 
 export function buildTaskSummaryRow(task, options = {}) {
   const summaryRow = buildTaskSummaryRowElement();
-  let hasContent = false;
-  const viewCalendarBtn = appendScheduleSummary(summaryRow, task);
-  if (task.scheduledStart) {
-    hasContent = Boolean(viewCalendarBtn) || hasContent;
-  }
-  hasContent = appendOccurrenceStatusIcon(summaryRow, options) || hasContent;
+  const status = getTaskCalendarRepeatStatus(task, options.now);
+  const viewCalendarBtn = status
+    ? appendCalendarRepeatSummary(summaryRow, task, status)
+    : appendScheduleSummary(summaryRow, task);
+  let hasContent = Boolean(status || viewCalendarBtn);
+  hasContent = appendOccurrenceStatusIcon(summaryRow, options, task) || hasContent;
   if (viewCalendarBtn) {
     summaryRow.appendChild(viewCalendarBtn);
   }

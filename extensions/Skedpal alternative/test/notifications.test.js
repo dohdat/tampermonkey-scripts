@@ -643,6 +643,41 @@ describe("notifications", () => {
     assert.strictEqual(focusButton[0].dataset.subsectionId, "subsection-work");
   });
 
+  it("shows one alert for an unscheduled calendar occurrence and keeps unrelated tasks in the notice", () => {
+    const content = elements.get("notification-center-content");
+    const badge = elements.get("notification-toggle-badge");
+    const now = new Date();
+    const event = new Date(now);
+    event.setDate(event.getDate() + 1);
+    event.setHours(17, 0, 0, 0);
+    const common = { scheduleStatus: "unscheduled", lastScheduledRun: now.toISOString(), durationMin: 60, timeMapIds: [] };
+    const prep = {
+      ...common, id: "prep", title: "Sprint Demo",
+      repeat: { type: "custom", unit: "calendar-event", timing: "right-before", calendarId: "work", seriesId: "demo" },
+      calendarRepeatOccurrences: { calendarId: "work", seriesId: "demo", instances: [{ id: "event", start: event.toISOString() }] }
+    };
+    state.scheduleIssueNotificationsEnabled = true;
+    state.needsSchedulingNoticeSignature = "one-off|prep";
+    state.needsSchedulingNoticeCount = 2;
+    state.settingsCache = { sections: [], subsections: {}, schedulingHorizonDays: 14 };
+    state.tasksCache = [prep, { ...common, id: "one-off", title: "One-off", repeat: { type: "none" } }];
+
+    openNotificationCenter({ tab: "notifications" });
+    const issue = findByTestId(content, "notification-center-task-first-unscheduled");
+    const focusButton = findByTestId(content, "notification-center-item-focus-0-0");
+    const timeLabel = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(event);
+    assert.strictEqual(issue.length, 1);
+    assert.ok(issue[0].textContent.startsWith(`No available slot ending at ${timeLabel}`));
+    assert.strictEqual(focusButton[0].dataset.taskId, "one-off");
+    assert.strictEqual(findByTestId(content, "notification-center-item-focus-0-1").length, 0);
+    assert.strictEqual(badge.textContent, "2");
+
+    state.tasksCache = [prep];
+    openNotificationCenter({ tab: "notifications" });
+    assert.strictEqual(findByTestId(content, "notification-center-item-title-0").length, 0);
+    assert.strictEqual(badge.textContent, "1");
+  });
+
   it("hides needs-scheduling notices when affected tasks are dated in the future", () => {
     const OriginalDate = Date;
     const fixedNow = new OriginalDate("2026-06-29T12:00:00.000Z");

@@ -2,6 +2,7 @@ import { DEFAULT_SCHEDULING_HORIZON_DAYS } from "../../data/db.js";
 import { getUpcomingOccurrences } from "../../core/scheduler.js";
 import { addDays, endOfDay, startOfDay } from "../../core/scheduler/date-utils.js";
 import { getOccurrenceEntries } from "../../core/scheduler/occurrences.js";
+import { CALENDAR_REPEAT_IMMEDIATE_MODE, CALENDAR_REPEAT_UNIT } from "../../core/constants.js";
 import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
 import { resolveOccurrenceDueDate } from "../../background/schedule-helpers.js";
 import {
@@ -367,6 +368,9 @@ function shouldDelayForUnavailableTimeMapDay(
   holidayDateSet = new Set()
 ) {
   if (!Array.isArray(timeMaps) || !timeMaps.length) {return false;}
+  if (task.repeat?.unit === CALENDAR_REPEAT_UNIT && task.repeat.timing !== CALENDAR_REPEAT_IMMEDIATE_MODE) {
+    return false;
+  }
   if (hasTaskTimeMapRuleOnDate(task, firstDate, timeMaps, holidayDateSet)) {return false;}
   return occurrences
     .slice(1)

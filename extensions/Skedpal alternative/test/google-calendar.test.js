@@ -23,7 +23,7 @@ import {
   parseAllDayDate,
   parseGoogleEventTime
 } from "../src/background/google-calendar.js";
-import { fetchCalendarEvent } from "../src/background/google-calendar-event-fetch.js";
+import { fetchCalendarEvent, fetchCalendarSeriesInstances } from "../src/background/google-calendar-event-fetch.js";
 import { CALENDAR_COLOR_OVERRIDES } from "../src/constants.js";
 
 describe("google calendar helpers", () => {
@@ -58,6 +58,33 @@ describe("google calendar helpers", () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
     globalThis.chrome = originalChrome;
+  });
+
+  it("fetches series instances across pages and keeps moved occurrences stable", async () => {
+    installChrome();
+    const seen = [];
+    globalThis.fetch = async (url) => {
+      const request = new URL(url);
+      seen.push(request);
+      const items = request.searchParams.has("pageToken")
+        ? [{ id: "next", start: { dateTime: "2026-12-22T14:00:00Z" } }]
+        : [
+          { id: "moved", originalStartTime: { dateTime: "2026-12-07T09:00:00-05:00" }, start: { dateTime: "2026-12-08T14:00:00Z" } },
+          { id: "cancelled", status: "cancelled" },
+          { id: "all-day", start: { date: "2026-12-09" } }
+        ];
+      const nextPageToken = seen.length === 1 ? "page-two" : undefined;
+      return { ok: true, json: async () => ({ items, nextPageToken }) };
+    };
+    const result = await fetchCalendarSeriesInstances({
+      calendarId: "work/cal", seriesId: "demo", timeMin: "2026-12-01T00:00:00Z", timeMax: "2027-01-01T00:00:00Z"
+    });
+    assert.match(seen[0].pathname, /work%2Fcal\/events\/demo\/instances$/);
+    assert.equal(seen[1].searchParams.get("pageToken"), "page-two");
+    assert.deepEqual(result, [
+      { id: "demo:2026-12-07T14:00:00.000Z", start: "2026-12-08T14:00:00Z" },
+      { id: "next", start: "2026-12-22T14:00:00Z" }
+    ]);
   });
 
   it("parses all-day dates as local midnight", () => {

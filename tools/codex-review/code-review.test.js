@@ -429,8 +429,8 @@ test("buildReviewPrompt requires first-person example comments without category 
   const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
   const openingRule = prompt.split("\n").find((line) => line.includes("Start every Example MR Comment"));
   const openings = [
-    "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I'd suggest",
-    "I'm curious if", "I'd lean toward", "I'd double-check",
+    "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I'd use",
+    "I don't think", "I'd keep", "I'd double-check",
   ];
 
   assert.ok(openingRule);
@@ -448,9 +448,18 @@ test("buildReviewPrompt requires distinct adjacent comment openings and explicit
 
   assert.match(prompt, /Never use the same opening for consecutive findings\./u);
   assert.match(prompt, /In the first sentence, name the relevant variable, config key, function, or dependency explicitly\. Use its exact identifier when available\./u);
-  assert.match(prompt, /I noticed the web pod requires the notification database secret at startup even when `ORG_CLEANUP_ENABLED` is `false`\./u);
-  assert.match(prompt, /Example MR Comment:\n> I think we need to clear the loading state when `loadIncidents` fails\./u);
+  assert.match(prompt, /I noticed the web pod still mounts the notification database secret when `ORG_CLEANUP_ENABLED` is `false`\./u);
   assert.match(prompt, /neighboring Example MR Comments use different openings and that each comment names its subject in the first sentence\./u);
+});
+
+test("buildReviewPrompt asks for plain English and more detail for complex issues", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
+
+  assert.match(prompt, /Use simple grammar, everyday words, and short sentences\./u);
+  assert.match(prompt, /A small suggestion can be one sentence\./u);
+  assert.match(prompt, /For a complex issue, explain what triggers it, why the code behaves that way, and what breaks or who is affected\./u);
+  assert.match(prompt, /If a realm doesn't have the secret, the new web pods won't start there\./u);
+  assert.match(prompt, /Example MR Comment:\n> I think `loadIncidents` leaves the spinner on when the request fails\. Can we turn it off when there's an error too\?/u);
 });
 
 test("getReviewContext reads source and target branches from the merge request header", () => {

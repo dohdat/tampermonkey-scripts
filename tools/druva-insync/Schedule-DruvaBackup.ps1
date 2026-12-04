@@ -24,9 +24,10 @@ function Get-BackupWindow([datetime] $Now) {
 }
 
 function Get-NextDruvaCheck([datetime] $Now, $Window, $Status) {
+    if ($Window.IsOpen) { return $Window.MorningCheckAt }
     $next = $Now.AddHours($backupIntervalHours)
     if ($Status.Status -eq 'Idle') {
-        $expected = $Status.ObservedAt.AddHours($backupIntervalHours).AddMinutes(2)
+        $expected = $Status.ObservedAt.AddHours($backupIntervalHours)
         if ($expected -gt $Now) { $next = $expected }
     }
     if ($next -lt $Window.OvernightStartsAt) { return $next }
@@ -34,13 +35,14 @@ function Get-NextDruvaCheck([datetime] $Now, $Window, $Status) {
 }
 
 function Get-PausedCheckTime([datetime] $PausedAt, $Window) {
-    $next = $PausedAt.AddHours($nativePauseHours).AddMinutes(1)
+    # Client log timestamps are kept to the second. Check just after the native timer expires.
+    $next = $PausedAt.AddHours($nativePauseHours).AddSeconds(2)
     if ($next -lt $Window.OvernightStartsAt) { return $next }
     return $Window.MorningCheckAt
 }
 
 function Read-DruvaBackupStatus([string] $Text) {
-    $pattern = '(?m)^\[(?<time>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+\] \[(?:INFO|WARNING)\] (?:(?<pause>inSync is paused\.)|(?<paused>Failed to start scheduled backup\. client is paused\.)|(?<active>Sync started at [^\r\n]+|Backup is already running\.|Shcheduled backup triggred)|(?<idle>Finished backup cycle\.))\r?$'
+    $pattern = '(?m)^\[(?<time>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+\] \[(?:INFO|WARNING)\] (?:(?<pause>inSync is paused\.)|(?<paused>Failed to start scheduled backup\. client is paused\.)|(?<active>Sync started at [^\r\n]+|Backup is already running\.|Shcheduled backup triggred|resuming backup as pause interval expired)|(?<idle>Finished backup cycle\.))\r?$'
     $events = [regex]::Matches($Text, $pattern)
     if (!$events.Count) { return }
     $latest = $events[$events.Count - 1]
@@ -60,14 +62,17 @@ function Read-DruvaBackupStatus([string] $Text) {
 
 function Get-BackupLogState {
     $file = Get-Item -LiteralPath $clientLog -ErrorAction SilentlyContinue
-    if (!$file) { return [pscustomobject]@{ Status = 'Unknown'; Version = 'missing' } }
-    $version = '{0}/{1}' -f $file.LastWriteTimeUtc.Ticks, $file.Length
+    if (!$file) { return [pscustomobject]@{ Status = 'Unknown' } }
     # Druva rotates this log. Check the preceding file when the new one has no status entry yet.
     $previous = Get-ChildItem -LiteralPath $file.DirectoryName -Filter 'inSyncClient.*.log' -File |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     foreach ($logFile in @($file; if ($previous) { $previous })) {
-        $stream = [IO.File]::Open($logFile.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read,
-            ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try {
+            $stream = [IO.File]::Open($logFile.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read,
+                ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        } catch [IO.FileNotFoundException] {
+            continue
+        }
         try {
             $count = [int] [Math]::Min(512KB, $stream.Length)
             $bytes = New-Object byte[] $count
@@ -75,22 +80,19 @@ function Get-BackupLogState {
             $read = $stream.Read($bytes, 0, $count)
         } finally { $stream.Dispose() }
         $result = Read-DruvaBackupStatus ([Text.Encoding]::UTF8.GetString($bytes, 0, $read))
-        if ($result) {
-            $result | Add-Member NoteProperty Version $version
-            return $result
-        }
+        if ($result) { return $result }
     }
-    return [pscustomobject]@{ Status = 'Unknown'; Version = $version }
+    return [pscustomobject]@{ Status = 'Unknown' }
 }
 
 function Read-ScheduleState {
     if (Test-Path -LiteralPath $stateFile) {
         return Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json |
-            Select-Object LastPausedAt, NextCheckAt, NativePauseUntil, LastCheckedAt, LastResult, LastProbeVersion
+            Select-Object LastPausedAt, NextCheckAt, NativePauseUntil, LastCheckedAt, LastResult
     }
     return [pscustomobject]@{
         LastPausedAt = $null; NextCheckAt = $null; NativePauseUntil = $null
-        LastCheckedAt = $null; LastResult = $null; LastProbeVersion = $null
+        LastCheckedAt = $null; LastResult = $null
     }
 }
 
@@ -136,16 +138,54 @@ function Install-BackupSchedule {
     $engine = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
     $taskAction = New-ScheduledTaskAction -Execute $engine -Argument ('-NoProfile -WindowStyle Hidden -File "{0}" -Action Run' -f $installed)
     $signIn = New-ScheduledTaskTrigger -AtLogOn -User $identity
+    $sessionTriggerClass = Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskSessionStateChangeTrigger
+    $unlock = New-CimInstance -CimClass $sessionTriggerClass -ClientOnly -Property @{
+        StateChange = [uint32] 8; UserId = $identity; Enabled = $true # SessionUnlock
+    }
     $day = New-ScheduledTaskTrigger -Daily -At $now.Date.AddHours(7)
     $day.StartBoundary = $now.Date.AddHours(7).ToString('s')
     $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::FromMinutes(2)) `
         -RestartInterval ([TimeSpan]::FromMinutes(1)) -RestartCount 2
-    Register-ScheduledTask -TaskName $taskName -Action $taskAction -Trigger $signIn,$day `
+    Register-ScheduledTask -TaskName $taskName -Action $taskAction -Trigger $signIn,$unlock,$day `
         -Principal $principal -Settings $settings -Force | Out-Null
     Start-ScheduledTask -TaskName $taskName
     Get-ScheduledTaskInfo -TaskName $taskName | Select-Object NextRunTime
+}
+
+function Invoke-DruvaPause {
+    $lastError = $null
+    $firstAttemptAt = (Get-Date).AddSeconds(-1)
+    $issuedAt = $null
+    # Explorer and the agent can take a few seconds to settle after sign-in or unlocking.
+    foreach ($delay in 0, 1, 2, 4, 8, 15) {
+        if ($delay) { Start-Sleep -Seconds $delay }
+        if ((Get-BackupWindow (Get-Date)).IsOpen) { return }
+        try {
+            $status = Get-BackupLogState
+            if ($status.Status -eq 'Paused' -and $status.PausedAt -ge $firstAttemptAt) { return $status.PausedAt }
+            if ($status.Status -eq 'Idle') {
+                if ($status.ObservedAt -ge $firstAttemptAt) { return }
+                continue
+            }
+            if ($issuedAt -and (Use-DruvaMenu 'Resume Backup')) { return $issuedAt }
+
+            $attemptedAt = Get-Date
+            if (Use-DruvaMenu 'Pause Backup' -Invoke) {
+                $issuedAt = $attemptedAt
+                Start-Sleep -Milliseconds 350
+                $status = Get-BackupLogState
+                if ($status.Status -eq 'Paused' -and $status.PausedAt -ge $firstAttemptAt) { return $status.PausedAt }
+                if (Use-DruvaMenu 'Resume Backup') { return $issuedAt }
+                throw 'Druva has not confirmed the pause.'
+            }
+            $lastError = $null
+        } catch {
+            $lastError = $_
+        }
+    }
+    if ($lastError) { throw $lastError }
 }
 
 function Run-BackupSchedule {
@@ -167,32 +207,31 @@ function Run-BackupSchedule {
             (!$state.LastPausedAt -or $status.PausedAt -gt [datetime] $state.LastPausedAt)) {
             Record-Pause $state $status.PausedAt
         }
-        if ($status.Status -in @('Paused', 'Unknown') -and $state.NativePauseUntil -and
+        if ($status.Status -eq 'Paused' -and $state.NativePauseUntil -and
             $now -lt [datetime] $state.NativePauseUntil) {
             $state.NextCheckAt = (Get-PausedCheckTime ([datetime] $state.LastPausedAt) $window).ToString('o')
             $state.LastResult = 'Waiting for the current pause to expire.'
             return
         }
-        if ($status.Status -eq 'Idle' -or $status.Version -eq $state.LastProbeVersion) {
+        if ($status.Status -eq 'Idle' -and $now -lt $status.ObservedAt.AddHours($backupIntervalHours)) {
             $state.LastResult = 'Waiting for the next backup.'
             return
         }
 
-        if ((Get-BackupWindow (Get-Date)).IsOpen) { return }
         if (!(Get-Command Use-DruvaMenu -ErrorAction SilentlyContinue)) {
             . (Join-Path $PSScriptRoot 'DruvaTray.ps1')
         }
-        if (!(Use-DruvaMenu 'Pause Backup' -Invoke)) {
-            $state.LastProbeVersion = $status.Version
-            $state.LastResult = 'Waiting for a pausable backup.'
+        $pausedAt = Invoke-DruvaPause
+        if (!$pausedAt) {
+            $now = Get-Date
+            $window = Get-BackupWindow $now
+            $status = Get-BackupLogState
+            $state.NextCheckAt = (Get-NextDruvaCheck $now $window $status).ToString('o')
+            $state.LastResult = 'Waiting for the next backup.'
             return
         }
-        $pausedAt = Get-Date
-        Start-Sleep -Milliseconds 650
-        if (!(Use-DruvaMenu 'Resume Backup')) { throw 'Druva has not confirmed the pause in its tray menu.' }
         Record-Pause $state $pausedAt
         $state.NextCheckAt = (Get-PausedCheckTime $pausedAt $window).ToString('o')
-        $state.LastProbeVersion = $null
         $state.LastResult = 'Paused backup.'
     } catch {
         $state.LastResult = $_.Exception.Message

@@ -28,6 +28,7 @@ import {
   getAuthStatus
 } from "./google-calendar.js?v=0.1.4";
 import { fetchCalendarEvent } from "./google-calendar-event-fetch.js";
+import { refreshCalendarRepeatOccurrences } from "./calendar-repeat.js";
 import {
   initCalendarSyncAlarms,
   resumeCalendarSyncJob,
@@ -164,8 +165,7 @@ function buildPinnedPlacements(tasks, now, horizonEnd) {
   return { placements, occurrenceIds, taskIds };
 }
 
-async function persistSchedule(tasks, placements, unscheduled, ignored, deferred, now, horizonDays) {
-  const previousSignatures = buildSchedulePersistenceSignatureMap(tasks);
+async function persistSchedule(tasks, placements, unscheduled, ignored, deferred, now, horizonDays, previousSignatures) {
   const parentIds = new Set(
     tasks
       .filter((task) => task.subtaskParentId && !task.completed)
@@ -286,6 +286,16 @@ function buildFallbackSchedulingStats(scheduledPlacements = []) {
     fallbackTaskIds
   };
 }
+async function loadScheduleBusyBlocks(calendarIds, now, horizonEnd) {
+  if (Array.isArray(calendarIds) && !calendarIds.length) {return [];}
+  try {
+    return await fetchTimedBusy({ timeMin: now.toISOString(), timeMax: horizonEnd.toISOString(), calendarIds });
+  } catch (error) {
+    console.warn("Failed to load Google Calendar busy blocks.", error);
+    return [];
+  }
+}
+
 async function runReschedule() {
   const now = new Date();
   let [tasks, timeMaps, settings] = await Promise.all([
@@ -311,7 +321,6 @@ async function runReschedule() {
     };
   }
 
-  let busy = [];
   const calendarTaskIds = getCalendarTaskIdSet(settings);
   const calendarSyncIds = getCalendarSyncIdSet(settings);
   const calendarIds = Array.isArray(settings.googleCalendarIds)
@@ -323,17 +332,11 @@ async function runReschedule() {
   const horizonEnd = new Date(now.getTime());
   horizonEnd.setDate(horizonEnd.getDate() + horizonDays);
   horizonEnd.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
-  if (!Array.isArray(calendarIds) || calendarIds.length) {
-    try {
-      busy = await fetchTimedBusy({
-        timeMin: now.toISOString(),
-        timeMax: horizonEnd.toISOString(),
-        calendarIds
-      });
-    } catch (error) {
-      console.warn("Failed to load Google Calendar busy blocks.", error);
-    }
-  }
+  const previousSignatures = buildSchedulePersistenceSignatureMap(tasks);
+  const [busy] = await Promise.all([
+    loadScheduleBusyBlocks(calendarIds, now, horizonEnd),
+    refreshCalendarRepeatOccurrences(tasks, now, horizonEnd)
+  ]);
 
   const pinnedInfo = buildPinnedPlacements(tasks, now, horizonEnd);
   const { scheduled, unscheduled, ignored, deferred } = scheduleTasks({
@@ -355,7 +358,8 @@ async function runReschedule() {
     ignored,
     deferred,
     now,
-    horizonDays
+    horizonDays,
+    previousSignatures
   );
   queueCalendarSyncJobStart();
 

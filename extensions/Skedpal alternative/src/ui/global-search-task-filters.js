@@ -193,6 +193,7 @@ const MORE_OPTIONS_FILTER_MATCHERS = Object.freeze({
   "multi-timemap": (payload = {}) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.length > 1,
   "uses-fallback-timemap": (payload = {}) => Boolean(payload.usesFallbackTimeMap),
   recurring: (payload = {}) => Boolean(payload.recurring),
+  "calendar-event-repeat": (payload = {}) => Boolean(payload.calendarEventRepeat),
   "one-off": (payload = {}) => !payload.recurring,
   "skip-alerts": (payload = {}) => Boolean(payload.skipMissedRepeatAlerts),
   "starts-in-future": (payload = {}) => Boolean(payload.startsInFuture),

@@ -24,6 +24,7 @@ import {
 import { registerRepeatWeeklyHandlers } from "./repeat-weekly-events.js";
 import { attachNumberFieldStepper } from "./duration-stepper.js";
 import { initModalBackdropClose } from "./modal-backdrop.js";
+import { canSaveCalendarRepeat, registerCalendarRepeatHandlers } from "./repeat-calendar.js";
 
 function getRepeatEventRefs() {
   return {
@@ -328,6 +329,7 @@ function handleRepeatSubtasksInOrderChange() {
 }
 
 async function handleRepeatModalSaveClick() {
+  if (!canSaveCalendarRepeat(repeatStore.repeatState)) {return;}
   const repeat = buildRepeatFromState();
   const repeatTarget = repeatStore.repeatTarget;
   if (repeatTarget === "task-detail") {
@@ -572,6 +574,7 @@ function registerRepeatEndHandlers() {
 function registerRepeatStateHandlers() {
   return [
     ...registerRepeatUnitHandlers(),
+    ...registerCalendarRepeatHandlers(),
     ...registerRepeatIntervalHandlers(),
     ...registerRepeatWeeklyHandlers(),
     ...registerRepeatMonthlyHandlers(),

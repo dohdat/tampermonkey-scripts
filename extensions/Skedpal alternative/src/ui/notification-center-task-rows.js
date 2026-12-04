@@ -246,7 +246,8 @@ function buildFirstOccurrenceIssueLabel(row) {
   issueText.className = "font-medium text-red-300";
   issueText.setAttribute("data-test-skedpal", "notification-center-task-first-unscheduled");
   issueText.textContent = formatFirstUnscheduledTaskMessage(
-    row?.firstOccurrenceUnscheduledOccurrenceDate
+    row?.firstOccurrenceUnscheduledOccurrenceDate,
+    row?.repeat
   );
   return issueText;
 }

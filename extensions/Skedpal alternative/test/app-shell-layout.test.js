@@ -920,6 +920,7 @@ describe("app shell layout", () => {
     assert.ok(!css.includes("global-search-filter-duration-rail"));
     assert.ok(!css.includes("global-search-filter-duration-range"));
     assert.ok(css.includes(".global-search-filter-options{display:flex;flex-direction:column;gap:var(--size-2px);min-width:0}"));
+    assert.match(css, /\.global-search-filter-option-text\{[^}]*font-weight:normal/);
     assert.ok(css.includes(".global-search-active-filter-chip__group{color:var(--color-slate-400)}"));
     assert.ok(css.includes(":where(#settings,#global-search-filters) :is(select.field-input:not(.sr-only),.task-custom-select__trigger)"));
     assert.match(css, /#global-search-filters \.global-search-filter-category-toggle:is\(:focus-within,\[aria-expanded="true"\]\)\s*\{\s*outline:[^;]*var\(--color-lime-400-rgb\)/);

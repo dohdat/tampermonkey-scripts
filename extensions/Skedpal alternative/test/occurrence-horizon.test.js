@@ -4,6 +4,15 @@ import { describe, it } from "mocha";
 import { isOccurrenceWithinHorizon } from "../src/ui/tasks/occurrence-horizon.js";
 
 describe("occurrence horizon helper", () => {
+  it("includes calendar prep when its flexible window opens inside the horizon", () => {
+    const task = { repeat: { type: "custom", unit: "calendar-event", calendarId: "work", seriesId: "demo", daysBefore: 1 } };
+    const eventStart = new Date(2026, 11, 3, 10);
+    const horizonEnd = new Date(2026, 11, 2, 23, 59);
+    assert.strictEqual(isOccurrenceWithinHorizon(task, eventStart, horizonEnd), true);
+    task.repeat.timing = "right-before";
+    assert.strictEqual(isOccurrenceWithinHorizon(task, eventStart, horizonEnd), false);
+  });
+
   it("treats in-horizon dates as within range", () => {
     const task = {
       repeat: { type: "custom", unit: "year", interval: 1 }

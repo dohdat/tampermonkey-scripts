@@ -4,7 +4,7 @@ $errors = $null
 $syntax = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref] $tokens, [ref] $errors)
 if ($errors) { throw ($errors | Out-String) }
 foreach ($name in 'Get-BackupWindow', 'Get-NextDruvaCheck', 'Get-PausedCheckTime', 'Read-DruvaBackupStatus',
-    'Read-ScheduleState', 'Record-Pause', 'Run-BackupSchedule') {
+    'Read-ScheduleState', 'Record-Pause', 'Invoke-DruvaPause', 'Run-BackupSchedule') {
     $function = $syntax.Find({ param($node)
         $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
     }, $false)
@@ -24,7 +24,7 @@ Describe 'Recurring backup window' {
 
     It 'checks again after a morning pause expires before 1 AM' {
         $pause = [datetime] '2026-12-02T07:03:00'
-        (Get-PausedCheckTime $pause (Get-BackupWindow $pause)) | Should Be ([datetime] '2026-12-02T19:04:00')
+        (Get-PausedCheckTime $pause (Get-BackupWindow $pause)) | Should Be ([datetime] '2026-12-02T19:03:02')
     }
 
     It 'waits until the morning check when a pause expires overnight' {
@@ -35,7 +35,7 @@ Describe 'Recurring backup window' {
     It 'checks near the expected backup after an observed completion' {
         $now = [datetime] '2026-12-02T08:10:00'
         $status = [pscustomobject]@{ Status = 'Idle'; ObservedAt = [datetime] '2026-12-02T07:30:00' }
-        (Get-NextDruvaCheck $now (Get-BackupWindow $now) $status) | Should Be ([datetime] '2026-12-02T09:32:00')
+        (Get-NextDruvaCheck $now (Get-BackupWindow $now) $status) | Should Be ([datetime] '2026-12-02T09:30:00')
     }
 
     It 'waits two hours when a backup start time is unknown' {
@@ -45,6 +45,11 @@ Describe 'Recurring backup window' {
 
     It 'skips to morning when a two-hour check would land overnight' {
         $now = [datetime] '2026-12-02T23:45:00'
+        (Get-NextDruvaCheck $now (Get-BackupWindow $now) $null) | Should Be ([datetime] '2026-12-03T07:00:00')
+    }
+
+    It 'schedules the morning check if retrying reaches the overnight window' {
+        $now = [datetime] '2026-12-03T01:00:01'
         (Get-NextDruvaCheck $now (Get-BackupWindow $now) $null) | Should Be ([datetime] '2026-12-03T07:00:00')
     }
 }
@@ -75,6 +80,58 @@ Describe 'Druva log status' {
 '@
         $status.Status | Should Be 'Idle'
     }
+
+    It 'recognizes when Druva resumes a paused backup as its timer expires' {
+        $status = Read-DruvaBackupStatus @'
+[2026-12-03 09:38:03,367] [INFO] inSync is paused.
+[2026-12-03 21:38:03,380] [INFO] resuming backup as pause interval expired
+'@
+        $status.Status | Should Be 'Active'
+        $status.ObservedAt | Should Be ([datetime] '2026-12-03T21:38:03')
+    }
+}
+
+Describe 'Druva tray retries' {
+    It 'tries immediately, retries a failed tray lookup, and accepts the log confirmation' {
+        $script:attempts = 0
+        $script:delays = @()
+        $script:confirmedAt = [datetime] '2026-12-02T10:00:01'
+        function Get-Date { [datetime] '2026-12-02T10:00:00' }
+        function Start-Sleep([int] $Seconds, [int] $Milliseconds) {
+            $script:delays += $(if ($Seconds) { $Seconds * 1000 } else { $Milliseconds })
+        }
+        function Get-BackupLogState {
+            if ($script:attempts -eq 2) {
+                return [pscustomobject]@{ Status = 'Paused'; PausedAt = $script:confirmedAt }
+            }
+            [pscustomobject]@{ Status = 'Active' }
+        }
+        function Use-DruvaMenu($Label, [switch] $Invoke) {
+            if ($Label -ne 'Pause Backup' -or !$Invoke) { throw 'Unexpected tray action.' }
+            $script:attempts++
+            if ($script:attempts -eq 1) { throw 'Could not find the Druva tray menu.' }
+            $true
+        }
+
+        (Invoke-DruvaPause) | Should Be $script:confirmedAt
+        $script:attempts | Should Be 2
+        ($script:delays -join ',') | Should Be '1000,350'
+    }
+
+    It 'leaves the backup running if the overnight window opens while the tray is unavailable' {
+        $script:attempts = 0
+        $script:clock = [datetime] '2026-12-03T00:59:59'
+        function Get-Date { $script:clock }
+        function Get-BackupLogState { [pscustomobject]@{ Status = 'Active' } }
+        function Start-Sleep([int] $Seconds) { $script:clock = $script:clock.AddSeconds($Seconds) }
+        function Use-DruvaMenu($Label, [switch] $Invoke) {
+            $script:attempts++
+            throw 'The Windows system tray is unavailable.'
+        }
+
+        (Invoke-DruvaPause) | Should BeNullOrEmpty
+        $script:attempts | Should Be 1
+    }
 }
 
 Describe 'Scheduled pause cycle' {
@@ -101,8 +158,8 @@ Describe 'Scheduled pause cycle' {
         Run-BackupSchedule
         $script:pauseCount | Should Be 1
         ([datetime] $script:testState.LastPausedAt) | Should Be $script:clock
-        ([datetime] $script:testState.NextCheckAt) | Should Be ([datetime] '2026-12-02T19:04:00')
-        $script:scheduledCheck | Should Be ([datetime] '2026-12-02T19:04:00')
+        ([datetime] $script:testState.NextCheckAt) | Should Be ([datetime] '2026-12-02T19:03:02')
+        $script:scheduledCheck | Should Be ([datetime] '2026-12-02T19:03:02')
 
         $script:clock = [datetime] '2026-12-02T10:00:00'
         $script:logStatus = 'Paused'

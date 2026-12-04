@@ -38,6 +38,8 @@ import {
 import { closeTaskCustomSelectMenus, syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 import { setRepeatModalBodyLock } from "./repeat-modal-body-lock.js";
 import { syncRepeatSubtasksInOrderControl } from "./repeat-ordered.js";
+import { CALENDAR_REPEAT_UNIT } from "../core/constants.js";
+import { buildCalendarRepeatFromState, clearCalendarRepeatControls, syncCalendarRepeatControls } from "./repeat-calendar.js";
 let repeatStoreReady = false;
 function getRepeatRefs() {
   return {
@@ -152,12 +154,14 @@ export function openRepeatModal() {
     setRepeatModalBodyLock(true);
   }
   setParentModalsSuspended(true);
+  syncCalendarRepeatControls(repeatStore.repeatState, repeatStore.repeatTarget, repeatStore.taskDetailRepeatTask);
 }
 export function closeRepeatModal() {
   closeTaskCustomSelectMenus();
   setParentModalsSuspended(false);
   const { repeatModal } = getRepeatRefs();
   if (repeatModal) {repeatModal.classList.add("hidden");}
+  clearCalendarRepeatControls();
   setRepeatModalBodyLock(false);
 }
 export function cancelRepeatModalChanges() {
@@ -318,10 +322,11 @@ export function renderRepeatUI(target = repeatStore.repeatTarget) {
   syncTaskMissedRepeatAlertsControl();
   const { taskRepeatOrderedField, taskRepeatSubtasksInOrder } = getRepeatRefs();
   syncRepeatSubtasksInOrderControl(repeatStore, taskRepeatOrderedField, taskRepeatSubtasksInOrder);
+  syncCalendarRepeatControls(repeatState, target, repeatStore.taskDetailRepeatTask);
   syncTaskCustomSelects();
 }
-function resolveRepeatUnit(repeat) {
-  if (repeat.unit) {return repeat.unit;}
+function resolveRepeatUnit(repeat, target) {
+  if (repeat.unit) {return target === "subsection" && repeat.unit === CALENDAR_REPEAT_UNIT ? "week" : repeat.unit;}
   const frequencyMap = { daily: "day", weekly: "week", monthly: "month", yearly: "year" };
   return frequencyMap[repeat.frequency] || "week";
 }
@@ -408,7 +413,7 @@ function applyRepeatSelection(
     renderRepeatUI(target);
     return;
   }
-  const unit = resolveRepeatUnit(repeat);
+  const unit = resolveRepeatUnit(repeat, target);
   const dayMode = resolveDayMode(repeat, base);
   const weeklyDays = resolveWeeklyDays(repeat, base.weeklyDays);
   const weeklyMode = resolveWeeklyMode(repeat, base.weeklyMode);
@@ -506,6 +511,9 @@ function appendRepeatEnd(rule, end) {
 export function buildRepeatFromState() {
   const repeatState = repeatStore.repeatState;
   if (!repeatState || repeatState.unit === TASK_REPEAT_NONE) {return { ...DEFAULT_TASK_REPEAT };}
+  return repeatState.unit === CALENDAR_REPEAT_UNIT ? buildCalendarRepeatFromState(repeatState) : buildStandardRepeat(repeatState);
+}
+function buildStandardRepeat(repeatState) {
   const startDate = getStartDate();
   const unit = repeatState.unit;
   const interval = Math.max(1, Number(repeatState.interval) || 1);
@@ -556,6 +564,7 @@ export function buildRepeatFromState() {
     rrule: rule
   };
 }
+
 export function enableDeadlinePicker() {
   const { taskDeadlineInput } = getRepeatRefs();
   if (!taskDeadlineInput) {return () => {};}

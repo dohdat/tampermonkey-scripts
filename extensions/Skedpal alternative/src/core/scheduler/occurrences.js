@@ -8,6 +8,8 @@ import {
   startOfWeek
 } from "./date-utils.js";
 import { normalizeTask } from "./task-utils.js";
+import { buildCalendarRepeatEntries } from "./calendar-repeat.js";
+import { CALENDAR_REPEAT_UNIT } from "../constants.js";
 import {
   buildCompletionBasedOrderedRepeatEntry,
   buildOrderedRepeatContext,
@@ -509,6 +511,9 @@ export function buildOccurrenceDates(task, now, horizonEnd) {
 function buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd) {
   if (!task) {return [];}
   const normalized = normalizeTask(task, now, effectiveHorizonEnd);
+  if (normalized.repeat?.unit === CALENDAR_REPEAT_UNIT) {
+    return buildCalendarRepeatEntries(normalized, now, effectiveHorizonEnd);
+  }
   if (normalized.repeat?.unit === "day" && normalized.repeat?.dayMode === "completion") {
     const context = buildRepeatContext(normalized, now, effectiveHorizonEnd, normalized.repeat);
     const entry = buildCompletionBasedDailyOccurrenceEntry(context);
@@ -578,7 +583,8 @@ export function getUpcomingOccurrences(
         normalized.id || normalized.taskId || task.id,
         entry.date,
         index,
-        entry.occurrenceIndex
+        entry.occurrenceIndex,
+        entry.sourceKey
       );
       return {
         date: entry.date,
@@ -592,8 +598,9 @@ export function getUpcomingOccurrences(
     .slice(0, count);
 }
 
-export function buildOccurrenceId(baseId, date, index, occurrenceIndex = 0) {
+export function buildOccurrenceId(baseId, date, index, occurrenceIndex = 0, sourceKey = "") {
   const id = baseId || "";
+  if (sourceKey) {return id ? `${id}-${sourceKey}` : sourceKey;}
   const isValidDate = date instanceof Date && !Number.isNaN(date.getTime());
   const key = getLocalDateKey(date) || (isValidDate ? date.toISOString() : "") || String(index);
   const occurrenceSuffix = occurrenceIndex > 0 ? `-${occurrenceIndex + 1}` : "";

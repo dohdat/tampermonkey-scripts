@@ -167,7 +167,7 @@ function installDomStubs() {
 }
 
 installDomStubs();
-const { domRefs } = await import("../src/ui/constants.js");
+const { MODAL_ACTIVE_ATTR, MODAL_FADE_OUT_ANIMATION, domRefs } = await import("../src/ui/constants.js");
 const { openTaskForm, closeTaskForm } = await import("../src/ui/ui.js");
 const { renderTaskTitleParserPreview } = await import("../src/ui/tasks/task-title-parser-preview.js");
 
@@ -317,7 +317,7 @@ describe("task form ui", () => {
     assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
   });
 
-  it("moves the existing task fields into visible groups and restores their original order", () => {
+  it("preserves grouped task fields during the close fade and restores them after it finishes", async () => {
     const wrap = elementMap.get("task-form-wrap");
     const form = elementMap.get("task-form");
     const ownerDocument = { createComment: () => new FakeElement() };
@@ -391,8 +391,30 @@ describe("task form ui", () => {
     assert.strictEqual(created.parentElement, titleSection);
     assert.strictEqual(durationSync.parentElement, minBlock);
 
-    openTaskForm({ propertyLayout: true });
-    closeTaskForm();
+    let fade = Promise.withResolvers();
+    wrap.hasAttribute = (attribute) => attribute === MODAL_ACTIVE_ATTR;
+    wrap.getAnimations = () => [{ animationName: MODAL_FADE_OUT_ANIMATION, finished: fade.promise }];
+    try {
+      closeTaskForm();
+      await Promise.resolve();
+      assert.strictEqual(wrap.classList.contains("hidden"), true);
+      assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
+
+      openTaskForm({ propertyLayout: true });
+      fade.reject(new Error("Dialog reopened"));
+      await Promise.resolve();
+      assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
+
+      fade = Promise.withResolvers();
+      closeTaskForm();
+      await Promise.resolve();
+      assert.strictEqual(wrap.dataset.taskPropertyLayout, "true");
+      fade.resolve();
+      await Promise.resolve();
+    } finally {
+      delete wrap.hasAttribute;
+      delete wrap.getAnimations;
+    }
     assert.strictEqual(wrap.dataset.taskPropertyLayout, undefined);
     assert.strictEqual(properties.hidden, true);
     assert.strictEqual(related.hidden, true);

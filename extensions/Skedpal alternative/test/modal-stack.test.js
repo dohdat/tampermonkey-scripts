@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { MICRO_MODAL_OPEN_CLASS, MODAL_ACTIVE_ATTR, MODAL_HANDOFF_ATTR, MODAL_OPEN_ATTR, MODAL_SCROLL_LOCK_ATTR } from "../src/ui/constants.js";
+import { DIMMING_MODAL_SELECTOR, MICRO_MODAL_OPEN_CLASS, MODAL_ACTIVE_ATTR, MODAL_CLOSING_ATTR, MODAL_HANDOFF_ATTR, MODAL_OPEN_ATTR, MODAL_SCROLL_LOCK_ATTR } from "../src/ui/constants.js";
 import { closeModalFocusTrap, openModalFocusTrap } from "../src/ui/modal-micromodal.js";
 import { initModalStack, isModalSuspended } from "../src/ui/modal-stack.js";
 
-function createModal() {
+function createModal({ dimming = false } = {}) {
   const attributes = new Set();
   return {
     hidden: true,
@@ -12,7 +12,7 @@ function createModal() {
     nativeOpen: false,
     classList: { contains: () => false },
     matches(selector) {
-      return selector === "dialog:modal" && this.nativeOpen;
+      return (selector === "dialog:modal" && this.nativeOpen) || (selector === DIMMING_MODAL_SELECTOR && dimming);
     },
     contains(node) { return node?.closest?.() === this; },
     hasAttribute: (name) => attributes.has(name),
@@ -145,6 +145,46 @@ describe("modal stack", () => {
 
     stack.cleanup();
     assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), false);
+  });
+
+  it("animates only the last connected dimming dialog and clears the marker on reopen or teardown", () => {
+    const task = createModal({ dimming: true });
+    const picker = createModal({ dimming: true });
+    const preview = createModal();
+    task.hidden = false;
+    const stack = setupStack([task, picker, preview]);
+
+    picker.hidden = false;
+    stack.notify(picker);
+    picker.hidden = true;
+    stack.notify(picker);
+    assert.equal(task.hasAttribute(MODAL_ACTIVE_ATTR), true);
+    assert.equal(picker.hasAttribute(MODAL_CLOSING_ATTR), false);
+
+    task.hidden = true;
+    stack.notify(task);
+    assert.equal(task.hasAttribute(MODAL_ACTIVE_ATTR), false);
+    assert.equal(task.hasAttribute(MODAL_CLOSING_ATTR), true);
+    task.hidden = false;
+    stack.notify(task);
+    assert.equal(task.hasAttribute(MODAL_CLOSING_ATTR), false);
+
+    task.isConnected = false;
+    stack.notify(task);
+    assert.equal(task.hasAttribute(MODAL_CLOSING_ATTR), false);
+    preview.hidden = false;
+    stack.notify(preview);
+    preview.hidden = true;
+    stack.notify(preview);
+    assert.equal(preview.hasAttribute(MODAL_CLOSING_ATTR), false);
+
+    picker.hidden = false;
+    stack.notify(picker);
+    picker.hidden = true;
+    stack.notify(picker);
+    assert.equal(picker.hasAttribute(MODAL_CLOSING_ATTR), true);
+    stack.cleanup();
+    assert.equal(picker.hasAttribute(MODAL_CLOSING_ATTR), false);
   });
 
   it("shows the most recently opened dialog and resumes the previous one with its focus", () => {

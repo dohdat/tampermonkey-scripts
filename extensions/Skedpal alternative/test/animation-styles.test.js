@@ -51,7 +51,7 @@ describe("animation styles", () => {
   it("disables the added UI animations when reduced motion is requested", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(':root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s;--motion-modal-open:0s}'));
+    assert.ok(css.includes(':root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s;--motion-modal-open:0s;--motion-modal-close:0s}'));
     assert.ok(css.includes(':root[data-animations-enabled="false"] *,:root[data-animations-enabled="false"] :before,:root[data-animations-enabled="false"] :after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}'));
     assert.ok(css.includes("@media (prefers-reduced-motion: reduce){"));
     assert.ok(css.includes(".task-modal > :is(.task-modal__panel,.global-search-panel,.notes-focus-panel:where([data-notes-expanded])),"));
@@ -81,9 +81,18 @@ describe("animation styles", () => {
 
   it("fades in the backdrop for dialogs while keeping floating panels clear", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.match(css, /\.task-modal\[role="dialog"\]:is\(\[data-skedpal-modal-active\],\[data-skedpal-modal-suspended\]\):not\(\.calendar-event-modal-overlay,\.task-modal--floating\)::before\{[^}]*pointer-events:none;background-color:rgba\(var\(--color-black-rgb\),\.48\);\s*animation:modalBackdropIn var\(--motion-modal-open\) cubic-bezier\(0,0,\.2,1\)\s*\}/);
+    assert.match(css, /\.task-modal\[role="dialog"\]:is\(\[data-skedpal-modal-active\],\[data-skedpal-modal-suspended\],\[data-skedpal-modal-closing\]\):not\(\.calendar-event-modal-overlay,\.task-modal--floating\)::before\{[^}]*pointer-events:none;background-color:rgba\(var\(--color-black-rgb\),\.48\);\s*animation:modalBackdropIn var\(--motion-modal-open\) cubic-bezier\(0,0,\.2,1\)\s*\}/);
     assert.ok(css.includes("@keyframes modalBackdropIn{from{opacity:0}to{opacity:1}}"));
     assert.ok(css.includes(':root:has(.task-modal[role="dialog"][data-skedpal-modal-suspended]:not(.calendar-event-modal-overlay,.task-modal--floating)) .task-modal[data-skedpal-modal-active]::before{animation-duration:0s}'));
+  });
+
+  it("fades a dismissing dialog in place while keeping it inert", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /display:flex;interactivity:inert;\s*animation:modalFadeOut var\(--motion-modal-close\) ease-in-out both/);
+    assert.match(css, /\[data-skedpal-modal-closing\]:is\(\.hidden,\[hidden\]\)::before\{animation:none\}/);
+    assert.match(css, /\[data-skedpal-modal-closing\]:is\(\.hidden,\[hidden\]\) > :is\(\.task-modal__panel,\.global-search-panel\)\{\s*animation:none\s*\}/);
+    assert.match(css, /@keyframes modalFadeOut\{from\{display:flex;opacity:1\}to\{display:none;opacity:0\}\}/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)\{\s*:root\{[^}]*\}\s*\.task-modal\[data-skedpal-modal-closing\]\{--motion-modal-close:0s\}/);
   });
 
   it("gives expanded Notes a short entrance without the full-height slide", () => {

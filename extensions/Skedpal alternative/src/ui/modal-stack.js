@@ -1,5 +1,7 @@
 import {
+  DIMMING_MODAL_SELECTOR,
   MODAL_ACTIVE_ATTR,
+  MODAL_CLOSING_ATTR,
   MODAL_HANDOFF_ATTR,
   MODAL_OPEN_ATTR,
   MODAL_SCROLL_LOCK_ATTR,
@@ -53,7 +55,15 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   const rememberedFocus = new WeakMap();
   const modalScrollbar = initModalScrollbar(doc);
   let activeModal = null;
+  let closingModal = null;
   let pageFocus = doc.activeElement;
+
+  function updateClosingModal(previous) {
+    closingModal?.removeAttribute(MODAL_CLOSING_ATTR);
+    // Animate the last dimming dialog out without delaying focus restoration.
+    closingModal = !activeModal && previous?.isConnected && previous.matches(DIMMING_MODAL_SELECTOR) ? previous : null;
+    closingModal?.toggleAttribute(MODAL_CLOSING_ATTR, true);
+  }
 
   function syncOpenState(modal) {
     const open = isOpenModal(modal, appModals);
@@ -73,6 +83,7 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
     const layers = [...openModals];
     // A native modal keeps the rest of the document inert until it closes.
     activeModal = layers.findLast((modal) => modal.matches("dialog:modal")) || layers[layers.length - ONE] || null;
+    if (previous !== activeModal) {updateClosingModal(previous);}
     for (const modal of openModals) {
       setModalLayer(modal, modal === activeModal, modal !== activeModal);
     }
@@ -116,6 +127,7 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
     modalScrollbar.cleanup();
     doc.removeEventListener("focusin", rememberModalFocus);
     doc.body.removeAttribute(MODAL_SCROLL_LOCK_ATTR);
+    updateClosingModal(null);
     openModals.forEach(clearModalLayer);
     openModals.clear();
   };

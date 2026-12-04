@@ -165,14 +165,17 @@ html:has(>body>[data-test-skedpal="modal-scrollbar"]){scrollbar-gutter:auto;padd
 }
 .task-modal{position:fixed;inset:0;z-index:var(--z-modal);display:flex;align-items:center;justify-content:center;padding:var(--space-1-25);background:transparent;backdrop-filter:none}
 .task-modal{inset-inline-end:var(--modal-scrollbar-gutter,0px)}
-.task-modal[role="dialog"]:is([data-skedpal-modal-active],[data-skedpal-modal-suspended]):not(.calendar-event-modal-overlay,.task-modal--floating)::before{
+.task-modal[role="dialog"]:is([data-skedpal-modal-active],[data-skedpal-modal-suspended],[data-skedpal-modal-closing]):not(.calendar-event-modal-overlay,.task-modal--floating)::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-color:rgba(var(--color-black-rgb),.48);
   animation:modalBackdropIn var(--motion-modal-open) cubic-bezier(0,0,.2,1)
 }
 :root:has(.task-modal[role="dialog"][data-skedpal-modal-suspended]:not(.calendar-event-modal-overlay,.task-modal--floating)) .task-modal[data-skedpal-modal-active]::before{animation-duration:0s}
 dialog::backdrop{background:transparent;backdrop-filter:none;pointer-events:auto}
 #task-timemap-override-modal{z-index:calc(var(--z-modal) + 10)}
-.task-modal.hidden{display:none!important}
+.task-modal:is(.hidden,[hidden]):not([data-skedpal-modal-closing]){display:none!important}
+@supports not (interactivity:inert){
+  .task-modal[data-skedpal-modal-closing]:is(.hidden,[hidden]){display:none!important}
+}
 :where([data-skedpal-modal-suspended],[data-skedpal-modal-suspended] *):not(:where([data-skedpal-modal-active],[data-skedpal-modal-active] *)){visibility:hidden!important}
 [data-skedpal-modal-suspended]::backdrop{visibility:hidden}
 [data-skedpal-modal-suspended] [data-skedpal-modal-active]{visibility:visible}
@@ -190,6 +193,17 @@ dialog:modal:where([data-skedpal-modal-handoff]){
 .task-modal[data-task-form-skip-open-animation="true"] > .task-modal__panel,
 .task-modal[data-repeat-complete-skip-open-animation="true"] > .repeat-complete-panel,
 .date-picker-modal[data-date-picker-skip-open-animation="true"] > .date-picker-panel{animation:none}
+@supports (interactivity:inert){
+  .task-modal[role="dialog"][data-skedpal-modal-closing]:is(.hidden,[hidden]){
+    display:flex;interactivity:inert;
+    animation:modalFadeOut var(--motion-modal-close) ease-in-out both
+  }
+  .task-modal[role="dialog"][data-skedpal-modal-closing]:is(.hidden,[hidden])::before{animation:none}
+  .task-modal[role="dialog"][data-skedpal-modal-closing]:is(.hidden,[hidden]) > :is(.task-modal__panel,.global-search-panel){
+    animation:none
+  }
+  .task-modal[data-skedpal-modal-closing]:is(.hidden,[hidden]) > .timemap-modal__panel.hidden{display:flex}
+}
 .task-modal.task-modal--under-repeat{pointer-events:none}
 .task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}
 .calendar-event-modal-overlay{pointer-events:none}
@@ -199,6 +213,7 @@ dialog:modal:where([data-skedpal-modal-handoff]){
 .calendar-event-modal__panel{transition:none}
 @keyframes modalPanelIn{from{opacity:var(--modal-start-opacity);translate:0 var(--modal-start-offset)}to{opacity:1;translate:0 0}}
 @keyframes modalBackdropIn{from{opacity:0}to{opacity:1}}
+@keyframes modalFadeOut{from{display:flex;opacity:1}to{display:none;opacity:0}}
 @keyframes reminderBlink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.85)}}
 @keyframes taskCompleteCardFlash{0%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.18)}22%{transform:scale(.992) translateY(1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.34),0 12px 24px rgba(var(--color-green-500-rgb),.08)}62%{transform:scale(1.006) translateY(-1px);box-shadow:0 0 0 1px rgba(var(--color-lime-400-rgb),.4),0 20px 36px rgba(var(--color-green-500-rgb),.14)}100%{transform:scale(1) translateY(0);box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow);border-color:rgba(var(--color-lime-400-rgb),.4)}}
 @keyframes taskCompleteCheckPop{0%{transform:scale(.88)}28%{transform:scale(1.08)}58%{transform:scale(.97)}100%{transform:scale(1)}}
@@ -217,10 +232,11 @@ dialog:modal:where([data-skedpal-modal-handoff]){
 .tippy-box[data-theme="skedpal"]{border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.18);border-radius:var(--radius-ui-sm);background:var(--color-slate-900);color:var(--color-slate-100);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);letter-spacing:var(--letter-spacing-tight);line-height:1.25;box-shadow:var(--shadow-tooltip)}
 .tippy-box[data-theme="skedpal"] .tippy-content{padding:var(--space-0-45) var(--space-0-65);overflow-wrap:anywhere}
 .tippy-box[data-theme="skedpal"] .tippy-arrow{color:var(--color-slate-900)}
-:root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s;--motion-modal-open:0s}
+:root[data-animations-enabled="false"]{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s;--motion-modal-open:0s;--motion-modal-close:0s}
 :root[data-animations-enabled="false"] *,:root[data-animations-enabled="false"] :before,:root[data-animations-enabled="false"] :after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
 @media (prefers-reduced-motion: reduce){
   :root{--motion-fast:0s;--motion-disclosure:0s;--motion-base:0s;--motion-ui:0s;--motion-medium:0s;--motion-slow:0s;--motion-modal-open:0s}
+  .task-modal[data-skedpal-modal-closing]{--motion-modal-close:0s}
   .task-modal > :is(.task-modal__panel,.global-search-panel,.notes-focus-panel:where([data-notes-expanded])),
   dialog:modal,
   .notification-center,

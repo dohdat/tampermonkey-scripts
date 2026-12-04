@@ -39,10 +39,6 @@ function isEditorHandlingEscape(body, target) {
     || editor?.querySelector?.(`[data-test-skedpal="${TASK_NOTES_CHECKLIST_SELECTION.selectionTestId}"]`));
 }
 
-function isNotesActionMenuOpen(body) {
-  return Boolean(body.querySelector?.('[data-test-skedpal="task-notes-action-menu"]:popover-open'));
-}
-
 export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-expand", taskTitle = "" } = {}) {
   const ownerDocument = body.ownerDocument;
   const dialog = ownerDocument?.createElement("div");
@@ -55,29 +51,29 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
   dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-label", "Expanded notes");
   const header = buildNotesFocusHeader(ownerDocument, taskTitle);
+  const placeholder = ownerDocument.createElement("div");
+  placeholder.className = "notes-focus-placeholder";
+  placeholder.setAttribute("data-test-skedpal", "notes-focus-placeholder");
+  placeholder.setAttribute("aria-hidden", "true");
   body.classList.add("notes-focus-panel");
   body.appendChild(header);
   let restoreButton = null;
-  let originalParent = null;
-  let originalNextSibling = null;
 
   function closeExpandedNotes() {
     if (!restoreButton) {return;}
     setManagedDialogOpen(dialog, false);
     body.removeAttribute(TASK_NOTES_EXPANDED_ATTRIBUTE);
     if (body.parentNode === dialog) {
-      originalParent?.insertBefore(body, originalNextSibling?.parentNode === originalParent ? originalNextSibling : null);
+      placeholder.parentNode?.insertBefore(body, placeholder);
     }
+    placeholder.remove();
     dialog.remove();
     escapeTarget.removeEventListener("keydown", handleEscape, true);
     restoreButton = null;
-    originalParent = null;
-    originalNextSibling = null;
   }
 
   function handleEscape(event) {
     if (event.key !== "Escape" || event.defaultPrevented) {return;}
-    if (isNotesActionMenuOpen(body)) {return;}
     // Observe Escape before Editor.js closes its own menu and before the dialog can cancel.
     event.preventDefault();
     if (isEditorHandlingEscape(body, event.target)) {return;}
@@ -91,11 +87,18 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
 
   function toggleExpandedNotes(expanded, button) {
     if (expanded) {
-      if (!body.parentNode) {return;}
+      const parent = body.parentNode;
+      if (!parent) {return;}
+      // Keep the original scroll range while the editor is in the dialog.
+      const inlineStyle = ownerDocument.defaultView?.getComputedStyle(body);
+      if (inlineStyle) {
+        placeholder.style.blockSize = inlineStyle.blockSize;
+        placeholder.style.marginBlockStart = inlineStyle.marginBlockStart;
+        placeholder.style.marginBlockEnd = inlineStyle.marginBlockEnd;
+      }
       restoreButton = button;
-      originalParent = body.parentNode;
-      originalNextSibling = body.nextSibling;
-      (ownerDocument.body ?? originalParent).appendChild(dialog);
+      parent.insertBefore(placeholder, body);
+      (ownerDocument.body ?? parent).appendChild(dialog);
       dialog.appendChild(body);
       body.setAttribute(TASK_NOTES_EXPANDED_ATTRIBUTE, "");
       setManagedDialogOpen(dialog, true);

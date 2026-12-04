@@ -162,14 +162,23 @@ function normalizeEditorJsBlock(block, options = {}) {
   };
 }
 
+function hasEditorJsBlockContent({ type, data }) {
+  if (type === "list") {return data.items.length > 0;}
+  if (type === EDITORJS_CODE_TYPE) {return Boolean(data.code.trim());}
+  const text = type === EDITORJS_PARAGRAPH_TYPE
+    ? data.text.replace(/<[^>]+>|&nbsp;|&#160;|&#xA0;/gi, "")
+    : data.text;
+  return Boolean(text.trim());
+}
+
 export function normalizeTaskNotesEditorJsData(data = {}, options = {}) {
-  const blocks = (Array.isArray(data.blocks) ? data.blocks : [])
-    .map((block) => normalizeEditorJsBlock(block, options))
-    .filter((block) => {
-      if (block.type === "list") {return block.data.items.length;}
-      if (block.type === EDITORJS_CODE_TYPE) {return String(block.data.code || "").trim();}
-      return String(block.data.text || "").trim();
-    });
+  const sourceBlocks = Array.isArray(data.blocks) ? data.blocks : [];
+  const normalized = sourceBlocks.map((block) => normalizeEditorJsBlock(block, options));
+  const hasContent = normalized.map(hasEditorJsBlockContent);
+  const firstContent = hasContent.indexOf(true);
+  const lastContent = hasContent.lastIndexOf(true);
+  const blocks = normalized.filter((_block, index) => hasContent[index]
+    || (index > firstContent && index < lastContent && sourceBlocks[index]?.type === EDITORJS_PARAGRAPH_TYPE));
   return {
     schema: data.schema || EDITORJS_NOTES_SCHEMA,
     time: Number(data.time) || Date.now(),
@@ -315,7 +324,9 @@ function renderEditorJsBlock(block) {
     return `<${tagName}>${renderEditorJsListItems(normalized.data.items, normalized.data.style)}</${tagName}>`;
   }
   const tagName = TASK_NOTES_STYLED_TEXT_TAGS[normalized.type] ?? "p";
-  return `<${tagName}>${normalized.data.text}</${tagName}>`;
+  // Keep empty paragraphs through the HTML sanitizer and editor remount.
+  const text = tagName === "p" && !normalized.data.text.trim() ? "<br>" : normalized.data.text;
+  return `<${tagName}>${text}</${tagName}>`;
 }
 
 export function renderTaskNotesEditorJsHtml(value) {

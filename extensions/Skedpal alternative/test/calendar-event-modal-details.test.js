@@ -483,6 +483,7 @@ describe("calendar event modal details", () => {
       assert.ok(copyButton);
       assert.ok(clearButton);
       assert.ok(editorHolder);
+      assert.deepStrictEqual(expandButton.parentElement.children.slice(-3), [copyButton, clearButton, expandButton]);
       assert.strictEqual(expandButton.attributes["aria-expanded"], "false");
       const expandIcon = expandButton.children[0].innerHTML;
       let focused = false;

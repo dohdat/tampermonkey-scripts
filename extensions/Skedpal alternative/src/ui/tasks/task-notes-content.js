@@ -94,20 +94,13 @@ function sanitizeNotesNode(node, options = {}) {
   return buildSanitizedNotesTag(allowedTag, innerHtml, attributes);
 }
 
-function sanitizeNotesHtmlWithDom(value) {
-  if (typeof DOMParser !== "function") {
-    return normalizeNotesHtmlSource(value);
-  }
-  const sourceHtml = isTaskNotesEditorJsValue(value)
-    ? renderTaskNotesEditorJsHtml(value)
-    : normalizeNotesHtmlSource(value);
-  if (!sourceHtml) {return "";}
+function sanitizeNotesHtmlWithDom(sourceHtml, preserveLineBreaks) {
+  if (typeof DOMParser !== "function") {return sourceHtml;}
   const parser = new DOMParser();
   const doc = parser.parseFromString(`<div>${sourceHtml}</div>`, "text/html");
   const container = doc.body.firstElementChild || doc.body;
-  return sanitizeNotesNodes(container.childNodes)
-    .replace(/(?:<br>\s*){3,}/g, "<br><br>")
-    .trim();
+  const sanitized = sanitizeNotesNodes(container.childNodes).trim();
+  return preserveLineBreaks ? sanitized : sanitized.replace(/(?:<br>\s*){3,}/g, "<br><br>");
 }
 
 function sanitizeNotesHtmlFallback(value) {
@@ -203,11 +196,12 @@ function extractListItemText(node, prefix) {
 }
 
 export function sanitizeTaskNotesHtml(value) {
-  const sourceHtml = isTaskNotesEditorJsValue(value)
+  const isEditorJsValue = isTaskNotesEditorJsValue(value);
+  const sourceHtml = isEditorJsValue
     ? renderTaskNotesEditorJsHtml(value)
     : normalizeNotesHtmlSource(value);
   if (!sourceHtml) {return "";}
-  const sanitized = sanitizeNotesHtmlWithDom(sourceHtml);
+  const sanitized = sanitizeNotesHtmlWithDom(sourceHtml, isEditorJsValue);
   if (!sanitized) {return "";}
   return looksLikeHtml(sanitized) ? sanitized : sanitizeNotesHtmlFallback(sanitized);
 }

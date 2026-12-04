@@ -86,6 +86,12 @@ describe("animation styles", () => {
     assert.ok(css.includes(':root:has(.task-modal[role="dialog"][data-skedpal-modal-suspended]:not(.calendar-event-modal-overlay,.task-modal--floating)) .task-modal[data-skedpal-modal-active]::before{animation-duration:0s}'));
   });
 
+  it("gives expanded Notes a short entrance without the full-height slide", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.notes-focus-dialog\{--motion-modal-open:var\(--motion-medium\)\}/);
+    assert.match(css, /\.notes-focus-dialog>\.notes-focus-panel\[data-notes-expanded\]\{\s*--modal-start-opacity:\.9;--modal-start-offset:var\(--size-6px\);/);
+  });
+
   it("keeps incoming panels opaque throughout a shorter dialog switch", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

@@ -871,7 +871,8 @@ DismissInactiveCodexSkillPicker(window) {
 }
 
 ResizeCodexSkillView(view) {
-    height := 23 * Max(1, Min(6, view.visible.Length()))
+    maxRows := view.gui = "CodexSkillPicker" ? 12 : 6
+    height := 23 * Max(1, Min(maxRows, view.visible.Length()))
     if (view.listHeight = height)
         return
     view.listHeight := height
@@ -879,7 +880,8 @@ ResizeCodexSkillView(view) {
     if (view.gui = "CodexSkillSettings") {
         GuiControlGet, listPosition, CodexSkillSettings:Pos, % view.list
         actionsY := listPositionY + height + 10
-        for _, button in [view.favoriteButton, view.dividerButton, view.moveUpButton, view.moveDownButton, view.deleteButton, view.doneButton]
+        for _, button in [view.favoriteButton, view.dividerButton, view.renameDividerButton
+            , view.moveUpButton, view.moveDownButton, view.deleteButton, view.doneButton]
             GuiControl, CodexSkillSettings:Move, %button%, % "y" actionsY
     }
     if (!view.shown)
@@ -962,14 +964,14 @@ DrawCodexSkillPickerItem(wParam, drawItem, message, hwnd) {
     skill := view.visible[index]
     label := skill != "" ? "$" skill : (index = 1 ? view.emptyText : "")
     divider := IsCodexSkillDivider(skill)
-    lineOnly := divider && view.gui = "CodexSkillPicker"
+    pickerDivider := divider && view.gui = "CodexSkillPicker"
     if (divider)
-        label := lineOnly ? "" : "Divider"
+        label := GetCodexSkillDividerLabel(skill, pickerDivider ? "" : "Divider")
     surface := 0x3A322D
-    hovered := index = view.hoveredRow && skill != "" && !lineOnly
-    fill := hovered ? 0x6A5846 : (selected && skill != "" && !lineOnly ? 0x5A4B3D : surface)
-    ink := skill != "" ? 0xF4ECE5 : 0xBDAE9F
-    PaintCodexPickerControl(control, dc, rect, label, fill, ink, surface, 8, false, lineOnly)
+    hovered := index = view.hoveredRow && skill != "" && !pickerDivider
+    fill := hovered ? 0x6A5846 : (selected && skill != "" && !pickerDivider ? 0x5A4B3D : surface)
+    ink := skill = "" || pickerDivider ? 0xBDAE9F : 0xF4ECE5
+    PaintCodexPickerControl(control, dc, rect, label, fill, ink, surface, pickerDivider ? 0 : 8, false, pickerDivider && label = "")
     return 1
 }
 
@@ -1080,6 +1082,7 @@ ShowCodexSkillSettings() {
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB xm y+10 w34 h30 hwndfavoriteButton gToggleCodexSkillFavorite, Add favorite
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+8 yp w34 h30 hwnddividerButton gAddCodexSkillDivider, Add divider
     Gui, CodexSkillSettings:Font, s11, Segoe MDL2 Assets
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+8 yp w34 h30 hwndrenameDividerButton gRenameCodexSkillDivider, Rename divider
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x129 yp w34 h30 hwndmoveUpButton gMoveCodexSkillUp, Move up
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+8 yp w34 h30 hwndmoveDownButton gMoveCodexSkillDown, Move down
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x235 yp w34 h30 hwnddeleteButton gDeleteSelectedCodexSkill, Delete skill
@@ -1088,9 +1091,11 @@ ShowCodexSkillSettings() {
     settings := {gui: "CodexSkillSettings", window: window, titleBar: titleBar, search: search, list: list, visible: []
         , inFavoritesView: picker.inFavoritesView, favoritesTab: favoritesTab, allTab: allTab
         , favoriteButton: favoriteButton, moveUpButton: moveUpButton, moveDownButton: moveDownButton
-        , deleteButton: deleteButton, dividerButton: dividerButton, doneButton: doneButton, pressEnterButton: pressEnterButton
-        , buttons: [pressEnterButton, closeButton, favoritesTab, allTab, favoriteButton, moveUpButton, moveDownButton, deleteButton, dividerButton, doneButton]
-        , icons: Object(favoriteButton, Chr(0x2606), dividerButton, "+" Chr(0x2500)
+        , deleteButton: deleteButton, dividerButton: dividerButton, renameDividerButton: renameDividerButton
+        , doneButton: doneButton, pressEnterButton: pressEnterButton
+        , buttons: [pressEnterButton, closeButton, favoritesTab, allTab, favoriteButton, dividerButton
+            , renameDividerButton, moveUpButton, moveDownButton, deleteButton, doneButton]
+        , icons: Object(favoriteButton, Chr(0x2606), dividerButton, "+" Chr(0x2500), renameDividerButton, Chr(0xE70F)
             , moveUpButton, Chr(0xE74A), moveDownButton, Chr(0xE74B), deleteButton, Chr(0xE74D)
             , doneButton, Chr(0xE73E), closeButton, Chr(0xE8BB), pressEnterButton, Chr(0x21B5))}
     ClearCodexSkillButtonHover(picker)
@@ -1218,7 +1223,8 @@ RefreshCodexSkillView(view, selectedEntry := "") {
             continue
         view.visible.Push(entry)
         row := view.visible.Length()
-        rows .= divider ? "|Divider" : "|$" entry
+        label := divider ? GetCodexSkillDividerLabel(entry, "Divider") : "$" entry
+        rows .= "|" StrReplace(label, "|", Chr(0x2502))
         if (!divider && !firstSkillRow)
             firstSkillRow := row
         if (entry = selectedEntry && (managing || !divider))
@@ -1248,8 +1254,39 @@ FindCodexSkillIndex(skills, skill) {
     return 0
 }
 
-IsCodexSkillDivider(entry) {
-    return RegExMatch(entry, "^divider:[1-9]\d*$") != 0
+IsCodexSkillDivider(entry, ByRef id := "") {
+    matched := RegExMatch(entry, "^divider:([1-9]\d*)(?::(?:[0-9A-F]{4})+)?\z", parts)
+    id := parts1
+    return matched != 0
+}
+
+BuildCodexSkillDivider(id, title) {
+    entry := "divider:" id
+    title := Trim(title)
+    if (title = "")
+        return entry
+
+    ; Store UTF-16 units as hex so titles survive the comma-separated ANSI INI value.
+    entry .= ":"
+    Loop, % StrLen(title)
+        entry .= Format("{:04X}", NumGet(&title + 2 * (A_Index - 1), "UShort"))
+    return entry
+}
+
+GetCodexSkillDividerTitle(entry) {
+    encoded := StrSplit(entry, ":",, 3)[3]
+    length := StrLen(encoded) // 4
+    if (!length)
+        return ""
+    VarSetCapacity(title, (length + 1) * 2, 0)
+    Loop, %length%
+        NumPut("0x" SubStr(encoded, 4 * (A_Index - 1) + 1, 4), title, 2 * (A_Index - 1), "UShort")
+    return StrGet(&title, length, "UTF-16")
+}
+
+GetCodexSkillDividerLabel(entry, emptyLabel) {
+    title := GetCodexSkillDividerTitle(entry)
+    return title = "" ? emptyLabel : "-----" title "------"
 }
 
 GetSelectedCodexSkillRow(view) {
@@ -1278,6 +1315,8 @@ UpdateCodexSkillSettingsActions() {
     GuiControl, CodexSkillSettings:, % settings.favoriteButton, %favoriteLabel%
     addDividerState := settings.inFavoritesView && settings.searchText = "" ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%addDividerState%, % settings.dividerButton
+    renameDividerState := divider ? "Enable" : "Disable"
+    GuiControl, CodexSkillSettings:%renameDividerState%, % settings.renameDividerButton
     upState := settings.inFavoritesView && row > 1 ? "Enable" : "Disable"
     downState := settings.inFavoritesView && row && row < settings.visible.Length() ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%upState%, % settings.moveUpButton
@@ -1306,17 +1345,45 @@ AddCodexSkillDivider() {
     if (!settings.inFavoritesView || ReadCodexSkillSearch(settings) != "")
         return
 
+    if (!PromptForCodexSkillDividerTitle("Add divider", "", title))
+        return
+
     favorites := picker.favorites.Clone()
     position := FindCodexSkillIndex(favorites, GetSelectedCodexSkillEntry(settings))
     if (!position)
         position := favorites.Length()
     id := 1
-    while (FindCodexSkillIndex(favorites, "divider:" id))
-        id++
-    divider := "divider:" id
+    for _, entry in favorites {
+        if (IsCodexSkillDivider(entry, entryId))
+            id := Max(id, entryId + 1)
+    }
+    divider := BuildCodexSkillDivider(id, title)
     favorites.InsertAt(position + 1, divider)
     if (SaveCodexSkillFavorites(favorites, divider))
         GuiControl, CodexSkillSettings:Focus, % settings.list
+}
+
+RenameCodexSkillDivider() {
+    global CodexSkillPicker
+    picker := CodexSkillPicker
+    settings := picker.settings
+    entry := GetSelectedCodexSkillEntry(settings)
+    if (!IsCodexSkillDivider(entry, id))
+        return
+    if (!PromptForCodexSkillDividerTitle("Rename divider", GetCodexSkillDividerTitle(entry), title))
+        return
+
+    favorites := picker.favorites.Clone()
+    replacement := BuildCodexSkillDivider(id, title)
+    favorites[FindCodexSkillIndex(favorites, entry)] := replacement
+    if (SaveCodexSkillFavorites(favorites, replacement))
+        GuiControl, CodexSkillSettings:Focus, % settings.list
+}
+
+PromptForCodexSkillDividerTitle(caption, currentTitle, ByRef title) {
+    Gui, CodexSkillSettings:+OwnDialogs
+    InputBox, title, %caption%, Divider title (optional),, 320, 138,,,,, %currentTitle%
+    return !ErrorLevel
 }
 
 GetCodexSkillUserRoots() {

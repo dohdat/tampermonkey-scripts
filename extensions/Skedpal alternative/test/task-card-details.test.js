@@ -187,6 +187,13 @@ describe("task card details", () => {
     body.ownerDocument = new FakeElement("document");
     body.ownerDocument.body = new FakeElement("body");
     body.ownerDocument.createElement = (tagName) => new FakeElement(tagName);
+    body.ownerDocument.defaultView = body.ownerDocument;
+    body.ownerDocument.getComputedStyle = () => ({
+      blockSize: "684.5px",
+      marginBlockStart: "6px",
+      marginBlockEnd: "7px"
+    });
+    const footer = section.appendChild(new FakeElement("footer"));
     const cleanup = setupTaskNotesFocus(body, actions, { taskTitle: "Example task" });
     const header = body.children.at(-1);
     assert.strictEqual(header.attributes["data-test-skedpal"], "notes-focus-header");
@@ -199,7 +206,15 @@ describe("task card details", () => {
     assert.strictEqual(dialog.hidden, false);
     assert.strictEqual(dialog.attributes["aria-label"], "Expanded notes");
     assert.strictEqual(body.attributes["data-notes-expanded"], "");
-    assert.deepEqual(section.children, []);
+    const [placeholder] = section.children;
+    assert.deepEqual(section.children, [placeholder, footer]);
+    assert.strictEqual(placeholder.attributes["data-test-skedpal"], "notes-focus-placeholder");
+    assert.strictEqual(placeholder.attributes["aria-hidden"], "true");
+    assert.deepEqual(placeholder.style, {
+      blockSize: "684.5px",
+      marginBlockStart: "6px",
+      marginBlockEnd: "7px"
+    });
     assert.deepEqual(dialog.children, [body]);
     assert.strictEqual(button.attributes["aria-label"], "Restore notes");
     assert.strictEqual(body.children[0], editor);
@@ -221,7 +236,7 @@ describe("task card details", () => {
     body.ownerDocument.dispatchEvent({ type: "keydown", key: "Escape", preventDefault() {}, stopPropagation() {} });
     assert.strictEqual(dialog.hidden, true);
     assert.strictEqual(body.attributes["data-notes-expanded"], undefined);
-    assert.deepEqual(section.children, [body]);
+    assert.deepEqual(section.children, [body, footer]);
     assert.strictEqual(button.attributes["aria-label"], "Expand notes");
     assert.strictEqual(body.children[0], editor);
     button.click();
@@ -230,7 +245,7 @@ describe("task card details", () => {
     button.click();
     cleanup();
     assert.strictEqual(dialog.hidden, true);
-    assert.deepEqual(section.children, [body]);
+    assert.deepEqual(section.children, [body, footer]);
     assert.strictEqual(Object.keys(dialog.listeners).length, 0);
     assert.strictEqual(body.ownerDocument.listeners.keydown, undefined);
     assert.strictEqual(button.listeners.click, undefined);
@@ -429,18 +444,16 @@ describe("task card details", () => {
     assert.strictEqual(editorHolder.dataset.notesEmpty, "true");
     assert.strictEqual(actions.attributes["data-test-skedpal"], "task-notes-actions");
     assert.strictEqual(actions.children[0].attributes["data-test-skedpal"], "task-notes-copy");
-    assert.strictEqual(actions.children[1].attributes["data-test-skedpal"], "task-notes-more");
-    assert.strictEqual(actions.children[1].popoverTargetElement, actions.children[2]);
-    assert.strictEqual(actions.children[2].attributes.popover, "auto");
-    const deleteNotes = actions.children[2].children[0];
-    assert.strictEqual(deleteNotes.attributes["data-test-skedpal"], "task-notes-clear");
-    assert.strictEqual(deleteNotes.children[1].textContent, "Delete notes");
+    assert.strictEqual(actions.children.length, 2);
+    const clearNotes = actions.children[1];
+    assert.strictEqual(clearNotes.attributes["data-test-skedpal"], "task-notes-clear");
+    assert.strictEqual(clearNotes.attributes["aria-label"], "Clear notes");
   });
 
   it("copies live notes, clears notes, and cleans up note action listeners", async () => {
     installDomStubs();
     const copied = [];
-    let cleared = false;
+    let clearOptions = null;
     let timer = null;
     let timerCleared = false;
     Object.defineProperty(globalThis, "navigator", {
@@ -465,17 +478,13 @@ describe("task card details", () => {
       task: { id: "task-actions", notes: "<p>Fallback</p>" },
       editorActions: {
         getNotesText: async () => "Live notes",
-        clearNotes: async () => {
-          cleared = true;
+        clearNotes: async (options) => {
+          clearOptions = options;
         }
       }
     });
     const copyButton = actions.children[0];
-    const menu = actions.children[1].popoverTargetElement;
-    const clearButton = menu.children[0];
-    let menuOpen = true;
-    menu.matches = (selector) => selector === ":popover-open" && menuOpen;
-    menu.hidePopover = () => { menuOpen = false; };
+    const clearButton = actions.children[1];
 
     await copyButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
     assert.deepStrictEqual(copied, ["Live notes"]);
@@ -490,13 +499,9 @@ describe("task card details", () => {
     assert.strictEqual(copyButton.attributes["aria-label"], "Copy notes");
     assert.strictEqual(copyButton.children[0].attributes["data-test-skedpal"], "task-notes-copy-icon");
 
-    actions.dispatchEvent({ type: "keydown", key: "Escape", preventDefault() {}, stopPropagation() {} });
-    assert.strictEqual(menuOpen, false);
-    assert.strictEqual(cleared, false);
-    menuOpen = true;
+    assert.strictEqual(clearOptions, null);
     await clearButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
-    assert.strictEqual(cleared, true);
-    assert.strictEqual(menuOpen, false);
+    assert.deepStrictEqual(clearOptions, { focus: true });
     cleanup();
     assert.deepStrictEqual(actions.listeners, {});
     assert.deepStrictEqual(copyButton.listeners, {});

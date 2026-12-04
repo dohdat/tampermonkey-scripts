@@ -537,6 +537,40 @@ describe("task notes", () => {
     assert.strictEqual(extractTaskNotesPlainText(rendered), headings.join("\n\n"));
   });
 
+  it("preserves blank paragraphs and soft breaks inside saved notes", () => {
+    const paragraph = (text) => ({ type: "paragraph", data: { text } });
+    const blocks = ["First question", "", "<br>", "Second question<br><br><br>More detail"].map(paragraph);
+    const value = serializeTaskNotesEditorJsData({
+      blocks: [paragraph(" "), ...blocks, paragraph("<br>")]
+    });
+    assert.deepStrictEqual(parseTaskNotesEditorJsData(value).blocks, blocks);
+    assert.strictEqual(serializeTaskNotesEditorJsData({ blocks: [paragraph(""), paragraph("<br>&nbsp;")] }), "");
+
+    const html = "<p>First question</p><p><br></p><p><br></p><p>Second question<br><br><br>More detail</p>";
+    const nodes = [
+      createElementNode("p", [createTextNode("First question")]),
+      createElementNode("p", [createElementNode("br")]),
+      createElementNode("p", [createElementNode("br")]),
+      createElementNode("p", [
+        createTextNode("Second question"), createElementNode("br"), createElementNode("br"),
+        createElementNode("br"), createTextNode("More detail")
+      ])
+    ];
+    nodes[1].innerHTML = "<br>";
+    nodes[2].innerHTML = "<br>";
+    nodes[3].innerHTML = blocks[3].data.text;
+    global.DOMParser = class MockDomParser {
+      parseFromString(source) {
+        assert.strictEqual(source, `<div>${html}</div>`);
+        return { body: { firstElementChild: createElementNode("div", nodes) } };
+      }
+    };
+    assert.strictEqual(renderTaskNotesHtml(value), html);
+    assert.deepStrictEqual(buildTaskNotesEditorJsDataFromHtml(html).blocks, [
+      blocks[0], paragraph("<br>"), blocks[2], blocks[3]
+    ]);
+  });
+
   it("round trips Quotes and Callouts through the Notes renderer with formatted text", () => {
     const blocks = [
       { type: "quote", data: { text: "<em>Quoted text</em>" } },

@@ -270,6 +270,11 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-section__body:has(>.task-notes-section__actions){padding-top:var(--size-30px)}")
     );
     assert.ok(
+      css.includes(":is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs{max-block-size:min(var(--size-360px),45dvh);overflow:auto}")
+    );
+    assert.match(css, /\.ce-inline-toolbar>\.ce-popover--inline\.ce-popover--opened\{\s*position:fixed;position-anchor:--task-notes-inline-menu/);
+    assert.match(css, /:is\(\.ce-settings,\.ce-toolbox\)>\.ce-popover--opened\{\s*position:fixed;position-anchor:--task-notes-block-menu/);
+    assert.ok(
       css.includes(".task-notes-section__actions{position:absolute;right:var(--space-0-35);top:var(--space-0-2);")
     );
     assert.ok(

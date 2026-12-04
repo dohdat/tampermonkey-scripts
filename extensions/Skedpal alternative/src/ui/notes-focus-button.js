@@ -25,8 +25,6 @@ export function addNotesFocusButton(actions, testId, onToggle) {
   }
 
   button.addEventListener("click", toggleNotesFocus);
-  const moreButton = actions.querySelector?.('[data-test-skedpal="task-notes-more"]');
-  if (moreButton) {actions.insertBefore(button, moreButton);}
-  else {actions.appendChild(button);}
+  actions.appendChild(button);
   return () => button.removeEventListener("click", toggleNotesFocus);
 }

@@ -5200,39 +5200,60 @@
               </select>
             </div>
           </div>
-          <div class="task-form-property-group repeat-mode-options hidden" id="task-repeat-calendar-section" data-test-skedpal="task-repeat-calendar-section">
-            <label class="field" data-test-skedpal="task-repeat-calendar-match-mode-field">
-              <span class="field-label" data-test-skedpal="task-repeat-calendar-match-mode-label">Find event</span>
-              <select class="field-input" aria-label="Find event" data-test-skedpal="task-repeat-calendar-match-mode">
-                <option value="series" data-test-skedpal="task-repeat-calendar-series-mode-option">Choose a series</option>
-                <option value="title" data-test-skedpal="task-repeat-calendar-title-mode-option">Match event title</option>
-              </select>
-            </label>
-            <label class="field" data-test-skedpal="task-repeat-calendar-event-field">
-              <span class="field-label" data-test-skedpal="task-repeat-calendar-event-label">Event series</span>
-              <select id="task-repeat-calendar-series" class="field-input" aria-label="Google Calendar event series" data-task-select-search="Search events" data-test-skedpal="task-repeat-calendar-series"></select>
-            </label>
-            <div class="task-form-property-group repeat-mode-options hidden" data-test-skedpal="task-repeat-calendar-title-fields">
-              <label class="field" data-test-skedpal="task-repeat-calendar-source-field">
-                <span class="field-label" data-test-skedpal="task-repeat-calendar-source-label">Calendar</span>
-                <select class="field-input" aria-label="Calendar for title matching" data-test-skedpal="task-repeat-calendar-source"></select>
+          <div class="repeat-calendar-layout hidden" id="task-repeat-calendar-section" data-test-skedpal="task-repeat-calendar-section">
+            <section class="repeat-calendar-pane repeat-calendar-source" aria-labelledby="repeat-calendar-event-title" data-test-skedpal="task-repeat-calendar-event-pane">
+              <h4 class="task-form-property-group__title" id="repeat-calendar-event-title" data-test-skedpal="task-repeat-calendar-event-heading">Event to link</h4>
+              <label class="field" data-test-skedpal="task-repeat-calendar-match-mode-field">
+                <span class="field-label" data-test-skedpal="task-repeat-calendar-match-mode-label">Match by</span>
+                <select class="field-input" aria-label="Match event by" data-test-skedpal="task-repeat-calendar-match-mode">
+                  <option value="title" data-test-skedpal="task-repeat-calendar-title-mode-option" selected>Event title</option>
+                  <option value="series" data-test-skedpal="task-repeat-calendar-series-mode-option">Recurring series</option>
+                </select>
               </label>
-              <label class="field" data-test-skedpal="task-repeat-calendar-title-field">
-                <span class="field-label" data-test-skedpal="task-repeat-calendar-title-label">Title contains</span>
-                <input class="field-input" type="text" autocomplete="off" placeholder="e.g. Sprint Demos" data-test-skedpal="task-repeat-calendar-title" />
+              <label class="field" data-test-skedpal="task-repeat-calendar-event-field">
+                <span class="field-label" data-test-skedpal="task-repeat-calendar-event-label">Event series</span>
+                <select id="task-repeat-calendar-series" class="field-input" aria-label="Google Calendar event series" data-task-select-search="Search recurring events" data-test-skedpal="task-repeat-calendar-series"></select>
               </label>
-            </div>
-            <label class="field" data-test-skedpal="task-repeat-calendar-timing-field">
-              <span class="field-label" data-test-skedpal="task-repeat-calendar-timing-label">Schedule prep</span>
-              <select id="task-repeat-calendar-timing" class="field-input" aria-label="Schedule prep" data-test-skedpal="task-repeat-calendar-timing">
-                <option value="days-before" data-test-skedpal="task-repeat-calendar-days-option">Days before</option>
-                <option value="right-before" data-test-skedpal="task-repeat-calendar-immediate-option">Right before</option>
-              </select>
-            </label>
-            <label class="field" id="task-repeat-calendar-days-field" data-test-skedpal="task-repeat-calendar-days-field">
-              <span class="field-label" data-test-skedpal="task-repeat-calendar-days-label" data-skedpal-tooltip="Prep can fit anywhere within this many days before the event starts.">Days before</span>
-              <input id="task-repeat-calendar-days" type="number" min="1" step="1" value="1" required class="field-input" data-test-skedpal="task-repeat-calendar-days" />
-            </label>
+              <div class="task-form-property-group repeat-mode-options hidden" data-test-skedpal="task-repeat-calendar-title-fields">
+                <label class="field" data-test-skedpal="task-repeat-calendar-source-field">
+                  <span class="field-label" data-test-skedpal="task-repeat-calendar-source-label">Calendar</span>
+                  <select class="field-input" aria-label="Calendar for title matching" data-test-skedpal="task-repeat-calendar-source"></select>
+                </label>
+                <div class="field" data-test-skedpal="task-repeat-calendar-title-field">
+                  <label class="field-label" for="task-repeat-calendar-title" data-test-skedpal="task-repeat-calendar-title-label">Title contains</label>
+                  <div class="repeat-calendar-title-controls" data-test-skedpal="task-repeat-calendar-title-controls">
+                    <input id="task-repeat-calendar-title" class="field-input" type="text" autocomplete="off" placeholder="e.g. Design sync" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="task-repeat-calendar-upcoming" data-test-skedpal="task-repeat-calendar-title" />
+                    <div class="priority-dropdown__menu repeat-calendar-title-menu hidden" data-test-skedpal="task-repeat-calendar-title-menu">
+                      <p class="dropdown-empty hidden" role="status" data-test-skedpal="task-repeat-calendar-upcoming-status"></p>
+                      <div id="task-repeat-calendar-upcoming" role="listbox" aria-label="Upcoming event names" data-test-skedpal="task-repeat-calendar-upcoming"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="repeat-calendar-preview hidden" data-test-skedpal="task-repeat-calendar-preview">
+                <h5 class="field-label" data-test-skedpal="task-repeat-calendar-preview-heading">Upcoming matches</h5>
+                <p class="repeat-calendar-help" role="status" data-test-skedpal="task-repeat-calendar-preview-status"></p>
+                <ul class="repeat-calendar-preview-list" data-test-skedpal="task-repeat-calendar-preview-list"></ul>
+              </div>
+              <p id="task-repeat-calendar-status" class="repeat-calendar-help hidden" role="status" data-test-skedpal="task-repeat-calendar-status"></p>
+            </section>
+            <section class="repeat-calendar-pane repeat-calendar-prep" aria-labelledby="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-prep-pane">
+              <h4 class="task-form-property-group__title" id="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-timing-label">When to prep</h4>
+              <div id="task-repeat-calendar-timing" class="repeat-calendar-timing" role="radiogroup" aria-labelledby="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-timing">
+                <label class="repeat-calendar-choice" data-test-skedpal="task-repeat-calendar-window-choice">
+                  <input type="radio" name="task-repeat-calendar-prep" value="days-before" data-test-skedpal="task-repeat-calendar-days-option" checked />
+                  <span data-test-skedpal="task-repeat-calendar-window-label">Days before</span>
+                </label>
+                <label id="task-repeat-calendar-days-field" class="field repeat-calendar-window-field" data-test-skedpal="task-repeat-calendar-days-field">
+                  <span class="field-label" data-test-skedpal="task-repeat-calendar-days-label">Days</span>
+                  <input id="task-repeat-calendar-days" type="number" min="1" step="1" value="1" required class="field-input" data-test-skedpal="task-repeat-calendar-days" />
+                </label>
+                <label class="repeat-calendar-choice" data-test-skedpal="task-repeat-calendar-immediate-choice">
+                  <input type="radio" name="task-repeat-calendar-prep" value="right-before" data-test-skedpal="task-repeat-calendar-immediate-option" />
+                  <span data-test-skedpal="task-repeat-calendar-immediate-label">Right before the event</span>
+                </label>
+              </div>
+            </section>
           </div>
           <div class="task-form-property-group repeat-mode-options hidden" id="task-repeat-day-section" data-test-skedpal="task-repeat-day-section">
             <label class="field" data-test-skedpal="task-repeat-day-mode-field">
@@ -5384,12 +5405,6 @@
               </span>
             </label>
           </div>
-          <div class="repeat-mode-options hidden" data-test-skedpal="task-repeat-calendar-preview">
-            <h5 class="field-label" data-test-skedpal="task-repeat-calendar-preview-heading">Upcoming matches</h5>
-            <p class="field-label" role="status" data-test-skedpal="task-repeat-calendar-preview-status"></p>
-            <ul class="repeat-calendar-preview-list" data-test-skedpal="task-repeat-calendar-preview-list"></ul>
-          </div>
-          <p id="task-repeat-calendar-status" class="field-label hidden" role="status" data-test-skedpal="task-repeat-calendar-status"></p>
         </section>
       </div>
     </div>

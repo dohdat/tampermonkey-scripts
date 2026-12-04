@@ -171,23 +171,35 @@ describe("repeat utils", () => {
       "task-repeat-calendar-option", "repeat-interval-label", "repeat-ending-title", "repeat-ending-choices",
       "task-repeat-calendar-section", "task-repeat-calendar-match-mode", "task-repeat-calendar-event-field",
       "task-repeat-calendar-series", "task-repeat-calendar-title-fields", "task-repeat-calendar-source",
-      "task-repeat-calendar-title", "task-repeat-calendar-preview", "task-repeat-calendar-preview-status",
-      "task-repeat-calendar-preview-list", "task-repeat-calendar-timing", "task-repeat-calendar-days-field",
+      "task-repeat-calendar-title", "task-repeat-calendar-title-menu", "task-repeat-calendar-upcoming",
+      "task-repeat-calendar-upcoming-status", "task-repeat-calendar-preview", "task-repeat-calendar-preview-status",
+      "task-repeat-calendar-preview-list", "task-repeat-calendar-timing",
+      "task-repeat-calendar-days-option", "task-repeat-calendar-immediate-option", "task-repeat-calendar-days-field",
       "task-repeat-calendar-days", "task-repeat-calendar-status"
     ];
     const fields = new Map(fieldIds.map((id) => [id, new FakeElement()]));
     modal.querySelector = (selector) => fields.get(selector.match(/"([^"]+)"/)?.[1]);
     const series = fields.get("task-repeat-calendar-series");
     const calendar = fields.get("task-repeat-calendar-source");
+    const suggestions = fields.get("task-repeat-calendar-upcoming");
+    const suggestionStatus = fields.get("task-repeat-calendar-upcoming-status");
+    const titleMenu = fields.get("task-repeat-calendar-title-menu");
     const preview = fields.get("task-repeat-calendar-preview-list");
-    for (const node of [series, calendar, preview]) {
+    for (const node of [series, calendar, suggestions, preview]) {
       node.ownerDocument = { createElement: (tag) => new FakeElement(tag) };
       node.replaceChildren = (...children) => {node.children = children;};
     }
+    suggestions.id = "task-repeat-calendar-upcoming";
+    suggestions.contains = (option) => suggestions.children.includes(option);
     const timing = fields.get("task-repeat-calendar-timing");
+    const windowChoice = fields.get("task-repeat-calendar-days-option");
+    const immediateChoice = fields.get("task-repeat-calendar-immediate-option");
+    const previewPane = fields.get("task-repeat-calendar-preview");
+    const chooseTiming = (value) => timing._handlers.change({ target: { type: "radio", value } });
     const days = fields.get("task-repeat-calendar-days");
     const mode = fields.get("task-repeat-calendar-match-mode");
     const title = fields.get("task-repeat-calendar-title");
+    const titleKey = (key) => title._handlers.keydown({ key, preventDefault() {}, stopPropagation() {} });
     const previewStatus = fields.get("task-repeat-calendar-preview-status");
     const earlier = new Date(Date.now() - 3_600_000).toISOString();
     const upcoming = new Date(Date.now() + 3_600_000).toISOString();
@@ -199,9 +211,14 @@ describe("repeat utils", () => {
       assert.equal(request.type, "calendar-events");
       assert.deepEqual(request.calendarIds, ["cal", "default-cal"]);
       return { ok: true, events: [
-        { calendarId: "cal", recurringEventId: "demo", title: "Demo", start: upcoming },
-        { calendarId: "cal", recurringEventId: "demo", title: "Demo", start: later },
-        { calendarId: "cal", title: "AIDD: Incidents, Watch & Nanny – Sprint Demos", start: upcoming }
+        { calendarId: "cal", recurringEventId: "demo", title: "Demo #UID:fixture-series https://example.com/meeting", start: upcoming },
+        { calendarId: "cal", recurringEventId: "demo", title: "demo", start: later },
+        { calendarId: "cal", title: "AIDD: Incidents, Watch & Nanny – #UID:fixture-title Sprint Demos https://example.com/meeting", start: upcoming },
+        { calendarId: "cal", title: "[Cisco] QE Sync", start: later },
+        { calendarId: "cal", title: "Past event", start: earlier },
+        { calendarId: "cal", title: "Holiday", start: upcoming, allDay: true },
+        { calendarId: "cal", title: "Cancelled event", start: upcoming, cancelled: true },
+        { calendarId: "default-cal", title: "Another calendar", start: upcoming }
       ] };
     } } };
 
@@ -211,51 +228,112 @@ describe("repeat utils", () => {
       repeat.setRepeatDraftFromSelection({ type: "custom", unit: "calendar-event" });
       openRepeatModal();
       assert.equal(domRefs.repeatModalSaveBtn.disabled, true);
-      mode.value = "title";
-      mode._handlers.change();
+      assert.equal(mode.value, "title", "new calendar-event repeats start in Event title mode");
       assert.equal(calendar.value, "default-cal", "a new title match starts with the configured default");
+      assert.equal(previewPane.classList.contains("hidden"), true);
+      await Promise.resolve();
+      title._handlers.click();
+      assert.equal(title.attributes["aria-expanded"], "true");
+      assert.deepEqual(suggestions.children.map(({ textContent }) => textContent), ["Another calendar"]);
+      titleKey("Escape");
+      assert.equal(title.attributes["aria-expanded"], "false");
+      title._handlers.click();
+      title._handlers.blur();
+      assert.equal(titleMenu.classList.contains("hidden"), true);
       title.value = "Sprint Demos";
       title._handlers.input();
+      assert.equal(suggestionStatus.textContent, "No upcoming matches");
+      assert.equal(previewPane.classList.contains("hidden"), false);
       assert.equal(buildRepeatFromState().calendarId, "default-cal");
       closeRepeatModal();
       repeat.setRepeatDraftFromSelection({ type: "custom", unit: "calendar-event" });
       openRepeatModal();
+      mode.value = "series";
+      mode._handlers.change();
       await Promise.resolve();
       assert.equal(series.children.length, 2);
+      assert.match(series.children[1].textContent, /^Demo · /);
+      assert.doesNotMatch(series.children[1].textContent, /UID|https:\/\//);
       series.value = series.children[1].value;
       series._handlers.change();
       assert.equal(domRefs.repeatModalSaveBtn.disabled, false);
+      assert.equal(windowChoice.checked, true);
+      assert.equal(days.disabled, false);
+      assert.equal(Number(days.value), 1);
       days.value = "3";
       days._handlers.input();
+      timing._handlers.change({ target: { type: "number", value: "3" } });
       const offset = buildRepeatFromState();
       assert.equal(offset.calendarId, "cal");
       assert.equal(offset.seriesId, "demo");
       assert.equal(getRepeatSummary(offset), "Up to 3 days before Demo");
+      days.value = "1";
+      days._handlers.input();
+      assert.equal(buildRepeatFromState().daysBefore, 1);
+      assert.equal(getRepeatSummary(buildRepeatFromState()), "1 day before Demo");
       repeat.setRepeatDraftFromSelection({ ...offset, timing: "hours-before", daysBefore: 0, hoursBefore: 2.25 });
-      assert.equal(timing.value, "days-before");
+      assert.equal(mode.value, "series", "saved series links keep their match mode");
+      assert.equal(windowChoice.checked, true);
       assert.equal(Number(days.value), 1);
       const migrated = buildRepeatFromState();
       assert.equal(migrated.timing, "days-before");
       assert.equal(migrated.daysBefore, 1);
       assert.equal(migrated.hoursBefore, undefined);
-      timing.value = "right-before";
-      timing._handlers.change();
+      chooseTiming("right-before");
       const immediate = buildRepeatFromState();
       assert.equal(immediate.daysBefore, 0);
+      assert.equal(days.disabled, true);
       assert.equal(getRepeatSummary(immediate), "Right before Demo");
       repeat.setRepeatDraftFromSelection(immediate);
-      assert.equal(timing.value, "right-before");
+      assert.equal(immediateChoice.checked, true);
       assert.equal(series.value, series.children[1].value);
       await Promise.resolve();
 
       mode.value = "title";
       mode._handlers.change();
       assert.equal(domRefs.repeatModalSaveBtn.disabled, true);
+      title._handlers.focus();
+      const [, suggestion] = suggestions.children;
+      assert.deepEqual(suggestions.children.map(({ textContent }) => textContent), ["Demo", suggestion.textContent, "[Cisco] QE Sync"]);
+      assert.match(suggestion.textContent, /^AIDD:.*Sprint Demos$/);
+      assert.doesNotMatch(suggestion.textContent, /UID|https:\/\//);
+      title.value = "Sprint";
+      title._handlers.input();
+      assert.equal(suggestions.children.length, 1);
+      titleKey("ArrowUp");
+      titleKey("ArrowDown");
+      assert.equal(title.attributes["aria-activedescendant"], suggestions.children[0].id);
+      titleKey("Enter");
+      assert.equal(title.value, suggestion.textContent);
+      assert.equal(buildRepeatFromState().matchTitle, suggestion.textContent);
+      assert.equal(titleMenu.classList.contains("hidden"), true);
+      assert.equal(preview.children.length, 1, "the cleaned title still matches the source event");
       title.value = "Incident Sprint Demos";
       title._handlers.input();
       assert.equal(domRefs.repeatModalSaveBtn.disabled, false);
+      assert.deepEqual(suggestions.children.map(({ textContent }) => textContent), [suggestion.textContent]);
+      assert.equal(suggestionStatus.textContent, "1 upcoming match");
       assert.equal(preview.children.length, 1);
       assert.match(preview.children[0].textContent, /Sprint Demos$/);
+      assert.doesNotMatch(preview.children[0].textContent, /UID|https:\/\//);
+      title.value = "";
+      title._handlers.input();
+      const selectedOption = suggestions.children[0];
+      const optionTarget = { closest: () => selectedOption };
+      let retainedFocus = false;
+      suggestions._handlers.mousedown({ target: optionTarget, preventDefault: () => {retainedFocus = true;} });
+      assert.equal(retainedFocus, true);
+      suggestions._handlers.click({ target: optionTarget });
+      assert.equal(title.value, "Demo");
+      title.value = "QE Sync";
+      title._handlers.input();
+      assert.equal(suggestionStatus.textContent, "1 upcoming match");
+      assert.deepEqual(suggestions.children.map(({ textContent }) => textContent), ["[Cisco] QE Sync"]);
+      title._handlers.blur();
+      assert.equal(preview.children.length, 1);
+      assert.match(preview.children[0].textContent, /\[Cisco\] QE Sync$/);
+      title.value = "Incident Sprint Demos";
+      title._handlers.input();
       const rule = buildRepeatFromState();
       assert.equal(rule.matchMode, "title");
       assert.equal(rule.calendarId, "cal");

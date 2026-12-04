@@ -57,7 +57,8 @@ function shouldUseAvailabilityAwareRepeatMetrics(task, timeMaps = []) {
 
 function hasDateInPrepWindow(task, entry, timeMaps, holidayDateSet, windowStart, windowEnd) {
   const firstTime = Math.max(windowStart, entry.occurrenceStart);
-  const lastTime = Math.min(windowEnd, entry.date.getTime() - 1);
+  const prepEnd = entry.previousTimeMapDay ? startOfDay(entry.date) : entry.date;
+  const lastTime = Math.min(windowEnd, prepEnd.getTime() - 1);
   if (firstTime > lastTime) {return false;}
   for (let day = startOfDay(new Date(firstTime)); day <= lastTime; day = addDays(day, 1)) {
     if (hasTaskTimeMapRuleOnDate(task, day, timeMaps, holidayDateSet)) {return true;}

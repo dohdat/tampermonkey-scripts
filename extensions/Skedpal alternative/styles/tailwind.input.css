@@ -3948,19 +3948,81 @@ button.repeat-complete-option--selected:hover{background:rgba(var(--color-lime-4
 #repeat-modal .task-modal__title{font-size:var(--font-size-lg);color:var(--color-slate-100)}
 #task-repeat-custom{scrollbar-width:none}
 .repeat-mode-options:not(.hidden){display:grid;gap:var(--space-0-45);margin-top:var(--space-0-35)}
-#task-repeat-calendar-section:not(.hidden){margin-top:var(--space-0-45)}
+#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) .task-form-properties{
+  grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:max-content max-content 1fr;
+  grid-template-areas:"type type" "event prep" "event options";
+  align-items:start;gap:var(--space-0-65) var(--space-1-5)
+}
+#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) [data-test-skedpal="repeat-pattern"],
+#task-repeat-calendar-section:not(.hidden){display:contents}
+#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) #task-repeat-custom{scrollbar-width:thin}
+#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) [data-test-skedpal="repeat-interval-field"]{
+  grid-area:type;grid-template-columns:var(--space-6) minmax(0,1fr);align-items:center;
+  padding-bottom:var(--space-0-65);border-bottom:var(--size-1px) solid var(--task-form-divider)
+}
+#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) :is(#repeat-pattern-title,#repeat-ending-title){display:none}
+#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) [data-test-skedpal="repeat-ending"]{grid-area:options}
+#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) .task-repeat-options:has(>.field:not(.hidden)){
+  margin-top:0
+}
+#repeat-modal .repeat-calendar-pane{display:grid;align-content:start;gap:var(--space-0-45);min-width:0}
+#repeat-modal .repeat-calendar-pane>.task-form-property-group__title{margin:0 0 var(--space-0-25)}
+#repeat-modal .repeat-calendar-source{grid-area:event}
+#repeat-modal .repeat-calendar-prep{grid-area:prep}
+#repeat-modal .repeat-calendar-source .field:not(.hidden){
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center;gap:var(--space-0-35)
+}
 #repeat-modal [data-test-skedpal="task-repeat-calendar-title-fields"]:not(.hidden){margin-top:0}
+#repeat-modal .repeat-calendar-source .field :is(.task-custom-select__trigger,input.field-input){
+  min-width:0;border-radius:var(--radius-ui-sm);background:var(--task-form-value-hover);padding-inline:var(--space-0-45)
+}
+#repeat-modal .repeat-calendar-source .field :is(.task-custom-select__trigger,input.field-input):focus-visible{
+  outline:var(--size-1px) solid var(--color-lime-400);outline-offset:0
+}
+#repeat-modal .repeat-calendar-timing{display:grid;gap:var(--space-0-25)}
+#repeat-modal .repeat-calendar-choice{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:var(--space-0-45);
+  border-radius:var(--radius-ui-sm);padding:var(--space-0-35) var(--space-0-45);
+  font-size:var(--font-size-sm);color:var(--color-slate-100);cursor:pointer
+}
+#repeat-modal .repeat-calendar-choice:is(:hover,:has(input:checked)){background:var(--task-form-value-hover)}
+#repeat-modal .repeat-calendar-choice input{margin:0;accent-color:var(--color-lime-400)}
+#repeat-modal .repeat-calendar-help{margin:0;color:var(--color-slate-400);font-size:var(--font-size-xs);line-height:var(--line-height-snug)}
+#repeat-modal .repeat-calendar-window-field:not(.hidden){
+  display:grid;grid-template-columns:max-content minmax(0,var(--space-4));align-items:center;
+  padding-inline:var(--space-1-5) var(--space-0-45)
+}
+#repeat-modal .repeat-calendar-preview:not(.hidden){
+  display:grid;gap:var(--space-0-25);border-top:var(--size-1px) solid var(--task-form-divider);padding-top:var(--space-0-45)
+}
+#repeat-modal .repeat-calendar-source:has(#task-repeat-calendar-title[aria-expanded="true"]) .repeat-calendar-preview{display:none}
+#repeat-modal .repeat-calendar-preview>.field-label{min-height:0;font-weight:var(--font-weight-semibold)}
+@media (max-width:640px){
+  #repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) .task-form-properties{
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"type" "event" "prep" "options"
+  }
+}
 .repeat-inline-values{display:flex;align-items:center;gap:var(--space-0-25);font-size:var(--font-size-sm);color:var(--color-slate-300)}
 #repeat-modal [data-test-skedpal="task-repeat-weekly-minimum-gap-value"]{align-items:baseline}
 #repeat-modal .task-repeat-number-wrap{flex:0 0 auto;width:var(--size-60px)}
 #repeat-modal .task-repeat-weekly-count-wrap:has(.task-repeat-weekly-gap-input){width:var(--size-70px)}
 #repeat-modal [data-test-skedpal="task-repeat-unit-custom-select"]{min-width:0;flex:1 1 var(--size-90px);max-width:var(--size-110px)}
 #repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) .task-repeat-number-wrap:has(#task-repeat-interval){display:none}
-#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) [data-test-skedpal="task-repeat-unit-custom-select"]{max-width:none}
+#repeat-modal:has(#task-repeat-calendar-section:not(.hidden)) [data-test-skedpal="task-repeat-unit-custom-select"]{max-width:var(--space-15)}
 #repeat-modal :is([data-test-skedpal="repeat-ending-choices"],[data-test-skedpal="task-repeat-calendar-event-field"],#task-repeat-calendar-days-field,#task-repeat-calendar-status).hidden{display:none}
-#repeat-modal [data-test-skedpal="task-repeat-calendar-title-field"]{grid-template-columns:minmax(0,1fr);gap:var(--space-0-25)}
 #repeat-modal [data-test-skedpal="task-repeat-calendar-title-label"]{min-height:0}
-#repeat-modal [data-test-skedpal="task-repeat-calendar-title"]{width:100%}
+#repeat-modal .repeat-calendar-title-controls{position:relative;min-width:0;anchor-scope:--repeat-calendar-title-anchor}
+#repeat-modal #task-repeat-calendar-title{anchor-name:--repeat-calendar-title-anchor}
+#repeat-modal .repeat-calendar-title-menu{
+  top:calc(100% + var(--space-0-25));inset-inline:0;width:100%;max-height:min(var(--space-15),40vh);overflow:auto
+}
+#repeat-modal .repeat-calendar-title-menu:popover-open{
+  position:fixed;inset:auto;width:anchor-size(width);margin:var(--space-0-25) 0;
+  position-anchor:--repeat-calendar-title-anchor;position-area:block-end span-inline-end;
+  min-height:var(--size-30px);max-height:min(var(--space-15),40vh,calc(100% - var(--space-0-5)));
+  justify-self:start;align-self:start;position-try-order:normal;position-try-fallbacks:flip-block;position-visibility:anchor-visible
+}
+#repeat-modal .repeat-calendar-title-menu .priority-dropdown__option{white-space:normal;overflow-wrap:anywhere;cursor:pointer}
 .repeat-calendar-preview-list{display:grid;gap:var(--space-0-25);font-size:var(--font-size-xs);color:var(--color-slate-300);overflow-wrap:anywhere}
 .repeat-calendar-preview-list:empty{display:none}
 #repeat-modal [data-test-skedpal="task-repeat-end-date-wrap"]{width:var(--space-7)}

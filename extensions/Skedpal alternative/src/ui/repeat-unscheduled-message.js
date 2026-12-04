@@ -21,7 +21,9 @@ export function formatFirstUnscheduledTaskMessage(occurrenceDate, repeat) {
       return `No available slot ending at ${eventTime}`;
     }
     const { daysBefore } = calendarRepeat;
-    return `No available slot within ${daysBefore} ${daysBefore === 1 ? "day" : "days"} before ${eventTime}`;
+    return daysBefore === 1
+      ? `No available prep slot on the previous TimeMap day or in fallback hours before ${eventTime}`
+      : `No available slot within ${daysBefore} days before ${eventTime}`;
   }
   return `No available time slot on ${dateLabel}`;
 }

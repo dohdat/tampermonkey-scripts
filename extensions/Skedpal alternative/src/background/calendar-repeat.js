@@ -1,7 +1,9 @@
 import { CALENDAR_REPEAT_LOOKAROUND_DAYS } from "../core/constants.js";
 import {
-  getCalendarRepeatCache, getCalendarRepeatSelection, getCalendarSeriesKey, matchCalendarRepeatEvents
+  getCalendarRepeatCache, getCalendarRepeatSelection, getCalendarSeriesKey, matchCalendarRepeatEvents,
+  usesPreviousTimeMapDay
 } from "../core/scheduler/calendar-repeat.js";
+import { findRegularCalendarPrepDay, resolvePreviousCalendarPrepDay } from "../core/scheduler/calendar-prep-window.js";
 import { addDays, startOfDay } from "../core/scheduler/date-utils.js";
 import { isTaskInactive } from "../core/task-state.js";
 import { fetchCalendarEvents } from "./google-calendar.js";
@@ -28,11 +30,25 @@ function buildMatchedInstances(events, selection) {
   }));
 }
 
-async function refreshRepeatGroup(group, timeMin, timeMax, fetchInstances, fetchEvents) {
+function attachPrepStarts(task, selection, instances, timeMapContext) {
+  if (!timeMapContext || !usesPreviousTimeMapDay(selection)) {return instances;}
+  return instances.map((instance) => {
+    const start = new Date(instance.start);
+    if (Number.isNaN(start.getTime())) {return instance;}
+    const prepStart = resolvePreviousCalendarPrepDay(task, start, timeMapContext).toISOString();
+    return { ...instance, prepStart };
+  });
+}
+
+async function refreshRepeatGroup(group, timeMin, timeMax, fetchInstances, fetchEvents, timeMapContext) {
   const { calendarId, seriesId, tasks } = group;
   if (seriesId) {
     const instances = await fetchInstances({ calendarId, seriesId, timeMin, timeMax });
-    for (const { task } of tasks) {task.calendarRepeatOccurrences = { calendarId, seriesId, instances };}
+    for (const { task, selection } of tasks) {
+      task.calendarRepeatOccurrences = {
+        calendarId, seriesId, instances: attachPrepStarts(task, selection, instances, timeMapContext)
+      };
+    }
     return;
   }
   const events = await fetchEvents({
@@ -40,32 +56,50 @@ async function refreshRepeatGroup(group, timeMin, timeMax, fetchInstances, fetch
     fields: "items(id,summary,start,end,status,recurringEventId,originalStartTime,extendedProperties),nextPageToken"
   });
   for (const { task, selection } of tasks) {
-    task.calendarRepeatOccurrences = { calendarId, matchTitle: selection.matchTitle, instances: buildMatchedInstances(events, selection) };
-  }
-}
-
-function markCalendarRepeatRefreshFailed({ tasks }) {
-  for (const { task, selection } of tasks) {
-    const existing = getCalendarRepeatCache(task, selection);
-    const { calendarId, seriesId, matchTitle } = selection;
     task.calendarRepeatOccurrences = {
-      calendarId, seriesId, matchTitle, instances: existing?.instances || [], refreshFailed: true
+      calendarId, matchTitle: selection.matchTitle,
+      instances: attachPrepStarts(task, selection, buildMatchedInstances(events, selection), timeMapContext)
     };
   }
 }
 
-export async function refreshCalendarRepeatOccurrences(
-  tasks, now, horizonEnd, fetchInstances = fetchCalendarSeriesInstances, fetchEvents = fetchCalendarEvents
-) {
+function markCalendarRepeatRefreshFailed({ tasks }, timeMapContext) {
+  for (const { task, selection } of tasks) {
+    const existing = getCalendarRepeatCache(task, selection);
+    const { calendarId, seriesId, matchTitle } = selection;
+    task.calendarRepeatOccurrences = {
+      calendarId, seriesId, matchTitle,
+      instances: attachPrepStarts(task, selection, existing?.instances || [], timeMapContext),
+      refreshFailed: true
+    };
+  }
+}
+
+function getGroupTimeMax(group, horizonEnd, timeMapContext) {
+  const defaultEnd = addDays(addDays(horizonEnd, group.daysBefore), 1);
+  if (!timeMapContext) {return defaultEnd;}
+  const firstDayAfterHorizon = startOfDay(addDays(horizonEnd, 1));
+  return group.tasks.reduce((end, { task, selection }) => {
+    if (!usesPreviousTimeMapDay(selection)) {return end;}
+    const nextWorkDay = findRegularCalendarPrepDay(task, firstDayAfterHorizon, 1, timeMapContext);
+    if (!nextWorkDay) {return end;}
+    const afterNextWorkDay = addDays(nextWorkDay, 1);
+    return afterNextWorkDay > end ? afterNextWorkDay : end;
+  }, defaultEnd);
+}
+
+export async function refreshCalendarRepeatOccurrences(tasks, now, horizonEnd, {
+  fetchInstances = fetchCalendarSeriesInstances, fetchEvents = fetchCalendarEvents, timeMapContext
+} = {}) {
   const groups = groupCalendarRepeatTasks(tasks);
   const timeMin = startOfDay(addDays(now, -CALENDAR_REPEAT_LOOKAROUND_DAYS)).toISOString();
   // Share requests for the same source and keep the last known occurrences on a temporary API failure.
   for (const group of groups.values()) {
     try {
-      const timeMax = addDays(addDays(horizonEnd, group.daysBefore), 1).toISOString();
-      await refreshRepeatGroup(group, timeMin, timeMax, fetchInstances, fetchEvents);
+      const timeMax = getGroupTimeMax(group, horizonEnd, timeMapContext).toISOString();
+      await refreshRepeatGroup(group, timeMin, timeMax, fetchInstances, fetchEvents, timeMapContext);
     } catch (error) {
-      markCalendarRepeatRefreshFailed(group);
+      markCalendarRepeatRefreshFailed(group, timeMapContext);
       console.warn("Failed to refresh linked Google Calendar events.", error);
     }
   }

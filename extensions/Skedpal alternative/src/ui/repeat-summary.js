@@ -1,6 +1,7 @@
 import { ONE, TASK_REPEAT_NONE, WEEKLY_REPEAT_MINIMUM_GAP_DEFAULT_HOURS, ZERO } from "../constants.js";
 import { CALENDAR_REPEAT_IMMEDIATE_MODE, CALENDAR_REPEAT_UNIT } from "../core/constants.js";
 import { getCalendarRepeatSelection } from "../core/scheduler/calendar-repeat.js";
+import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { formatDate, formatOrdinal, getWeekdayShortLabel } from "./utils.js";
 
 export function resolveWeeklyDays(repeat, fallback) {
@@ -106,8 +107,9 @@ export function buildRepeatSummary(repeat, fallbackWeeklyDays = []) {
 function buildCalendarRepeatSummary(repeat) {
   const selection = getCalendarRepeatSelection(repeat);
   if (!selection) {return "Calendar event";}
-  const title = selection.matchTitle || repeat.calendarEventTitle || "linked event";
+  const { displayTitle } = parseExternalEventTitle(repeat.calendarEventTitle);
+  const title = selection.matchTitle || displayTitle || "linked event";
   if (selection.timing === CALENDAR_REPEAT_IMMEDIATE_MODE) {return `Right before ${title}`;}
   const { daysBefore } = selection;
-  return `Up to ${daysBefore} ${daysBefore === 1 ? "day" : "days"} before ${title}`;
+  return daysBefore === ONE ? `1 day before ${title}` : `Up to ${daysBefore} days before ${title}`;
 }

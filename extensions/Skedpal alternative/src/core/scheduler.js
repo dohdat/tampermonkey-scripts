@@ -39,7 +39,6 @@ import {
 } from "./scheduler/subsection-scheduling-utils.js";
 import {
   DEFAULT_TASK_MIN_BLOCK_MIN,
-  TIME_MAP_RULE_MODE_FALLBACK,
   INDEX_NOT_FOUND,
   MS_PER_DAY,
   MS_PER_MINUTE,
@@ -56,7 +55,7 @@ import {
   resolveWeeklyMinimumGapMs
 } from "./scheduler/weekly-repeat-gap-utils.js";
 import { isTaskInactive } from "./task-state.js";
-import { resolvePlacementNextSlots } from "./scheduler/placement-slot-state.js";
+import { placeTaskWithTimeMapFallback, resolvePlacementNextSlots } from "./scheduler/placement-slot-state.js";
 
 export { getUpcomingOccurrences };
 
@@ -203,6 +202,10 @@ function resolveCandidateOccurrenceStart(repeat, entry, isRepeating) {
   return entry.occurrenceStart || (isRepeating ? resolveOccurrenceStart(repeat, entry.date) : null);
 }
 
+function resolveCandidateDeadline(repeat, entry, horizonEnd) {
+  return entry.previousTimeMapDay ? startOfDay(entry.date) : resolveWeeklyAnyDeadline(repeat, entry.date, horizonEnd);
+}
+
 function buildScheduleCandidate({
   task,
   normalized,
@@ -221,9 +224,7 @@ function buildScheduleCandidate({
   }
   const isRepeating = normalized.repeat && normalized.repeat.type !== "none";
   const occurrenceStart = resolveCandidateOccurrenceStart(normalized.repeat, entry, isRepeating);
-  const schedulingDeadline = isRepeating
-    ? resolveWeeklyAnyDeadline(normalized.repeat, occurrenceDate, horizonEnd)
-    : occurrenceDate;
+  const schedulingDeadline = resolveCandidateDeadline(isRepeating ? normalized.repeat : null, entry, horizonEnd);
   const minimumGapMs = resolveWeeklyMinimumGapMs(normalized.repeat);
   const completedMinimumGapStart = resolveCompletedMinimumGapStart({ ...normalized, minimumGapMs });
   const earliestStart = new Date(Math.max(
@@ -236,6 +237,7 @@ function buildScheduleCandidate({
     ...normalized,
     hasExplicitDeadline: hasExplicitDeadline || Boolean(entry.sourceKey),
     fixedCalendarPrepEnd: Boolean(entry.fixedEnd),
+    previousTimeMapDay: entry.previousTimeMapDay,
     isOverdue: isOverdueCandidate(isRepeating, occurrenceStart, occurrenceDate, now),
     isRepeating,
     repeatWindowDays: isRepeating ? computeRepeatWindowDays(occurrenceStart || earliestStart, schedulingDeadline) : 0,
@@ -270,7 +272,7 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
       if (schedulingDisabledTaskIds.has(task.id)) {ignored.add(task.id); return;}
       if (pinnedTaskIds.has(task.id)) {return;}
       const normalized = normalizeTask(task, now, horizonEnd);
-      const occurrenceEntries = getOccurrenceEntries(task, now, horizonEnd, tasks);
+      const occurrenceEntries = getOccurrenceEntries(task, now, horizonEnd, tasks, options.timeMapContext);
       const completedOccurrences = buildCompletedOccurrenceStore(task.completedOccurrences);
       if (!occurrenceEntries || occurrenceEntries.length === 0) {
         if (normalized.deadline < now) {
@@ -446,24 +448,9 @@ function attemptPlaceTaskInSlots(task, freeSlots, now, options = {}) {
   return placeTaskInMultipleSlots(task, freeSlots, now, options);
 }
 
-function getRegularSlots(freeSlots) {
-  const regularSlots = freeSlots.filter((slot) => slot?.timeMapMode !== TIME_MAP_RULE_MODE_FALLBACK);
-  return regularSlots.length === freeSlots.length ? freeSlots : regularSlots;
-}
-
 function placeTaskInSlots(task, freeSlots, now, options = {}) {
-  const regularSlots = getRegularSlots(freeSlots);
-  const primaryResult = attemptPlaceTaskInSlots(task, regularSlots, now, options);
-  if (
-    primaryResult.success ||
-    regularSlots.length === freeSlots.length
-  ) {
-    return primaryResult;
-  }
-  if (!task.hasExplicitDeadline) {
-    return { ...primaryResult, ignored: true };
-  }
-  return attemptPlaceTaskInSlots(task, freeSlots, now, options);
+  return placeTaskWithTimeMapFallback(task, freeSlots,
+    (slots) => attemptPlaceTaskInSlots(task, slots, now, options));
 }
 
 function isSequentialBlocked(state, mode) {
@@ -593,7 +580,8 @@ export function scheduleTasks({
       pinnedTaskIds: pinnedState.pinnedTaskIdSet,
       schedulingDisabledTaskIds,
       previousSequentialTaskById,
-      hierarchyRank
+      hierarchyRank,
+      timeMapContext: { timeMaps, holidayDates: settings.holidayDates }
     }
   );
 

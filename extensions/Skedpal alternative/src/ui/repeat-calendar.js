@@ -9,14 +9,18 @@ import {
   CALENDAR_REPEAT_UNIT
 } from "../core/constants.js";
 import {
-  getCalendarRepeatCache, getCalendarRepeatSelection, getCalendarRepeatTiming, getCalendarSeriesKey, matchCalendarRepeatEvents
+  getCalendarRepeatCache, getCalendarRepeatSelection, getCalendarRepeatTiming, getCalendarSeriesKey,
+  isCalendarRepeatEvent, matchCalendarRepeatEvents
 } from "../core/scheduler/calendar-repeat.js";
 import { addDays } from "../core/scheduler/date-utils.js";
+import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { domRefs } from "./constants.js";
+import { registerCalendarTitlePicker } from "./repeat-calendar-title-picker.js";
 import { state } from "./state/page-state.js";
 import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
 
 let activePicker = null;
+let titlePicker = null;
 
 function getControls() {
   const modal = domRefs.repeatModal;
@@ -34,10 +38,15 @@ function getControls() {
     titleFields: find("task-repeat-calendar-title-fields"),
     calendar: find("task-repeat-calendar-source"),
     title: find("task-repeat-calendar-title"),
+    titleMenu: find("task-repeat-calendar-title-menu"),
+    upcoming: find("task-repeat-calendar-upcoming"),
+    upcomingStatus: find("task-repeat-calendar-upcoming-status"),
     preview: find("task-repeat-calendar-preview"),
     previewStatus: find("task-repeat-calendar-preview-status"),
     previewList: find("task-repeat-calendar-preview-list"),
     timing: find("task-repeat-calendar-timing"),
+    window: find("task-repeat-calendar-days-option"),
+    immediate: find("task-repeat-calendar-immediate-option"),
     daysField: find("task-repeat-calendar-days-field"),
     days: find("task-repeat-calendar-days"),
     status: find("task-repeat-calendar-status"),
@@ -74,11 +83,13 @@ function renderSeries(controls, { draft, seriesByKey, calendarNames }) {
   controls.series.replaceChildren();
   addOption(controls.series, "Choose a recurring event", "");
   if (selected && !seriesByKey.has(selected)) {
-    addOption(controls.series, draft.calendarEventTitle || "Linked event", selected);
+    const { displayTitle } = parseExternalEventTitle(draft.calendarEventTitle);
+    addOption(controls.series, displayTitle || "Linked event", selected);
   }
   for (const [key, option] of seriesByKey) {
     const date = new Date(option.start).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    const label = [option.calendarEventTitle, date, calendarNames.get(option.calendarId)].filter(Boolean).join(" · ");
+    const { displayTitle } = parseExternalEventTitle(option.calendarEventTitle);
+    const label = [displayTitle || "Linked event", date, calendarNames.get(option.calendarId)].filter(Boolean).join(" · ");
     addOption(controls.series, label, key);
   }
   controls.series.value = selected;
@@ -104,22 +115,34 @@ function buildSelection(draft) {
     : draft);
 }
 
+function formatUpcomingEventLabel(start, displayTitle) {
+  const date = new Date(start).toLocaleString(undefined, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+  });
+  return displayTitle ? `${date} · ${displayTitle}` : date;
+}
+
 function buildPreviewItem(list, event) {
   const item = list.ownerDocument.createElement("li");
   item.setAttribute("data-test-skedpal", "task-repeat-calendar-preview-item");
-  const date = new Date(event.start).toLocaleString(undefined, {
-    month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
-  });
-  item.textContent = event.title ? `${date} · ${event.title}` : date;
+  const { displayTitle } = parseExternalEventTitle(event.title);
+  item.textContent = formatUpcomingEventLabel(event.start, displayTitle);
   return item;
+}
+
+function isUpcomingEvent({ start }, picker) {
+  const date = new Date(start);
+  return date >= picker.start && date < picker.end;
+}
+
+function getUpcomingTitleEvents(picker, calendarId) {
+  const events = picker.loading || picker.failed ? state.calendarExternalEvents || [] : picker.events;
+  return events.filter((event) => isCalendarRepeatEvent(event, calendarId) && isUpcomingEvent(event, picker));
 }
 
 function getUpcomingPreviewMatches(picker, selection) {
   if (!picker.calendarIds.includes(selection.calendarId)) {return [];}
-  const isUpcoming = ({ start }) => {
-    const date = new Date(start);
-    return date >= picker.start && date < picker.end;
-  };
+  const isUpcoming = (event) => isUpcomingEvent(event, picker);
   if (!picker.loading && !picker.failed) {
     return matchCalendarRepeatEvents(picker.events, selection).filter(isUpcoming);
   }
@@ -128,10 +151,32 @@ function getUpcomingPreviewMatches(picker, selection) {
   return getCalendarRepeatCache(picker.task, selection)?.instances.filter(isUpcoming) || [];
 }
 
+function getTitleSuggestionStatus(picker, matchTitle, events) {
+  const count = events.length;
+  if (count) {return matchTitle ? `${count} upcoming ${count === 1 ? "match" : "matches"}` : "";}
+  if (picker.loading) {return "Checking upcoming events…";}
+  if (picker.failed) {return "Couldn’t load upcoming events";}
+  return matchTitle ? "No upcoming matches" : "No upcoming events";
+}
+
+function getTitleSuggestions(matchTitle) {
+  const picker = activePicker;
+  const calendarId = picker?.draft.titleCalendarId;
+  if (!picker?.calendarIds.includes(calendarId)) {return { eventNames: [], message: "Choose a calendar" };}
+  const events = matchTitle
+    ? getUpcomingPreviewMatches(picker, { calendarId, matchTitle })
+    : getUpcomingTitleEvents(picker, calendarId);
+  return {
+    eventNames: events.sort((left, right) => new Date(left.start) - new Date(right.start))
+      .map((event) => parseExternalEventTitle(event.title).displayTitle),
+    message: getTitleSuggestionStatus(picker, matchTitle, events)
+  };
+}
+
 function renderTitlePreview(controls, picker, selection) {
+  controls.preview.classList.toggle("hidden", !selection);
   if (!selection) {
     controls.previewList.replaceChildren();
-    setStatus(controls.previewStatus, "Choose a calendar and enter part of the title.");
     return;
   }
   const preview = getUpcomingPreviewMatches(picker, selection)
@@ -160,11 +205,17 @@ function syncPickerContent(controls, picker) {
   controls.mode.value = titleMode ? CALENDAR_REPEAT_TITLE_MATCH : CALENDAR_REPEAT_SERIES_MATCH;
   controls.seriesField.classList.toggle("hidden", titleMode);
   controls.titleFields.classList.toggle("hidden", !titleMode);
-  controls.preview.classList.toggle("hidden", !titleMode);
+  controls.preview.classList.toggle("hidden", !titleMode || !selection);
   controls.title.value = draft.matchTitle || "";
   controls.save.disabled = !selection;
   setStatus(controls.status, getPickerMessage(picker));
-  if (titleMode) {renderTitlePreview(controls, picker, selection);}
+  if (titleMode) {
+    titlePicker?.refresh();
+    renderTitlePreview(controls, picker, selection);
+  } else {
+    titlePicker?.close();
+  }
+  syncTaskCustomSelects();
 }
 
 function renderPicker(controls, picker) {
@@ -177,7 +228,6 @@ function renderPicker(controls, picker) {
   renderSeries(controls, picker);
   renderCalendarChoices(controls, picker);
   syncPickerContent(controls, picker);
-  syncTaskCustomSelects();
 }
 
 async function loadCalendarNames(controls, picker) {
@@ -220,10 +270,12 @@ async function loadEvents(controls, picker) {
 
 function syncTiming(controls, draft) {
   const { timing, daysBefore } = getCalendarRepeatTiming(draft);
-  controls.timing.value = timing;
-  controls.days.value = daysBefore || "1";
+  controls.window.checked = timing === CALENDAR_REPEAT_DAYS_MODE;
+  controls.immediate.checked = timing === CALENDAR_REPEAT_IMMEDIATE_MODE;
+  if (controls.window.checked) {controls.days.value = daysBefore;}
   controls.days.max = String(CALENDAR_REPEAT_MAX_DAYS);
-  controls.daysField.classList.toggle("hidden", controls.timing.value !== CALENDAR_REPEAT_DAYS_MODE);
+  controls.days.disabled = !controls.window.checked;
+  controls.daysField.classList.toggle("hidden", controls.days.disabled);
 }
 
 function openCalendarPicker(controls, draft, task = {}) {
@@ -264,20 +316,23 @@ export function syncCalendarRepeatControls(draft, target, detailTask) {
     clearCalendarRepeatControls();
     return;
   }
+  draft.matchMode ??= draft.seriesId ? CALENDAR_REPEAT_SERIES_MATCH : CALENDAR_REPEAT_TITLE_MATCH;
   syncTiming(controls, draft);
   if (controls.modal.classList.contains("hidden") || activePicker?.draft === draft) {return;}
   openCalendarPicker(controls, draft, getCalendarRepeatTask(controls, target, detailTask));
 }
 
 export function clearCalendarRepeatControls() {
+  titlePicker?.close();
   activePicker = null;
 }
 
 export function canSaveCalendarRepeat(draft) {
   if (draft.unit !== CALENDAR_REPEAT_UNIT) {return true;}
   const selection = buildSelection(draft);
-  if (!selection || selection.timing === CALENDAR_REPEAT_IMMEDIATE_MODE) {return Boolean(selection);}
-  return getControls().days.reportValidity();
+  if (!selection) {return false;}
+  const { days } = getControls();
+  return days.disabled || days.reportValidity();
 }
 
 export function buildCalendarRepeatFromState(draft) {
@@ -330,9 +385,9 @@ export function registerCalendarRepeatHandlers() {
     renderTitlePreview(controls, activePicker, selection);
   }
 
-  function changeTiming() {
-    if (!activePicker) {return;}
-    activePicker.draft.timing = controls.timing.value;
+  function changeTiming(event) {
+    if (!activePicker || event.target.type !== "radio") {return;}
+    activePicker.draft.timing = event.target.value;
     syncTiming(controls, activePicker.draft);
   }
 
@@ -340,17 +395,24 @@ export function registerCalendarRepeatHandlers() {
     if (activePicker) {activePicker.draft.daysBefore = controls.days.value;}
   }
 
+  const picker = registerCalendarTitlePicker({
+    input: controls.title, menu: controls.titleMenu, list: controls.upcoming,
+    status: controls.upcomingStatus, getSuggestions: getTitleSuggestions, onTitleChange: changeTitle
+  });
+  titlePicker = picker;
   const handlers = [
     [controls.mode, "change", selectMatchMode],
     [controls.series, "change", selectSeries],
     [controls.calendar, "change", selectCalendar],
-    [controls.title, "input", changeTitle],
     [controls.timing, "change", changeTiming],
     [controls.days, "input", changeDays]
   ];
   handlers.forEach(([node, event, handler]) => node.addEventListener(event, handler));
   return [() => {
     handlers.forEach(([node, event, handler]) => node.removeEventListener(event, handler));
+    picker.cleanup();
+    if (titlePicker !== picker) {return;}
+    titlePicker = null;
     clearCalendarRepeatControls();
   }];
 }

@@ -1,6 +1,8 @@
 import { THREE } from "../../constants.js";
 import { CALENDAR_REPEAT_DAYS_MODE } from "../../core/constants.js";
-import { getCalendarRepeatSelection, getCalendarRepeatWindowStart } from "../../core/scheduler/calendar-repeat.js";
+import {
+  getCalendarRepeatCache, getCalendarRepeatSelection, getCalendarRepeatWindowStart
+} from "../../core/scheduler/calendar-repeat.js";
 
 function clampDayInMonth(year, monthIndex, day) {
   const lastDay = new Date(year, monthIndex + 1, 0).getDate();
@@ -51,7 +53,9 @@ export function resolveOccurrenceRangeStart(task, occurrenceDate) {
   if (!repeat) {return null;}
   const calendarRepeat = getCalendarRepeatSelection(repeat);
   if (calendarRepeat?.timing === CALENDAR_REPEAT_DAYS_MODE) {
-    return getCalendarRepeatWindowStart(occurrenceDate, calendarRepeat.daysBefore);
+    const cache = getCalendarRepeatCache(task, calendarRepeat);
+    const instance = cache?.instances.find(({ start }) => new Date(start).getTime() === occurrenceDate.getTime());
+    return getCalendarRepeatWindowStart(occurrenceDate, calendarRepeat.daysBefore, instance?.prepStart);
   }
   if (repeat.unit === "month" && repeat.monthlyMode === "range") {
     return resolveMonthlyOccurrenceRangeStart(repeat, occurrenceDate);

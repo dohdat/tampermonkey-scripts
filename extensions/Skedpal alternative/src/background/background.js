@@ -335,7 +335,9 @@ async function runReschedule() {
   const previousSignatures = buildSchedulePersistenceSignatureMap(tasks);
   const [busy] = await Promise.all([
     loadScheduleBusyBlocks(calendarIds, now, horizonEnd),
-    refreshCalendarRepeatOccurrences(tasks, now, horizonEnd)
+    refreshCalendarRepeatOccurrences(tasks, now, horizonEnd, {
+      timeMapContext: { timeMaps, holidayDates: settings.holidayDates }
+    })
   ]);
 
   const pinnedInfo = buildPinnedPlacements(tasks, now, horizonEnd);

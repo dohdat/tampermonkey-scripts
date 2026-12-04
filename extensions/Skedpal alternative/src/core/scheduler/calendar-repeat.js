@@ -5,8 +5,10 @@ import {
   CALENDAR_REPEAT_TITLE_MATCH,
   CALENDAR_REPEAT_UNIT
 } from "../constants.js";
-import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY, MS_PER_DAY } from "../../constants.js";
-import { startOfDay } from "./date-utils.js";
+import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY, MS_PER_DAY, ONE } from "../../constants.js";
+import { parseExternalEventTitle } from "../calendar-external-title.js";
+import { addDays, startOfDay } from "./date-utils.js";
+import { resolvePreviousCalendarPrepDay } from "./calendar-prep-window.js";
 
 function normalizeEventTitle(title) {
   return String(title ?? "").normalize("NFKC").replace(/[‐‑‒–—―−]/gu, "-")
@@ -45,15 +47,21 @@ function matchesTitleKeyword(titleWords, word) {
   return /^[a-z]{2,}[^s]s$/u.test(word) && titleWords.has(word.slice(0, word.length - 1));
 }
 
+export function isCalendarRepeatEvent(event, calendarId) {
+  return event.calendarId === calendarId && !event.allDay && !event.cancelled &&
+    !event.extendedProperties?.private?.[GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY];
+}
+
 export function matchCalendarRepeatEvents(events, { calendarId, matchTitle }) {
   const needle = normalizeEventTitle(matchTitle);
   if (!calendarId || !needle) {return [];}
   const keywords = needle.split(" ");
   return events.filter((event) => {
-    if (event.calendarId !== calendarId || event.allDay || event.cancelled ||
-      event.extendedProperties?.private?.[GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY]) {return false;}
+    if (!isCalendarRepeatEvent(event, calendarId)) {return false;}
     const title = normalizeEventTitle(event.title);
     if (title.includes(needle)) {return true;}
+    const { displayTitle } = parseExternalEventTitle(event.title);
+    if (normalizeEventTitle(displayTitle).includes(needle)) {return true;}
     const titleWords = new Set(title.match(/[\p{L}\p{M}\p{N}]+/gu));
     return keywords.every((word) => matchesTitleKeyword(titleWords, word));
   });
@@ -74,23 +82,34 @@ export function getCalendarRepeatOccurrenceKey(instanceId) {
   return `calendar-event:${instanceId}`;
 }
 
-export function getCalendarRepeatWindowStart(eventStart, daysBefore) {
+export function usesPreviousTimeMapDay(selection) {
+  return selection?.timing === CALENDAR_REPEAT_DAYS_MODE && selection.daysBefore === 1;
+}
+
+export function getCalendarRepeatWindowStart(eventStart, daysBefore, prepStart) {
+  if (daysBefore === 1) {
+    const cachedStart = new Date(prepStart || Number.NaN);
+    return Number.isNaN(cachedStart.getTime()) ? addDays(startOfDay(eventStart), -ONE) : cachedStart;
+  }
   return new Date(eventStart.getTime() - daysBefore * MS_PER_DAY);
 }
 
-export function buildCalendarRepeatEntries(task, now, horizonEnd) {
+export function buildCalendarRepeatEntries(task, now, horizonEnd, timeMapContext) {
   const selection = getCalendarRepeatSelection(task.repeat);
   const cache = getCalendarRepeatCache(task, selection);
   if (!cache) {return [];}
   const firstDay = startOfDay(now);
   const fixedEnd = selection.timing === CALENDAR_REPEAT_IMMEDIATE_MODE;
-  return cache.instances.flatMap(({ id, start }) => {
+  const previousTimeMapDay = usesPreviousTimeMapDay(selection);
+  return cache.instances.flatMap(({ id, start, prepStart }) => {
     const date = new Date(start);
     if (!id || !Number.isFinite(date.getTime()) || date < firstDay) {return [];}
     const occurrenceStart = fixedEnd
       ? new Date(date.getTime() - task.durationMs)
-      : getCalendarRepeatWindowStart(date, selection.daysBefore);
+      : getCalendarRepeatWindowStart(date, selection.daysBefore, previousTimeMapDay && timeMapContext
+        ? resolvePreviousCalendarPrepDay(task, date, timeMapContext)
+        : prepStart);
     if ((fixedEnd ? date : occurrenceStart) > horizonEnd) {return [];}
-    return [{ date, occurrenceStart, fixedEnd, sourceKey: getCalendarRepeatOccurrenceKey(id) }];
+    return [{ date, occurrenceStart, fixedEnd, previousTimeMapDay, sourceKey: getCalendarRepeatOccurrenceKey(id) }];
   }).sort((left, right) => left.date - right.date);
 }

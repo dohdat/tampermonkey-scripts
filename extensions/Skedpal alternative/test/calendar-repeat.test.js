@@ -5,7 +5,8 @@ import { refreshCalendarRepeatOccurrences } from "../src/background/calendar-rep
 import { getDueOccurrenceCount } from "../src/background/schedule-helpers.js";
 import { matchCalendarRepeatEvents } from "../src/core/scheduler/calendar-repeat.js";
 import { addDays, endOfDay } from "../src/core/scheduler/date-utils.js";
-import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY } from "../src/constants.js";
+import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY, TIME_MAP_RULE_MODE_FALLBACK } from "../src/constants.js";
+import { isOccurrenceWithinHorizon } from "../src/ui/tasks/occurrence-horizon.js";
 
 const now = new Date(2026, 11, 1, 8);
 const calendarId = "work";
@@ -13,6 +14,13 @@ const seriesId = "demo";
 const timeMaps = [{
   id: "work-hours",
   rules: Array.from({ length: 7 }, (_, day) => ({ day, startTime: "09:00", endTime: "17:00" }))
+}];
+const workWeek = [{
+  ...timeMaps[0],
+  skipHolidays: true,
+  rules: timeMaps[0].rules.map((rule) => rule.day === 0 || rule.day === 6
+    ? { ...rule, mode: TIME_MAP_RULE_MODE_FALLBACK }
+    : rule)
 }];
 
 function buildTask(timing = "days-before", daysBefore = 2, start = new Date(2026, 11, 7, 14)) {
@@ -26,8 +34,8 @@ function buildTask(timing = "days-before", daysBefore = 2, start = new Date(2026
   };
 }
 
-function schedule(task, busy = []) {
-  return scheduleTasks({ tasks: [task], timeMaps, busy, schedulingHorizonDays: 14, now });
+function schedule(task, busy = [], options = {}) {
+  return scheduleTasks({ tasks: [task], timeMaps, busy, schedulingHorizonDays: 14, now, ...options });
 }
 
 describe("Google Calendar linked recurrence", () => {
@@ -93,28 +101,56 @@ describe("Google Calendar linked recurrence", () => {
     assert.deepEqual(result.unscheduled, []);
   });
 
-  it("uses an event-day slot when the day-before window has no earlier opening", () => {
+  it("uses the previous regular Work day for both Monday and Thursday events", () => {
+    const monday = buildTask("days-before", 1, new Date(2026, 11, 7, 17));
+    const thursday = buildTask("days-before", 1, new Date(2026, 11, 10, 17));
+    assert.deepEqual(schedule(monday, [], { timeMaps: workWeek }).scheduled[0]?.start, new Date(2026, 11, 4, 9));
+    assert.deepEqual(schedule(thursday, [], { timeMaps: workWeek }).scheduled[0]?.start, new Date(2026, 11, 9, 9));
+  });
+
+  it("uses the preceding regular day when Friday is skipped as a holiday", () => {
+    const task = buildTask("days-before", 1);
+    const result = schedule(task, [], { timeMaps: workWeek, settings: { holidayDates: ["2026-12-04"] } });
+    assert.deepEqual(result.scheduled[0]?.start, new Date(2026, 11, 3, 9));
+  });
+
+  it("prefers the closest weekend fallback when Friday is full", () => {
+    const task = buildTask("days-before", 1);
+    const fridayBusy = { start: new Date(2026, 11, 4, 9), end: new Date(2026, 11, 4, 17) };
+    const sundayBusy = { start: new Date(2026, 11, 6, 9), end: new Date(2026, 11, 6, 17) };
+    const [sunday] = schedule(task, [fridayBusy], { timeMaps: workWeek }).scheduled;
+    assert.deepEqual(sunday.start, new Date(2026, 11, 6, 9));
+    assert.equal(sunday.timeMapMode, TIME_MAP_RULE_MODE_FALLBACK);
+    const [saturday] = schedule(task, [fridayBusy, sundayBusy], { timeMaps: workWeek }).scheduled;
+    assert.deepEqual(saturday.start, new Date(2026, 11, 5, 9));
+  });
+
+  it("uses the nearest prior fallback day for a TimeMap with only fallback days", () => {
+    const task = buildTask("days-before", 1);
+    const fallbackOnly = [{ ...workWeek[0], rules: workWeek[0].rules.filter(({ mode }) => mode) }];
+    const [placement] = schedule(task, [], { timeMaps: fallbackOnly }).scheduled;
+    assert.deepEqual(placement.start, new Date(2026, 11, 6, 9));
+  });
+
+  it("keeps the day-before slot entirely before the event day", () => {
     const eventStart = new Date(2026, 11, 7, 17);
     const task = buildTask("days-before", 1, eventStart);
-    const outsideWindow = [
-      { day: eventStart.getDay() - 1, startTime: "09:00", endTime: "12:00" },
-      { day: eventStart.getDay(), startTime: "17:00", endTime: "18:00" }
-    ];
-    const insideWindow = { day: eventStart.getDay(), startTime: "14:00", endTime: "16:00" };
+    const eventDay = { day: eventStart.getDay(), startTime: "14:00", endTime: "16:00" };
+    const previousDay = { day: eventStart.getDay() - 1, startTime: "09:00", endTime: "12:00" };
     const plan = (rules) => scheduleTasks({
       tasks: [task], timeMaps: [{ id: "work-hours", rules }], busy: [], schedulingHorizonDays: 14, now
     });
-    assert.deepEqual(plan(outsideWindow).unscheduled, [task.id]);
-    const [placement] = plan([...outsideWindow, insideWindow]).scheduled;
-    assert.deepEqual(placement.start, new Date(2026, 11, 7, 14));
-    assert.deepEqual(placement.end, new Date(2026, 11, 7, 14, 45));
+    assert.deepEqual(plan([eventDay]).unscheduled, [task.id]);
+    const [placement] = plan([eventDay, previousDay]).scheduled;
+    assert.deepEqual(placement.start, new Date(2026, 11, 6, 9));
+    assert.deepEqual(placement.end, new Date(2026, 11, 6, 9, 45));
   });
 
   it("schedules prep within the horizon when a later event's lead window is already open", () => {
     const eventStart = new Date(2026, 11, 3, 10);
     const task = buildTask("days-before", 1, eventStart);
     const result = scheduleTasks({ tasks: [task], timeMaps, busy: [], schedulingHorizonDays: 1, now });
-    assert.deepEqual(result.scheduled[0]?.start, new Date(2026, 11, 2, 10));
+    assert.deepEqual(result.scheduled[0]?.start, new Date(2026, 11, 2, 9));
     assert.deepEqual(getUpcomingOccurrences(task, now, 1, 1)[0]?.date, eventStart);
   });
 
@@ -122,16 +158,35 @@ describe("Google Calendar linked recurrence", () => {
     const tasks = [buildTask(), { ...buildTask("days-before", 10), id: "second" }];
     const horizon = endOfDay(addDays(now, 14));
     const calls = [];
-    await refreshCalendarRepeatOccurrences(tasks, now, horizon, async (request) => {
+    await refreshCalendarRepeatOccurrences(tasks, now, horizon, { fetchInstances: async (request) => {
       calls.push(request);
       return [];
-    });
+    } });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].calendarId, calendarId);
     assert.equal(calls[0].seriesId, seriesId);
     assert.equal(calls[0].timeMax, addDays(horizon, 11).toISOString());
     assert.deepEqual(tasks.map((task) => task.calendarRepeatOccurrences.instances), [[], []]);
     assert.deepEqual(schedule(tasks[0]).scheduled, []);
+  });
+
+  it("fetches Monday when the horizon ends Friday and saves the prep date for the occurrence UI", async () => {
+    const eventStart = new Date(2026, 11, 7, 14);
+    const task = buildTask("days-before", 1, eventStart);
+    const horizon = endOfDay(new Date(2026, 11, 4));
+    const cached = task.calendarRepeatOccurrences.instances;
+    await refreshCalendarRepeatOccurrences([task], now, horizon, {
+      timeMapContext: { timeMaps: workWeek },
+      fetchInstances: async ({ timeMax }) => {
+        assert.equal(timeMax, new Date(2026, 11, 8).toISOString());
+        return cached;
+      }
+    });
+    assert.equal(task.calendarRepeatOccurrences.instances[0].prepStart, new Date(2026, 11, 4).toISOString());
+    assert.equal(isOccurrenceWithinHorizon(task, eventStart, horizon), true);
+    assert.deepEqual(getUpcomingOccurrences(task, now, 1, 3)[0]?.date, eventStart);
+    const [prep] = schedule(task, [], { timeMaps: workWeek, schedulingHorizonDays: 3 }).scheduled;
+    assert.deepEqual(prep.start, new Date(2026, 11, 4, 9));
   });
 
   it("uses stored instances only if they belong to the currently linked series", () => {
@@ -147,13 +202,15 @@ describe("Google Calendar linked recurrence", () => {
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await refreshCalendarRepeatOccurrences([task], now, horizon, async () => {throw new Error("Calendar unavailable");});
+      await refreshCalendarRepeatOccurrences([task], now, horizon, {
+        fetchInstances: async () => {throw new Error("Calendar unavailable");}
+      });
     } finally {
       console.warn = warn;
     }
     assert.equal(task.calendarRepeatOccurrences.refreshFailed, true);
     assert.deepEqual(task.calendarRepeatOccurrences.instances, prior);
-    await refreshCalendarRepeatOccurrences([task], now, horizon, async () => []);
+    await refreshCalendarRepeatOccurrences([task], now, horizon, { fetchInstances: async () => [] });
     assert.equal(task.calendarRepeatOccurrences.refreshFailed, undefined);
     assert.deepEqual(task.calendarRepeatOccurrences.instances, []);
   });
@@ -187,7 +244,7 @@ describe("Google Calendar linked recurrence", () => {
       return events;
     };
 
-    await refreshCalendarRepeatOccurrences([task, sameCalendarTask], now, horizon, undefined, fetchEvents);
+    await refreshCalendarRepeatOccurrences([task, sameCalendarTask], now, horizon, { fetchEvents });
     assert.equal(requests.length, 1);
     assert.deepEqual(requests[0].calendarIds, [calendarId]);
     assert.equal(requests[0].timeMax, addDays(horizon, 10).toISOString());
@@ -198,7 +255,7 @@ describe("Google Calendar linked recurrence", () => {
 
     demo.start = new Date(2026, 11, 10, 14, 3);
     task.repeat.timing = "right-before";
-    await refreshCalendarRepeatOccurrences([task], now, horizon, undefined, fetchEvents);
+    await refreshCalendarRepeatOccurrences([task], now, horizon, { fetchEvents });
     const [moved] = schedule(task).scheduled;
     assert.equal(moved.occurrenceId, first.occurrenceId);
     assert.deepEqual(moved.end, demo.start);

@@ -508,11 +508,11 @@ export function buildOccurrenceDates(task, now, horizonEnd) {
   return handler ? handler(context) : [];
 }
 
-function buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd) {
+function buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd, timeMapContext) {
   if (!task) {return [];}
   const normalized = normalizeTask(task, now, effectiveHorizonEnd);
   if (normalized.repeat?.unit === CALENDAR_REPEAT_UNIT) {
-    return buildCalendarRepeatEntries(normalized, now, effectiveHorizonEnd);
+    return buildCalendarRepeatEntries(normalized, now, effectiveHorizonEnd, timeMapContext);
   }
   if (normalized.repeat?.unit === "day" && normalized.repeat?.dayMode === "completion") {
     const context = buildRepeatContext(normalized, now, effectiveHorizonEnd, normalized.repeat);
@@ -522,7 +522,7 @@ function buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd) {
   return buildOccurrenceEntriesFromDates(buildOccurrenceDates(normalized, now, effectiveHorizonEnd));
 }
 
-function filterOrderedRepeatTaskEntries(task, now, horizonEnd, allTasks) {
+function filterOrderedRepeatTaskEntries(task, now, horizonEnd, allTasks, timeMapContext) {
   if (!Array.isArray(allTasks) || !task?.subtaskParentId) {return null;}
   const parent = allTasks.find((entry) => entry?.id === task.subtaskParentId);
   if (!parent?.repeat?.repeatSubtasksInOrder) {return null;}
@@ -543,7 +543,8 @@ function filterOrderedRepeatTaskEntries(task, now, horizonEnd, allTasks) {
   const parentEntries = buildOccurrenceEntriesForTask(
     parent,
     resolveOrderedRepeatAnchor(parent, now),
-    horizonEnd
+    horizonEnd,
+    timeMapContext
   );
   const context = buildOrderedRepeatContext(allTasks, new Map([[parent.id, parentEntries]]));
   return filterOrderedRepeatEntries(task, parentEntries, context);
@@ -553,15 +554,16 @@ export function getOccurrenceEntries(
   task,
   now = new Date(),
   horizonEnd,
-  allTasks = null
+  allTasks = null,
+  timeMapContext
 ) {
   if (!task) {return [];}
   const effectiveHorizonEnd =
     horizonEnd instanceof Date && !Number.isNaN(horizonEnd.getTime())
       ? horizonEnd
       : endOfDay(addDays(now, DAYS_PER_YEAR));
-  const entries = buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd);
-  const orderedEntries = filterOrderedRepeatTaskEntries(task, now, effectiveHorizonEnd, allTasks);
+  const entries = buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd, timeMapContext);
+  const orderedEntries = filterOrderedRepeatTaskEntries(task, now, effectiveHorizonEnd, allTasks, timeMapContext);
   return orderedEntries === null ? entries : orderedEntries;
 }
 

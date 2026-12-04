@@ -51,16 +51,24 @@ describe("custom recurrence modal layout", () => {
     assert.match(styles, /#task-repeat-custom\{scrollbar-width:none\}/);
   });
 
-  it("keeps calendar recurrence feedback below the controls in the options column", () => {
+  it("puts event matches beside the matching fields and prep timing in its own group", () => {
     const markup = readRepeatModal("index.html");
-    const [, options] = markup.split('data-test-skedpal="repeat-ending">');
-    assert.match(options, /data-test-skedpal="task-repeat-options"[\s\S]*data-test-skedpal="task-repeat-calendar-preview"[\s\S]*data-test-skedpal="task-repeat-calendar-status"/);
+    assert.match(markup, /data-test-skedpal="task-repeat-calendar-event-pane"[\s\S]*data-test-skedpal="task-repeat-calendar-title"[\s\S]*data-test-skedpal="task-repeat-calendar-preview"[\s\S]*data-test-skedpal="task-repeat-calendar-status"[\s\S]*data-test-skedpal="task-repeat-calendar-prep-pane"/);
+    const [, prep] = markup.split('data-test-skedpal="task-repeat-calendar-prep-pane">');
+    const choices = [...prep.matchAll(/name="task-repeat-calendar-prep" value="([^"]+)"/g)].map(([, value]) => value);
+    assert.deepEqual(choices, ["days-before", "right-before"]);
+    assert.match(prep, /id="task-repeat-calendar-days" type="number" min="1"/);
+    assert.doesNotMatch(prep, /task-repeat-calendar-(?:days|immediate)-help/);
+    assert.match(markup, /id="task-repeat-calendar-title"[^>]*role="combobox"[^>]*aria-controls="task-repeat-calendar-upcoming"/);
+    assert.match(markup, /data-test-skedpal="task-repeat-calendar-upcoming-status"[^>]*><\/p>\s*<div id="task-repeat-calendar-upcoming"/);
+    assert.match(markup, /id="task-repeat-calendar-upcoming" role="listbox"/);
   });
 
-  it("uses a consistent gap across the calendar recurrence schedule fields", () => {
+  it("keeps calendar repeat alerts in the prep column and stacks the groups on narrow screens", () => {
     const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
-    assert.match(styles, /\.repeat-mode-options:not\(\.hidden\)\{[^}]*gap:var\(--space-0-45\)/);
-    assert.match(styles, /#task-repeat-calendar-section:not\(\.hidden\)\{margin-top:var\(--space-0-45\)\}/);
+    assert.match(styles, /grid-template-areas:"type type" "event prep" "event options"/);
+    assert.match(styles, /#repeat-modal:has\(#task-repeat-calendar-section:not\(\.hidden\)\) \[data-test-skedpal="repeat-ending"\]\{grid-area:options\}/);
+    assert.match(styles, /grid-template-areas:"type" "event" "prep" "options"/);
     assert.match(styles, /#repeat-modal \[data-test-skedpal="task-repeat-calendar-title-fields"\]:not\(\.hidden\)\{margin-top:0\}/);
   });
 

@@ -1228,26 +1228,12 @@ describe("calendar event modal", () => {
       start: new Date(2026, 0, 6, 9, 0, 0),
       end: new Date(2026, 0, 6, 10, 30, 0)
     };
-    const datePickerModal = new FakeElement("div");
-    datePickerModal.className = "date-picker-modal";
-    const dayButton = new FakeElement("button");
-    datePickerModal.appendChild(dayButton);
-
     initCalendarEventModal();
     openCalendarEventModal(eventMeta);
-    datePickerModal.children = [];
-    dayButton.parentElement = null;
-    assert.strictEqual(refs.documentListeners.click, undefined);
-
+    const deferAction = getActionButton(refs, "defer");
+    await deferAction.listeners.click({ currentTarget: deferAction });
+    assert.strictEqual(refs.defer.lastDispatched?.type, "click");
     assert.strictEqual(refs.modal.classList.contains("hidden"), false);
-
-    refs.defer.listeners["date-picker-open"]();
-    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
-    assert.strictEqual(refs.modal.classList.contains("calendar-event-modal-overlay--under-date-picker"), true);
-
-    refs.defer.listeners["date-picker-close"]();
-    assert.strictEqual(refs.modal.classList.contains("hidden"), false);
-    assert.strictEqual(refs.modal.classList.contains("calendar-event-modal-overlay--under-date-picker"), false);
 
     refs.defer.value = "2026-01-08";
     await refs.defer.listeners.change({ target: refs.defer });

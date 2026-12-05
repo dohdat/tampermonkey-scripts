@@ -196,6 +196,24 @@ describe("task form ui", () => {
     assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
   });
 
+  it("focuses the stable task row before opening so the modal stack can remember it", () => {
+    const wrap = elementMap.get("task-form-wrap");
+    wrap.classList.add("hidden");
+    let rowFocused = false;
+    const returnFocus = {
+      focus(options) {
+        assert.equal(wrap.classList.contains("hidden"), true);
+        assert.deepStrictEqual(options, { preventScroll: true });
+        rowFocused = true;
+      }
+    };
+
+    openTaskForm({ returnFocus });
+    assert.equal(rowFocused, true);
+    assert.equal(elementMap.get("task-title")._focused, true);
+    closeTaskForm();
+  });
+
   it("updates the task toggle label when present", () => {
     const wrap = elementMap.get("task-form-wrap");
     const toggle = new FakeElement("button");

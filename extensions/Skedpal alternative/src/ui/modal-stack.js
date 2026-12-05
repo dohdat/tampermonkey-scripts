@@ -68,7 +68,9 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   function syncOpenState(modal) {
     const open = isOpenModal(modal, appModals);
     if (open && !openModals.has(modal)) {
-      modal.toggleAttribute(MODAL_HANDOFF_ATTR, Boolean(activeModal));
+      // Start the full entrance when a dimming dialog follows the transparent Calendar preview.
+      const startsDimming = activeModal?.id === "calendar-event-modal" && modal.matches(DIMMING_MODAL_SELECTOR);
+      modal.toggleAttribute(MODAL_HANDOFF_ATTR, Boolean(activeModal) && !startsDimming);
       openModals.add(modal);
       if (doc.body.classList.contains("modal-open")) {scrollLockedModals.add(modal);}
     } else if (!open && openModals.delete(modal)) {

@@ -362,8 +362,6 @@ describe("task modal layout", () => {
     assert.match(styles, /\.task-modal__panel:has\(> \.task-modal__header\) > \.task-modal__actions--fixed,\s*\.task-modal__panel--task > \.task-modal__actions,/);
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat{pointer-events:none}"));
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}"));
-    assert.ok(styles.includes(".calendar-event-modal-overlay--under-date-picker{pointer-events:none}"));
-    assert.ok(styles.includes(".calendar-event-modal-overlay--under-date-picker .calendar-event-modal__panel{opacity:0;transform:scale(.985);pointer-events:none}"));
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));
     assert.ok(styles.includes("button[class]{border-radius:var(--radius-ui-sm)}"));

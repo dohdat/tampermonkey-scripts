@@ -507,6 +507,7 @@ export function openTaskEdit(task, options = {}) {
     switchView: shouldSwitchView = true,
     focusNotes = false,
     focusTarget = "title",
+    returnFocus,
     skipOpenAnimation = false,
     skipBodyScrollLock = false,
     focusImmediately = false
@@ -522,6 +523,7 @@ export function openTaskEdit(task, options = {}) {
   openTaskForm({
     propertyLayout: true,
     focusTarget: focusNotes ? "notes" : focusTarget,
+    returnFocus,
     skipOpenAnimation,
     skipBodyScrollLock,
     focusImmediately

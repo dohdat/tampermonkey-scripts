@@ -456,8 +456,11 @@ function handleTaskEditAction(action, options = {}) {
   ];
   const target = editTargets.find((item) => Boolean(item.taskId));
   if (!target) {return false;}
+  // Menu items are removed on close. Let the modal stack remember the stable task row.
+  const menu = options.triggerElement?.closest?.("#task-list [data-task-menu]");
   openTaskEditById(target.taskId, {
     switchView: options.switchView !== false,
+    returnFocus: menu?.closest?.('[data-test-skedpal="task-card"]'),
     ...(target.focusTarget ? { focusTarget: target.focusTarget } : {})
   });
   return true;

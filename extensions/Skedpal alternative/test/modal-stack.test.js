@@ -147,6 +147,37 @@ describe("modal stack", () => {
     assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), false);
   });
 
+  it("uses the shared dimming entrance for dialogs opened from a transparent Calendar preview", () => {
+    const preview = Object.assign(createModal(), { id: "calendar-event-modal", hidden: false });
+    const picker = Object.assign(createModal({ dimming: true }), { id: "date-picker-modal" });
+    const history = Object.assign(createModal({ dimming: true }), { id: "repeat-complete-modal" });
+    const stack = setupStack([preview, picker, history]);
+    try {
+      picker.hidden = false;
+      stack.notify(picker);
+      assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), false);
+      assert.equal(picker.hasAttribute(MODAL_ACTIVE_ATTR), true);
+      assert.equal(isModalSuspended(preview), true);
+
+      picker.hidden = true;
+      stack.notify(picker);
+      assert.equal(preview.hasAttribute(MODAL_ACTIVE_ATTR), true);
+      assert.equal(isModalSuspended(preview), false);
+
+      preview.hidden = true;
+      history.hidden = false;
+      stack.notify(preview, history);
+      assert.equal(history.hasAttribute(MODAL_HANDOFF_ATTR), false);
+      assert.equal(history.hasAttribute(MODAL_ACTIVE_ATTR), true);
+
+      picker.hidden = false;
+      stack.notify(picker);
+      assert.equal(picker.hasAttribute(MODAL_HANDOFF_ATTR), true);
+    } finally {
+      stack.cleanup();
+    }
+  });
+
   it("animates only the last connected dimming dialog and clears the marker on reopen or teardown", () => {
     const task = createModal({ dimming: true });
     const picker = createModal({ dimming: true });

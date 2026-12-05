@@ -41,7 +41,7 @@ import {
 } from "./calendar-event-modal-ui.js";
 import { showNotificationBanner } from "./notifications.js";
 import { deferScheduledTaskToDate } from "./calendar-event-modal-task-actions.js";
-import { clearTaskDateFromCalendarModal } from "./calendar-event-modal-date-actions.js";
+import { clearTaskDateFromCalendarModal, setCalendarEventModalDeferPickerContext } from "./calendar-event-modal-date-actions.js";
 import {
   openTaskBatchesReportFromCalendarEventModal,
   openCalendarEventTimeMapFromCalendarEventModal,
@@ -49,7 +49,6 @@ import {
   zoomTaskFromCalendarEventModal
 } from "./calendar-event-modal-navigation.js";
 import { deleteCalendarModalTaskWithUndo } from "./calendar-event-modal-delete.js";
-import { bindCalendarEventModalDeferInput, clearCalendarEventModalDatePickerSuspension, setCalendarEventModalDeferPickerContext } from "./calendar-event-modal-date-picker-suspension.js";
 import { initModalKeyboardShortcuts } from "./modal-keyboard.js";
 import { TASK_NOTES_OPEN_DIALOG_SELECTOR } from "./tasks/task-notes-constants.js";
 import { setActionButtonTooltip, triggerTaskButton } from "./calendar-event-modal-helpers.js";
@@ -127,7 +126,6 @@ export function closeCalendarEventModal() {
   if (!calendarEventModal) {return;}
   closeCalendarEventActionMenu();
   blurCalendarEventModalFocus(calendarEventModal);
-  clearCalendarEventModalDatePickerSuspension(calendarEventModal);
   if (calendarEventModal.classList) {
     calendarEventModal.classList.add("hidden");
   }
@@ -151,7 +149,6 @@ function setDeferInputVisibility(visible) {
 
 function showCalendarEventModal(calendarEventModal) {
   if (calendarEventModal?.classList) {
-    clearCalendarEventModalDatePickerSuspension(calendarEventModal);
     calendarEventModal.classList.remove("hidden");
     calendarEventModal.hidden = false;
     const body = calendarEventModal.querySelector?.(".calendar-event-modal__body");
@@ -365,12 +362,9 @@ function handleZoomAction(event) {
 async function handleHistoryAction() {
   const { activeTask } = getActiveCalendarEventModalState();
   if (!activeTask) {return;}
-  const { openRepeatCompleteModal } = await import("./tasks/repeat-complete.js");
+  const { openTaskCompletionModal } = await import("./tasks/task-completion-modal-action.js");
   closeCalendarEventModal();
-  openRepeatCompleteModal(activeTask, {
-    expandCompleted: true,
-    skipBodyScrollLock: true
-  });
+  openTaskCompletionModal(activeTask.id, { skipBodyScrollLock: true });
 }
 
 function handleEditAction() {
@@ -596,9 +590,10 @@ export function initCalendarEventModal() {
     });
   }
   if (calendarEventModalDeferInput) {
-    calendarEventModalCleanupFns.push(
-      bindCalendarEventModalDeferInput(calendarEventModalDeferInput, handleDeferChange, () => domRefs.calendarEventModal)
-    );
+    calendarEventModalDeferInput.addEventListener("change", handleDeferChange);
+    calendarEventModalCleanupFns.push(() => {
+      calendarEventModalDeferInput.removeEventListener("change", handleDeferChange);
+    });
   }
   calendarEventModalCleanupFns.push(
     initModalKeyboardShortcuts([

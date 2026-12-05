@@ -5,6 +5,7 @@ import { focusTaskNotesEditor } from "./tasks/task-notes.js";
 import { closeTaskCustomSelectMenus } from "./tasks/task-custom-select.js";
 import { clearTaskFormAttachmentThumbnails } from "./tasks/task-form-attachments.js";
 import { syncTaskTitleParserPreviewLayout } from "./tasks/task-title-parser-preview.js";
+import { restoreFocusWithoutTooltip } from "./tooltip.js";
 
 const taskFormDismissals = new WeakMap();
 
@@ -99,7 +100,8 @@ export function openTaskForm(options = {}) {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return;}
   taskFormDismissals.delete(taskFormWrap);
-  const { focusTarget = "title", propertyLayout = false } = options;
+  const { focusTarget = "title", propertyLayout = false, returnFocus } = options;
+  restoreFocusWithoutTooltip(returnFocus);
   setTaskFormPropertyLayout(taskFormWrap, propertyLayout);
   setTaskFormOpenAnimationState(taskFormWrap, options);
   taskFormWrap.classList.remove("hidden");

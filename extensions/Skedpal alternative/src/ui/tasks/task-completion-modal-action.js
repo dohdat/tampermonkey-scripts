@@ -7,6 +7,9 @@ export function openTaskCompletionModal(taskId, options = {}) {
   const task = tasks.find((entry) => entry.id === taskId);
   if (!task) {return false;}
   const openCompletionModalFn = options.openRepeatCompleteModalFn || openRepeatCompleteModal;
-  openCompletionModalFn(task, { expandCompleted: true });
+  openCompletionModalFn(task, {
+    expandCompleted: true,
+    ...(options.skipBodyScrollLock && { skipBodyScrollLock: true })
+  });
   return true;
 }

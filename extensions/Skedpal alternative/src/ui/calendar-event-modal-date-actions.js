@@ -8,6 +8,17 @@ import {
   applyTaskMenuStartFromUpdate
 } from "./tasks/task-menu-action-updates.js";
 
+export function setCalendarEventModalDeferPickerContext(input, value) {
+  if (!input?.dataset) {return;}
+  if (value) {
+    input.dataset.datePickerInitialValue = value;
+    input.dataset.datePickerQuickBaseValue = value;
+    return;
+  }
+  delete input.dataset.datePickerInitialValue;
+  delete input.dataset.datePickerQuickBaseValue;
+}
+
 async function applyTaskDateClear(taskId, field) {
   if (field === "deadline") {
     return applyTaskMenuDeadlineUpdate(taskId, "");

@@ -289,6 +289,58 @@ describe("task card", () => {
     }
   });
 
+  it("mounts upcoming sibling rows together and reclaims offscreen rows after scrolling pauses", () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    const { setTimeout: originalSetTimeout, clearTimeout: originalClearTimeout } = globalThis;
+    const tasks = ["first", "second", "third"].map((id) => ({ id, title: id, durationMin: 15 }));
+    const context = {
+      tasks, timeMapById: new Map(), computeTotalDuration: () => 15, getTaskDepthById: () => 0
+    };
+    let notify;
+    let cleanup;
+    globalThis.IntersectionObserver = class {
+      constructor(callback) {notify = callback;}
+      observe() {}
+      disconnect() {}
+    };
+    globalThis.setTimeout = (callback) => {cleanup = callback; return 1;};
+    globalThis.clearTimeout = () => {cleanup = undefined;};
+    try {
+      const [first, second, third] = tasks.map((task) => {
+        const card = buildTaskViewportRow(task, context);
+        card.isConnected = true;
+        card.matches = () => false;
+        card.children[0].getBoundingClientRect = () => ({ height: 40 });
+        return card;
+      });
+      first.nextElementSibling = second;
+      second.nextElementSibling = third;
+      notify([{ target: first, isIntersecting: true, rootBounds: { top: 0, height: 100 },
+        boundingClientRect: { top: 80, height: 40 } }]);
+      const prefetchedHeader = findByTestAttr(second, "task-title-row");
+      assert.ok(prefetchedHeader);
+      assert.ok(findByTestAttr(third, "task-title-row"));
+
+      notify([{ target: first, isIntersecting: false }, { target: second, isIntersecting: true }]);
+      assert.ok(findByTestAttr(first, "task-title-row"));
+      assert.strictEqual(findByTestAttr(second, "task-title-row"), prefetchedHeader);
+      cleanup();
+      assert.strictEqual(findByTestAttr(first, "task-title-row"), null);
+      assert.strictEqual(findByTestAttr(second, "task-title-row"), prefetchedHeader);
+      assert.strictEqual(findByTestAttr(third, "task-title-row"), null);
+      assert.strictEqual(third.children[0].style.minHeight, "40px");
+
+      notify([{ target: second, isIntersecting: false }]);
+      destroyTaskViewportRows();
+      assert.strictEqual(cleanup, undefined);
+    } finally {
+      destroyTaskViewportRows();
+      globalThis.IntersectionObserver = originalObserver;
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+    }
+  });
+
   it("mounts title actions on focus and releases them after leaving the card", async () => {
     const root = new FakeElement();
     const task = { id: "focused-task", title: "Task", durationMin: 15 };

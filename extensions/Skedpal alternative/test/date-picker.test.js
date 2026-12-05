@@ -1117,6 +1117,10 @@ describe("date picker suggested quick picks", () => {
     const modal = new FakeElement("div");
     const summaryValue = new FakeElement("div");
     const monthLabel = new FakeElement("div");
+    const monthName = new FakeElement("span");
+    const yearInput = new FakeElement("input");
+    let yearSelected = false;
+    yearInput.select = () => {yearSelected = true;};
     const grid = new FakeElement("div");
     const quickSuggested = new FakeElement("div");
     const suggestedCard = new FakeElement("div");
@@ -1136,6 +1140,8 @@ describe("date picker suggested quick picks", () => {
     modal.querySelector = (selector) => {
       if (selector === "#date-picker-summary-value") {return summaryValue;}
       if (selector === "#date-picker-month") {return monthLabel;}
+      if (selector === "#date-picker-month-name") {return monthName;}
+      if (selector === "#date-picker-year") {return yearInput;}
       if (selector === "#date-picker-grid") {return grid;}
       if (selector === "#date-picker-quick-suggested") {return quickSuggested;}
       if (selector === "[data-test-skedpal='date-picker-card-suggested']") {return suggestedCard;}
@@ -1197,6 +1203,31 @@ describe("date picker suggested quick picks", () => {
     applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
     assert.ok(input.value);
 
+    input.value = "2026-02-14";
+    input.dispatchEvent(new Event("click", { bubbles: true }));
+    assert.strictEqual(yearInput.value, "2026");
+    const february = new Date(2026, 1, 1).toLocaleDateString(undefined, { month: "long" });
+    assert.strictEqual(monthName.textContent, february);
+    const originalSummary = summaryValue.textContent;
+    yearInput.dispatchEvent({ type: "focus" });
+    assert.strictEqual(yearSelected, true);
+    yearInput.value = "20";
+    yearInput.dispatchEvent({ type: "change" });
+    assert.strictEqual(yearInput.value, "2026");
+    yearInput.value = "2028";
+    let handledEnter = false;
+    yearInput.dispatchEvent({ type: "keydown", key: "Enter", isComposing: true });
+    assert.strictEqual(grid.children.some((child) => child.dataset.datePickerDay === "2028-02-29"), false);
+    yearInput.dispatchEvent({ type: "keydown", key: "Enter", preventDefault: () => {handledEnter = true;} });
+    assert.strictEqual(handledEnter, true);
+    assert.strictEqual(summaryValue.textContent, originalSummary);
+    assert.strictEqual(input.value, "2026-02-14");
+    assert.match(monthLabel.textContent, /2028/);
+    const leapDay = grid.children.find((child) => child.dataset.datePickerDay === "2028-02-29");
+    grid.dispatchEvent({ type: "click", target: leapDay });
+    applyBtn.dispatchEvent({ type: "click", currentTarget: applyBtn });
+    assert.strictEqual(input.value, "2028-02-29");
+
     input.dispatchEvent(new Event("click", { bubbles: true }));
     keydownHandler?.({ key: "Escape" });
     assert.strictEqual(modal.classList.contains("hidden"), true);
@@ -1209,6 +1240,7 @@ describe("date picker suggested quick picks", () => {
     assert.strictEqual(modal.classList.contains("hidden"), true);
 
     cleanupDatePicker();
+    assert.deepStrictEqual(yearInput.listeners, { change: [], keydown: [], focus: [] });
     global.document = originalDocument;
     global.window = originalWindow;
     global.Event = originalEvent;

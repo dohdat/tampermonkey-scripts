@@ -109,7 +109,8 @@ function buildCalendarRepeatSummary(repeat) {
   if (!selection) {return "Calendar event";}
   const { displayTitle } = parseExternalEventTitle(repeat.calendarEventTitle);
   const title = selection.matchTitle || displayTitle || "linked event";
-  if (selection.timing === CALENDAR_REPEAT_IMMEDIATE_MODE) {return `Right before ${title}`;}
-  const { daysBefore } = selection;
-  return daysBefore === ONE ? `1 day before ${title}` : `Up to ${daysBefore} days before ${title}`;
+  const lead = selection.daysBefore === ONE ? "1 day" : `Up to ${selection.daysBefore} days`;
+  const timing = selection.timing === CALENDAR_REPEAT_IMMEDIATE_MODE ? "Right" : lead;
+  const end = buildRepeatEndPart(repeat.end || {});
+  return [`${timing} before ${title}`, end].filter(Boolean).join(", ");
 }

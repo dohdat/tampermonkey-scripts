@@ -30,6 +30,7 @@ import { bindDatePickerTimeInputs, bindDatePickerTimeSpinner } from "./date-pick
 import { createQuickOption, isQuickOptionSelected } from "./date-picker-quick-options.js";
 import { resolveDefaultNextDaySelection } from "./date-picker-defaults.js";
 import {
+  bindDatePickerYearInput,
   buildQuickPickMap,
   clearNode,
   createFragment,
@@ -53,6 +54,8 @@ function resolveNodes() {
     title: modal.querySelector("#date-picker-title"),
     summaryValue: modal.querySelector("#date-picker-summary-value"),
     monthLabel: modal.querySelector("#date-picker-month"),
+    monthName: modal.querySelector("#date-picker-month-name"),
+    yearInput: modal.querySelector("#date-picker-year"),
     grid: modal.querySelector("#date-picker-grid"),
     quickSuggested: modal.querySelector("#date-picker-quick-suggested"),
     suggestedCard: modal.querySelector("[data-test-skedpal='date-picker-card-suggested']"),
@@ -641,6 +644,7 @@ function setupDatePicker(nodes) {
   bindInputListeners(inputs, handlers, cleanupFns);
   bindQuickPickListeners(nodes, handlers, cleanupFns);
   bindCalendarListeners(nodes, handlers, cleanupFns);
+  cleanupFns.push(bindDatePickerYearInput(state, nodes));
   bindModalListeners(nodes, handlers, cleanupFns);
   cleanupFns.push(bindDatePickerReminderControls(nodes));
 

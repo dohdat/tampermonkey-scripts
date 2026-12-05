@@ -4236,6 +4236,8 @@ describe("global search", () => {
     assert.strictEqual(attachedTaskMenu.style.top, "124px");
     const hideResult = findByTestAttr(attachedTaskMenu, "global-search-hide-result");
     assert.ok(hideResult);
+    assert.strictEqual(hideResult.className, findByTestAttr(attachedTaskMenu, "task-menu-edit").className);
+    assert.ok(hideResult.innerHTML.startsWith("<svg"));
     assert.strictEqual(matchCount.textContent, "1 match");
     assert.deepStrictEqual(
       findAllGlobalSearchResults(results).map((node) => node.dataset.globalSearchEntryId),

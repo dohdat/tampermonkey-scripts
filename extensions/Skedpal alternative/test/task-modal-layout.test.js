@@ -608,11 +608,12 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('class="task-form-properties" data-test-skedpal="calendar-create-grid"'));
     assert.ok(markup.includes('aria-labelledby="calendar-create-scheduling-title"'));
     assert.ok(markup.includes('aria-labelledby="calendar-create-details-title"'));
+    assert.match(markup.match(modal)?.[0], /class="field-input-wrap" data-test-skedpal="calendar-create-date-wrap">\s*<input\s+id="calendar-create-date"[^>]*\breadonly\b[^>]*aria-haspopup="dialog"[^>]*aria-controls="date-picker-modal"[^>]*data-date-picker="true"[^>]*>\s*<span class="field-date-icon" aria-hidden="true" data-test-skedpal="calendar-create-date-icon">/);
     assert.ok(markup.includes('<label class="field" data-test-skedpal="calendar-create-calendar-field">'));
     assert.ok(markup.includes('<label class="field" data-test-skedpal="calendar-create-availability-field">'));
     assert.ok(markup.includes('<span class="field-label">Video link (optional)</span>'));
     assert.match(markup.match(modal)?.[0], /calendar-create-video-link-input"[\s\S]*?<\/label>\s*<\/section>\s*<\/div>\s*<div\s+id="calendar-create-guests-field"/);
-    assert.ok(markup.includes('aria-labelledby="calendar-create-description-label"'));
+    assert.match(markup, /id="calendar-create-description"\s+class="task-notes-section__body"\s+role="group"\s+aria-labelledby="calendar-create-description-label"/);
     assert.match(markup, /<\/form>\s*<div class="task-modal__actions" data-test-skedpal="calendar-create-actions"/);
     assert.match(markup, /id="calendar-create-submit"\s+type="submit"\s+form="calendar-create-form"/);
   });

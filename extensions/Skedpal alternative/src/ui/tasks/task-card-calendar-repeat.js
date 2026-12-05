@@ -1,5 +1,5 @@
 import {
-  getCalendarRepeatCache, getCalendarRepeatOccurrenceKey, getCalendarRepeatSelection
+  filterCalendarRepeatInstances, getCalendarRepeatCache, getCalendarRepeatOccurrenceKey, getCalendarRepeatSelection
 } from "../../core/scheduler/calendar-repeat.js";
 import { buildCompletedOccurrenceStore, isOccurrenceCompleted } from "../../core/scheduler/completion-utils.js";
 import { buildOccurrenceId } from "../../core/scheduler/occurrences.js";
@@ -59,6 +59,10 @@ export function getTaskCalendarRepeatStatus(task, now = new Date()) {
   const selection = getCalendarRepeatSelection(task.repeat);
   if (!selection || isTaskInactive(task)) {return null;}
   const cache = getCalendarRepeatCache(task, selection);
-  const match = cache && findNextMatch(cache.instances, now);
-  return match ? buildMatchStatus(task, cache, match, now) : buildNoMatchStatus(cache);
+  const match = cache && findNextMatch(filterCalendarRepeatInstances(task, cache.instances, now), now);
+  if (match) {return buildMatchStatus(task, cache, match, now);}
+  if (cache && !cache.refreshFailed && findNextMatch(cache.instances, now)) {
+    return { label: "Outside repeat limit", tooltip: "The next matching event is beyond the repeat’s end setting.", variant: "no-match" };
+  }
+  return buildNoMatchStatus(cache);
 }

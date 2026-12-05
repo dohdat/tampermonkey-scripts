@@ -1,5 +1,4 @@
 import {
-  CALENDAR_REPEAT_DAYS_MODE,
   CALENDAR_REPEAT_IMMEDIATE_MODE,
   CALENDAR_REPEAT_LOOKAROUND_DAYS,
   CALENDAR_REPEAT_MAX_DAYS,
@@ -12,7 +11,7 @@ import {
   getCalendarRepeatCache, getCalendarRepeatSelection, getCalendarRepeatTiming, getCalendarSeriesKey,
   isCalendarRepeatEvent, matchCalendarRepeatEvents
 } from "../core/scheduler/calendar-repeat.js";
-import { addDays } from "../core/scheduler/date-utils.js";
+import { addDays, startOfDay } from "../core/scheduler/date-utils.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { domRefs } from "./constants.js";
 import { attachNumberFieldStepper } from "./duration-stepper.js";
@@ -30,9 +29,8 @@ function getControls() {
     modal,
     option: find("task-repeat-calendar-option"),
     intervalLabel: find("repeat-interval-label"),
-    endingTitle: find("repeat-ending-title"),
-    endingChoices: find("repeat-ending-choices"),
     section: find("task-repeat-calendar-section"),
+    prep: find("task-repeat-calendar-prep-pane"),
     mode: find("task-repeat-calendar-match-mode"),
     seriesField: find("task-repeat-calendar-event-field"),
     series: find("task-repeat-calendar-series"),
@@ -100,7 +98,7 @@ function renderCalendarChoices(controls, { draft, calendarIds, calendarNames }) 
   const selected = draft.titleCalendarId || "";
   const choices = new Set(calendarIds);
   if (selected) {choices.add(selected);}
-  controls.calendar.replaceChildren();
+  controls.calendar.replaceChildren(...controls.calendar.querySelectorAll(":scope > button"));
   addOption(controls.calendar, "Choose a calendar", "");
   for (const id of choices) {addOption(controls.calendar, calendarNames.get(id) || id, id);}
   controls.calendar.value = selected;
@@ -270,13 +268,13 @@ async function loadEvents(controls, picker) {
 }
 
 function syncTiming(controls, draft) {
-  const { timing, daysBefore } = getCalendarRepeatTiming(draft);
-  controls.window.checked = timing === CALENDAR_REPEAT_DAYS_MODE;
-  controls.immediate.checked = timing === CALENDAR_REPEAT_IMMEDIATE_MODE;
-  if (controls.window.checked) {controls.days.value = daysBefore;}
+  const immediate = draft.timing === CALENDAR_REPEAT_IMMEDIATE_MODE;
+  const { daysBefore } = getCalendarRepeatTiming({ daysBefore: draft.daysBefore });
+  controls.window.checked = !immediate;
+  controls.immediate.checked = immediate;
+  controls.days.value = daysBefore;
   controls.days.max = String(CALENDAR_REPEAT_MAX_DAYS);
-  controls.days.disabled = !controls.window.checked;
-  controls.daysField.classList.toggle("hidden", controls.days.disabled);
+  controls.daysField.disabled = immediate;
 }
 
 function openCalendarPicker(controls, draft, task = {}) {
@@ -307,9 +305,8 @@ export function syncCalendarRepeatControls(draft, target, detailTask) {
   const eventRepeat = draft.unit === CALENDAR_REPEAT_UNIT;
   controls.option.hidden = target === "subsection";
   controls.section.classList.toggle("hidden", !eventRepeat);
+  controls.prep.classList.toggle("hidden", !eventRepeat);
   controls.intervalLabel.textContent = eventRepeat ? "Repeat by" : "Repeat every";
-  controls.endingTitle.textContent = eventRepeat ? "Options" : "Ends";
-  controls.endingChoices.classList.toggle("hidden", eventRepeat);
   if (!eventRepeat) {
     controls.save.disabled = false;
     controls.preview.classList.add("hidden");
@@ -332,17 +329,21 @@ export function canSaveCalendarRepeat(draft) {
   if (draft.unit !== CALENDAR_REPEAT_UNIT) {return true;}
   const selection = buildSelection(draft);
   if (!selection) {return false;}
-  const { days } = getControls();
-  return days.disabled || days.reportValidity();
+  const { daysField, days } = getControls();
+  return daysField.disabled || days.reportValidity();
 }
 
 export function buildCalendarRepeatFromState(draft) {
+  const end = draft.end?.type === "on" || draft.end?.type === "after" ? draft.end : { type: "never" };
   return {
     type: "custom",
     unit: CALENDAR_REPEAT_UNIT,
     ...buildSelection(draft),
     calendarEventTitle: draft.calendarEventTitle || "",
-    end: { type: "never" }
+    end,
+    ...(end.type === "after" && {
+      calendarCountStart: draft.calendarCountStart || startOfDay(new Date()).toISOString()
+    })
   };
 }
 

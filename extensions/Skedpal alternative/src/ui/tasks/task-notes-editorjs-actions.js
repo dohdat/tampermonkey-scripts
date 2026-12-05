@@ -81,6 +81,14 @@ export function createNotesSaveQueue(flushSave) {
   return { enqueueSave, getQueuedSave: () => saveQueue };
 }
 
+async function readMountedNotesValue({ getEditor, isDestroyed, task }, pending) {
+  await pending;
+  const editor = getEditor();
+  if (!editor || isDestroyed()) {return task?.notes || "";}
+  await editor.isReady;
+  return serializeTaskNotesEditorJsData(await editor.save());
+}
+
 export function buildMountedTaskNotesEditorActions({
   holder,
   keyboardScope,
@@ -96,11 +104,8 @@ export function buildMountedTaskNotesEditorActions({
 }) {
   let pending = null;
 
-  async function getNotesText() {
-    const editor = getEditor();
-    const notes = editor && !isDestroyed() ? serializeTaskNotesEditorJsData(await editor.save()) : task?.notes || "";
-    return extractTaskNotesEditorJsText(notes);
-  }
+  const getNotesValue = () => readMountedNotesValue({ getEditor, isDestroyed, task }, pending);
+  const getNotesText = async () => extractTaskNotesEditorJsText(await getNotesValue());
 
   function runMutation(mutate, errorMessage) {
     const editor = getEditor();
@@ -165,7 +170,7 @@ export function buildMountedTaskNotesEditorActions({
     }, "Failed to restore task notes.");
   }
 
-  return { clearNotes, deleteNotes, getNotesText, stepHistory, getPendingMutation: () => pending };
+  return { clearNotes, deleteNotes, getNotesText, getNotesValue, stepHistory, getPendingMutation: () => pending };
 }
 
 export function queueNotesPreview(snapshot, onNotesChange, isCurrentPreview) {

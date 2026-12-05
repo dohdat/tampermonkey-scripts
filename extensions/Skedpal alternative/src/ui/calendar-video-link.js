@@ -1,5 +1,6 @@
 import { CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX } from "./constants.js";
 import { findVideoMeetingUrl, isVideoMeetingUrl } from "./calendar-external-title.js";
+import { linkifyTaskNotesText } from "./tasks/task-notes-autolink.js";
 
 export function normalizeCalendarVideoLink(value) {
   return String(value || "").trim();
@@ -35,11 +36,10 @@ export function stripCalendarVideoLinkLines(description) {
     .trim();
 }
 
-export function buildCalendarDescriptionWithVideoLink(description, videoLink) {
-  const baseDescription = stripCalendarVideoLinkLines(description);
+export function buildCalendarDescriptionWithVideoLink(description, videoLink, richText = false) {
+  const baseDescription = richText ? description : stripCalendarVideoLinkLines(description);
   const normalizedLink = normalizeCalendarVideoLink(videoLink);
   if (!normalizedLink) {return baseDescription;}
-  return [baseDescription, `${CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX} ${normalizedLink}`]
-    .filter(Boolean)
-    .join("\n\n");
+  const footer = `${CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX} ${normalizedLink}`;
+  return richText ? `${baseDescription}<p>${linkifyTaskNotesText(footer)}</p>` : [baseDescription, footer].filter(Boolean).join("\n\n");
 }

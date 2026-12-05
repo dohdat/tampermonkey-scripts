@@ -85,6 +85,45 @@ describe("Google Calendar linked recurrence", () => {
     assert.deepEqual(unavailable.scheduled, []);
   });
 
+  it("ends on the selected local date, including events later that day", () => {
+    const task = buildTask("right-before", 0, new Date(2026, 11, 7, 16));
+    task.repeat.end = { type: "on", date: "2026-12-07" };
+    task.calendarRepeatOccurrences.instances.push({
+      id: "later", start: new Date(2026, 11, 8, 10).toISOString()
+    });
+    const { scheduled } = schedule(task);
+    assert.equal(scheduled.length, 1);
+    const [placement] = scheduled;
+    assert.deepEqual(placement.end, new Date(2026, 11, 7, 16));
+  });
+
+  it("counts the first matches from the saved start across later scheduler runs", async () => {
+    const task = buildTask("right-before", 0);
+    const start = new Date(2026, 6, 10);
+    task.repeat.end = { type: "after", count: 2 };
+    task.repeat.calendarCountStart = start.toISOString();
+    const secondEvent = new Date(2026, 11, 7, 10);
+    const instances = [
+      { id: "third", start: new Date(2026, 11, 9, 10).toISOString() },
+      { id: "prior", start: addDays(start, -1).toISOString() },
+      { id: "second", start: secondEvent.toISOString() },
+      { id: "first", start: addDays(start, 1).toISOString() }
+    ];
+    const requestedStarts = [];
+    const fetchInstances = async ({ timeMin }) => {
+      requestedStarts.push(timeMin);
+      return instances.filter(({ start: eventStart }) => eventStart >= timeMin);
+    };
+    const horizon = endOfDay(addDays(now, 14));
+    await refreshCalendarRepeatOccurrences([task], now, horizon, { fetchInstances });
+    const placements = schedule(task).scheduled;
+    assert.deepEqual(placements.map(({ end }) => end), [secondEvent]);
+    const later = new Date(2026, 11, 8, 8);
+    await refreshCalendarRepeatOccurrences([task], later, horizon, { fetchInstances });
+    assert.deepEqual(requestedStarts, [start.toISOString(), start.toISOString()]);
+    assert.deepEqual(getUpcomingOccurrences(task, later, 10, 14), []);
+  });
+
   it("reserves fixed calendar prep ahead of work that can move within its TimeMap", () => {
     const eventStart = new Date(2026, 11, 7, 16);
     const prep = buildTask("right-before", 0, eventStart);

@@ -177,6 +177,7 @@ const {
   syncSubsectionRepeatLabel
 } = repeat;
 const { openTaskDetailRepeatModal } = await import("../src/ui/repeat-task-detail.js");
+const { canSaveCalendarRepeat } = await import("../src/ui/repeat-calendar.js");
 const { state } = await import("../src/ui/state/page-state.js");
 
 describe("repeat utils", () => {
@@ -189,7 +190,7 @@ describe("repeat utils", () => {
     const previousEvents = state.calendarExternalEvents;
     const previousTasks = state.tasksCache;
     const fieldIds = [
-      "task-repeat-calendar-option", "repeat-interval-label", "repeat-ending-title", "repeat-ending-choices",
+      "task-repeat-calendar-option", "repeat-interval-label", "task-repeat-calendar-prep-pane",
       "task-repeat-calendar-section", "task-repeat-calendar-match-mode", "task-repeat-calendar-event-field",
       "task-repeat-calendar-series", "task-repeat-calendar-title-fields", "task-repeat-calendar-source",
       "task-repeat-calendar-title", "task-repeat-calendar-title-menu", "task-repeat-calendar-upcoming",
@@ -253,6 +254,19 @@ describe("repeat utils", () => {
     const [increaseDays, decreaseDays] = stepper.children;
     try {
       repeatStore.repeatTarget = "task";
+      const prep = fields.get("task-repeat-calendar-prep-pane");
+      const unit = domRefs.taskRepeatUnit;
+      repeat.setRepeatDraftFromSelection({ type: "custom", unit: "day", end: { type: "after", count: 4 } });
+      assert.equal(prep.classList.contains("hidden"), true);
+      unit.value = "calendar-event";
+      unit._handlers.change();
+      assert.equal(prep.classList.contains("hidden"), false);
+      assert.equal(domRefs.taskRepeatEndAfter.checked, true);
+      assert.equal(buildRepeatFromState().end.count, 4);
+      unit.value = "day";
+      unit._handlers.change();
+      assert.equal(domRefs.taskRepeatEndAfter.checked, true);
+      assert.equal(buildRepeatFromState().end.count, 4);
       repeat.setRepeatDraftFromSelection({ type: "custom", unit: "calendar-event" });
       openRepeatModal();
       assert.equal(domRefs.repeatModalSaveBtn.disabled, true);
@@ -286,7 +300,7 @@ describe("repeat utils", () => {
       series._handlers.change();
       assert.equal(domRefs.repeatModalSaveBtn.disabled, false);
       assert.equal(windowChoice.checked, true);
-      assert.equal(days.disabled, false);
+      assert.equal(daysField.disabled, false);
       assert.equal(Number(days.value), 1);
       days.value = "3";
       days._handlers.input();
@@ -295,6 +309,22 @@ describe("repeat utils", () => {
       assert.equal(offset.calendarId, "cal");
       assert.equal(offset.seriesId, "demo");
       assert.equal(getRepeatSummary(offset), "Up to 3 days before Demo");
+      domRefs.taskRepeatEndAfter.checked = true;
+      domRefs.taskRepeatEndCount.value = "4";
+      domRefs.taskRepeatEndAfter._handlers.change();
+      const limited = buildRepeatFromState();
+      assert.deepEqual(limited.end, { type: "after", count: 4 });
+      assert.equal(getRepeatSummary(limited), "Up to 3 days before Demo, for 4 times");
+      repeat.setRepeatDraftFromSelection(limited);
+      assert.equal(buildRepeatFromState().calendarCountStart, limited.calendarCountStart);
+      domRefs.taskRepeatEndAfter.checked = false;
+      domRefs.taskRepeatEndOn.checked = true;
+      domRefs.taskRepeatEndDate.value = "2026-12-15";
+      domRefs.taskRepeatEndOn._handlers.change();
+      const dated = buildRepeatFromState();
+      assert.deepEqual(dated.end, { type: "on", date: "2026-12-15" });
+      assert.equal(dated.calendarCountStart, undefined);
+      repeat.setRepeatDraftFromSelection(offset);
       days.value = "1";
       days._handlers.input();
       assert.equal(buildRepeatFromState().daysBefore, 1);
@@ -321,11 +351,20 @@ describe("repeat utils", () => {
       chooseTiming("right-before");
       const immediate = buildRepeatFromState();
       assert.equal(immediate.daysBefore, 0);
-      assert.equal(days.disabled, true);
-      assert.equal(daysField.classList.contains("hidden"), true);
+      assert.equal(daysField.disabled, true);
+      assert.equal(daysField.classList.contains("hidden"), false);
+      assert.equal(String(days.value), days.max);
       assert.equal(getRepeatSummary(immediate), "Right before Demo");
+      days.reportValidity = () => false;
+      assert.equal(canSaveCalendarRepeat(repeatStore.repeatState), true);
+      chooseTiming("days-before");
+      assert.equal(daysField.disabled, false);
+      assert.equal(String(days.value), days.max);
+      assert.equal(canSaveCalendarRepeat(repeatStore.repeatState), false);
+      days.reportValidity = () => true;
       repeat.setRepeatDraftFromSelection(immediate);
       assert.equal(immediateChoice.checked, true);
+      assert.equal(Number(days.value), 1);
       assert.equal(series.value, series.children[1].value);
       await Promise.resolve();
 
@@ -551,7 +590,7 @@ describe("repeat utils", () => {
     ]);
     selectSetup(domRefs.taskRepeatDayMode, [
       { value: "anchor", label: "Fixed schedule" },
-      { value: "completion", label: "Count from completion" }
+      { value: "completion", label: "From last completed day" }
     ]);
     selectSetup(domRefs.taskRepeatMonthlyMode, [
       { value: "day", label: "" },

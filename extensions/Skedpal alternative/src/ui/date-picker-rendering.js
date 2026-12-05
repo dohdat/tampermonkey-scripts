@@ -1,3 +1,4 @@
+import { ENTER_KEY } from "../constants.js";
 import {
   formatLongDateLabel,
   getMonthData,
@@ -96,10 +97,42 @@ export function buildQuickPickMap(nodes) {
   ]);
 }
 
+export function bindDatePickerYearInput(state, nodes) {
+  const input = nodes.yearInput;
+  if (!input) {return () => {};}
+  function commitYear() {
+    const previousYear = state.viewDate.getFullYear();
+    if (!/^[1-9]\d{3}$/.test(input.value)) {
+      input.value = String(previousYear);
+      return;
+    }
+    const year = Number(input.value);
+    if (year === previousYear) {return;}
+    state.viewDate = new Date(year, state.viewDate.getMonth(), 1);
+    renderCalendar(state, nodes);
+  }
+  function handleYearKeydown(event) {
+    if (event.key !== ENTER_KEY || event.isComposing) {return;}
+    event.preventDefault();
+    commitYear();
+  }
+  function selectYear() {input.select();}
+  input.addEventListener("change", commitYear);
+  input.addEventListener("keydown", handleYearKeydown);
+  input.addEventListener("focus", selectYear);
+  return () => {
+    input.removeEventListener("change", commitYear);
+    input.removeEventListener("keydown", handleYearKeydown);
+    input.removeEventListener("focus", selectYear);
+  };
+}
+
 export function renderCalendar(state, nodes) {
   if (!nodes.grid || !nodes.monthLabel) {return;}
   const { year, monthIndex, daysInMonth, startWeekday } = getMonthData(state.viewDate);
   setNodeText(nodes.monthLabel, getMonthLabel(state.viewDate));
+  setNodeText(nodes.monthName, state.viewDate.toLocaleDateString(undefined, { month: "long" }));
+  if (nodes.yearInput) {nodes.yearInput.value = String(year);}
   const fragment = createFragment(nodes.grid);
   for (let i = 0; i < startWeekday; i += 1) {
     if (fragment) {

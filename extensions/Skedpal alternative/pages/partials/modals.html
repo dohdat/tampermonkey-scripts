@@ -1342,14 +1342,20 @@
         <section class="task-form-property-group" aria-labelledby="calendar-create-scheduling-title" data-test-skedpal="calendar-create-scheduling">
           <h4 id="calendar-create-scheduling-title" class="task-form-property-group__title" data-test-skedpal="calendar-create-scheduling-title">Schedule</h4>
           <label class="field" data-test-skedpal="calendar-create-date-field">
-            <span class="field-label">Date</span>
-            <input
-              id="calendar-create-date"
-              class="field-input"
-              type="text"
-              data-date-picker="true"
-              data-test-skedpal="calendar-create-date-input"
-            />
+            <span class="field-label" data-test-skedpal="calendar-create-date-label">Date</span>
+            <div class="field-input-wrap" data-test-skedpal="calendar-create-date-wrap">
+              <input
+                id="calendar-create-date"
+                class="field-input"
+                type="text"
+                readonly
+                aria-haspopup="dialog"
+                aria-controls="date-picker-modal"
+                data-date-picker="true"
+                data-test-skedpal="calendar-create-date-input"
+              />
+              <span class="field-date-icon" aria-hidden="true" data-test-skedpal="calendar-create-date-icon"></span>
+            </div>
           </label>
           <div class="field" data-test-skedpal="calendar-create-time-field">
             <label class="field-label" for="calendar-create-time" id="calendar-create-time-label" data-test-skedpal="calendar-create-time-label">Start</label>
@@ -1477,12 +1483,9 @@
         <span class="task-form-property-group__title" id="calendar-create-description-label" data-test-skedpal="calendar-create-description-label">Description</span>
         <div
           id="calendar-create-description"
-          class="field-input calendar-create-description-editor"
-          contenteditable="true"
-          role="textbox"
-          aria-multiline="true"
+          class="task-notes-section__body"
+          role="group"
           aria-labelledby="calendar-create-description-label"
-          data-placeholder="Add description"
           data-test-skedpal="calendar-create-description-input"
         ></div>
       </div>
@@ -1803,7 +1806,11 @@
       <div class="date-picker-main" data-test-skedpal="date-picker-main">
         <section class="date-picker-calendar" aria-label="Calendar" data-test-skedpal="date-picker-calendar">
           <div class="date-picker-calendar-header" data-test-skedpal="date-picker-calendar-header">
-            <div id="date-picker-month" class="date-picker-month" aria-live="polite" data-test-skedpal="date-picker-month"></div>
+            <div class="date-picker-month" data-test-skedpal="date-picker-month-controls">
+              <span id="date-picker-month" class="sr-only" aria-live="polite" data-test-skedpal="date-picker-month"></span>
+              <span id="date-picker-month-name" aria-hidden="true" data-test-skedpal="date-picker-month-name"></span>
+              <input id="date-picker-year" class="field-input date-picker-year" type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="Calendar year" data-test-skedpal="date-picker-year" />
+            </div>
             <div class="date-picker-calendar-nav" data-test-skedpal="date-picker-calendar-nav">
               <button type="button" id="date-picker-jump" class="date-picker-jump" aria-label="Jump to today" data-test-skedpal="date-picker-jump">Today</button>
               <button
@@ -2890,12 +2897,13 @@
               </select>
             </div>
           </div>
-          <div class="repeat-calendar-layout hidden" id="task-repeat-calendar-section" data-test-skedpal="task-repeat-calendar-section">
-            <section class="repeat-calendar-pane repeat-calendar-source" aria-labelledby="repeat-calendar-event-title" data-test-skedpal="task-repeat-calendar-event-pane">
-              <h4 class="task-form-property-group__title" id="repeat-calendar-event-title" data-test-skedpal="task-repeat-calendar-event-heading">Event to link</h4>
+          <div class="repeat-mode-options hidden" id="task-repeat-calendar-section" data-test-skedpal="task-repeat-calendar-section">
+            <section class="task-form-property-group repeat-calendar-pane repeat-calendar-source" aria-labelledby="repeat-calendar-event-title" data-test-skedpal="task-repeat-calendar-event-pane">
+              <h5 class="task-form-property-group__title" id="repeat-calendar-event-title" data-test-skedpal="task-repeat-calendar-event-heading">Event to link</h5>
               <label class="field" data-test-skedpal="task-repeat-calendar-match-mode-field">
                 <span class="field-label" data-test-skedpal="task-repeat-calendar-match-mode-label">Match by</span>
                 <select class="field-input" aria-label="Match event by" data-test-skedpal="task-repeat-calendar-match-mode">
+                  <button type="button" data-test-skedpal="task-repeat-calendar-match-mode-native-trigger"><selectedcontent data-test-skedpal="task-repeat-calendar-match-mode-native-label"></selectedcontent></button>
                   <option value="title" data-test-skedpal="task-repeat-calendar-title-mode-option" selected>Event title</option>
                   <option value="series" data-test-skedpal="task-repeat-calendar-series-mode-option">Recurring series</option>
                 </select>
@@ -2907,7 +2915,9 @@
               <div class="task-form-property-group repeat-mode-options hidden" data-test-skedpal="task-repeat-calendar-title-fields">
                 <label class="field" data-test-skedpal="task-repeat-calendar-source-field">
                   <span class="field-label" data-test-skedpal="task-repeat-calendar-source-label">Calendar</span>
-                  <select class="field-input" aria-label="Calendar for title matching" data-test-skedpal="task-repeat-calendar-source"></select>
+                  <select class="field-input" aria-label="Calendar for title matching" data-test-skedpal="task-repeat-calendar-source">
+                    <button type="button" data-test-skedpal="task-repeat-calendar-source-native-trigger"><selectedcontent data-test-skedpal="task-repeat-calendar-source-native-label"></selectedcontent></button>
+                  </select>
                 </label>
                 <div class="field" data-test-skedpal="task-repeat-calendar-title-field">
                   <label class="field-label" for="task-repeat-calendar-title" data-test-skedpal="task-repeat-calendar-title-label">Title contains</label>
@@ -2927,30 +2937,13 @@
               </div>
               <p id="task-repeat-calendar-status" class="repeat-calendar-help hidden" role="status" data-test-skedpal="task-repeat-calendar-status"></p>
             </section>
-            <section class="repeat-calendar-pane repeat-calendar-prep" aria-labelledby="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-prep-pane">
-              <h4 class="task-form-property-group__title" id="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-timing-label">When to prep</h4>
-              <div id="task-repeat-calendar-timing" class="repeat-calendar-timing" role="radiogroup" aria-labelledby="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-timing">
-                <label class="repeat-calendar-choice" data-test-skedpal="task-repeat-calendar-window-choice">
-                  <input type="radio" name="task-repeat-calendar-prep" value="days-before" data-test-skedpal="task-repeat-calendar-days-option" checked />
-                  <span data-test-skedpal="task-repeat-calendar-window-label">Days before</span>
-                </label>
-                <div id="task-repeat-calendar-days-field" class="field repeat-calendar-window-field" data-test-skedpal="task-repeat-calendar-days-field">
-                  <label for="task-repeat-calendar-days" class="field-label" data-test-skedpal="task-repeat-calendar-days-label">Days</label>
-                  <input id="task-repeat-calendar-days" type="number" min="1" step="1" value="1" required class="field-input" aria-label="days before event" data-test-skedpal="task-repeat-calendar-days" />
-                </div>
-                <label class="repeat-calendar-choice" data-test-skedpal="task-repeat-calendar-immediate-choice">
-                  <input type="radio" name="task-repeat-calendar-prep" value="right-before" data-test-skedpal="task-repeat-calendar-immediate-option" />
-                  <span data-test-skedpal="task-repeat-calendar-immediate-label">Right before the event</span>
-                </label>
-              </div>
-            </section>
           </div>
           <div class="task-form-property-group repeat-mode-options hidden" id="task-repeat-day-section" data-test-skedpal="task-repeat-day-section">
             <label class="field" data-test-skedpal="task-repeat-day-mode-field">
               <span class="field-label" data-test-skedpal="task-repeat-day-mode-label">Repeat timing</span>
               <select id="task-repeat-day-mode" class="field-input" data-test-skedpal="task-repeat-day-mode">
                 <option value="anchor">Fixed schedule</option>
-                <option value="completion" selected>Count from completion</option>
+                <option value="completion" selected data-test-skedpal="task-repeat-day-completion-option">From last completed day</option>
               </select>
             </label>
           </div>
@@ -3075,6 +3068,24 @@
               </div>
             </div>
           </fieldset>
+          <section class="repeat-calendar-pane repeat-mode-options hidden" aria-labelledby="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-prep-pane">
+            <h5 class="task-form-property-group__title" id="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-timing-label">When to prep</h5>
+            <div id="task-repeat-calendar-timing" class="repeat-calendar-timing" role="radiogroup" aria-labelledby="repeat-calendar-prep-title" data-test-skedpal="task-repeat-calendar-timing">
+              <div class="repeat-calendar-days-row" data-test-skedpal="task-repeat-calendar-days-row">
+                <label class="repeat-calendar-choice" data-test-skedpal="task-repeat-calendar-window-choice">
+                  <input type="radio" name="task-repeat-calendar-prep" value="days-before" data-test-skedpal="task-repeat-calendar-days-option" checked />
+                  <span data-test-skedpal="task-repeat-calendar-window-label">Days before</span>
+                </label>
+                <fieldset id="task-repeat-calendar-days-field" class="repeat-calendar-window-field disabled:opacity-60" data-test-skedpal="task-repeat-calendar-days-field">
+                  <input id="task-repeat-calendar-days" type="number" min="1" step="1" value="1" required class="field-input" aria-label="days before event" data-test-skedpal="task-repeat-calendar-days" />
+                </fieldset>
+              </div>
+              <label class="repeat-calendar-choice" data-test-skedpal="task-repeat-calendar-immediate-choice">
+                <input type="radio" name="task-repeat-calendar-prep" value="right-before" data-test-skedpal="task-repeat-calendar-immediate-option" />
+                <span data-test-skedpal="task-repeat-calendar-immediate-label">Right before the event</span>
+              </label>
+            </div>
+          </section>
           <div class="task-form-property-group task-repeat-options" role="group" aria-label="Repeat options" data-test-skedpal="task-repeat-options">
             <label class="field repeat-option-row hidden" data-test-skedpal="task-repeat-ordered-field">
               <span class="field-label" data-test-skedpal="task-repeat-subtasks-in-order-copy">Repeat subtasks in order</span>

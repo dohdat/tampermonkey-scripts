@@ -1,6 +1,6 @@
 import { CALENDAR_REPEAT_LOOKAROUND_DAYS } from "../core/constants.js";
 import {
-  getCalendarRepeatCache, getCalendarRepeatSelection, getCalendarSeriesKey, matchCalendarRepeatEvents,
+  getCalendarRepeatCache, getCalendarRepeatCountStart, getCalendarRepeatSelection, getCalendarSeriesKey, matchCalendarRepeatEvents,
   usesPreviousTimeMapDay
 } from "../core/scheduler/calendar-repeat.js";
 import { findRegularCalendarPrepDay, resolvePreviousCalendarPrepDay } from "../core/scheduler/calendar-prep-window.js";
@@ -9,13 +9,18 @@ import { isTaskInactive } from "../core/task-state.js";
 import { fetchCalendarEvents } from "./google-calendar.js";
 import { fetchCalendarSeriesInstances, getCalendarRepeatInstanceId } from "./google-calendar-event-fetch.js";
 
-function groupCalendarRepeatTasks(tasks) {
+function groupCalendarRepeatTasks(tasks, now) {
   const groups = new Map();
+  const defaultTimeMin = startOfDay(addDays(now, -CALENDAR_REPEAT_LOOKAROUND_DAYS));
   for (const task of tasks) {
     const selection = getCalendarRepeatSelection(task.repeat);
     if (!selection || isTaskInactive(task)) {continue;}
     const key = getCalendarSeriesKey(selection.calendarId, selection.seriesId);
-    const group = groups.get(key) || { ...selection, tasks: [] };
+    const group = groups.get(key) || { ...selection, tasks: [], timeMin: defaultTimeMin };
+    if (task.repeat.end?.type === "after") {
+      const countStart = getCalendarRepeatCountStart(task, now);
+      if (countStart < group.timeMin) {group.timeMin = countStart;}
+    }
     group.tasks.push({ task, selection });
     group.daysBefore = Math.max(group.daysBefore, selection.daysBefore);
     groups.set(key, group);
@@ -91,13 +96,12 @@ function getGroupTimeMax(group, horizonEnd, timeMapContext) {
 export async function refreshCalendarRepeatOccurrences(tasks, now, horizonEnd, {
   fetchInstances = fetchCalendarSeriesInstances, fetchEvents = fetchCalendarEvents, timeMapContext
 } = {}) {
-  const groups = groupCalendarRepeatTasks(tasks);
-  const timeMin = startOfDay(addDays(now, -CALENDAR_REPEAT_LOOKAROUND_DAYS)).toISOString();
+  const groups = groupCalendarRepeatTasks(tasks, now);
   // Share requests for the same source and keep the last known occurrences on a temporary API failure.
   for (const group of groups.values()) {
     try {
       const timeMax = getGroupTimeMax(group, horizonEnd, timeMapContext).toISOString();
-      await refreshRepeatGroup(group, timeMin, timeMax, fetchInstances, fetchEvents, timeMapContext);
+      await refreshRepeatGroup(group, group.timeMin.toISOString(), timeMax, fetchInstances, fetchEvents, timeMapContext);
     } catch (error) {
       markCalendarRepeatRefreshFailed(group, timeMapContext);
       console.warn("Failed to refresh linked Google Calendar events.", error);

@@ -11,14 +11,14 @@ import {
   TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR
 } from "./task-notes-constants.js";
 
-function buildNotesFocusHeader(ownerDocument, taskTitle) {
+function buildNotesFocusHeader(ownerDocument, taskTitle, label) {
   const header = ownerDocument.createElement("header");
   header.className = "notes-focus__header";
   header.setAttribute("data-test-skedpal", "notes-focus-header");
   const heading = ownerDocument.createElement("h2");
   heading.className = "notes-focus__label";
   heading.setAttribute("data-test-skedpal", "notes-focus-label");
-  heading.textContent = "Notes";
+  heading.textContent = label;
   header.appendChild(heading);
   if (taskTitle) {
     const title = ownerDocument.createElement("span");
@@ -30,7 +30,7 @@ function buildNotesFocusHeader(ownerDocument, taskTitle) {
   return header;
 }
 
-function isEditorHandlingEscape(body, target) {
+export function isTaskNotesEditorHandlingEscape(body, target) {
   if (target?.closest?.(TASK_NOTES_BULK_CONTROLS_SELECTOR)) {return true;}
   if (body.querySelector?.(TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR)) {return true;}
   if (body.querySelector?.(TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR)) {return true;}
@@ -39,7 +39,7 @@ function isEditorHandlingEscape(body, target) {
     || editor?.querySelector?.(`[data-test-skedpal="${TASK_NOTES_CHECKLIST_SELECTION.selectionTestId}"]`));
 }
 
-export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-expand", taskTitle = "" } = {}) {
+export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-expand", taskTitle = "", label = "Notes" } = {}) {
   const ownerDocument = body.ownerDocument;
   const dialog = ownerDocument?.createElement("div");
   if (!dialog) {return () => {};}
@@ -49,8 +49,8 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
   dialog.setAttribute("data-test-skedpal", TASK_NOTES_DIALOG_TEST_ID);
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-modal", "true");
-  dialog.setAttribute("aria-label", "Expanded notes");
-  const header = buildNotesFocusHeader(ownerDocument, taskTitle);
+  dialog.setAttribute("aria-label", `Expanded ${label.toLowerCase()}`);
+  const header = buildNotesFocusHeader(ownerDocument, taskTitle, label);
   const placeholder = ownerDocument.createElement("div");
   placeholder.className = "notes-focus-placeholder";
   placeholder.setAttribute("data-test-skedpal", "notes-focus-placeholder");
@@ -76,7 +76,7 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
     if (event.key !== "Escape" || event.defaultPrevented) {return;}
     // Observe Escape before Editor.js closes its own menu and before the dialog can cancel.
     event.preventDefault();
-    if (isEditorHandlingEscape(body, event.target)) {return;}
+    if (isTaskNotesEditorHandlingEscape(body, event.target)) {return;}
     event.stopPropagation();
     restoreButton?.click();
   }

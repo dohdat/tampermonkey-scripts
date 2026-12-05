@@ -400,79 +400,62 @@ describe("calendar create modal", () => {
     }), false);
   });
 
-  it("renders description URLs as clickable links and refreshes them while editing", async () => {
-    const { initCalendarCreateModal, cleanupCalendarCreateModal, openCalendarEditModal } =
-      await import("../src/ui/calendar-create-event.js");
-    initCalendarCreateModal();
-    const opened = await openCalendarEditModal({
+  it("keeps the description separate from the meeting link and clears it for a new event", async () => {
+    const { openCalendarEditModal } = await import("../src/ui/calendar-create-event.js");
+    const { readCalendarDescriptionField } = await import("../src/ui/calendar-create-description.js");
+    await openCalendarEditModal({
       id: "evt-edit-links",
       calendarId: "cal-1",
-      title: "Movie",
-      start: new Date(2026, 0, 8, 15, 30, 0),
-      end: new Date(2026, 0, 8, 16, 0, 0),
-      description:
-        "Tickets\nhttps://www.cinemark.com/Confirmation/123?tok=abc.\nhttps://www.cinemark.com/Confirmation/123?tok=abc."
+      start: new Date(2026, 0, 8, 15, 30),
+      end: new Date(2026, 0, 8, 16),
+      description: "Tickets\nhttps://example.com/tickets\n\nVideo link: https://zoom.us/j/123456"
     });
-
-    assert.strictEqual(opened, true);
-    assert.ok(
-      domRefs.calendarCreateDescription.innerHTML.includes(
-        '<a href="https://www.cinemark.com/Confirmation/123?tok=abc" target="_blank" rel="noopener noreferrer">'
-      )
-    );
-    let openedUrl = "";
-    global.window.open = (url) => {
-      openedUrl = url;
-    };
-    domRefs.calendarCreateDescription._listeners.click({
-      target: {
-        closest: () => ({ href: "https://www.cinemark.com/Confirmation/123?tok=abc" })
-      },
-      preventDefault: () => {}
-    });
-    assert.strictEqual(openedUrl, "https://www.cinemark.com/Confirmation/123?tok=abc");
-    domRefs.calendarCreateDescription._listeners.click({
-      target: { closest: () => null },
-      preventDefault: () => {
-        throw new Error("no link click should not prevent default");
-      }
-    });
-
-    domRefs.calendarCreateDescription.value = "No links now";
-    domRefs.calendarCreateDescription._listeners.input();
-    domRefs.calendarCreateDescription._listeners.blur({ currentTarget: domRefs.calendarCreateDescription });
-    assert.strictEqual(domRefs.calendarCreateDescription.innerHTML, "No links now");
-
-    cleanupCalendarCreateModal();
-    assert.strictEqual(domRefs.calendarCreateDescription._listeners.input, undefined);
-    assert.strictEqual(domRefs.calendarCreateDescription._listeners.blur, undefined);
-    assert.strictEqual(domRefs.calendarCreateDescription._listeners.click, undefined);
+    assert.strictEqual(domRefs.calendarCreateDescription.value, "Tickets\nhttps://example.com/tickets");
+    assert.strictEqual(domRefs.calendarCreateVideoLink.value, "https://zoom.us/j/123456");
+    assert.strictEqual(readCalendarDescriptionField(domRefs), undefined);
+    await openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 600 });
+    assert.strictEqual(domRefs.calendarCreateDescription.value, "");
+    assert.strictEqual(domRefs.calendarCreateVideoLink.value, "");
   });
 
-  it("handles description editor fallback branches", async () => {
-    const {
-      clearCalendarDescriptionInput,
-      fillCalendarDescriptionInput,
-      getCalendarDescriptionValue,
-      setupCalendarDescriptionLinks
-    } = await import("../src/ui/calendar-create-description-links.js");
-    const cleanupMissing = setupCalendarDescriptionLinks({});
-    cleanupMissing();
-    clearCalendarDescriptionInput({});
+  it("preserves rich description markup and saves the video link as a separate HTML paragraph", async () => {
+    const { buildCalendarCreatePayload } = await import("../src/ui/calendar-create-payload.js");
+    const { extractCalendarVideoLink } = await import("../src/ui/calendar-video-link.js");
+    const url = "https://zoom.us/j/123456?pwd=pass&host=1";
+    domRefs.calendarCreateDate.value = "2026-01-08";
+    domRefs.calendarCreateTime.value = "10:00";
+    domRefs.calendarCreateVideoLink.value = url;
+    const description = { text: "<p>Bring the <strong>launch notes</strong>.</p>", richText: true };
+    const payload = buildCalendarCreatePayload({
+      calendarId: "cal-1", domRefs, description, msPerMinute: 60000,
+      normalizeDuration: () => 30, parseTimeInput: () => 600
+    });
+    assert.ok(payload.description.startsWith(description.text));
+    assert.match(payload.description, /<p>Video link: <a href="https:\/\/zoom\.us\/j\/123456\?pwd=pass&amp;host=1"/);
+    assert.strictEqual(extractCalendarVideoLink(payload), url);
+  });
 
-    const editor = domRefs.calendarCreateDescription;
-    delete editor.innerText;
-    fillCalendarDescriptionInput({ calendarCreateDescription: editor }, { description: "Fallback text" });
-    assert.strictEqual(getCalendarDescriptionValue({ calendarCreateDescription: editor }), "Fallback text");
-
-    const cleanup = setupCalendarDescriptionLinks({ calendarCreateDescription: editor });
-    editor.innerText = "Target text";
-    editor._listeners.input({ target: editor });
-    assert.strictEqual(editor.value, "Target text");
-    editor._listeners.blur({ target: null });
-    editor._listeners.click({ target: null });
-
+  it("keeps submit and dismiss shortcuts in the description editor and removes the listener", async () => {
+    const { setupCalendarDescriptionShortcuts, clearCalendarDescriptionField } =
+      await import("../src/ui/calendar-create-description.js");
+    clearCalendarDescriptionField({});
+    const body = domRefs.calendarCreateDescription;
+    const calls = [];
+    const cleanup = setupCalendarDescriptionShortcuts(body, {
+      onSubmit: () => calls.push("submit"), onClose: () => calls.push("close")
+    });
+    const keydown = (key, options = {}) => body._listeners.keydown({
+      key, preventDefault() {}, stopPropagation() {}, ...options
+    });
+    keydown("Enter");
+    keydown("Enter", { ctrlKey: true, shiftKey: true });
+    keydown("Enter", { ctrlKey: true });
+    keydown("Escape", { defaultPrevented: true });
+    keydown("Escape", { target: { closest: () => true } });
+    keydown("Escape");
+    assert.deepStrictEqual(calls, ["submit", "close"]);
     cleanup();
+    assert.strictEqual(body._listeners.keydown, undefined);
   });
 
   it("keeps the edit calendar visible when the calendar list omits it", async () => {
@@ -810,17 +793,25 @@ describe("calendar create modal", () => {
       initCalendarCreateModal,
       cleanupCalendarCreateModal
     } = await import("../src/ui/calendar-create-event.js");
+    const { calendarIconSvg } = await import("../src/ui/constants.js");
 
     const closeButton = new FakeElement("button");
     domRefs.calendarCreateCloseButtons = [closeButton];
+    const dateWrap = new FakeElement("div");
+    const dateIcon = new FakeElement("span");
+    dateIcon.setAttribute("data-test-skedpal", "calendar-create-date-icon");
+    dateWrap.appendChild(domRefs.calendarCreateDate);
+    dateWrap.appendChild(dateIcon);
 
     initCalendarCreateModal({ onRender: () => {} });
     assert.strictEqual(domRefs.calendarCreateModal.dataset.modalReady, "true");
     assert.ok(closeButton._listeners.click);
+    assert.strictEqual(dateIcon.innerHTML, calendarIconSvg);
 
     cleanupCalendarCreateModal();
     assert.strictEqual(domRefs.calendarCreateModal.dataset.modalReady, "false");
     assert.strictEqual(closeButton._listeners.click, undefined);
+    delete domRefs.calendarCreateDate.parentElement;
   });
 
   it("keeps the draft title unchanged while typing and ignores invalid time input changes", async () => {

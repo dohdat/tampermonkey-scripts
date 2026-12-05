@@ -2,7 +2,7 @@ import { checkboxCheckedIconSvg, checkboxIconSvg, closeIconSvg, searchIconSvg } 
 import { state } from "./state/page-state.js";
 import { renderTaskCard } from "./tasks/task-card.js";
 import { syncTaskDetailsForCards } from "./tasks/task-details-dom.js";
-import { setTaskActionMenuExtraAction } from "./tasks/task-card-actions-menu.js";
+import { buildTaskActionButton, setTaskActionMenuExtraAction } from "./tasks/task-card-actions-menu.js";
 import {
   buildFirstOccurrenceOutOfRangeMap,
   buildFirstOccurrenceUnscheduledMaps
@@ -206,27 +206,12 @@ function configureGlobalSearchTaskSelectionButton(taskCard, task) {
 }
 
 function buildGlobalSearchHideResultMenuButton(entry) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className =
-    "flex w-full items-center gap-2 rounded-lg border-slate-800 px-2 py-1 text-left text-xs text-slate-200 hover:border-lime-400";
-  button.dataset.globalSearchHideResult = entry.id;
-  button.setAttribute("data-global-search-hide-result", entry.id);
-  button.setAttribute("data-test-skedpal", "global-search-hide-result");
-  button.setAttribute("data-skedpal-tooltip", "Hide from results");
-  button.setAttribute("role", "menuitem");
-
-  const icon = document.createElement("span");
-  icon.setAttribute("data-test-skedpal", "global-search-hide-result-icon");
-  icon.setAttribute("aria-hidden", "true");
-  icon.innerHTML = closeIconSvg;
-  button.appendChild(icon);
-
-  const label = document.createElement("span");
-  label.textContent = "Hide from results";
-  label.setAttribute("data-test-skedpal", "global-search-hide-result-label");
-  button.appendChild(label);
-  return button;
+  return buildTaskActionButton({
+    label: "Hide from results",
+    dataset: { globalSearchHideResult: entry.id },
+    iconSvg: closeIconSvg,
+    testAttr: "global-search-hide-result"
+  });
 }
 
 function createGlobalSearchTaskCardNode(entry, active, taskCardContext) {

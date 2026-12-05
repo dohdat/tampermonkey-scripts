@@ -224,8 +224,9 @@ describe("app shell layout", () => {
       css.includes('body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-index:calc(var(--z-modal) + 11)}')
     );
     assert.ok(css.includes('.calendar-create-modal>.task-modal__panel{width:100%;min-width:0;max-width:var(--space-45,720px)}'));
-    assert.ok(css.includes('.calendar-create-description-editor{min-height:var(--space-3);max-height:var(--space-8);line-height:var(--line-height-snug);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}'));
-    assert.ok(css.includes('.calendar-create-description-editor a{color:var(--color-blue-300);'));
+    assert.ok(css.includes('#calendar-create-description:not([data-notes-expanded]){margin:0}'));
+    assert.ok(css.includes('#calendar-create-date[readonly]{padding-inline-end:var(--size-32px)}'));
+    assert.ok(css.includes('input[data-date-picker][readonly]{caret-color:transparent;cursor:pointer}'));
     assert.ok(modals.includes('class="task-modal task-modal--floating task-reminder-modal hidden"'));
     assert.ok(modals.includes('class="task-modal__panel task-modal__panel--surface" data-test-skedpal="task-reminder-panel"'));
     assert.ok(modals.includes('class="task-modal__actions" data-test-skedpal="task-reminder-actions"'));
@@ -341,6 +342,7 @@ describe("app shell layout", () => {
     assert.match(picker, /data-task-property-layout="true"/);
     assert.match(picker, /aria-describedby="date-picker-summary-value"/);
     assert.match(picker, /class="task-modal__form date-picker-body"/);
+    assert.match(picker, /id="date-picker-year"[^>]*inputmode="numeric"[^>]*aria-label="Calendar year"/);
     assert.match(picker, /<\/section>\s*<\/div>\s*<div class="task-modal__actions" data-test-skedpal="date-picker-footer"/);
   });
 

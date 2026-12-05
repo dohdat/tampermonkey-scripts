@@ -130,6 +130,11 @@ describe("task card summary", () => {
     task.completedOccurrences = [{ occurrenceId, occurrenceDate: prepStart.toISOString() }];
     row = buildTaskSummaryRow(task, { now });
     assert.match(row.children[0].textContent, /Prep done$/);
+
+    delete task.calendarRepeatOccurrences.refreshFailed;
+    task.repeat.end = { type: "on", date: "2026-12-14" };
+    row = buildTaskSummaryRow(task, { now });
+    assert.strictEqual(row.children[0].attributes["aria-label"], "Outside repeat limit");
   });
 
   it("formats due reminder labels for deadlines within three days", () => {

@@ -3,7 +3,6 @@ import {
   buildCalendarDescriptionWithVideoLink,
   buildCalendarVideoLinkResult
 } from "./calendar-video-link.js";
-import { getCalendarDescriptionValue } from "./calendar-create-description-links.js";
 import {
   GOOGLE_CALENDAR_TRANSPARENCY_BUSY,
   GOOGLE_CALENDAR_TRANSPARENCY_FREE
@@ -19,18 +18,14 @@ function buildStartDate(dateValue, timeValue, parseTimeInput) {
   return { date };
 }
 
-function buildVideoLinkPayload(domRefs) {
+function buildVideoLinkPayload(domRefs, description) {
   const videoLinkResult = buildCalendarVideoLinkResult(domRefs.calendarCreateVideoLink?.value || "");
   if (videoLinkResult.error) {return { error: videoLinkResult.error };}
-  const description = domRefs.calendarCreateDescription
-    ? getCalendarDescriptionValue(domRefs)
-    : domRefs.calendarCreateVideoLink?.dataset?.originalDescription || "";
+  const text = description?.text ?? domRefs.calendarCreateDescription?.value ??
+    domRefs.calendarCreateVideoLink?.dataset?.originalDescription ?? "";
   return {
     videoLink: videoLinkResult.videoLink,
-    description: buildCalendarDescriptionWithVideoLink(
-      description,
-      videoLinkResult.videoLink
-    )
+    description: buildCalendarDescriptionWithVideoLink(text, videoLinkResult.videoLink, description?.richText)
   };
 }
 
@@ -43,6 +38,7 @@ function normalizeTransparency(value) {
 export function buildCalendarCreatePayload({
   calendarId,
   domRefs,
+  description,
   msPerMinute,
   normalizeDuration,
   parseTimeInput
@@ -59,7 +55,7 @@ export function buildCalendarCreatePayload({
   const end = new Date(startResult.date.getTime() + duration * msPerMinute);
   const guestResult = buildGuestEmailResult(domRefs.calendarCreateGuests?.value || "");
   if (guestResult.error) {return { error: guestResult.error };}
-  const videoLinkPayload = buildVideoLinkPayload(domRefs);
+  const videoLinkPayload = buildVideoLinkPayload(domRefs, description);
   if (videoLinkPayload.error) {return videoLinkPayload;}
   return {
     calendarId,

@@ -5,9 +5,9 @@ import {
   CALENDAR_REPEAT_TITLE_MATCH,
   CALENDAR_REPEAT_UNIT
 } from "../constants.js";
-import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY, MS_PER_DAY, ONE } from "../../constants.js";
+import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY, MS_PER_DAY, ONE, TEN } from "../../constants.js";
 import { parseExternalEventTitle } from "../calendar-external-title.js";
-import { addDays, startOfDay } from "./date-utils.js";
+import { addDays, getLocalDateKey, startOfDay } from "./date-utils.js";
 import { resolvePreviousCalendarPrepDay } from "./calendar-prep-window.js";
 
 function normalizeEventTitle(title) {
@@ -78,6 +78,29 @@ export function getCalendarRepeatCache(task, selection = getCalendarRepeatSelect
   return selection && isRepeatCacheCurrent(cache, selection) ? cache : null;
 }
 
+export function getCalendarRepeatCountStart(task, now) {
+  const anchor = new Date(task.repeat?.calendarCountStart || task.repeatAnchor || task.createdAt || now);
+  const createdAt = new Date(task.createdAt || Number.NaN);
+  if (createdAt > anchor) {return startOfDay(createdAt);}
+  return startOfDay(Number.isFinite(anchor.getTime()) ? anchor : now);
+}
+
+export function filterCalendarRepeatInstances(task, instances, now) {
+  const end = task.repeat?.end;
+  if (end?.type === "on" && end.date) {
+    const lastDay = end.date.slice(0, TEN);
+    return instances.filter(({ start }) => {
+      const day = getLocalDateKey(start);
+      return day && day <= lastDay;
+    });
+  }
+  if (end?.type !== "after" || !end.count) {return instances;}
+  const anchor = getCalendarRepeatCountStart(task, now);
+  return instances.filter(({ id, start }) => id && new Date(start) >= anchor)
+    .sort((left, right) => new Date(left.start) - new Date(right.start))
+    .slice(0, Number(end.count));
+}
+
 export function getCalendarRepeatOccurrenceKey(instanceId) {
   return `calendar-event:${instanceId}`;
 }
@@ -101,7 +124,7 @@ export function buildCalendarRepeatEntries(task, now, horizonEnd, timeMapContext
   const firstDay = startOfDay(now);
   const fixedEnd = selection.timing === CALENDAR_REPEAT_IMMEDIATE_MODE;
   const previousTimeMapDay = usesPreviousTimeMapDay(selection);
-  return cache.instances.flatMap(({ id, start, prepStart }) => {
+  return filterCalendarRepeatInstances(task, cache.instances, now).flatMap(({ id, start, prepStart }) => {
     const date = new Date(start);
     if (!id || !Number.isFinite(date.getTime()) || date < firstDay) {return [];}
     const occurrenceStart = fixedEnd

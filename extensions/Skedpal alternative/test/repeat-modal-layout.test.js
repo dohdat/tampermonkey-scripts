@@ -38,7 +38,7 @@ describe("custom recurrence modal layout", () => {
     const labels = [...units.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map(([, label]) => label);
     assert.deepEqual(labels, ["Day", "Week", "Month", "Year", "Calendar event"]);
     assert.match(schedule, /<option value="anchor">Fixed schedule<\/option>/);
-    assert.match(schedule, /<option value="completion" selected>Count from completion<\/option>/);
+    assert.match(schedule, /<option value="completion" selected data-test-skedpal="task-repeat-day-completion-option">From last completed day<\/option>/);
     const switches = [...ending.matchAll(/role="switch" id="([^"]+)"/g)].map(([, id]) => id);
     assert.deepEqual(switches, ["task-repeat-subtasks-in-order", "task-suppress-missed-repeat-notifications"]);
   });
@@ -49,6 +49,7 @@ describe("custom recurrence modal layout", () => {
     assert.match(panel, /--modal-start-offset:0px;/);
     assert.match(panel, /height:calc\(var\(--space-25\) \+ var\(--space-4\)\)/);
     assert.match(styles, /#task-repeat-custom\{scrollbar-width:none\}/);
+    assert.doesNotMatch(styles, /#task-repeat-calendar-section[^\n]*#task-repeat-custom/);
   });
 
   it("puts event matches beside the matching fields and prep timing in its own group", () => {
@@ -57,19 +58,36 @@ describe("custom recurrence modal layout", () => {
     const [, prep] = markup.split('data-test-skedpal="task-repeat-calendar-prep-pane">');
     const choices = [...prep.matchAll(/name="task-repeat-calendar-prep" value="([^"]+)"/g)].map(([, value]) => value);
     assert.deepEqual(choices, ["days-before", "right-before"]);
-    assert.match(prep, /id="task-repeat-calendar-days" type="number" min="1"/);
+    const daysRow = prep.match(/data-test-skedpal="task-repeat-calendar-days-row">([\s\S]*?)<\/div>/)?.[1] || "";
+    assert.match(daysRow, /value="days-before"[\s\S]*?<\/label>\s*<fieldset id="task-repeat-calendar-days-field"/);
+    assert.match(daysRow, /id="task-repeat-calendar-days" type="number" min="1"[^>]*aria-label="days before event"/);
     assert.doesNotMatch(prep, /task-repeat-calendar-(?:days|immediate)-help/);
     assert.match(markup, /id="task-repeat-calendar-title"[^>]*role="combobox"[^>]*aria-controls="task-repeat-calendar-upcoming"/);
     assert.match(markup, /data-test-skedpal="task-repeat-calendar-upcoming-status"[^>]*><\/p>\s*<div id="task-repeat-calendar-upcoming"/);
     assert.match(markup, /id="task-repeat-calendar-upcoming" role="listbox"/);
   });
 
-  it("keeps calendar repeat alerts in the prep column and stacks the groups on narrow screens", () => {
+  it("keeps calendar matching in Schedule and prep beneath the shared Ends choices", () => {
+    const markup = readRepeatModal("index.html");
+    const [schedule, ending] = markup.split('data-test-skedpal="repeat-ending">');
+    assert.match(schedule, /id="task-repeat-unit"[\s\S]*id="task-repeat-calendar-section"/);
+    assert.match(ending, /data-test-skedpal="repeat-ending-choices"[\s\S]*data-test-skedpal="task-repeat-calendar-prep-pane"[\s\S]*data-test-skedpal="task-repeat-options"/);
     const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
-    assert.match(styles, /grid-template-areas:"type type" "event prep" "event options"/);
-    assert.match(styles, /#repeat-modal:has\(#task-repeat-calendar-section:not\(\.hidden\)\) \[data-test-skedpal="repeat-ending"\]\{grid-area:options\}/);
-    assert.match(styles, /grid-template-areas:"type" "event" "prep" "options"/);
+    assert.match(styles, /#repeat-modal:has\(#task-repeat-calendar-section:not\(\.hidden\)\) :is\(\s*#task-repeat-interval,\.task-repeat-number-wrap:has\(#task-repeat-interval\)\s*\)\{visibility:hidden\}/);
+    assert.doesNotMatch(styles, /#repeat-modal:has\(#task-repeat-calendar-section:not\(\.hidden\)\) .task-form-properties/);
     assert.match(styles, /#repeat-modal \[data-test-skedpal="task-repeat-calendar-title-fields"\]:not\(\.hidden\)\{margin-top:0\}/);
+    assert.match(styles, /--repeat-calendar-control-offset:calc\(var\(--repeat-interval-width\) \+ var\(--repeat-inline-gap\)\)/);
+    assert.match(styles, /\.repeat-calendar-source \.field:not\(\.hidden\)>:not\(\.field-label,\.sr-only\)\{\s*margin-inline-start:var\(--repeat-calendar-control-offset\)/);
+    assert.match(schedule, /data-test-skedpal="task-repeat-calendar-source">\s*<button[^>]+><selectedcontent data-test-skedpal="task-repeat-calendar-source-native-label"/);
+    assert.match(schedule, /data-test-skedpal="task-repeat-calendar-match-mode">\s*<button[^>]+><selectedcontent data-test-skedpal="task-repeat-calendar-match-mode-native-label"/);
+    assert.match(styles, /\.repeat-calendar-source selectedcontent,\s*\.task-detail-select selectedcontent\{[^}]*text-overflow:ellipsis/);
+  });
+
+  it("shares the compact repeat unit width across modes and select types", () => {
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    const sizing = styles.match(/#repeat-modal :is\(#task-repeat-unit:not\(\.sr-only\),\[data-test-skedpal="task-repeat-unit-custom-select"\]\)\{([^}]+)\}/)?.[1] || "";
+    assert.match(sizing, /max-inline-size:var\(--space-8\)/);
+    assert.doesNotMatch(styles, /#task-repeat-calendar-section[^\n]*task-repeat-unit-custom-select/);
   });
 
   it("pairs the repeat end date with the shared date field icon", () => {

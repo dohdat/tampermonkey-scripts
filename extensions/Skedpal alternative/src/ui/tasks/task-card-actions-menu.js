@@ -46,7 +46,7 @@ export function buildMenuToggleButton(taskId, menuId) {
   return menuToggleBtn;
 }
 
-function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color, showShortcutHint = true }) {
+export function buildTaskActionButton({ label, dataset, iconSvg, testAttr, color, showShortcutHint = true }) {
   const btn = document.createElement("button");
   const shortcut = Object.keys(TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS)
     .find((key) => TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS[key] === testAttr)?.toUpperCase();

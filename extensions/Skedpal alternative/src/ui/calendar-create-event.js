@@ -1,4 +1,4 @@
-import { CALENDAR_CREATE_CLICK_STEP_MINUTES, DEFAULT_TASK_MIN_BLOCK_MIN, FIFTY, GOOGLE_CALENDAR_TRANSPARENCY_BUSY, GOOGLE_CALENDAR_TRANSPARENCY_FREE, HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_MINUTE, SIXTY, TWO, TWENTY, TWO_THOUSAND_FIVE_HUNDRED, THREE_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
+import { CALENDAR_CREATE_CLICK_STEP_MINUTES, DEFAULT_TASK_MIN_BLOCK_MIN, FIFTY, GOOGLE_CALENDAR_TRANSPARENCY_BUSY, GOOGLE_CALENDAR_TRANSPARENCY_FREE, HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_MINUTE, SIXTY, TWO, TWENTY, TWO_THOUSAND_FIVE_HUNDRED, THREE_THOUSAND_FIVE_HUNDRED, calendarIconSvg, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { getDateFromDayKey, clampMinutes } from "./calendar-utils.js";
 import { showNotificationBanner } from "./notifications.js";
@@ -13,7 +13,9 @@ import {
 import { applyOptimisticUpdatePayload } from "./calendar-create-optimistic-update.js";
 import { buildCalendarCreatePayload } from "./calendar-create-payload.js";
 import { submitCreatePayload, submitUpdatePayload } from "./calendar-create-submit.js";
-import { clearCalendarDescriptionInput, fillCalendarDescriptionInput, setupCalendarDescriptionLinks } from "./calendar-create-description-links.js";
+import {
+  clearCalendarDescriptionField, mountCalendarDescriptionField, readCalendarDescriptionField, setupCalendarDescriptionShortcuts
+} from "./calendar-create-description.js";
 import {
   appendCreatedCalendarEvent,
   buildOptimisticCreatedCalendarEvent,
@@ -44,6 +46,7 @@ let draftBlock = null;
 let draftDayKey = "";
 let editExternalEventMeta = null;
 let calendarCreateSession = 0;
+let descriptionSubmitSession = null;
 
 function getRuntime() { return globalThis.chrome?.runtime || null; }
 
@@ -288,7 +291,7 @@ export async function openCalendarCreateModal(options) {
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, true);
   clearCalendarGuestsInput(domRefs.calendarCreateGuests);
   clearCalendarVideoLinkInput(domRefs.calendarCreateVideoLink);
-  clearCalendarDescriptionInput(domRefs);
+  mountCalendarDescriptionField(domRefs);
   applyModalDefaults(options);
   if (calendarCreateTitle) {
     calendarCreateTitle.value = "";
@@ -321,12 +324,8 @@ export async function openCalendarEditModal(event) {
   setCalendarSelectDisabled(true);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, true);
   fillCalendarEventGuestsInput(domRefs.calendarCreateGuests, event);
-  fillCalendarDescriptionInput(domRefs, event);
+  mountCalendarDescriptionField(domRefs, event);
   fillCalendarVideoLinkInput(domRefs.calendarCreateVideoLink, event);
-  if (domRefs.calendarCreateVideoLink) {
-    domRefs.calendarCreateVideoLink.dataset.originalDescription =
-      domRefs.calendarCreateDescription?.value || event.description || "";
-  }
   applyModalDefaults({
     dayKey: defaults.dayKey,
     startMinutes: defaults.startMinutes
@@ -357,12 +356,8 @@ export async function openCalendarDuplicateModal(event) {
   setCalendarSelectDisabled(false);
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, true);
   fillCalendarEventGuestsInput(domRefs.calendarCreateGuests, event);
-  fillCalendarDescriptionInput(domRefs, event);
+  mountCalendarDescriptionField(domRefs, event);
   fillCalendarVideoLinkInput(domRefs.calendarCreateVideoLink, event);
-  if (domRefs.calendarCreateVideoLink) {
-    domRefs.calendarCreateVideoLink.dataset.originalDescription =
-      domRefs.calendarCreateDescription?.value || event.description || "";
-  }
   applyModalDefaults({ dayKey: defaults.dayKey, startMinutes: defaults.startMinutes });
   if (domRefs.calendarCreateDuration) {
     setMinutesInputValue(domRefs.calendarCreateDuration, defaults.durationMinutes);
@@ -390,7 +385,7 @@ function resetCalendarCreateFields() {
   setCalendarGuestsFieldVisible(domRefs.calendarCreateGuestsField, false);
   clearCalendarGuestsInput(domRefs.calendarCreateGuests);
   clearCalendarVideoLinkInput(domRefs.calendarCreateVideoLink);
-  clearCalendarDescriptionInput(domRefs);
+  clearCalendarDescriptionField(domRefs);
 }
 
 function closeCalendarCreateModal() {
@@ -411,14 +406,28 @@ function isCalendarCreateModalOpen() {
   return Boolean(calendarCreateModal && !calendarCreateModal.classList.contains("hidden"));
 }
 
-function buildCreatePayload() {
+function buildCreatePayload(description) {
   return buildCalendarCreatePayload({
     calendarId: getActiveCalendarId(),
     domRefs,
+    description,
     msPerMinute: MS_PER_MINUTE,
     normalizeDuration,
     parseTimeInput: parseTimePickerValue
   });
+}
+
+async function buildPayloadFromDescription(snapshot, session) {
+  descriptionSubmitSession = session;
+  try {
+    const description = await snapshot;
+    return session === calendarCreateSession ? buildCreatePayload(description) : null;
+  } catch (error) {
+    console.warn("Failed to read calendar event description.", error);
+    return session === calendarCreateSession ? { error: "Couldn’t read the description. Try saving again." } : null;
+  } finally {
+    if (descriptionSubmitSession === session) {descriptionSubmitSession = null;}
+  }
 }
 
 function applyOptimisticCreatedEvent(payload) {
@@ -447,7 +456,11 @@ function removeOptimisticCreatedEvent(optimisticEvent) {
 
 async function handleCalendarCreateSubmit(event) {
   event.preventDefault();
-  const payload = buildCreatePayload();
+  const session = calendarCreateSession;
+  if (descriptionSubmitSession === session) {return;}
+  const snapshot = readCalendarDescriptionField(domRefs);
+  const payload = snapshot ? await buildPayloadFromDescription(snapshot, session) : buildCreatePayload();
+  if (!payload) {return;}
   if (payload.error) {
     showNotificationBanner(payload.error, { trackActivity: false });
     return;
@@ -535,6 +548,11 @@ export function initCalendarCreateModal(options = {}) {
   if (!calendarCreateModal || !calendarCreateForm) {return;}
   if (calendarCreateModal.dataset.modalReady === "true") {return;}
   calendarCreateModal.dataset.modalReady = "true";
+  const dateIcon = calendarCreateDate?.parentElement?.querySelector('[data-test-skedpal="calendar-create-date-icon"]');
+  if (dateIcon) {
+    dateIcon.innerHTML = calendarIconSvg;
+    dateIcon.firstElementChild?.setAttribute("data-test-skedpal", "field-date-icon-svg");
+  }
   calendarCreateForm.addEventListener("submit", handleCalendarCreateSubmit);
   calendarCreateDate?.addEventListener("change", updateDraftFromInputs);
   calendarCreateTime?.addEventListener("change", updateDraftFromInputs);
@@ -549,7 +567,10 @@ export function initCalendarCreateModal(options = {}) {
     onChange: updateDraftFromInputs
   });
   const cleanupGuestPicker = setupCalendarGuestPicker(domRefs);
-  const cleanupDescriptionLinks = setupCalendarDescriptionLinks(domRefs);
+  const cleanupDescriptionShortcuts = setupCalendarDescriptionShortcuts(domRefs.calendarCreateDescription, {
+    onClose: closeCalendarCreateModal,
+    onSubmit: () => triggerModalFormSubmit(calendarCreateForm)
+  });
   calendarCreateCloseButtons.forEach((btn) => {
     btn.addEventListener("click", closeCalendarCreateModal);
   });
@@ -561,7 +582,8 @@ export function initCalendarCreateModal(options = {}) {
     calendarCreateTimePicker = null;
     cleanupDurationControls();
     cleanupGuestPicker();
-    cleanupDescriptionLinks();
+    cleanupDescriptionShortcuts();
+    clearCalendarDescriptionField(domRefs);
     calendarCreateCloseButtons.forEach((btn) => {
       btn.removeEventListener("click", closeCalendarCreateModal);
     });

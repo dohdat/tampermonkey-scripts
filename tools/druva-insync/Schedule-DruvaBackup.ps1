@@ -129,14 +129,16 @@ function Set-BackupCheckTrigger([datetime] $NextCheckAt) {
 
 function Install-BackupSchedule {
     New-Item -ItemType Directory -Path $installDirectory -Force | Out-Null
-    $installed = Join-Path $installDirectory 'Schedule-DruvaBackup.ps1'
-    if ($PSCommandPath -ne $installed) {
-        Copy-Item -LiteralPath $PSCommandPath,(Join-Path $PSScriptRoot 'DruvaTray.ps1') -Destination $installDirectory -Force
+    $launcherName = 'Run-DruvaBackupHidden.js'
+    if ($PSScriptRoot -ne $installDirectory) {
+        $sourceFiles = $PSCommandPath,(Join-Path $PSScriptRoot 'DruvaTray.ps1'),(Join-Path $PSScriptRoot $launcherName)
+        Copy-Item -LiteralPath $sourceFiles -Destination $installDirectory -Force
     }
     $now = Get-Date
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $engine = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
-    $taskAction = New-ScheduledTaskAction -Execute $engine -Argument ('-NoProfile -WindowStyle Hidden -File "{0}" -Action Run' -f $installed)
+    $hostPath = Join-Path ([Environment]::SystemDirectory) 'wscript.exe'
+    $launcher = Join-Path $installDirectory $launcherName
+    $taskAction = New-ScheduledTaskAction -Execute $hostPath -Argument ('//B //NoLogo "{0}"' -f $launcher)
     $signIn = New-ScheduledTaskTrigger -AtLogOn -User $identity
     $sessionTriggerClass = Get-CimClass -Namespace Root/Microsoft/Windows/TaskScheduler -ClassName MSFT_TaskSessionStateChangeTrigger
     $unlock = New-CimInstance -CimClass $sessionTriggerClass -ClientOnly -Property @{

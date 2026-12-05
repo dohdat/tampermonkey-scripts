@@ -14,6 +14,31 @@ foreach ($name in 'Get-BackupWindow', 'Get-NextDruvaCheck', 'Get-PausedCheckTime
 $backupIntervalHours = 2
 $nativePauseHours = 12
 
+Describe 'Scheduled backup launcher' {
+    It 'runs PowerShell without a visible console and returns the script exit code' {
+        $folder = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'Druva fixture')
+        $launcher = Join-Path $folder.FullName 'Run-DruvaBackupHidden.js'
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Run-DruvaBackupHidden.js') -Destination $launcher
+        @'
+param([string] $Action)
+Add-Type -Name ConsoleWindow -Namespace DruvaFixture -MemberDefinition @"
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+"@
+$visible = [DruvaFixture.ConsoleWindow]::IsWindowVisible([DruvaFixture.ConsoleWindow]::GetConsoleWindow())
+Set-Content -LiteralPath (Join-Path $PSScriptRoot 'result.txt') -Value "$Action $visible"
+exit 23
+'@ | Set-Content -LiteralPath (Join-Path $folder.FullName 'Schedule-DruvaBackup.ps1')
+
+        $hostPath = Join-Path ([Environment]::SystemDirectory) 'wscript.exe'
+        $result = Start-Process -FilePath $hostPath -ArgumentList ('//B //NoLogo "{0}"' -f $launcher) `
+            -WindowStyle Hidden -Wait -PassThru
+
+        $result.ExitCode | Should Be 23
+        Get-Content -LiteralPath (Join-Path $folder.FullName 'result.txt') | Should Be 'Run False'
+    }
+}
+
 Describe 'Recurring backup window' {
     It 'opens at 1 AM and closes at 7 AM' {
         (Get-BackupWindow ([datetime] '2026-12-03T00:59:59')).IsOpen | Should Be $false

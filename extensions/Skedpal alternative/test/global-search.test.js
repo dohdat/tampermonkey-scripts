@@ -1865,6 +1865,58 @@ describe("global search", () => {
     assert.strictEqual(fakeDocument.listeners.keydown, undefined);
   });
 
+  it("keeps the query and result cards during the fade and ignores an interrupted dismissal", async () => {
+    const fakeDocument = new FakeDocument();
+    global.document = fakeDocument;
+    const trigger = new FakeElement("button");
+    const input = new FakeElement("input");
+    const modal = new FakeElement("div");
+    const results = new FakeElement("div");
+    modal.classList.add("hidden");
+    let finishFade;
+    const startFade = () => {
+      const finished = new Promise((resolve) => {finishFade = resolve;});
+      modal.getAnimations = () => [{ animationName: "modalFadeOut", finished }];
+    };
+    Object.assign(domRefs, {
+      globalSearchTrigger: trigger, globalSearchModal: modal, globalSearchInput: input, globalSearchResults: results
+    });
+
+    const cleanup = initGlobalSearch();
+    try {
+      const shortcut = () => fakeDocument.listeners.keydown(createHandledEvent({ key: "k", ctrlKey: true }));
+      const dismiss = () => fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
+      shortcut();
+      input.value = "first query";
+      const firstResult = results.children[0];
+      assert.ok(firstResult);
+      startFade();
+      dismiss();
+      await flushAsyncHandlers();
+      assert.equal(modal.classList.contains("hidden"), true);
+      assert.equal(input.value, "first query");
+      assert.equal(results.children[0], firstResult);
+
+      shortcut();
+      input.value = "reopened query";
+      const reopenedResult = results.children[0];
+      finishFade();
+      await flushAsyncHandlers();
+      assert.equal(input.value, "reopened query");
+      assert.equal(results.children[0], reopenedResult);
+
+      startFade();
+      dismiss();
+      await flushAsyncHandlers();
+      finishFade();
+      await flushAsyncHandlers();
+      assert.equal(input.value, "");
+      assert.equal(results.children.length, 0);
+    } finally {
+      cleanup();
+    }
+  });
+
   it("hides existing tooltips on open and suppresses the search trigger tooltip on Escape", () => {
     const fakeDocument = new FakeDocument();
     global.document = fakeDocument;
@@ -2115,20 +2167,22 @@ describe("global search", () => {
     zoomDot.dataset.zoomSubsection = "cleaning";
     card.appendChild(zoomDot);
     let handledTarget = null;
-    let closeCount = 0;
+    const calls = [];
 
     assert.strictEqual(handleGlobalSearchTaskCardControlClick(createHandledEvent({ target: zoomDot }), {
-      handleTaskListClick: async (event) => {
+      handleTaskListClick: async (event, options) => {
         handledTarget = event.target;
+        assert.equal(options.deferZoomRender, false);
+        calls.push("zoom");
       },
       closeSearch: () => {
-        closeCount += 1;
+        calls.push("close search");
       }
     }), true);
     await flushAsyncHandlers();
 
     assert.strictEqual(handledTarget, zoomDot);
-    assert.strictEqual(closeCount, 1);
+    assert.deepStrictEqual(calls, ["zoom", "close search"]);
   });
 
   it("closes global search after routing task-card calendar navigation", async () => {
@@ -2228,7 +2282,7 @@ describe("global search", () => {
     cleanup();
   });
 
-  it("keeps global search open when clicking expanded task detail selects", async () => {
+  it("expands search results independently and keeps their controls interactive", async () => {
     state.tasksCache = [
       {
         id: "task-detail-select",
@@ -2239,6 +2293,7 @@ describe("global search", () => {
         durationMin: 30,
         minBlockMin: 30,
         timeMapIds: ["timemap-1"],
+        notes: "<p>Clean the rugs</p>",
         deleted: false
       }
     ];
@@ -2255,6 +2310,7 @@ describe("global search", () => {
     modal.classList.add("hidden");
     const input = new FakeElement("input");
     const results = new FakeElement("div");
+    modal.appendChild(results);
     domRefs.globalSearchTrigger = trigger;
     domRefs.globalSearchModal = modal;
     domRefs.globalSearchInput = input;
@@ -2265,6 +2321,20 @@ describe("global search", () => {
     trigger.listeners.click(createHandledEvent());
     input.listeners.input({ currentTarget: { value: "Vacuum" } });
     await waitForGlobalSearchDebounce();
+
+    assert.strictEqual(findByTestAttr(results, "task-details"), null);
+    const task = "task-detail-select";
+    const backgroundCleanup = () => assert.fail("Search cleaned up the background editor");
+    state.taskDetailCleanup.set(task, backgroundCleanup);
+    const toggle = findByTestAttr(results, "task-details-toggle");
+    fakeDocument.listeners.keydown(createHandledEvent({
+      target: toggle,
+      key: "Enter",
+      preventDefault: () => assert.fail("Search intercepted the expand button's Enter press")
+    }));
+    results.listeners.click(createHandledEvent({ target: toggle }));
+    assert.ok(findByTestAttr(results, "task-notes-editorjs"));
+    assert.strictEqual(state.taskDetailCleanup.get(task), backgroundCleanup);
 
     const durationSelect = findByTestAttr(results, "task-detail-duration-select");
     let defaultPrevented = false;
@@ -2281,6 +2351,11 @@ describe("global search", () => {
     assert.strictEqual(defaultPrevented, false);
     assert.strictEqual(modal.classList.contains("hidden"), false);
 
+    results.listeners.click(createHandledEvent({ target: findByTestAttr(results, "task-notes-btn") }));
+    assert.strictEqual(findByTestAttr(results, "task-details"), null);
+    assert.deepStrictEqual([...state.expandedTaskDetails], [task]);
+    assert.strictEqual(state.taskDetailCleanup.get(task), backgroundCleanup);
+    state.taskDetailCleanup.delete(task);
     cleanup();
   });
 
@@ -2636,6 +2711,12 @@ describe("global search", () => {
       "Laundry"
     );
 
+    results.listeners.click(createHandledEvent({ target: findByTestAttr(results, "task-details-toggle") }));
+    const editor = findByTestAttr(results, "task-notes-editorjs");
+    assert.ok(editor);
+    windowListeners.get(TASK_CACHE_UPDATED_EVENT)?.({ detail: { notesTaskId: "task-live-edit" } });
+    assert.strictEqual(findByTestAttr(results, "task-notes-editorjs"), editor);
+
     state.tasksCache[0] = { ...state.tasksCache[0], title: "Laundry room" };
     windowListeners.get(TASK_CACHE_UPDATED_EVENT)?.({ type: TASK_CACHE_UPDATED_EVENT });
 
@@ -2643,6 +2724,7 @@ describe("global search", () => {
       findByTestAttr(results, "task-title")?.attributes["data-skedpal-tooltip"],
       "Laundry room"
     );
+    assert.notStrictEqual(findByTestAttr(results, "task-notes-editorjs"), editor);
 
     cleanup();
     assert.strictEqual(windowListeners.has(TASK_CACHE_UPDATED_EVENT), false);
@@ -4504,6 +4586,8 @@ describe("global search", () => {
       },
       currentEntries: entries,
       renderedButtons: new Map(),
+      expandedTaskDetails: new Set(["task-virtual-0"]),
+      taskDetailCleanup: new Map(),
       activeEntryId: "",
       resultsVirtualizer: null
     };
@@ -4526,6 +4610,8 @@ describe("global search", () => {
     const { endIndex } = group.currentRange;
     assert.strictEqual(group.list.style.paddingBottom, `${(entries.length - endIndex) * 36}px`);
     const [firstRow, ...retainedRows] = group.list.children;
+    assert.ok(findByTestAttr(firstRow, "task-notes-editorjs"));
+    assert.ok(controller.taskDetailCleanup.has("task-virtual-0"));
     const inserted = [];
     const insertBefore = group.list.insertBefore.bind(group.list);
     group.list.insertBefore = (row, reference) => {
@@ -4534,6 +4620,7 @@ describe("global search", () => {
     };
     group.renderRange({ startIndex: 1, endIndex: endIndex + 1 });
     assert.strictEqual(firstRow.parentElement, null);
+    assert.strictEqual(controller.taskDetailCleanup.has("task-virtual-0"), false);
     assert.deepStrictEqual(inserted, [group.list.children.at(-1)]);
     assert.deepStrictEqual(group.list.children.slice(0, -1), retainedRows);
 

@@ -1,12 +1,7 @@
 import { caretDownIconSvg, caretRightIconSvg } from "../constants.js";
-import { appendTaskDetailsToSurface } from "./task-card-details-panel.js";
+import { appendTaskDetailsToSurface, runTaskDetailCleanup } from "./task-card-details-panel.js";
 import { updateTaskNotesButtonState } from "./task-notes-button.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
-
-function getTaskCards() {
-  const cards = globalThis.document?.querySelectorAll?.("[data-test-skedpal='task-card'][data-task-id]") || [];
-  return Array.from(cards);
-}
 
 function buildTimeMapById(timeMaps) {
   return new Map(
@@ -32,18 +27,9 @@ function getTaskIdsWithChildren(tasks) {
   );
 }
 
-function runTaskDetailCleanup(state, taskId) {
-  if (!taskId) {return;}
-  const cleanup = state.taskDetailCleanup?.get?.(taskId);
-  if (typeof cleanup === "function") {
-    cleanup();
-  }
-  state.taskDetailCleanup?.delete?.(taskId);
-}
-
-function removeTaskDetailsPanel(state, taskId, detailsPanel) {
+function removeTaskDetailsPanel(taskId, detailsPanel, taskDetailCleanup) {
   if (!detailsPanel) {return;}
-  runTaskDetailCleanup(state, taskId);
+  runTaskDetailCleanup(taskId, taskDetailCleanup);
   detailsPanel.remove?.();
 }
 
@@ -63,32 +49,42 @@ function syncTaskDetailsButtons(card, open) {
   Array.from(buttons).forEach((button) => setTaskDetailsButtonState(button, open));
 }
 
-function syncTaskCardDetails(card, task, state, timeMapById, parentTaskIds) {
+function syncTaskCardDetails(card, task, { expandedTaskDetails, taskDetailCleanup, timeMapById, parentTaskIds }) {
   const taskId = task?.id || card?.dataset?.taskId || "";
   if (!taskId) {return;}
-  const open = state.expandedTaskDetails?.has?.(taskId) || false;
+  const open = expandedTaskDetails?.has?.(taskId) || false;
   const surface = card.querySelector?.("[data-test-skedpal='task-card-surface']");
   const detailsPanel = surface?.querySelector?.("[data-test-skedpal='task-details']");
   syncTaskDetailsButtons(card, open);
   if (!surface) {return;}
   if (!open) {
-    removeTaskDetailsPanel(state, taskId, detailsPanel);
+    removeTaskDetailsPanel(taskId, detailsPanel, taskDetailCleanup);
     return;
   }
   if (detailsPanel || !task) {return;}
   appendTaskDetailsToSurface(surface, task, timeMapById, {
     detailsOpen: true,
-    hasChildren: parentTaskIds?.has?.(task.id) === true
+    hasChildren: parentTaskIds.has(task.id),
+    taskDetailCleanup
+  });
+}
+
+export function syncTaskDetailsForCards(cards, state, detailState = state) {
+  const taskById = getTaskById(state.tasksCache);
+  const context = {
+    expandedTaskDetails: detailState.expandedTaskDetails,
+    taskDetailCleanup: detailState.taskDetailCleanup,
+    parentTaskIds: getTaskIdsWithChildren(state.tasksCache),
+    timeMapById: buildTimeMapById(state.tasksTimeMapsCache)
+  };
+  cards.forEach((card) => {
+    const taskId = card.dataset?.taskId || "";
+    syncTaskCardDetails(card, taskById.get(taskId), context);
   });
 }
 
 export function applyTaskDetailsDomState(state) {
-  const taskById = getTaskById(state.tasksCache);
-  const parentTaskIds = getTaskIdsWithChildren(state.tasksCache);
-  const timeMapById = buildTimeMapById(state.tasksTimeMapsCache);
-  getTaskCards().forEach((card) => {
-    const taskId = card.dataset?.taskId || "";
-    syncTaskCardDetails(card, taskById.get(taskId), state, timeMapById, parentTaskIds);
-  });
+  const cards = globalThis.document?.querySelectorAll?.("[data-test-skedpal='task-card'][data-task-id]") || [];
+  syncTaskDetailsForCards(Array.from(cards).filter((card) => !card.dataset?.globalSearchTaskCard), state);
   syncRenderedTasksViewSignature(state.tasksCache, state.tasksTimeMapsCache);
 }

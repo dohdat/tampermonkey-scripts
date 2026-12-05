@@ -1,3 +1,4 @@
+import { TASK_NOTES_INTERACTION_SELECTOR } from "./constants.js";
 import { closeTaskActionMenus, openTaskActionMenu } from "./tasks/task-list-menu.js";
 
 function findTaskMenuInNode(node, taskId = "") {
@@ -19,6 +20,7 @@ function getContextMenuTaskTarget(event, controller) {
 }
 
 export function handleGlobalSearchResultContextMenu(event, controller, consumeEvent) {
+  if (event.target?.closest?.(TASK_NOTES_INTERACTION_SELECTOR)) {return false;}
   if (event.target?.closest?.("[data-task-menu]")) {return false;}
   const { button, entry, taskId } = getContextMenuTaskTarget(event, controller);
   if (entry?.kind !== "task" || !taskId) {return false;}
@@ -123,12 +125,17 @@ export function handleGlobalSearchTaskCardControlClick(event, options = {}) {
   const button =
     findClosestTarget(event, ["[data-view-task-attachments]", "button"]);
   if (button && isNodeWithin(taskCard, button)) {
+    if (button.dataset.toggleTaskDetails !== undefined) {
+      consumeTaskMenuClick(event);
+      options.toggleDetails?.(button.dataset.toggleTaskDetails);
+      return true;
+    }
     const actionEvent = createTaskMenuClickEvent(event, button);
     const shouldCloseSearch = shouldCloseSearchAfterTaskControl(button);
     consumeTaskMenuClick(event);
     void getTaskListClickHandler(options)
       .then(async (handleTaskListClick) => {
-        await handleTaskListClick(actionEvent, { switchView: false });
+        await handleTaskListClick(actionEvent, { switchView: false, deferZoomRender: false });
         if (shouldCloseSearch) {
           options.closeSearch?.();
         }

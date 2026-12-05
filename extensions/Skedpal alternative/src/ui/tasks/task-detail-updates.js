@@ -21,11 +21,11 @@ import {
   syncTaskChecklistTitleSuffix
 } from "./task-checklist-title.js";
 
-function emitTaskCacheUpdated() {
+function emitTaskCacheUpdated(detail) {
   if (typeof globalThis.window?.dispatchEvent !== "function") {return;}
   const event = typeof CustomEvent === "function"
-    ? new CustomEvent(TASK_CACHE_UPDATED_EVENT)
-    : { type: TASK_CACHE_UPDATED_EVENT };
+    ? new CustomEvent(TASK_CACHE_UPDATED_EVENT, { detail })
+    : { type: TASK_CACHE_UPDATED_EVENT, detail };
   globalThis.window.dispatchEvent(event);
 }
 
@@ -58,8 +58,10 @@ function getRenderedTaskCards(taskId) {
 export function syncTaskNotesSummaryButtons(task) {
   const taskId = task.id;
   const hasNotes = hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "");
-  const detailsOpen = state.expandedTaskDetails?.has?.(taskId) === true;
   getRenderedTaskCards(taskId).forEach((taskCard) => {
+    const detailsOpen = taskCard.dataset.globalSearchTaskCard
+      ? Boolean(taskCard.querySelector?.('[data-test-skedpal="task-details"]'))
+      : state.expandedTaskDetails?.has?.(taskId) === true;
     const existingButton = taskCard.querySelector?.('[data-test-skedpal="task-notes-btn"]');
     if (!hasNotes) {
       existingButton?.remove?.();
@@ -190,7 +192,7 @@ export async function updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdate
     syncTaskChecklistTitle(updatedTask);
     await refreshCalendarViewFromCache();
   }
-  emitTaskCacheUpdated();
+  emitTaskCacheUpdated({ notesTaskId: task.id });
 }
 
 function mergeTasksIntoCache(cache, updates) {

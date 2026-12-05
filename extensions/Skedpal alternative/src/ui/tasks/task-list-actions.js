@@ -30,6 +30,7 @@ import { handleAddTaskRowClick } from "./task-add-row.js";
 import { computeSingleExpandedCollapsedSet } from "./task-collapse-utils.js";
 import { applyCollapsedTaskDomState } from "./task-collapse-dom.js";
 import { applyTaskDetailsDomState } from "./task-details-dom.js";
+import { runTaskDetailCleanup } from "./task-card-details-panel.js";
 import { applyFutureStartCollapseDomState } from "./task-future-start-collapse-dom.js";
 import {
   closeTaskActionMenus,
@@ -66,13 +67,6 @@ export { handleTaskTitleClick, handleTaskTitleDoubleClick } from "./task-inline-
 function formatTaskCountLabel(count, action) {
   const taskCount = Math.max(1, Number(count) || 1);
   return `${taskCount} task${taskCount === 1 ? "" : "s"} ${action}`;
-}
-
-function runTaskDetailCleanup(taskId) {
-  if (!taskId) {return;}
-  const cleanup = state.taskDetailCleanup.get(taskId);
-  if (typeof cleanup === "function") {cleanup();}
-  state.taskDetailCleanup.delete(taskId);
 }
 
 function toggleSetEntry(set, value) {
@@ -277,7 +271,7 @@ async function handleTaskComplete(completeTaskId, completeBtn = null) {
   );
 }
 
-function handleZoomAction(action) {
+function handleZoomAction(action, deferRender) {
   const handlers = [
     {
       when: action.zoomTaskId !== undefined,
@@ -287,7 +281,7 @@ function handleZoomAction(action) {
           taskId: action.zoomTaskId,
           sectionId: action.zoomSectionId || "",
           subsectionId: action.zoomSubsectionId || ""
-        })
+        }, { deferRender })
     },
     {
       when: action.hasZoomSubAttr && action.zoomSubsectionId !== "",
@@ -560,8 +554,8 @@ async function handleCompleteAction(action, btn) {
   return true;
 }
 
-function handleZoomActionWithClose(action) {
-  const handled = handleZoomAction(action);
+function handleZoomActionWithClose(action, deferRender) {
+  const handled = handleZoomAction(action, deferRender);
   if (handled) {
     closeTaskActionMenus();
   }
@@ -603,7 +597,7 @@ export async function handleTaskListClick(event, options = {}) {
     () => handleTaskMenuToggle(action, btn),
     () => handleTaskMenuPanelToggle(action, btn),
     () => handleCompleteAction(action, btn),
-    () => handleZoomActionWithClose(action),
+    () => handleZoomActionWithClose(action, options.deferZoomRender),
     () => handleChildSubsectionActions(action, btn),
     () => handleTaskOrganizationReviewAction(action, btn),
     () => handleSectionSubsectionActions(action),

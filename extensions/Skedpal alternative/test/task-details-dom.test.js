@@ -219,6 +219,45 @@ describe("task details DOM sync", () => {
     assert.strictEqual(existing.detailsButton.attributes["aria-pressed"], "true");
   });
 
+  it("keeps the search editor mounted when toggling the same task in Tasks", async () => {
+    const background = buildTaskCard("task-1");
+    const search = buildTaskCard("task-1");
+    search.card.dataset.globalSearchTaskCard = "true";
+    global.document = new FakeDocument([background.card, search.card]);
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { applyTaskDetailsDomState, syncTaskDetailsForCards } = await import("../src/ui/tasks/task-details-dom.js");
+    importedState = state;
+    state.tasksCache = [{ id: "task-1", title: "Task", notes: "<p>Notes</p>" }];
+    const searchDetails = {
+      expandedTaskDetails: new Set(["task-1"]),
+      taskDetailCleanup: new Map()
+    };
+    const panelSelector = "[data-test-skedpal='task-details']";
+
+    syncTaskDetailsForCards([search.card], state, searchDetails);
+    const searchPanel = search.surface.querySelector(panelSelector);
+    const searchCleanup = searchDetails.taskDetailCleanup.get("task-1");
+    assert.ok(searchPanel);
+    assert.strictEqual(background.surface.querySelector(panelSelector), null);
+    assert.strictEqual(state.taskDetailCleanup.has("task-1"), false);
+
+    state.expandedTaskDetails.add("task-1");
+    applyTaskDetailsDomState(state);
+    assert.ok(background.surface.querySelector(panelSelector));
+    assert.strictEqual(searchDetails.taskDetailCleanup.get("task-1"), searchCleanup);
+
+    state.expandedTaskDetails.clear();
+    applyTaskDetailsDomState(state);
+    assert.strictEqual(background.surface.querySelector(panelSelector), null);
+    assert.strictEqual(search.surface.querySelector(panelSelector), searchPanel);
+    assert.strictEqual(search.notesButton.attributes["aria-pressed"], "true");
+
+    searchDetails.expandedTaskDetails.clear();
+    syncTaskDetailsForCards([search.card], state, searchDetails);
+    assert.strictEqual(searchDetails.taskDetailCleanup.size, 0);
+    assert.strictEqual(search.surface.querySelector(panelSelector), null);
+  });
+
   it("handles missing task card DOM during in-place sync", async () => {
     global.document = undefined;
     const [

@@ -2,6 +2,7 @@ import {
   DIMMING_MODAL_SELECTOR,
   MODAL_ACTIVE_ATTR,
   MODAL_CLOSING_ATTR,
+  MODAL_FADE_OUT_ANIMATION,
   MODAL_HANDOFF_ATTR,
   MODAL_OPEN_ATTR,
   MODAL_SCROLL_LOCK_ATTR,
@@ -14,6 +15,15 @@ import { restoreFocusWithoutTooltip } from "./tooltip.js";
 
 export function isModalSuspended(modal) {
   return Boolean(modal?.hasAttribute?.(MODAL_SUSPENDED_ATTR));
+}
+
+export function afterModalExit(modal, cleanup) {
+  if (!modal.getAnimations) {return cleanup();}
+  // The stack starts the exit animation in its mutation observer.
+  return Promise.resolve().then(() => {
+    const fade = modal.getAnimations().find((animation) => animation.animationName === MODAL_FADE_OUT_ANIMATION);
+    return fade ? fade.finished.then(cleanup, cleanup) : cleanup();
+  });
 }
 
 function setModalLayer(modal, active, suspended) {

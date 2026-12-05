@@ -28,7 +28,7 @@ import {
 import { focusCalendarNowAfterRender, prepareScrollForViewSwitch, restoreCalendarViewportScroll } from "./navigation-calendar-scroll.js";
 import { getActiveCalendarViewMode, updateCalendarTitle, updateViewToggle } from "./calendar-view-ui.js";
 import { syncTaskFloatingPanelContainer } from "./tasks/task-floating-panel.js";
-import { buildTaskViewRenderSignature, markTasksViewNeedsRender } from "./tasks/task-view-signature.js";
+import { buildTaskViewRenderSignature, markTasksViewNeedsRender, serializeZoomFilter } from "./tasks/task-view-signature.js";
 import { guardPageOverflowDuringViewSwitch } from "./view-switch-overflow.js";
 import {
   dismissCalendarEventModalForNavigation,
@@ -372,6 +372,13 @@ export function setZoomFilter(filter, options = {}) {
   renderZoom();
 }
 
+function hasCurrentTaskZoom(filter) {
+  return filter?.type === "task" && !state.collapsedTasks.has(filter.taskId) &&
+    serializeZoomFilter(filter) === serializeZoomFilter(state.zoomFilter) &&
+    domRefs.taskList?.childElementCount > 0 && !state.tasksViewNeedsRender &&
+    state.tasksViewRenderSignature === buildTaskViewRenderSignature();
+}
+
 export function navigateToZoomFilter(filter, options = {}) {
   const { record = true, updateUrl = true, historyMode = "push" } = options;
   dismissCalendarEventModalForNavigation();
@@ -394,7 +401,9 @@ export function navigateToZoomFilter(filter, options = {}) {
     renderBreadcrumb(); if (record) {pushNavigation(filter);}
     return;
   }
-  setZoomFilter(filter, { record, updateUrl, historyMode: zoomHistoryMode, deferRender: Boolean(state.zoomFilter) });
+  if (hasCurrentTaskZoom(filter)) {clearTaskSelection(); return;}
+  const { deferRender = Boolean(state.zoomFilter) } = options;
+  setZoomFilter(filter, { record, updateUrl, historyMode: zoomHistoryMode, deferRender });
 }
 
 function maybeExpandZoomedTask(filter) {

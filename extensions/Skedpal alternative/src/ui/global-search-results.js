@@ -1,6 +1,7 @@
 import { checkboxCheckedIconSvg, checkboxIconSvg, closeIconSvg, searchIconSvg } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { renderTaskCard } from "./tasks/task-card.js";
+import { syncTaskDetailsForCards } from "./tasks/task-details-dom.js";
 import { setTaskActionMenuExtraAction } from "./tasks/task-card-actions-menu.js";
 import {
   buildFirstOccurrenceOutOfRangeMap,
@@ -41,7 +42,7 @@ function buildGlobalSearchDurationCalculator(childrenByParent) {
   return computeTotalDuration;
 }
 
-export function buildGlobalSearchTaskCardContext() {
+export function buildGlobalSearchTaskCardContext(controller) {
   const tasks = state.tasksCache;
   const timeMaps = state.tasksTimeMapsCache;
   const firstOccurrenceUnscheduled = buildFirstOccurrenceUnscheduledMaps(
@@ -55,8 +56,8 @@ export function buildGlobalSearchTaskCardContext() {
     tasks,
     timeMapById: new Map(timeMaps.map((timeMap) => [timeMap.id, timeMap])),
     collapsedTasks: state.collapsedTasks instanceof Set ? state.collapsedTasks : new Set(),
-    expandedTaskDetails:
-      state.expandedTaskDetails instanceof Set ? state.expandedTaskDetails : new Set(),
+    expandedTaskDetails: controller.expandedTaskDetails || new Set(),
+    taskDetailCleanup: controller.taskDetailCleanup,
     computeTotalDuration: buildGlobalSearchDurationCalculator(childrenByParent),
     getTaskDepthById: () => 0,
     schedulingOnHoldTaskInfoById: buildSchedulingOnHoldTaskInfoMap(tasks, state.settingsCache),
@@ -70,6 +71,15 @@ export function buildGlobalSearchTaskCardContext() {
     suppressCollapseTaskHandleIds: new Set(tasks.map((task) => task.id)),
     hideSummaryRow: false
   };
+}
+
+export function toggleGlobalSearchTaskDetails(controller, taskId) {
+  if (!taskId) {return;}
+  const open = controller.expandedTaskDetails.has(taskId);
+  controller.expandedTaskDetails.clear();
+  if (!open) {controller.expandedTaskDetails.add(taskId);}
+  const cards = controller.nodes.results.querySelectorAll('[data-test-skedpal="task-card"]');
+  syncTaskDetailsForCards(cards, state, controller);
 }
 
 function isGlobalSearchModalOpen(controller) {
@@ -224,7 +234,8 @@ function createGlobalSearchTaskCardNode(entry, active, taskCardContext) {
   if (!task) {
     return createGlobalSearchResultButton(entry, active);
   }
-  const taskCard = renderTaskCard(task, taskCardContext || buildGlobalSearchTaskCardContext());
+  const taskCard = renderTaskCard(task, taskCardContext);
+  taskCard.dataset.globalSearchTaskCard = "true";
   taskCard.className = `${taskCard.className} global-search-result-task-card`;
   configureGlobalSearchTaskSelectionButton(taskCard, task);
   const menu = taskCard.querySelector("[data-task-menu]");
@@ -241,7 +252,7 @@ export function createGlobalSearchResultNode(controller, entry, taskCardContext 
   wrap.className = "global-search-result-wrap relative";
   wrap.setAttribute("data-test-skedpal", "global-search-result-wrap");
   const resultNode = entry?.kind === "task"
-    ? createGlobalSearchTaskCardNode(entry, entry.id === controller.activeEntryId, taskCardContext)
+    ? createGlobalSearchTaskCardNode(entry, entry.id === controller.activeEntryId, taskCardContext || buildGlobalSearchTaskCardContext(controller))
     : createGlobalSearchResultButton(entry, entry.id === controller.activeEntryId);
   wrap.appendChild(resultNode);
   const resultTarget = resultNode.dataset?.globalSearchEntryId
@@ -319,7 +330,7 @@ export function appendGlobalSearchGroupEntries(controller, list, entries, taskCa
 export function createGlobalSearchGroup(controller, group) {
   const { section, list } = createGlobalSearchGroupShell(controller, group);
   const taskCardContext = group.entries.some((entry) => entry?.kind === "task")
-    ? buildGlobalSearchTaskCardContext()
+    ? buildGlobalSearchTaskCardContext(controller)
     : null;
   appendGlobalSearchGroupEntries(controller, list, group.entries, taskCardContext);
   return section;

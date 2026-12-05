@@ -483,6 +483,7 @@ export function renderTaskCard(task, context, existingCard) {
     detailsOpen,
     disableInteractions,
     hasChildren,
+    taskDetailCleanup: context.taskDetailCleanup,
     derivedStartFrom: futureStartDerived
       ? { date: futureStartDate, tooltip: futureStartTooltip }
       : null

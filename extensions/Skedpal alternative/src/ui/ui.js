@@ -1,4 +1,5 @@
-import { FIFTY, MODAL_ACTIVE_ATTR, MODAL_CLOSING_ATTR, MODAL_FADE_OUT_ANIMATION, domRefs } from "./constants.js";
+import { FIFTY, MODAL_ACTIVE_ATTR, MODAL_CLOSING_ATTR, domRefs } from "./constants.js";
+import { afterModalExit } from "./modal-stack.js";
 import { expandTaskModalNotesSection, expandTaskModalSection, resetTaskModalSections } from "./task-modal-sections.js";
 import { setTaskFormPropertyLayout } from "./task-form-property-layout.js";
 import { focusTaskNotesEditor } from "./tasks/task-notes.js";
@@ -141,12 +142,7 @@ function cleanUpTaskFormAfterDismissal(taskFormWrap) {
     cleanUpClosedTaskForm(taskFormWrap);
   }
 
-  // The modal stack observes the hidden class and starts the fade before this runs.
-  const dismissal = Promise.resolve().then(() => {
-    if (taskFormDismissals.get(taskFormWrap) !== dismissal) {return undefined;}
-    const fade = taskFormWrap.getAnimations().find((animation) => animation.animationName === MODAL_FADE_OUT_ANIMATION);
-    return fade ? fade.finished.then(finish, finish) : finish();
-  });
+  const dismissal = afterModalExit(taskFormWrap, finish);
   taskFormDismissals.set(taskFormWrap, dismissal);
   return dismissal;
 }

@@ -1,3 +1,4 @@
+import { runTaskDetailCleanup } from "./tasks/task-card-details-panel.js";
 import {
   GLOBAL_SEARCH_DEFAULT_ROW_GAP_PX,
   GLOBAL_SEARCH_RESULT_ESTIMATED_HEIGHT_PX,
@@ -87,7 +88,7 @@ class GlobalSearchResultGroupVirtualizer {
     this.group = group;
     this.entries = Array.isArray(group?.entries) ? group.entries : [];
     this.taskCardContext = this.entries.some((entry) => entry?.kind === "task")
-      ? buildGlobalSearchTaskCardContext()
+      ? buildGlobalSearchTaskCardContext(controller)
       : null;
     this.rowGap = GLOBAL_SEARCH_DEFAULT_ROW_GAP_PX;
     this.heights = this.entries.map(getGlobalSearchRowEstimate);
@@ -181,6 +182,10 @@ class GlobalSearchResultGroupVirtualizer {
       if (nextEntryIds.has(entryId)) {return;}
       this.resizeObserver?.unobserve?.(node);
       this.indexByNode.delete(node);
+      const taskId = node.children[0]?.dataset?.taskId;
+      if (taskId && this.controller.taskDetailCleanup) {
+        runTaskDetailCleanup(taskId, this.controller.taskDetailCleanup);
+      }
       node.remove();
       this.controller.renderedButtons.delete(entryId);
       this.activeNodes.delete(entryId);
@@ -328,7 +333,7 @@ export function renderNonVirtualGlobalSearchResultGroups(controller, groups) {
     const { section, list } = createGlobalSearchGroupShell(controller, group);
     setGlobalSearchVirtualizedListState(list, false);
     const taskCardContext = group.entries.some((entry) => entry?.kind === "task")
-      ? buildGlobalSearchTaskCardContext()
+      ? buildGlobalSearchTaskCardContext(controller)
       : null;
     appendGlobalSearchGroupEntries(controller, list, group.entries, taskCardContext);
     controller.nodes.results.appendChild(section);

@@ -889,6 +889,26 @@ describe("navigation", () => {
     assert.strictEqual(favoriteButton.getAttribute("aria-current"), "page");
   });
 
+  it("reuses a current task zoom without rebuilding its DOM or adding a history entry", () => {
+    setupNavDom("tasks");
+    const filter = { type: "task", sectionId: "section-1", taskId: "task-1" };
+    const rendered = new FakeElement("div");
+    taskListElement.appendChild(rendered);
+    state.zoomFilter = filter;
+    state.tasksViewRenderSignature = buildTaskViewRenderSignature();
+    const historyCount = historyCalls.length;
+
+    navigation.navigateToZoomFilter({ ...filter }, { deferRender: false });
+    assert.equal(taskListElement.children[0], rendered);
+    assert.equal(historyCalls.length, historyCount);
+    assert.equal(state.navStack.length, 0);
+
+    state.tasksViewNeedsRender = true;
+    navigation.navigateToZoomFilter({ ...filter }, { deferRender: false });
+    assert.notEqual(taskListElement.children[0], rendered);
+    assert.deepEqual(state.navStack, [filter]);
+  });
+
   it("returns directly to the previous Calendar position on Back after task zoom", () => {
     const refs = setupNavDom("tasks");
     const subsection = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };

@@ -13,6 +13,12 @@ export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) 
   cleanupEntries.forEach((cleanup) => cleanup?.());
 }
 
+export function runTaskDetailCleanup(taskId, cleanupMap = state.taskDetailCleanup) {
+  const cleanup = cleanupMap.get(taskId);
+  cleanupMap.delete(taskId);
+  cleanup?.();
+}
+
 function resolveExternalCalendarLabel(timeMapId) {
   const calendarId = String(timeMapId || "").slice(EXTERNAL_CALENDAR_TIMEMAP_PREFIX.length);
   if (!calendarId) {return "External calendar";}
@@ -58,13 +64,9 @@ function resolveDetailsOptions(task, timeMapById, options) {
   };
 }
 
-function registerTaskDetailsCleanup(task, metaCleanup, notesCleanup, disableInteractions) {
-  if (typeof metaCleanup !== "function" || disableInteractions) {return;}
-  const existingCleanup = state.taskDetailCleanup.get(task.id);
-  if (typeof existingCleanup === "function") {
-    existingCleanup();
-  }
-  state.taskDetailCleanup.set(task.id, () => {
+function registerTaskDetailsCleanup(taskId, metaCleanup, notesCleanup, cleanupMap) {
+  runTaskDetailCleanup(taskId, cleanupMap);
+  cleanupMap.set(taskId, () => {
     metaCleanup();
     notesCleanup?.();
   });
@@ -101,6 +103,10 @@ export function appendTaskDetailsToSurface(
     detailsWrap.appendChild(createdHelper);
   }
   taskCardSurface.appendChild(detailsWrap);
-  registerTaskDetailsCleanup(task, cleanup, notesDetails.cleanup, disableInteractions);
+  if (!disableInteractions) {
+    registerTaskDetailsCleanup(
+      task.id, cleanup, notesDetails.cleanup, options.taskDetailCleanup || state.taskDetailCleanup
+    );
+  }
   return detailsWrap;
 }

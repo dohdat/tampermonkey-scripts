@@ -3,6 +3,8 @@ import {
 } from "./global-search-results.js";
 import { syncGlobalSearchRenderedSelection } from "./global-search-selection.js";
 import { hasActiveGlobalSearchFilters } from "./global-search-task-filters.js";
+import { invalidateGlobalSearchEntriesCache } from "./global-search-index.js";
+import { drainTaskDetailCleanupMap } from "./tasks/task-card-details-panel.js";
 import {
   destroyGlobalSearchResultsVirtualizer,
   renderNonVirtualGlobalSearchResultGroups,
@@ -46,6 +48,25 @@ export function cancelGlobalSearchResultsRender(controller) {
   controller.resultsRenderingPending = false;
   controller.nodes.results?.classList?.remove?.("global-search-results--pending");
   controller.nodes.results?.setAttribute?.("aria-busy", "false");
+}
+
+export function clearGlobalSearchResultNodes(controller) {
+  controller.renderedButtons.clear();
+  drainTaskDetailCleanupMap(controller.taskDetailCleanup);
+  const results = controller.nodes.results;
+  if (typeof results.replaceChildren === "function") {
+    results.replaceChildren();
+    return;
+  }
+  results.innerHTML = "";
+  if (Array.isArray(results.children)) {results.children.length = 0;}
+}
+
+export function shouldRefreshGlobalSearchResults(controller, event) {
+  if (controller.disposed || controller.nodes.modal.classList.contains("hidden")) {return false;}
+  invalidateGlobalSearchEntriesCache();
+  // Keep the active Notes editor and its selection in place during autosave.
+  return !controller.expandedTaskDetails.has(event?.detail?.notesTaskId);
 }
 
 function finishGlobalSearchPartialResultsRender(controller, query = "", { syncSelection = false } = {}) {

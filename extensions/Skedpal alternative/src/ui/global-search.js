@@ -2,10 +2,12 @@ import {
   domRefs,
   GLOBAL_SEARCH_DEBOUNCE_MS,
   TASK_CACHE_UPDATED_EVENT,
+  TASK_NOTES_INTERACTION_SELECTOR,
   UI_GLOBAL_SEARCH_SAVED_FILTER_WEIGHT_BASE,
   searchIconSvg
 } from "./constants.js";
 import { activateGlobalSearchEntry } from "./global-search-actions.js";
+import { afterModalExit } from "./modal-stack.js";
 import { getGlobalSearchSavedFilterName, syncGlobalSearchFilters } from "./global-search-filters.js";
 import { state } from "./state/page-state.js";
 import {
@@ -29,12 +31,15 @@ import {
   renderGlobalSearchHiddenResultsRestore,
   renderEmptyGlobalSearchState,
   syncGlobalSearchActiveButton,
-  syncGlobalSearchComboboxState
+  syncGlobalSearchComboboxState,
+  toggleGlobalSearchTaskDetails
 } from "./global-search-results.js";
 import {
   cancelGlobalSearchResultsRender,
+  clearGlobalSearchResultNodes,
   ensureGlobalSearchActiveResultVisible,
   renderGlobalSearchResultGroups,
+  shouldRefreshGlobalSearchResults,
   syncGlobalSearchMatchCount
 } from "./global-search-result-renderer.js";
 import { buildGlobalSearchSavedFilterActions, getPersistentGlobalSearchSavedFilterState } from "./global-search-saved-filter-persistence.js";
@@ -54,7 +59,6 @@ import {
   getCachedGlobalSearchEntries,
   filterGlobalSearchEntries,
   groupGlobalSearchEntries,
-  invalidateGlobalSearchEntriesCache,
   normalizeGlobalSearchText
 } from "./global-search-index.js";
 import { shouldHandleGlobalSearchModalKeydown } from "./global-search-keyboard.js";
@@ -62,18 +66,6 @@ import { dismissTooltipUntilInteraction, hideActiveTooltip } from "./tooltip.js"
 
 const ACTIVE_RESULT_PREVIOUS = -1;
 const ACTIVE_RESULT_NEXT = 1;
-
-function clearElementChildren(node) {
-  if (!node) {return;}
-  if (typeof node.replaceChildren === "function") {
-    node.replaceChildren();
-    return;
-  }
-  node.innerHTML = "";
-  if (Array.isArray(node.children)) {
-    node.children.length = 0;
-  }
-}
 
 function consumeGlobalSearchEvent(event) {
   event?.preventDefault?.();
@@ -189,8 +181,7 @@ function syncGlobalSearchResults(controller, query = "") {
   if (!controller.currentEntries.some((entry) => entry.id === controller.activeEntryId)) {
     controller.activeEntryId = controller.currentEntries[0]?.id || "";
   }
-  controller.renderedButtons = new Map();
-  clearElementChildren(controller.nodes.results);
+  clearGlobalSearchResultNodes(controller);
   if (!controller.currentEntries.length) {
     syncGlobalSearchComboboxState(controller);
     syncGlobalSearchMatchCount(controller, query);
@@ -251,6 +242,7 @@ function applyGlobalSearchFilterEntry(controller, entry) {
 }
 
 function openGlobalSearch(controller) {
+  controller.dismissal = null;
   hideActiveTooltip();
   clearGlobalSearchDebounce(controller);
   prepareGlobalSearchSelectionRoot(controller);
@@ -261,6 +253,7 @@ function openGlobalSearch(controller) {
   controller.openFilterCategoryId = "";
   controller.deadlineCustomOpen = false;
   controller.hiddenEntryIds.clear();
+  controller.expandedTaskDetails.clear();
   syncGlobalSearchFilterSurfaces(controller);
   controller.activeEntryId = "";
   syncGlobalSearchClearButton(controller);
@@ -278,6 +271,18 @@ function closeGlobalSearch(controller) {
   // Closing the overlay can fire mouseover on the trigger while the pointer is still.
   dismissTooltipUntilInteraction(controller.nodes.trigger);
   setGlobalSearchModalVisibility(controller, false);
+  controller.activeEntryId = "";
+  syncGlobalSearchComboboxState(controller);
+  function finishDismissal() {
+    if (controller.disposed || controller.dismissal !== finishDismissal) {return;}
+    controller.dismissal = null;
+    clearDismissedSearch(controller);
+  }
+  controller.dismissal = finishDismissal;
+  afterModalExit(controller.nodes.modal, finishDismissal);
+}
+
+function clearDismissedSearch(controller) {
   controller.nodes.input.value = "";
   controller.filters = {};
   controller.filtersOpen = false;
@@ -285,12 +290,9 @@ function closeGlobalSearch(controller) {
   controller.deadlineCustomOpen = false;
   controller.hiddenEntryIds.clear();
   syncGlobalSearchFilterSurfaces(controller);
-  controller.activeEntryId = "";
   controller.currentEntries = [];
-  controller.renderedButtons = new Map();
-  clearElementChildren(controller.nodes.results);
+  clearGlobalSearchResultNodes(controller);
   syncGlobalSearchMatchCount(controller, "");
-  syncGlobalSearchComboboxState(controller);
   syncGlobalSearchClearButton(controller);
 }
 
@@ -400,6 +402,8 @@ function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBanne
     currentEntries: [],
     hiddenEntryIds: new Set(),
     hiddenResultCount: 0,
+    expandedTaskDetails: new Set(),
+    taskDetailCleanup: new Map(),
     renderedButtons: new Map(),
     searchDebounceTimer: null,
     resultsRenderFrameId: null,
@@ -414,6 +418,7 @@ function createGlobalSearchController({ saveSettingsFn = null, openBulkEditBanne
     openBulkEditBannerFn,
     closeBulkEditBannerFn,
     disposed: false,
+    dismissal: null,
     bodyWasLocked: false,
     searchBulkEditOpen: false
   };
@@ -478,7 +483,8 @@ function handleGlobalSearchTaskMenuClick(controller, event) {
     return true;
   }
   return handleGlobalSearchTaskCardControlClick(event, {
-    closeSearch: () => closeGlobalSearch(controller)
+    closeSearch: () => closeGlobalSearch(controller),
+    toggleDetails: (taskId) => toggleGlobalSearchTaskDetails(controller, taskId)
   });
 }
 
@@ -507,6 +513,7 @@ function getGlobalSearchFilterEventDeps() {
 }
 
 function handleGlobalSearchResultClick(event, controller) {
+  if (event.target?.closest?.(TASK_NOTES_INTERACTION_SELECTOR)) {return;}
   const unhideButton = event.target?.closest?.("[data-global-search-unhide-results]");
   if (unhideButton?.dataset?.globalSearchUnhideResults === "true") {
     consumeGlobalSearchEvent(event);
@@ -577,7 +584,7 @@ function registerGlobalSearchListeners(controller) {
     handleGlobalSearchOpenModalKeydown(event, controller);
   }
 
-  function handleTaskCacheUpdated() { if (controller.disposed || !isGlobalSearchModalOpen(controller)) {return;} invalidateGlobalSearchEntriesCache(); syncGlobalSearchResults(controller, controller.nodes.input?.value || ""); }
+  function handleTaskCacheUpdated(event) { if (shouldRefreshGlobalSearchResults(controller, event)) {syncGlobalSearchResults(controller, controller.nodes.input?.value || "");} }
   trigger.addEventListener("click", handleTriggerClick);
   modal.addEventListener("click", handleModalClick);
   input.addEventListener("input", handleInput);
@@ -600,6 +607,7 @@ function registerGlobalSearchListeners(controller) {
     controller.disposed = true;
     clearGlobalSearchDebounce(controller);
     cancelGlobalSearchResultsRender(controller);
+    clearGlobalSearchResultNodes(controller);
     controller.deadlineRangePickerCleanup?.();
     controller.deadlineRangePickerCleanup = null;
     clearGlobalSearchSelection();

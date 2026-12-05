@@ -215,6 +215,7 @@ export async function deleteExternalEventFromButton(deleteBtn, options = {}) {
   const deleteKey = getExternalDeleteKey(payload);
   if (!deleteKey || pendingExternalDeleteKeys.has(deleteKey)) {return;}
   pendingExternalDeleteKeys.add(deleteKey);
+  options.onDeleteStarted?.(payload);
   getExternalDeletedKeySet().add(deleteKey);
   setDeleteButtonState(deleteBtn, true);
   showNotificationBanner("Deleting event...", { trackActivity: false });

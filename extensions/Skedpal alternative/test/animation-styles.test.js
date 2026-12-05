@@ -61,6 +61,19 @@ describe("animation styles", () => {
     assert.ok(css.includes("animation:none"));
   });
 
+  it("keeps completion feedback from drawing an outline around task or calendar cards", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const completionRules = css
+      .split("\n")
+      .filter((line) => /^(?:@keyframes taskCompleteCardSettle\{|\.(?:task-card|calendar-event)--complet(?:ed|ing)[ {])/.test(line));
+
+    assert.match(css, /\.task-card--completing\{animation:taskCompleteCardSettle /);
+    assert.match(css, /\.calendar-event--completing\{animation:taskCompleteCardSettle /);
+    assert.match(css, /\.task-title-text--completed\{[^}]*text-decoration:line-through/);
+    assert.match(css, /\.calendar-event-title--completed\{[^}]*text-decoration:line-through/);
+    assert.doesNotMatch(completionRules.join("\n"), /\b(?:border[\w-]*|outline[\w-]*|box-shadow):/);
+  });
+
   it("highlights TimeMap customization without moving its button", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const highlight = css.match(/\.task-timemap-override-btn:hover,\.task-timemap-override-btn:focus-visible\{([^}]+)\}/)?.[1] || "";
@@ -140,7 +153,7 @@ describe("animation styles", () => {
     assert.match(css, /:root\[data-theme-mode="dark"\] \.calendar-event--selected:not\(\.calendar-event--external\)\{\s*--calendar-selection-ink:var\(--color-white-rgb\)/);
     assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:enabled\{color:rgb\(var\(--calendar-selection-ink\)\)/);
     assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:enabled:is\(:hover,:focus-visible,\.calendar-event-complete--checked\)\{background:rgba\(var\(--calendar-selection-ink\),\.12\)/);
-    assert.match(css, /\.calendar-day-col>\.calendar-event:not\(\.calendar-event--completed,\.calendar-event--draft\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
+    assert.match(css, /\.calendar-day-col>\.calendar-event:not\(\.calendar-event--draft\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
     assert.doesNotMatch(css, /(?:\.calendar-event--pinned|\[data-event-pinned="true"\])[^{}]*\{[^}]*(?:background-image:linear-gradient|box-shadow:inset)/);
   });
 

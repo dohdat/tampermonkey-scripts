@@ -165,6 +165,7 @@ function resetElements() {
     el.textContent = "";
     el.innerHTML = "";
     delete el.innerText;
+    delete el.getAnimations;
     el.value = "";
     el.hidden = false;
     el.disabled = false;
@@ -316,6 +317,76 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarCreateTitle.value, "Planning sync");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.value, "cal-1");
     assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, false);
+  });
+
+  it("keeps edit labels and fields intact until the Cancel fade finishes", async () => {
+    const { initCalendarCreateModal, openCalendarEditModal, cleanupCalendarCreateModal } =
+      await import("../src/ui/calendar-create-event.js");
+    const cancelButton = new FakeElement("button");
+    domRefs.calendarCreateCloseButtons = [cancelButton];
+    initCalendarCreateModal();
+    let calendarListCallback;
+    global.chrome.runtime.sendMessage = (_message, callback) => { calendarListCallback = callback; };
+    const pendingOpen = openCalendarEditModal({
+      id: "evt-cancel",
+      calendarId: "cal-1",
+      title: "Planning",
+      start: new Date(2026, 0, 8, 13, 0),
+      end: new Date(2026, 0, 8, 14, 0),
+      description: "Planning notes",
+      attendees: [{ email: "guest@example.com" }]
+    });
+    let finishFade;
+    const finished = new Promise((resolve) => { finishFade = resolve; });
+    domRefs.calendarCreateModal.getAnimations = () => [{ animationName: "modalFadeOut", finished }];
+
+    const dismissal = cancelButton._listeners.click();
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), true);
+    calendarListCallback({ ok: true, calendars: [{ id: "cal-1", summary: "Updated calendar label" }] });
+    await pendingOpen;
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.children[0].textContent, "cal-1");
+    assert.strictEqual(domRefs.calendarCreateCalendarSelect.disabled, true);
+    assert.strictEqual(domRefs.calendarCreateHeading.textContent, "Edit event");
+    assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Save changes");
+    assert.strictEqual(domRefs.calendarCreateGuestsField.hidden, false);
+    assert.strictEqual(domRefs.calendarCreateGuests.value, "guest@example.com");
+    assert.strictEqual(domRefs.calendarCreateDescription.value, "Planning notes");
+
+    finishFade();
+    await dismissal;
+    assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Add event");
+    assert.strictEqual(domRefs.calendarCreateGuestsField.hidden, true);
+    assert.strictEqual(domRefs.calendarCreateDescription.value, "");
+    cleanupCalendarCreateModal();
+  });
+
+  it("ignores a stale exit when the event editor has reopened", async () => {
+    const { initCalendarCreateModal, openCalendarEditModal, openCalendarDuplicateModal, cleanupCalendarCreateModal } =
+      await import("../src/ui/calendar-create-event.js");
+    const cancelButton = new FakeElement("button");
+    domRefs.calendarCreateCloseButtons = [cancelButton];
+    initCalendarCreateModal();
+    const event = {
+      id: "evt-reopen",
+      calendarId: "cal-1",
+      title: "Planning",
+      start: new Date(2026, 0, 8, 13, 0),
+      end: new Date(2026, 0, 8, 14, 0),
+      description: "Planning notes"
+    };
+    await openCalendarEditModal(event);
+    let cancelFade;
+    const finished = new Promise((_resolve, reject) => { cancelFade = reject; });
+    domRefs.calendarCreateModal.getAnimations = () => [{ animationName: "modalFadeOut", finished }];
+    const dismissal = cancelButton._listeners.click();
+    await openCalendarDuplicateModal(event);
+
+    cancelFade(new Error("Reopening cancels the old animation"));
+    await dismissal;
+    assert.strictEqual(domRefs.calendarCreateModal.classList.contains("hidden"), false);
+    assert.strictEqual(domRefs.calendarCreateSubmit.textContent, "Create duplicate");
+    assert.strictEqual(domRefs.calendarCreateDescription.value, "Planning notes");
+    cleanupCalendarCreateModal();
   });
 
   it("does not open duplicate mode without a valid external event identity", async () => {

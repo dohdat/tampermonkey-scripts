@@ -138,6 +138,13 @@ export function closeCalendarEventModal() {
   if (deferredTitle) {refreshCalendarEventChecklistTitles(deferredTitle.id);}
 }
 
+export function closeExternalEventModalForEvent({ eventId, calendarId }) {
+  const { activeExternalEvent } = getActiveCalendarEventModalState();
+  if (activeExternalEvent && activeExternalEvent.id === eventId && activeExternalEvent.calendarId === calendarId) {
+    closeCalendarEventModal();
+  }
+}
+
 function closeCalendarEventModalForNavigation() {
   closeCalendarEventModal();
 }

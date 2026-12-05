@@ -81,9 +81,11 @@ describe("calendar external delete feedback", () => {
       message: new FakeElement("span"),
       undo: new FakeElement("button"),
       close: new FakeElement("button"),
-      title: new FakeElement("div")
+      title: new FakeElement("div"),
+      eventModal: new FakeElement("div")
     };
     nodes.banner.classList.add("hidden");
+    nodes.eventModal.classList.add("hidden");
     global.document = {
       createElement: (tagName) => new FakeElement(tagName),
       getElementById: (id) => {
@@ -115,7 +117,8 @@ describe("calendar external delete feedback", () => {
       notificationUndoButton: domRefs.notificationUndoButton,
       notificationCloseButton: domRefs.notificationCloseButton,
       calendarTitle: domRefs.calendarTitle,
-      calendarGrid: domRefs.calendarGrid
+      calendarGrid: domRefs.calendarGrid,
+      calendarEventModal: domRefs.calendarEventModal
     };
 
     domRefs.notificationBanner = nodes.banner;
@@ -124,6 +127,7 @@ describe("calendar external delete feedback", () => {
     domRefs.notificationCloseButton = nodes.close;
     domRefs.calendarTitle = nodes.title;
     domRefs.calendarGrid = null;
+    domRefs.calendarEventModal = nodes.eventModal;
     domRefs.tasksCalendarSplitWrap = null;
     domRefs.appShell = null;
 
@@ -156,6 +160,7 @@ describe("calendar external delete feedback", () => {
       domRefs.notificationCloseButton = originalRefs.notificationCloseButton;
       domRefs.calendarTitle = originalRefs.calendarTitle;
       domRefs.calendarGrid = originalRefs.calendarGrid;
+      domRefs.calendarEventModal = originalRefs.calendarEventModal;
     }
     global.document = originalDocument;
     global.window = originalWindow || globalThis;
@@ -171,9 +176,16 @@ describe("calendar external delete feedback", () => {
     };
 
     const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-success");
+    const { openExternalEventModal } = await import("../src/ui/calendar-event-modal.js");
+    const previewAnchor = new FakeElement("div");
+    openExternalEventModal(state.calendarExternalEvents[0], previewAnchor);
+    assert.strictEqual(nodes.eventModal.hidden, false);
+
     const button = buildDeleteButton();
     const pendingDelete = deleteExternalEvent(button);
 
+    assert.strictEqual(nodes.eventModal.hidden, true);
+    assert.strictEqual(previewAnchor.classList.contains("calendar-event--selected"), false);
     assert.strictEqual(nodes.message.textContent, "Deleting event...");
     assert.strictEqual(button.disabled, true);
     assert.strictEqual(state.calendarExternalEvents.length, 0);
@@ -189,6 +201,19 @@ describe("calendar external delete feedback", () => {
     assert.strictEqual(typeof nodes.undo.onclick, "function");
     assert.strictEqual(button.disabled, false);
     assert.strictEqual(state.notificationActivityItems[0].title, "Focus block");
+  });
+
+  it("leaves the preview open when deleting an event with the same ID from a different calendar", async () => {
+    const { deleteExternalEvent } = await importCalendarModule("calendar-delete-feedback-other-calendar");
+    const { openExternalEventModal } = await import("../src/ui/calendar-event-modal.js");
+    const event = state.calendarExternalEvents[0];
+    state.calendarExternalEvents.push({ ...event, calendarId: "cal-2" });
+    openExternalEventModal(event);
+
+    await deleteExternalEvent(buildDeleteButton({ eventId: event.id, calendarId: "cal-2" }));
+
+    assert.strictEqual(nodes.eventModal.hidden, false);
+    assert.deepStrictEqual(state.calendarExternalEvents.map((item) => item.calendarId), [event.calendarId]);
   });
 
   it("treats missing delete responses as successful stale cleanup", async () => {

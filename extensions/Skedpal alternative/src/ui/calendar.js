@@ -39,7 +39,7 @@ import { formatEventStartTime } from "./calendar-event-formatting.js";
 import { trackCalendarPatternRemSize } from "./calendar-event-pattern.js";
 import { getSplitViewFocusOffsetPx, scrollCalendarGridToIndicator } from "./calendar-focus-helpers.js";
 import {
-  cleanupCalendarEventModal, initCalendarEventModal, openCalendarEventModal, openExternalEventModal
+  cleanupCalendarEventModal, closeExternalEventModalForEvent, initCalendarEventModal, openCalendarEventModal, openExternalEventModal
 } from "./calendar-event-modal.js";
 import { buildRepeatOccurrenceCompletionIso } from "./calendar-event-modal-models.js";
 import { buildPartialCompletionUpdate, getScheduledDurationMin } from "../core/partial-completion.js";
@@ -192,7 +192,8 @@ async function togglePinnedTaskEvent(eventMeta) {
 export async function deleteExternalEvent(deleteBtn) {
   return deleteExternalEventFromButton(deleteBtn, {
     getRuntime,
-    renderCalendar
+    renderCalendar,
+    onDeleteStarted: closeExternalEventModalForEvent
   });
 }
 

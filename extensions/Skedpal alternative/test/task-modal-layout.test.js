@@ -121,7 +121,7 @@ describe("task modal layout", () => {
     const styles = readProjectFile("styles", "tailwind.input.css");
     assert.match(styles, /\.task-form-property-row\+\.task-form-property-row\s*\{[^}]*border-top:[^}]*var\(--task-form-divider\)/);
     assert.match(styles, /\.task-custom-select__option\[hidden\]\{display:none\}/);
-    assert.match(styles, /#task-title:focus-visible,\s*\[data-task-property-layout="true"\] #subsection-name:focus-visible\{\s*box-shadow:0 var\(--size-1px\) 0 rgba\(var\(--color-lime-400-rgb\),\.65\)/);
+    assert.match(styles, /#task-title:focus-visible,\s*\[data-task-property-layout="true"\] #calendar-create-title:focus-visible,\s*\[data-task-property-layout="true"\] #subsection-name:focus-visible\{\s*box-shadow:0 var\(--size-1px\) 0 rgba\(var\(--color-lime-400-rgb\),\.65\)/);
   });
 
   it("anchors modal close buttons and reserves space in their headers", () => {

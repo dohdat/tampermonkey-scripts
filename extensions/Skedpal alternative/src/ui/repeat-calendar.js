@@ -15,6 +15,7 @@ import {
 import { addDays } from "../core/scheduler/date-utils.js";
 import { parseExternalEventTitle } from "./calendar-external-title.js";
 import { domRefs } from "./constants.js";
+import { attachNumberFieldStepper } from "./duration-stepper.js";
 import { registerCalendarTitlePicker } from "./repeat-calendar-title-picker.js";
 import { state } from "./state/page-state.js";
 import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
@@ -395,6 +396,12 @@ export function registerCalendarRepeatHandlers() {
     if (activePicker) {activePicker.draft.daysBefore = controls.days.value;}
   }
 
+  const cleanupDaysStepper = attachNumberFieldStepper({
+    input: controls.days,
+    onChange: changeDays,
+    testId: "task-repeat-calendar-days",
+    wrapClassName: "task-repeat-number-wrap"
+  });
   const picker = registerCalendarTitlePicker({
     input: controls.title, menu: controls.titleMenu, list: controls.upcoming,
     status: controls.upcomingStatus, getSuggestions: getTitleSuggestions, onTitleChange: changeTitle
@@ -410,6 +417,7 @@ export function registerCalendarRepeatHandlers() {
   handlers.forEach(([node, event, handler]) => node.addEventListener(event, handler));
   return [() => {
     handlers.forEach(([node, event, handler]) => node.removeEventListener(event, handler));
+    cleanupDaysStepper();
     picker.cleanup();
     if (titlePicker !== picker) {return;}
     titlePicker = null;

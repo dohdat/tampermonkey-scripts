@@ -99,6 +99,7 @@ export const FIELD_DEFS = Object.freeze([
     inputKey: "calendarPatternInput",
     triggerTestId: "task-bulk-edit-calendar-pattern-trigger",
     panelTestId: "task-bulk-edit-calendar-pattern-panel",
+    searchPrompt: "Search patterns",
     selectListTestId: "task-bulk-edit-calendar-pattern-options"
   },
   {

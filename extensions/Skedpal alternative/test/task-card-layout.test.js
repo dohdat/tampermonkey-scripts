@@ -201,9 +201,16 @@ describe("task card layout styles", () => {
     const selectionTintRules = css.split("\n").filter(line => line.startsWith(".task-card-shell:is(.sortable-selected,"));
     assert.strictEqual(selectionTintRules.length, 3);
     selectionTintRules.forEach(rule => assert.match(rule, /:not\(:where\(#task-list \*\)\):has\(>\.task-card-surface>\.task-details :is\(:focus,select:open,:popover-open,\.ce-popover--opened\)\)/));
-    assert.match(selectedDetails, /background-color:color-mix\(in srgb,var\(--task-card-selected-fill,var\(--color-slate-900\)\) 80%,rgb\(var\(--color-black-rgb\)\)\)/);
+    assert.match(selectedDetails, /background-color:color-mix\(in srgb,var\(--card-selection-fill\) 80%,rgb\(var\(--color-black-rgb\)\)\)/);
     assert.match(selectedDetails, /opacity:1/);
     assert.match(css, /\.task-details__value--date[^\n]*\{display:inline-flex;align-items:center;/);
+  });
+
+  it("keeps a separate themed background for inline Notes", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const notesBody = css.match(/\.task-notes-section__body\{([^}]+)\}/)?.[1] || "";
+    assert.match(notesBody, /\bborder:/);
+    assert.match(notesBody, /background:color-mix\(in srgb,var\(--color-slate-950\) 78%,var\(--color-slate-800\)\)/);
   });
 
   it("dims future-start task summaries at rest and keeps them readable on hover or selection", () => {

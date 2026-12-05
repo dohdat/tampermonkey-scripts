@@ -36,12 +36,33 @@ class FakeElement {
   }
 
   appendChild(child) {
+    child.remove?.();
+    child.parentNode = this;
     this.children.push(child);
     return child;
   }
 
+  insertBefore(child, reference) {
+    child.remove?.();
+    child.parentNode = this;
+    const index = this.children.indexOf(reference);
+    this.children.splice(index < 0 ? this.children.length : index, 0, child);
+    return child;
+  }
+
+  remove() {
+    if (!this.parentNode) {return;}
+    const parent = this.parentNode;
+    parent.children = parent.children.filter((child) => child !== this);
+    this.parentNode = null;
+  }
+
   setAttribute(name, value) {
     this.attributes[name] = value;
+  }
+
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
   }
 
   removeAttribute(name) {
@@ -196,7 +217,12 @@ describe("repeat utils", () => {
     const immediateChoice = fields.get("task-repeat-calendar-immediate-option");
     const previewPane = fields.get("task-repeat-calendar-preview");
     const chooseTiming = (value) => timing._handlers.change({ target: { type: "radio", value } });
+    const daysField = fields.get("task-repeat-calendar-days-field");
     const days = fields.get("task-repeat-calendar-days");
+    days.min = "1";
+    days.step = "1";
+    days.setAttribute("aria-label", "days before event");
+    daysField.appendChild(days);
     const mode = fields.get("task-repeat-calendar-match-mode");
     const title = fields.get("task-repeat-calendar-title");
     const titleKey = (key) => title._handlers.keydown({ key, preventDefault() {}, stopPropagation() {} });
@@ -223,6 +249,8 @@ describe("repeat utils", () => {
     } } };
 
     const cleanup = registerRepeatEventHandlers();
+    const [, stepper] = days.parentNode.children;
+    const [increaseDays, decreaseDays] = stepper.children;
     try {
       repeatStore.repeatTarget = "task";
       repeat.setRepeatDraftFromSelection({ type: "custom", unit: "calendar-event" });
@@ -279,10 +307,22 @@ describe("repeat utils", () => {
       assert.equal(migrated.timing, "days-before");
       assert.equal(migrated.daysBefore, 1);
       assert.equal(migrated.hoursBefore, undefined);
+      assert.equal(increaseDays.attributes["aria-label"], "Increase days before event");
+      assert.equal(decreaseDays.attributes["aria-label"], "Decrease days before event");
+      decreaseDays._handlers.click();
+      assert.equal(days.value, "1");
+      increaseDays._handlers.click();
+      assert.equal(days.value, "2");
+      assert.equal(buildRepeatFromState().daysBefore, 2);
+      days.value = days.max;
+      increaseDays._handlers.click();
+      assert.equal(days.value, days.max);
+      assert.equal(buildRepeatFromState().daysBefore, Number(days.max));
       chooseTiming("right-before");
       const immediate = buildRepeatFromState();
       assert.equal(immediate.daysBefore, 0);
       assert.equal(days.disabled, true);
+      assert.equal(daysField.classList.contains("hidden"), true);
       assert.equal(getRepeatSummary(immediate), "Right before Demo");
       repeat.setRepeatDraftFromSelection(immediate);
       assert.equal(immediateChoice.checked, true);
@@ -399,6 +439,9 @@ describe("repeat utils", () => {
       state.calendarExternalEvents = previousEvents;
       state.tasksCache = previousTasks;
     }
+    assert.equal(days.parentNode, daysField);
+    assert.equal(increaseDays._handlers.click, undefined);
+    assert.equal(decreaseDays._handlers.click, undefined);
   });
 
   beforeEach(() => {

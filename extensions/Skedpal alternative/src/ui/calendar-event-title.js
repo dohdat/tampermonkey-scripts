@@ -173,6 +173,13 @@ function buildCalendarTitleActions({ links, meetingUrl, source }, linkGroup) {
     const href = source === "task" ? normalizeTaskLinkHref(link.url) : link.url;
     actions.appendChild(buildCalendarTitleLink(href, label));
   }
+  if (source === "external" && !meetingUrl && !links.length) {
+    const placeholder = document.createElement("span");
+    placeholder.className = "calendar-event-action-link invisible";
+    placeholder.setAttribute("aria-hidden", "true");
+    placeholder.setAttribute("data-test-skedpal", "calendar-event-title-link-placeholder");
+    actions.appendChild(placeholder);
+  }
   return actions;
 }
 
@@ -209,6 +216,10 @@ function appendEventTitleFallback(title, fallbackTitle, checklistTitleTask) {
   title.textContent = fallbackTitle;
 }
 
+function shouldReserveCalendarLinkSlot(event, source) {
+  return source === "external" && !event.allDay && !event.collapsed;
+}
+
 export function buildEventTitle(item) {
   const titleMeta = getEventTitleMeta(item);
   const { fallbackTitle, links, meetingUrl, source } = titleMeta;
@@ -217,7 +228,8 @@ export function buildEventTitle(item) {
   const hasChecklistTitle = shouldShowTaskChecklistTitle(checklistTitleTask);
   const title = document.createElement("div");
   const hasActionLinks = Boolean(meetingUrl || links.length);
-  title.className = hasActionLinks
+  const usesActionLayout = hasActionLinks || shouldReserveCalendarLinkSlot(item.event, source);
+  title.className = usesActionLayout
     ? "calendar-event-title calendar-event-title--with-actions"
     : "calendar-event-title";
   title.setAttribute("data-test-skedpal", "calendar-event-title");
@@ -234,7 +246,7 @@ export function buildEventTitle(item) {
       checklistTitleTask,
       linkGroup
     }));
-    if (hasActionLinks) {
+    if (usesActionLayout) {
       const actions = buildCalendarTitleActions(titleMeta, linkGroup);
       actions.inert = Boolean(item.event.deleted);
       title.appendChild(actions);

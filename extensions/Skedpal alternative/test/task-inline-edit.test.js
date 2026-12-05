@@ -134,6 +134,7 @@ describe("inline edit parsing guard", () => {
       }
     }
     global.document = {
+      createTextNode: (value) => Object.assign(new FakeElement("#text"), { textContent: value }),
       createElement: (tag) => {
         if (tag === "canvas") {
           return {
@@ -258,12 +259,17 @@ describe("inline edit parsing guard", () => {
     assert.ok(input);
   });
 
-  it("restores linked title markup on cancel", async () => {
+  it("restores the title link and checklist items on cancel", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"
     );
     const { state } = await import("../src/ui/state/page-state.js");
-    const task = { id: "t-cancel", title: "Link cancel", link: "https://example.com" };
+    const task = {
+      id: "t-cancel",
+      title: "Link cancel",
+      link: "https://example.com",
+      notes: "<ul><li>[ ] Check filter</li></ul>"
+    };
     state.tasksCache = [task];
 
     const card = document.createElement("div");
@@ -287,11 +293,13 @@ describe("inline edit parsing guard", () => {
 
     const input = findByTestAttr(titleEl, "task-title-inline-input");
     assert.ok(input);
+    assert.strictEqual(input.value, task.title);
     input.dispatchEvent({ type: "keydown", key: "Escape", preventDefault: () => {} });
     const restoredAnchor = findByTestAttr(titleEl, "task-title-link");
     assert.ok(restoredAnchor);
     const restoredIcon = findByTestAttr(titleEl, "task-title-link-icon");
     assert.ok(restoredIcon);
+    assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-item")?.textContent, "Check filter");
   });
 
   it("starts inline edit for plain titles without preventing default", async () => {
@@ -1006,12 +1014,12 @@ describe("inline edit parsing guard", () => {
     assert.strictEqual(titleEl.textContent, task.title);
   });
 
-  it("commits inline edit on blur when title is unchanged", async () => {
+  it("restores checklist title items on blur when the title is unchanged", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"
     );
     const { state } = await import("../src/ui/state/page-state.js");
-    const task = { id: "t-blur", title: "Blur title" };
+    const task = { id: "t-blur", title: "Blur title", notes: "<ul><li>[ ] Check water</li></ul>" };
     state.tasksCache = [task];
 
     const card = document.createElement("div");
@@ -1034,6 +1042,8 @@ describe("inline edit parsing guard", () => {
     assert.ok(input);
     input.dispatchEvent({ type: "blur" });
     assert.strictEqual(titleEl.textContent, task.title);
+    assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-item")?.textContent, "Check water");
+    assert.strictEqual(titleEl.attributes["data-skedpal-tooltip"], "Blur title: Check water");
   });
 
   it("saves changed inline titles through inline edit handlers", async () => {
@@ -1044,6 +1054,7 @@ describe("inline edit parsing guard", () => {
     const task = {
       id: "t-save-inline",
       title: "Old title",
+      notes: "<ul><li>[x] Change filter</li></ul>",
       deadline: null,
       startFrom: null,
       repeat: { type: "none" },
@@ -1086,6 +1097,11 @@ describe("inline edit parsing guard", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       assert.strictEqual(savedTasks.length, 1);
       assert.strictEqual(savedTasks[0].title, "New title");
+      assert.strictEqual(savedTasks[0].notes, task.notes);
+      const checklistItem = findByTestAttr(titleEl, "task-checklist-title-item");
+      assert.strictEqual(checklistItem?.textContent, "Change filter");
+      assert.strictEqual(checklistItem.classList.contains("task-checklist-title-item--checked"), true);
+      assert.strictEqual(titleEl.attributes["data-skedpal-tooltip"], "New title: Change filter");
       assert.strictEqual(loadCalled, 1);
     } finally {
       state.inlineTitleEditHandlers = null;

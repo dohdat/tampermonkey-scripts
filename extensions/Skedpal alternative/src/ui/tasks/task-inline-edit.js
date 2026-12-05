@@ -23,6 +23,11 @@ import { buildOpenInNewTabIcon } from "../utils.js";
 import { handleInlineTitleInputBackspace } from "./task-inline-edit-backspace.js";
 import { getPrimaryTaskLink } from "./task-links.js";
 import { getEnabledTaskLinkGroup, markTaskLinkGroup } from "./task-link-opening.js";
+import {
+  getTaskChecklistTitleText,
+  getTaskNotesTitleDisplayTask,
+  syncTaskChecklistTitleSuffix
+} from "./task-checklist-title.js";
 import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 import {
   createInlineTitleConversionPreview,
@@ -110,6 +115,9 @@ function restoreInlineTitle(titleEl, task, originalTitle) {
   delete titleEl.dataset.inlineEditingLineClamp;
   delete titleEl.dataset.inlineEditingBoxOrient;
   renderInlineTitleDisplay(titleEl, task, originalTitle);
+  const displayTask = getTaskNotesTitleDisplayTask({ ...task, title: originalTitle });
+  syncTaskChecklistTitleSuffix(titleEl, displayTask);
+  titleEl.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(displayTask));
   delete titleEl.dataset.inlineEditing;
   delete titleEl.dataset.inlineEditingTaskId;
 }

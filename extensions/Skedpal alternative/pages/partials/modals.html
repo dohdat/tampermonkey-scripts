@@ -2934,10 +2934,10 @@
                   <input type="radio" name="task-repeat-calendar-prep" value="days-before" data-test-skedpal="task-repeat-calendar-days-option" checked />
                   <span data-test-skedpal="task-repeat-calendar-window-label">Days before</span>
                 </label>
-                <label id="task-repeat-calendar-days-field" class="field repeat-calendar-window-field" data-test-skedpal="task-repeat-calendar-days-field">
-                  <span class="field-label" data-test-skedpal="task-repeat-calendar-days-label">Days</span>
-                  <input id="task-repeat-calendar-days" type="number" min="1" step="1" value="1" required class="field-input" data-test-skedpal="task-repeat-calendar-days" />
-                </label>
+                <div id="task-repeat-calendar-days-field" class="field repeat-calendar-window-field" data-test-skedpal="task-repeat-calendar-days-field">
+                  <label for="task-repeat-calendar-days" class="field-label" data-test-skedpal="task-repeat-calendar-days-label">Days</label>
+                  <input id="task-repeat-calendar-days" type="number" min="1" step="1" value="1" required class="field-input" aria-label="days before event" data-test-skedpal="task-repeat-calendar-days" />
+                </div>
                 <label class="repeat-calendar-choice" data-test-skedpal="task-repeat-calendar-immediate-choice">
                   <input type="radio" name="task-repeat-calendar-prep" value="right-before" data-test-skedpal="task-repeat-calendar-immediate-option" />
                   <span data-test-skedpal="task-repeat-calendar-immediate-label">Right before the event</span>

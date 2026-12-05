@@ -1873,7 +1873,7 @@ describe("calendar render", () => {
     assert.strictEqual(titleActions[0].children.length, 1);
   });
 
-  it("strips UID from titles without links", async () => {
+  it("strips UID and reserves the action slot on a timed external event without a link", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 15, 0, 0);
     const end = new Date(2026, 0, 6, 16, 0, 0);
@@ -1903,6 +1903,13 @@ describe("calendar render", () => {
     const titleText = findByTestId(events[0], "calendar-event-title-text");
     assert.strictEqual(titleText.length, 1);
     assert.strictEqual(titleText[0].textContent, "Focus time");
+    const [title] = findByTestId(events[0], "calendar-event-title");
+    assert.ok(title.className.includes("calendar-event-title--with-actions"));
+    const [slot] = findByTestId(title, "calendar-event-title-link-placeholder");
+    assert.strictEqual(slot.tagName, "SPAN");
+    assert.ok(slot.className.includes("invisible"));
+    assert.strictEqual(slot.attributes["aria-hidden"], "true");
+    assert.strictEqual(findByTestId(title, "calendar-event-title-link").length, 0);
     const videoIcons = findByTestId(events[0], "calendar-event-video-icon");
     assert.strictEqual(videoIcons.length, 0);
   });

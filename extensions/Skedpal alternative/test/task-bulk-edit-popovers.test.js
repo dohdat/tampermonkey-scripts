@@ -101,6 +101,8 @@ class FakeElement {
     this.dispatchEvent({ ...event, type, target: event.target || this, bubbles: true });
   }
 
+  click() { this.trigger("click"); }
+
   focus() {
     this.focusCalls += 1;
   }
@@ -433,13 +435,15 @@ describe("task bulk edit popovers", () => {
     );
   });
 
-  it("opens Calendar pattern from More with previews and can undo a pending choice", () => {
+  it("searches Calendar patterns below Task batch and can undo a pending choice", () => {
     const nodes = buildNodes();
     const select = new FakeElement("select");
     select.appendChild(createOption("", "Keep"));
     select.appendChild(createOption("none", "None"));
     select.appendChild(createOption("meeting-prep", "Meeting prep"));
     nodes.calendarPatternInput = select;
+    nodes.taskBatchInput = new FakeElement("select");
+    appendField(nodes.banner, "task-bulk-edit-task-batch-field", nodes.taskBatchInput);
     appendField(nodes.banner, "task-bulk-edit-calendar-pattern-field", select);
     ensureBulkEditPopoverUi(nodes);
     resetBulkEditFieldPills(nodes);
@@ -449,9 +453,16 @@ describe("task bulk edit popovers", () => {
     const morePanel = nodes.banner.querySelector('[data-test-skedpal="task-bulk-edit-more-panel"]');
     const trigger = morePanel.querySelector('[data-test-skedpal="task-bulk-edit-calendar-pattern-trigger"]');
     const panel = morePanel.querySelector('[data-test-skedpal="task-bulk-edit-calendar-pattern-panel"]');
+    const search = panel.querySelector("[data-bulk-edit-select-search]");
+    const empty = panel.querySelector("[data-bulk-edit-select-empty]");
+    assert.deepStrictEqual(morePanel.children.map((child) =>
+      child.dataset.bulkEditPopover || child.getAttribute("data-test-skedpal")
+    ), ["task-bulk-edit-move-to-field", "timeMap", "taskBatch", "calendarPattern", "task-bulk-edit-footer-actions"]);
     more.trigger("click");
     trigger.trigger("click");
     assert.strictEqual(panel.classList.contains("hidden"), false);
+    assert.strictEqual(search.getAttribute("aria-label"), "Search patterns");
+    assert.strictEqual(search.focusCalls, 1);
     const [keep, none, meetingPrep] = panel.querySelectorAll("[data-bulk-edit-select-option]");
     assert.strictEqual(keep.getAttribute("aria-pressed"), "true");
     assert.strictEqual(none.textContent, "None");
@@ -459,9 +470,20 @@ describe("task bulk edit popovers", () => {
       meetingPrep.querySelector(".task-calendar-pattern-preview").getAttribute("data-calendar-pattern"),
       "meeting-prep"
     );
-    none.trigger("keydown", { key: "ArrowDown" });
+    search.value = "not a pattern";
+    search.trigger("input");
+    search.trigger("keydown", { key: "ArrowDown" });
+    assert.strictEqual(empty.classList.contains("hidden"), false);
+    assert.strictEqual(meetingPrep.hidden, true);
+
+    search.value = "MEETING";
+    search.trigger("input");
+    search.trigger("keydown", { key: "ArrowDown" });
+    assert.strictEqual(empty.classList.contains("hidden"), true);
+    assert.strictEqual(keep.hidden, true);
+    assert.strictEqual(none.hidden, true);
     assert.strictEqual(meetingPrep.focusCalls, 1);
-    meetingPrep.trigger("click");
+    search.trigger("keydown", { key: "Enter" });
     assert.strictEqual(select.value, "meeting-prep");
     assert.strictEqual(morePanel.classList.contains("hidden"), true);
     assert.strictEqual(more.focusCalls, 1);
@@ -469,7 +491,8 @@ describe("task bulk edit popovers", () => {
 
     more.trigger("click");
     trigger.trigger("click");
-    keep.trigger("click");
+    assert.strictEqual(search.value, "");
+    panel.querySelector("[data-bulk-edit-select-option]").trigger("click");
     assert.strictEqual(select.value, "");
     assert.strictEqual(trigger.querySelector(".task-bulk-edit-pill__label").textContent, "Calendar pattern");
     cleanup();

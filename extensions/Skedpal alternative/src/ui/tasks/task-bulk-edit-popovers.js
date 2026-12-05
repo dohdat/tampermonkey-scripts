@@ -28,7 +28,10 @@ import {
 import { closeBulkEditMovePopover } from "./task-bulk-edit-move-ui.js";
 import { setupTaskDurationControls } from "./task-duration-listeners.js";
 import { FIELD_DEFS, MORE_FIELD_KEYS } from "./task-bulk-edit-popover-fields.js";
-import { ensureBulkEditSelectOptionList } from "./task-bulk-edit-select-options.js";
+import {
+  ensureBulkEditSelectOptionList, getBulkEditSelectSearch,
+  handleBulkEditSelectSearchKeydown, resetBulkEditSelectSearch, scheduleBulkEditSelectSearch
+} from "./task-bulk-edit-select-options.js";
 
 const BULK_EDIT_VALUE_SEPARATOR = " \u00b7 ";
 
@@ -270,12 +273,12 @@ function ensureBulkEditMoreMenu(nodes) {
     }
   }
   const panel = getMorePanel(nodes);
+  appendToMorePanel(panel, nodes.moveToTrigger?.closest?.('[data-test-skedpal="task-bulk-edit-move-to-field"]'));
   FIELD_DEFS.forEach((def) => {
     if (MORE_FIELD_KEYS.has(def.key) && def.key !== "reminder") {
       appendToMorePanel(panel, getPopoverWrapper(nodes, def));
     }
   });
-  appendToMorePanel(panel, nodes.moveToTrigger?.closest?.('[data-test-skedpal="task-bulk-edit-move-to-field"]'));
   appendToMorePanel(panel, nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-footer-actions"]'));
   const holdIcon = nodes.banner.querySelector?.('[data-test-skedpal="task-bulk-edit-hold-icon"]');
   if (holdIcon) {holdIcon.innerHTML = holdIconSvg;}
@@ -319,7 +322,10 @@ export function ensureBulkEditPopoverUi(nodes) {
 function setBulkEditFieldPopoverOpen(nodes, def, isOpen) {
   const panel = getPopoverPanel(nodes, def);
   const trigger = getPopoverTrigger(nodes, def);
-  if (panel && trigger) {setDropdownOpen(panel, trigger, isOpen);}
+  if (!panel || !trigger) {return;}
+  setDropdownOpen(panel, trigger, isOpen);
+  if (isOpen) {getBulkEditSelectSearch(panel)?.focus?.({ preventScroll: true });}
+  else {resetBulkEditSelectSearch(panel);}
 }
 
 export function closeBulkEditNestedFieldPopovers(nodes) {
@@ -352,6 +358,7 @@ export function focusBulkEditFieldPill(nodes, fieldKey = "") {
   const trigger = getPopoverTrigger(nodes, def);
   if (!trigger) {return false;}
   openBulkEditFieldPopover(nodes, def);
+  if (def.searchPrompt) {return true;}
   const input = nodes?.[def.inputKey];
   if (typeof input?.focus === "function") {
     input.focus({ preventScroll: true });
@@ -418,6 +425,22 @@ function addBulkEditFieldListener(cleanupFns, element, type, handler) {
   if (!element) {return;}
   element.addEventListener(type, handler);
   cleanupFns.push(() => element.removeEventListener(type, handler));
+}
+
+function handleMoreFieldKeydown(nodes, event) {
+  const key = event.target?.closest?.("[data-bulk-edit-popover]")?.dataset.bulkEditPopover;
+  const navigable = key === "reminder" || key === "calendarPattern";
+  if (!MORE_FIELD_KEYS.has(key) || (!navigable && event.key !== "Escape")) {return;}
+  const def = FIELD_DEFS.find((candidate) => candidate.key === key);
+  const panel = getPopoverPanel(nodes, def);
+  const optionSelector = key === "reminder" ? "[data-bulk-edit-reminder-option]" : "[data-bulk-edit-select-option]";
+  const options = panel?.querySelectorAll?.(optionSelector) || [];
+  if (handleBulkEditSelectSearchKeydown(event, panel, options)) {return;}
+  handleDropdownKeydown(event, {
+    trigger: getPopoverTrigger(nodes, def),
+    options,
+    close: () => setBulkEditFieldPopoverOpen(nodes, def, false)
+  });
 }
 
 export function setupBulkEditFieldControlListeners(nodes) {
@@ -498,6 +521,7 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
   const openDatePickerForInputFn = options.openDatePickerForInputFn || openDatePickerForInput;
 
   function handleBannerClick(event) {
+    if (event.target?.dataset?.bulkEditSelectSearch) {return;}
     if (handleMoreTriggerClick(nodes, event)) {return;}
     if (handleTriggerClick(nodes, event)) {return;}
     const reminder = event.target?.closest?.("[data-bulk-edit-reminder-option]");
@@ -520,22 +544,15 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
     syncBulkEditFieldPills(nodes);
   }
 
-  function handleBannerInput() {
+  function handleBannerInput(event) {
+    if (event.target?.dataset?.bulkEditSelectSearch) {
+      scheduleBulkEditSelectSearch(event.target);
+      return;
+    }
     syncBulkEditFieldPills(nodes);
   }
 
-  function handleMoreFieldKeydown(event) {
-    const key = event.target?.closest?.("[data-bulk-edit-popover]")?.dataset.bulkEditPopover;
-    const navigable = key === "reminder" || key === "calendarPattern";
-    if (!MORE_FIELD_KEYS.has(key) || (!navigable && event.key !== "Escape")) {return;}
-    const def = FIELD_DEFS.find((candidate) => candidate.key === key);
-    const optionSelector = key === "reminder" ? "[data-bulk-edit-reminder-option]" : "[data-bulk-edit-select-option]";
-    handleDropdownKeydown(event, {
-      trigger: getPopoverTrigger(nodes, def),
-      options: getPopoverPanel(nodes, def)?.querySelectorAll?.(optionSelector) || [],
-      close: () => setBulkEditFieldPopoverOpen(nodes, def, false)
-    });
-  }
+  function handleBannerKeydown(event) { handleMoreFieldKeydown(nodes, event); }
 
   function handleDocumentMouseDown(event) {
     if (shouldKeepPopoverOpen(event?.target)) {return;}
@@ -543,7 +560,7 @@ export function setupBulkEditPopoverListeners(nodes, options = {}) {
   }
 
   nodes?.banner?.addEventListener?.("click", handleBannerClick);
-  addBulkEditFieldListener(cleanupFns, nodes?.banner, "keydown", handleMoreFieldKeydown);
+  addBulkEditFieldListener(cleanupFns, nodes?.banner, "keydown", handleBannerKeydown);
   nodes?.banner?.addEventListener?.("input", handleBannerInput);
   nodes?.banner?.addEventListener?.("change", handleBannerInput);
   document.addEventListener("mousedown", handleDocumentMouseDown);

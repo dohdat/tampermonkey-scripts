@@ -939,7 +939,7 @@ ResizeCodexSkillView(view) {
             GuiControlGet, listPosition, CodexSkillSettings:Pos, % view.list
             actionsY := listPositionY + height + 10
             for _, button in [view.sectionActionButton, view.addSectionButton, view.addDividerButton, view.renameSectionButton
-                , view.moveUpButton, view.moveDownButton, view.deleteButton, view.doneButton]
+                , view.moveUpButton, view.moveDownButton, view.deleteButton]
                 GuiControl, CodexSkillSettings:Move, %button%, % "y" actionsY
             if (view.shown)
                 Gui, CodexSkillSettings:Show, AutoSize NA
@@ -1051,7 +1051,7 @@ DrawCodexSkillPickerButton(view, control, dc, rect, state) {
     settingsAction := control = view.addTab || (view.gui = "CodexSkillSettings" && view.icons.HasKey(control))
     restingFill := settingsAction ? (disabled ? 0x413932 : 0x4A4036) : surface
     autoEnterOn := control = view.pressEnterButton && CodexSkillPicker.pressEnter
-    if (control = view.doneButton || autoEnterOn)
+    if (autoEnterOn)
         fill := hovered || focused ? 0x88735F : 0x665443
     else
         fill := hovered ? (deleting ? 0x584468 : 0x705B45) : (activeTab || focused ? 0x5A4B3D : restingFill)
@@ -1150,18 +1150,17 @@ ShowCodexSkillSettings() {
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w23 h30 hwndmoveUpButton gMoveCodexSkillUp, Move up
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w23 h30 hwndmoveDownButton gMoveCodexSkillDown, Move down
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w24 h30 hwnddeleteButton gDeleteSelectedCodexSkill, Delete skill
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x312 yp w30 h30 hwnddoneButton gCloseCodexSkillSettings, Done
 
     settings := {gui: "CodexSkillSettings", window: window, titleBar: titleBar, search: search, list: list, visible: []
         , inSectionsView: picker.activeSection != 0, sectionsTab: sectionsTab, allTab: allTab
         , sectionActionButton: sectionActionButton, moveUpButton: moveUpButton, moveDownButton: moveDownButton
         , deleteButton: deleteButton, addSectionButton: addSectionButton, addDividerButton: addDividerButton, renameSectionButton: renameSectionButton
-        , doneButton: doneButton, pressEnterButton: pressEnterButton
+        , pressEnterButton: pressEnterButton
         , buttons: [pressEnterButton, closeButton, sectionsTab, allTab, sectionActionButton, addSectionButton, addDividerButton
-            , renameSectionButton, moveUpButton, moveDownButton, deleteButton, doneButton]
+            , renameSectionButton, moveUpButton, moveDownButton, deleteButton]
         , icons: Object(sectionActionButton, "", renameSectionButton, Chr(0xE70F)
             , moveUpButton, Chr(0xE74A), moveDownButton, Chr(0xE74B), deleteButton, Chr(0xE74D)
-            , doneButton, Chr(0xE73E), closeButton, Chr(0xE8BB), pressEnterButton, Chr(0x21B5))}
+            , closeButton, Chr(0xE8BB), pressEnterButton, Chr(0x21B5))}
     ClearCodexSkillButtonHover(picker)
     ClearCodexSkillPickerRowHover(picker)
     picker.settings := settings

@@ -163,7 +163,7 @@ describe("tooltip controller", () => {
       timerQueue.clear();
       pending.forEach(([, handler]) => handler());
     };
-    const tooltipModule = await import(`../src/ui/tooltip.js?test=${Date.now()}`);
+    const tooltipModule = await import("../src/ui/tooltip.js");
     cleanupTooltipController = tooltipModule.cleanupTooltipController;
     initTooltipController = () => tooltipModule.initTooltipController(renderer.create);
     dismissTooltipUntilInteraction = tooltipModule.dismissTooltipUntilInteraction;
@@ -532,6 +532,29 @@ describe("tooltip controller", () => {
     assert.strictEqual(renderer.visible, false);
   });
 
+  it("suppresses the task title tooltip until inline editing ends", () => {
+    initTooltipController();
+    const title = document.createElement("div");
+    const input = document.createElement("input");
+    title.setAttribute("data-skedpal-tooltip", "Install the stairs guard rail");
+    title.dataset.inlineEditing = "true";
+    title.appendChild(input);
+    document.body.appendChild(title);
+
+    document._movePointer(input);
+    flushTimers();
+    assert.strictEqual(renderer.visible, false);
+    document._focusWithKeyboard(input);
+    assert.strictEqual(renderer.visible, false);
+
+    delete title.dataset.inlineEditing;
+    input.remove();
+    document._movePointer(title);
+    flushTimers();
+    assert.strictEqual(renderer.visible, true);
+    assert.strictEqual(renderer.content, "Install the stairs guard rail");
+  });
+
   it("skips tooltip rendering inside an ignored container", () => {
     initTooltipController();
     const container = global.document.createElement("div");
@@ -885,7 +908,7 @@ describe("tooltip controller", () => {
     };
     global.window = createWindowStub();
 
-    const tooltipModule = await import(`../src/ui/tooltip.js?empty=${Date.now()}`);
+    const tooltipModule = await import("../src/ui/tooltip.js");
     const cleanup = tooltipModule.initTooltipController(renderer.create);
 
     assert.strictEqual(typeof cleanup, "function");

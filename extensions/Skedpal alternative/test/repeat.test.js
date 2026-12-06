@@ -193,7 +193,7 @@ describe("repeat utils", () => {
       "task-repeat-calendar-option", "repeat-interval-label", "task-repeat-calendar-prep-pane",
       "task-repeat-calendar-section", "task-repeat-calendar-match-mode", "task-repeat-calendar-event-field",
       "task-repeat-calendar-series", "task-repeat-calendar-title-fields", "task-repeat-calendar-source",
-      "task-repeat-calendar-title", "task-repeat-calendar-title-menu", "task-repeat-calendar-upcoming",
+      "task-repeat-calendar-title", "task-repeat-calendar-title-clear", "task-repeat-calendar-title-menu", "task-repeat-calendar-upcoming",
       "task-repeat-calendar-upcoming-status", "task-repeat-calendar-preview", "task-repeat-calendar-preview-status",
       "task-repeat-calendar-preview-list", "task-repeat-calendar-timing",
       "task-repeat-calendar-days-option", "task-repeat-calendar-immediate-option", "task-repeat-calendar-days-field",
@@ -226,6 +226,7 @@ describe("repeat utils", () => {
     daysField.appendChild(days);
     const mode = fields.get("task-repeat-calendar-match-mode");
     const title = fields.get("task-repeat-calendar-title");
+    const clearTitle = fields.get("task-repeat-calendar-title-clear");
     const titleKey = (key) => title._handlers.keydown({ key, preventDefault() {}, stopPropagation() {} });
     const previewStatus = fields.get("task-repeat-calendar-preview-status");
     const earlier = new Date(Date.now() - 3_600_000).toISOString();
@@ -395,8 +396,14 @@ describe("repeat utils", () => {
       assert.equal(preview.children.length, 1);
       assert.match(preview.children[0].textContent, /Sprint Demos$/);
       assert.doesNotMatch(preview.children[0].textContent, /UID|https:\/\//);
-      title.value = "";
-      title._handlers.input();
+      title._handlers.blur();
+      clearTitle._handlers.click();
+      assert.equal(title.value, "");
+      assert.equal(title._focused, true);
+      assert.equal(title.attributes["aria-expanded"], "true");
+      assert.equal(domRefs.repeatModalSaveBtn.disabled, true);
+      assert.equal(canSaveCalendarRepeat(repeatStore.repeatState), false);
+      assert.deepEqual(suggestions.children.map(({ textContent }) => textContent), ["Demo", suggestion.textContent, "[Cisco] QE Sync"]);
       const selectedOption = suggestions.children[0];
       const optionTarget = { closest: () => selectedOption };
       let retainedFocus = false;
@@ -481,6 +488,7 @@ describe("repeat utils", () => {
     assert.equal(days.parentNode, daysField);
     assert.equal(increaseDays._handlers.click, undefined);
     assert.equal(decreaseDays._handlers.click, undefined);
+    assert.equal(clearTitle._handlers.click, undefined);
   });
 
   beforeEach(() => {

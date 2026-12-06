@@ -1,4 +1,5 @@
 import { INDEX_NOT_FOUND } from "../constants.js";
+import { hideActiveTooltip } from "../tooltip.js";
 
 function findDescendantByTestId(root, testId) {
   if (!root || !testId) {return null;}
@@ -45,6 +46,7 @@ function syncInlineTitleAuxiliaryVisibility(row, isEditing) {
 }
 
 export function setInlineTitleRowEditing(titleEl, isEditing) {
+  if (isEditing) {hideActiveTooltip();}
   const row = titleEl?.closest?.(".task-title-row");
   if (!row) {return;}
   const shouldEdit = Boolean(isEditing);

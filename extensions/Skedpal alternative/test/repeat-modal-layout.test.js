@@ -76,11 +76,35 @@ describe("custom recurrence modal layout", () => {
     assert.match(styles, /#repeat-modal:has\(#task-repeat-calendar-section:not\(\.hidden\)\) :is\(\s*#task-repeat-interval,\.task-repeat-number-wrap:has\(#task-repeat-interval\)\s*\)\{visibility:hidden\}/);
     assert.doesNotMatch(styles, /#repeat-modal:has\(#task-repeat-calendar-section:not\(\.hidden\)\) .task-form-properties/);
     assert.match(styles, /#repeat-modal \[data-test-skedpal="task-repeat-calendar-title-fields"\]:not\(\.hidden\)\{margin-top:0\}/);
-    assert.match(styles, /--repeat-calendar-control-offset:calc\(var\(--repeat-interval-width\) \+ var\(--repeat-inline-gap\)\)/);
-    assert.match(styles, /\.repeat-calendar-source \.field:not\(\.hidden\)>:not\(\.field-label,\.sr-only\)\{\s*margin-inline-start:var\(--repeat-calendar-control-offset\)/);
     assert.match(schedule, /data-test-skedpal="task-repeat-calendar-source">\s*<button[^>]+><selectedcontent data-test-skedpal="task-repeat-calendar-source-native-label"/);
     assert.match(schedule, /data-test-skedpal="task-repeat-calendar-match-mode">\s*<button[^>]+><selectedcontent data-test-skedpal="task-repeat-calendar-match-mode-native-label"/);
     assert.match(styles, /\.repeat-calendar-source selectedcontent,\s*\.task-detail-select selectedcontent\{[^}]*text-overflow:ellipsis/);
+  });
+
+  it("aligns calendar event selectors with other recurrence fields", () => {
+    const markup = readRepeatModal("index.html");
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    assert.match(markup, /class="task-form-property-group repeat-calendar-pane repeat-calendar-source"/);
+    assert.match(markup, /class="task-form-property-group repeat-mode-options hidden" data-test-skedpal="task-repeat-calendar-title-fields"/);
+    assert.doesNotMatch(styles, /\.repeat-calendar-source \.field[^{}]*\{/);
+  });
+
+  it("puts the title label above an input spanning the Schedule column", () => {
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    assert.match(styles, /#repeat-modal \[data-test-skedpal="task-repeat-calendar-title-field"\]\{grid-template-columns:minmax\(0,1fr\)\}/);
+  });
+
+  it("keeps the clear button inside the title input controls and hides it when empty", () => {
+    const markup = readRepeatModal("index.html");
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    assert.match(markup, /id="task-repeat-calendar-title" class="field-input field-input--clearable"[^>]*>\s*<button type="button"[^>]*aria-label="Clear event title" data-test-skedpal="task-repeat-calendar-title-clear"/);
+    assert.match(styles, /\.repeat-calendar-title-controls>\.field-input:placeholder-shown\+\.field-clear-btn\{display:none\}/);
+  });
+
+  it("gives long event suggestions room to wrap at regular weight", () => {
+    const styles = readFileSync(new URL("../styles/tailwind.input.css", import.meta.url), "utf8");
+    assert.match(styles, /#repeat-modal \.repeat-calendar-title-menu:popover-open\{[^}]*width:min\(max\(var\(--size-360px\),anchor-size\(width\)\),100%\)/);
+    assert.match(styles, /#repeat-modal \.repeat-calendar-title-menu \.priority-dropdown__option\{[^}]*font-weight:normal;white-space:normal;overflow-wrap:anywhere/);
   });
 
   it("shares the compact repeat unit width across modes and select types", () => {

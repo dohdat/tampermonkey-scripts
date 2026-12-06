@@ -141,7 +141,7 @@ function allowsTooltipPayload(element) {
 function readTooltipPayload(element) {
   if (!isElementLike(element)) {return null;}
   migrateNativeTitle(element);
-  if (hasIgnoredTooltipAncestor(element)) {return null;}
+  if (element.dataset?.inlineEditing === "true" || hasIgnoredTooltipAncestor(element)) {return null;}
   const explicit = normalizeTooltipText(element.getAttribute("data-skedpal-tooltip"));
   const migratedTitle = normalizeTooltipText(element.getAttribute(UI_TOOLTIP_LEGACY_TITLE_ATTR));
   const ariaLabel = normalizeTooltipText(element.getAttribute("aria-label"));

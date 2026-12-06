@@ -37,6 +37,7 @@ function getControls() {
     titleFields: find("task-repeat-calendar-title-fields"),
     calendar: find("task-repeat-calendar-source"),
     title: find("task-repeat-calendar-title"),
+    titleClear: find("task-repeat-calendar-title-clear"),
     titleMenu: find("task-repeat-calendar-title-menu"),
     upcoming: find("task-repeat-calendar-upcoming"),
     upcomingStatus: find("task-repeat-calendar-upcoming-status"),
@@ -404,7 +405,7 @@ export function registerCalendarRepeatHandlers() {
     wrapClassName: "task-repeat-number-wrap"
   });
   const picker = registerCalendarTitlePicker({
-    input: controls.title, menu: controls.titleMenu, list: controls.upcoming,
+    input: controls.title, clearButton: controls.titleClear, menu: controls.titleMenu, list: controls.upcoming,
     status: controls.upcomingStatus, getSuggestions: getTitleSuggestions, onTitleChange: changeTitle
   });
   titlePicker = picker;

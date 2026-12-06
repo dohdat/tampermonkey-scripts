@@ -27,7 +27,7 @@ function getUniqueEventNames(eventNames) {
   return [...names.values()];
 }
 
-function bindTitlePickerEvents(input, list, picker) {
+function bindTitlePickerEvents({ input, list, clearButton }, picker) {
   function handleKeydown(event) {
     if (event.isComposing) {return;}
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -60,16 +60,23 @@ function bindTitlePickerEvents(input, list, picker) {
     if (option) {picker.select(option);}
   }
 
+  function clearTitle() {
+    input.value = "";
+    picker.handleInput();
+    input.focus();
+  }
+
   const handlers = [
     [input, "focus", picker.show], [input, "click", picker.show], [input, "blur", picker.close],
     [input, "input", picker.handleInput], [input, "keydown", handleKeydown],
-    [list, "mousedown", keepInputFocused], [list, "click", handleClick]
+    [list, "mousedown", keepInputFocused], [list, "click", handleClick],
+    [clearButton, "click", clearTitle]
   ];
   handlers.forEach(([node, event, handler]) => node.addEventListener(event, handler));
   return () => handlers.forEach(([node, event, handler]) => node.removeEventListener(event, handler));
 }
 
-export function registerCalendarTitlePicker({ input, menu, list, status, getSuggestions, onTitleChange }) {
+export function registerCalendarTitlePicker({ input, clearButton, menu, list, status, getSuggestions, onTitleChange }) {
   const cleanupPopover = setupAnchoredDropdown(menu);
   let open = false, activeIndex = INDEX_NOT_FOUND;
 
@@ -128,7 +135,7 @@ export function registerCalendarTitlePicker({ input, menu, list, status, getSugg
     return true;
   }
 
-  const cleanupEvents = bindTitlePickerEvents(input, list, {
+  const cleanupEvents = bindTitlePickerEvents({ input, list, clearButton }, {
     show, close, handleInput, select, moveActiveOption,
     getActiveOption: () => list.children[activeIndex], isOpen: () => open
   });

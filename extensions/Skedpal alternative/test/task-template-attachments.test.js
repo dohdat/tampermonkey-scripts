@@ -259,7 +259,9 @@ describe("task template attachment paste", () => {
     openTemplateAttachmentPicker("tpl-picker", "tpl-sub-picker");
     const input = global.document.body.children[0];
     assert.strictEqual(input.type, "file");
-    assert.strictEqual(input.accept, "image/*");
+    assert.ok(input.accept.includes("image/*"));
+    assert.ok(input.accept.includes("video/*"));
+    assert.ok(input.accept.includes("application/pdf"));
     assert.strictEqual(input.multiple, true);
     assert.strictEqual(input.clickCount, 1);
     assert.strictEqual(typeof input.listeners.change, "function");

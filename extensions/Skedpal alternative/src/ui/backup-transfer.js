@@ -1,4 +1,9 @@
 import { JSON_INDENT } from "../constants.js";
+import {
+  getTaskAttachmentFileType,
+  isImageAttachment,
+  readAttachmentDataUrl
+} from "../data/task-attachment-files.js";
 
 function normalizeArray(value) {
   return Array.isArray(value) ? value : [];
@@ -17,8 +22,19 @@ function normalizeSnapshot(value) {
   };
 }
 
-export function buildBackupExportPayload(snapshot) {
-  return JSON.stringify(normalizeSnapshot(snapshot), null, JSON_INDENT);
+export async function buildBackupExportPayload(snapshot) {
+  const normalized = normalizeSnapshot(snapshot);
+  const taskImages = [];
+  for (const attachment of normalized.taskImages) {
+    if (!(attachment?.blob instanceof Blob)) {
+      taskImages.push(attachment);
+      continue;
+    }
+    const { blob, ...record } = attachment;
+    const dataUrl = await readAttachmentDataUrl(blob);
+    taskImages.push({ ...record, dataUrl });
+  }
+  return JSON.stringify({ ...normalized, taskImages }, null, JSON_INDENT);
 }
 
 export function parseBackupImportJson(text) {
@@ -29,4 +45,19 @@ export function parseBackupImportJson(text) {
     throw new Error("Invalid JSON backup file.");
   }
   return normalizeSnapshot(parsed);
+}
+
+export async function hydrateBackupAttachments(snapshot) {
+  const taskImages = [];
+  for (const attachment of snapshot.taskImages) {
+    const type = getTaskAttachmentFileType(attachment);
+    if (!type || isImageAttachment(attachment) || !attachment?.dataUrl?.startsWith?.(`data:${type};base64,`)) {
+      taskImages.push(attachment);
+      continue;
+    }
+    const { dataUrl, ...record } = attachment;
+    const response = await fetch(dataUrl);
+    taskImages.push({ ...record, type, blob: await response.blob() });
+  }
+  return { ...snapshot, taskImages };
 }

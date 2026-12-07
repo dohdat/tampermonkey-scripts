@@ -131,16 +131,63 @@ Describe 'Druva tray retries' {
             }
             [pscustomobject]@{ Status = 'Active' }
         }
-        function Use-DruvaMenu($Label, [switch] $Invoke) {
+        function Use-DruvaMenu($Label, [switch] $Invoke, $ReadOnlyLabel) {
             if ($Label -ne 'Pause Backup' -or !$Invoke) { throw 'Unexpected tray action.' }
             $script:attempts++
             if ($script:attempts -eq 1) { throw 'Could not find the Druva tray menu.' }
             $true
         }
 
-        (Invoke-DruvaPause) | Should Be $script:confirmedAt
+        $pause = Invoke-DruvaPause
+        $pause.PausedAt | Should Be $script:confirmedAt
+        $pause.AlreadyPaused | Should Be $false
         $script:attempts | Should Be 2
         ($script:delays -join ',') | Should Be '1000,350'
+    }
+
+    It 'recognizes an existing pause from the first tray menu when the log is unavailable' {
+        $script:attempts = 0
+        function Get-Date { [datetime] '2026-12-02T10:00:00' }
+        function Get-BackupLogState { [pscustomobject]@{ Status = 'Unknown' } }
+        function Start-Sleep { throw 'Unexpected retry.' }
+        function Use-DruvaMenu($Label, [switch] $Invoke, $ReadOnlyLabel) {
+            $script:attempts++
+            if ($Label -eq 'Pause Backup' -and $Invoke -and $ReadOnlyLabel -eq 'Resume Backup') {
+                [pscustomobject]@{ Label = 'Resume Backup' }
+            }
+        }
+
+        $pause = Invoke-DruvaPause
+        $pause.AlreadyPaused | Should Be $true
+        $pause.PausedAt | Should BeNullOrEmpty
+        $script:attempts | Should Be 1
+    }
+
+    It 'waits for a delayed log update after sending one pause command' {
+        $script:pauseCount = 0
+        $script:clock = [datetime] '2026-12-02T10:00:00'
+        $script:confirmedAt = $script:clock.AddSeconds(3)
+        function Get-Date { $script:clock }
+        function Start-Sleep([int] $Seconds, [int] $Milliseconds) {
+            $script:clock = $script:clock.AddSeconds($Seconds).AddMilliseconds($Milliseconds)
+        }
+        function Get-BackupLogState {
+            if ($script:clock -ge $script:confirmedAt) {
+                return [pscustomobject]@{ Status = 'Paused'; PausedAt = $script:confirmedAt }
+            }
+            [pscustomobject]@{ Status = 'Active' }
+        }
+        function Use-DruvaMenu($Label, [switch] $Invoke, $ReadOnlyLabel) {
+            if ($Label -eq 'Pause Backup' -and $Invoke) {
+                $script:pauseCount++
+                return [pscustomobject]@{ Label = 'Pause Backup' }
+            }
+        }
+
+        $pause = Invoke-DruvaPause
+        $pause.PausedAt | Should Be $script:confirmedAt
+        $pause.AlreadyPaused | Should Be $false
+        $script:pauseCount | Should Be 1
     }
 
     It 'leaves the backup running if the overnight window opens while the tray is unavailable' {
@@ -149,7 +196,7 @@ Describe 'Druva tray retries' {
         function Get-Date { $script:clock }
         function Get-BackupLogState { [pscustomobject]@{ Status = 'Active' } }
         function Start-Sleep([int] $Seconds) { $script:clock = $script:clock.AddSeconds($Seconds) }
-        function Use-DruvaMenu($Label, [switch] $Invoke) {
+        function Use-DruvaMenu($Label, [switch] $Invoke, $ReadOnlyLabel) {
             $script:attempts++
             throw 'The Windows system tray is unavailable.'
         }
@@ -166,18 +213,20 @@ Describe 'Scheduled pause cycle' {
         $script:clock = [datetime] '2026-12-02T07:03:00'
         $script:logStatus = 'Active'
         $script:pauseCount = 0
+        $script:trayChecks = 0
 
         function Get-Date { return $script:clock }
         function Get-BackupLogState { return [pscustomobject]@{ Status = $script:logStatus; Version = 'fixture' } }
         function Read-ScheduleState { return $script:testState }
         function Save-ScheduleState($State) { $script:testState = $State }
         function Set-BackupCheckTrigger($Time) { $script:scheduledCheck = $Time }
-        function Use-DruvaMenu($Label, [switch] $Invoke) {
+        function Use-DruvaMenu($Label, [switch] $Invoke, $ReadOnlyLabel) {
+            $script:trayChecks++
             if ($Invoke) {
                 if ($Label -ne 'Pause Backup') { throw "Unexpected tray action $Label" }
                 $script:pauseCount++
             }
-            return $true
+            return [pscustomobject]@{ Label = $Label }
         }
 
         Run-BackupSchedule
@@ -188,8 +237,16 @@ Describe 'Scheduled pause cycle' {
 
         $script:clock = [datetime] '2026-12-02T10:00:00'
         $script:logStatus = 'Paused'
+        $checksAfterPause = $script:trayChecks
         Run-BackupSchedule
         $script:pauseCount | Should Be 1
+
+        $script:clock = [datetime] '2026-12-02T19:05:00'
+        Run-BackupSchedule
+        $script:trayChecks | Should Be $checksAfterPause
+        $script:testState.LastResult | Should Be 'Waiting for the current pause to expire.'
+        ([datetime] $script:testState.LastPausedAt) | Should Be ([datetime] '2026-12-02T07:03:00')
+        $script:scheduledCheck | Should Be ([datetime] '2026-12-02T21:05:00')
 
         $script:clock = [datetime] '2026-12-02T19:05:00'
         $script:logStatus = 'Active'

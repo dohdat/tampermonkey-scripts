@@ -1,4 +1,9 @@
+import { TASK_ATTACHMENT_FILE_ACCEPT } from "../core/constants.js";
 import {
+  TASK_FILE_ATTACH_ERROR_LABEL,
+  TASK_FILE_ATTACH_LABEL,
+  TASK_FILE_ATTACH_PARTIAL_LABEL,
+  TASK_FILE_ATTACHING_LABEL,
   TASK_IMAGE_ATTACH_ERROR_LABEL,
   TASK_IMAGE_ATTACH_SUCCESS_LABEL,
   TASK_IMAGE_ATTACHING_LABEL,
@@ -15,6 +20,7 @@ import {
 } from "./tasks/task-images.js";
 import { resolveClipboardImageFiles } from "./tasks/task-image-paste.js";
 import {
+  attachTemplateFiles,
   attachTemplateImages,
   removeAllTemplateImageAttachments,
   removeTemplateImageAttachment
@@ -118,7 +124,7 @@ export function buildTemplateAttachmentCountButton({ templateId, subtaskId = "",
 
 export function buildTemplateAttachImageButton(templateId, subtaskId = "") {
   return buildTemplateActionButton({
-    label: "Attach image",
+    label: TASK_FILE_ATTACH_LABEL,
     iconSvg: paperclipIconSvg,
     dataset: { templateAttachImage: templateId, templateAttachmentSubtask: subtaskId },
     testId: subtaskId ? "task-template-subtask-attach-image" : "task-template-attach-image"
@@ -185,19 +191,20 @@ function handleTemplateAttachmentFileChange(event) {
     templateAttachmentInput.value = "";
   }
   if (!target || !files.length) {return;}
-  showNotificationBanner(TASK_IMAGE_ATTACHING_LABEL, { autoHideMs: 0 });
-  void attachTemplateImages(target.templateId, target.subtaskId, files)
-    .then((result) => {
-      if (!(result.taskImages || []).length) {
-        showNotificationBanner(TASK_IMAGE_ATTACH_ERROR_LABEL, { autoHideMs: 2500 });
+  showNotificationBanner(TASK_FILE_ATTACHING_LABEL, { autoHideMs: 0 });
+  void attachTemplateFiles(target.templateId, target.subtaskId, files)
+    .then((records) => {
+      if (!records.length) {
+        showNotificationBanner(TASK_FILE_ATTACH_ERROR_LABEL, { autoHideMs: 2500 });
         return;
       }
-      showNotificationBanner(TASK_IMAGE_ATTACH_SUCCESS_LABEL, { autoHideMs: 2000 });
+      const label = records.length === files.length ? TASK_IMAGE_ATTACH_SUCCESS_LABEL : TASK_FILE_ATTACH_PARTIAL_LABEL;
+      showNotificationBanner(label, { autoHideMs: 2500 });
       dispatchTemplatesUpdated();
     })
     .catch((error) => {
-      console.error("Failed to attach template image.", error);
-      showNotificationBanner(TASK_IMAGE_ATTACH_ERROR_LABEL, { autoHideMs: 2500 });
+      console.error("Failed to attach template files.", error);
+      showNotificationBanner(TASK_FILE_ATTACH_ERROR_LABEL, { autoHideMs: 2500 });
     });
 }
 
@@ -205,7 +212,7 @@ function ensureTemplateAttachmentInput() {
   if (templateAttachmentInput) {return templateAttachmentInput;}
   const input = document.createElement("input");
   input.type = "file";
-  input.accept = "image/*";
+  input.accept = TASK_ATTACHMENT_FILE_ACCEPT;
   input.multiple = true;
   input.className = "hidden";
   input.setAttribute("data-test-skedpal", "task-template-attachment-input");

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import FDBFactory from "fake-indexeddb/lib/FDBFactory.js";
+import FDBFactory from "fake-indexeddb/lib/FDBFactory";
 import { describe, it } from "mocha";
 
 const emptyDocument = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };

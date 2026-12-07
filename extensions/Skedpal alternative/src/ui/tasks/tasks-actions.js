@@ -450,6 +450,11 @@ export async function handleTaskSubmit(event, options = {}) {
   let values = deps.getTaskFormValuesFn();
   const selectedTemplateId = values.templateId;
   if (await maybeHandleTemplateSubmit(values)) {return undefined;}
+  const attachmentUpload = getPendingTaskFormAttachmentUpload();
+  if (attachmentUpload) {
+    await attachmentUpload;
+    if (deps.getTaskFormValuesFn().id !== values.id) {return undefined;}
+  }
   const parsedTaskValues = resolveParsedTaskSubmitValues(values, {
     taskTitleDatasetLiterals: domRefs.taskTitleInput?.dataset?.titleLiterals,
     parseTitleLiteralListFn: deps.parseTitleLiteralListFn,

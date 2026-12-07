@@ -1,4 +1,12 @@
-import { TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL } from "../constants.js";
+import { TASK_ATTACHMENT_PDF_TYPE } from "../../core/constants.js";
+import { isVideoAttachment } from "../../data/task-attachment-files.js";
+import {
+  TASK_ATTACHMENT_PDF_LABEL,
+  TASK_ATTACHMENT_PDF_PREVIEW_LABEL,
+  TASK_ATTACHMENT_VIDEO_LABEL,
+  TASK_ATTACHMENT_VIDEO_PREVIEW_LABEL,
+  TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL
+} from "../constants.js";
 import { themeVars } from "../theme.js";
 
 const TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH = 960;
@@ -52,9 +60,26 @@ export function buildTaskImageViewerCaptionHtml(taskImage, viewerState) {
   ].join("");
 }
 
+export function getTaskAttachmentMediaLabel(taskImage) {
+  if (taskImage?.type === TASK_ATTACHMENT_PDF_TYPE) {return TASK_ATTACHMENT_PDF_LABEL;}
+  return isVideoAttachment(taskImage?.type) ? TASK_ATTACHMENT_VIDEO_LABEL : "";
+}
+
+export function getTaskAttachmentImagePreview(taskImage) {
+  return getTaskAttachmentMediaLabel(taskImage) ? "" : taskImage?.dataUrl || "";
+}
+
+function getPlaceholderLabel(taskImage) {
+  if (taskImage?.blob instanceof Blob) {
+    if (taskImage.type === TASK_ATTACHMENT_PDF_TYPE) {return TASK_ATTACHMENT_PDF_PREVIEW_LABEL;}
+    if (isVideoAttachment(taskImage.type)) {return TASK_ATTACHMENT_VIDEO_PREVIEW_LABEL;}
+  }
+  return TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL;
+}
+
 export function buildTaskImageViewerPlaceholderDataUrl(taskImage) {
   const title = escapeTaskImageViewerHtml(taskImage?.name || "Attachment");
-  const label = escapeTaskImageViewerHtml(TASK_IMAGE_VIEWER_PLACEHOLDER_LABEL);
+  const label = escapeTaskImageViewerHtml(getPlaceholderLabel(taskImage));
   const fontFamily = escapeTaskImageViewerHtml(themeVars["--font-body"]);
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH}" height="${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}" viewBox="0 0 ${TASK_IMAGE_VIEWER_PLACEHOLDER_WIDTH} ${TASK_IMAGE_VIEWER_PLACEHOLDER_HEIGHT}" font-family="${fontFamily}" data-test-skedpal="task-image-viewer-placeholder">`,
@@ -73,17 +98,17 @@ export function buildTaskImageViewerPlaceholderDataUrl(taskImage) {
 
 export function buildTaskImageViewerGalleryItems(taskImages, viewerState) {
   return taskImages.map((taskImage) => {
-    const hasPreview = Boolean(taskImage?.dataUrl);
-    const placeholderDataUrl = buildTaskImageViewerPlaceholderDataUrl(taskImage);
+    const imagePreview = getTaskAttachmentImagePreview(taskImage);
+    const src = imagePreview || buildTaskImageViewerPlaceholderDataUrl(taskImage);
 
     return {
-      src: hasPreview ? taskImage.dataUrl : placeholderDataUrl,
-      thumb: hasPreview ? taskImage.dataUrl : placeholderDataUrl,
+      src,
+      thumb: src,
       subHtml: buildTaskImageViewerCaptionHtml(taskImage, viewerState),
-      download: hasPreview ? taskImage.name || "attachment" : false,
-      downloadUrl: hasPreview ? taskImage.dataUrl : false,
+      download: imagePreview ? taskImage.name || "attachment" : false,
+      downloadUrl: imagePreview || false,
       taskImageId: taskImage?.id || "",
-      hasPreview
+      hasPreview: Boolean(imagePreview)
     };
   });
 }

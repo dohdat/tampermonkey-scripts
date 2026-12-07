@@ -1,11 +1,11 @@
 import { setReportOverflowExpanded } from "../src/ui/report-overflow.js";
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
-import FDBFactory from "fake-indexeddb/build/FDBFactory.js";
-import FDBKeyRange from "fake-indexeddb/build/FDBKeyRange.js";
+import FDBFactory from "fake-indexeddb/lib/FDBFactory";
+import FDBKeyRange from "fake-indexeddb/lib/FDBKeyRange";
 
-globalThis.indexedDB ??= new FDBFactory.default();
-globalThis.IDBKeyRange ??= FDBKeyRange.default;
+globalThis.indexedDB ??= new FDBFactory();
+globalThis.IDBKeyRange ??= FDBKeyRange;
 
 class FakeElement {
   constructor(tagName = "div") {

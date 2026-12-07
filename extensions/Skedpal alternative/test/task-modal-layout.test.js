@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { describe, it } from "mocha";
+import { TASK_ATTACHMENT_FILE_ACCEPT } from "../src/core/constants.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -298,7 +299,8 @@ describe("task modal layout", () => {
       assert.ok(notesInputIndex !== -1);
       assert.ok(!markup.includes('data-test-skedpal="task-form-view-attachments"'));
       assert.ok(markup.includes('class="sr-only task-form-attachments__heading"'));
-      assert.ok(markup.includes('aria-label="Attach image"'));
+      assert.ok(markup.includes('aria-label="Attach file"'));
+      assert.ok(markup.includes(`accept="${TASK_ATTACHMENT_FILE_ACCEPT}"`));
       assert.ok(markup.includes('class="sr-only" data-test-skedpal="task-form-attach-image-label"'));
       assert.ok(markup.includes('class="title-icon-btn shrink-0 task-form-attachments__attach hidden"'));
       assert.ok(grammarIndex < attachIndex);

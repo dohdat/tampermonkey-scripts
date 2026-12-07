@@ -1,4 +1,4 @@
-import "fake-indexeddb/auto.js";
+import "fake-indexeddb/auto";
 import assert from "assert";
 import { describe, it, beforeEach, afterEach } from "mocha";
 

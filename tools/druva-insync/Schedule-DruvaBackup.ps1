@@ -166,20 +166,29 @@ function Invoke-DruvaPause {
         if ((Get-BackupWindow (Get-Date)).IsOpen) { return }
         try {
             $status = Get-BackupLogState
-            if ($status.Status -eq 'Paused' -and $status.PausedAt -ge $firstAttemptAt) { return $status.PausedAt }
+            if ($status.Status -eq 'Paused') {
+                $pausedAt = if ($status.PausedAt) { $status.PausedAt } else { $issuedAt }
+                return [pscustomobject]@{ PausedAt = $pausedAt; AlreadyPaused = !$issuedAt }
+            }
             if ($status.Status -eq 'Idle') {
                 if ($status.ObservedAt -ge $firstAttemptAt) { return }
                 continue
             }
-            if ($issuedAt -and (Use-DruvaMenu 'Resume Backup')) { return $issuedAt }
+            if ($issuedAt) { continue }
 
             $attemptedAt = Get-Date
-            if (Use-DruvaMenu 'Pause Backup' -Invoke) {
+            $menuItem = Use-DruvaMenu 'Pause Backup' -Invoke -ReadOnlyLabel 'Resume Backup'
+            if ($menuItem.Label -eq 'Resume Backup') {
+                return [pscustomobject]@{ PausedAt = $null; AlreadyPaused = $true }
+            }
+            if ($menuItem) {
                 $issuedAt = $attemptedAt
                 Start-Sleep -Milliseconds 350
                 $status = Get-BackupLogState
-                if ($status.Status -eq 'Paused' -and $status.PausedAt -ge $firstAttemptAt) { return $status.PausedAt }
-                if (Use-DruvaMenu 'Resume Backup') { return $issuedAt }
+                if ($status.Status -eq 'Paused' -or (Use-DruvaMenu 'Resume Backup')) {
+                    $pausedAt = if ($status.Status -eq 'Paused' -and $status.PausedAt) { $status.PausedAt } else { $issuedAt }
+                    return [pscustomobject]@{ PausedAt = $pausedAt; AlreadyPaused = $false }
+                }
                 throw 'Druva has not confirmed the pause.'
             }
             $lastError = $null
@@ -205,26 +214,20 @@ function Run-BackupSchedule {
         $state.NextCheckAt = (Get-NextDruvaCheck $now $window $null).ToString('o')
         $status = Get-BackupLogState
         $state.NextCheckAt = (Get-NextDruvaCheck $now $window $status).ToString('o')
-        if ($status.Status -eq 'Paused' -and $status.PausedAt -and
-            (!$state.LastPausedAt -or $status.PausedAt -gt [datetime] $state.LastPausedAt)) {
-            Record-Pause $state $status.PausedAt
-        }
-        if ($status.Status -eq 'Paused' -and $state.NativePauseUntil -and
-            $now -lt [datetime] $state.NativePauseUntil) {
-            $state.NextCheckAt = (Get-PausedCheckTime ([datetime] $state.LastPausedAt) $window).ToString('o')
-            $state.LastResult = 'Waiting for the current pause to expire.'
-            return
-        }
         if ($status.Status -eq 'Idle' -and $now -lt $status.ObservedAt.AddHours($backupIntervalHours)) {
             $state.LastResult = 'Waiting for the next backup.'
             return
         }
 
-        if (!(Get-Command Use-DruvaMenu -ErrorAction SilentlyContinue)) {
-            . (Join-Path $PSScriptRoot 'DruvaTray.ps1')
+        if ($status.Status -eq 'Paused') {
+            $pause = [pscustomobject]@{ PausedAt = $status.PausedAt; AlreadyPaused = $true }
+        } else {
+            if (!(Get-Command Use-DruvaMenu -ErrorAction SilentlyContinue)) {
+                . (Join-Path $PSScriptRoot 'DruvaTray.ps1')
+            }
+            $pause = Invoke-DruvaPause
         }
-        $pausedAt = Invoke-DruvaPause
-        if (!$pausedAt) {
+        if (!$pause) {
             $now = Get-Date
             $window = Get-BackupWindow $now
             $status = Get-BackupLogState
@@ -232,9 +235,15 @@ function Run-BackupSchedule {
             $state.LastResult = 'Waiting for the next backup.'
             return
         }
-        Record-Pause $state $pausedAt
-        $state.NextCheckAt = (Get-PausedCheckTime $pausedAt $window).ToString('o')
-        $state.LastResult = 'Paused backup.'
+        if ($pause.PausedAt -and (!$state.LastPausedAt -or $pause.PausedAt -gt [datetime] $state.LastPausedAt)) {
+            Record-Pause $state $pause.PausedAt
+        }
+        if ($state.LastPausedAt) {
+            $next = Get-PausedCheckTime ([datetime] $state.LastPausedAt) $window
+            # An estimated expiry can pass while Druva still reports a pause.
+            if ($next -gt (Get-Date)) { $state.NextCheckAt = $next.ToString('o') }
+        }
+        $state.LastResult = if ($pause.AlreadyPaused) { 'Waiting for the current pause to expire.' } else { 'Paused backup.' }
     } catch {
         $state.LastResult = $_.Exception.Message
         throw

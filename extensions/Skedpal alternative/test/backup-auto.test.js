@@ -1,5 +1,5 @@
-import "fake-indexeddb/auto.js";
-import FDBFactoryModule from "fake-indexeddb/build/FDBFactory.js";
+import "fake-indexeddb/auto";
+import FDBFactory from "fake-indexeddb/lib/FDBFactory";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "mocha";
 import { MS_PER_DAY, MS_PER_HOUR } from "../src/constants.js";
@@ -21,7 +21,7 @@ describe("automatic backup", () => {
   const originalNow = Date.now;
 
   beforeEach(() => {
-    globalThis.indexedDB = new FDBFactoryModule.default();
+    globalThis.indexedDB = new FDBFactory();
   });
 
   afterEach(() => {

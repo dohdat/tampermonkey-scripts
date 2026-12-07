@@ -142,7 +142,7 @@ function Get-DruvaTrayIcon {
     return $icon
 }
 
-function Use-DruvaMenu([string] $Label, [switch] $Invoke) {
+function Use-DruvaMenu([string] $Label, [switch] $Invoke, [string] $ReadOnlyLabel) {
     $popup = Get-DruvaMenu
     $position = New-Object DruvaTray+Point
     $point = $null
@@ -169,11 +169,12 @@ function Use-DruvaMenu([string] $Label, [switch] $Invoke) {
         for ($i = 0; $i -lt [DruvaTray]::GetMenuItemCount($menu); $i++) {
             $text = [Text.StringBuilder]::new(128)
             [DruvaTray]::GetMenuString($menu, $i, $text, $text.Capacity, $menuByPosition) | Out-Null
-            if ($text.ToString().Replace('&', '') -ne $Label -or
+            $itemLabel = $text.ToString().Replace('&', '')
+            if (($itemLabel -ne $Label -and (!$ReadOnlyLabel -or $itemLabel -ne $ReadOnlyLabel)) -or
                 ([DruvaTray]::GetMenuState($menu, $i, $menuByPosition) -band 3)) { continue }
             $command = [DruvaTray]::GetMenuItemID($menu, $i)
             if ($command -eq 0 -or $command -gt 65535) { throw 'Invalid Druva menu command.' }
-            if ($Invoke) {
+            if ($Invoke -and $itemLabel -eq $Label) {
                 [uint32] $ownerId = 0
                 [DruvaTray]::GetWindowThreadProcessId($popup.Owner, [ref] $ownerId) | Out-Null
                 if ($ownerId -ne $popup.Agent.Id) { throw 'The Druva tray menu owner changed.' }
@@ -181,7 +182,7 @@ function Use-DruvaMenu([string] $Label, [switch] $Invoke) {
             }
             return [pscustomobject]@{
                 Window = $popup.Owner.ToInt64(); ProcessId = $popup.Agent.Id
-                Started = $popup.Agent.StartTime.ToFileTimeUtc(); Command = $command
+                Started = $popup.Agent.StartTime.ToFileTimeUtc(); Command = $command; Label = $itemLabel
             }
         }
     } finally {

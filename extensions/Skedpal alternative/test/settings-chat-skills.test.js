@@ -1,4 +1,4 @@
-import "fake-indexeddb/auto.js";
+import "fake-indexeddb/auto";
 import assert from "assert";
 import { afterEach, beforeEach, describe, it } from "mocha";
 import { deleteChatSkill, getAllChatSkills } from "../src/data/db.js";

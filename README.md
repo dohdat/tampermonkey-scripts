@@ -16,6 +16,7 @@ Existing Windows installations use hidden junctions at the old root paths. A jun
 ## Tools
 
 - [Codex Review](tools/codex-review/) contains the Tampermonkey userscript, review launchers, and tests. Tampermonkey's local update URL points to `tools/codex-review/code-review.js`.
+- [RidoMovie Continue Watching + Favorites](tools/ridomovie/ridomovie.user.js) is a Tampermonkey userscript for watch history and favorites.
 - [TypeClipboard](tools/typeclipboard/) contains the launcher, controller helper, and machine-local settings and Python dependencies. Start [TypeClipboard.ahk](tools/typeclipboard/TypeClipboard.ahk) with AutoHotkey v1.
 - [Codex skills](tools/codex-skills/) contains the skills maintained in this repo.
 

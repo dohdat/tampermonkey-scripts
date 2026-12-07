@@ -84,7 +84,7 @@ describe("task templates layout", () => {
     assert.ok(source.includes('"task-template-attach-image"'));
     assert.ok(source.includes('"task-template-subtask-attach-image"'));
     assert.ok(source.includes('testId: subtaskId ? "task-template-subtask-view-attachments" : "task-template-view-attachments"'));
-    assert.ok(source.includes('input.accept = "image/*";'));
+    assert.ok(source.includes("input.accept = TASK_ATTACHMENT_FILE_ACCEPT;"));
     assert.ok(source.includes('input.setAttribute("data-test-skedpal", "task-template-attachment-input")'));
   });
 });

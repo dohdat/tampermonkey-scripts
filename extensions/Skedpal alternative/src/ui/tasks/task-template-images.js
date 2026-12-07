@@ -1,16 +1,15 @@
+import { BACKUP_SNAPSHOT_STORES } from "../../core/constants.js";
 import {
   deleteTaskImage,
   getTaskImagesByTaskId,
   saveTaskImage,
   saveTaskTemplate
 } from "../../data/db.js";
+import { buildTaskAttachmentRecords, isImageAttachment } from "../../data/task-attachment-files.js";
+import { saveAttachmentsForOwner } from "../../data/task-attachments.js";
 import { state } from "../state/page-state.js";
 import { uuid } from "../utils.js";
 import { readTaskImageFileAsDataUrl, sortTaskImages } from "./task-images.js";
-
-function isImageFile(file) {
-  return Boolean(file && typeof file.type === "string" && file.type.startsWith("image/"));
-}
 
 function buildTemplateImageName(file) {
   const name = typeof file?.name === "string" ? file.name.trim() : "";
@@ -102,7 +101,7 @@ export async function attachTemplateImages(templateId, subtaskId, imageFiles, op
   if (!template?.id || !owner?.id) {
     return { updatedTemplate: template || null, updatedOwner: owner || null, taskImages: [] };
   }
-  const files = Array.isArray(imageFiles) ? imageFiles.filter(isImageFile) : [];
+  const files = Array.isArray(imageFiles) ? imageFiles.filter(isImageAttachment) : [];
   if (!files.length) {
     return { updatedTemplate: template, updatedOwner: owner, taskImages: [] };
   }
@@ -123,6 +122,20 @@ export async function attachTemplateImages(templateId, subtaskId, imageFiles, op
     updatedOwner: findTemplateImageOwner(updatedTemplate, subtaskId),
     taskImages
   };
+}
+
+export async function attachTemplateFiles(templateId, subtaskId, files) {
+  const dependencies = resolveTemplateImageDependencies();
+  const ownerId = subtaskId || templateId;
+  const buildImages = (id, images) => buildTemplateImageRecords(id, images, dependencies);
+  const records = await buildTaskAttachmentRecords(ownerId, files, dependencies.createIdFn, buildImages);
+  if (!records.length) {return [];}
+  const updatedTemplate = await saveAttachmentsForOwner(
+    BACKUP_SNAPSHOT_STORES.taskTemplates, templateId, ownerId, records
+  );
+  if (!updatedTemplate) {return [];}
+  replaceTemplateInCache(updatedTemplate);
+  return records;
 }
 
 export async function removeTemplateImageAttachment(templateId, subtaskId, taskImageId, options = {}) {

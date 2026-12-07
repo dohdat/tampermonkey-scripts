@@ -1,5 +1,5 @@
 import assert from "assert";
-import "fake-indexeddb/auto.js";
+import "fake-indexeddb/auto";
 import { describe, it } from "mocha";
 import { beforeEach } from "mocha";
 import { DB_NAME } from "../src/constants.js";

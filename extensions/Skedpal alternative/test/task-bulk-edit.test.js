@@ -1,5 +1,5 @@
 import assert from "assert";
-import FDBFactoryModule from "fake-indexeddb/build/FDBFactory.js";
+import FDBFactory from "fake-indexeddb/lib/FDBFactory";
 import { beforeEach, describe, it } from "mocha";
 import { TASK_STATUS_UNSCHEDULED } from "../src/constants.js";
 
@@ -1293,7 +1293,7 @@ describe("task bulk edit", () => {
   it("applies and clears calendar patterns while preserving scheduled tasks and descendants", async () => {
     const originalIndexedDB = globalThis.indexedDB;
     const { repeatCompleteModal, notificationBanner } = domRefs;
-    globalThis.indexedDB = new FDBFactoryModule.default();
+    globalThis.indexedDB = new FDBFactory();
     domRefs.repeatCompleteModal = null;
     domRefs.notificationBanner = null;
     window.setTimeout = () => 0;

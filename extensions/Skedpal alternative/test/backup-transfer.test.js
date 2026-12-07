@@ -1,10 +1,14 @@
 import assert from "assert";
 import { describe, it } from "mocha";
-import { buildBackupExportPayload, parseBackupImportJson } from "../src/ui/backup-transfer.js";
+import {
+  buildBackupExportPayload,
+  hydrateBackupAttachments,
+  parseBackupImportJson
+} from "../src/ui/backup-transfer.js";
 
 describe("backup transfer", () => {
-  it("builds export payload with defaults", () => {
-    const payload = buildBackupExportPayload({ tasks: [{ id: "t1" }] });
+  it("builds export payload with defaults", async () => {
+    const payload = await buildBackupExportPayload({ tasks: [{ id: "t1" }] });
     const parsed = JSON.parse(payload);
     assert.ok(parsed.createdAt);
     assert.deepStrictEqual(parsed.tasks, [{ id: "t1" }]);
@@ -24,8 +28,8 @@ describe("backup transfer", () => {
     assert.deepStrictEqual(snapshot.settings, { foo: "bar" });
   });
 
-  it("normalizes missing or invalid snapshot fields", () => {
-    const payload = buildBackupExportPayload(null);
+  it("normalizes missing or invalid snapshot fields", async () => {
+    const payload = await buildBackupExportPayload(null);
     const parsed = JSON.parse(payload);
     assert.ok(parsed.createdAt);
     assert.deepStrictEqual(parsed.tasks, []);
@@ -54,5 +58,33 @@ describe("backup transfer", () => {
 
   it("rejects invalid JSON", () => {
     assert.throws(() => parseBackupImportJson("{not-json}"), /Invalid JSON backup file/);
+  });
+
+  it("round-trips PDF and video bytes through a JSON backup alongside legacy images", async () => {
+    const reader = globalThis.FileReader;
+    globalThis.FileReader = class {
+      async readAsDataURL(blob) {
+        const bytes = Buffer.from(await blob.arrayBuffer());
+        this.result = `data:${blob.type};base64,${bytes.toString("base64")}`;
+        this.onload();
+      }
+    };
+    const image = { id: "i", type: "image/png", dataUrl: "data:image/png;base64,dGVzdA==" };
+    const pdf = { id: "p", type: "application/pdf", blob: new Blob(["pdf"], { type: "application/pdf" }) };
+    const video = { id: "v", type: "video/mp4", blob: new Blob(["video"], { type: "video/mp4" }) };
+    try {
+      const payload = await buildBackupExportPayload({ taskImages: [image, pdf, video] });
+      const parsed = parseBackupImportJson(payload);
+      assert.strictEqual(parsed.taskImages[1].dataUrl, "data:application/pdf;base64,cGRm");
+      assert.strictEqual(parsed.taskImages[2].dataUrl, "data:video/mp4;base64,dmlkZW8=");
+      const restored = await hydrateBackupAttachments(parsed);
+      assert.deepStrictEqual(restored.taskImages[0], image);
+      assert.strictEqual(restored.taskImages[1].blob.type, pdf.type);
+      assert.strictEqual(await restored.taskImages[1].blob.text(), "pdf");
+      assert.strictEqual(restored.taskImages[2].blob.type, video.type);
+      assert.strictEqual(await restored.taskImages[2].blob.text(), "video");
+    } finally {
+      globalThis.FileReader = reader;
+    }
   });
 });

@@ -1,10 +1,13 @@
+import { BACKUP_SNAPSHOT_STORES } from "../../core/constants.js";
 import { deleteTaskImage, saveTask, saveTaskImage } from "../../data/db.js";
+import {
+  buildTaskAttachmentRecords,
+  isImageAttachment,
+  readAttachmentDataUrl
+} from "../../data/task-attachment-files.js";
+import { saveAttachmentsForOwner } from "../../data/task-attachments.js";
 import { state } from "../state/page-state.js";
 import { uuid } from "../utils.js";
-
-function isImageFile(file) {
-  return Boolean(file && typeof file.type === "string" && file.type.startsWith("image/"));
-}
 
 function buildClipboardImageExtension(type) {
   const subtype = String(type || "").split("/")[1] || "png";
@@ -27,24 +30,9 @@ function createClipboardImageFile(blob, index) {
   };
 }
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    if (!isImageFile(file)) {
-      resolve("");
-      return;
-    }
-    if (typeof FileReader !== "function") {
-      reject(new Error("FileReader unavailable"));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-    reader.onerror = () => reject(reader.error || new Error("Image read failed"));
-    reader.readAsDataURL(file);
-  });
+export async function readTaskImageFileAsDataUrl(file) {
+  return isImageAttachment(file) ? readAttachmentDataUrl(file) : "";
 }
-
-export { readFileAsDataUrl as readTaskImageFileAsDataUrl };
 
 function buildTaskImageName(file) {
   const baseName = typeof file?.name === "string" ? file.name.trim() : "";
@@ -72,7 +60,7 @@ function resolveTaskImageDependencies(options = {}) {
         : deleteTaskImage,
     saveTaskImageFn:
       typeof options.saveTaskImageFn === "function" ? options.saveTaskImageFn : saveTaskImage,
-    readImageFn: typeof options.readImageFn === "function" ? options.readImageFn : readFileAsDataUrl,
+    readImageFn: typeof options.readImageFn === "function" ? options.readImageFn : readTaskImageFileAsDataUrl,
     createIdFn: typeof options.createIdFn === "function" ? options.createIdFn : uuid
   };
 }
@@ -101,9 +89,9 @@ export function getClipboardImageFiles(clipboardData) {
   const filesFromItems = Array.from(clipboardData?.items || [])
     .filter((item) => String(item?.type || "").startsWith("image/"))
     .map((item) => (typeof item.getAsFile === "function" ? item.getAsFile() : null))
-    .filter(isImageFile);
+    .filter(isImageAttachment);
   if (filesFromItems.length) {return filesFromItems;}
-  return Array.from(clipboardData?.files || []).filter(isImageFile);
+  return Array.from(clipboardData?.files || []).filter(isImageAttachment);
 }
 
 export async function getNavigatorClipboardImageFiles(options = {}) {
@@ -121,7 +109,7 @@ export async function getNavigatorClipboardImageFiles(options = {}) {
       if (!blob) {continue;}
       imageFiles.push(createClipboardImageFile(blob, imageFiles.length + 1));
     }
-    return imageFiles.filter(isImageFile);
+    return imageFiles.filter(isImageAttachment);
   } catch (error) {
     logWarn("Failed to read clipboard images from navigator clipboard.", error);
     return [];
@@ -145,7 +133,7 @@ export async function attachTaskImages(task, imageFiles, options = {}) {
   if (!task?.id) {
     return { updatedTask: task || null, taskImages: [] };
   }
-  const files = Array.isArray(imageFiles) ? imageFiles.filter(isImageFile) : [];
+  const files = Array.isArray(imageFiles) ? imageFiles.filter(isImageAttachment) : [];
   if (!files.length) {
     return { updatedTask: task, taskImages: [] };
   }
@@ -161,6 +149,17 @@ export async function attachTaskImages(task, imageFiles, options = {}) {
   await dependencies.saveTaskFn(updatedTask);
   mergeTaskIntoCache(updatedTask);
   return { updatedTask, taskImages };
+}
+
+export async function attachTaskFiles(taskId, files) {
+  const dependencies = resolveTaskImageDependencies();
+  const buildImages = (ownerId, images) => buildTaskImageRecords(ownerId, images, dependencies);
+  const records = await buildTaskAttachmentRecords(taskId, files, dependencies.createIdFn, buildImages);
+  if (!records.length) {return [];}
+  const updatedTask = await saveAttachmentsForOwner(BACKUP_SNAPSHOT_STORES.tasks, taskId, taskId, records);
+  if (!updatedTask) {return [];}
+  mergeTaskIntoCache(updatedTask);
+  return records;
 }
 
 export async function removeTaskImageAttachment(task, taskImageId, options = {}) {

@@ -190,6 +190,26 @@ export const BACKUP_SNAPSHOT_STORES = {
   timeMaps: "timemaps",
   taskTemplates: "task-templates"
 };
+
+export const TASK_ATTACHMENT_PDF_TYPE = "application/pdf";
+export const TASK_ATTACHMENT_TYPES_BY_EXTENSION = {
+  pdf: TASK_ATTACHMENT_PDF_TYPE,
+  mp4: "video/mp4",
+  m4v: "video/x-m4v",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  avi: "video/x-msvideo",
+  mpeg: "video/mpeg",
+  mpg: "video/mpeg",
+  ogv: "video/ogg",
+  "3gp": "video/3gpp",
+  wmv: "video/x-ms-wmv"
+};
+export const TASK_ATTACHMENT_FILE_ACCEPT = [
+  "image/*", "video/*", TASK_ATTACHMENT_PDF_TYPE,
+  ...Object.keys(TASK_ATTACHMENT_TYPES_BY_EXTENSION).map((extension) => `.${extension}`)
+].join(",");
 export const AUTO_RESCHEDULE_DEFAULT = false;
 export const THEME_BOOTSTRAP_STORAGE_KEY = "skedpal-theme-id-v1";
 export const AUTO_RESCHEDULE_INTERVAL_HOURS_DEFAULT = ZERO;

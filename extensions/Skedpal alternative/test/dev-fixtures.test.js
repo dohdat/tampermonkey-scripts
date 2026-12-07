@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { request } from "node:http";
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, it } from "mocha";
-import FDBFactoryModule from "fake-indexeddb/build/FDBFactory.js";
+import FDBFactory from "fake-indexeddb/lib/FDBFactory";
 import { runFixtureCommand } from "../dev/fixtures/commands.js";
 import { getAllTasks, getAllTaskImages, getSettings, saveSettings, saveTask, saveTaskImage } from "../src/data/db.js";
 import { fixtureDatabaseName, getDatabaseName } from "../src/data/fixture-scope.js";
@@ -29,7 +29,7 @@ describe("developer fixtures", () => {
       location: globalThis.location,
       __SKEDPAL_DEV_FIXTURES__: globalThis.__SKEDPAL_DEV_FIXTURES__
     };
-    globalThis.indexedDB = new FDBFactoryModule.default();
+    globalThis.indexedDB = new FDBFactory();
     globalThis.__SKEDPAL_DEV_FIXTURES__ = false;
   });
 

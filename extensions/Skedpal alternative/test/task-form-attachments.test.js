@@ -1,4 +1,4 @@
-import "fake-indexeddb/auto.js";
+import "fake-indexeddb/auto";
 import assert from "assert";
 import { after, beforeEach, describe, it } from "mocha";
 
@@ -198,7 +198,7 @@ function resetDom() {
   syncDomRefs();
 }
 
-const { deleteTaskTemplate, getAllTaskTemplates, saveTask, saveTaskImage, saveTaskTemplate } =
+const { deleteTaskTemplate, getAllTaskTemplates, getTaskImagesByTaskId, saveTask, saveTaskImage, saveTaskTemplate } =
   await import("../src/data/db.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { domRefs } = await import("../src/ui/constants.js");
@@ -221,8 +221,9 @@ const {
   handleTaskFormAttachmentInputChange,
   renderTaskFormAttachments,
   setupTaskFormAttachments
-} = await import("../src/ui/tasks/task-form-attachments.js?test=1");
+} = await import("../src/ui/tasks/task-form-attachments.js");
 const { cleanupTaskImageViewer } = await import("../src/ui/tasks/task-image-viewer.js");
+const { handleTaskSubmit } = await import("../src/ui/tasks/tasks-actions.js");
 
 describe("task form attachments", () => {
   beforeEach(() => {
@@ -273,6 +274,88 @@ describe("task form attachments", () => {
     assert.strictEqual(elementByTestId.get("task-form-attach-image").classList.contains("hidden"), true);
   });
 
+  it("stores PDF and video files from the task picker alongside legacy images", async () => {
+    const task = { id: "task-form-media", title: "Task files", imageIds: ["task-form-media-image"] };
+    const dataUrl = "data:image/png;base64,dGVzdA==";
+    await saveTask(task);
+    await saveTaskImage({ id: task.imageIds[0], taskId: task.id, type: "image/png", dataUrl });
+    state.tasksCache = [task];
+    elementById.get("task-id").value = task.id;
+    const cleanup = setupTaskFormAttachments();
+    const input = domRefs.taskFormAttachmentInput;
+
+    try {
+      input.files = [
+        new File(["pdf bytes"], "plan.PDF", { type: "application/octet-stream" }),
+        new File(["video bytes"], "demo.webm", { type: "video/webm" }),
+        new File(["unsupported"], "notes.txt", { type: "text/plain" })
+      ];
+      await handleTaskFormAttachmentInputChange({ currentTarget: input });
+      const saved = state.tasksCache[0];
+      const records = new Map((await getTaskImagesByTaskId(task.id)).map((record) => [record.id, record]));
+      const [image, pdf, video] = saved.imageIds.map((id) => records.get(id));
+      assert.strictEqual(image.dataUrl, dataUrl);
+      assert.strictEqual(pdf.name, "plan.PDF");
+      assert.strictEqual(pdf.blob.type, "application/pdf");
+      assert.strictEqual(await pdf.blob.text(), "pdf bytes");
+      assert.strictEqual(video.blob.type, "video/webm");
+      assert.strictEqual(await video.blob.text(), "video bytes");
+      await renderTaskFormAttachments(saved);
+      const [, pdfButton, videoButton] = domRefs.taskFormAttachmentThumbnails.children;
+      assert.strictEqual(pdfButton.children[0].textContent, "PDF");
+      assert.strictEqual(videoButton.children[0].textContent, "Video");
+      assert.strictEqual(domRefs.taskFormAttachmentsStatus.textContent, "Some files couldn't be attached.");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("keeps file attachments when the task is saved during an upload", async () => {
+    const task = { id: "task-form-save-during-upload", title: "Original", imageIds: [] };
+    await saveTask(task);
+    state.tasksCache = [task];
+    elementById.get("task-id").value = task.id;
+    const input = domRefs.taskFormAttachmentInput;
+    let finishRead;
+    global.FileReader = class {
+      readAsDataURL() {
+        finishRead = () => {
+          this.result = "data:image/png;base64,dGVzdA==";
+          this.onload();
+        };
+      }
+    };
+    input.files = [new File(["image"], "image.png", { type: "image/png" }), new File(["pdf"], "plan.pdf")];
+    let savedTask = null;
+    const upload = handleTaskFormAttachmentInputChange({ currentTarget: input });
+    const submit = handleTaskSubmit({ preventDefault() {} }, {
+      getTaskFormValuesFn: () => ({ id: task.id, title: "Updated" }),
+      parseTitleLiteralListFn: () => [],
+      pruneTitleLiteralListFn: () => [],
+      parseTitleDatesFn: () => ({ title: "Updated" }),
+      getTaskFormContextFn: () => ({ existingTask: state.tasksCache[0] }),
+      resolveParsedRemindersFn: () => [],
+      validateTaskFormFn: () => "",
+      resolveTaskOrderFn: () => 0,
+      buildTaskPayloadFn: (values, existingTask) => ({ ...existingTask, title: values.title }),
+      saveTaskFn: async (record) => { savedTask = record; await saveTask(record); },
+      applySelectedTemplateSubtasksFn: async () => {},
+      applyTaskAiSuggestionsFn: async () => {},
+      clearScheduleIssueNotificationsFn: () => {},
+      closeTaskFormFn: async () => {},
+      loadTasksFn: async () => {},
+      requestCreateTaskOverlayCloseFn: () => {},
+      alertFn: assert.fail
+    });
+    await Promise.resolve();
+    assert.strictEqual(savedTask, null);
+    finishRead();
+    await Promise.all([upload, submit]);
+    assert.strictEqual(savedTask.title, "Updated");
+    assert.strictEqual(savedTask.imageIds.length, 2);
+    assert.strictEqual((await getTaskImagesByTaskId(task.id)).length, 2);
+  });
+
   it("attaches images to the saved template or template subtask open in the shared form", async () => {
     const template = { id: "form-template", subtasks: [{ id: "form-template-child" }] };
     await saveTaskTemplate(template);
@@ -288,7 +371,9 @@ describe("task form attachments", () => {
         assert.strictEqual(domRefs.taskFormAttachImageBtn.disabled, false);
         handleTaskFormAttachImageClick({ preventDefault() {} });
         assert.strictEqual(input.dataset.taskId, subtaskId || template.id);
-        input.files = [{ type: "image/png", name: "template.png" }];
+        input.files = subtaskId
+          ? [new File(["template video"], "guide.mov")]
+          : [new File(["template pdf"], "guide.pdf", { type: "application/pdf" })];
         await handleTaskFormAttachmentInputChange({ currentTarget: input });
         await renderTaskFormAttachments();
 
@@ -296,6 +381,8 @@ describe("task form attachments", () => {
         const owner = subtaskId ? saved.subtasks[0] : saved;
         assert.strictEqual(saved.imageIds.length, 1);
         assert.strictEqual(owner.imageIds.length, 1);
+        const [attachment] = await getTaskImagesByTaskId(owner.id);
+        assert.strictEqual(attachment.type, subtaskId ? "video/quicktime" : "application/pdf");
         assert.deepStrictEqual(
           domRefs.taskFormAttachmentThumbnails.children.map((button) => button.dataset.taskImageId),
           owner.imageIds
@@ -370,7 +457,7 @@ describe("task form attachments", () => {
     await handleTaskFormAttachmentInputChange({ currentTarget: input });
 
     assert.strictEqual(getTaskFormAttachmentCount(state.tasksCache[0]), 0);
-    assert.strictEqual(elementByTestId.get("task-form-attachments-status").textContent, "Couldn't attach image.");
+    assert.strictEqual(elementByTestId.get("task-form-attachments-status").textContent, "Couldn't attach files.");
   });
 
   it("shows an error when image reading fails", async () => {
@@ -396,7 +483,7 @@ describe("task form attachments", () => {
       console.error = originalConsoleError;
     }
 
-    assert.strictEqual(elementByTestId.get("task-form-attachments-status").textContent, "Couldn't attach image.");
+    assert.strictEqual(elementByTestId.get("task-form-attachments-status").textContent, "Couldn't attach files.");
     assert.strictEqual(elementByTestId.get("task-form-attach-image").disabled, false);
   });
 

@@ -35,7 +35,11 @@ import {
   dispatchTaskImageViewerTaskUpdate,
   triggerTaskImageDownload
 } from "./task-image-viewer-helpers.js";
-import { buildTaskImageViewerGalleryItems } from "./task-image-viewer-render.js";
+import {
+  buildTaskImageViewerGalleryItems,
+  getTaskAttachmentImagePreview
+} from "./task-image-viewer-render.js";
+import { createAttachmentVideoController } from "./task-image-viewer-video.js";
 import { setupTaskImageViewerWheelZoom } from "./task-image-viewer-wheel-zoom.js";
 import {
   removeAllTaskImageAttachments,
@@ -50,6 +54,7 @@ const TASK_IMAGE_VIEWER_SEPARATOR_TEST_ID = "task-image-viewer-action-separator"
 const TASK_IMAGE_VIEWER_DELETE_ACTION_SINGLE = "single";
 const TASK_IMAGE_VIEWER_DELETE_ACTION_ALL = "all";
 const TASK_IMAGE_VIEWER_GLOBALS = ["lightGallery", "lgThumbnail", "lgZoom", "lgFullscreen"];
+const attachmentVideo = createAttachmentVideoController();
 
 const viewerState = {
   cleanupFns: [],
@@ -202,7 +207,7 @@ function applyTaskImageViewerThumbTestAttrs(dom) {
       thumbImage.setAttribute("data-test-skedpal", `task-image-viewer-thumb-image-${index}`);
     }
 
-    if (!viewerState.taskImages[index]?.dataUrl) {
+    if (!getTaskAttachmentImagePreview(viewerState.taskImages[index])) {
       thumb.setAttribute("data-task-image-viewer-placeholder", "true");
     } else {
       thumb.removeAttribute?.("data-task-image-viewer-placeholder");
@@ -313,8 +318,9 @@ function syncTaskImageViewerBuiltInButtons(dom, disableNavigation, hasPreview) {
   setTaskImageViewerBuiltInButtonState(dom.closeBtn, false, TASK_IMAGE_VIEWER_CLOSE_LABEL);
 }
 
-function syncTaskImageViewerCustomButtons(controlRefs, current, hasPreview) {
-  setTaskImageViewerButtonState(controlRefs?.downloadBtn, !hasPreview || viewerState.isDeleting, TASK_IMAGE_DOWNLOAD_LABEL, controlRefs?.downloadLabel);
+function syncTaskImageViewerCustomButtons(controlRefs, current) {
+  const canDownload = current?.blob instanceof Blob || Boolean(getTaskAttachmentImagePreview(current));
+  setTaskImageViewerButtonState(controlRefs?.downloadBtn, !canDownload || viewerState.isDeleting, TASK_IMAGE_DOWNLOAD_LABEL, controlRefs?.downloadLabel);
   setTaskImageViewerButtonState(controlRefs?.deleteBtn, !viewerState.canDelete || !current || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_SINGLE ? TASK_IMAGE_DELETING_LABEL : TASK_IMAGE_DELETE_LABEL, controlRefs?.deleteLabel);
   setTaskImageViewerButtonState(controlRefs?.deleteAllBtn, !viewerState.canDelete || !viewerState.taskImages.length || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_ALL ? TASK_IMAGE_DELETING_ALL_LABEL : TASK_IMAGE_DELETE_ALL_LABEL, controlRefs?.deleteAllLabel);
 }
@@ -324,21 +330,21 @@ function syncTaskImageViewerButtons() {
   if (!dom) {return;}
 
   const current = getActiveTaskImage();
-  const hasPreview = Boolean(current?.dataUrl);
+  const hasPreview = Boolean(getTaskAttachmentImagePreview(current));
   const disableNavigation = viewerState.taskImages.length <= 1 || viewerState.isDeleting;
   const controlRefs = ensureTaskImageViewerControls(dom);
 
   syncTaskImageViewerBuiltInButtons(dom, disableNavigation, hasPreview);
-  syncTaskImageViewerCustomButtons(controlRefs, current, hasPreview);
+  syncTaskImageViewerCustomButtons(controlRefs, current);
 }
 
 function syncTaskImageViewerDom() {
   viewerState.dom = getTaskImageViewerDom();
+  attachmentVideo.sync(viewerState.dom?.stage, getActiveTaskImage());
   if (!viewerState.dom) {return;}
   applyTaskImageViewerDomTestAttrs(viewerState.dom);
   applyTaskImageViewerMediaTestAttrs(viewerState.dom);
   applyTaskImageViewerThumbTestAttrs(viewerState.dom);
-  ensureTaskImageViewerControls(viewerState.dom);
   syncTaskImageViewerButtons();
 }
 
@@ -365,10 +371,13 @@ function handleTaskImageViewerAfterOpen() {
 }
 function handleTaskImageViewerBeforeSlide(event) {
   const nextIndex = Number(event?.detail?.index);
-  viewerState.activeIndex = Number.isInteger(nextIndex) ? nextIndex : viewerState.activeIndex;
+  if (!Number.isInteger(nextIndex) || nextIndex === viewerState.activeIndex) {return;}
+  attachmentVideo.clear();
+  viewerState.activeIndex = nextIndex;
 }
 function handleTaskImageViewerAfterSlide() { syncTaskImageViewerDom(); }
 function handleTaskImageViewerAfterClose() {
+  attachmentVideo.clear();
   viewerState.isOpen = false;
   viewerState.dom?.container?.removeAttribute(MODAL_OPEN_ATTR);
   viewerState.dom = null;
@@ -651,6 +660,7 @@ export async function openTaskImageViewerForRecord(task, options = {}) {
   return true;
 }
 export function cleanupTaskImageViewer() {
+  attachmentVideo.clear();
   closeTaskImageViewer();
   teardownTaskImageViewerControls();
   viewerState.cleanupFns.forEach((cleanup) => cleanup());

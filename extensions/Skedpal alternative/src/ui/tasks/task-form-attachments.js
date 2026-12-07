@@ -1,18 +1,22 @@
 import { getTaskImagesByTaskId } from "../../data/db.js";
 import {
-  TASK_IMAGE_ATTACH_ERROR_LABEL,
+  TASK_FILE_ATTACH_ERROR_LABEL,
+  TASK_FILE_ATTACH_PARTIAL_LABEL,
+  TASK_FILE_ATTACHING_LABEL,
   TASK_IMAGE_ATTACH_SUCCESS_LABEL,
-  TASK_IMAGE_ATTACHING_LABEL,
   TASK_IMAGE_PREVIEW_LABEL,
   domRefs,
   paperclipIconSvg
 } from "../constants.js";
 import { state } from "../state/page-state.js";
-import { attachTaskImages, sortTaskImages } from "./task-images.js";
+import { attachTaskFiles, sortTaskImages } from "./task-images.js";
 import { openTaskImageViewerForRecord } from "./task-image-viewer.js";
-import { buildTaskImageViewerPlaceholderDataUrl } from "./task-image-viewer-render.js";
+import {
+  buildTaskImageViewerPlaceholderDataUrl,
+  getTaskAttachmentMediaLabel
+} from "./task-image-viewer-render.js";
 import { openTemplateAttachments } from "../task-template-attachments.js";
-import { attachTemplateImages } from "./task-template-images.js";
+import { attachTemplateFiles } from "./task-template-images.js";
 
 let thumbnailRenderVersion = 0;
 const pendingUploads = new Map();
@@ -112,6 +116,24 @@ function buildTaskFormAttachmentThumbnailPlaceholder() {
   return placeholder;
 }
 
+function buildTaskFormAttachmentThumbnailContent(taskImage) {
+  const mediaLabel = getTaskAttachmentMediaLabel(taskImage);
+  if (mediaLabel) {
+    const badge = document.createElement("span");
+    badge.className = "flex h-full items-center justify-center text-xs font-semibold";
+    badge.textContent = mediaLabel;
+    badge.setAttribute("data-test-skedpal", "task-form-attachment-thumbnail-type");
+    return badge;
+  }
+  const image = document.createElement("img");
+  image.src = taskImage.dataUrl || buildTaskImageViewerPlaceholderDataUrl(taskImage);
+  image.alt = "";
+  image.loading = "lazy";
+  image.decoding = "async";
+  image.setAttribute("data-test-skedpal", "task-form-attachment-thumbnail-image");
+  return image;
+}
+
 function buildTaskFormAttachmentThumbnail(taskImage) {
   const button = document.createElement("button");
   button.type = "button";
@@ -121,14 +143,7 @@ function buildTaskFormAttachmentThumbnail(taskImage) {
   button.setAttribute("aria-label", label);
   button.setAttribute("data-skedpal-tooltip", label);
   button.setAttribute("data-test-skedpal", "task-form-attachment-thumbnail");
-
-  const image = document.createElement("img");
-  image.src = taskImage.dataUrl || buildTaskImageViewerPlaceholderDataUrl(taskImage);
-  image.alt = "";
-  image.loading = "lazy";
-  image.decoding = "async";
-  image.setAttribute("data-test-skedpal", "task-form-attachment-thumbnail-image");
-  button.appendChild(image);
+  button.appendChild(buildTaskFormAttachmentThumbnailContent(taskImage));
   return button;
 }
 
@@ -207,23 +222,22 @@ function isAttachmentFormOpen() {
 
 async function uploadFormAttachments({ files, record, mode }) {
   setTaskFormAttachmentControlsLoading(true);
-  setTaskFormAttachmentStatus(TASK_IMAGE_ATTACHING_LABEL, "loading");
-  let attached = false;
+  setTaskFormAttachmentStatus(TASK_FILE_ATTACHING_LABEL, "loading");
+  let count = 0;
   try {
-    const result = mode
-      ? await attachTemplateImages(mode.templateId, mode.subtaskId, files)
-      : await attachTaskImages(record, files);
-    attached = Boolean(result.taskImages?.length);
+    const records = mode
+      ? await attachTemplateFiles(mode.templateId, mode.subtaskId, files)
+      : await attachTaskFiles(record.id, files);
+    count = records.length;
   } catch (error) {
-    console.error("Failed to attach task form image.", error);
+    console.error("Failed to attach task files.", error);
   }
   if (record.id === getTaskFormTaskId() && mode === state.taskFormMode && isAttachmentFormOpen()) {
-    setTaskFormAttachmentStatus(
-      attached ? TASK_IMAGE_ATTACH_SUCCESS_LABEL : TASK_IMAGE_ATTACH_ERROR_LABEL,
-      attached ? "success" : "error"
-    );
+    const complete = count === files.length;
+    const failureLabel = count ? TASK_FILE_ATTACH_PARTIAL_LABEL : TASK_FILE_ATTACH_ERROR_LABEL;
+    setTaskFormAttachmentStatus(complete ? TASK_IMAGE_ATTACH_SUCCESS_LABEL : failureLabel, complete ? "success" : "error");
   }
-  return attached;
+  return count > 0;
 }
 
 export async function handleTaskFormAttachmentInputChange(event) {

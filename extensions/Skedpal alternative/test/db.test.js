@@ -1,4 +1,4 @@
-import "fake-indexeddb/auto.js";
+import "fake-indexeddb/auto";
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
 import {
@@ -36,10 +36,9 @@ import {
   DEFAULT_WORK_TIMEMAP,
   STALE_ONE_OFF_NOTIFICATION_SNOOZES_KEY
 } from "../src/constants.js";
-import FDBFactoryModule from "fake-indexeddb/build/FDBFactory.js";
+import FDBFactory from "fake-indexeddb/lib/FDBFactory";
 import { deleteSectionAndReassignTasks } from "../src/data/sections.js";
 
-const FDBFactory = FDBFactoryModule.default;
 
 const DB_NAME = "personal-skedpal";
 const STORES = [

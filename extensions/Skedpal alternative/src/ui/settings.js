@@ -25,7 +25,11 @@ import { initTaskZonesSettings, updateTaskZonesSettingsUi } from "./task-zones.j
 import { initTaskBatchesSettings, updateTaskBatchesSettingsUi } from "./task-batches.js";
 import { initTimeMapSectionToggle } from "./time-map-settings-toggle.js";
 import { initGoogleCalendarSectionToggle } from "./settings-google-calendar-toggle.js";
-import { buildBackupExportPayload, parseBackupImportJson } from "./backup-transfer.js";
+import {
+  buildBackupExportPayload,
+  hydrateBackupAttachments,
+  parseBackupImportJson
+} from "./backup-transfer.js";
 import { initBackupIntervalSetting, syncBackgroundAutomaticBackup, updateBackupIntervalInput } from "./settings-backup-interval.js";
 import { loadCalendarListCache } from "./calendar-list-cache.js";
 import {
@@ -397,7 +401,7 @@ async function handleBackupExportClick() {
   setBackupStatus("Preparing export...");
   try {
     const { snapshot } = await captureBackupSnapshot();
-    const payload = buildBackupExportPayload(snapshot);
+    const payload = await buildBackupExportPayload(snapshot);
     triggerJsonDownload(payload, formatBackupFilename(snapshot.createdAt));
     setBackupStatus(`Exported backup ${formatBackupTimestamp(snapshot.createdAt)}.`);
   } catch (error) {
@@ -427,7 +431,7 @@ async function handleBackupImportChange(event) {
       setBackupStatus("Import canceled.");
       return;
     }
-    await applyBackupSnapshot(snapshot);
+    await applyBackupSnapshot(await hydrateBackupAttachments(snapshot));
     setBackupStatus(`Imported backup from ${formatBackupTimestamp(snapshot.createdAt)}.`);
   } catch (error) {
     console.warn("Failed to import backup.", error);

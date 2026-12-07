@@ -1,4 +1,4 @@
-import "fake-indexeddb/auto.js";
+import "fake-indexeddb/auto";
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
 import { getTaskImagesByTaskId, saveTaskImage } from "../src/data/db.js";
@@ -1167,6 +1167,60 @@ describe("task image viewer", () => {
       assert.strictEqual(createdLinks[0].clicked, true);
       assert.strictEqual(body.children.includes(createdLinks[0]), false);
     } finally {
+      global.document.createElement = originalCreateElement;
+    }
+  });
+
+  it("offers PDF downloads and mounts video controls only for the active attachment", async () => {
+    const { body } = installDomStubs();
+    const task = { id: "viewer-media", title: "Media", imageIds: ["viewer-media-pdf", "viewer-media-video"] };
+    const [pdfId, videoId] = task.imageIds;
+    const originalCreateElement = global.document.createElement;
+    let link;
+    global.document.createElement = (tagName) => {
+      const element = originalCreateElement(tagName);
+      if (tagName === "a") {link = element;}
+      return element;
+    };
+    const pdf = { id: pdfId, taskId: task.id, type: "application/pdf", name: "plan.pdf" };
+    const video = { id: videoId, taskId: task.id, type: "video/mp4", name: "demo.mp4" };
+    await saveTaskImage({ ...pdf, blob: new Blob(["pdf contents"], { type: pdf.type }) });
+    await saveTaskImage({ ...video, blob: new Blob(["video contents"], { type: video.type }) });
+
+    try {
+      assert.strictEqual(await openTaskImageViewerForRecord(task, { imageId: pdfId }), true);
+      const download = findByTestAttr(body, "task-image-viewer-download");
+      const image = findByTestAttr(body, "task-image-viewer-image");
+      assert.match(decodeURIComponent(image.src), /Download to open PDF/);
+      assert.strictEqual(download.disabled, false);
+      download.click();
+      assert.strictEqual(link.download, pdf.name);
+      assert.strictEqual(await (await fetch(link.href)).text(), "pdf contents");
+
+      global.window.__lastLightGalleryInstance.goToNextSlide();
+      const player = findByTestAttr(body, "task-image-viewer-video");
+      assert.strictEqual(player.controls, true);
+      assert.strictEqual(player.attributes["aria-label"], video.name);
+      assert.strictEqual(await (await fetch(player.src)).text(), "video contents");
+      const host = findByTestAttr(body, "task-image-viewer-host");
+      host.dispatchEvent({ type: "lgBeforeSlide", detail: { index: 1 } });
+      host.dispatchEvent({ type: "lgAfterSlide", detail: { index: 1 } });
+      assert.strictEqual(findByTestAttr(body, "task-image-viewer-video"), player);
+      player.dispatchEvent({ type: "error" });
+      assert.strictEqual(player.hidden, true);
+      assert.strictEqual(findByTestAttr(body, "task-image-viewer-download").disabled, false);
+
+      global.window.__lastLightGalleryInstance.goToPrevSlide();
+      assert.strictEqual(findByTestAttr(body, "task-image-viewer-video"), null);
+      assert.strictEqual(player.listeners.error, undefined);
+      await assert.rejects(fetch(player.src));
+      global.window.__lastLightGalleryInstance.goToNextSlide();
+      const reopened = findByTestAttr(body, "task-image-viewer-video");
+      closeTaskImageViewer();
+      assert.strictEqual(reopened.listeners.error, undefined);
+      await assert.rejects(fetch(reopened.src));
+    } finally {
+      cleanupTaskImageViewer();
       global.document.createElement = originalCreateElement;
     }
   });

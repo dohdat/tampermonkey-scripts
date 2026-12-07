@@ -9,6 +9,7 @@ import {
   TASK_IMAGE_VIEWER_SLIDE_MOTION_MS
 } from "../constants.js";
 import { areAnimationsEnabled } from "../theme.js";
+import { getTaskAttachmentImagePreview } from "./task-image-viewer-render.js";
 
 const TASK_IMAGE_VIEWER_LICENSE_KEY = "0000-0000-000-0000";
 const TASK_IMAGE_VIEWER_ZOOM_SCALE = 1.3;
@@ -77,13 +78,19 @@ export function dispatchTaskImageViewerTaskUpdate() {
 }
 
 export function triggerTaskImageDownload(taskImage) {
-  if (!taskImage?.dataUrl) {return false;}
+  const objectUrl = taskImage?.blob instanceof Blob ? URL.createObjectURL(taskImage.blob) : "";
+  const href = objectUrl || getTaskAttachmentImagePreview(taskImage);
+  if (!href) {return false;}
   const link = document.createElement("a");
-  link.href = taskImage.dataUrl;
+  link.href = href;
   link.download = sanitizeTaskImageDownloadName(taskImage?.name || "task-attachment");
   link.setAttribute("data-test-skedpal", "task-image-viewer-download-link");
   document.body?.appendChild(link);
-  if (typeof link.click === "function") {link.click();}
-  link.remove?.();
+  try {
+    link.click?.();
+  } finally {
+    link.remove?.();
+    if (objectUrl) {setTimeout(() => URL.revokeObjectURL(objectUrl), 0);}
+  }
   return true;
 }

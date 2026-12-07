@@ -1,5 +1,5 @@
 import assert from "assert";
-import "fake-indexeddb/auto.js";
+import "fake-indexeddb/auto";
 import { beforeEach, describe, it } from "mocha";
 
 const { state } = await import("../src/ui/state/page-state.js");

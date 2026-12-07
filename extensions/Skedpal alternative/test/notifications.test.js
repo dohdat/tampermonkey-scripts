@@ -1097,7 +1097,7 @@ describe("notifications", () => {
   });
 
   it("restores a named deleted task, its child and its image after activity hydration", async () => {
-    const { default: FDBFactory } = await import("fake-indexeddb/lib/FDBFactory.js");
+    const { default: FDBFactory } = await import("fake-indexeddb/lib/FDBFactory");
     const { getAllTasks, getSettings, getTaskImagesByTaskId, saveTasks, saveTaskImage } =
       await import("../src/data/db.js");
     const { deleteTaskWithUndo } = await import("../src/ui/tasks/task-delete-actions.js");
@@ -1145,7 +1145,7 @@ describe("notifications", () => {
   });
 
   it("restores deleted and cleared reminders from Activities after hydration", async () => {
-    const { default: FDBFactory } = await import("fake-indexeddb/lib/FDBFactory.js");
+    const { default: FDBFactory } = await import("fake-indexeddb/lib/FDBFactory");
     const { getAllTasks, getSettings, saveTask } = await import("../src/data/db.js");
     const { TASK_DEADLINE_NOTIFICATION_SOURCE } = await import("../src/constants.js");
     const { deleteQuickTaskReminder } = await import("../src/ui/tasks/task-quick-reminder.js");

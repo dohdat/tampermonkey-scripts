@@ -371,6 +371,11 @@ describe("app shell layout", () => {
     assert.match(css, /\.lg-single-item :is\(\.lg-prev,\.lg-next\)\{display:none\}/);
   });
 
+  it("hides attachment placeholders while the video player is visible", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.lg-content:has\(> \.task-image-viewer__video:not\(\[hidden\]\)\) \.lg-inner\{visibility:hidden\}/);
+  });
+
   it("keeps notes code blocks at the compact corner radius", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

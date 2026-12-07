@@ -6,6 +6,7 @@ import {
   createTimelineRow,
   minutesToTimeString,
   normalizeTimeRange,
+  setTimeBlockMinutes,
   setupTimeMapTimelineInteractions,
   setupTimeMapTimelineRowReorderInteractions,
   syncTimeMapTimelineHeader,
@@ -23,7 +24,8 @@ import {
   TIME_MAP_RULE_MODE_FALLBACK,
   TIME_MAP_RULE_MODE_REGULAR
 } from "../src/constants.js";
-import { favoriteIconSvg, titleOverridePencilIconSvg } from "../src/ui/constants.js";
+import { favoriteIconSvg, removeAllIconSvg, titleOverridePencilIconSvg } from "../src/ui/constants.js";
+import { createTimeMapRangeNotesEditor } from "../src/ui/time-map-range-notes-editor.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -140,10 +142,10 @@ class FakeElement {
   }
 
   matchesDataAttribute(selector) {
-    const match = selector.match(/^\[data-([\w-]+)='([^']+)'\]$/u);
+    const match = selector.match(/^\[data-([\w-]+)(?:='([^']+)')?\]$/u);
     if (!match) {return false;}
     const key = match[1].replace(/-([a-z])/g, (_part, letter) => letter.toUpperCase());
-    return this.dataset[key] === match[2];
+    return match[2] === undefined ? this.dataset[key] !== undefined : this.dataset[key] === match[2];
   }
 
   querySelectorAll(selector) {
@@ -566,6 +568,58 @@ describe("time map timeline helpers", () => {
     global.Element = originalElement;
   });
 
+  it("crosses other ranges into fitting gaps and stops resizing at neighboring edges", () => {
+    const originalElement = global.Element;
+    installDomStubs();
+    global.Element = FakeElement;
+    global.window = new FakeElement("window");
+
+    const container = new FakeElement("div");
+    const stack = createTimeline(1, [
+      { startTime: "18:00", endTime: "20:00" },
+      { startTime: "12:00", endTime: "14:00" },
+      { startTime: "08:00", endTime: "10:00" },
+      { startTime: "21:00", endTime: "21:30" }
+    ]);
+    container.appendChild(stack);
+    const timeline = stack.children[1].querySelector("[data-timeline]");
+    timeline._rect = { left: 0, width: TIME_MAP_MINUTES_IN_DAY };
+    const block = timeline.querySelector("[data-block]");
+    const startHandle = block.querySelector("[data-timeline-handle='start']");
+    const endHandle = block.querySelector("[data-timeline-handle='end']");
+    const cleanup = setupTimeMapTimelineInteractions(container);
+
+    function drag(target, from, ...steps) {
+      const pointerId = 1;
+      container.dispatchEvent({ type: "pointerdown", target, pointerType: "mouse", button: 0, clientX: from, pointerId });
+      steps.forEach(([clientX, start, end]) => {
+        global.window.dispatchEvent({ type: "pointermove", clientX, pointerId });
+        assertTimes(start, end);
+      });
+      global.window.dispatchEvent({ type: "pointerup", pointerId });
+    }
+
+    function assertTimes(start, end) {
+      assert.deepStrictEqual([block.dataset.startMinute, block.dataset.endMinute], [String(start), String(end)]);
+    }
+
+    try {
+      drag(block, 780,
+        [1170, 960, 1080], [1230, 960, 1080], [1320, 1290, 1410],
+        [1170, 1290, 1410], [1050, 960, 1080]);
+      drag(block, 1020,
+        [540, 600, 720], [450, 360, 480], [540, 360, 480], [630, 600, 720]);
+      drag(startHandle, 600, [360, 600, 720]);
+      drag(endHandle, 720, [1380, 600, 1080]);
+
+      setTimeBlockMinutes(block, 540, 660);
+      drag(block, 570, [585, 540, 660], [630, 600, 720], [480, 360, 480]);
+    } finally {
+      cleanup();
+      global.Element = originalElement;
+    }
+  });
+
   it("does not start timeline dragging from row action controls", () => {
     const originalElement = global.Element;
     const container = new FakeElement("div");
@@ -753,17 +807,20 @@ describe("time map timeline helpers", () => {
     pointerUp()?.({ pointerId: 12 });
 
     const editor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    const [heading, fields, titleField, linkField, notesField, actions] = editor.children;
+    const [header, fields, titleField, linkField, notesField] = editor.children;
+    const [heading, fallbackButton, removeButton, closeButton] = header.children;
     const [startInput, startTrigger, startMenu] = fields.children[0].children[1].children;
     const [endInput, endTrigger, endMenu] = fields.children[1].children[1].children;
     const titleInput = titleField.children[1].children[0];
     const titleClear = titleField.children[1].children[1];
-    const fallbackField = actions.children[0];
-    const fallbackInput = fallbackField.children[1].children[0];
-    const doneButton = actions.children[1];
     assert.strictEqual(block.dataset.blockCompact, "true");
     assert.strictEqual(block.dataset.timeEditorOpen, "true");
     assert.strictEqual(heading.textContent, "Mon time range");
+    assert.strictEqual(fallbackButton.getAttribute("aria-label"), "Use as fallback");
+    assert.strictEqual(removeButton.dataset.blockRemove, "true");
+    assert.strictEqual(closeButton.getAttribute("aria-label"), "Close time range editor");
+    assert.strictEqual(editor.children.at(-1), notesField);
+    assert.strictEqual(fields.children.length, 2);
     assert.strictEqual(editor.getAttribute("aria-labelledby"), heading.id);
     assert.strictEqual(startInput.value, "4:30 PM");
     assert.strictEqual(endInput.value, "4:45 PM");
@@ -774,23 +831,21 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(editor.style.bottom, "36px");
     assert.strictEqual(titleInput.value, "Original task title");
     assert.ok(titleClear.classList.contains("hidden"));
-    assert.strictEqual(fallbackInput.checked, false);
+    assert.strictEqual(fallbackButton.getAttribute("aria-pressed"), "false");
     assert.strictEqual(
-      fallbackField.attributes["data-skedpal-tooltip"],
+      fallbackButton.attributes["data-skedpal-tooltip"],
       "Fallback ranges are used only when no regular time is available"
     );
-    fallbackInput.checked = true;
-    fallbackInput.dispatchEvent({ type: "change" });
+    fallbackButton.dispatchEvent({ type: "click" });
     assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_FALLBACK);
-    assert.strictEqual(fallbackInput.checked, true);
+    assert.strictEqual(fallbackButton.getAttribute("aria-pressed"), "true");
     assert.strictEqual(
-      fallbackField.attributes["data-skedpal-tooltip"],
+      fallbackButton.attributes["data-skedpal-tooltip"],
       "This range is used only when no regular TimeMap time is available"
     );
-    fallbackInput.checked = false;
-    fallbackInput.dispatchEvent({ type: "change" });
+    fallbackButton.dispatchEvent({ type: "click" });
     assert.strictEqual(block.dataset.blockMode, TIME_MAP_RULE_MODE_REGULAR);
-    assert.strictEqual(fallbackInput.checked, false);
+    assert.strictEqual(fallbackButton.getAttribute("aria-pressed"), "false");
 
     titleInput.value = "Evening routine";
     titleInput.dispatchEvent({ type: "input" });
@@ -827,23 +882,11 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.linkOverride, undefined);
     assert.deepStrictEqual(linkUrls().map((input) => input.value), ["https://original.example"]);
 
-    const [notesHeader, notesInput] = notesField.children;
-    const [, resetNotes] = notesHeader.children;
-    assert.strictEqual(notesInput.innerHTML, "<p>Task <strong>notes</strong></p>");
-    assert.ok(resetNotes.classList.contains("hidden"));
-
-    notesInput.innerHTML = "";
-    notesInput.textContent = "";
-    notesInput.dispatchEvent({ type: "input" });
-    assert.strictEqual(block.dataset.notesOverride, "");
-    assert.ok(!resetNotes.classList.contains("hidden"));
-    resetNotes.dispatchEvent({ type: "click" });
-    assert.strictEqual(block.dataset.notesOverride, undefined);
-    assert.strictEqual(notesInput.innerHTML, "<p>Task <strong>notes</strong></p>");
-    notesInput.innerHTML = "Range notes";
-    notesInput.textContent = "Range notes";
-    notesInput.dispatchEvent({ type: "input" });
-    assert.strictEqual(block.dataset.notesOverride, "<p>Range notes</p>");
+    const [notesHeader, notesBody] = notesField.children;
+    assert.strictEqual(notesBody.children[0].className, "task-notes-editorjs");
+    assert.strictEqual(notesBody.className, "calendar-event-modal__detail-value--notes-editor");
+    assert.ok(notesBody.children[0].classList.contains("calendar-event-modal__notes-editor"));
+    assert.strictEqual(notesHeader.children[0].textContent, "Notes when scheduled here");
 
     pointerDown({
       target: block,
@@ -903,13 +946,14 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.dataset.startMinute, "975");
     assert.strictEqual(block.dataset.endMinute, "1020");
 
-    doneButton.dispatchEvent({ type: "click" });
+    fallbackButton.dispatchEvent({ type: "click" });
+    closeButton.dispatchEvent({ type: "click" });
     assert.ok(!timeline.children.includes(editor));
     assert.strictEqual(block.dataset.timeEditorOpen, undefined);
+    assert.strictEqual(closeButton._handlers.get("click").size, 0);
+    assert.strictEqual(fallbackButton._handlers.get("click").size, 0);
     assert.strictEqual(linkList._handlers.get("input").size, 0);
     assert.strictEqual(resetLinks._handlers.get("click").size, 0);
-    assert.strictEqual(notesInput._handlers.get("input").size, 0);
-    assert.strictEqual(resetNotes._handlers.get("click").size, 0);
 
     global.window.innerHeight = 1000;
     pointerDown({
@@ -922,10 +966,8 @@ describe("time map timeline helpers", () => {
     });
     pointerUp()?.({ pointerId: 13 });
     const belowEditor = timeline.children.find((child) => child.dataset?.blockTimeEditor);
-    assert.strictEqual(
-      belowEditor.querySelector("[data-test-skedpal='timemap-block-time-editor-notes-input']").innerHTML,
-      "<p>Range notes</p>"
-    );
+    assert.strictEqual(belowEditor.querySelector("[data-test-skedpal='timemap-block-time-editor-fallback']").getAttribute("aria-pressed"), "true");
+    assert.ok(belowEditor.querySelector("[data-test-skedpal='task-notes-editorjs']"));
     assert.strictEqual(belowEditor.style.top, "36px");
     assert.strictEqual(belowEditor.style.bottom, "auto");
     documentListeners.get("pointerdown")({ target: belowEditor.children[1].children[0].children[1] });
@@ -1175,6 +1217,86 @@ describe("time map timeline helpers", () => {
 
     cleanup();
     global.Element = originalElement;
+  });
+
+  it("uses the shared notes toolbar and preserves a cleared range on reopen", async () => {
+    installDomStubs();
+    global.document.createElement = (tag) => Object.assign(new FakeElement(tag), { ownerDocument: global.document });
+    const block = new FakeElement("div");
+    const original = "<p>Task <strong>notes</strong></p>";
+    const mounts = [];
+    const mount = (options) => {
+      const entry = { ...options, currentNotes: options.initialHtml };
+      mounts.push(entry);
+      options.holder.dataset.editorState = "ready";
+      return Object.assign(() => {}, {
+        getNotesValue: async () => entry.currentNotes,
+        fixGrammar: async () => null,
+        clearNotes({ focus }) {
+          assert.strictEqual(focus, true);
+          entry.currentNotes = "";
+          options.onSave(entry.currentNotes);
+        }
+      });
+    };
+    const task = { baseTaskNotes: original, baseTaskTitle: "Task name" };
+    const first = createTimeMapRangeNotesEditor(block, task, mount);
+    const [holder, toolbar, focusHeader] = first.node.children[1].children;
+    assert.strictEqual(toolbar.getAttribute("data-test-skedpal"), "task-notes-actions");
+    const [grammar, copy, clearButton, expand] = toolbar.children;
+    assert.strictEqual(grammar.getAttribute("aria-label"), "Fix grammar");
+    assert.strictEqual(copy.getAttribute("aria-label"), "Copy notes");
+    assert.strictEqual(expand.getAttribute("aria-label"), "Expand notes");
+    assert.strictEqual(focusHeader.children[1].textContent, "Task name");
+    assert.strictEqual(clearButton.getAttribute("aria-label"), "Clear notes");
+    assert.strictEqual(clearButton.children[0].innerHTML, removeAllIconSvg);
+    assert.strictEqual(holder.dataset.notesEmpty, "false");
+    assert.strictEqual(mounts[0].initialHtml, original);
+
+    clearButton.dispatchEvent({ type: "click", preventDefault() {}, stopPropagation() {} });
+    assert.strictEqual(mounts.length, 1);
+    assert.strictEqual(block.dataset.notesOverride, "");
+    assert.strictEqual(holder.dataset.notesEmpty, "true");
+    await first.cleanup();
+    assert.strictEqual(clearButton._handlers.get("click")?.size, 0);
+    assert.strictEqual(expand._handlers.get("click")?.size, 0);
+
+    const reopened = createTimeMapRangeNotesEditor(block, task, mount);
+    assert.strictEqual(mounts[1].initialHtml, "");
+    assert.strictEqual(mounts[1].holder.dataset.notesEmpty, "true");
+    await reopened.cleanup();
+  });
+
+  it("keeps shared notes edits scoped to a range and flushes the last edit before reopening", async () => {
+    installDomStubs();
+    const block = new FakeElement("div");
+    const mounts = [];
+    let finishSnapshot;
+    const snapshot = new Promise((resolve) => { finishSnapshot = resolve; });
+    const mount = (options) => {
+      const entry = { ...options, destroyed: false };
+      mounts.push(entry);
+      options.holder.dataset.editorState = "ready";
+      return Object.assign(() => { entry.destroyed = true; }, { getNotesValue: () => snapshot });
+    };
+    const original = "<p>Task <strong>notes</strong></p>";
+    const first = createTimeMapRangeNotesEditor(block, { baseTaskNotes: original }, mount);
+    assert.strictEqual(mounts[0].initialHtml, original);
+    mounts[0].onNotesChange("");
+    assert.strictEqual(block.dataset.notesOverride, "");
+
+    const closed = first.cleanup();
+    const reopened = createTimeMapRangeNotesEditor(block, { baseTaskNotes: original }, mount);
+    assert.strictEqual(mounts.length, 1);
+    assert.strictEqual(mounts[0].destroyed, false);
+    mounts[0].onSave("<p>Stale</p>");
+    assert.strictEqual(block.dataset.notesOverride, "");
+    finishSnapshot("<p>Last <strong>edit</strong></p>");
+    await closed;
+    assert.strictEqual(mounts[0].destroyed, true);
+    assert.strictEqual(mounts[1].initialHtml, "<p>Last <strong>edit</strong></p>");
+    assert.strictEqual(block.dataset.notesOverride, "<p>Last <strong>edit</strong></p>");
+    await reopened.cleanup();
   });
 
   it("ignores zero-width timelines and mismatched pointerup events", () => {

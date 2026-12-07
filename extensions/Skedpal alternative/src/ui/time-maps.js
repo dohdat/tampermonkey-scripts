@@ -19,6 +19,7 @@ import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-act
 import { ensureTimeMapSectionExpanded, portalTimeMapModalToBody, registerClickListener, restoreTimeMapModalParent } from "./time-map-modal-portal.js";
 import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
 import { closeTimeMapInlineEditor } from "./time-map-timeline-interactions.js";
+import { handleTimeMapRangePickerClick } from "./time-map-range-picker.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
 import { initTimeMapModalInteractions, setTimeMapEditorMode, showTimeMapEditor, hideTimeMapModal } from "./time-map-modal.js";
 import { buildTimeMapDeletePlan, buildTimeMapEditModel, buildValidatedTimeMapFormData, resolveTimeMapSubmitDefaultState } from "./time-map-data.js";
@@ -72,6 +73,7 @@ function handleTimeMapDayRowsClick(event) {
       ? event.target
       : null;
   if (!target) {return;}
+  if (handleTimeMapRangePickerClick(target, getTimeMapDayRows())) {return;}
   if (handleDuplicateDayPickerClick(target, getTimeMapDayRows(), applyTimeMapDuplicateSelection)) {
     return;
   }

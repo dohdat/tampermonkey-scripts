@@ -253,6 +253,41 @@ describe("task card details", () => {
     assert.strictEqual(body.children.includes(header), false);
   });
 
+  it("opens expanded notes above a popover and associates its pointer targets with the original editor", async () => {
+    installDomStubs();
+    const { isTargetInExpandedNotesFor, setupTaskNotesFocus } = await import("../src/ui/tasks/task-notes-focus.js");
+    const owner = new FakeElement("div");
+    const body = owner.appendChild(new FakeElement("div"));
+    const actions = body.appendChild(new FakeElement("div"));
+    const ownerDocument = new FakeElement("document");
+    ownerDocument.body = new FakeElement("body");
+    ownerDocument.createElement = (tagName) => Object.assign(new FakeElement(tagName), {
+      matches(selector) {return selector === ":popover-open" && this.popoverOpen === true;},
+      showPopover() {this.popoverOpen = true;},
+      hidePopover() {this.popoverOpen = false;}
+    });
+    owner.contains = (node) => owner.children.includes(node);
+    body.closest = () => owner;
+    body.ownerDocument = ownerDocument;
+    const cleanup = setupTaskNotesFocus(body, actions);
+    const [button] = actions.children;
+    button.isConnected = true;
+    button.focus = () => {ownerDocument.activeElement = button;};
+    button.dispatchEvent({ type: "click" });
+    const [dialog] = ownerDocument.body.children;
+    const target = { closest: () => dialog };
+    assert.strictEqual(dialog.popoverOpen, true);
+    assert.ok(isTargetInExpandedNotesFor(target, owner));
+    assert.ok(!isTargetInExpandedNotesFor(target, new FakeElement("div")));
+    button.dispatchEvent({ type: "click" });
+    await Promise.resolve();
+    assert.strictEqual(dialog.popoverOpen, false);
+    assert.ok(!isTargetInExpandedNotesFor(target, owner));
+    assert.strictEqual(body.parentNode, owner);
+    assert.strictEqual(ownerDocument.activeElement, button);
+    cleanup();
+  });
+
   it("publishes the latest checklist in the task title after clicking outside the card", async () => {
     installDomStubs();
     const { setupTaskNotesTitleDeferral } = await import("../src/ui/tasks/task-notes-title-deferral.js");

@@ -119,7 +119,7 @@ export function addTaskNotesGrammarButton(actions, fixGrammar) {
       return;
     }
     button.dataset.success = "true";
-    if (actions.parentElement?.matches?.(":popover-open")) {
+    if (actions.closest?.(":popover-open")) {
       inlineUndo = undo;
       setNotesGrammarFeedback(button, undoLabel, grammarSuccessIconSvg);
       return;

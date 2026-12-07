@@ -8,8 +8,17 @@ import {
   TASK_NOTES_DIALOG_TEST_ID,
   TASK_NOTES_EXPANDED_ATTRIBUTE,
   TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR,
+  TASK_NOTES_OPEN_DIALOG_SELECTOR,
   TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR
 } from "./task-notes-constants.js";
+
+const originByExpandedNotesDialog = new WeakMap();
+
+export function isTargetInExpandedNotesFor(target, owner) {
+  const dialog = target?.closest?.(TASK_NOTES_OPEN_DIALOG_SELECTOR);
+  const origin = originByExpandedNotesDialog.get(dialog);
+  return Boolean(origin && owner.contains?.(origin));
+}
 
 function buildNotesFocusHeader(ownerDocument, taskTitle, label) {
   const header = ownerDocument.createElement("header");
@@ -39,17 +48,30 @@ export function isTaskNotesEditorHandlingEscape(body, target) {
     || editor?.querySelector?.(`[data-test-skedpal="${TASK_NOTES_CHECKLIST_SELECTION.selectionTestId}"]`));
 }
 
-export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-expand", taskTitle = "", label = "Notes" } = {}) {
-  const ownerDocument = body.ownerDocument;
-  const dialog = ownerDocument?.createElement("div");
-  if (!dialog) {return () => {};}
-  const escapeTarget = ownerDocument.defaultView ?? ownerDocument;
+function buildNotesFocusDialog(ownerDocument, label) {
+  const dialog = ownerDocument.createElement("div");
   dialog.className = "task-modal hidden notes-focus-dialog";
   dialog.hidden = true;
   dialog.setAttribute("data-test-skedpal", TASK_NOTES_DIALOG_TEST_ID);
   dialog.setAttribute("role", "dialog");
   dialog.setAttribute("aria-modal", "true");
   dialog.setAttribute("aria-label", `Expanded ${label.toLowerCase()}`);
+  return dialog;
+}
+
+function showNotesFocusDialog(dialog, usePopover) {
+  setManagedDialogOpen(dialog, true);
+  if (usePopover) {
+    dialog.setAttribute("popover", "manual");
+    dialog.showPopover();
+  }
+}
+
+export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-expand", taskTitle = "", label = "Notes" } = {}) {
+  const ownerDocument = body.ownerDocument;
+  if (!ownerDocument) {return () => {};}
+  const dialog = buildNotesFocusDialog(ownerDocument, label);
+  const escapeTarget = ownerDocument.defaultView ?? ownerDocument;
   const header = buildNotesFocusHeader(ownerDocument, taskTitle, label);
   const placeholder = ownerDocument.createElement("div");
   placeholder.className = "notes-focus-placeholder";
@@ -61,6 +83,7 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
 
   function closeExpandedNotes() {
     if (!restoreButton) {return;}
+    if (dialog.matches?.(":popover-open")) {dialog.hidePopover();}
     setManagedDialogOpen(dialog, false);
     body.removeAttribute(TASK_NOTES_EXPANDED_ATTRIBUTE);
     if (body.parentNode === dialog) {
@@ -68,6 +91,8 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
     }
     placeholder.remove();
     dialog.remove();
+    dialog.removeAttribute("popover");
+    originByExpandedNotesDialog.delete(dialog);
     escapeTarget.removeEventListener("keydown", handleEscape, true);
     restoreButton = null;
   }
@@ -89,6 +114,7 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
     if (expanded) {
       const parent = body.parentNode;
       if (!parent) {return;}
+      const openAbovePopover = body.closest?.(":popover-open");
       // Keep the original scroll range while the editor is in the dialog.
       const inlineStyle = ownerDocument.defaultView?.getComputedStyle(body);
       if (inlineStyle) {
@@ -100,11 +126,18 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
       parent.insertBefore(placeholder, body);
       (ownerDocument.body ?? parent).appendChild(dialog);
       dialog.appendChild(body);
+      originByExpandedNotesDialog.set(dialog, placeholder);
       body.setAttribute(TASK_NOTES_EXPANDED_ATTRIBUTE, "");
-      setManagedDialogOpen(dialog, true);
+      showNotesFocusDialog(dialog, Boolean(openAbovePopover));
       escapeTarget.addEventListener("keydown", handleEscape, true);
     } else {
+      const wasAbovePopover = dialog.matches?.(":popover-open");
       closeExpandedNotes();
+      if (wasAbovePopover) {
+        // The modal stack restores the containing dialog after it observes this close.
+        queueMicrotask(() => { if (button.isConnected) {button.focus({ preventScroll: true });} });
+        return;
+      }
     }
     button.focus({ preventScroll: true });
   }

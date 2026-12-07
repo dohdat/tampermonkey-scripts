@@ -216,13 +216,14 @@ function isTaskNotesChecklistToggle(event) {
   return Boolean(target?.closest?.(TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR));
 }
 
-function setupHolderEventContainment(holder, onChecklistToggle) {
+function setupHolderEventContainment(holder, onChecklistToggle, bubbleEditorKeydown) {
   if (typeof holder.addEventListener !== "function" || typeof holder.removeEventListener !== "function") {
     return () => {};
   }
   function handleTaskNotesEvent(event) {
     // Editor.js starts cross-block selection with a document mousedown listener.
     if (event?.type === "mousedown" && event.target?.closest?.(TASK_NOTES_BLOCK_SELECTION_START_SELECTOR)) {return;}
+    if (event?.type === "keydown" && bubbleEditorKeydown?.(event)) {return;}
     if (event?.type === "click" && isTaskNotesChecklistToggle(event)) {
       onChecklistToggle?.();
     }
@@ -283,8 +284,8 @@ function destroyTaskNotesEditor(editor, queuedSave = null) {
   return undefined;
 }
 
-function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBlockMutation, onDelete }) {
-  const cleanupHolderEvents = setupHolderEventContainment(holder, onChecklistToggle);
+function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBlockMutation, onDelete, bubbleEditorKeydown }) {
+  const cleanupHolderEvents = setupHolderEventContainment(holder, onChecklistToggle, bubbleEditorKeydown);
   const cleanupInlineControls = setupTaskNotesInlineControls(holder, getEditor);
   const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, () => getEditor()?.toolbar?.close());
   const cleanupBulkConversion = setupTaskNotesBulkConversion(holder, getEditor, {
@@ -327,7 +328,7 @@ async function initTaskNotesEditor(loadModules, { initialHtml, history, isDestro
   }
 }
 
-export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange }, loadModules = loadEditorJsModules) {
+export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange, bubbleEditorKeydown }, loadModules = loadEditorJsModules) {
   if (typeof Element === "undefined" || !(holder instanceof Element)) {setHolderState(holder, "ready"); return () => {};}
   let editor = null, saveTimer = null, destroyed = false, clearing = false, renderingNormalizedNotes = false, shouldFlushNextChange = false, notesPreviewVersion = 0;
   const history = createTaskNotesHistory();
@@ -374,6 +375,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
   });
   const cleanupHistory = setupTaskNotesHistoryShortcuts(keyboardScope, actions.stepHistory);
   const cleanupInteractions = setupTaskNotesInteractions(holder, () => editor, {
+    bubbleEditorKeydown,
     onChecklistToggle: () => { shouldFlushNextChange = true; void history.record(editor?.save()); },
     onBlockMutation: () => queueSave(true),
     onDelete: (selection) => actions.deleteNotes(selection, { focus: true })

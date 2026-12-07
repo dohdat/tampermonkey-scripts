@@ -24,6 +24,7 @@ import {
 import { getTimeMapRuleContentOverrides } from "../core/scheduler/availability-utils.js";
 import { buildIconButton } from "./icon-button.js";
 import { applyTimeMapDragUpdate, setupTimeMapTimelineInteractionController } from "./time-map-timeline-interactions.js";
+import { getTimeMapDragGaps } from "./time-map-available-range.js";
 
 const clampNumber = (value, min, max) => Math.min(Math.max(value, min), max);
 const snapMinutes = (value) => Math.round(value / TIME_MAP_MINUTE_STEP) * TIME_MAP_MINUTE_STEP;
@@ -234,6 +235,8 @@ export function createTimeBlock(day, block = {
   );
   const wrapper = document.createElement("div");
   wrapper.className = "timemap-block-range";
+  wrapper.tabIndex = 0;
+  wrapper.setAttribute("role", "button");
   wrapper.dataset.block = day;
   if (options.allowTitleOverride) {
     Object.assign(wrapper.dataset, { titleOverrideEnabled: "true", titleOverride: "" },
@@ -477,7 +480,7 @@ function clientXToTimelineMinutes(timeline, clientX) {
   if (!width) {return ZERO;}
   const rawOffset = clientX - (rect.left || ZERO);
   const offset = clampNumber(rawOffset, ZERO, width);
-  return snapMinutes((offset / width) * TIME_MAP_MINUTES_IN_DAY);
+  return (offset / width) * TIME_MAP_MINUTES_IN_DAY;
 }
 
 function resolveDragTarget(event) {
@@ -523,7 +526,7 @@ function buildDragState(target, block, timeline, event) {
   const endMinutes = Number(nextBlock.dataset.endMinute);
   if (!Number.isFinite(startMinutes) || !Number.isFinite(endMinutes)) {return null;}
   const handle = target.closest?.("[data-timeline-handle]");
-  const pointerMinutes = clientXToTimelineMinutes(timeline, event.clientX);
+  const pointerMinutes = snapMinutes(clientXToTimelineMinutes(timeline, event.clientX));
   const durationMinutes = endMinutes - startMinutes;
   const isTrackDrag = !block;
   return {
@@ -535,6 +538,7 @@ function buildDragState(target, block, timeline, event) {
     endMinutes,
     pointerId: event.pointerId,
     durationMinutes,
+    dragGaps: getTimeMapDragGaps(nextBlock),
     isTrackDrag,
     hasMoved: false,
     pointerOffsetMinutes: isTrackDrag
@@ -550,8 +554,7 @@ export function setupTimeMapTimelineInteractions(container) {
     setTimeBlockMinutes,
     snapMinutes,
     timeMapMinuteStep: TIME_MAP_MINUTE_STEP,
-    timeMapMinutesInDay: TIME_MAP_MINUTES_IN_DAY,
-    zero: ZERO
+    timeMapMinutesInDay: TIME_MAP_MINUTES_IN_DAY
   };
   return setupTimeMapTimelineInteractionController({
     applyDragUpdate: (active, clientX) => applyTimeMapDragUpdate(active, clientX, dragHelpers),

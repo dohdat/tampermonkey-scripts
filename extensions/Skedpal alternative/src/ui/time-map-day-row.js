@@ -6,10 +6,12 @@ import {
   TIMEMAP_DUPLICATE_BUTTON_LABEL,
   TIMEMAP_DUPLICATE_CANCEL_LABEL,
   TIMEMAP_DUPLICATE_PICKER_LABEL,
-  TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX
+  TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX,
+  TIME_MAP_RANGE_COMMAND_LABELS
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { createTimeline } from "./time-map-timeline.js";
+import { createTimeMapRangePicker, syncTimeMapRangeState } from "./time-map-range-picker.js";
 import {
   createWeekdayPresetPicker,
   getWeekdayPresetForDay
@@ -57,7 +59,7 @@ function createDayActions(day) {
 
   const addBlockBtn = createInlineActionButton({
     actionName: "block-add",
-    label: "Add time range",
+    label: TIME_MAP_RANGE_COMMAND_LABELS.add,
     iconSvg: plusIconSvg,
     testId: "timemap-block-add"
   });
@@ -185,10 +187,13 @@ function createDayBody(day, blocks, options = {}) {
   const body = document.createElement("div");
   body.className = "timemap-day-body";
   body.setAttribute("data-test-skedpal", "timemap-day-body");
-  body.appendChild(createTimeline(day, blocks, {
+  const timeline = createTimeline(day, blocks, {
     rowActions: [...createDayActions(day).children],
     allowTitleOverride: Boolean(options.allowTitleOverride)
-  }));
+  });
+  body.appendChild(timeline);
+  body.appendChild(createTimeMapRangePicker());
+  syncTimeMapRangeState(timeline);
   return body;
 }
 

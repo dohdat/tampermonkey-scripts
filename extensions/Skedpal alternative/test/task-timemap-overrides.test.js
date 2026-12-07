@@ -41,6 +41,15 @@ class FakeElement {
     return child;
   }
 
+  insertBefore(child, reference) {
+    child.remove();
+    const index = reference ? this.children.indexOf(reference) : this.children.length;
+    this.children.splice(index, 0, child);
+    child.parentNode = this;
+    child.parentElement = this;
+    return child;
+  }
+
   prepend(child) {
     this.children.unshift(child);
     child.parentNode = this;
@@ -242,6 +251,89 @@ describe("task TimeMap overrides UI", () => {
     cleanup();
   });
 
+  it("opens a chooser only on overlap and removes the selected range from the editor header", async () => {
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { collectTimeMapRules } = await import("../src/ui/time-maps.js");
+    const { showTimeMapOverlapPicker } = await import("../src/ui/time-map-range-picker.js");
+    const { openTaskRecordTimeMapOverrideModal, initTaskTimeMapOverrides } =
+      await import("../src/ui/tasks/task-timemap-overrides.js");
+    const rules = [
+      { day: 1, startTime: "18:00", endTime: "21:30", titleOverride: "Evening" },
+      { day: 1, startTime: "08:00", endTime: "10:00" },
+      { day: 1, startTime: "09:00", endTime: "12:30" }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-packed", name: "Non-working hours", rules }];
+    const cleanup = initTaskTimeMapOverrides();
+    openTaskRecordTimeMapOverrideModal({ id: "task-packed" }, "tm-packed");
+
+    const rows = elements.get("task-timemap-override-day-rows");
+    const blocks = rows.querySelectorAll("[data-block]");
+    const picker = rows.querySelector("[data-timemap-range-menu]");
+    let pickerOpen = false;
+    picker.showPopover = () => { pickerOpen = true; };
+    picker.hidePopover = () => { pickerOpen = false; };
+    picker.matches = (selector) => selector === ":popover-open" && pickerOpen;
+    const timeline = blocks[2].parentElement;
+    timeline.getBoundingClientRect = () => ({ left: 0, width: 1440 });
+    assert.strictEqual(rows.querySelector("[data-test-skedpal='timemap-day-range-picker']"), null);
+    assert.strictEqual(showTimeMapOverlapPicker({ block: blocks[2], timeline, startX: 720 }), false);
+    assert.strictEqual(showTimeMapOverlapPicker({ block: blocks[2], timeline, startX: 570 }), true);
+    const edits = picker.querySelectorAll("[data-test-skedpal='timemap-day-range-edit']");
+    assert.deepStrictEqual(edits.map(({ textContent }) => textContent),
+      blocks.slice(1).map((block) => block.getAttribute("aria-label")));
+    assert.deepStrictEqual(collectTimeMapRules(rows).map(({ startTime }) => startTime),
+      rules.map(({ startTime }) => startTime));
+    assert.deepStrictEqual(blocks.map((block) => block.dataset.rangeLabelCovered), ["false", "true", "false"]);
+
+    rows._handlers.click({ target: edits[0], currentTarget: rows });
+    assert.strictEqual(pickerOpen, false);
+    assert.strictEqual(blocks[1].dataset.timeEditorOpen, "true");
+    assert.strictEqual(blocks[2].dataset.timeEditorOpen, undefined);
+    const header = rows.querySelector("[data-test-skedpal='timemap-block-time-editor-header']");
+    const remove = header.querySelector("[data-block-remove]");
+    rows._handlers.click({ target: remove, currentTarget: rows });
+    assert.deepStrictEqual(rows.querySelectorAll("[data-block]"), [blocks[0], blocks[2]]);
+    assert.strictEqual(blocks[1].dataset.timeEditorOpen, undefined);
+    rows._handlers.keydown({ target: blocks[2], key: "Enter", preventDefault() {} });
+    assert.strictEqual(blocks[2].dataset.timeEditorOpen, "true");
+    cleanup();
+  });
+
+  it("skips short gaps and only adds two-hour slots", async () => {
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { collectTimeMapRules } = await import("../src/ui/time-maps.js");
+    const { openTaskRecordTimeMapOverrideModal, initTaskTimeMapOverrides } =
+      await import("../src/ui/tasks/task-timemap-overrides.js");
+    const rules = [
+      { day: 0, startTime: "07:00", endTime: "22:00" },
+      { day: 1, startTime: "11:15", endTime: "24:00" },
+      { day: 1, startTime: "00:00", endTime: "11:00" },
+      { day: 1, startTime: "03:00", endTime: "09:00" },
+      { day: 2, startTime: "08:00", endTime: "10:00" },
+      { day: 2, startTime: "18:00", endTime: "21:30" }
+    ];
+    state.tasksTimeMapsCache = [{ id: "tm-free", name: "Non-working hours", rules }];
+    const cleanup = initTaskTimeMapOverrides();
+    openTaskRecordTimeMapOverrideModal({ id: "task-free" }, "tm-free");
+
+    const rows = elements.get("task-timemap-override-day-rows");
+    const days = rows.querySelectorAll("[data-day-row]");
+    const sundayAdd = days[0].querySelector("[data-block-add]");
+    const mondayAdd = days[1].querySelector("[data-block-add]");
+    const tuesdayAdd = days[2].querySelector("[data-block-add]");
+    rows._handlers.click({ target: sundayAdd, currentTarget: rows });
+    rows._handlers.click({ target: mondayAdd, currentTarget: rows });
+    rows._handlers.click({ target: tuesdayAdd, currentTarget: rows });
+    assert.strictEqual(mondayAdd.getAttribute("aria-disabled"), "true");
+    assert.strictEqual(mondayAdd.getAttribute("aria-label"), "No two-hour opening on this day");
+    assert.deepStrictEqual(collectTimeMapRules(rows).map(({ day, startTime, endTime }) => [day, startTime, endTime]), [
+      [0, "07:00", "22:00"], [0, "00:00", "02:00"],
+      [1, "11:15", "24:00"], [1, "00:00", "11:00"], [1, "03:00", "09:00"],
+      [2, "08:00", "10:00"], [2, "18:00", "21:30"], [2, "10:00", "12:00"]
+    ]);
+    cleanup();
+  });
+
   it("shows an empty message when no override days are selected", async () => {
     const { domRefs } = await import("../src/ui/constants.js");
     const { state } = await import("../src/ui/state/page-state.js");
@@ -324,6 +416,39 @@ describe("task TimeMap overrides UI", () => {
       }
     }]);
     assert.deepStrictEqual(task.timeMapIds, ["tm-calendar"]);
+    cleanup();
+  });
+
+  it("saves a fallback-only change, uses it for scheduling and restores the global mode when toggled back", async () => {
+    const { buildTaskTimeMapOverrideWindows } = await import("../src/core/scheduler/slots-utils.js");
+    const { state } = await import("../src/ui/state/page-state.js");
+    const { initTaskTimeMapOverrides, openTaskRecordTimeMapOverrideModal } =
+      await import("../src/ui/tasks/task-timemap-overrides.js");
+    const rule = { day: 5, startTime: "09:00", endTime: "17:00" };
+    const task = { id: "fallback-task", timeMapIds: ["tm-fallback"] };
+    state.tasksTimeMapsCache = [{ id: "tm-fallback", rules: [rule] }];
+    const cleanup = initTaskTimeMapOverrides();
+    const openOverride = () => openTaskRecordTimeMapOverrideModal(task, "tm-fallback", {
+      saveTaskOverridesFn: async () => {}
+    });
+    const rows = elements.get("task-timemap-override-day-rows");
+    const save = elements.get("task-timemap-override-save")._handlers.click;
+
+    openOverride();
+    rows.querySelector("[data-block]").dataset.blockMode = "fallback";
+    await save();
+    assert.deepStrictEqual(task.timeMapOverrides, {
+      "tm-fallback": { rules: [{ ...rule, mode: "fallback" }] }
+    });
+    const windows = buildTaskTimeMapOverrideWindows([task], new Date(2026, 11, 11), new Date(2026, 11, 12));
+    assert.deepStrictEqual(windows.map((window) => window.timeMapMode), ["fallback"]);
+
+    openOverride();
+    const block = rows.querySelector("[data-block]");
+    assert.strictEqual(block.dataset.blockMode, "fallback");
+    block.dataset.blockMode = "regular";
+    await save();
+    assert.deepStrictEqual(task.timeMapOverrides, {});
     cleanup();
   });
 

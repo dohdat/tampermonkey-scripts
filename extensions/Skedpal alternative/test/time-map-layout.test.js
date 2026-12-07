@@ -13,6 +13,16 @@ function readProjectFile(...segments) {
 }
 
 describe("time map layout styles", () => {
+  it("widens both panels and positions all ranges inside one full-width track", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /:is\(#timemap-modal,#task-timemap-override-modal\) \.timemap-modal__panel\{[^}]*width:min\(var\(--space-75\),100%\)/);
+    assert.match(css, /\.timemap-day-body \[data-timeline-stack\]\{position:relative;grid-template-columns:minmax\(0,1fr\)\}/);
+    assert.match(css, /\.timemap-day-body \.timemap-timeline\{grid-column:2\}/);
+    assert.match(css, /\.timemap-timeline-row \+ \.timemap-timeline-row\{position:absolute;inset:0\}/);
+    assert.match(css, /\.timemap-timeline-row \+ \.timemap-timeline-row \.task-timemap-global-block\{display:none\}/);
+  });
+
   it("keeps the copy schedule button steady as destination days change", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
@@ -46,12 +56,21 @@ describe("time map layout styles", () => {
     assert.ok(!css.includes(".timemap-block-handle svg"));
   });
 
-  it("anchors the time editor above clipping containers with a neutral surface and divided footer", () => {
+  it("anchors the time editor above clipping containers with a neutral surface", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.match(css, /\.timemap-block-time-editor:popover-open\s*\{[^}]*position-anchor:--timemap-range-editor-anchor[^}]*position-try-fallbacks:flip-block/);
     assert.match(css, /\.timemap-block-time-editor\s*\{[^}]*border:[^;]*var\(--dropdown-border\)[^}]*box-shadow:var\(--shadow-tooltip\)/);
-    assert.match(css, /\.timemap-block-time-editor__actions\{[^}]*border-top:[^;]*var\(--task-form-divider\)/);
+    assert.match(css, /\.timemap-block-time-editor__fallback-toggle\{border:[^;]*dashed transparent\}/);
+    assert.match(css, /\.timemap-block-time-editor__fallback-toggle\[aria-pressed="true"\]\{border-color:[^;]*!important/);
+    assert.match(css, /\.timemap-block-time-editor__fallback-toggle\[aria-pressed="true"\]\{[^}]*background:rgba\(var\(--color-amber-400-rgb\)/);
+  });
+
+  it("uses the same button size for Fallback, Delete and Close in the time range header", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.timemap-block-time-editor__header>:is\(\.timemap-block-time-editor__remove,\.timemap-block-time-editor__fallback-toggle,\.dialog-close-btn\)\{[^}]*width:var\(--size-24px\);height:var\(--size-24px\)/);
+    assert.match(css, /\.timemap-block-time-editor__header>\.dialog-close-btn \.modal-close-icon\{width:var\(--size-14px\);height:var\(--size-14px\)/);
   });
 
   it("gives time dropdowns room for single-line options independently of field width", () => {
@@ -59,6 +78,16 @@ describe("time map layout styles", () => {
 
     assert.match(css, /\.timemap-block-time-editor \.time-picker>\.priority-dropdown__menu\{min-inline-size:min\(var\(--space-9\),calc\(100vw - var\(--space-1\)\)\)/);
     assert.match(css, /\.timemap-block-time-editor \.time-picker \.priority-dropdown__option\{white-space:nowrap;overflow-wrap:normal\}/);
+  });
+
+  it("uses the shared labeled Add link style outside the task form", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const sharedAction = ":is(.task-form-related .task-form-attachments__attach,.task-link-editor__add)";
+
+    assert.ok(css.includes(`${sharedAction} .sr-only{`));
+    assert.ok(css.includes(`${sharedAction}:hover{background:var(--task-form-value-hover);`));
+    assert.ok(css.includes(`${sharedAction}:focus-visible{outline:var(--size-2px)`));
+    assert.match(css, /\.timemap-block-time-editor__link-header\{display:flex;flex-wrap:wrap;/);
   });
 
   it("widens the time editor when it has a title field and keeps it within the available width", () => {

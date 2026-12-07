@@ -1,8 +1,7 @@
 import { ESC_KEY, HOURS_PER_DAY, MINUTES_PER_HOUR, ZERO } from "../constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { setupAnchoredDropdown } from "./dropdown-menu.js";
-import { buildSwitchControl } from "./switch-control.js";
-import { TIME_MAP_MINUTE_STEP, closeIconSvg, dayOptions } from "./constants.js";
+import { TIME_MAP_MINUTE_STEP, TIME_MAP_RANGE_COMMAND_LABELS, clockIconSvg, closeIconSvg, dayOptions } from "./constants.js";
 import { syncTimeBlockTitleOverrideIndicator } from "./time-map-timeline.js";
 import { createTimeMapRangeLinkEditor } from "./time-map-range-link-editor.js";
 import { createTimeMapRangeNotesEditor } from "./time-map-range-notes-editor.js";
@@ -130,27 +129,20 @@ function setupTimeEditorWheelControls(options) {
   };
 }
 
-function createFallbackControl() {
-  const field = document.createElement("label");
-  field.className = "timemap-block-time-editor__fallback-field";
-  field.setAttribute("data-test-skedpal", "timemap-block-time-editor-fallback-field");
+function createFallbackToggle(isFallback, onToggleFallback) {
+  const button = buildIconButton({
+    label: TIME_MAP_RANGE_COMMAND_LABELS.fallback,
+    iconSvg: clockIconSvg,
+    className: "timemap-block-time-editor__fallback-toggle",
+    testId: "timemap-block-time-editor-fallback",
+    iconTestId: "timemap-block-time-editor-fallback-icon",
+    labelTestId: "timemap-block-time-editor-fallback-label"
+  });
 
-  const { control, input } = buildSwitchControl("timemap-block-time-editor-fallback");
-
-  const text = document.createElement("span");
-  text.textContent = "Use as fallback";
-  text.setAttribute("data-test-skedpal", "timemap-block-time-editor-fallback-label");
-
-  field.appendChild(text);
-  field.appendChild(control);
-  return { field, input };
-}
-
-function setupFallbackControl({ field, input, isFallback, onToggleFallback }) {
-  function syncFallbackControl() {
+  function syncFallbackToggle() {
     const fallback = Boolean(isFallback?.());
-    input.checked = fallback;
-    field.setAttribute(
+    button.setAttribute("aria-pressed", String(fallback));
+    button.setAttribute(
       "data-skedpal-tooltip",
       fallback
         ? "This range is used only when no regular TimeMap time is available"
@@ -158,16 +150,14 @@ function setupFallbackControl({ field, input, isFallback, onToggleFallback }) {
     );
   }
 
-  function handleFallbackChange() {
+  function handleFallbackClick() {
     onToggleFallback?.();
-    syncFallbackControl();
+    syncFallbackToggle();
   }
 
-  input.addEventListener("change", handleFallbackChange);
-  syncFallbackControl();
-  return function cleanupFallbackControl() {
-    input.removeEventListener("change", handleFallbackChange);
-  };
+  button.addEventListener("click", handleFallbackClick);
+  syncFallbackToggle();
+  return { button, cleanup: () => button.removeEventListener("click", handleFallbackClick) };
 }
 
 function setupTitleOverrideInput({ block, baseTaskTitle = "", clearButton, input }) {
@@ -209,8 +199,6 @@ function createTimeEditorLayout({
   block,
   baseTaskTitle,
   end,
-  isFallback,
-  onToggleFallback,
   setTimeBlockMinutes,
   start
 }) {
@@ -225,17 +213,6 @@ function createTimeEditorLayout({
     setTimeBlockMinutes,
     startInput: start.input
   });
-  const fallback = createFallbackControl();
-  const cleanupFallbackControl = setupFallbackControl({
-    field: fallback.field,
-    input: fallback.input,
-    isFallback,
-    onToggleFallback
-  });
-  const actions = document.createElement("div");
-  actions.className = "timemap-block-time-editor__actions";
-  actions.setAttribute("data-test-skedpal", "timemap-block-time-editor-actions");
-  actions.appendChild(fallback.field);
   let titleOverrideField = null;
   let rangeLinkEditor = null;
   let rangeNotesEditor = null;
@@ -250,16 +227,14 @@ function createTimeEditorLayout({
       input: titleOverride.input
     });
     rangeLinkEditor = createTimeMapRangeLinkEditor(block, baseTaskLinks);
-    rangeNotesEditor = createTimeMapRangeNotesEditor(block, baseTaskNotes);
+    rangeNotesEditor = createTimeMapRangeNotesEditor(block, { baseTaskNotes, baseTaskTitle });
   }
   return {
-    actions,
     cleanup: () => {
       cleanupWheelControls();
-      cleanupFallbackControl();
       cleanupTitleOverrideControl();
       rangeLinkEditor?.cleanup();
-      rangeNotesEditor?.cleanup();
+      return rangeNotesEditor?.cleanup();
     },
     fields,
     rangeLinkEditor,
@@ -302,6 +277,39 @@ function setupTimeEditorRangeCommits({ block, startInput, endInput, setTimeBlock
   };
 }
 
+function createTimeEditorHeader(block, fallbackButton) {
+  const header = document.createElement("div");
+  header.className = "timemap-block-time-editor__header";
+  header.setAttribute("data-test-skedpal", "timemap-block-time-editor-header");
+  const heading = document.createElement("h3");
+  heading.id = "timemap-block-time-editor-heading";
+  heading.className = "timemap-block-time-editor__heading";
+  const dayLabel = dayOptions[Number(block.dataset.block)]?.label;
+  heading.textContent = dayLabel ? `${dayLabel} time range` : "Time range";
+  heading.setAttribute("data-test-skedpal", heading.id);
+  const remove = buildIconButton({
+    label: TIME_MAP_RANGE_COMMAND_LABELS.remove,
+    preset: "delete",
+    className: "timemap-block-time-editor__remove",
+    dataset: { blockRemove: "true" },
+    testId: "timemap-block-time-editor-remove",
+    iconTestId: "timemap-block-time-editor-remove-icon",
+    labelTestId: "timemap-block-time-editor-remove-label"
+  });
+  const closeButton = buildIconButton({
+    label: TIME_MAP_RANGE_COMMAND_LABELS.close,
+    preset: "dialogClose",
+    testId: "timemap-block-time-editor-close",
+    iconTestId: "timemap-block-time-editor-close-icon",
+    labelTestId: "timemap-block-time-editor-close-label"
+  });
+  header.appendChild(heading);
+  header.appendChild(fallbackButton);
+  header.appendChild(remove);
+  header.appendChild(closeButton);
+  return { header, heading, closeButton };
+}
+
 export function createTimeMapInlineEditor({
   baseTaskLinks = "",
   baseTaskNotes = "",
@@ -317,12 +325,8 @@ export function createTimeMapInlineEditor({
   editor.setAttribute("data-block-time-editor", "true");
   editor.setAttribute("data-test-skedpal", "timemap-block-time-editor");
   editor.setAttribute("role", "group");
-  const heading = document.createElement("h3");
-  heading.id = "timemap-block-time-editor-heading";
-  heading.className = "timemap-block-time-editor__heading";
-  const dayLabel = dayOptions[Number(block.dataset.block)]?.label;
-  heading.textContent = dayLabel ? `${dayLabel} time range` : "Time range";
-  heading.setAttribute("data-test-skedpal", heading.id);
+  const fallback = createFallbackToggle(isFallback, onToggleFallback);
+  const { header, heading, closeButton } = createTimeEditorHeader(block, fallback.button);
   editor.setAttribute("aria-labelledby", heading.id);
   const cleanupPopover = setupAnchoredDropdown(editor);
 
@@ -334,27 +338,18 @@ export function createTimeMapInlineEditor({
     block,
     baseTaskTitle,
     end,
-    isFallback,
-    onToggleFallback,
     setTimeBlockMinutes,
     start
   });
-  const doneButton = document.createElement("button");
-  doneButton.type = "button";
-  doneButton.className = "timemap-block-time-editor__done";
-  doneButton.textContent = "Done";
-  doneButton.setAttribute("data-test-skedpal", "timemap-block-time-editor-done");
-  layout.actions.appendChild(doneButton);
-  editor.appendChild(heading);
+  editor.appendChild(header);
   editor.appendChild(layout.fields);
   if (layout.titleOverrideField) {
     editor.appendChild(layout.titleOverrideField);
     editor.appendChild(layout.rangeLinkEditor.node);
     editor.appendChild(layout.rangeNotesEditor.node);
   }
-  editor.appendChild(layout.actions);
 
-  function handleDoneClick() {
+  function handleCloseClick() {
     onClose();
   }
 
@@ -366,7 +361,7 @@ export function createTimeMapInlineEditor({
   }
 
   const cleanupRangeCommits = setupTimeEditorRangeCommits({ block, startInput: start.input, endInput: end.input, setTimeBlockMinutes });
-  doneButton.addEventListener("click", handleDoneClick);
+  closeButton.addEventListener("click", handleCloseClick);
   editor.addEventListener("keydown", handleEditorKeydown);
   syncTimeEditorInputs(block, start.input, end.input);
   return {
@@ -376,10 +371,12 @@ export function createTimeMapInlineEditor({
       cleanupRangeCommits();
       start.picker.cleanup();
       end.picker.cleanup();
-      layout.cleanup();
+      const pendingNotes = layout.cleanup();
+      fallback.cleanup();
       cleanupPopover();
-      doneButton.removeEventListener("click", handleDoneClick);
+      closeButton.removeEventListener("click", handleCloseClick);
       editor.removeEventListener("keydown", handleEditorKeydown);
+      return pendingNotes;
     }
   };
 }

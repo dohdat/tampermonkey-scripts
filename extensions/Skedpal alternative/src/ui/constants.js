@@ -10,11 +10,11 @@ export const dayOptions = [
   { label: "Fri", value: 5 },
   { label: "Sat", value: 6 }
 ];
-export const TIME_MAP_MINUTES_IN_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR, TIME_MAP_MINUTE_STEP = FIFTEEN, TIMEMAP_DUPLICATE_PICKER_EDGE_PADDING_PX = TWELVE, TIMEMAP_DUPLICATE_DAY_PRESETS = Object.freeze([{ label: "Weekdays", days: [ONE, TWO, THREE, FOUR, FIVE] }, { label: "Weekends", days: [ZERO, SIX] }]);
+export const TIME_MAP_MINUTES_IN_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR, TIME_MAP_MINUTE_STEP = FIFTEEN, TIME_MAP_NEW_RANGE_DURATION_MINUTES = ONE_TWENTY, TIMEMAP_DUPLICATE_PICKER_EDGE_PADDING_PX = TWELVE, TIMEMAP_DUPLICATE_DAY_PRESETS = Object.freeze([{ label: "Weekdays", days: [ONE, TWO, THREE, FOUR, FIVE] }, { label: "Weekends", days: [ZERO, SIX] }]);
 export const TIME_MAP_RULE_FALLBACK_SUFFIX = " (Fallback)", CALENDAR_CREATE_CLICK_STEP_MINUTES = 30, TIME_PICKER_STEP_MINUTES = FIFTEEN;
 export const CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH = 36, TASK_REPEAT_DAY_MODE_DEFAULT = "completion", TASK_REPEAT_SCHEDULE_LABELS = Object.freeze({ create: "Custom...", edit: "Edit schedule..." });
 export const TIME_MAP_DEFAULT_START = "07:00", TIME_MAP_DEFAULT_END = "23:00", TIMEMAP_DUPLICATE_BUTTON_LABEL = "Duplicate", TIMEMAP_DUPLICATE_PICKER_LABEL = "Copy schedule", TIMEMAP_DUPLICATE_PICKER_SUBTITLE_PREFIX = "From", TIMEMAP_DUPLICATE_APPLY_LABEL = "Copy to", TIMEMAP_DUPLICATE_CANCEL_LABEL = "Close", CALENDAR_DRAG_EDGE_NAVIGATION_PX = SIXTY, CALENDAR_DRAG_EDGE_DWELL_MS = 500;
-export const TASK_TIMEMAP_OVERRIDE_EMPTY_MESSAGE = "No days selected - toggle days above to add them.";
+export const TASK_TIMEMAP_OVERRIDE_EMPTY_MESSAGE = "No days selected - toggle days above to add them.", TIME_MAP_RANGE_PICKER_LABEL = "Choose an overlapping time range", TIME_MAP_RANGE_COMMAND_LABELS = Object.freeze({ remove: "Remove time range", close: "Close time range editor", fallback: "Use as fallback", add: "Add time range", full: "No two-hour opening on this day" });
 export const CALENDAR_EVENT_DETAIL_ACTION_TIMEMAP = "timemap", CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH = "task-batch", CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE = "clear-date", CALENDAR_EVENT_DETAIL_ACTION_EDIT_NOTES = "edit-notes";
 export const CALENDAR_EVENT_MODAL_NAVIGATION_EVENT = "skedpal:calendar-event-modal-navigation";
 export const TASK_AVAILABILITY_DEFAULT_START = "09:00", TASK_AVAILABILITY_DEFAULT_END = "23:59", TIME_MAP_COMPACT_LABEL_THRESHOLD_PERCENT = FOURTEEN, TIME_MAP_DRAG_THRESHOLD_PX = FOUR, TIME_MAP_EDITOR_EDGE_GAP_PX = EIGHT;

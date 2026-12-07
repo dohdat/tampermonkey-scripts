@@ -504,6 +504,8 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes(".calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) :is(.ce-settings,.ce-toolbox)>.ce-popover>.ce-popover__container{left:0}")
     );
+    assert.match(css, /\.calendar-event-modal__detail-value--notes-editor[^\n]*>\.ce-popover--opened\{[^}]*position-area:block-end span-inline-end;position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline/);
+    assert.ok(css.includes(".ce-popover--opened>.ce-popover__container{position:relative;inset:auto}"));
     assert.match(css, /\.calendar-event-modal__panel\{[^}]*width:min\(var\(--size-420px\),calc\(100vw - var\(--space-2\)\)\);max-width:var\(--size-420px\)/);
     assert.match(css, /\.calendar-event-modal__header\{[^}]*display:flex;flex-direction:column/);
     assert.match(css, /\.calendar-event-modal__actions,\.calendar-event-modal__toolbar\{[^}]*align-items:center/);

@@ -3,6 +3,20 @@ import { TIME_MAP_RULE_MODE_FALLBACK, TIME_MAP_RULE_MODE_REGULAR } from "../cons
 import { getTimeMapRuleContentOverrides } from "../core/scheduler/availability-utils.js";
 import { minutesToTimeString, normalizeTimeRange } from "./time-map-timeline.js";
 
+export function getTimeMapRuleKey(rules, { includeContent = true, includeMode = true } = {}) {
+  const comparable = (Array.isArray(rules) ? rules : [])
+    .map((rule) => ({
+      day: Number(rule.day),
+      startTime: rule.startTime,
+      endTime: rule.endTime,
+      ...(includeMode && rule.mode === TIME_MAP_RULE_MODE_FALLBACK ? { mode: rule.mode } : {}),
+      ...(includeContent ? getTimeMapRuleContentOverrides(rule) : {})
+    }))
+    .filter((rule) => Number.isInteger(rule.day) && rule.startTime && rule.endTime)
+    .sort((a, b) => a.day - b.day || a.startTime.localeCompare(b.startTime));
+  return JSON.stringify(comparable);
+}
+
 export function collectSelectedValues(container) {
   if (!container?.querySelectorAll) {return [];}
   return [...container.querySelectorAll("input[type='checkbox']:checked")].map((el) => {

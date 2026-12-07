@@ -1,11 +1,14 @@
 import { createTimeMapInlineEditor } from "./time-map-inline-editor.js";
 import { TWO } from "../constants.js";
 import { TIME_MAP_EDITOR_EDGE_GAP_PX } from "./constants.js";
+import { bindTimeMapRangeEditor, showTimeMapOverlapPicker, syncTimeMapRangeState } from "./time-map-range-picker.js";
+import { findTimeMapMoveGap } from "./time-map-available-range.js";
+import { isTargetInExpandedNotesFor } from "./tasks/task-notes-focus.js";
 
 const closeEditorByContainer = new WeakMap();
 
 export function closeTimeMapInlineEditor(container) {
-  closeEditorByContainer.get(container)?.();
+  return closeEditorByContainer.get(container)?.();
 }
 
 export function applyTimeMapDragUpdate(active, clientX, helpers) {
@@ -15,35 +18,41 @@ export function applyTimeMapDragUpdate(active, clientX, helpers) {
     setTimeBlockMinutes,
     snapMinutes,
     timeMapMinuteStep,
-    timeMapMinutesInDay,
-    zero
+    timeMapMinutesInDay
   } = helpers;
   const rect = active.timeline.getBoundingClientRect();
   if (!rect.width) {return;}
   if (active.mode === "move") {
     const pointerMinutes = clientXToTimelineMinutes(active.timeline, clientX);
+    const requestedStart = snapMinutes(pointerMinutes) - active.pointerOffsetMinutes;
+    active.moveGap = findTimeMapMoveGap(active, pointerMinutes);
+    if (!active.moveGap) {return;}
     const nextStart = clampNumber(
-      pointerMinutes - active.pointerOffsetMinutes,
-      zero,
-      timeMapMinutesInDay - active.durationMinutes
+      requestedStart,
+      active.moveGap.start,
+      active.moveGap.end - active.durationMinutes
     );
     setTimeBlockMinutes(active.block, nextStart, nextStart + active.durationMinutes);
     return;
   }
   const snappedDelta = snapMinutes(((clientX - active.startX) / rect.width) * timeMapMinutesInDay);
   if (active.mode === "start") {
+    const gap = active.dragGaps.find(({ start, end }) => start + timeMapMinuteStep <= active.endMinutes && active.endMinutes <= end);
+    if (!gap) {return;}
     const nextStart = clampNumber(
       active.startMinutes + snappedDelta,
-      zero,
+      gap.start,
       active.endMinutes - timeMapMinuteStep
     );
     setTimeBlockMinutes(active.block, nextStart, active.endMinutes);
     return;
   }
+  const gap = active.dragGaps.find(({ start, end }) => start <= active.startMinutes && active.startMinutes + timeMapMinuteStep <= end);
+  if (!gap) {return;}
   const nextEnd = clampNumber(
     active.endMinutes + snappedDelta,
     active.startMinutes + timeMapMinuteStep,
-    timeMapMinutesInDay
+    gap.end
   );
   setTimeBlockMinutes(active.block, active.startMinutes, nextEnd);
 }
@@ -57,13 +66,24 @@ function canPlaceEditorAbove(blockRect, editorRect, viewport) {
 
 function createTimeEditorController() {
   let activeEditor = null;
+  const pendingClosures = new Set();
 
   function closeTimeEditor() {
     if (!activeEditor) {return;}
-    activeEditor.cleanup();
+    const pendingNotes = activeEditor.cleanup();
+    if (pendingNotes) {
+      pendingClosures.add(pendingNotes);
+      void pendingNotes.then(() => pendingClosures.delete(pendingNotes));
+    }
     activeEditor.node.remove?.();
     delete activeEditor.block.dataset.timeEditorOpen;
+    syncTimeMapRangeState(activeEditor.block.closest?.("[data-timeline-stack]"));
     activeEditor = null;
+  }
+
+  function closeAndFlush() {
+    closeTimeEditor();
+    return pendingClosures.size ? Promise.all(pendingClosures) : undefined;
   }
 
   function positionTimeEditor(block, timeline, editor, viewport) {
@@ -86,7 +106,8 @@ function createTimeEditorController() {
   }
 
   function openTimeEditor(block, timeline, createEditorHelpers) {
-    if (!block || !timeline || activeEditor?.block === block) {return;}
+    if (!block || !timeline) {return null;}
+    if (activeEditor?.block === block) {return activeEditor.node;}
     closeTimeEditor();
     activeEditor = createTimeMapInlineEditor({
       block,
@@ -97,13 +118,14 @@ function createTimeEditorController() {
     block.dataset.timeEditorOpen = "true";
     if (activeEditor.node.getAttribute("popover") === "manual") {
       activeEditor.node.showPopover();
-      return;
+    } else {
+      const form = timeline.closest?.(".task-modal__form");
+      positionTimeEditor(block, timeline, activeEditor.node, form?.getBoundingClientRect());
+      if (form) {
+        activeEditor.node.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
     }
-    const form = timeline.closest?.(".task-modal__form");
-    positionTimeEditor(block, timeline, activeEditor.node, form?.getBoundingClientRect());
-    if (form) {
-      activeEditor.node.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    }
+    return activeEditor.node;
   }
 
   function isOpenFor(block) {
@@ -111,13 +133,11 @@ function createTimeEditorController() {
   }
 
   function containsTarget(target) {
-    return Boolean(
-      activeEditor?.node
-      && (activeEditor.node === target || activeEditor.node.contains?.(target))
-    );
+    const node = activeEditor?.node;
+    return Boolean(node && (node === target || node.contains?.(target) || isTargetInExpandedNotesFor(target, node)));
   }
 
-  return { closeTimeEditor, containsTarget, isOpenFor, openTimeEditor };
+  return { closeAndFlush, closeTimeEditor, containsTarget, isOpenFor, openTimeEditor };
 }
 
 export function setupTimeMapTimelineInteractionController({
@@ -130,7 +150,7 @@ export function setupTimeMapTimelineInteractionController({
 }) {
   let active = null;
   const editor = createTimeEditorController();
-  closeEditorByContainer.set(container, editor.closeTimeEditor);
+  closeEditorByContainer.set(container, editor.closeAndFlush);
 
   function clearActiveDrag() {
     if (active?.block) {
@@ -153,7 +173,7 @@ export function setupTimeMapTimelineInteractionController({
       active.hasMoved = true;
       editor.closeTimeEditor();
     }
-    applyDragUpdate(active, event.clientX);
+    if (active.hasMoved || active.isTrackDrag) {applyDragUpdate(active, event.clientX);}
   }
 
   function handlePointerUp(event) {
@@ -161,8 +181,11 @@ export function setupTimeMapTimelineInteractionController({
     const completed = active;
     clearActiveDrag();
     if (!completed.hasMoved && !completed.isTrackDrag) {
+      if (showTimeMapOverlapPicker(completed)) {return;}
       editor.openTimeEditor(completed.block, completed.timeline, createEditorHelpers);
+      return;
     }
+    syncTimeMapRangeState(completed.block.closest?.("[data-timeline-stack]"));
   }
 
   function handlePointerDown(event) {
@@ -190,7 +213,12 @@ export function setupTimeMapTimelineInteractionController({
   const documentRef = typeof document === "undefined" ? null : document;
   container.addEventListener("pointerdown", handlePointerDown);
   documentRef?.addEventListener?.("pointerdown", handleDocumentPointerDown, true);
+  const cleanupRangePicker = bindTimeMapRangeEditor(container, (block) => {
+    const node = editor.openTimeEditor(block, block.parentElement, createEditorHelpers);
+    node?.querySelector("[data-test-skedpal='timemap-block-time-start']")?.focus?.({ preventScroll: true });
+  });
   return () => {
+    cleanupRangePicker();
     container.removeEventListener("pointerdown", handlePointerDown);
     documentRef?.removeEventListener?.("pointerdown", handleDocumentPointerDown, true);
     clearActiveDrag();

@@ -2,6 +2,7 @@ import {
   DAYS_PER_WEEK,
   HOURS_PER_DAY,
   MINUTES_PER_HOUR,
+  TIME_MAP_RULE_MODE_FALLBACK,
   TWO,
   ZERO
 } from "../../constants.js";
@@ -74,6 +75,7 @@ function normalizeTimeMapOverrideRules(rules = [], includeContent = true) {
         day,
         startTime: rule.startTime,
         endTime: rule.endTime,
+        ...(rule.mode === TIME_MAP_RULE_MODE_FALLBACK ? { mode: rule.mode } : {}),
         ...(includeContent ? getTimeMapRuleContentOverrides(rule) : {})
       };
     })

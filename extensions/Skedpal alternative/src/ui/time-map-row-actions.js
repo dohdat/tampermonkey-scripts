@@ -1,4 +1,7 @@
 import { createTimelineRow } from "./time-map-timeline.js";
+import { getNextTimeMapRange, getTimeMapRangeMinutes } from "./time-map-available-range.js";
+import { syncTimeMapRangeState } from "./time-map-range-picker.js";
+import { closeTimeMapInlineEditor } from "./time-map-timeline-interactions.js";
 
 function resolveTimelineBlockFromTrigger(trigger) {
   if (!trigger) {return null;}
@@ -81,12 +84,15 @@ export function appendTimeMapBlockRow(trigger) {
   const row = trigger.closest?.("[data-day-row]");
   const timelineStack = row?.querySelector?.(`[data-timeline-stack="${day}"]`);
   if (!timelineStack) {return;}
+  const nextRange = getNextTimeMapRange(getTimeMapRangeMinutes(timelineStack));
+  if (!nextRange) {return;}
   const previousLastRow = getLastTimelineRow(timelineStack);
-  const nextRow = createTimelineRow(day, undefined, {
+  const nextRow = createTimelineRow(day, nextRange, {
     allowTitleOverride: row.dataset?.allowTitleOverride === "true"
   });
   timelineStack.appendChild(nextRow);
   transferDayActionsToLastTimelineRow(previousLastRow, timelineStack);
+  syncTimeMapRangeState(timelineStack);
 }
 
 function getTimelineNodes(blockRow) {
@@ -112,9 +118,11 @@ function removeEmptyDayRow(trigger, timelineStack, getDaySelect, getDayRows, syn
 export function removeTimeMapBlockRow(trigger, getDaySelect, getDayRows, syncDaySelectOptions) {
   const blockRow = resolveTimelineBlockFromTrigger(trigger);
   if (!blockRow) {return;}
+  closeTimeMapInlineEditor(getDayRows());
   const { timeline, timelineRow, timelineStack } = getTimelineNodes(blockRow);
   blockRow.remove();
   transferDayActionsBeforeRemovingTimelineRow(timelineRow, timelineStack);
   removeEmptyTimelineRow(timeline, timelineRow);
+  syncTimeMapRangeState(timelineStack);
   removeEmptyDayRow(trigger, timelineStack, getDaySelect, getDayRows, syncDaySelectOptions);
 }

@@ -7,6 +7,8 @@ import { collectSelectedValues, collectTimeMapRules, renderTimeMapOptions, rende
 import { buildBulkEditTimeMapOverrideAction } from "../time-map-task-option-action.js";
 import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, timeStringToMinutes } from "../time-map-timeline.js";
 import { closeTimeMapInlineEditor } from "../time-map-timeline-interactions.js";
+import { handleTimeMapRangePickerClick } from "../time-map-range-picker.js";
+import { getTimeMapRuleKey } from "../time-map-rules.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "../time-map-row-actions.js";
 import { getDuplicatedRulesForSelectedDays, removeTimeMapDay, sortTimeMapDayRows, syncTimeMapDayChips } from "../time-map-day-utils.js";
 import { createTimeMapDayRow } from "../time-map-day-row.js";
@@ -21,7 +23,7 @@ import { filterTaskTimeMapOverrides, readBulkEditTimeMapOverrides, readSubsectio
 
 let activeTimeMapId = "";
 let activeOverrideContext = "task";
-let activeOverrideTask = null, activeOverrideSaveTaskFn = null;
+let activeOverrideTask = null, activeOverrideSaveTaskFn = null, activeOverrideSession = null;
 
 function getOverrideNodes() {
   return {
@@ -60,17 +62,18 @@ function readActiveTimeMapOverrides() {
 }
 
 async function saveTaskRecordOverrides(overrides, options = {}) {
-  if (!activeOverrideTask?.id) {return;}
+  const task = activeOverrideTask;
+  if (!task?.id) {return;}
   const normalized = normalizeTimeMapOverrides(overrides);
   const updates = { timeMapOverrides: normalized };
   if (Array.isArray(options.selectedIds)) {updates.timeMapIds = options.selectedIds;}
   if (typeof activeOverrideSaveTaskFn === "function") {
-    await activeOverrideSaveTaskFn(activeOverrideTask, updates);
+    await activeOverrideSaveTaskFn(task, updates);
   } else {
     const { updateTaskDetailField } = await import("./task-detail-updates.js");
-    await updateTaskDetailField(activeOverrideTask, updates);
+    await updateTaskDetailField(task, updates);
   }
-  Object.assign(activeOverrideTask, updates);
+  Object.assign(task, updates);
 }
 
 async function writeActiveTimeMapOverrides(overrides, options = {}) {
@@ -89,10 +92,6 @@ async function writeActiveTimeMapOverrides(overrides, options = {}) {
   writeTaskTimeMapOverrides(overrides);
 }
 
-function getRuleKey(rules, { includeContent = true } = {}) {
-  return JSON.stringify(collectComparableRules(rules, includeContent));
-}
-
 function syncOverrideTimelineHeader() {
   const track = document.getElementById("task-timemap-override-timeline-header-track");
   if (!track) {return;}
@@ -107,23 +106,11 @@ function syncOverrideTimelineHeader() {
   });
 }
 
-function collectComparableRules(rules = [], includeContent = true) {
-  return (Array.isArray(rules) ? rules : [])
-    .map((rule) => ({
-      day: Number(rule.day),
-      startTime: rule.startTime,
-      endTime: rule.endTime,
-      ...(includeContent ? getTimeMapRuleContentOverrides(rule) : {})
-    }))
-    .filter((rule) => Number.isInteger(rule.day) && rule.startTime && rule.endTime)
-    .sort((a, b) => a.day - b.day || a.startTime.localeCompare(b.startTime));
-}
-
 function getEditableRules(timeMap) {
   const override = readActiveTimeMapOverrides()[timeMap.id];
   if (!override?.rules?.length) {return timeMap.rules;}
   if (!override.contentOnly) {return override.rules;}
-  const rangeKey = (rule) => getRuleKey([rule], { includeContent: false });
+  const rangeKey = (rule) => getTimeMapRuleKey([rule], { includeContent: false, includeMode: false });
   const contentByRange = new Map(override.rules.map((rule) => [rangeKey(rule), getTimeMapRuleContentOverrides(rule)]));
   return timeMap.rules.map((rule) => ({ ...rule, ...contentByRange.get(rangeKey(rule)) }));
 }
@@ -246,6 +233,7 @@ function openOverrideModal(timeMapId, context = "task", options = {}) {
   const nodes = getOverrideNodes();
   const timeMap = getActiveTimeMap();
   if (!nodes.rows || !timeMap) {return false;}
+  activeOverrideSession = {};
   nodes.title.textContent = `${timeMap.name || "TimeMap"} override`;
   nodes.subtitle.textContent = getOverrideSubtitle();
   nodes.rows.dataset.titleOverrideBaseTaskTitle = getActiveOverrideTaskTitle();
@@ -272,6 +260,7 @@ function closeOverrideModal() {
   activeOverrideContext = "task";
   activeOverrideTask = null;
   activeOverrideSaveTaskFn = null;
+  activeOverrideSession = null;
   hideTimeMapModal(nodes.modal, nodes.panel);
 }
 
@@ -401,6 +390,7 @@ function handleOverrideDayRowsClick(event) {
   const rows = event.currentTarget;
   const timeMap = getActiveTimeMap();
   if (!timeMap) {return;}
+  if (handleTimeMapRangePickerClick(target, rows)) {return;}
   if (handleDuplicateDayPickerClick(target, rows, (payload) =>
     applyOverrideDuplicateSelection(payload, rows, timeMap)
   )) {
@@ -426,6 +416,20 @@ function handleOverrideDayRowsClick(event) {
 }
 
 function applyOverrideDuplicateSelection({ dayRow, selectedDays }, rows, timeMap) {
+  const pending = closeTimeMapInlineEditor(rows);
+  if (pending) {
+    const session = activeOverrideSession;
+    void pending.then(() => {
+      if (session === activeOverrideSession && rows.contains(dayRow)) {
+        duplicateOverrideRules(dayRow, selectedDays, rows, timeMap);
+      }
+    });
+    return true;
+  }
+  return duplicateOverrideRules(dayRow, selectedDays, rows, timeMap);
+}
+
+function duplicateOverrideRules(dayRow, selectedDays, rows, timeMap) {
   const duplicated = getDuplicatedRulesForSelectedDays(
     rows,
     dayRow,
@@ -448,6 +452,7 @@ function handleOverrideDayChipsClick(event) {
   const hasExistingOverrideDay = [...(nodes.rows.querySelectorAll?.(`[data-day-row="${day}"]`) || [])]
     .some((dayRow) => dayRow.querySelector?.("[data-block]"));
   if (hasExistingOverrideDay) {
+    closeTimeMapInlineEditor(nodes.rows);
     removeTimeMapDay(nodes.rows, day);
     syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
     return;
@@ -461,16 +466,19 @@ async function handleOverrideSaveClick() {
   const nodes = getOverrideNodes();
   const timeMap = getActiveTimeMap();
   if (!nodes.rows || !timeMap) {return;}
+  const session = activeOverrideSession;
   if (nodes.saveBtn) {nodes.saveBtn.disabled = true;}
   try {
-    closeTimeMapInlineEditor(nodes.rows);
+    const pending = closeTimeMapInlineEditor(nodes.rows);
+    if (pending) {await pending;}
+    if (session !== activeOverrideSession) {return;}
     const nextRules = collectTimeMapRules(nodes.rows);
     const overrides = readActiveTimeMapOverrides();
-    if (getRuleKey(nextRules) === getRuleKey(timeMap.rules)) {
+    if (getTimeMapRuleKey(nextRules) === getTimeMapRuleKey(timeMap.rules)) {
       delete overrides[timeMap.id];
     } else {
       const availabilityOnly = { includeContent: false };
-      const contentOnly = getRuleKey(nextRules, availabilityOnly) === getRuleKey(timeMap.rules, availabilityOnly);
+      const contentOnly = getTimeMapRuleKey(nextRules, availabilityOnly) === getTimeMapRuleKey(timeMap.rules, availabilityOnly);
       overrides[timeMap.id] = contentOnly ? { rules: nextRules, contentOnly } : { rules: nextRules };
     }
     await writeActiveTimeMapOverrides(overrides);
@@ -498,7 +506,10 @@ export async function createTimeMapFromActiveOverride(options = {}) {
   const nodes = getOverrideNodes();
   const timeMap = getActiveTimeMap();
   if (!nodes.rows || !timeMap) {return null;}
-  closeTimeMapInlineEditor(nodes.rows);
+  const session = activeOverrideSession;
+  const pending = closeTimeMapInlineEditor(nodes.rows);
+  if (pending) {await pending;}
+  if (session !== activeOverrideSession) {return null;}
   const rules = collectTimeMapRules(nodes.rows);
   if (!rules.length) {
     alert("Add at least one TimeMap range before creating a TimeMap.");

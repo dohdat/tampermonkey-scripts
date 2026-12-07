@@ -7,14 +7,13 @@ import {
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
-import { buildTaskNotesActions, buildTaskNotesEditorHolder } from "./tasks/task-card-details.js";
+import { buildTaskNotesEditorHolder, mountTaskNotesControls } from "./tasks/task-card-details.js";
 import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
 import { renderTaskNotesHtml } from "./tasks/task-notes.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
 import { markTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
 import { updateCalendarEventModalChecklistTitle } from "./calendar-event-modal-checklist-title.js";
-import { setupTaskNotesFocus } from "./tasks/task-notes-focus.js";
 import { deferCalendarEventChecklistTitle, getDeferredCalendarEventChecklistTitle } from "./calendar-event-modal-state.js";
 
 let detailZoomButtons = [], detailZoomHandler = null, detailActionButtons = [], detailActionHandler = null;
@@ -270,19 +269,14 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
     },
     onChecklistTitleChange: (checked) => updateCalendarEventModalChecklistTitle(task, checked)
   });
-  const { actions, cleanup: cleanupActions } = buildTaskNotesActions({
+  const cleanupControls = mountTaskNotesControls(value, {
     task,
-    editorActions
-  });
-  value.appendChild(actions);
-  const cleanupNotesFocus = setupTaskNotesFocus(value, actions, {
-    buttonTestId: "calendar-event-modal-notes-expand",
-    taskTitle: task.title
+    editorActions,
+    expandButtonTestId: "calendar-event-modal-notes-expand"
   });
   const cleanup = () => {
-    cleanupNotesFocus();
+    cleanupControls();
     cleanupScrollPreservation();
-    cleanupActions();
     editorActions();
   };
   cleanup.flushPendingChanges = editorActions.flushPendingChanges;

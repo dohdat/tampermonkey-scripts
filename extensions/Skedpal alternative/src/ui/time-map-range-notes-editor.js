@@ -1,9 +1,40 @@
-import { renderTaskNotesHtml } from "./tasks/task-notes.js";
+import { ENTER_KEY, ESC_KEY } from "./constants.js";
+import { buildTaskNotesEditorHolder, mountTaskNotesControls } from "./tasks/task-card-details.js";
+import { renderTaskNotesHtml } from "./tasks/task-notes-content.js";
+import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
+import { buildTaskNotesEditorJsDataFromHtml, serializeTaskNotesEditorJsData } from "./tasks/task-notes-editorjs-data.js";
+import { isTaskNotesEditorHandlingEscape } from "./tasks/task-notes-focus.js";
 
-export function createTimeMapRangeNotesEditor(block, baseTaskNotes) {
-  const baseNotes = renderTaskNotesHtml(baseTaskNotes);
+const pendingNotesByBlock = new WeakMap();
+
+function normalizeEditorHtml(html) {
+  const data = buildTaskNotesEditorJsDataFromHtml(html, { editableMarkup: true });
+  return renderTaskNotesHtml(serializeTaskNotesEditorJsData(data));
+}
+
+function mountBrowserEditor(options) {
+  if (!options.holder.ownerDocument?.defaultView) {return null;}
+  return mountTaskNotesEditorJs(options);
+}
+
+function closeRangeNotes(block, closing) {
+  if (!closing?.editor) {return undefined;}
+  if (closing.holder.dataset.editorState === "loading") {
+    closing.editor();
+    return undefined;
+  }
+  // Editor.js batches change events. Read the latest snapshot before destroying it.
+  const snapshot = closing.editor.getNotesValue().then(closing.commit).finally(closing.editor).catch((error) => {
+    console.warn("Failed to save TimeMap range notes.", error);
+  });
+  pendingNotesByBlock.set(block, snapshot);
+  void snapshot.then(() => pendingNotesByBlock.delete(block));
+  return snapshot;
+}
+
+function buildRangeNotesField() {
   const field = document.createElement("div");
-  field.className = "timemap-block-time-editor__link-field";
+  field.className = "timemap-block-time-editor__link-field timemap-block-time-editor__notes-field";
   field.setAttribute("data-test-skedpal", "timemap-block-time-editor-notes-field");
 
   const header = document.createElement("div");
@@ -14,58 +45,80 @@ export function createTimeMapRangeNotesEditor(block, baseTaskNotes) {
   label.textContent = "Notes when scheduled here";
   label.setAttribute("data-test-skedpal", label.id);
 
-  const reset = document.createElement("button");
-  reset.type = "button";
-  reset.className = "btn ghost";
-  reset.textContent = "Use task notes";
-  reset.setAttribute("data-test-skedpal", "timemap-block-time-editor-notes-reset");
+  const body = document.createElement("div");
+  body.className = "calendar-event-modal__detail-value--notes-editor";
+  body.setAttribute("role", "group");
+  body.setAttribute("aria-labelledby", label.id);
+  body.setAttribute("data-test-skedpal", "timemap-block-time-editor-notes-body");
+  header.appendChild(label);
+  field.appendChild(header);
+  field.appendChild(body);
+  return { body, field };
+}
 
-  const input = document.createElement("div");
-  input.className = "task-notes-rich timemap-block-time-editor__notes-input";
-  input.contentEditable = "true";
-  input.setAttribute("role", "textbox");
-  input.setAttribute("aria-multiline", "true");
-  input.setAttribute("aria-labelledby", label.id);
-  input.setAttribute("aria-placeholder", "Add notes...");
-  input.setAttribute("data-test-skedpal", "timemap-block-time-editor-notes-input");
-  input.innerHTML = block.dataset.notesOverride === undefined
-    ? baseNotes
-    : renderTaskNotesHtml(block.dataset.notesOverride);
+export function createTimeMapRangeNotesEditor(block, { baseTaskNotes, baseTaskTitle } = {}, mountEditor = mountBrowserEditor) {
+  const baseHtml = renderTaskNotesHtml(baseTaskNotes);
+  const normalizedBase = normalizeEditorHtml(baseHtml);
+  const { body, field } = buildRangeNotesField();
+  let active = null;
+  let closed = false;
 
-  function syncResetButton() {
-    reset.classList.toggle("hidden", block.dataset.notesOverride === undefined);
-  }
-
-  function handleInput() {
-    const html = input.childElementCount ? input.innerHTML : `<p>${input.innerHTML}</p>`;
-    const notes = input.textContent.trim() ? renderTaskNotesHtml(html) : "";
-    if (notes === baseNotes) {
+  function updateOverride(html, originalOverride, originalHtml) {
+    if (html === originalHtml && originalOverride !== undefined) {
+      block.dataset.notesOverride = originalOverride;
+    } else if (html === normalizedBase || html === originalHtml) {
       delete block.dataset.notesOverride;
     } else {
-      block.dataset.notesOverride = notes;
+      block.dataset.notesOverride = html;
     }
-    syncResetButton();
   }
 
-  function handleReset() {
-    delete block.dataset.notesOverride;
-    input.innerHTML = baseNotes;
-    syncResetButton();
-    input.focus();
+  function bubbleEditorKeydown(event) {
+    if (event.key === ESC_KEY) {return !isTaskNotesEditorHandlingEscape(body, event.target);}
+    return event.key === ENTER_KEY && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
   }
 
-  header.appendChild(label);
-  header.appendChild(reset);
-  field.appendChild(header);
-  field.appendChild(input);
-  syncResetButton();
-  input.addEventListener("input", handleInput);
-  reset.addEventListener("click", handleReset);
+  function mountNotes() {
+    if (closed) {return;}
+    const originalOverride = block.dataset.notesOverride;
+    const initialHtml = originalOverride === undefined ? baseHtml : renderTaskNotesHtml(originalOverride);
+    const originalHtml = normalizeEditorHtml(initialHtml);
+    const holder = buildTaskNotesEditorHolder({ notesEmpty: !originalHtml });
+    holder.classList.add("calendar-event-modal__notes-editor");
+    body.appendChild(holder);
+    const task = { notes: originalOverride ?? baseTaskNotes, title: block.dataset.titleOverride || baseTaskTitle };
+    function commit(notes) {
+      const html = renderTaskNotesHtml(notes);
+      holder.dataset.notesEmpty = String(!html);
+      updateOverride(html, originalOverride, originalHtml);
+    }
+    function preview(notes) {
+      if (!closed && active?.holder === holder) {commit(notes);}
+    }
+    const editor = mountEditor({
+      holder, keyboardScope: body, task,
+      initialHtml, onNotesChange: preview, onSave: preview, bubbleEditorKeydown
+    });
+    const cleanupControls = editor && mountTaskNotesControls(body, {
+      task, editorActions: editor, expandButtonTestId: "timemap-block-time-editor-notes-expand"
+    });
+    active = { holder, editor, commit, cleanupControls };
+  }
+
+  const pending = pendingNotesByBlock.get(block);
+  if (pending) {
+    void pending.then(mountNotes);
+  } else {
+    mountNotes();
+  }
   return {
     node: field,
     cleanup() {
-      input.removeEventListener("input", handleInput);
-      reset.removeEventListener("click", handleReset);
+      closed = true;
+      const closing = active;
+      active = null;
+      closing?.cleanupControls?.();
+      return closeRangeNotes(block, closing);
     }
   };
 }

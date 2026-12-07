@@ -205,6 +205,16 @@ export function buildTaskNotesActions({ task, editorActions }) {
   };
 }
 
+export function mountTaskNotesControls(body, { task, editorActions, expandButtonTestId }) {
+  const { actions, cleanup: cleanupActions } = buildTaskNotesActions({ task, editorActions });
+  body.appendChild(actions);
+  const cleanupFocus = setupTaskNotesFocus(body, actions, { buttonTestId: expandButtonTestId, taskTitle: task.title });
+  return () => {
+    cleanupFocus();
+    cleanupActions();
+  };
+}
+
 function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteractions, taskCard }) {
   if (disableInteractions) {
     bodyWrap.appendChild(buildTaskNotesStaticBody(notesHtml));
@@ -227,16 +237,10 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
     },
     onChecklistTitleChange: (checked) => updateTaskChecklistTitleSetting(task, checked)
   });
-  const { actions, cleanup: cleanupActions } = buildTaskNotesActions({
-    task,
-    editorActions: editorCleanup
-  });
-  bodyWrap.appendChild(actions);
-  const cleanupNotesFocus = setupTaskNotesFocus(bodyWrap, actions, { taskTitle: task.title });
+  const cleanupControls = mountTaskNotesControls(bodyWrap, { task, editorActions: editorCleanup });
   return () => {
-    cleanupNotesFocus();
+    cleanupControls();
     titleDeferral.cleanup();
-    cleanupActions();
     editorCleanup();
   };
 }

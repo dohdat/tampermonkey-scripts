@@ -291,9 +291,9 @@ describe("task card layout styles", () => {
     assert.ok(css.includes(".notes-focus-panel[data-notes-expanded] .ce-toolbar__actions{left:calc(var(--notes-focus-toolbar-gutter) * -1)!important;right:auto!important}"));
   });
 
-  it("gives expanded Notes a wider panel, centered editor, and larger image previews", () => {
+  it("gives expanded Notes the full available height, a centered editor, and larger image previews", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.match(css, /width:min\(var\(--size-1440px\),100%\);height:min\(var\(--size-1080px\),100%\)/);
+    assert.match(css, /\.notes-focus-dialog>\.notes-focus-panel\[data-notes-expanded\]\{[^}]*width:min\(var\(--size-1440px\),100%\);height:100%;/);
     assert.ok(css.includes(".notes-focus-panel[data-notes-expanded]>.notes-focus__header>*{inline-size:min(100%,var(--size-780px))}"));
     assert.ok(css.includes(".notes-focus-panel[data-notes-expanded]>.task-notes-editorjs>.codex-editor{max-inline-size:var(--size-780px);margin-inline:auto}"));
     assert.ok(css.includes(".notes-focus-panel[data-notes-expanded] .task-notes-attachment img{max-block-size:min(var(--size-620px),60dvh)}"));

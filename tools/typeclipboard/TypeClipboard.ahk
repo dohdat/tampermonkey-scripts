@@ -699,11 +699,11 @@ ShowCodexSkillPicker() {
     ShowCodexSkillPickerWindow(CodexSkillPicker)
 }
 
-ShowCodexSkillPickerWindow(picker) {
+ShowCodexSkillPickerWindow(picker, keepPosition := false) {
     window := picker.window
     picker.shownSize := GetCodexSkillPickerSize(picker)
     Gui, CodexSkillPicker:Show, % "Hide " picker.shownSize, Codex Skills
-    position := GetCodexSkillPickerPosition(window, picker.mouseX, picker.mouseY)
+    position := GetCodexSkillPickerPosition(window, picker.mouseX, picker.mouseY, keepPosition ? window : 0)
     ; Keep the layered window transparent until its child controls are focused and painted.
     DllCall("SetLayeredWindowAttributes", "Ptr", window, "UInt", 0, "UChar", 0, "UInt", 2)  ; LWA_ALPHA
     picker.shown := true
@@ -951,12 +951,12 @@ ResizeCodexSkillView(view) {
     if (view.shownSize != size) {
         view.shownSize := size
         Gui, CodexSkillPicker:Show, % size " NA"
-        position := GetCodexSkillPickerPosition(view.window, view.mouseX, view.mouseY)
+        position := GetCodexSkillPickerPosition(view.window, view.mouseX, view.mouseY, view.window)
         Gui, CodexSkillPicker:Show, % position " NA"
     }
 }
 
-GetCodexSkillPickerPosition(window, mouseX, mouseY, abovePointer := false) {
+GetCodexSkillPickerPosition(window, mouseX, mouseY, anchorWindow := 0) {
     ; MonitorFromPoint takes a POINT by value, containing two signed screen coordinates.
     point := (mouseX & 0xFFFFFFFF) | (mouseY << 32)
     monitor := DllCall("MonitorFromPoint", "Int64", point, "UInt", 2, "Ptr")  ; MONITOR_DEFAULTTONEAREST
@@ -974,14 +974,21 @@ GetCodexSkillPickerPosition(window, mouseX, mouseY, abovePointer := false) {
     bottom := NumGet(monitorInfo, 32, "Int")
     width := NumGet(windowRect, 8, "Int") - NumGet(windowRect, 0, "Int")
     height := NumGet(windowRect, 12, "Int") - NumGet(windowRect, 4, "Int")
-    gap := Round(6 * A_ScreenDPI / 96)
 
-    x := mouseX + gap
-    y := mouseY + gap
-    if (x + width > right)
-        x := mouseX - gap - width
-    if (abovePointer || y + height > bottom)
-        y := mouseY - height - (abovePointer ? 3 * gap : gap)
+    if (anchorWindow) {
+        if (anchorWindow != window && !DllCall("GetWindowRect", "Ptr", anchorWindow, "Ptr", &windowRect))
+            return ""
+        x := NumGet(windowRect, 0, "Int")
+        y := NumGet(windowRect, 4, "Int")
+    } else {
+        gap := Round(6 * A_ScreenDPI / 96)
+        x := mouseX + gap
+        y := mouseY + gap
+        if (x + width > right)
+            x := mouseX - gap - width
+        if (y + height > bottom)
+            y := mouseY - gap - height
+    }
 
     x := Max(left, Min(x, right - width))
     y := Max(top, Min(y, bottom - height))
@@ -1192,7 +1199,7 @@ ShowCodexSkillSettings() {
     LayoutCodexSkillSettingsTabs(settings, picker.sections)
     RefreshCodexSkillView(settings, GetSelectedCodexSkillEntry(picker))
     Gui, CodexSkillSettings:Show, Hide AutoSize, Codex Skills Settings
-    position := GetCodexSkillPickerPosition(window, picker.mouseX, picker.mouseY, true)
+    position := GetCodexSkillPickerPosition(window, picker.mouseX, picker.mouseY, owner)
     picker.shown := false
     Gui, CodexSkillPicker:+Disabled
     Gui, CodexSkillPicker:Hide
@@ -1220,7 +1227,7 @@ CloseCodexSkillSettings() {
     Gui, CodexSkillSettings:Destroy
     picker.settings := ""
     Gui, CodexSkillPicker:-Disabled
-    ShowCodexSkillPickerWindow(picker)
+    ShowCodexSkillPickerWindow(picker, true)
 }
 
 ShowAllCodexSkills() {

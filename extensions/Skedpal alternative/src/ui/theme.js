@@ -228,7 +228,6 @@ export const themeVars = {
   "--size-640px": "640px",
   "--size-780px": "780px",
   "--size-900px": "900px",
-  "--size-1080px": "1080px",
   "--size-1440px": "1440px",
   "--size-9999px": "9999px",
   "--radius-ui-xs": "2px",

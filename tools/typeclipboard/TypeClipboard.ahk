@@ -908,10 +908,21 @@ OnCodexSkillPickerMouse(wParam, lParam, message, hwnd) {
 }
 
 SetCodexSkillPickerHoverRow(view, row) {
-    if (view.hoveredRow = row)
+    previous := view.hoveredRow
+    if (previous = row)
         return
     view.hoveredRow := row
-    DllCall("InvalidateRect", "Ptr", view.list, "Ptr", 0, "Int", 0)
+    InvalidateCodexSkillPickerRow(view.list, previous)
+    InvalidateCodexSkillPickerRow(view.list, row)
+}
+
+InvalidateCodexSkillPickerRow(list, row) {
+    if (row < 1)
+        return
+    VarSetCapacity(bounds, 16, 0)
+    result := DllCall("SendMessageW", "Ptr", list, "UInt", 0x198, "Ptr", row - 1, "Ptr", &bounds, "Ptr")  ; LB_GETITEMRECT
+    if (result != -1)
+        DllCall("InvalidateRect", "Ptr", list, "Ptr", &bounds, "Int", 0)
 }
 
 ClearCodexSkillPickerRowHover(view) {
@@ -1062,9 +1073,33 @@ DrawCodexSkillPickerItem(wParam, drawItem, message, hwnd) {
     fill := hovered ? 0x6A5846 : (selected && entry != "" && !divider ? 0x5A4B3D : surface)
     ink := entry = "" || divider ? 0xBDAE9F : 0xF4ECE5
     rightIcon := IsCodexSkillAutoEnterEnabled(CodexSkillPicker, entry) ? Chr(0x21B5) : ""
-    PaintCodexPickerControl(control, dc, rect, label, fill, ink, surface, divider ? 0 : 8
-        , false, divider && label = "", false, rightIcon)
+    PaintCodexPickerRow(control, dc, rect, label, fill, ink, surface, divider, rightIcon)
     return 1
+}
+
+PaintCodexPickerRow(control, dc, rect, label, fill, ink, surface, divider, rightIcon := "") {
+    static buffering := ""
+    if (buffering = "") {
+        buffering := DllCall("uxtheme\BufferedPaintInit", "Int") >= 0
+        if (buffering)
+            OnExit("ReleaseCodexSkillPaintBuffers")
+    }
+    ; Commit the background, text and icons together after the row is complete.
+    buffer := buffering ? DllCall("uxtheme\BeginBufferedPaint", "Ptr", dc, "Ptr", rect, "Int", 0
+        , "Ptr", 0, "PtrP", bufferedDC, "Ptr") : 0  ; BPBF_COMPATIBLEBITMAP
+    painted := false
+    try {
+        PaintCodexPickerControl(control, buffer ? bufferedDC : dc, rect, label, fill, ink, surface, divider ? 0 : 8
+            , false, divider && label = "", false, rightIcon)
+        painted := true
+    } finally {
+        if (buffer)
+            DllCall("uxtheme\EndBufferedPaint", "Ptr", buffer, "Int", painted, "Int")
+    }
+}
+
+ReleaseCodexSkillPaintBuffers(exitReason, exitCode) {
+    DllCall("uxtheme\BufferedPaintUnInit", "Int")
 }
 
 DrawCodexSkillPickerButton(view, control, dc, rect, state) {

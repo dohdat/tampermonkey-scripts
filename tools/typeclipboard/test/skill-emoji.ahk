@@ -26,7 +26,7 @@ PaintFixtureSkillRow(text, fill := 0x3A322D) {
     prior := DllCall("gdi32\SelectObject", "Ptr", dc, "Ptr", bitmap, "Ptr")
     ink := 0xF4ECE5
     try {
-        PaintCodexPickerControl(list, dc, &bounds, text, fill, ink, 0x3A322D, 8)
+        PaintCodexPickerRow(list, dc, &bounds, text, fill, ink, 0x3A322D, false)
         return CountEmojiPixels(dc, width, height, ink)
     } finally {
         DllCall("gdi32\SelectObject", "Ptr", dc, "Ptr", prior)

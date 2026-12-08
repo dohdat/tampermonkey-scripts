@@ -42,6 +42,7 @@ AssertInsertion(picker, 2, "draft-fixture", false)
 
 picker := OpenFixturePicker()
 AssertAutoEnterIcon(picker, 1, true)
+AssertHoverRepaintsChangedRows(picker)
 AssertAutoEnterTooltip(picker, processId)
 ToggleFixtureAutoEnter(picker, 1, false)
 AssertAutoEnterIcon(picker, 1, false)
@@ -120,6 +121,30 @@ AssertAutoEnterTooltip(picker, processId) {
     MouseMove, %x%, %y%, 0
     WinWaitClose, %tooltip%,, 2
     Assert(!ErrorLevel, "moving to a disabled skill dismisses the tooltip")
+}
+
+AssertHoverRepaintsChangedRows(picker) {
+    Critical, On
+    list := picker.list
+    SetCodexSkillPickerHoverRow(picker, 0)
+    DllCall("UpdateWindow", "Ptr", list)
+    SetCodexSkillPickerHoverRow(picker, 1)
+    AssertHoverPaintHeight(list, 1)
+    DllCall("UpdateWindow", "Ptr", list)
+    SetCodexSkillPickerHoverRow(picker, 2)
+    AssertHoverPaintHeight(list, 2)
+    DllCall("UpdateWindow", "Ptr", list)
+    SetCodexSkillPickerHoverRow(picker, 0)
+    AssertHoverPaintHeight(list, 1)
+    Critical, Off
+}
+
+AssertHoverPaintHeight(list, rowCount) {
+    VarSetCapacity(paintRect, 16, 0)
+    DllCall("GetUpdateRect", "Ptr", list, "Ptr", &paintRect, "Int", 0)
+    height := NumGet(paintRect, 12, "Int") - NumGet(paintRect, 4, "Int")
+    rowHeight := DllCall("SendMessageW", "Ptr", list, "UInt", 0x1A1, "Ptr", 0, "Ptr", 0, "Ptr")  ; LB_GETITEMHEIGHT
+    Assert(height = rowCount * rowHeight, "hover invalidates " rowCount " row(s), got " height " pixels")
 }
 
 ClickPickerRow(picker, row, button := "Left") {

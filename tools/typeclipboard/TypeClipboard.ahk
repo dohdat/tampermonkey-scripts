@@ -841,21 +841,24 @@ OnCodexSkillPickerMouse(wParam, lParam, message, hwnd) {
         return
     if (hwnd = view.list) {
         if (message = 0x0200 && WinActive("ahk_id " view.window)) {  ; WM_MOUSEMOVE
-            if (!view.trackingRows) {
-                TrackCodexSkillMouse(hwnd, 0x2)  ; TME_LEAVE
-                view.trackingRows := true
-            }
             row := GetCodexSkillPickerRowAtPoint(hwnd, lParam)
             skill := view.visible[row]
             if (skill = "" || (view.gui = "CodexSkillPicker" && GetCodexSkillDividerId(skill)))
                 row := 0
+            if (!view.trackingRows || view.hoveredRow != row) {
+                if (view.trackingRows) {
+                    ToolTip,,,, 20
+                    TrackCodexSkillMouse(hwnd, 0x80000001)  ; TME_CANCEL | TME_HOVER
+                }
+                TrackCodexSkillMouse(hwnd, IsCodexSkillAutoEnterEnabled(picker, skill) ? 0x3 : 0x2)
+                view.trackingRows := true
+            }
             SetCodexSkillPickerHoverRow(view, row)
-        } else if (message = 0x02A3) {  ; WM_MOUSELEAVE
-            view.trackingRows := false
-            SetCodexSkillPickerHoverRow(view, 0)
-        } else if (message = 0x0115 || message = 0x020A) {  ; WM_VSCROLL or WM_MOUSEWHEEL
-            SetCodexSkillPickerHoverRow(view, 0)
-        }
+        } else if (message = 0x02A1 && WinActive("ahk_id " view.window)) {  ; WM_MOUSEHOVER
+            if (IsCodexSkillAutoEnterEnabled(picker, view.visible[view.hoveredRow]))
+                ToolTip, Auto-enter enabled,,, 20
+        } else if (message = 0x02A3 || message = 0x0115 || message = 0x020A)  ; Leave, scroll, or wheel
+            ClearCodexSkillPickerRowHover(view)
         return
     }
     if (message = 0x0115 || message = 0x020A)
@@ -895,7 +898,8 @@ SetCodexSkillPickerHoverRow(view, row) {
 
 ClearCodexSkillPickerRowHover(view) {
     if (view.trackingRows) {
-        TrackCodexSkillMouse(view.list, 0x80000002)  ; TME_CANCEL | TME_LEAVE
+        ToolTip,,,, 20
+        TrackCodexSkillMouse(view.list, 0x80000003)  ; TME_CANCEL | TME_HOVER | TME_LEAVE
         view.trackingRows := false
     }
     SetCodexSkillPickerHoverRow(view, 0)
@@ -1039,9 +1043,9 @@ DrawCodexSkillPickerItem(wParam, drawItem, message, hwnd) {
     hovered := index = view.hoveredRow && entry != "" && !divider
     fill := hovered ? 0x6A5846 : (selected && entry != "" && !divider ? 0x5A4B3D : surface)
     ink := entry = "" || divider ? 0xBDAE9F : 0xF4ECE5
-    rightLabel := IsCodexSkillAutoEnterEnabled(CodexSkillPicker, entry) ? "Auto-enter" : ""
+    rightIcon := IsCodexSkillAutoEnterEnabled(CodexSkillPicker, entry) ? GetCodexSkillAutoEnterIcon() : ""
     PaintCodexPickerControl(control, dc, rect, label, fill, ink, surface, divider ? 0 : 8
-        , false, divider && label = "", false, rightLabel)
+        , false, divider && label = "", false, rightIcon)
     return 1
 }
 
@@ -1080,7 +1084,7 @@ GetCodexSkillButtonLabel(control) {
 }
 
 PaintCodexPickerControl(control, dc, bounds, text, fill, ink, surface, padding, focused := false, line := false
-    , centerIcon := false, rightLabel := "") {
+    , centerIcon := false, rightIcon := "") {
     ; COLORREF values use BGR order. Stock brushes and pens need no allocation.
     context := DllCall("gdi32\SaveDC", "Ptr", dc)
     brush := DllCall("gdi32\GetStockObject", "Int", 18, "Ptr")  ; DC_BRUSH
@@ -1123,12 +1127,14 @@ PaintCodexPickerControl(control, dc, bounds, text, fill, ink, surface, padding, 
             NumPut(bottom, textRect, 12, "Int")
             textRight := right - (padding ? Round(6 * A_ScreenDPI / 96) : 0)
             flags := 0x8824  ; DT_END_ELLIPSIS | DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER
-            if (rightLabel != "") {
-                labelLeft := textRight - Round(72 * A_ScreenDPI / 96)
-                NumPut(labelLeft, textRect, 0, "Int")
-                NumPut(textRight, textRect, 8, "Int")
-                DllCall("DrawTextW", "Ptr", dc, "WStr", rightLabel, "Int", -1, "Ptr", &textRect, "UInt", flags | 2)  ; DT_RIGHT
-                textRight := labelLeft - Round(6 * A_ScreenDPI / 96)
+            if (rightIcon != "") {
+                iconLeft := textRight - Round(18 * A_ScreenDPI / 96)
+                if (!PaintCenteredCodexPickerIcon(dc, rightIcon, iconLeft, top, textRight, bottom)) {
+                    NumPut(iconLeft, textRect, 0, "Int")
+                    NumPut(textRight, textRect, 8, "Int")
+                    DllCall("DrawTextW", "Ptr", dc, "WStr", rightIcon, "Int", -1, "Ptr", &textRect, "UInt", flags | 1)
+                }
+                textRight := iconLeft - Round(6 * A_ScreenDPI / 96)
             }
             NumPut(left + Round(padding * A_ScreenDPI / 96), textRect, 0, "Int")
             NumPut(textRight, textRect, 8, "Int")
@@ -1199,7 +1205,7 @@ ShowCodexSkillSettings() {
         , pressEnterButton: pressEnterButton, closeButton: closeButton
         , actions: [addDividerButton, sectionActionButton, renameButton, moveUpButton, moveDownButton, deleteButton]
         , icons: Object(moveUpButton, Chr(0xE74A), moveDownButton, Chr(0xE74B), deleteButton, Chr(0xE74D)
-            , closeButton, Chr(0xE8BB), pressEnterButton, Chr(0x21B5))}
+            , closeButton, Chr(0xE8BB), pressEnterButton, GetCodexSkillAutoEnterIcon())}
     ClearCodexSkillButtonHover(picker)
     ClearCodexSkillPickerRowHover(picker)
     picker.settings := settings
@@ -1317,7 +1323,7 @@ RefreshCodexSkillView(view, selectedEntry := "") {
     if (selectedEntry = "")
         selectedEntry := GetSelectedCodexSkillEntry(view)
     managing := view.gui = "CodexSkillSettings"
-    SetCodexSkillPickerHoverRow(view, 0)
+    ClearCodexSkillPickerRowHover(view)
     search := ReadCodexSkillSearch(view)
     view.searchText := search
     rows := ""
@@ -1835,6 +1841,10 @@ LoadCodexSkillAutoEnter(path) {
 
 IsCodexSkillAutoEnterEnabled(picker, skill) {
     return picker.autoEnter[GetCodexSkillKey(skill)] = 1
+}
+
+GetCodexSkillAutoEnterIcon() {
+    return Chr(0x21B5)
 }
 
 UpdateCodexSkillAutoEnterButton(picker, skill) {

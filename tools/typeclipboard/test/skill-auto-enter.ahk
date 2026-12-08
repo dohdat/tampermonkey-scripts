@@ -35,23 +35,24 @@ centerY := y + height // 2
 Click, %centerX%, %centerY%
 Sleep, 100
 Assert(settings.pressEnter, "clicking the Settings toggle enables the selected skill")
-AssertAutoEnterLabel(settings, 1, true)
-AssertAutoEnterLabel(settings, 2, false)
+AssertAutoEnterIcon(settings, 1, true)
+AssertAutoEnterIcon(settings, 2, false)
 AssertSelectedAutoEnter(settings, 2, "draft-fixture", false)
 AssertSelectedAutoEnter(settings, 1, "review-fixture", true)
 GuiControl, CodexSkillSettings:Choose, % settings.list, 3
 UpdateCodexSkillSettingsActions()
 Assert(!DllCall("IsWindowEnabled", "Ptr", settings.pressEnterButton), "dividers have no Auto-enter preference")
 CloseCodexSkillSettings()
-AssertAutoEnterLabel(picker, 1, true)
-AssertAutoEnterLabel(picker, 2, false)
+AssertAutoEnterIcon(picker, 1, true)
+AssertAutoEnterIcon(picker, 2, false)
 
 AssertInsertion(picker, 1, "review-fixture", true)
 picker := OpenFixturePicker()
 AssertInsertion(picker, 2, "draft-fixture", false)
 
 picker := OpenFixturePicker()
-AssertAutoEnterLabel(picker, 1, true)
+AssertAutoEnterIcon(picker, 1, true)
+AssertAutoEnterTooltip(picker, processId)
 Run, % """" A_AhkPath """ /script /ErrorStdOut """ A_ScriptFullPath """ choose-auto-enter " processId
 ClickPickerRow(picker, 1, "Right")
 Loop, 40 {
@@ -60,7 +61,7 @@ Loop, 40 {
     Sleep, 25
 }
 Assert(!IsCodexSkillAutoEnterEnabled(picker, "review-fixture"), "right-click Auto-enter turns the skill off")
-AssertAutoEnterLabel(picker, 1, false)
+AssertAutoEnterIcon(picker, 1, false)
 AssertInsertion(picker, 1, "review-fixture", false)
 
 FileAppend, Skill Auto-enter tests passed.`n, *
@@ -92,26 +93,46 @@ AssertSelectedAutoEnter(settings, row, skill, enabled) {
     Assert(label == "Auto-enter for $" skill " (" (enabled ? "on" : "off") ")", "tooltip names the selected skill")
 }
 
-AssertAutoEnterLabel(view, row, visible) {
+AssertAutoEnterIcon(view, row, visible) {
     ; These short fixture skill names leave the right side free for the indicator.
     list := view.list
     Sleep, 100
     WinGetPos,,, width,, ahk_id %list%
     dc := DllCall("GetDC", "Ptr", list, "Ptr")
-    inkPixels := 0
+    firstInk := width
+    lastInk := -1
     scale := A_ScreenDPI / 96
     firstX := width - Round(78 * scale)
     firstY := Round(((row - 1) * 23 + 4) * scale)
     Loop, % Round(15 * scale) {
         y := firstY + A_Index - 1
         Loop, % Round(71 * scale) {
-            pixel := DllCall("gdi32\GetPixel", "Ptr", dc, "Int", firstX + A_Index - 1, "Int", y, "UInt")
-            if (pixel != 0xFFFFFFFF && (pixel & 0xFF) >= 200)
-                inkPixels++
+            x := firstX + A_Index - 1
+            pixel := DllCall("gdi32\GetPixel", "Ptr", dc, "Int", x, "Int", y, "UInt")
+            if (pixel != 0xFFFFFFFF && (pixel & 0xFF) >= 200) {
+                firstInk := Min(firstInk, x)
+                lastInk := Max(lastInk, x)
+            }
         }
     }
     DllCall("ReleaseDC", "Ptr", list, "Ptr", dc)
-    Assert((inkPixels > 0) = visible, view.gui " row " row " Auto-enter label visibility")
+    Assert((lastInk >= firstInk) = visible, view.gui " row " row " Auto-enter icon visibility")
+    Assert(lastInk - firstInk + 1 <= Round(18 * scale), "Auto-enter fits within one icon")
+}
+
+AssertAutoEnterTooltip(picker, processId) {
+    WinGetPos, x, y, width,, % "ahk_id " picker.list
+    scale := A_ScreenDPI / 96
+    x += width - Round(15 * scale)
+    y += Round(11 * scale)
+    tooltip := "ahk_class tooltips_class32 ahk_pid " processId
+    MouseMove, %x%, %y%, 0
+    WinWait, %tooltip%,, 2
+    Assert(!ErrorLevel, "hovering the enabled skill displays a tooltip")
+    y += Round(23 * scale)
+    MouseMove, %x%, %y%, 0
+    WinWaitClose, %tooltip%,, 2
+    Assert(!ErrorLevel, "moving to a disabled skill dismisses the tooltip")
 }
 
 ClickPickerRow(picker, row, button := "Left") {

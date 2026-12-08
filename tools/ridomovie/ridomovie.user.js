@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.22
+ // @version      5.24
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -20,6 +20,7 @@
      window[instance] = true;
 
      const lifecycle = new AbortController();
+     const EPISODE_PRELOAD_PARAM = 'tm_rido_preload';
      let rootObserver;
      let onPagePlayerClick;
 
@@ -123,7 +124,7 @@
          });
      }
 
-     function createVodDiskCache(page, share, setPlayerBuffer) {
+     function createVodDiskCache(page, share, setPlayerBuffer, canPrefetch) {
          let dbPromise;
          let active;
          let cacheTrack;
@@ -352,7 +353,7 @@
 
          function schedule(delay = CACHE_INTERVAL_MS) {
              const session = active;
-             if (!session?.db || session.disabled || !session.tracks.has('main') || session.timer) return;
+             if (!canPrefetch() || !session?.db || session.disabled || !session.tracks.has('main') || session.timer) return;
              session.timer = setTimeout(() => {
                  session.timer = undefined;
                  const video = videoElement();
@@ -574,6 +575,25 @@
          const setupHooks = new WeakMap();
          const share = fn => typeof exportFunction === 'function' ? exportFunction(fn, page) : fn;
          let disk;
+         const preloadingEpisode = new URL(location.href).searchParams.get(EPISODE_PRELOAD_PARAM) === '1';
+         let waitingForPlayback = preloadingEpisode;
+         let preloadedConfig;
+
+         if (preloadingEpisode) {
+             const preloadLifecycle = new AbortController();
+             function stopWaiting(event) {
+                 if (event.type === 'playing') {
+                     if (!event.target.matches?.('.jwplayer:not(.jw-flag-ads) video')) return;
+                     waitingForPlayback = false;
+                     if (preloadedConfig) setPlayerBuffer(preloadedConfig);
+                     preloadedConfig = undefined;
+                 } else if (event.persisted) return;
+                 preloadLifecycle.abort();
+             }
+             const options = { signal: preloadLifecycle.signal };
+             document.addEventListener('playing', stopWaiting, { ...options, capture: true });
+             window.addEventListener('pagehide', stopWaiting, options);
+         }
 
          function setPlayerBuffer(config, seconds = bufferSeconds) {
              const limits = vodLimits.get(config);
@@ -587,7 +607,7 @@
          function configureLoaders(options) {
              const PlaylistLoader = options.pLoader;
              const FragmentLoader = options.fLoader;
-             disk ??= createVodDiskCache(page, share, setPlayerBuffer);
+             disk ??= createVodDiskCache(page, share, setPlayerBuffer, () => !waitingForPlayback);
 
              // JW's HLS provider forwards custom loaders to hls.js.
              options.pLoader = share(function BufferingPlaylistLoader(config) {
@@ -604,7 +624,8 @@
                          if (context.type !== 'audioTrack' && !vodLimits.has(config) &&
                              typeof response.data === 'string' && /^#EXT-X-ENDLIST[ \t\r]*$/m.test(response.data)) {
                              vodLimits.set(config, { initial: config.maxMaxBufferLength });
-                             setPlayerBuffer(config);
+                             if (waitingForPlayback) preloadedConfig = config;
+                             else setPlayerBuffer(config);
                          }
                          disk.loadPlaylist(config, context, response);
                          return callbacks.onSuccess(response, ...args);
@@ -617,7 +638,7 @@
              options.fLoader = share(function BufferingFragmentLoader(config) {
                  // Starting a preloaded JW item can restore its original ceiling.
                  const limits = vodLimits.get(config);
-                 if (limits && !limits.restored && limits.initial === config.maxMaxBufferLength) {
+                 if (limits?.target && !limits.restored && limits.initial === config.maxMaxBufferLength) {
                      config.maxMaxBufferLength = limits.target;
                      limits.restored = true;
                  }
@@ -646,6 +667,11 @@
                                  } catch (error) {
                                      console.debug('[RidoMovie] Could not configure extended buffering', error);
                                      config = options;
+                                 }
+                                 if (waitingForPlayback) {
+                                     if (config === options) config = page.Object.assign(new page.Object(), options);
+                                     config.autostart = false;
+                                     config.preload = 'auto';
                                  }
                              }
                              return Reflect.apply(setup, this, [config, ...rest]);
@@ -716,7 +742,7 @@
          stopPreparing();
          start(function registerPlayerClick(handler) {
              onPagePlayerClick = handler;
-         });
+         }, EPISODE_PRELOAD_PARAM);
      }
 
      function capturePlayerClick(event) {
@@ -746,7 +772,7 @@
      } else {
          onReady();
      }
- })(function startRidoMovie(registerPlayerClick) {
+ })(function startRidoMovie(registerPlayerClick, episodePreloadParam) {
      'use strict';
 
      const HK = 'tm_rido_continue_watching_v1';
@@ -785,16 +811,18 @@
      const SEASON_FRAME_TIMEOUT_MS = 8000;
      const NEXT_EPISODE_SECONDS = 15;
      const CREDITS_NEXT_EPISODE_SECONDS = 5;
+     const NEXT_EPISODE_PRELOAD_SECONDS = 60;
+     const NEXT_EPISODE_HANDOFF_MS = 5000;
+     const PRELOADED_FRAME_CLASS = 'tm-rido-preloaded-frame';
      const AUTO_SEGMENT_DELAY_SECONDS = 3;
      const PLAYBACK_FADE_MS = 180;
      const EPISODE_LANDSCAPE_VIEWPORT = '(orientation: landscape)';
-     const EPISODE_LANDSCAPE_SETTLE_MS = 400;
      const FIREFOX_LANDSCAPE_RETRY_MS = 300;
      const AUTOPLAY_TIMEOUT_MS = 15000;
      const AUTOPLAY_POLL_MS = 100;
      const AUTOPLAY_LOAD_RETRY_MS = 200;
-     const EPISODE_TRANSITION_TIMEOUT_MS = 10000;
      const SEEK_FADE_TIMEOUT_MS = 1800;
+     const INTRO_SEEK_TEST_ID = 'rido-intro-seek';
      const INTRODB_SEGMENTS_URL = 'https://api.introdb.app/segments';
      const INTRODB_TIMEOUT_MS = 6000;
      const CREDIT_RUNTIME_TOLERANCE = 12;
@@ -842,7 +870,7 @@
      let episodeRequest;
      let seasonAdvance;
      let playerOrientation;
-     let episodeTransition;
+     let episodePreload;
      const frameMedia = new WeakMap();
      const resumeFrames = new WeakSet();
      const introDbCache = new Map();
@@ -977,7 +1005,7 @@
      }
 
      function activePlayerFrame(wrapper) {
-         return $('iframe[src]', playerContainer(wrapper));
+         return $('iframe[src]:not(.' + PRELOADED_FRAME_CLASS + ')', playerContainer(wrapper));
      }
 
      function episodeCard(page, pageUrl, episode) {
@@ -1238,6 +1266,9 @@
                  float:none; margin-inline:0;
              }
              .jwplayer .jw-display-controls:has(> .tm-rido-center-button) > .jw-display-icon-next { display:none !important; }
+             .jwplayer:has(video[data-test-skedpal="${INTRO_SEEK_TEST_ID}"]) .jw-svg-icon-buffer {
+                 visibility:hidden !important;
+             }
              .jwplayer button.tm-rido-center-button {
                  width:3rem; height:3rem; min-width:44px; min-height:44px;
                  flex:none; pointer-events:auto; touch-action:manipulation;
@@ -1250,20 +1281,9 @@
              :is(#video-ui-container, .tm-rido-mobile-player) .player-frame-wrapper:fullscreen iframe {
                  width:100%; height:100%;
              }
-             .player-frame-wrapper:fullscreen > .tm-rido-episode-loading {
-                 position:absolute; inset:0; z-index:1000; display:grid;
-                 align-content:center; justify-items:center; gap:.85rem;
-                 background:#101014 radial-gradient(ellipse at center, #301d26, #101014 68%);
-                 color:#f5eef1; font:500 14px/1.4 system-ui, sans-serif; text-align:center;
+             .player-frame-wrapper iframe.${PRELOADED_FRAME_CLASS} {
+                 position:absolute; inset:0; width:100%; height:100%; opacity:0; pointer-events:none;
              }
-             .tm-rido-episode-loading::before {
-                 content:""; box-sizing:border-box; width:2rem; height:2rem; border-radius:50%;
-                 border:2px solid rgb(238 140 161 / .2); border-top-color:#ee8ca1;
-             }
-             @media (prefers-reduced-motion: no-preference) {
-                 .tm-rido-episode-loading::before { animation:tm-rido-episode-spin 1.1s linear infinite; }
-             }
-             @keyframes tm-rido-episode-spin { to { transform:rotate(1turn); } }
              .tm-rido-mobile-player {
                  width:100%; max-width:100%; padding:0; border:0; background:#17171b; color:white;
              }
@@ -1403,25 +1423,30 @@
      }
 
      function waitForPlaybackSeek(video, signal) {
-         if (!video.seeking || signal.aborted) return Promise.resolve();
+         const playable = () => !video.seeking && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+         if (playable() || signal.aborted) return Promise.resolve();
          return new Promise(resolve => {
+             const events = ['seeked', 'canplay', 'playing', 'emptied', 'error'];
              const timeout = setTimeout(done, SEEK_FADE_TIMEOUT_MS);
              function done() {
                  clearTimeout(timeout);
-                 video.removeEventListener('seeked', done);
+                 for (const event of events) video.removeEventListener(event, onPlaybackChange);
                  signal.removeEventListener('abort', done);
                  resolve();
              }
-             video.addEventListener('seeked', done, { once: true });
+             function onPlaybackChange(event) {
+                 if (playable() || event.type === 'emptied' || event.type === 'error') done();
+             }
+             for (const event of events) video.addEventListener(event, onPlaybackChange);
              signal.addEventListener('abort', done, { once: true });
          });
      }
 
-     function setupNextEpisodePrompt(advance, options) {
+     function setupNextEpisodePrompt(advance, preload, options) {
          let label = '', community, panel, seconds, details, cancel;
          let skipPanel, skipTitle, skipButton, keepButton, skipTarget, skipClock;
          let skipInProgress = false, skipAnimation;
-         let dismissed = false, advanced = false, creditAdvanceAt;
+         let dismissed = false, advanced = false, creditAdvanceAt, preloadRequested = false;
          const watchedSegments = new Set();
          const skippedSegments = new Set();
 
@@ -1469,18 +1494,24 @@
              if (skipInProgress || !target?.video.isConnected) return;
              const { video, type, start, end } = target;
              const src = video.currentSrc;
+             const intro = type === 'intro';
              skipInProgress = true;
              hide();
              let fadeOut;
+             let previousTestId;
              try {
                  fadeOut = fadePlayback(video, 1, 0);
                  skipAnimation = fadeOut;
                  await fadeOut?.finished;
                  if (options.signal.aborted || !video.isConnected || video.currentSrc !== src || video.seeking ||
                      video.currentTime < start || video.currentTime >= end || (automatic && video.paused)) return;
+                 if (intro) {
+                     previousTestId = video.getAttribute('data-test-skedpal');
+                     video.dataset.testSkedpal = INTRO_SEEK_TEST_ID;
+                 }
                  video.currentTime = end;
                  skippedSegments.add(type);
-                 if (fadeOut) await waitForPlaybackSeek(video, options.signal);
+                 if (intro || fadeOut) await waitForPlaybackSeek(video, options.signal);
              } catch (error) {
                  if (!options.signal.aborted) console.debug('RidoMovie segment skip interrupted', error);
              } finally {
@@ -1491,6 +1522,8 @@
                  } else {
                      fadeOut?.cancel();
                  }
+                 if (previousTestId === null) video.removeAttribute('data-test-skedpal');
+                 else if (previousTestId !== undefined) video.dataset.testSkedpal = previousTestId;
                  skipAnimation = null;
                  skipInProgress = false;
                  if (!options.signal.aborted && video.isConnected) update(video, video.ended ? 'ended' : undefined);
@@ -1603,6 +1636,12 @@
              const inside = range => range && position >= range.start && position < range.end;
              const trailingCredits = outro && duration - outro.end <= TRAILING_CREDITS_TOLERANCE &&
                  (!post || post.start < outro.start);
+             const advanceNear = trailingCredits ? outro.start : duration;
+             if (label && !dismissed && !preloadRequested && !current.paused && position > 0 &&
+                 advanceNear - position <= NEXT_EPISODE_PRELOAD_SECONDS * current.playbackRate) {
+                 preloadRequested = true;
+                 preload();
+             }
              if (label && !dismissed && trailingCredits && inside(outro)) {
                  skipClock = undefined;
                  if (creditAdvanceAt === undefined || eventType === 'seeked') {
@@ -1644,6 +1683,7 @@
                      label = nextLabel;
                      dismissed = false;
                      advanced = false;
+                     preloadRequested = false;
                  }
                  community = segments;
                  creditAdvanceAt = undefined;
@@ -1734,7 +1774,9 @@
          }
 
          function onPlayerPlaying(event) {
-             if (!parentOrigin || !(event.target instanceof HTMLVideoElement)) return;
+             if (!parentOrigin || !(event.target instanceof HTMLVideoElement) ||
+                 event.target !== ($('.jwplayer:not(.jw-flag-ads) .jw-media video') ||
+                     $('.jwplayer:not(.jw-flag-ads) video'))) return;
              send({ playbackStarted: true });
              document.removeEventListener('playing', onPlayerPlaying, true);
          }
@@ -1759,7 +1801,8 @@
              observer.disconnect();
              nextEpisode.remove();
          });
-         const nextEpisode = setupNextEpisodePrompt(automatic => navigate('next', automatic), options);
+         const nextEpisode = setupNextEpisodePrompt(automatic => navigate('next', automatic),
+             () => send({ preloadNext: true }), options);
          mobileControls.addEventListener('change', placeButtons, options);
          window.addEventListener('click', onPlayerClick, { ...options, capture: true });
          document.addEventListener('playing', onPlayerPlaying, { ...options, capture: true });
@@ -1772,59 +1815,7 @@
          return wrapper.requestFullscreen().catch(error => console.debug('RidoMovie fullscreen unavailable', error));
      }
 
-     function startEpisodeTransition(wrapper) {
-         if (!playerOrientation || playerOrientation.wrapper !== wrapper || document.fullscreenElement !== wrapper) return;
-         const cover = document.createElement('div');
-         cover.className = 'tm-rido-episode-loading';
-         cover.dataset.testSkedpal = 'rido-episode-loading';
-         cover.setAttribute('role', 'status');
-         cover.textContent = 'Loading next episode\u2026';
-         wrapper.append(cover);
-         episodeTransition = { wrapper, cover };
-         return episodeTransition;
-     }
-
-     function clearEpisodeTransition(transition = episodeTransition) {
-         if (!transition || transition !== episodeTransition) return;
-         episodeTransition = undefined;
-         clearTimeout(transition.settleTimer);
-         clearTimeout(transition.timeout);
-         transition.cover.remove();
-     }
-
-     function isEpisodeLandscape(transition) {
-         return document.fullscreenElement === transition.wrapper &&
-             playerOrientation?.orientation.type?.startsWith('landscape') && matchMedia(EPISODE_LANDSCAPE_VIEWPORT).matches;
-     }
-
-     function updateEpisodeTransition() {
-         const transition = episodeTransition;
-         if (!transition?.ready) return;
-         clearTimeout(transition.settleTimer);
-         if (!isEpisodeLandscape(transition)) return;
-         transition.settleTimer = setTimeout(function revealEpisode() {
-             if (isEpisodeLandscape(transition)) clearEpisodeTransition(transition);
-         }, EPISODE_LANDSCAPE_SETTLE_MS);
-     }
-
-     function markEpisodeFrameReady(frame) {
-         const transition = episodeTransition;
-         if (!transition || transition.frame !== frame || transition.ready) return;
-         transition.ready = true;
-         updateEpisodeTransition();
-     }
-
-     function commitEpisodeTransition(transition, frame) {
-         if (!transition || transition !== episodeTransition) return;
-         transition.frame = frame;
-         // Leave the controls reachable if the browser cannot restore landscape or the embed stalls.
-         transition.timeout = setTimeout(function releaseStalledEpisode() {
-             clearEpisodeTransition(transition);
-         }, EPISODE_TRANSITION_TIMEOUT_MS);
-     }
-
      function releasePlayerOrientation() {
-         clearEpisodeTransition();
          if (!playerOrientation) return;
          const { orientation, retryTimer } = playerOrientation;
          playerOrientation = undefined;
@@ -1861,7 +1852,6 @@
 
      function onPlayerViewportResize() {
          if (firefoxAndroid && !matchMedia(EPISODE_LANDSCAPE_VIEWPORT).matches) restorePlayerLandscape();
-         updateEpisodeTransition();
      }
 
      function onPlayerOrientationChange() {
@@ -1872,7 +1862,6 @@
          } else if (orientation.type?.startsWith('portrait')) {
              restorePlayerLandscape();
          }
-         updateEpisodeTransition();
      }
 
      function onPlayerFullscreenChange() {
@@ -1892,8 +1881,10 @@
          refreshEpisodeNavigation();
      }
 
-     function resumeFrame(frame, url) {
-         url.searchParams.set('tm_rido_resume', '1');
+     function resumeFrame(frame, url, preload = false) {
+         url = new URL(url);
+         url.searchParams.delete(preload ? 'tm_rido_resume' : episodePreloadParam);
+         url.searchParams.set(preload ? episodePreloadParam : 'tm_rido_resume', '1');
          frame.removeAttribute('data-src');
          const permissions = (frame.getAttribute('allow') || '').split(';').map(clean)
              .filter(value => value && value.split(' ')[0].toLowerCase() !== 'autoplay');
@@ -2116,21 +2107,33 @@
          if (page.title) document.title = page.title;
      }
 
-     function loadPlayerFrame(wrapper, { frame, url }, media = mediaIdentity(document, parse(), url), automatic = false) {
-         const player = playerContainer(wrapper);
-         const cover = $(PLAYER_COVER, wrapper);
+     function createPlayerFrame({ frame, url }, preload = false) {
          const nextFrame = document.createElement('iframe');
          for (const name of ['scrolling', 'allowfullscreen', 'allow', 'referrerpolicy', 'title']) {
              if (frame.hasAttribute(name)) nextFrame.setAttribute(name, frame.getAttribute(name));
          }
          nextFrame.allowFullscreen = true;
-         resumeFrame(nextFrame, url);
+         resumeFrame(nextFrame, url, preload);
+         return nextFrame;
+     }
+
+     function loadPlayerFrame(wrapper, embed, media = mediaIdentity(document, parse(), embed.url), preloadedFrame) {
+         const player = playerContainer(wrapper);
+         const cover = $(PLAYER_COVER, wrapper);
+         const nextFrame = preloadedFrame?.parentElement === player ? preloadedFrame : createPlayerFrame(embed);
          resumeFrames.add(nextFrame);
          if (media) frameMedia.set(nextFrame, media);
          player.dataset.testSkedpal = 'rido-player-container';
-         player.replaceChildren(nextFrame);
+         if (nextFrame === preloadedFrame) {
+             // Moving or reinserting an iframe reloads the video it just buffered.
+             for (const child of [...player.childNodes]) if (child !== nextFrame) child.remove();
+             nextFrame.classList.remove(PRELOADED_FRAME_CLASS);
+             nextFrame.removeAttribute('aria-hidden');
+             nextFrame.removeAttribute('tabindex');
+         } else {
+             player.replaceChildren(nextFrame);
+         }
          restorePlayerLandscape();
-         if (automatic) fadePlaybackIn(nextFrame);
          player.style.display = 'block';
          for (const backdrop of [cover, ...(!mobilePlayer ? $$('#backdrop-image, #backdrop-gradient') : [])]) {
              if (!backdrop) continue;
@@ -2161,6 +2164,7 @@
          dialog.addEventListener('close', function onMobilePlayerClose() {
              episodeRequest?.abort();
              episodeRequest = null;
+             clearEpisodePreload();
              mobilePlayer = null;
              if (playerOrientation?.wrapper === wrapper) releasePlayerOrientation();
              clearSeasonAdvance();
@@ -2187,7 +2191,70 @@
          return { page, pageUrl, actual };
      }
 
-     async function switchEpisode(url, fromHistory = false, fullscreen, automatic = false) {
+     async function prepareEpisode(url, currentFrame, mobile, signal) {
+         const { page, pageUrl, actual } = await fetchEpisodePage(url, signal);
+         const frames = await loadEpisodeFrames(page, pageUrl, signal);
+         const currentOrigin = currentFrame && new URL(currentFrame.src).origin;
+         const selected = frames.find(({ url }) => url.origin === currentOrigin) || frames[0];
+         if (!selected || (!mobile && !$('#video-ui-container .player-nav', page))) throw new Error('Episode player markup missing');
+         return { page, pageUrl, actual, frames, selected };
+     }
+
+     function clearEpisodePreload(pending = episodePreload) {
+         if (!pending || pending !== episodePreload) return;
+         episodePreload = undefined;
+         pending.request.abort();
+         if (pending.frame?.classList.contains(PRELOADED_FRAME_CLASS)) pending.frame.remove();
+     }
+
+     function preloadNextEpisode(wrapper, sourceFrame, url, mobile = useMobilePlayback()) {
+         if (episodePreload?.wrapper === wrapper && episodePreload.sourceFrame === sourceFrame && episodePreload.url === url) {
+             return episodePreload;
+         }
+         clearEpisodePreload();
+         const pending = { wrapper, sourceFrame, url, request: new AbortController() };
+         episodePreload = pending;
+         const { signal } = pending.request;
+         pending.result = prepareEpisode(url, sourceFrame, mobile, signal).then(episode => {
+             if (!signal.aborted && wrapper === playerWrapper() && activePlayerFrame(wrapper) === sourceFrame) {
+                 const frame = createPlayerFrame(episode.selected, true);
+                 frame.classList.add(PRELOADED_FRAME_CLASS);
+                 frame.setAttribute('aria-hidden', 'true');
+                 frame.tabIndex = -1;
+                 pending.frame = frame;
+                 playerContainer(wrapper).append(frame);
+             }
+             return episode;
+         });
+         pending.result.catch(error => {
+             if (!signal.aborted) console.debug('RidoMovie could not preload the next episode', error);
+         });
+         return pending;
+     }
+
+     function requestPreloadedPlayback(pending) {
+         if (!pending.onPlaybackStarted) return;
+         const { frame } = pending;
+         frame.contentWindow?.postMessage({ type: EPISODE_MESSAGE, previous: false, next: false, resume: true },
+             new URL(frame.src).origin);
+     }
+
+     function waitForPreloadedPlayback(pending, signal) {
+         if (!pending.frame?.isConnected || signal.aborted || pending.request.signal.aborted) return;
+         const waiting = AbortSignal.any([signal, pending.request.signal, AbortSignal.timeout(NEXT_EPISODE_HANDOFF_MS)]);
+         return new Promise(resolve => {
+             function finish() {
+                 waiting.removeEventListener('abort', finish);
+                 pending.onPlaybackStarted = undefined;
+                 resolve();
+             }
+             pending.onPlaybackStarted = finish;
+             waiting.addEventListener('abort', finish, { once: true });
+             requestPreloadedPlayback(pending);
+         });
+     }
+
+     async function switchEpisode(url, fromHistory = false, fullscreen) {
          if (episodeRequest && !fromHistory) return;
          episodeRequest?.abort();
          const request = new AbortController();
@@ -2196,34 +2263,34 @@
          const wrapper = playerWrapper();
          const mobile = useMobilePlayback();
          const launch = mobilePlayer;
-         clearEpisodeTransition();
-         let transition = automatic ? startEpisodeTransition(wrapper) : undefined;
-         let outgoingFade;
+         const currentFrame = activePlayerFrame(wrapper);
+         const warming = !fromHistory && currentFrame && episodeLinks().next?.url.href === url;
+         const alreadyPreloading = warming && episodePreload?.url === url && episodePreload.sourceFrame === currentFrame;
+         const pending = warming ? preloadNextEpisode(wrapper, currentFrame, url, mobile) : undefined;
+         if (!pending) clearEpisodePreload();
+         const canSwitch = () => !request.signal.aborted && location.href === start &&
+             playerWrapper() === wrapper && activePlayerFrame(wrapper) === currentFrame;
          try {
              if (!playerContainer(wrapper)) throw new Error('Episode player missing');
-             const { page, pageUrl, actual } = await fetchEpisodePage(url, request.signal);
-             const frames = await loadEpisodeFrames(page, pageUrl, request.signal);
-             const currentFrame = activePlayerFrame(wrapper);
-             const currentOrigin = currentFrame && new URL(currentFrame.src).origin;
-             const selected = frames.find(({ url }) => url.origin === currentOrigin) || frames[0];
-             if (!selected || (!mobile && !$('#video-ui-container .player-nav', page))) throw new Error('Episode player markup missing');
-             const media = mediaIdentity(page, actual, selected.url);
-             await fullscreen;
-             if (request.signal.aborted || location.href !== start || playerWrapper() !== wrapper ||
-                 activePlayerFrame(wrapper) !== currentFrame) return;
-             if (automatic && !(transition && transition === episodeTransition) &&
-                 !request.signal.aborted && currentFrame?.isConnected) {
-                 outgoingFade = fadePlayback(currentFrame, 1, 0);
-                 await outgoingFade?.finished.catch(() => {});
+             let episode;
+             if (pending) {
+                 try {
+                     episode = await pending.result;
+                 } catch (error) {
+                     if (!alreadyPreloading || !canSwitch()) throw error;
+                 }
              }
-             if (request.signal.aborted || location.href !== start || playerWrapper() !== wrapper ||
-                 activePlayerFrame(wrapper) !== currentFrame) return;
+             episode ??= await prepareEpisode(url, currentFrame, mobile, request.signal);
+             const { page, pageUrl, actual, frames, selected } = episode;
+             await fullscreen;
+             if (!canSwitch()) return;
+             if (pending) await waitForPreloadedPlayback(pending, request.signal);
+             if (!canSwitch()) return;
+             const media = mediaIdentity(page, actual, selected.url);
              function showEpisodePlayer() {
-                 const covered = transition && transition === episodeTransition;
-                 const frame = loadPlayerFrame(wrapper, selected, media, automatic && !covered);
+                 loadPlayerFrame(wrapper, selected, media, pending?.frame);
                  showApiServerOptions(frames, selected);
-                 commitEpisodeTransition(transition, frame);
-                 transition = undefined;
+                 if (pending) clearEpisodePreload(pending);
              }
              if (launch) {
                  launch.links = collectEpisodeLinks(page, pageUrl, true);
@@ -2249,8 +2316,7 @@
              if (fromHistory) location.reload();
              else location.assign(url);
          } finally {
-             outgoingFade?.cancel();
-             if (transition) clearEpisodeTransition(transition);
+             if (pending) clearEpisodePreload(pending);
              if (episodeRequest === request) episodeRequest = null;
          }
      }
@@ -2258,20 +2324,29 @@
      function navigateEpisode(direction, automatic = false) {
          const link = episodeLinks()[direction];
          if (!link || episodeRequest) return;
-         switchEpisode(link.url.href, false, automatic ? undefined : enterPlayerFullscreen(), automatic);
+         switchEpisode(link.url.href, false, automatic ? undefined : enterPlayerFullscreen());
      }
 
      function onEmbeddedEpisodeNavigation(event) {
          if (!EMBED_ORIGINS.includes(event.origin) || event.data?.type !== EPISODE_MESSAGE) return;
+         const pending = episodePreload;
+         const staged = pending?.frame;
+         if (staged?.isConnected && event.source === staged.contentWindow && new URL(staged.src).origin === event.origin) {
+             if (event.data.playbackStarted === true) pending.onPlaybackStarted?.();
+             else if (event.data.ready === true) requestPreloadedPlayback(pending);
+             return;
+         }
          const wrapper = playerWrapper();
          const iframe = activePlayerFrame(wrapper);
          if (!iframe || event.source !== iframe.contentWindow || new URL(iframe.src).origin !== event.origin) return;
-         const { direction, fullscreen, ready, automatic, playbackStarted } = event.data;
+         const { direction, fullscreen, ready, automatic, playbackStarted, preloadNext } = event.data;
          if (ready === true) {
-             markEpisodeFrameReady(iframe);
              refreshEpisodeNavigation();
          } else if (playbackStarted === true) {
              if (firefoxAndroid) restorePlayerLandscape();
+         } else if (preloadNext === true && !episodeRequest) {
+             const next = episodeLinks().next;
+             if (next) preloadNextEpisode(wrapper, iframe, next.url.href);
          } else if (Object.hasOwn(EPISODE_BUTTONS, direction)) navigateEpisode(direction, automatic === true);
          else if (fullscreen === true) enterPlayerFullscreen(wrapper);
          else if (fullscreen === false && document.fullscreenElement === wrapper) {
@@ -2287,6 +2362,8 @@
          setEpisodeButtons(coverPlay, 'cover', links, navigateEpisode);
 
          const iframe = activePlayerFrame(wrapper);
+         if (episodePreload && (episodePreload.wrapper !== wrapper || episodePreload.sourceFrame !== iframe ||
+             episodePreload.url !== links.next?.url.href)) clearEpisodePreload();
          if (!iframe) return;
          const embedUrl = new URL(iframe.src);
          const origin = embedUrl.origin;
@@ -2354,16 +2431,19 @@
      }
 
      function onPlayerFrameLoad(event) {
+         if (episodePreload && event.target === episodePreload.frame) {
+             requestPreloadedPlayback(episodePreload);
+             return;
+         }
          const frame = activePlayerFrame(playerWrapper());
          if (!frame || event.target !== frame) return;
          if (firefoxAndroid) restorePlayerLandscape();
-         markEpisodeFrameReady(frame);
          refreshEpisodeNavigation();
      }
 
      function onEpisodeHistory(event) {
          episodeRequest?.abort();
-         clearEpisodeTransition();
+         clearEpisodePreload();
          if (event.state?.[EPISODE_HISTORY] && parse()?.episode && loadedEpisodeUrl !== location.href) {
              switchEpisode(location.href, true);
          } else {
@@ -2782,6 +2862,7 @@
 
      const playerLifecycle = listenForEpisodeMessages(onEmbeddedEpisodeNavigation, () => {
          episodeRequest?.abort();
+         clearEpisodePreload();
          clearSeasonAdvance();
          for (const request of introDbRequests) request.abort();
          introDbRequests.clear();

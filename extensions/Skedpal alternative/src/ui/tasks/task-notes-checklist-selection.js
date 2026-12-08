@@ -2,7 +2,7 @@ import {
   TASK_NOTES_CHECKLIST_SELECTION,
   TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR
 } from "../constants.js";
-import { TASK_NOTES_BULK_CONTROLS_SELECTOR } from "./task-notes-constants.js";
+import { TASK_NOTES_BULK_ALL_ATTRIBUTE, TASK_NOTES_BULK_CONTROLS_SELECTOR } from "./task-notes-constants.js";
 
 const { rootSelector, contentSelector, dragExcludedSelector, toolbarSelector, checkedClass, selectionTestId, checkboxTestId } = TASK_NOTES_CHECKLIST_SELECTION;
 
@@ -71,10 +71,13 @@ function createChecklistSelection(holder) {
 
   function handleCheckboxClick(event) {
     const clicked = event.target.closest?.(TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR);
-    if (!markers.has(clicked)) {return;}
+    if (!clicked) {return;}
+    const allSelected = holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE);
+    if (!allSelected && !markers.has(clicked)) {return;}
+    const selected = allSelected ? getCheckboxes(holder) : markers.keys();
     const checked = !clicked.classList.contains(checkedClass);
     // The list tool toggles the clicked box itself and saves the checked classes for all rows.
-    for (const checkbox of markers.keys()) {
+    for (const checkbox of selected) {
       if (checkbox === clicked || !holder.contains(checkbox) || checkbox.classList.contains(checkedClass) === checked) {continue;}
       checkbox.setAttribute("data-test-skedpal", checkboxTestId);
       checkbox.classList.toggle(checkedClass, checked);

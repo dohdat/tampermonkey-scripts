@@ -5,6 +5,7 @@ global.document ??= { querySelectorAll: () => [], querySelector: () => null, get
 
 const { TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR } = await import("../src/ui/constants.js");
 const { setupTaskNotesChecklistSelection } = await import("../src/ui/tasks/task-notes-checklist-selection.js");
+const { TASK_NOTES_BULK_ALL_ATTRIBUTE } = await import("../src/ui/tasks/task-notes-constants.js");
 const { rootSelector, contentSelector, toolbarSelector, checkedClass, selectionTestId } = TASK_NOTES_CHECKLIST_SELECTION;
 
 function eventTarget() {
@@ -74,10 +75,14 @@ function mountChecklist() {
     getSelection: () => ({ removeAllRanges() { ownerDocument.textSelectionCleared = true; } })
   };
   const elements = [list, other.list, gutter, toolbar, content, ...boxes, ...other.boxes];
+  const attributes = new Set();
   const holder = {
     ...eventTarget(),
     ownerDocument,
     contains: (element) => elements.includes(element),
+    hasAttribute: (name) => attributes.has(name),
+    setAttribute: (name) => attributes.add(name),
+    removeAttribute: (name) => attributes.delete(name),
     querySelectorAll: (selector) => selector === rootSelector ? [list, other.list] : [...boxes, ...other.boxes],
     focus() { this.focused = true; }
   };
@@ -107,6 +112,26 @@ function mountChecklist() {
 }
 
 describe("Task Notes checklist row selection", () => {
+  it("sets every checklist box in selected Notes to the clicked box's next state", () => {
+    const ui = mountChecklist();
+    const boxes = [...ui.boxes, ...ui.other.boxes];
+    ui.holder.setAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE);
+
+    ui.pointer("pointerdown", ui.boxes[1], 31);
+    ui.pointer("pointerup", ui.boxes[1], 31);
+    ui.click(ui.boxes[1]);
+    assert.ok(boxes.every((box) => box.classList.contains(checkedClass)));
+
+    ui.click(ui.other.boxes[0]);
+    assert.ok(boxes.every((box) => !box.classList.contains(checkedClass)));
+
+    ui.holder.removeAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE);
+    ui.click(ui.boxes[1]);
+    assert.deepEqual(ui.checked(), [false, true, false, false]);
+    assert.ok(ui.other.boxes.every((box) => !box.classList.contains(checkedClass)));
+    ui.cleanup();
+  });
+
   it("selects an upward range and sets every selected box to the clicked box's next state", () => {
     const ui = mountChecklist();
     ui.pointer("pointerdown", ui.boxes[3], 70);

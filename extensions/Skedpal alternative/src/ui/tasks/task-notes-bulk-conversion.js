@@ -1,4 +1,4 @@
-import { TASK_NOTES_CHECKLIST_SELECTION } from "../constants.js";
+import { TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR } from "../constants.js";
 import { readNotesDeletionSelection } from "./task-notes-bulk-deletion.js";
 import { insertTaskNotesCopies } from "./task-notes-duplicate.js";
 import { createTaskNotesSelectAll } from "./task-notes-select-all.js";
@@ -482,9 +482,11 @@ export function setupTaskNotesBulkConversion(holder, getEditor, { onBlockMutatio
 
   function handlePointerDown(event) {
     if (isControl(event.target) || event.target?.closest?.(TASK_NOTES_CONTEXT_MENU_SELECTOR)) {return;}
-    if (event.button === TASK_NOTES_CONTEXT_MOUSE_BUTTON && holder.contains(event.target)) {return;}
-    if (settings.active || !holder.contains(event.target) || holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE)) {clearSelection();}
-    else {selectAll.reset();}
+    const inside = holder.contains(event.target);
+    if (inside && event.button === TASK_NOTES_CONTEXT_MOUSE_BUTTON) {return;}
+    if (settings.active || !inside) {clearSelection(); return;}
+    if (!holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE)) {selectAll.reset(); return;}
+    if (!event.target?.closest?.(TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR)) {clearSelection();}
   }
 
   function positionControl() {

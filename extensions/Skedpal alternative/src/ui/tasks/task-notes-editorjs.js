@@ -302,7 +302,11 @@ function destroyTaskNotesEditor(editor, queuedSave = null) {
 function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBlockMutation, onBeforeInlineFormat, onDelete, bubbleEditorKeydown }) {
   const cleanupHolderEvents = setupHolderEventContainment(holder, onChecklistToggle, bubbleEditorKeydown);
   const cleanupInlineControls = setupTaskNotesInlineControls(holder, getEditor);
-  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, () => getEditor()?.toolbar?.close());
+  function startChecklistRange() {
+    cleanupBulkConversion.clearSelection?.();
+    getEditor()?.toolbar?.close();
+  }
+  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, startChecklistRange);
   const cleanupBulkConversion = setupTaskNotesBulkConversion(holder, getEditor, {
     onBlockMutation,
     onDelete: (selection) => {

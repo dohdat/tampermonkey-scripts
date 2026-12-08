@@ -9,6 +9,7 @@ import { buildIconButton } from "./icon-button.js";
 import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
 import { buildTaskNotesEditorHolder, mountTaskNotesControls } from "./tasks/task-card-details.js";
 import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
+import { setupCalendarEventNotesToolbar } from "./calendar-event-notes-toolbar.js";
 import { renderTaskNotesHtml } from "./tasks/task-notes.js";
 import { getTaskNotesEditorInitialValue } from "./tasks/task-notes-content.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
@@ -271,6 +272,7 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
     },
     onChecklistTitleChange: (checked) => updateCalendarEventModalChecklistTitle(task, checked)
   });
+  const cleanupToolbar = setupCalendarEventNotesToolbar(holder, editorActions.whenEditorReady);
   const cleanupControls = mountTaskNotesControls(value, {
     task,
     editorActions,
@@ -279,6 +281,7 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
   const cleanup = () => {
     cleanupControls();
     cleanupScrollPreservation();
+    cleanupToolbar();
     editorActions();
   };
   cleanup.flushPendingChanges = editorActions.flushPendingChanges;

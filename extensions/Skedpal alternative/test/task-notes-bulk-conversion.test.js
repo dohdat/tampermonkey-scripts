@@ -4,7 +4,8 @@ import { describe, it } from "mocha";
 global.document ??= { querySelectorAll: () => [], querySelector: () => null, getElementById: () => null };
 
 const { setupTaskNotesBulkConversion } = await import("../src/ui/tasks/task-notes-bulk-conversion.js");
-const { TASK_NOTES_INLINE_TOOLBAR_BUTTON_SELECTOR, TASK_NOTES_REDACTOR_SELECTOR, TASK_NOTES_TEXT_INPUT_SELECTOR } = await import("../src/ui/tasks/task-notes-constants.js");
+const { TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR } = await import("../src/ui/constants.js");
+const { TASK_NOTES_BULK_ALL_ATTRIBUTE, TASK_NOTES_INLINE_TOOLBAR_BUTTON_SELECTOR, TASK_NOTES_REDACTOR_SELECTOR, TASK_NOTES_TEXT_INPUT_SELECTOR } = await import("../src/ui/tasks/task-notes-constants.js");
 
 function eventTarget() {
   const handlers = new Map();
@@ -195,6 +196,24 @@ function item(content, checked = false, items = []) {
 }
 
 describe("Task Notes bulk conversion", () => {
+  it("preserves Select All when pressing a Notes checkbox and clears it when clicking elsewhere", () => {
+    const ui = mount([createListBlock("list", [item("First"), item("Second")], [])]);
+    const checkbox = { closest: (selector) => selector === TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR ? checkbox : null };
+    const contains = ui.holder.contains;
+    ui.holder.contains = (node) => node === checkbox || contains(node);
+    selectAll(ui, ui.holder);
+    assert.equal(ui.holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE), true);
+
+    ui.document.dispatch("pointerdown", { button: 0, target: checkbox });
+    assert.equal(ui.holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE), true);
+    assert.equal(ui.bulkActive(), true);
+
+    ui.document.dispatch("pointerdown", { button: 0, target: ui.holder });
+    assert.equal(ui.holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE), false);
+    assert.equal(ui.bulkActive(), false);
+    ui.cleanup();
+  });
+
   it("converts the selected checklist rows in order and retains surrounding checks", async () => {
     const first = item("Keep first", true);
     const last = item("Keep last", true);

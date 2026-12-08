@@ -126,6 +126,8 @@ export const TASK_NOTES_NATIVE_BLOCK_ACTIONS = Object.freeze(["move-up", "move-d
 export const TASK_NOTES_DUPLICATE_ACTION = "duplicate";
 export const TASK_NOTES_BLOCK_HANDLE_SELECTOR = ".ce-toolbar__settings-btn";
 export const TASK_NOTES_BLOCK_TOOLBAR_SELECTOR = ".ce-toolbar";
+export const TASK_NOTES_MOBILE_TOOLBAR_BREAKPOINT = 650;
+export const CALENDAR_EVENT_NOTES_TOOLBAR_OFFSET = "--calendar-event-notes-toolbar-offset";
 export const TASK_NOTES_AUTO_EXPAND_CONTROL_SELECTOR = [
   "a,button,[role='button'],input,select,audio,video,iframe,.ce-popover",
   TASK_NOTES_BLOCK_TOOLBAR_SELECTOR,

@@ -3312,6 +3312,9 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.task-notes-section__actions{top:calc(var(--size-28px) * -1);right:var(--space-0-35)}
 .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) .ce-toolbar__actions{right:auto!important;left:calc(var(--calendar-event-notes-toolbar-gutter) * -1)!important}
 .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor>.codex-editor:has(.ce-popover--opened){z-index:var(--z-toolbar)}
+@media (width < 650px){
+  .calendar-event-modal__notes-editor .ce-toolbar:not([data-test-skedpal="task-notes-bulk-toolbar"]){margin-block-start:var(--calendar-event-notes-toolbar-offset,0px)}
+}
 @media (min-width:651px){
   .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]){container-type:inline-size}
   .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded]) .ce-settings .ce-popover{--width:50cqi}

@@ -10,6 +10,7 @@ import { readTaskDeadlineNotificationState } from "./task-deadline-notifications
 import { getTaskScheduleGroupFormValues } from "./task-schedule-group-form.js";
 import { uuid } from "../utils.js";
 import { normalizeGuestEmails } from "../calendar-create-guests.js";
+import { repeatStore } from "../repeat.js";
 
 function getTaskZoneId() {
   return (domRefs.taskZoneSelect?.value || "").trim();
@@ -19,10 +20,9 @@ function getTaskGuestsValue() {
   return domRefs.taskGuestsInput ? domRefs.taskGuestsInput.value : "";
 }
 
-export function getTaskFormValues() {
+function readTaskFormFields() {
   const timeMapIds = collectSelectedValues(domRefs.taskTimeMapOptions);
   return {
-    id: document.getElementById("task-id").value || uuid(),
     title: document.getElementById("task-title").value.trim(),
     durationMin: parseMinutesInputValue(document.getElementById("task-duration").value),
     minBlockMin:
@@ -49,5 +49,18 @@ export function getTaskFormValues() {
     suppressMissedRepeatNotifications: Boolean(
       domRefs.taskSuppressMissedRepeatNotificationsInput?.checked
     )
+  };
+}
+
+export function getTaskFormValues() {
+  return { id: document.getElementById("task-id").value || uuid(), ...readTaskFormFields() };
+}
+
+export function readTaskFormDraft() {
+  return {
+    ...readTaskFormFields(),
+    repeat: repeatStore.lastRepeatSelection,
+    subtaskScheduleMode: domRefs.taskSubtaskScheduleSelect?.value,
+    guestEntry: domRefs.taskGuestsEntry?.value
   };
 }

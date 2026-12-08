@@ -26,7 +26,7 @@ import {
   clearCalendarVideoLinkInput,
   fillCalendarVideoLinkInput
 } from "./calendar-video-link.js";
-import { setCalendarCreateMode } from "./calendar-create-mode.js";
+import { setCalendarCreateMode, showCalendarEditor } from "./calendar-create-mode.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
@@ -34,6 +34,7 @@ import { closeCalendarEventModal, isCalendarEventModalOpen } from "./calendar-ev
 import { initModalKeyboardShortcuts, triggerModalFormSubmit } from "./modal-keyboard.js";
 import { afterModalExit } from "./modal-stack.js";
 import { formatTimePickerValue, parseTimePickerValue, setupTimePicker } from "./time-picker.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "./unsaved-changes.js";
 
 const DEFAULT_DURATION_MIN = SIXTY;
 const MIN_DURATION_MIN = DEFAULT_TASK_MIN_BLOCK_MIN;
@@ -301,7 +302,7 @@ export async function openCalendarCreateModal(options) {
     startMinutes: options.startMinutes,
     durationMinutes: DEFAULT_DURATION_MIN
   });
-  calendarCreateModal.classList.remove("hidden");
+  showCalendarEditor(domRefs, normalizeDuration);
   await loadCalendarOptionsForSession(session, calendarCreateCalendarSelect);
   setTimeout(() => {
     if (session === calendarCreateSession) {calendarCreateTitle?.focus?.();}
@@ -338,7 +339,7 @@ export async function openCalendarEditModal(event) {
   if (calendarCreateTitle) {
     calendarCreateTitle.value = defaults.title;
   }
-  calendarCreateModal.classList.remove("hidden");
+  showCalendarEditor(domRefs, normalizeDuration);
   calendarCreateTitle?.focus?.({ preventScroll: true });
   await loadCalendarOptionsForSession(session, calendarCreateCalendarSelect, defaults.calendarId);
   return true;
@@ -365,18 +366,20 @@ export async function openCalendarDuplicateModal(event) {
   setCalendarCreateAvailability(defaults.transparency);
   syncCalendarCreateDurationHelper();
   if (calendarCreateTitle) {calendarCreateTitle.value = defaults.title;}
-  calendarCreateModal.classList.remove("hidden");
+  showCalendarEditor(domRefs, normalizeDuration);
   calendarCreateTitle?.focus?.({ preventScroll: true });
   await loadCalendarOptionsForSession(session, calendarCreateCalendarSelect, defaults.calendarId);
   return true;
 }
 
 async function loadCalendarOptionsForSession(session, select, calendarId) {
+  stopWatchingEditorDraft(select);
   const calendars = await requestCalendarList();
   if (session !== calendarCreateSession) {return;}
   setCalendarOptions(select, calendars, calendarId || resolveDefaultCalendarId(calendars), {
     includeMissingSelected: Boolean(calendarId)
   });
+  watchEditorDraft(select, () => select.value);
 }
 
 function resetCalendarCreateFields() {
@@ -390,6 +393,9 @@ function resetCalendarCreateFields() {
 
 function closeCalendarCreateModal() {
   const { calendarCreateModal } = domRefs;
+  stopWatchingEditorDraft(calendarCreateModal);
+  stopWatchingEditorDraft(domRefs.calendarCreateCalendarSelect);
+  stopWatchingEditorDraft(domRefs.calendarCreateDescription);
   const session = ++calendarCreateSession;
   calendarCreateTimePicker?.close();
   editExternalEventMeta = null;
@@ -618,6 +624,9 @@ export function initCalendarCreateModal(options = {}) {
 export function cleanupCalendarCreateModal() {
   if (!calendarCreateCleanup) {return;}
   calendarCreateSession += 1;
+  stopWatchingEditorDraft(domRefs.calendarCreateModal);
+  stopWatchingEditorDraft(domRefs.calendarCreateCalendarSelect);
+  stopWatchingEditorDraft(domRefs.calendarCreateDescription);
   calendarCreateCleanup();
   calendarCreateCleanup = null;
 }

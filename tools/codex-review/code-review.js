@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      1.40
+// @version      1.41
 // @description  Filter GitLab merge-request lists, navigate between dashboards, and use reviewer and Codex launch tools on internal merge requests.
 // @author       Mohammad Sh + Dat Do
 // @match        https://gitlab.com/*
@@ -1399,14 +1399,17 @@ var GitLabAutoReviewers = (function () {
             '- Match the length to the issue. A small suggestion can be one sentence. There is no sentence limit for Example MR Comments.\n' +
             '- For a complex issue, explain what triggers it, why the code behaves that way, and what breaks or who is affected. Include enough context for the comment to make sense on its own when pasted into GitLab. Use another paragraph if it makes the issue easier to follow.\n' +
             '- After the prefix, open in first person. Try "I think", "I feel like", "I believe", "I noticed", "I wonder if", "I don\'t think", "I\'d use", "I\'d keep", "I\'d double-check", "I\'d probably", "I was expecting", "I\'m curious if", "I ran into", or "I got". Use your own phrasing when it sounds more natural.\n' +
+            '- Use the finding title in the first sentence after the prefix. Keep its wording as close as natural grammar allows, without the item number or severity. Explain the implementation or supporting details after that opening.\n' +
             '- Avoid repeating the same opener in adjacent comments. Use a question or a direct suggestion when it fits, and avoid ending every comment with "Can we ...?".\n' +
-            '- If the finding points to a function, variable, setting, or test, use its exact identifier in backticks in the first sentence. Keep the name even if it is long. Use the name from the code you reviewed.\n' +
+            '- If the finding points to a function, variable, setting, or test, use its exact identifier in backticks in the opening sentence when it fits the title naturally. Otherwise, name it in the next sentence. Keep the name even if it is long. Use the name from the code you reviewed.\n' +
             '- Say what you saw or what can go wrong. Use phrases like "I ran into" and "I got" for things you actually checked. If you have a change in mind, say it plainly. If a test is missing, describe the specific case it should cover.\n' +
             '- Avoid formal phrases like "Please ensure", "Consider implementing", "To prevent regressions", "This introduces a risk", or "This lacks coverage".\n' +
             '- Avoid corporate language, unnecessary jargon, and overly polished sentences.\n' +
             '- Do not mention P1/P2 severity inside comments.\n' +
             '- Do not exaggerate issues or sound demanding.\n' +
             '- Keep the Issue section technical and detailed. Only Example MR Comment should be casual.\n' +
+            'Finding title: Hide bulk selection when the user has no bulk actions\n' +
+            'Comment: 💡suggestion: I think we should hide bulk selection when the user has no bulk actions. I\'d tie `enableRowSelection` to whether the user can Disable or Delete.\n' +
             'Examples of good comments:\n' +
             '- "🛑bug: I noticed `threshold_to_cron_schedule` floors signed bands too. Preview lets us use `delta()`, which can go negative even if the original metric stays positive. Say we learned a band of [-6, -4] and the signal stays at -5. That reading used to be normal, but after the band becomes [0, 0] it falls below the lower bound.\n\n' +
             '  The scheduled refresh uses the same code, so an existing detector could start flagging normal readings the next time it learns a schedule. Can we apply the floor only to signals that can\'t go negative and add a test for the signed case?"\n' +
@@ -1425,7 +1428,7 @@ var GitLabAutoReviewers = (function () {
             '## Findings\n' +
             'List findings as numbered items only, ordered by severity from P0 to P4.\n' +
             'Use this exact template for every finding:\n\n' +
-            '1. [P1] Short finding title\n' +
+            '1. [P1] Spinner stays on when `loadIncidents` fails\n' +
             'Severity: P1\n' +
             'File: [path/to/file:123](./path/to/file#L123)\n' +
             'Lines: 123-128\n\n' +
@@ -1451,7 +1454,7 @@ var GitLabAutoReviewers = (function () {
             '- Reproduction is required only for P0 and P1. Omit it for P2 to P4.\n' +
             '- Example MR Comment is required for every finding.\n' +
             '- In the Example MR Comment quote, start with exactly one of: 🛑bug:, 💡suggestion:, 🔍nit:, ❓question:. Pick the one that fits, then add a space and the first-person comment. Keep all comment paragraphs in the same Markdown quote.\n' +
-            '- Before finishing, check that each comment uses the exact identifier when available, makes sense on its own, and sounds natural.\n' +
+            '- Before finishing, check that each comment opens with the finding title in natural language, uses the exact identifier when available, and makes sense on its own.\n' +
             '- Include a fenced code block for every finding whenever possible.\n' +
 //             '- Missing or insufficient Playwright coverage for critical behavior is a valid standalone finding when the diff changes that behavior.\n' +
             '- Before finishing, verify every finding has all required fields: numbered item, Severity, File, Lines, Issue, Snippet, and Example MR Comment.\n' +

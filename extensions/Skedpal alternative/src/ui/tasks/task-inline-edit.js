@@ -11,6 +11,7 @@ import {
   pruneTitleLiteralList
 } from "../title-date-utils.js";
 import { state } from "../state/page-state.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "../unsaved-changes.js";
 import { fixTaskTitleGrammar } from "./task-ai.js";
 import { applyInlineTitleCaret, setInlineTitleRowEditing } from "./task-inline-edit-dom.js";
 import { createInlineTitleImagePasteController } from "./task-inline-edit-images.js";
@@ -411,6 +412,7 @@ function registerInlineTitleEditListeners({
 }) {
   const handleInlineTitleInput = pasteController.handleInput;
   const handleInlineTitlePaste = pasteController.handlePaste;
+  watchEditorDraft(input, () => [input.value, input.dataset.titleLiterals], pasteController.isPending);
   input.addEventListener("input", handleInlineTitleInput);
   input.addEventListener("keydown", handleInlineTitleKeydown);
   input.addEventListener("blur", handleInlineTitleBlur);
@@ -420,6 +422,7 @@ function registerInlineTitleEditListeners({
   grammarBtn.addEventListener("click", handleInlineTitleGrammarClick);
 
   return () => {
+    stopWatchingEditorDraft(input);
     input.removeEventListener("input", handleInlineTitleInput);
     input.removeEventListener("keydown", handleInlineTitleKeydown);
     input.removeEventListener("blur", handleInlineTitleBlur);

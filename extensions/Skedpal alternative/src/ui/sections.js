@@ -45,6 +45,7 @@ import { setCalendarPatternSelectValue } from "./tasks/task-calendar-pattern.js"
 import { removeSubsectionWithUndo } from "./section-subsection-delete-undo.js";
 import { closeSectionForm, renderSections } from "./sections-render.js";
 import { applySubsectionGuestEmails, getSubsectionGuestEmails, hasInvalidSubsectionGuests } from "./sections-guests.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "./unsaved-changes.js";
 import {
   getSubsectionDeadlineTemplateValues,
   applySubsectionDeadlineTemplate,
@@ -393,6 +394,13 @@ export function openSubsectionModal(sectionId, parentId = "", existingSubsection
   subsectionFormWrap.classList.remove("hidden");
   setupSubsectionMinuteHelperListeners();
   syncSubsectionDateClearButtons();
+  watchEditorDraft(subsectionFormWrap, () => ({
+    name: subsectionNameInput.value.trim(),
+    guestEntry: domRefs.subsectionTaskGuestsEntry?.value,
+    schedulingDisabled: isSubsectionSchedulingDisabledChecked(),
+    showWhenEmptyInFavorites: Boolean(subsectionShowEmptyFavoriteInput?.checked),
+    template: buildSubsectionTemplateFromInputs()
+  }));
   focusSubsectionNameInput();
 }
 
@@ -571,6 +579,7 @@ export async function handleToggleSubsectionFavorite(sectionId, subsectionId) {
 }
 
 export function closeSubsectionModal() {
+  stopWatchingEditorDraft(subsectionFormWrap);
   closeTaskCustomSelectMenus();
   if (subsectionFormWrap) {subsectionFormWrap.classList.add("hidden");}
   setSubsectionNameValidity("");

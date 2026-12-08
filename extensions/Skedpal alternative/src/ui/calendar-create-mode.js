@@ -1,3 +1,5 @@
+import { watchEditorDraft } from "./unsaved-changes.js";
+
 const CALENDAR_CREATE_COPY = {
   create: {
     heading: "Add event",
@@ -21,4 +23,20 @@ export function setCalendarCreateMode(domRefs, mode) {
   if (domRefs.calendarCreateSubmit) {
     domRefs.calendarCreateSubmit.textContent = copy.submit;
   }
+}
+
+
+export function showCalendarEditor(domRefs, normalizeDuration) {
+  const { calendarCreateModal } = domRefs;
+  calendarCreateModal.classList.remove("hidden");
+  watchEditorDraft(calendarCreateModal, () => [
+    domRefs.calendarCreateTitle?.value.trim(),
+    domRefs.calendarCreateDate?.value,
+    domRefs.calendarCreateTime?.value,
+    normalizeDuration(domRefs.calendarCreateDuration?.value),
+    domRefs.calendarCreateAvailabilitySelect?.value,
+    domRefs.calendarCreateGuests?.value,
+    domRefs.calendarCreateGuestsEntry?.value,
+    domRefs.calendarCreateVideoLink?.value
+  ]);
 }

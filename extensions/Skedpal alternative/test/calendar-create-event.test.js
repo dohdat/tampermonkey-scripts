@@ -264,6 +264,42 @@ describe("calendar create modal", () => {
     assert.strictEqual(domRefs.calendarGrid.children[0].children.length, 1);
   });
 
+  it("protects a calendar draft during calendar loading and clears the warning on Cancel", async () => {
+    const { initCalendarCreateModal, cleanupCalendarCreateModal } =
+      await import("../src/ui/calendar-create-event.js");
+    const cancelButton = new FakeElement("button");
+    domRefs.calendarCreateCloseButtons = [cancelButton];
+    const win = new FakeElement();
+    global.window.addEventListener = win.addEventListener.bind(win);
+    global.window.removeEventListener = win.removeEventListener.bind(win);
+    function shouldWarn() {
+      let canceled = false;
+      win._listeners.beforeunload?.({ preventDefault() {canceled = true;} });
+      return canceled;
+    }
+
+    let receiveCalendars;
+    global.chrome.runtime.sendMessage = (_message, callback) => {receiveCalendars = callback;};
+    initCalendarCreateModal();
+    try {
+      const opening = openCalendarCreateModal({ dayKey: "2026-01-08", startMinutes: 540 });
+      assert.strictEqual(shouldWarn(), false);
+      domRefs.calendarCreateTitle.value = "Draft event";
+      assert.strictEqual(shouldWarn(), true);
+      receiveCalendars({ ok: true, calendars: [{ id: "cal-1", summary: "Work" }] });
+      await opening;
+      assert.strictEqual(shouldWarn(), true);
+      domRefs.calendarCreateTitle.value = "";
+      assert.strictEqual(shouldWarn(), false);
+      domRefs.calendarCreateTitle.value = "Draft event";
+      await cancelButton._listeners.click();
+      assert.strictEqual(shouldWarn(), false);
+      assert.strictEqual(win._listeners.beforeunload, undefined);
+    } finally {
+      cleanupCalendarCreateModal();
+    }
+  });
+
   it("prefills edit mode fields for existing external events", async () => {
     state.settingsCache = {
       ...state.settingsCache,

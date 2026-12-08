@@ -6,9 +6,18 @@ import { extractTaskNotesPlainText, renderTaskNotesHtml } from "./tasks/task-not
 import { buildTaskNotesEditorJsDataFromHtml, serializeTaskNotesEditorJsData } from "./tasks/task-notes-editorjs-data.js";
 import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
 import { isTaskNotesEditorHandlingEscape, setupTaskNotesFocus } from "./tasks/task-notes-focus.js";
+import { TASK_NOTES_BLOCK_CONTENT_SELECTOR, TASK_NOTES_EDITOR_BLOCK_SELECTOR } from "./tasks/task-notes-constants.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "./unsaved-changes.js";
 
 const editors = new WeakMap();
 const BLOCK_SELECTOR = "p,h1,h2,h3,ul,ol,pre,blockquote,aside";
+
+function readDescriptionDraft(holder) {
+  return Array.from(holder.querySelectorAll(TASK_NOTES_EDITOR_BLOCK_SELECTOR), (block) => {
+    const content = block.querySelector(TASK_NOTES_BLOCK_CONTENT_SELECTOR);
+    return [content?.tagName, content?.innerHTML, block.querySelector("textarea")?.value];
+  });
+}
 
 function stripTrailingPlainVideoLink(text) {
   const prefixIndex = text.lastIndexOf(CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX);
@@ -58,6 +67,7 @@ export function getCalendarDescriptionDraft(value) {
 
 export function clearCalendarDescriptionField({ calendarCreateDescription: body }) {
   if (!body) {return;}
+  stopWatchingEditorDraft(body);
   editors.get(body)?.cleanup();
   editors.delete(body);
   body.replaceChildren();
@@ -94,6 +104,12 @@ export function mountCalendarDescriptionField(domRefs, event) {
       editor();
     }
   });
+  const mounted = editors.get(body);
+  void editor.whenEditorReady().then(() => {
+    if (editors.get(body) === mounted && !domRefs.calendarCreateModal?.classList.contains("hidden")) {
+      watchEditorDraft(body, () => readDescriptionDraft(holder));
+    }
+  }).catch((error) => console.warn("Failed to track calendar description edits.", error));
 }
 
 export function readCalendarDescriptionField({ calendarCreateDescription: body }) {

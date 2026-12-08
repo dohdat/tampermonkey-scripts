@@ -6,6 +6,7 @@ import { syncTimeBlockTitleOverrideIndicator } from "./time-map-timeline.js";
 import { createTimeMapRangeLinkEditor } from "./time-map-range-link-editor.js";
 import { createTimeMapRangeNotesEditor } from "./time-map-range-notes-editor.js";
 import { formatTimePickerValue, parseTimePickerValue, setupTimePicker } from "./time-picker.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "./unsaved-changes.js";
 
 function createTimeInput(labelText, testId, allowEndOfDay = false) {
   const field = document.createElement("div");
@@ -364,10 +365,12 @@ export function createTimeMapInlineEditor({
   closeButton.addEventListener("click", handleCloseClick);
   editor.addEventListener("keydown", handleEditorKeydown);
   syncTimeEditorInputs(block, start.input, end.input);
+  watchEditorDraft(editor, () => [start.input.value, end.input.value]);
   return {
     node: editor,
     block,
     cleanup() {
+      stopWatchingEditorDraft(editor);
       cleanupRangeCommits();
       start.picker.cleanup();
       end.picker.cleanup();

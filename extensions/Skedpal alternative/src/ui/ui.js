@@ -4,7 +4,9 @@ import { expandTaskModalNotesSection, expandTaskModalSection, resetTaskModalSect
 import { setTaskFormPropertyLayout } from "./task-form-property-layout.js";
 import { focusTaskNotesEditor } from "./tasks/task-notes.js";
 import { closeTaskCustomSelectMenus } from "./tasks/task-custom-select.js";
-import { clearTaskFormAttachmentThumbnails } from "./tasks/task-form-attachments.js";
+import { clearTaskFormAttachmentThumbnails, getPendingTaskFormAttachmentUpload } from "./tasks/task-form-attachments.js";
+import { readTaskFormDraft } from "./tasks/task-form-values.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "./unsaved-changes.js";
 import { syncTaskTitleParserPreviewLayout } from "./tasks/task-title-parser-preview.js";
 import { restoreFocusWithoutTooltip } from "./tooltip.js";
 
@@ -112,6 +114,9 @@ export function openTaskForm(options = {}) {
   }
   setTaskFormBodyLockState(taskFormWrap, options);
   syncTaskTitleParserPreviewLayout(domRefs.taskTitleInput, domRefs.taskTitleConversionPreview);
+  if (domRefs.taskForm?.elements) {
+    watchEditorDraft(taskFormWrap, readTaskFormDraft, () => Boolean(getPendingTaskFormAttachmentUpload()));
+  }
   if (options.focusImmediately === true) {
     focusTaskFormTarget(focusTarget);
     return;
@@ -150,6 +155,7 @@ function cleanUpTaskFormAfterDismissal(taskFormWrap) {
 export function closeTaskForm() {
   const { taskFormWrap, taskToggle } = getTaskFormRefs();
   if (!taskFormWrap) {return undefined;}
+  stopWatchingEditorDraft(taskFormWrap);
   closeTaskCustomSelectMenus();
   const skippedBodyLock = taskFormWrap.dataset.taskFormSkipBodyScrollLock === "true";
   taskFormWrap.classList.add("hidden");

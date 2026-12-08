@@ -1574,6 +1574,12 @@ describe("app shell layout", () => {
     );
   });
 
+  it("uses the calendar task corner radius for joined task batch outlines", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\.calendar-schedule-group-outline::before\{[^}]*border-radius:var\(--radius-ui-block\)\}/);
+  });
+
   it("limits stacked checklist titles and reserves space for the time range", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const card = ".calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)";

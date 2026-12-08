@@ -26,6 +26,7 @@ import { buildTimeMapDeletePlan, buildTimeMapEditModel, buildValidatedTimeMapFor
 import { setupTimeMapHolidayFallbackVisibility, syncTimeMapHolidayFallbackOptions, syncTimeMapHolidayFallbackVisibility } from "./time-map-holiday-fallback.js";
 import { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } from "./time-map-day-duplicate-actions.js";
 import { collectSelectedValues, collectTimeMapRules } from "./time-map-rules.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "./unsaved-changes.js";
 export { collectSelectedValues, collectTimeMapRules } from "./time-map-rules.js";
 const getTimeMapList = () => domRefs.timeMapList, getTimeMapDayRows = () => domRefs.timeMapDayRows;
 const getTimeMapModal = () => domRefs.timeMapModal, getTimeMapFormWrap = () => domRefs.timeMapFormWrap;
@@ -293,35 +294,42 @@ export function refreshOpenTimeMapOptionUIs(timeMaps = state.tasksTimeMapsCache 
   );
 }
 
-export function getTimeMapFormData() {
-  const id = document.getElementById("timemap-id").value || uuid();
-  const name = document.getElementById("timemap-name").value.trim();
+function readTimeMapDraft() {
+  const name = document.getElementById("timemap-name")?.value.trim();
   const timeMapColorInput = getTimeMapColorInput();
   const timeMapDayRows = getTimeMapDayRows();
   const timeMapSetDefaultInput = getTimeMapSetDefaultInput();
   const timeMapSkipHolidaysInput = getTimeMapSkipHolidaysInput();
   const timeMapHolidayFallbackOptions = getTimeMapHolidayFallbackOptions();
   if (!timeMapColorInput || !timeMapDayRows) {return null;}
-  const rules = collectTimeMapRules(timeMapDayRows);
-  const result = buildValidatedTimeMapFormData({
-    id,
+  return {
     name,
     color: (timeMapColorInput.value || "").trim(),
-    rules,
+    rules: collectTimeMapRules(timeMapDayRows),
     skipHolidays: Boolean(timeMapSkipHolidaysInput?.checked),
     holidayFallbackTimeMapIds: collectSelectedValues(timeMapHolidayFallbackOptions),
-    setAsDefault: Boolean(timeMapSetDefaultInput?.checked),
+    setAsDefault: Boolean(timeMapSetDefaultInput?.checked)
+  };
+}
+
+export function getTimeMapFormData() {
+  const id = document.getElementById("timemap-id").value || uuid();
+  const draft = readTimeMapDraft();
+  if (!draft) {return null;}
+  const result = buildValidatedTimeMapFormData({
+    id,
+    ...draft,
     timeMaps: state.tasksTimeMapsCache || [],
     createId: uuid,
     pickColor: pickTimeMapColor,
-    colorSeed: `${id}:${name}`
+    colorSeed: `${id}:${draft.name}`
   });
   if (!result.ok) {
     alert(result.error);
     return null;
   }
   document.getElementById("timemap-id").value = result.value.id;
-  timeMapColorInput.value = result.value.color;
+  getTimeMapColorInput().value = result.value.color;
   syncTimeMapColorSwatch(result.value.color);
   return result.value;
 }
@@ -468,6 +476,8 @@ export function resetTimeMapForm() {
     });
   }
   syncTimeMapHolidayFallbackVisibility();
+  const modal = getTimeMapModal();
+  if (modal && !modal.classList.contains("hidden")) {watchEditorDraft(modal, readTimeMapDraft);}
 }
 
 function setupTimeMapDayRowsInteractions(timeMapDayRows, cleanupFns) {
@@ -523,8 +533,10 @@ export function openTimeMapForm() {
   const modal = getTimeMapModal();
   portalTimeMapModalToBody(modal);
   showTimeMapEditor(modal, getTimeMapFormWrap());
+  watchEditorDraft(modal, readTimeMapDraft);
 }
 export function closeTimeMapForm() {
+  stopWatchingEditorDraft(getTimeMapModal());
   closeTimeMapColorPicker();
   hideTimeMapModal(getTimeMapModal(), getTimeMapFormWrap());
   restoreTimeMapModalParent();

@@ -440,15 +440,25 @@ test("buildReviewPrompt uses the original prefixes before casual first-person co
   assert.doesNotMatch(prompt, /Skip emojis and category labels/iu);
 });
 
+test("buildReviewPrompt opens MR comments with the finding title before implementation details", () => {
+  const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
+
+  assert.match(prompt, /Use the finding title in the first sentence after the prefix\./u);
+  assert.match(prompt, /Keep its wording as close as natural grammar allows, without the item number or severity\./u);
+  assert.match(prompt, /Finding title: Hide bulk selection when the user has no bulk actions\nComment: 💡suggestion: I think we should hide bulk selection when the user has no bulk actions\. I'd tie `enableRowSelection`/u);
+  assert.match(prompt, /1\. \[P1\] Spinner stays on when `loadIncidents` fails\n/u);
+  assert.match(prompt, /Example MR Comment:\n> 🛑bug: I noticed the spinner stays on when `loadIncidents` fails\./u);
+  assert.match(prompt, /check that each comment opens with the finding title in natural language, uses the exact identifier when available/u);
+});
+
 test("buildReviewPrompt encourages varied phrasing and requires exact identifiers", () => {
   const prompt = GitLabAutoReviewers.buildReviewPrompt("feature/ITSI-44173", "author");
 
   assert.match(prompt, /Avoid repeating the same opener in adjacent comments\./u);
   assert.match(prompt, /avoid ending every comment with "Can we \.\.\.\?"/u);
-  assert.match(prompt, /If the finding points to a function, variable, setting, or test, use its exact identifier in backticks in the first sentence\./u);
+  assert.match(prompt, /If the finding points to a function, variable, setting, or test, use its exact identifier in backticks in the opening sentence when it fits the title naturally\. Otherwise, name it in the next sentence\./u);
   assert.match(prompt, /Keep the name even if it is long\./u);
   assert.match(prompt, /I'd add an integration test alongside `test_preview_acquires_and_fits_real_adesca_without_persistence`/u);
-  assert.match(prompt, /check that each comment uses the exact identifier when available/u);
   assert.match(prompt, /I feel like the web pod can get stuck on startup even with `ORG_CLEANUP_ENABLED` off\./u);
 });
 

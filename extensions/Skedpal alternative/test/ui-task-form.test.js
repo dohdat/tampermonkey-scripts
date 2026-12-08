@@ -196,6 +196,56 @@ describe("task form ui", () => {
     assert.strictEqual(global.document.body.classList.contains("modal-open"), false);
   });
 
+  it("warns about an edited task and releases the warning when the form closes", () => {
+    const title = elementMap.get("task-title");
+    const form = elementMap.get("task-form");
+    const duration = new FakeElement("input");
+    const priority = new FakeElement("select");
+    duration.value = "30m";
+    priority.value = "3";
+    title.value = "Original task title";
+    const refs = {
+      taskForm: form,
+      taskMinBlockInput: new FakeElement("input"),
+      taskDeadlineInput: new FakeElement("input"),
+      taskStartFromInput: new FakeElement("input"),
+      taskSectionSelect: new FakeElement("select"),
+      taskSubsectionSelect: new FakeElement("select"),
+      taskParentIdInput: new FakeElement("input")
+    };
+    const previousRefs = Object.fromEntries(Object.keys(refs).map((key) => [key, domRefs[key]]));
+    const originalWindow = globalThis.window;
+    const win = new FakeElement();
+    form.elements = [title, duration, priority];
+    elementMap.set("task-duration", duration);
+    elementMap.set("task-priority", priority);
+    Object.assign(domRefs, refs);
+    globalThis.window = win;
+
+    function shouldWarn() {
+      let canceled = false;
+      win.dispatchEvent({ type: "beforeunload", preventDefault() {canceled = true;} });
+      return canceled;
+    }
+
+    try {
+      openTaskForm();
+      assert.strictEqual(shouldWarn(), false);
+      title.value = "Edited task title";
+      assert.strictEqual(shouldWarn(), true);
+      closeTaskForm();
+      assert.strictEqual(shouldWarn(), false);
+    } finally {
+      closeTaskForm();
+      Object.assign(domRefs, previousRefs);
+      delete form.elements;
+      elementMap.delete("task-duration");
+      elementMap.delete("task-priority");
+      if (originalWindow === undefined) {delete globalThis.window;}
+      else {globalThis.window = originalWindow;}
+    }
+  });
+
   it("focuses the stable task row before opening so the modal stack can remember it", () => {
     const wrap = elementMap.get("task-form-wrap");
     wrap.classList.add("hidden");

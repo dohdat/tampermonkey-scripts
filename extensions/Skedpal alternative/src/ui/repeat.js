@@ -40,6 +40,7 @@ import { setRepeatModalBodyLock } from "./repeat-modal-body-lock.js";
 import { syncRepeatSubtasksInOrderControl } from "./repeat-ordered.js";
 import { CALENDAR_REPEAT_UNIT } from "../core/constants.js";
 import { buildCalendarRepeatFromState, clearCalendarRepeatControls, syncCalendarRepeatControls } from "./repeat-calendar.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "./unsaved-changes.js";
 let repeatStoreReady = false;
 function getRepeatRefs() {
   return {
@@ -155,11 +156,13 @@ export function openRepeatModal() {
   }
   setParentModalsSuspended(true);
   syncCalendarRepeatControls(repeatStore.repeatState, repeatStore.repeatTarget, repeatStore.taskDetailRepeatTask);
+  watchEditorDraft(repeatModal, () => repeatStore.repeatState);
 }
 export function closeRepeatModal() {
   closeTaskCustomSelectMenus();
   setParentModalsSuspended(false);
   const { repeatModal } = getRepeatRefs();
+  stopWatchingEditorDraft(repeatModal);
   if (repeatModal) {repeatModal.classList.add("hidden");}
   clearCalendarRepeatControls();
   setRepeatModalBodyLock(false);

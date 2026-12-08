@@ -1,6 +1,7 @@
 import { ADD_TASK_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_BUTTON_TEST_ID, ADD_TASK_GRAMMAR_DEFAULT_LABEL, ADD_TASK_GRAMMAR_WRAP_TEST_ID, ADD_TASK_INPUT_TEST_ID, ADD_TASK_ROW_TEST_ID, DEFAULT_TASK_REPEAT, TASK_CHILD_INDENT_PX, TASK_CHILD_SPLIT_INDENT_PX, TASK_STATUS_UNSCHEDULED, TASK_TITLE_MAX_LENGTH, plusIconSvg, sparklesIconSvg } from "../constants.js";
 import { REMINDER_CADENCE_REPEAT, REMINDER_REPEAT_MODE_LAST_REMINDER } from "../../constants.js";
 import { state } from "../state/page-state.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "../unsaved-changes.js";
 import { getSubsectionTemplate } from "../sections.js";
 import {
   captureTitleInputSnapshot,
@@ -77,6 +78,7 @@ function collapseAddTaskRow(row, options = {}) {
   const { clear = true } = options;
   if (row?.dataset?.addTaskSaving === "true") {return;}
   const { button, input, grammarWrap, grammarButton } = getRowParts(row);
+  stopWatchingEditorDraft(input);
   const preview = row?.querySelector?.('[data-test-skedpal="task-add-conversion-preview"]');
   row?.removeAttribute("data-add-task-active");
   if (input) {
@@ -128,6 +130,7 @@ function activateAddTaskRow(row) {
   setAddTaskGrammarButtonLoading(grammarButton, false);
   applyQuickAddDefaultTitle(input);
   updateAddTaskConversionPreview(input);
+  watchEditorDraft(input, () => [input.value, input.dataset.titleLiterals]);
   input.focus();
   const selectionEnd = input.value.length;
   input.setSelectionRange?.(selectionEnd, selectionEnd);

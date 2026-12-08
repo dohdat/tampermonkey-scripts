@@ -37,6 +37,7 @@ import { initTaskNotesEditor } from "./tasks/task-notes.js";
 import { setupTaskSubsectionSearch } from "./tasks/task-subsection-search.js";
 import { cleanupCalendarView } from "./calendar.js";
 import { cleanupTaskImageViewer } from "./tasks/task-image-viewer.js";
+import { cleanupUnsavedChanges } from "./unsaved-changes.js";
 import { registerTaskShortcutHandlers } from "./task-shortcuts.js";
 import { handleNotificationCenterEscape } from "./notification-center-listeners.js";
 import { registerNotificationCenterHandlers } from "./notification-center-events.js";
@@ -302,6 +303,7 @@ export function registerEventListeners() {
     clearViewRetention,
     destroySubsectionActionViewport,
     cleanupTaskImageViewer,
+    cleanupUnsavedChanges,
     cleanupTasksUpdatedListener
   ];
 

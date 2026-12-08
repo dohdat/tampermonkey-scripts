@@ -3,6 +3,7 @@ import { buildIconButton } from "./icon-button.js";
 import { getSectionById, getSectionName } from "./sections-data.js";
 import { state } from "./state/page-state.js";
 import { getSectionColorMap } from "./utils.js";
+import { stopWatchingEditorDraft, watchEditorDraft } from "./unsaved-changes.js";
 
 function appendSectionActions(row, section, canDelete) {
   const rename = buildIconButton({
@@ -75,6 +76,7 @@ function showSectionForm(section = null) {
   sectionInput.setCustomValidity?.("");
   sectionModal.classList.remove("hidden");
   sectionModal.setAttribute("aria-hidden", "false");
+  watchEditorDraft(sectionModal, () => sectionInput.value.trim());
   document.body?.classList?.add("modal-open");
   sectionInput.focus();
   sectionInput.select?.();
@@ -98,6 +100,7 @@ function restoreSectionFormFocus(sectionId) {
 export function closeSectionForm() {
   const { sectionModal, sectionInput, sectionAddBtn } = domRefs;
   if (sectionAddBtn?.disabled) {return;}
+  stopWatchingEditorDraft(sectionModal);
   if (sectionModal && !sectionModal.classList.contains("hidden")) {
     sectionModal.classList.add("hidden");
     sectionModal.setAttribute("aria-hidden", "true");

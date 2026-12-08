@@ -21,13 +21,21 @@ function setNotificationBannerPosition(banner, position = "bottom") {
     banner.classList.add("notification-banner--top");
   }
 }
-function buildNotificationToggleLabel(issueCount) {
-  if (issueCount <= 0) {return "Notifications";}
-  const labelCount = issueCount > NOTIFICATION_BADGE_CAP
-    ? `${NOTIFICATION_BADGE_CAP}+`
-    : String(issueCount);
-  const noun = issueCount === 1 ? "alert" : "alerts";
+function formatNotificationCount(issueCount) {
+  if (issueCount <= 0) {return "";}
+  return issueCount > NOTIFICATION_BADGE_CAP ? `${NOTIFICATION_BADGE_CAP}+` : String(issueCount);
+}
+function buildNotificationToggleLabel(labelCount) {
+  if (!labelCount) {return "Notifications";}
+  const noun = labelCount === "1" ? "alert" : "alerts";
   return `Notifications (${labelCount} ${noun})`;
+}
+function syncNotificationTabTitle(count) {
+  const currentTitle = document.title;
+  if (!currentTitle) {return;}
+  const baseTitle = currentTitle.replace(/^\(\d+\+?\) /, "");
+  const title = count ? `(${count}) ${baseTitle}` : baseTitle;
+  if (title !== currentTitle) {document.title = title;}
 }
 function getNotificationBadgeCountNode(badge) {
   if (!badge) {return null;}
@@ -431,27 +439,22 @@ export function syncNotificationToggleState(options = {}) {
   const issueCount = hasProvidedIssueCount
     ? Math.max(0, Math.round(options.issueCount))
     : getUnreadNotificationCount();
+  const badgeText = formatNotificationCount(issueCount);
+  const buttonLabel = buildNotificationToggleLabel(badgeText);
+  syncNotificationTabTitle(badgeText);
   const hasActiveAlert = isActiveAlertBannerVisible() || issueCount > 0;
   buttons.forEach((button) => {
     setNodeAttribute(button, "aria-pressed", state.notificationCenterOpen ? "true" : "false");
-    const buttonLabel = buildNotificationToggleLabel(issueCount);
     setNodeAttribute(button, "aria-label", buttonLabel);
     setNodeAttribute(button, "data-skedpal-tooltip", buttonLabel);
     toggleNodeClass(button, "notification-toggle--alert", hasActiveAlert);
   });
   badges.forEach((badge) => {
-    const showCount = issueCount > 0;
-    let badgeText = "";
-    if (showCount) {
-      badgeText = issueCount > NOTIFICATION_BADGE_CAP
-        ? `${NOTIFICATION_BADGE_CAP}+`
-        : String(issueCount);
-    }
     const countNode = getNotificationBadgeCountNode(badge);
     if (countNode) {
       countNode.textContent = badgeText;
     }
-    toggleNodeClass(badge, "hidden", !showCount);
+    toggleNodeClass(badge, "hidden", !badgeText);
   });
   syncNotificationCenterTabs();
   if ((state.notificationCenterOpen || isNotificationsViewActive()) && options.renderContent !== false) {

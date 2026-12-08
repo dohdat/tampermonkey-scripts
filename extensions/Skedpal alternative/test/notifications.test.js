@@ -159,6 +159,7 @@ function toLocalDateKey(date) {
 
 function installDomStubs() {
   global.document = {
+    title: "Personal SkedPal Scheduler",
     createElement: (tagName) => new FakeElement(tagName),
     createDocumentFragment: () => {
       const fragment = new FakeElement("#document-fragment");
@@ -476,6 +477,7 @@ describe("notifications", () => {
     assert.strictEqual(button.attributes["aria-pressed"], "false");
     assert.strictEqual(button.attributes["aria-label"], "Notifications");
     assert.strictEqual(badge.classList.contains("hidden"), true);
+    assert.strictEqual(document.title, "Personal SkedPal Scheduler");
     assert.strictEqual(button.classList.contains("notification-toggle--alert"), true);
 
     hideNotificationBanner();
@@ -532,6 +534,20 @@ describe("notifications", () => {
     } finally {
       global.document.querySelectorAll = originalQuerySelectorAll;
     }
+  });
+
+  it("replaces the unread count in the tab title and clears it at zero", () => {
+    const badge = elements.get("notification-toggle-badge");
+    syncNotificationToggleState({ issueCount: 103 });
+    assert.strictEqual(badge.textContent, "99+");
+    assert.strictEqual(document.title, "(99+) Personal SkedPal Scheduler");
+
+    syncNotificationToggleState({ issueCount: 2 });
+    syncNotificationToggleState({ issueCount: 2 });
+    assert.strictEqual(document.title, "(2) Personal SkedPal Scheduler");
+
+    syncNotificationToggleState({ issueCount: 0 });
+    assert.strictEqual(document.title, "Personal SkedPal Scheduler");
   });
 
   it("keeps undo banners out of alert state and alert rows", () => {
@@ -1627,6 +1643,7 @@ describe("notifications", () => {
     state.needsSchedulingNoticeCount = 1;
 
     openNotificationCenter({ tab: "notifications" });
+    assert.strictEqual(document.title, "(1) Personal SkedPal Scheduler");
 
     const content = elements.get("notification-center-content");
     const markReadButton = elements.get("notification-center-mark-read");
@@ -1654,6 +1671,7 @@ describe("notifications", () => {
     assert.strictEqual(markReadButton.disabled, true);
     assert.strictEqual(markReadLabel.textContent, "Mark as read");
     assert.strictEqual(elements.get("notification-toggle-badge").classList.contains("hidden"), true);
+    assert.strictEqual(document.title, "Personal SkedPal Scheduler");
   });
 
   it("selects all visible notifications from the header action", () => {

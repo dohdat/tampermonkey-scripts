@@ -1818,12 +1818,13 @@ describe("app shell layout", () => {
     assert.ok(markup.includes('data-test-skedpal="notification-toggle-badge-count-header"'));
     assert.strictEqual(markup.match(/class="notification-toggle-badge hidden"/g)?.length, 2);
     const badgeStyle = css.match(/\.notification-toggle-badge\{[^}]+\}/)?.[0];
-    assert.match(badgeStyle, /position:absolute;inset-block-start:0;inset-inline-end:calc\(-1 \* var\(--size-2px\)\)/);
-    assert.match(badgeStyle, /min-width:var\(--size-16px\);height:var\(--size-16px\)/);
-    assert.match(badgeStyle, /border-radius:var\(--radius-ui-pill\);background:var\(--color-red-600\);color:var\(--color-white\)/);
-    assert.match(badgeStyle, /font-size:calc\(var\(--font-size-tw-10px\) \+ var\(--size-1px\)\)/);
+    assert.match(badgeStyle, /position:absolute;inset-block-start:var\(--size-2px\);inset-inline-end:var\(--size-2px\)/);
+    assert.match(badgeStyle, /min-width:var\(--size-12px\);height:var\(--size-12px\)/);
+    assert.match(badgeStyle, /border-radius:var\(--radius-ui-pill\);background:var\(--color-red-600\);color:rgb\(var\(--color-white-rgb\)\)/);
+    assert.match(badgeStyle, /font-size:calc\(var\(--font-size-tw-10px\) - var\(--size-1px\)\)/);
+    assert.match(badgeStyle, /line-height:var\(--size-12px\)/);
     assert.ok(css.includes(".notification-toggle-badge:not(.hidden){display:grid;place-items:center}"));
-    assert.ok(css.includes(".notification-toggle-badge__count{translate:calc(var(--size-1px) / -2) calc(var(--size-1px) / -2)}"));
+    assert.ok(css.includes(".notification-toggle-badge__count{translate:0 calc(var(--size-1px) * -0.625)}"));
     assert.match(css, /\.notification-toggle\{[^}]*width:var\(--size-35px\);height:var\(--size-35px\)/);
     assert.ok(css.includes('.notification-toggle[aria-pressed="true"]{background:color-mix(in srgb,var(--color-sky-400) 22%,var(--color-slate-900))'));
     assert.ok(css.includes(".notification-toggle-icon svg{width:var(--size-18px);height:var(--size-18px)}"));

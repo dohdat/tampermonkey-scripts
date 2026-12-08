@@ -26,7 +26,7 @@ import {
   parseClipboardTaskTitles
 } from "../src/ui/tasks/task-add-row.js";
 import { handleAddTaskInputBackspace } from "../src/ui/tasks/task-add-row-backspace.js";
-import { handleTaskListInputKeydown, handleTaskListInputPaste } from "../src/ui/tasks/task-list-inputs.js";
+import { handleTaskListInputKeydown, handleTaskListInputPaste, registerTaskListInputHandlers } from "../src/ui/tasks/task-list-inputs.js";
 import { deleteTask, getAllTasks, saveTask } from "../src/data/db.js";
 import { state } from "../src/ui/state/page-state.js";
 
@@ -657,7 +657,7 @@ describe("task add row ui helpers", () => {
     state.tasksCache = [];
   });
 
-  it("submits quick-add input from Enter keydown and refreshes immediately", async () => {
+  it("refreshes the list before closing a quick-add input submitted with Enter", async () => {
     const row = buildAddTaskRow({ sectionId: "sec-1", subsectionId: "sub-1" });
     const button = row.children[0];
     const grammarWrap = row.children[1];
@@ -673,26 +673,35 @@ describe("task add row ui helpers", () => {
     input._matches.add("[data-add-task-input]");
     input.dataset.addTaskSection = "sec-1";
     input.dataset.addTaskSubsection = "sub-1";
+    handleAddTaskRowClick(button);
     input.value = "Keyboard quick add";
     state.tasksCache = [];
     let refreshCalls = 0;
-
-    await handleTaskListInputKeydown(
-      {
-        key: "Enter",
-        target: input,
-        preventDefault() {}
-      },
-      {
-        refreshTasksFn: async () => {
-          refreshCalls += 1;
-          state.tasksCache = await getAllTasks();
-        }
+    const listeners = new Map();
+    const taskList = {
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      removeEventListener(type, handler) {
+        assert.equal(listeners.get(type), handler);
+        listeners.delete(type);
       }
-    );
+    };
+    const updates = [];
+    global.window.dispatchEvent = (event) => {updates.push({ type: event.type, detail: event.detail });};
+    const cleanup = registerTaskListInputHandlers(taskList, async () => {
+      assert.equal(input.classList.contains("hidden"), false);
+      assert.equal(row.dataset.addTaskSaving, "true");
+      refreshCalls += 1;
+      state.tasksCache = await getAllTasks();
+    });
+    await listeners.get("keydown")({ key: "Enter", target: input, preventDefault() {} });
 
     assert.strictEqual(refreshCalls, 1);
+    assert.equal(input.classList.contains("hidden"), true);
+    assert.deepEqual(updates, [{ type: "skedpal:tasks-updated", detail: { cacheRefreshed: true } }]);
     assert.strictEqual(state.tasksCache.some((task) => task.title === "Keyboard quick add"), true);
+    await listeners.get("paste")({ target: button });
+    cleanup();
+    assert.equal(listeners.size, 0);
     await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
     state.tasksCache = [];
   });
@@ -799,7 +808,7 @@ describe("task add row ui helpers", () => {
     let refreshCalls = 0;
     const dispatched = [];
     global.window.dispatchEvent = (event) => {
-      dispatched.push(event.type);
+      dispatched.push([event.type, event.detail.cacheRefreshed]);
       return true;
     };
 
@@ -836,7 +845,7 @@ describe("task add row ui helpers", () => {
         tasks: []
       }).map((task) => task.title)
     );
-    assert.deepStrictEqual(dispatched, ["skedpal:tasks-updated"]);
+    assert.deepStrictEqual(dispatched, [["skedpal:tasks-updated", true]]);
     await Promise.all(state.tasksCache.map((task) => deleteTask(task.id)));
     state.tasksCache = [];
   });

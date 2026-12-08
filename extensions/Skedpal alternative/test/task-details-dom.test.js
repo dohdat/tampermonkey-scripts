@@ -198,7 +198,7 @@ describe("task details DOM sync", () => {
       const holder = body.appendChild(new FakeElement());
       let finish;
       const layout = new Promise((resolve, reject) => { finish = previewFailed ? reject : resolve; });
-      showTaskNotesLoading(body, holder, () => layout);
+      showTaskNotesLoading(body, holder, { whenLayoutReady: () => layout, whenEditorReady: () => layout });
       const status = body.querySelector("[data-test-skedpal='task-notes-media-status']");
       assert.equal(status.getAttribute("role"), "status");
       assert.equal(holder.getAttribute(pendingAttr), "");
@@ -210,6 +210,105 @@ describe("task details DOM sync", () => {
       assert.equal(holder.getAttribute(pendingAttr), undefined);
       assert.equal(status.parentNode, null);
     }
+  });
+
+  it("shows a ready preview immediately while the editor is still starting", async () => {
+    const { showTaskNotesLoading } = await import("../src/ui/tasks/task-notes-loading.js");
+    const section = new FakeElement("section");
+    section.isConnected = true;
+    const animations = [];
+    section.animate = (...args) => animations.push(args);
+    const body = section.appendChild(new FakeElement());
+    body.parentElement = section;
+    body.ownerDocument = new FakeDocument([]);
+    const holder = body.appendChild(new FakeElement());
+    let enable, showPreview;
+    const editorReady = new Promise((resolve) => {enable = resolve;});
+    const layout = new Promise((resolve) => {showPreview = resolve;});
+    const cleanup = showTaskNotesLoading(body, holder, {
+      whenLayoutReady: () => layout,
+      whenEditorReady: () => editorReady
+    });
+    assert.equal(holder.getAttribute("data-notes-media-loading"), "");
+    showPreview();
+    await layout;
+    assert.equal(holder.getAttribute("data-notes-media-loading"), undefined);
+    assert.equal(holder.inert, true);
+    enable();
+    await editorReady;
+    assert.equal(holder.inert, false);
+    cleanup();
+    assert.deepEqual(animations, []);
+  });
+
+  it("ignores late preview and editor readiness after the task closes", async () => {
+    const { showTaskNotesLoading } = await import("../src/ui/tasks/task-notes-loading.js");
+    const body = new FakeElement();
+    body.ownerDocument = new FakeDocument([]);
+    const holder = body.appendChild(new FakeElement());
+    const ready = () => Promise.resolve();
+    const cleanup = showTaskNotesLoading(body, holder, { whenLayoutReady: ready, whenEditorReady: ready });
+    cleanup();
+    await Promise.resolve();
+    assert.equal(holder.getAttribute("data-notes-media-loading"), undefined);
+    assert.equal(holder.inert, true);
+    assert.deepEqual(body.children, [holder]);
+  });
+
+  it("reveals the media panel once, using its fully laid out height", async () => {
+    const { revealTaskDetailsWhenReady } = await import("../src/ui/tasks/task-details-reveal.js");
+    const details = new FakeElement();
+    details.isConnected = true;
+    const image = details.appendChild(new FakeElement("img"));
+    image.setAttribute("data-test-skedpal", "task-notes-attachment-image");
+    const dimensions = { marginTop: "5px", paddingTop: "8px", paddingBottom: "8px", borderTopWidth: "1px", borderBottomWidth: "1px" };
+    details.ownerDocument = { defaultView: { getComputedStyle: () => dimensions } };
+    details.getBoundingClientRect = () => {
+      assert.equal(details.dataset.taskDetailsLayoutPending, undefined);
+      return { height: 480 };
+    };
+    let ready, finishAnimation;
+    const animationCalls = [];
+    details.animate = (frames, options) => {
+      animationCalls.push({ frames, options });
+      return { finished: new Promise((resolve) => { finishAnimation = resolve; }) };
+    };
+    const layout = new Promise((resolve) => { ready = resolve; });
+
+    revealTaskDetailsWhenReady(details, layout, true);
+    assert.equal(details.dataset.taskDetailsLayoutPending, "");
+    assert.equal(details.inert, true);
+    assert.equal(animationCalls.length, 0);
+    ready();
+    await layout;
+    assert.equal(details.inert, false);
+    assert.equal(details.dataset.taskDetailsRevealing, "");
+    assert.equal(animationCalls.length, 1);
+    assert.equal(animationCalls[0].frames[0].height, "0px");
+    assert.deepEqual(animationCalls[0].frames[1], { height: "480px", ...dimensions });
+    finishAnimation();
+    await Promise.resolve();
+    assert.equal(details.dataset.taskDetailsRevealing, undefined);
+  });
+
+  it("opens file-only details without animation and ignores a detached panel", async () => {
+    const { revealTaskDetailsWhenReady } = await import("../src/ui/tasks/task-details-reveal.js");
+    const layout = Promise.resolve();
+    const fileDetails = new FakeElement();
+    fileDetails.isConnected = true;
+    fileDetails.animate = () => assert.fail("File-only details should not animate");
+    const detached = new FakeElement();
+    detached.animate = () => assert.fail("Detached details should not animate");
+
+    revealTaskDetailsWhenReady(fileDetails, layout, true);
+    revealTaskDetailsWhenReady(detached, layout, true);
+    const textDetails = new FakeElement();
+    revealTaskDetailsWhenReady(textDetails, undefined, true);
+    assert.equal(textDetails.dataset.taskDetailsLayoutPending, undefined);
+    await layout;
+    assert.equal(fileDetails.dataset.taskDetailsLayoutPending, undefined);
+    assert.equal(fileDetails.inert, false);
+    assert.equal(detached.dataset.taskDetailsLayoutPending, "");
   });
 
   it("skips missing surfaces and existing panels during in-place sync", async () => {

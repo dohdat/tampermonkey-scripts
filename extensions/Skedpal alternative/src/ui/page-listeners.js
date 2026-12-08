@@ -5,13 +5,13 @@ import { CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, handleTimeMapListClick, openTimeMapForm, closeTimeMapForm } from "./time-maps.js";
 import { setRepeatFromSelection } from "./repeat.js";
 import { registerRepeatEventHandlers } from "./repeat-events.js";
-import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener } from "./tasks/tasks-actions.js";
+import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener, loadTasks } from "./tasks/tasks-actions.js";
 import {
   handleRepeatCompleteConfirm,
   handleRepeatCompleteDatePickerChange,
   handleRepeatCompleteListClick
 } from "./tasks/repeat-complete-list-click.js";
-import { handleTaskListInputKeydown, handleTaskListInputPaste } from "./tasks/task-list-inputs.js";
+import { registerTaskListInputHandlers } from "./tasks/task-list-inputs.js";
 import { destroySubsectionActionViewport } from "./tasks/task-subsection-action-viewport.js";
 import { registerFavoritesHandlers } from "./favorite-sidebar-listeners.js";
 import { setupReportPrewarm } from "./report-prewarm.js";
@@ -417,6 +417,10 @@ function registerNavigationHandlers() {
   };
 }
 
+function refreshQuickAddTasks() {
+  return state.draggingTaskId ? false : loadTasks({ preserveNotes: true });
+}
+
 function registerListHandlers() {
   const cleanupFns = [];
   subsectionModalCloseBtns.forEach((btn) => {
@@ -462,10 +466,7 @@ function registerListHandlers() {
     );
   }
   if (taskList) {
-    taskList.addEventListener("keydown", handleTaskListInputKeydown);
-    cleanupFns.push(() => taskList.removeEventListener("keydown", handleTaskListInputKeydown));
-    taskList.addEventListener("paste", handleTaskListInputPaste);
-    cleanupFns.push(() => taskList.removeEventListener("paste", handleTaskListInputPaste));
+    cleanupFns.push(registerTaskListInputHandlers(taskList, refreshQuickAddTasks));
   }
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());

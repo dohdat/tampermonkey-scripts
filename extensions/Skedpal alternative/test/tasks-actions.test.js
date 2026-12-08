@@ -2423,4 +2423,22 @@ describe("tasks actions", () => {
     cleanupTasksUpdatedListener();
     assert.strictEqual(windowListeners.has("skedpal:tasks-updated"), false);
   });
+
+  it("does not queue a second render after quick add refreshed the task list", () => {
+    cleanupTasksUpdatedListener();
+    initTasksUpdatedListener();
+    const setTimeout = global.setTimeout;
+    const delays = [];
+    global.setTimeout = (_callback, delay) => {delays.push(delay); return 1;};
+    try {
+      const onTasksUpdated = windowListeners.get("skedpal:tasks-updated");
+      onTasksUpdated({ detail: { cacheRefreshed: true } });
+      assert.deepEqual(delays, []);
+      onTasksUpdated({ detail: { cacheRefreshed: false } });
+      assert.deepEqual(delays, [100]);
+    } finally {
+      cleanupTasksUpdatedListener();
+      global.setTimeout = setTimeout;
+    }
+  });
 });

@@ -631,7 +631,9 @@ F18::SendShortcut("^+e")
 
 #Include %A_LineFile%\..\CodexSkillSections.ahk
 #Include %A_LineFile%\..\CodexSkillAliases.ahk
+#Include %A_LineFile%\..\CodexSkillColorText.ahk
 #Include %A_LineFile%\..\CodexSkillTabDrag.ahk
+#Include %A_LineFile%\..\CodexSkillSettingsTabs.ahk
 
 ShowCodexSkillPicker() {
     global CodexSkillPicker
@@ -715,42 +717,16 @@ ShowCodexSkillPickerWindow(picker) {
 LayoutCodexSkillPickerTabs(picker) {
     margin := 6
     gap := 3
-    rowHeight := 27
     right := picker.clientWidth - margin
     x := margin
     y := margin
-    ClearCodexSkillButtonHover(picker)
     picker.buttons := [picker.allTab, picker.addTab, picker.settingsButton]
-    picker.tabIndices := {}
-    Gui, CodexSkillPicker:Font, s9 cE5ECF4, Segoe UI
-    for index, section in picker.sections {
-        tab := picker.tabButtons[index]
-        if (!tab) {
-            Gui, CodexSkillPicker:Add, Custom, ClassButton +TabStop +0xB Hidden x6 y6 w44 h24 hwndtab gSelectCodexSkillPickerTab
-            picker.tabButtons.Push(tab)
-            InstallCodexSkillTabDrag(picker, tab)
-        }
-        width := MeasureCodexSkillTab(tab, section.title)
-        if (x + width > right) {
-            x := margin
-            y += rowHeight
-        }
-        picker.tabIndices[tab] := index
-        picker.buttons.Push(tab)
-        GuiControl, CodexSkillPicker:, %tab%, % section.title
-        GuiControl, CodexSkillPicker:MoveDraw, %tab%, % "x" x " y" y " w" width
-        GuiControl, CodexSkillPicker:Show, %tab%
-        x += width + gap
-    }
-    for index, tab in picker.tabButtons {
-        if (index > picker.sections.Length())
-            GuiControl, CodexSkillPicker:Hide, %tab%
-    }
+    LayoutCodexSkillTabs(picker, picker.sections, margin, right, x, y)
 
     ; Keep All skills, Add tab, search and settings together when the tabs wrap.
     if (x + 61 + 24 + 109 + 25 + 3 * gap > right) {
         x := margin
-        y += rowHeight
+        y += 27
     }
     for _, control in [picker.allTab, picker.addTab, picker.search, picker.settingsButton] {
         GuiControl, CodexSkillPicker:MoveDraw, %control%, % "x" x " y" y
@@ -759,6 +735,36 @@ LayoutCodexSkillPickerTabs(picker) {
     }
     picker.listTop := y + 28
     GuiControl, CodexSkillPicker:Move, % picker.list, % "y" picker.listTop
+}
+
+LayoutCodexSkillTabs(view, sections, left, right, ByRef x, ByRef y) {
+    ClearCodexSkillButtonHover(view)
+    view.tabIndices := {}
+    Gui, % view.gui ":Font", s9 cE5ECF4, Segoe UI
+    for index, section in sections {
+        tab := view.tabButtons[index]
+        if (!tab) {
+            Gui, % view.gui ":Add", Custom, ClassButton +TabStop +0xB Hidden x6 y6 w44 h24 hwndtab gSelectCodexSkillPickerTab
+            view.tabButtons.Push(tab)
+            if (view.gui = "CodexSkillPicker")
+                InstallCodexSkillTabDrag(view, tab)
+        }
+        width := MeasureCodexSkillTab(tab, section.title)
+        if (x + width > right) {
+            x := left
+            y += 27
+        }
+        view.tabIndices[tab] := index
+        view.buttons.Push(tab)
+        GuiControl, % view.gui ":", %tab%, % section.title
+        GuiControl, % view.gui ":MoveDraw", %tab%, % "x" x " y" y " w" width
+        GuiControl, % view.gui ":Show", %tab%
+        x += width + 3
+    }
+    for index, tab in view.tabButtons {
+        if (index > sections.Length())
+            GuiControl, % view.gui ":Hide", %tab%
+    }
 }
 
 MeasureCodexSkillTab(control, title) {
@@ -932,22 +938,14 @@ DismissInactiveCodexSkillPicker(window) {
 }
 
 ResizeCodexSkillView(view) {
-    maxRows := view.gui = "CodexSkillPicker" ? 12 : 6
-    height := 23 * Max(1, Min(maxRows, view.visible.Length()))
+    if (view.gui != "CodexSkillPicker")
+        return
+    height := 23 * Max(1, Min(12, view.visible.Length()))
     if (view.listHeight != height) {
         view.listHeight := height
         GuiControl, % view.gui ":Move", % view.list, % "h" height
-        if (view.gui = "CodexSkillSettings") {
-            GuiControlGet, listPosition, CodexSkillSettings:Pos, % view.list
-            actionsY := listPositionY + height + 10
-            for _, button in [view.sectionActionButton, view.addSectionButton, view.addDividerButton, view.renameButton
-                , view.moveUpButton, view.moveDownButton, view.deleteButton]
-                GuiControl, CodexSkillSettings:Move, %button%, % "y" actionsY
-            if (view.shown)
-                Gui, CodexSkillSettings:Show, AutoSize NA
-        }
     }
-    if (view.gui != "CodexSkillPicker" || !view.shown)
+    if (!view.shown)
         return
     size := GetCodexSkillPickerSize(view)
     if (view.shownSize != size) {
@@ -1028,11 +1026,11 @@ DrawCodexSkillPickerItem(wParam, drawItem, message, hwnd) {
     selected := state & 1
     entry := view.visible[index]
     divider := view.gui = "CodexSkillPicker" && GetCodexSkillDividerId(entry)
-    label := entry != "" ? GetCodexSkillRowLabel(CodexSkillPicker.sections, entry, CodexSkillPicker.aliases)
+    label := entry != "" ? GetCodexSkillRowLabel(entry, CodexSkillPicker.aliases)
         : (index = 1 ? view.emptyText : "")
     if (divider && label = "Divider")
         label := ""
-    surface := 0x3A322D
+    surface := view.gui = "CodexSkillSettings" ? 0x322B26 : 0x3A322D
     hovered := index = view.hoveredRow && entry != "" && !divider
     fill := hovered ? 0x6A5846 : (selected && entry != "" && !divider ? 0x5A4B3D : surface)
     ink := entry = "" || divider ? 0xBDAE9F : 0xF4ECE5
@@ -1045,13 +1043,12 @@ DrawCodexSkillPickerButton(view, control, dc, rect, state) {
     disabled := state & 0x4
     hovered := !disabled && control = view.hoveredButton
     focused := state & 0x10
-    selectedTab := view.gui = "CodexSkillPicker"
-        ? (view.activeSection ? view.tabButtons[view.activeSection] : view.allTab)
-        : (view.inSectionsView ? view.sectionsTab : view.allTab)
+    selectedTab := view.activeSection ? view.tabButtons[view.activeSection] : view.allTab
     activeTab := control = selectedTab
     surface := 0x3A322D
     deleting := control = view.deleteButton && !disabled
-    settingsAction := control = view.addTab || (view.gui = "CodexSkillSettings" && view.icons.HasKey(control))
+    settingsAction := control = view.addTab || (view.gui = "CodexSkillSettings" && FindCodexSkillIndex(view.actions, control))
+        || control = view.tabOptionsButton || (view.gui = "CodexSkillSettings" && view.icons.HasKey(control))
     restingFill := settingsAction ? (disabled ? 0x413932 : 0x4A4036) : surface
     autoEnterOn := control = view.pressEnterButton && CodexSkillPicker.pressEnter
     if (autoEnterOn)
@@ -1063,8 +1060,6 @@ DrawCodexSkillPickerButton(view, control, dc, rect, state) {
     caption := view.icons.HasKey(control) ? view.icons[control] : label
     if (control = view.pressEnterButton && !autoEnterOn)
         caption := Chr(0x2298)
-    else if (control = view.sectionActionButton)
-        caption := InStr(label, "Remove ") = 1 ? "Remove" : "Assign"
     drag := view.tabDrag
     if (drag.moved && control = drag.control)
         fill := restingFill
@@ -1121,8 +1116,10 @@ PaintCodexPickerControl(control, dc, bounds, text, fill, ink, surface, padding, 
             NumPut(top, textRect, 4, "Int")
             NumPut(right - (padding ? 6 : 0), textRect, 8, "Int")
             NumPut(bottom, textRect, 12, "Int")
-            flags := 0x8824 | (padding ? 0 : 1)  ; DT_END_ELLIPSIS | DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER
-            DllCall("DrawTextW", "Ptr", dc, "WStr", text, "Int", -1, "Ptr", &textRect, "UInt", flags)
+            if (!padding || !DrawCodexSkillColorText(dc, &textRect, text, fill, ink)) {
+                flags := 0x8824 | (padding ? 0 : 1)  ; DT_END_ELLIPSIS | DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER
+                DllCall("DrawTextW", "Ptr", dc, "WStr", text, "Int", -1, "Ptr", &textRect, "UInt", flags)
+            }
         }
     }
     DllCall("gdi32\RestoreDC", "Ptr", dc, "Int", context)
@@ -1159,40 +1156,41 @@ ShowCodexSkillSettings() {
     Gui, CodexSkillSettings:Margin, 12, 12
     Gui, CodexSkillSettings:Color, 2D323A, 262B32
     Gui, CodexSkillSettings:Font, s10 cE5ECF4, Segoe UI
-    Gui, CodexSkillSettings:Add, Text, xm ym w242 h30 +0x200 hwndtitleBar, Codex Skills Settings
+    Gui, CodexSkillSettings:Add, Text, xm ym w316 h30 +0x200 hwndtitleBar, Codex Skills Settings
     Gui, CodexSkillSettings:Font, s11, Segoe UI Symbol
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x266 yp w34 h30 hwndpressEnterButton gToggleCodexSkillInsertPreference, % GetCodexSkillInsertPreferenceLabel(picker.pressEnter)
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x340 yp w34 h30 hwndpressEnterButton gToggleCodexSkillInsertPreference, % GetCodexSkillInsertPreferenceLabel(picker.pressEnter)
     Gui, CodexSkillSettings:Font, s8, Segoe MDL2 Assets
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x308 yp w34 h30 hwndcloseButton gCloseCodexSkillSettings, Close settings
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x382 yp w34 h30 hwndcloseButton gCloseCodexSkillSettings, Close settings
+    Gui, CodexSkillSettings:Font, s9, Segoe UI
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB xm y54 w70 h24 hwndallTab gShowAllCodexSkills, All skills
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w60 h24 hwndaddTab gAddCodexSkillSection, + Tab
     Gui, CodexSkillSettings:Font, s10, Segoe UI
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB xm y+14 w76 h24 hwndsectionsTab gShowCodexSkillSections, Tabs
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w66 h24 hwndallTab gShowAllCodexSkills, All skills
-    Gui, CodexSkillSettings:Add, Edit, x+6 yp w179 h24 -E0x200 +Border hwndsearch gFilterCodexSkillView
-    Gui, CodexSkillSettings:Add, ListBox, xm y+4 w330 h138 -E0x200 -Border +0x150 AltSubmit hwndlist gUpdateCodexSkillSettingsActions
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB xm y+10 w52 h30 hwndaddSectionButton gAddCodexSkillSection, + Tab
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+4 yp w76 h30 hwndaddDividerButton gCreateCodexSkillDivider, + Divider
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+4 yp w51 h30 hwndsectionActionButton gManageCodexSkillSection, Add to tab
+    Gui, CodexSkillSettings:Add, Edit, xm y+8 w404 h26 -E0x200 +Border hwndsearch gFilterCodexSkillView
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x304 yp w112 h26 hwndtabOptionsButton gShowCodexSkillTabOptions, % "Tab options  " Chr(0x25BE)
+    Gui, CodexSkillSettings:Add, ListBox, xm y+6 w404 h138 -E0x200 -Border +0x150 AltSubmit hwndlist gUpdateCodexSkillSettingsActions
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB xm y+10 w92 h30 hwndaddDividerButton gCreateCodexSkillDivider, + Divider
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+6 yp w108 h30 hwndsectionActionButton gManageCodexSkillSection, Add to tab
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+6 yp w90 h30 hwndrenameButton gRenameSelectedCodexSkillEntry, Edit alias
     Gui, CodexSkillSettings:Font, s11, Segoe MDL2 Assets
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+4 yp w25 h30 hwndrenameButton gRenameSelectedCodexSkillEntry, Rename tab
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w23 h30 hwndmoveUpButton gMoveCodexSkillUp, Move up
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w23 h30 hwndmoveDownButton gMoveCodexSkillDown, Move down
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w24 h30 hwnddeleteButton gDeleteSelectedCodexSkill, Delete skill
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+6 yp w28 h30 hwndmoveUpButton gMoveCodexSkillUp, Move up
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w28 h30 hwndmoveDownButton gMoveCodexSkillDown, Move down
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x+3 yp w28 h30 hwnddeleteButton gRemoveSelectedCodexSkillEntry, Delete skill
 
     settings := {gui: "CodexSkillSettings", window: window, titleBar: titleBar, search: search, list: list, visible: []
-        , inSectionsView: picker.activeSection != 0, sectionsTab: sectionsTab, allTab: allTab
+        , activeSection: picker.activeSection, tabButtons: [], tabIndices: {}, allTab: allTab, addTab: addTab
+        , tabOptionsButton: tabOptionsButton
         , sectionActionButton: sectionActionButton, moveUpButton: moveUpButton, moveDownButton: moveDownButton
-        , deleteButton: deleteButton, addSectionButton: addSectionButton, addDividerButton: addDividerButton, renameButton: renameButton
+        , deleteButton: deleteButton, addDividerButton: addDividerButton, renameButton: renameButton
         , pressEnterButton: pressEnterButton, closeButton: closeButton
-        , buttons: [pressEnterButton, closeButton, sectionsTab, allTab, sectionActionButton, addSectionButton, addDividerButton
-            , renameButton, moveUpButton, moveDownButton, deleteButton]
-        , icons: Object(sectionActionButton, "", renameButton, Chr(0xE70F)
-            , moveUpButton, Chr(0xE74A), moveDownButton, Chr(0xE74B), deleteButton, Chr(0xE74D)
+        , actions: [addDividerButton, sectionActionButton, renameButton, moveUpButton, moveDownButton, deleteButton]
+        , icons: Object(moveUpButton, Chr(0xE74A), moveDownButton, Chr(0xE74B), deleteButton, Chr(0xE74D)
             , closeButton, Chr(0xE8BB), pressEnterButton, Chr(0x21B5))}
     ClearCodexSkillButtonHover(picker)
     ClearCodexSkillPickerRowHover(picker)
     picker.settings := settings
     ApplyCodexSkillPickerTheme(settings)
-    RefreshCodexSkillView(settings, "section:" picker.activeSection)
+    LayoutCodexSkillSettingsTabs(settings, picker.sections)
+    RefreshCodexSkillView(settings, GetSelectedCodexSkillEntry(picker))
     Gui, CodexSkillSettings:Show, Hide AutoSize, Codex Skills Settings
     position := GetCodexSkillPickerPosition(window, picker.mouseX, picker.mouseY, true)
     picker.shown := false
@@ -1225,41 +1223,28 @@ CloseCodexSkillSettings() {
     ShowCodexSkillPickerWindow(picker)
 }
 
-ShowCodexSkillSections() {
-    SetCodexSkillPickerView(CurrentCodexSkillView(), true)
-}
-
 ShowAllCodexSkills() {
-    view := CurrentCodexSkillView()
-    if (view.gui = "CodexSkillSettings")
-        SetCodexSkillPickerView(view, false)
-    else
-        ActivateCodexSkillPickerTab(view, 0)
+    ActivateCodexSkillPickerTab(CurrentCodexSkillView(), 0)
 }
 
 SelectCodexSkillPickerTab(control) {
-    global CodexSkillPicker
-    if (CodexSkillPicker.tabIndices.HasKey(control))
-        ActivateCodexSkillPickerTab(CodexSkillPicker, CodexSkillPicker.tabIndices[control])
+    view := CurrentCodexSkillView()
+    if (view.tabIndices.HasKey(control))
+        ActivateCodexSkillPickerTab(view, view.tabIndices[control])
 }
 
-ActivateCodexSkillPickerTab(picker, index) {
-    if (picker.activeSection != index) {
-        previous := picker.activeSection ? picker.tabButtons[picker.activeSection] : picker.allTab
-        picker.activeSection := index
-        current := index ? picker.tabButtons[index] : picker.allTab
-        RefreshCodexSkillView(picker)
-        for _, tab in [previous, current]
-            DllCall("InvalidateRect", "Ptr", tab, "Ptr", 0, "Int", 0)
-    }
-    GuiControl, CodexSkillPicker:Focus, % picker.list
-}
-
-SetCodexSkillPickerView(view, sectionsOnly) {
-    if (view.inSectionsView != sectionsOnly) {
-        view.inSectionsView := sectionsOnly
+ActivateCodexSkillPickerTab(view, index) {
+    if (view.activeSection != index) {
+        previous := view.activeSection ? view.tabButtons[view.activeSection] : view.allTab
+        view.activeSection := index
+        current := index ? view.tabButtons[index] : view.allTab
+        if (view.gui = "CodexSkillSettings") {
+            GuiControl, CodexSkillSettings:, % view.search, % ""
+            SetTimer, RefreshCodexSkillFilter, Off
+            UpdateCodexSkillSettingsSearch(view)
+        }
         RefreshCodexSkillView(view)
-        for _, tab in [view.sectionsTab, view.allTab]
+        for _, tab in [previous, current]
             DllCall("InvalidateRect", "Ptr", tab, "Ptr", 0, "Int", 0)
     }
     GuiControl, % view.gui ":Focus", % view.list
@@ -1322,12 +1307,10 @@ RefreshCodexSkillView(view, selectedEntry := "") {
     view.searchText := search
     rows := ""
     selectedRow := 0
-    view.visible := managing
-        ? GetVisibleCodexSkillEntries(picker.sections, picker.skills, view.inSectionsView, search, picker.aliases)
-        : GetVisibleCodexSkillTabEntries(picker.sections, picker.skills, picker.activeSection, search, true, picker.aliases)
+    view.visible := GetVisibleCodexSkillTabEntries(picker.sections, picker.skills, view.activeSection, search, picker.aliases)
 
     for row, entry in view.visible {
-        label := GetCodexSkillRowLabel(picker.sections, entry, picker.aliases)
+        label := GetCodexSkillRowLabel(entry, picker.aliases)
         rows .= "|" StrReplace(label, "|", Chr(0x2502))
         if (entry = selectedEntry && (managing || !GetCodexSkillDividerId(entry)))
             selectedRow := row
@@ -1335,8 +1318,10 @@ RefreshCodexSkillView(view, selectedEntry := "") {
     if (!selectedRow && view.visible.Length() && (managing || search != ""))
         selectedRow := 1
     view.selectedRow := selectedRow
+    emptyTabText := managing ? "Choose All skills to add skills to this tab."
+        : "Right-click a skill in All skills to move it here."
     view.emptyText := rows != "" ? "" : (search != "" ? "No matches"
-        : (!managing && picker.activeSection ? "Right-click a skill in All skills to move it here." : "No skills here yet"))
+        : (view.activeSection ? emptyTabText : "No skills here yet"))
     GuiControl, % view.gui ":", % view.list, % rows != "" ? rows : "|" view.emptyText
     if (selectedRow)
         GuiControl, % view.gui ":Choose", % view.list, %selectedRow%
@@ -1345,9 +1330,7 @@ RefreshCodexSkillView(view, selectedEntry := "") {
     ResizeCodexSkillView(view)
 }
 
-GetCodexSkillRowLabel(sections, entry, aliases := "") {
-    if (sectionIndex := GetCodexSkillHeaderIndex(entry))
-        return "-----" sections[sectionIndex].title "------"
+GetCodexSkillRowLabel(entry, aliases := "") {
     if (GetCodexSkillDividerId(entry)) {
         title := DecodeCodexSkillTitle(entry)
         return title = "" ? "Divider" : "-----" title "------"
@@ -1405,25 +1388,23 @@ UpdateCodexSkillSettingsActions() {
     if (!settings)
         return
     skill := GetSelectedCodexSkillEntry(settings)
-    sectionIndex := GetCodexSkillHeaderIndex(skill)
     divider := GetCodexSkillDividerId(skill)
     state := skill = "" ? "Disable" : "Enable"
-    GuiControl, CodexSkillSettings:%state%, % settings.sectionActionButton
-    deleteState := !sectionIndex && !divider && GetCodexSkillDeletionPaths(skill).Length() ? "Enable" : "Disable"
+    assignmentState := skill != "" && !divider ? "Enable" : "Disable"
+    GuiControl, CodexSkillSettings:%assignmentState%, % settings.sectionActionButton
+    deleteState := divider || GetCodexSkillDeletionPaths(skill).Length() ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%deleteState%, % settings.deleteButton
-    assigned := !sectionIndex && !divider && FindCodexSkillEntrySection(picker.sections, skill)
-    actionLabel := sectionIndex ? "Remove tab" : (divider ? "Remove divider" : (assigned ? "Move or remove from tab" : "Add to tab"))
+    GuiControl, CodexSkillSettings:, % settings.deleteButton, % divider ? "Remove divider" : "Delete skill"
+    assigned := !divider && FindCodexSkillEntrySection(picker.sections, skill)
+    actionLabel := (assigned ? "Move to tab" : "Add to tab") "  " Chr(0x25BE)
     GuiControl, CodexSkillSettings:, % settings.sectionActionButton, %actionLabel%
-    if (settings.hoveredButton = settings.sectionActionButton)
-        TrackCodexSkillMouse(settings.sectionActionButton, 0x3)
     GuiControl, CodexSkillSettings:%state%, % settings.renameButton
-    GuiControl, CodexSkillSettings:, % settings.renameButton, % sectionIndex ? "Rename tab"
-        : (divider ? "Rename divider" : "Edit skill alias")
-    canReorder := settings.inSectionsView && settings.searchText = ""
-    dividerState := canReorder && skill != "" ? "Enable" : "Disable"
+    GuiControl, CodexSkillSettings:, % settings.renameButton, % divider ? "Rename divider" : "Edit alias"
+    canReorder := settings.activeSection && settings.searchText = ""
+    dividerState := canReorder ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%dividerState%, % settings.addDividerButton
-    upState := canReorder && GetCodexSkillReorderTarget(picker.sections, settings.visible, skill, -1) != "" ? "Enable" : "Disable"
-    downState := canReorder && GetCodexSkillReorderTarget(picker.sections, settings.visible, skill, 1) != "" ? "Enable" : "Disable"
+    upState := canReorder && GetCodexSkillReorderTarget(settings.visible, skill, -1) != "" ? "Enable" : "Disable"
+    downState := canReorder && GetCodexSkillReorderTarget(settings.visible, skill, 1) != "" ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%upState%, % settings.moveUpButton
     GuiControl, CodexSkillSettings:%downState%, % settings.moveDownButton
 }
@@ -1433,19 +1414,8 @@ ManageCodexSkillSection() {
     picker := CodexSkillPicker
     settings := picker.settings
     skill := GetSelectedCodexSkillEntry(settings)
-    if (skill = "")
+    if (skill = "" || GetCodexSkillDividerId(skill))
         return
-    if (sectionIndex := GetCodexSkillHeaderIndex(skill)) {
-        RemoveCodexSkillSection(sectionIndex)
-        return
-    }
-    if (GetCodexSkillDividerId(skill)) {
-        sectionIndex := FindCodexSkillEntrySection(picker.sections, skill, entryIndex)
-        sections := CopyCodexSkillSections(picker.sections)
-        sections[sectionIndex].entries.RemoveAt(entryIndex)
-        SaveCodexSkillSections(sections, "section:" sectionIndex)
-        return
-    }
     WinGetPos, x, y,, height, % "ahk_id " settings.sectionActionButton
     ShowCodexSkillSectionMenu(settings.window, skill, x, y + height)
 }
@@ -1517,16 +1487,11 @@ CreateCodexSkillSection(skill := "") {
     index := sections.Push({title: title, entries: []})
     if (skill != "")
         AssignCodexSkillToSection(sections, skill, index)
-    if (SaveCodexSkillSections(sections, "", index)) {
+    if (SaveCodexSkillSections(sections, skill, index, settings ? index : -1)) {
         GuiControl, % view.gui ":", % view.search, % ""
         SetTimer, RefreshCodexSkillFilter, Off
-        if (settings) {
-            SetCodexSkillPickerView(settings, true)
-            RefreshCodexSkillView(settings, "section:" index)
-        } else {
-            RefreshCodexSkillView(picker, skill)
-            GuiControl, CodexSkillPicker:Focus, % picker.list
-        }
+        RefreshCodexSkillView(view, skill)
+        GuiControl, % view.gui ":Focus", % view.list
     }
 }
 
@@ -1534,15 +1499,13 @@ CreateCodexSkillDivider() {
     global CodexSkillPicker
     picker := CodexSkillPicker
     settings := picker.settings
-    if (!settings.inSectionsView || ReadCodexSkillSearch(settings) != "" || settings.searchText != "")
+    index := settings.activeSection
+    if (!index || ReadCodexSkillSearch(settings) != "" || settings.searchText != "")
         return
 
     entry := GetSelectedCodexSkillEntry(settings)
-    afterIndex := 0
-    index := GetCodexSkillHeaderIndex(entry)
-    if (!index)
-        index := FindCodexSkillEntrySection(picker.sections, entry, afterIndex)
-    if (!index || !PromptForCodexSkillDividerTitle("Add divider", "", title))
+    afterIndex := FindCodexSkillIndex(picker.sections[index].entries, entry)
+    if (!PromptForCodexSkillDividerTitle("Add divider", "", title))
         return
     sections := CopyCodexSkillSections(picker.sections)
     divider := AddCodexSkillDivider(sections, index, afterIndex, title)
@@ -1572,22 +1535,15 @@ RenameSelectedCodexSkillEntry() {
         SaveCodexSkillSections(sections, replacement)
         return
     }
-    index := GetCodexSkillHeaderIndex(entry)
-    if (!index) {
-        EditCodexSkillAlias(entry)
-        return
-    }
-    if (!PromptForCodexSkillSectionTitle(picker.settings, "Rename tab", picker.sections, index, title))
-        return
-
-    sections := CopyCodexSkillSections(picker.sections)
-    sections[index].title := title
-    SaveCodexSkillSections(sections, entry, picker.activeSection)
+    EditCodexSkillAlias(entry)
 }
 
 RemoveCodexSkillSection(index) {
     global CodexSkillPicker
-    sections := CopyCodexSkillSections(CodexSkillPicker.sections)
+    picker := CodexSkillPicker
+    if (!picker.settings || !picker.sections[index])
+        return
+    sections := CopyCodexSkillSections(picker.sections)
     removed := sections.RemoveAt(index)
     if (removed.entries.Length()) {
         message := "Remove the " removed.title " tab? Its skills will still be available in All skills."
@@ -1596,7 +1552,11 @@ RemoveCodexSkillSection(index) {
         IfMsgBox, No
             return
     }
-    SaveCodexSkillSections(sections, "section:" index)
+    if (SaveCodexSkillSections(sections, "", -1, Min(index, sections.Length()))) {
+        GuiControl, CodexSkillSettings:, % picker.settings.search, % ""
+        SetTimer, RefreshCodexSkillFilter, Off
+        RefreshCodexSkillView(picker.settings)
+    }
 }
 
 PromptForCodexSkillSectionTitle(view, caption, sections, index, ByRef title) {
@@ -1662,6 +1622,22 @@ IsUnlinkedCodexSkillFolder(folder) {
         folder := parent
     }
     return true
+}
+
+RemoveSelectedCodexSkillEntry() {
+    global CodexSkillPicker
+    picker := CodexSkillPicker
+    entry := GetSelectedCodexSkillEntry(picker.settings)
+    if (!GetCodexSkillDividerId(entry)) {
+        DeleteSelectedCodexSkill()
+        return
+    }
+    index := FindCodexSkillEntrySection(picker.sections, entry, row)
+    if (!index)
+        return
+    sections := CopyCodexSkillSections(picker.sections)
+    sections[index].entries.RemoveAt(row)
+    SaveCodexSkillSections(sections)
 }
 
 DeleteSelectedCodexSkill() {
@@ -1767,19 +1743,19 @@ MoveCodexSkillEntry(direction) {
     global CodexSkillPicker
     picker := CodexSkillPicker
     settings := picker.settings
-    if (!settings.inSectionsView || ReadCodexSkillSearch(settings) != "" || settings.searchText != "")
+    if (!settings.activeSection || ReadCodexSkillSearch(settings) != "" || settings.searchText != "")
         return
 
     entry := GetSelectedCodexSkillEntry(settings)
-    neighbor := GetCodexSkillReorderTarget(picker.sections, settings.visible, entry, direction)
+    neighbor := GetCodexSkillReorderTarget(settings.visible, entry, direction)
     if (neighbor = "")
         return
     sections := CopyCodexSkillSections(picker.sections)
     ReorderCodexSkillEntry(sections, entry, neighbor)
-    SaveCodexSkillSections(sections, GetCodexSkillHeaderIndex(entry) ? neighbor : entry)
+    SaveCodexSkillSections(sections, entry)
 }
 
-SaveCodexSkillSections(sections, selectedSettingsEntry := "", activeSection := -1) {
+SaveCodexSkillSections(sections, selectedSettingsEntry := "", activeSection := -1, settingsSection := -1) {
     global CodexSkillPicker
     picker := CodexSkillPicker
     entries := SerializeCodexSkillSections(sections)
@@ -1808,10 +1784,20 @@ SaveCodexSkillSections(sections, selectedSettingsEntry := "", activeSection := -
             }
         }
     }
+    settings := picker.settings
+    if (settings) {
+        if (settingsSection = -1)
+            settingsSection := settings.activeSection
+                ? FindCodexSkillSectionByTitle(sections, picker.sections[settings.activeSection].title) : 0
+        settings.activeSection := settingsSection
+    }
     picker.sections := sections
     picker.activeSection := activeSection
-    if (tabsChanged)
+    if (tabsChanged) {
         LayoutCodexSkillPickerTabs(picker)
+        if (settings)
+            LayoutCodexSkillSettingsTabs(settings, sections)
+    }
     RefreshCodexSkillPicker(selectedSettingsEntry)
     if (picker.settings)
         GuiControl, CodexSkillSettings:Focus, % picker.settings.list
@@ -1922,6 +1908,7 @@ DestroyCodexSkillPicker() {
     if (CodexSkillPicker.settings)
         Gui, CodexSkillSettings:Destroy
     Gui, CodexSkillPicker:Destroy
+    CodexSkillPicker.colorText := ""
     CodexSkillPicker := {}
 }
 

@@ -316,7 +316,7 @@ describe("Notes attachments", () => {
     }
   });
 
-  it("waits for the image to decode before reporting its preview ready", async () => {
+  it("waits for a cached image to decode before reporting its preview ready", async () => {
     const originalDocument = globalThis.document;
     const preview = createMockDocument();
     const createElement = preview.createElement;
@@ -325,10 +325,8 @@ describe("Notes attachments", () => {
     preview.createElement = (tag) => Object.assign(createElement(tag), { decode: () => decode });
     globalThis.document = preview;
     const session = createTaskNotesAttachmentSession();
-    const tool = new TaskNotesAttachmentTool({
-      data: attachment,
-      config: { ...session, getAttachment: () => ({ blob: new Blob(["image"], { type: "image/png" }) }) }
-    });
+    const record = { originalWidth: 640, originalHeight: 160, blob: new Blob(["image"], { type: "image/webp" }) };
+    const tool = new TaskNotesAttachmentTool({ data: attachment, config: { ...session, getPreview: () => record } });
     try {
       tool.render();
       let ready = false;
@@ -425,7 +423,7 @@ describe("Notes image previews", () => {
       await Promise.resolve();
       const [image, download] = block.children[0].children;
       assert.deepEqual([image.width, image.height], [1920, 1080]);
-      assert.equal(decodes, 0);
+      assert.equal(decodes, 1);
       assert.equal(await (await fetch(image.src)).text(), "preview");
       assert.equal(originalReads, 0);
       await download.listeners.get("click")(event);

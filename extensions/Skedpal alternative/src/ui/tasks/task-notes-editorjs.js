@@ -338,6 +338,7 @@ async function initTaskNotesEditor(loadModules, { initialHtml, history, isDestro
     const tools = await loadModules();
     if (isDestroyed()) {return;}
     const data = buildTaskNotesEditorJsDataFromHtml(initialHtml, { editableMarkup: true });
+    config.attachments?.prepareInitialPreviews(data.blocks);
     void history.record(withDefaultNotesBlock(data));
     setEditor(new tools.EditorJS(buildTaskNotesEditorConfig({
       ...config, data, ...tools,
@@ -349,10 +350,25 @@ async function initTaskNotesEditor(loadModules, { initialHtml, history, isDestro
   }
 }
 
-async function waitForNotesLayout(initialization, getEditor, attachments) {
+async function waitForNotesEditor(initialization, getEditor) {
   await initialization;
   await getEditor()?.isReady;
+}
+
+async function waitForNotesLayout(initialization, getEditor, attachments) {
+  await initialization;
+  const editorReady = getEditor()?.isReady;
+  const previewsReady = attachments?.getInitialPreviewsReady();
+  // Editor.js renders its blocks before finishing its idle initialization.
+  await (previewsReady ? Promise.race([previewsReady, editorReady]) : editorReady);
   await attachments?.waitForPreviews();
+}
+
+function buildNotesReadiness(initialization, getEditor, attachments) {
+  return {
+    whenEditorReady: () => waitForNotesEditor(initialization, getEditor),
+    whenLayoutReady: () => waitForNotesLayout(initialization, getEditor, attachments)
+  };
 }
 
 export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange, bubbleEditorKeydown, enableAttachments = false }, loadModules = loadEditorJsModules) {
@@ -428,9 +444,8 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
     return destroyTaskNotesEditor(editorToDestroy, actions.getPendingMutation() ?? getQueuedSave());
   }
   cleanup.flushPendingChanges = async function flushPendingChanges() { clearPendingSaveTimer(); await enqueueSave(editor, notesPreviewVersion); };
-  return Object.assign(cleanup, actions, {
+  return Object.assign(cleanup, actions, buildNotesReadiness(initialization, () => editor, attachments), {
     appendAttachmentBlocks: cleanupAttachmentInput?.appendAttachmentBlocks,
-    whenLayoutReady: () => waitForNotesLayout(initialization, () => editor, attachments),
     fixGrammar: () => fixTaskNotesGrammar({
       holder,
       canApply: () => Boolean(editor?.save) && !destroyed && !clearing && !renderingNormalizedNotes && isGrammarFixEnabled(),

@@ -312,9 +312,12 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-section__body:has(>.task-notes-section__actions){padding-top:var(--size-30px)}")
     );
     assert.ok(
-      css.includes(":is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs{--task-notes-inline-max-height:min(var(--size-360px),45dvh);max-block-size:var(--task-notes-inline-max-height);overflow:auto}")
+      css.includes(":is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs{max-block-size:min(var(--size-360px),45dvh);overflow:auto}")
     );
-    assert.ok(css.includes(".task-notes-section__body:not([data-notes-expanded])>.task-notes-editorjs[data-notes-media-loading]{min-block-size:var(--task-notes-inline-max-height)}"));
+    assert.ok(css.includes(".task-notes-section__body:not([data-notes-expanded])>.task-notes-editorjs[data-notes-media-loading]{block-size:var(--size-35px);overflow:hidden}"));
+    assert.ok(css.includes(".task-details:has(>.task-notes-section>.task-notes-section__body>.task-notes-editorjs[data-notes-media-loading])>.task-details__created-helper{visibility:hidden}"));
+    assert.match(css, /\.task-details\[data-task-details-layout-pending\]\{block-size:0;[^}]*visibility:hidden/);
+    assert.ok(css.includes(".task-details:is([data-task-details-layout-pending],[data-task-details-revealing]){overflow:clip}"));
     assert.ok(
       css.includes(':is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs[data-notes-empty="true"]{scrollbar-width:none}')
     );

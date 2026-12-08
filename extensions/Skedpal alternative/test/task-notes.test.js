@@ -1493,6 +1493,53 @@ describe("task notes", () => {
     }
   });
 
+  it("lays out initial Notes images before the editor finishes background initialization", async () => {
+    const originalElement = global.Element;
+    class FakeBrowserElement {
+      addEventListener() {}
+      removeEventListener() {}
+    }
+    const holder = new FakeBrowserElement();
+    holder.dataset = {};
+    let finishEditor, finishFirst, finishSecond;
+    const editorReady = new Promise((resolve) => {finishEditor = resolve;});
+    const first = new Promise((resolve) => {finishFirst = resolve;});
+    const second = new Promise((resolve) => {finishSecond = resolve;});
+    class PendingEditor {
+      constructor(config) {
+        this.isReady = editorReady;
+        config.tools.attachment.config.trackPreviewLoad(first);
+        config.tools.attachment.config.trackPreviewLoad(second);
+      }
+
+      destroy() {}
+    }
+    const data = { blocks: ["image-a", "image-b"].map((name) => ({
+      type: "attachment", data: { id: `notes-attachment:${name}`, name }
+    })) };
+    global.Element = FakeBrowserElement;
+    try {
+      const cleanup = mountTaskNotesEditorJsWithLoader({
+        holder, task: { id: "notes-preview-first" }, initialHtml: data, enableAttachments: true
+      }, async () => ({ EditorJS: PendingEditor, Header: class {}, EditorjsList: class {}, Code: class {} }));
+      let laidOut = false, enabled = false;
+      const layout = cleanup.whenLayoutReady().then(() => {laidOut = true;});
+      const editor = cleanup.whenEditorReady().then(() => {enabled = true;});
+      finishFirst();
+      await Promise.resolve();
+      assert.equal(laidOut, false);
+      finishSecond();
+      await layout;
+      assert.equal(enabled, false);
+      finishEditor();
+      await editor;
+      assert.equal(enabled, true);
+      cleanup();
+    } finally {
+      global.Element = originalElement;
+    }
+  });
+
   it("destroys an Editor.js instance that becomes ready after its holder closes", async () => {
     const originalElement = global.Element;
     class FakeBrowserElement {}

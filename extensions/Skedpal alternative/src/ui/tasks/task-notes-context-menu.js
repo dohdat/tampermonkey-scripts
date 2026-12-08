@@ -1,6 +1,8 @@
 import { showNotificationBanner } from "../notifications.js";
 import {
   TASK_NOTES_BLOCK_CONTEXT_ACTIONS,
+  TASK_NOTES_BLOCK_CONTEXT_TARGET_SELECTOR,
+  TASK_NOTES_BLOCK_WITH_ID_SELECTOR,
   TASK_NOTES_BULK_ALL_ATTRIBUTE,
   TASK_NOTES_CONTEXT_MENU_OPEN_ATTRIBUTE,
   TASK_NOTES_CONTEXT_MENU_SELECTOR,
@@ -11,6 +13,16 @@ import {
   TASK_NOTES_TEXT_INPUT_SELECTOR
 } from "./task-notes-constants.js";
 import { resolveTaskNotesInlineToolbarPosition } from "./task-notes-toolbar-position.js";
+
+function openClickedBlockSettings(target, getEditor) {
+  const content = target?.closest?.(TASK_NOTES_BLOCK_CONTEXT_TARGET_SELECTOR);
+  const id = content?.closest(TASK_NOTES_BLOCK_WITH_ID_SELECTOR)?.dataset.id;
+  if (!id) {return false;}
+  const editor = getEditor();
+  if (!editor?.toolbar || !editor.caret.setToBlock(id, "start")) {return false;}
+  editor.toolbar.toggleBlockSettings(true);
+  return true;
+}
 
 function findContextSelection(holder, target) {
   const document = holder.ownerDocument;
@@ -135,10 +147,11 @@ export function setupTaskNotesContextMenu(holder, getEditor, { bulk, before, aft
 
   function open(event) {
     const next = findContextSelection(holder, event.target);
-    if (!next) {return;}
+    if (!next && !openClickedBlockSettings(event.target, getEditor)) {return;}
     event.preventDefault();
     event.stopPropagation();
     close();
+    if (!next) {return;}
     mode = { ...next, range: next.range.cloneRange() };
     holder.setAttribute(TASK_NOTES_CONTEXT_MENU_OPEN_ATTRIBUTE, "");
     menu = buildMenu(document, mode);

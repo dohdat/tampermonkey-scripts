@@ -10,9 +10,8 @@ import {
 import { markQuickAddTasksForAnimation } from "./task-add-row-animation.js";
 import { saveQuickAddTaskWithTemplate } from "./task-quick-add-template.js";
 import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
+import { dispatchQuickAddTasksUpdated, refreshQuickAddTaskViews } from "./task-add-row-submit.js";
 import { state } from "../state/page-state.js";
-
-async function noopAsync() {}
 
 async function handleSubsectionInputSubmit(input) {
   const sectionId = input.dataset.subsectionInput || "";
@@ -86,7 +85,7 @@ export async function handleTaskListInputKeydown(event, options = {}) {
   }
 }
 
-export async function handleTaskListInputPaste(event, { refreshTasksFn = noopAsync } = {}) {
+export async function handleTaskListInputPaste(event, { refreshTasksFn } = {}) {
   const input = event.target;
   if (!(input instanceof HTMLElement)) {return;}
   if (!input.matches("[data-add-task-input]")) {return;}
@@ -111,7 +110,19 @@ export async function handleTaskListInputPaste(event, { refreshTasksFn = noopAsy
     taskSnapshot = [...taskSnapshot, ...createdTasks];
   }
   await maybeAutoSortPastedRootTasks(payloads);
-  await refreshTasksFn();
+  const cacheRefreshed = await refreshQuickAddTaskViews(refreshTasksFn);
   collapseAddTaskRowForInput(input);
-  window.dispatchEvent(new Event("skedpal:tasks-updated"));
+  dispatchQuickAddTasksUpdated(cacheRefreshed);
+}
+
+export function registerTaskListInputHandlers(taskList, refreshTasksFn) {
+  const options = { refreshTasksFn };
+  function handleKeydown(event) {return handleTaskListInputKeydown(event, options);}
+  function handlePaste(event) {return handleTaskListInputPaste(event, options);}
+  taskList.addEventListener("keydown", handleKeydown);
+  taskList.addEventListener("paste", handlePaste);
+  return () => {
+    taskList.removeEventListener("keydown", handleKeydown);
+    taskList.removeEventListener("paste", handlePaste);
+  };
 }

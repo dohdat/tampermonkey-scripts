@@ -13,7 +13,7 @@ import { triggerTaskImageDownload } from "./task-image-viewer-helpers.js";
 import { buildTaskNotesImagePreview, loadTaskNotesAttachmentPreview } from "./task-notes-image-preview.js";
 import { setupTaskNotesImageResize } from "./task-notes-image-resize.js";
 import {
-  TASK_NOTES_ATTACHMENT_ANCHOR_SELECTOR, TASK_NOTES_ATTACHMENT_BLOCK_CLASS, TASK_NOTES_ATTACHMENT_FALLBACK_NAME
+  TASK_NOTES_ATTACHMENT_BLOCK_CLASS, TASK_NOTES_ATTACHMENT_FALLBACK_NAME, TASK_NOTES_BLOCK_WITH_ID_SELECTOR
 } from "./task-notes-constants.js";
 import { normalizeTaskNotesAttachment } from "./task-notes-editorjs-data.js";
 
@@ -207,9 +207,9 @@ export class TaskNotesAttachmentTool {
       // Establish the final size from the thumbnail record while the browser decodes its pixels.
       image.width = record.originalWidth;
       image.height = record.originalHeight;
-    } else {
-      await image.decode?.().catch(() => {});
     }
+    // Reveal the Notes layout only once the preview can paint in its final position.
+    await image.decode?.().catch(() => {});
     if (this.element === element) {
       this.cleanupImageResize = setupTaskNotesImageResize(image, this.data.width, this.onResize, record);
     }
@@ -247,6 +247,28 @@ export class TaskNotesAttachmentTool {
 export function createTaskNotesAttachmentSession() {
   const pending = new Map();
   const previewLoads = new Set();
+  let initialPreviewCount = 0, initialPreviewsPending = 0, initialPreviewsReady = null, finishInitialPreviews;
+
+  function prepareInitialPreviews(blocks) {
+    initialPreviewCount = blocks.filter((block) => block.type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE).length;
+    initialPreviewsPending = initialPreviewCount;
+    if (initialPreviewCount) {
+      initialPreviewsReady = new Promise((resolve) => {finishInitialPreviews = resolve;});
+    }
+  }
+
+  function trackPreviewLoad(load) {
+    const initial = initialPreviewCount > 0;
+    if (initial) {initialPreviewCount -= 1;}
+    previewLoads.add(load);
+    function finish() {
+      previewLoads.delete(load);
+      if (!initial) {return;}
+      initialPreviewsPending -= 1;
+      if (!initialPreviewsPending) {finishInitialPreviews();}
+    }
+    void load.then(finish, finish);
+  }
 
   function storeFiles(files) {
     const { records, previews, write } = prepareTaskNotesAttachments(files);
@@ -267,10 +289,9 @@ export function createTaskNotesAttachmentSession() {
       return entry ? await entry.preview ?? entry.record : loadTaskNotesAttachmentPreview(id);
     },
     getPendingWrite: (id) => pending.get(id)?.saved,
-    trackPreviewLoad(load) {
-      previewLoads.add(load);
-      void load.then(() => previewLoads.delete(load));
-    },
+    prepareInitialPreviews,
+    getInitialPreviewsReady: () => initialPreviewsReady,
+    trackPreviewLoad,
     waitForPreviews: () => Promise.allSettled(previewLoads)
   };
 }
@@ -320,7 +341,7 @@ export function setupTaskNotesAttachmentInput(holder, input) {
   const { getEditor, session, canInsert, beforeInsert, onInsert } = input;
   function handleFiles(event) {
     if (event.defaultPrevented || !canInsert()) {return;}
-    const target = event.target?.closest?.(TASK_NOTES_ATTACHMENT_ANCHOR_SELECTOR);
+    const target = event.target?.closest?.(TASK_NOTES_BLOCK_WITH_ID_SELECTOR);
     if (!target && !event.dataTransfer && event.target !== holder) {return;}
     const files = getTaskNotesAttachmentFiles(event.clipboardData ?? event.dataTransfer);
     if (!files.length) {return;}

@@ -137,10 +137,6 @@ AssignCodexSkillToSection(sections, skill, destination) {
     return true
 }
 
-GetCodexSkillHeaderIndex(entry) {
-    return InStr(entry, "section:") = 1 ? SubStr(entry, 9) + 0 : 0
-}
-
 GetCodexSkillDividerId(entry) {
     return RegExMatch(entry, "^tab-divider:([1-9]\d*)(?::(?:[0-9A-F]{4})+)?\z", parts) ? parts1 + 0 : 0
 }
@@ -156,25 +152,11 @@ AddCodexSkillDivider(sections, sectionIndex, afterIndex, title) {
     return divider
 }
 
-GetVisibleCodexSkillEntries(sections, installed, sectionsOnly, search, aliases := "") {
-    if (!sectionsOnly)
-        return GetVisibleCodexSkillTabEntries(sections, installed, 0, search, true, aliases)
-
-    visible := []
-    for index, section in sections {
-        matchesTitle := search = "" || InStr(section.title, search)
-        matchingSkills := GetVisibleCodexSkillTabEntries(sections, installed, index, matchesTitle ? "" : search, search = "", aliases)
-        if (matchesTitle || matchingSkills.Length())
-            visible.Push("section:" index, matchingSkills*)
-    }
-    return visible
-}
-
-GetVisibleCodexSkillTabEntries(sections, installed, index, search, showDividers := true, aliases := "") {
+GetVisibleCodexSkillTabEntries(sections, installed, index, search, aliases := "") {
     visible := []
     entries := index ? sections[index].entries : installed
     for _, entry in entries {
-        if (GetCodexSkillDividerId(entry) ? showDividers && search = ""
+        if (GetCodexSkillDividerId(entry) ? search = ""
             : (search = "" || InStr(entry, search) || InStr(GetCodexSkillAlias(aliases, entry), search))
                 && (!index || FindCodexSkillIndex(installed, entry)))
             visible.Push(entry)
@@ -182,24 +164,12 @@ GetVisibleCodexSkillTabEntries(sections, installed, index, search, showDividers 
     return visible
 }
 
-GetCodexSkillReorderTarget(sections, visible, entry, direction) {
-    if (header := GetCodexSkillHeaderIndex(entry)) {
-        neighbor := header + direction
-        return neighbor >= 1 && neighbor <= sections.Length() ? "section:" neighbor : ""
-    }
-    if (row := FindCodexSkillIndex(visible, entry)) {
-        neighbor := visible[row + direction]
-        if (!GetCodexSkillHeaderIndex(neighbor))
-            return neighbor
-    }
-    return ""
+GetCodexSkillReorderTarget(visible, entry, direction) {
+    row := FindCodexSkillIndex(visible, entry)
+    return row ? visible[row + direction] : ""
 }
 
 ReorderCodexSkillEntry(sections, entry, neighbor) {
-    if (first := GetCodexSkillHeaderIndex(entry)) {
-        MoveCodexSkillSection(sections, first, GetCodexSkillHeaderIndex(neighbor))
-        return
-    }
     sectionIndex := FindCodexSkillEntrySection(sections, entry, first)
     items := sections[sectionIndex].entries
     second := FindCodexSkillIndex(items, neighbor)

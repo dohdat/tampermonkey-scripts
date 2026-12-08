@@ -249,11 +249,13 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, disableInteractions, taskC
     onChecklistTitleChange: (checked) => updateTaskChecklistTitleSetting(task, checked)
   });
   const cleanupControls = mountTaskNotesControls(bodyWrap, { task, editorActions: editorCleanup });
+  let cleanupLoading;
   if (editorCleanup.whenLayoutReady && initialHtml?.blocks?.some((block) => block.type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE)) {
-    showTaskNotesLoading(bodyWrap, holder, editorCleanup.whenLayoutReady);
+    cleanupLoading = showTaskNotesLoading(bodyWrap, holder, editorCleanup);
   }
   return {
     appendAttachmentBlocks: editorCleanup.appendAttachmentBlocks,
+    mediaLayoutReady: cleanupLoading?.ready,
     canReuse(nextTask) {
       const nextNotes = nextTask.notes || "";
       return nextTask.title === task.title && (nextNotes === savedNotes || nextNotes === task.notes);
@@ -267,6 +269,7 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, disableInteractions, taskC
       return () => { holder.scrollTop = scrollTop; };
     },
     cleanup() {
+      cleanupLoading?.();
       cleanupControls();
       titleDeferral.cleanup();
       editorCleanup();

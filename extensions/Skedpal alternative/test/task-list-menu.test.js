@@ -1087,6 +1087,30 @@ describe("task list menu", () => {
     assert.strictEqual(prevented, false);
   });
 
+  it("leaves right-clicks on a Notes image to the Notes editor", () => {
+    const { root, card, menu } = buildTaskMenuDom();
+    installDomStub(root);
+    const notes = new FakeElement("div");
+    notes.setAttribute("data-test-skedpal", "task-notes-editorjs");
+    const image = new FakeElement("img");
+    image.setAttribute("data-test-skedpal", "task-notes-attachment-image");
+    card.appendChild(notes);
+    notes.appendChild(image);
+
+    let prevented = false;
+    const handled = handleTaskContextMenu({
+      target: image,
+      preventDefault() {
+        prevented = true;
+      }
+    });
+
+    assert.strictEqual(handled, false);
+    assert.strictEqual(prevented, false);
+    assert.strictEqual(menu.classList.contains("hidden"), true);
+    assert.strictEqual(state.taskSelectionIds.size, 0);
+  });
+
   it("selects the task and keeps the menu open on right-click", () => {
     const { root, card, hoverGroup, toggle, menu } = buildTaskMenuDom();
     installDomStub(root);

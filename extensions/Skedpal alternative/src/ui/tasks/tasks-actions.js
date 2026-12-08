@@ -583,8 +583,12 @@ export async function handleReschedule(options = {}) {
   }
 }
 
-function handleTasksUpdated() {
+function handleTasksUpdated(event) {
   clearScheduleIssueNotifications();
+  if (event?.detail?.cacheRefreshed) {
+    void updateScheduleSummary().catch((error) => console.warn("Failed to update the schedule summary.", error));
+    return;
+  }
   queueTasksUpdatedRefresh(() => loadTasks({ preserveNotes: true }), updateScheduleSummary, {
     shouldDefer: () => Boolean(state.draggingTaskId)
   });

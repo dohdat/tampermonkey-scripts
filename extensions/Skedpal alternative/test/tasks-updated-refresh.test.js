@@ -12,6 +12,7 @@ const {
   queueTasksUpdatedRefresh,
   resetQueuedTasksUpdatedRefreshForTest
 } = await import("../src/ui/tasks/tasks-updated-refresh.js");
+const { refreshQuickAddTaskViews } = await import("../src/ui/tasks/task-add-row-submit.js");
 
 describe("tasks updated refresh", () => {
   async function flushRefreshWork(originalSetTimeout) {
@@ -22,6 +23,19 @@ describe("tasks updated refresh", () => {
 
   beforeEach(() => {
     resetQueuedTasksUpdatedRefreshForTest();
+  });
+
+  it("leaves the queued refresh available when quick add cannot refresh immediately", async () => {
+    const warn = console.warn;
+    const warnings = [];
+    console.warn = (...args) => warnings.push(args);
+    try {
+      assert.equal(await refreshQuickAddTaskViews(async () => false), false);
+      assert.equal(await refreshQuickAddTaskViews(async () => {throw new Error("Refresh failed");}), false);
+      assert.equal(warnings.length, 1);
+    } finally {
+      console.warn = warn;
+    }
   });
 
   it("runs the queued refresh immediately when timers are unavailable", async () => {

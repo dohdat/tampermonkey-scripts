@@ -3,6 +3,10 @@ import { describe, it } from "mocha";
 
 global.document ??= { querySelectorAll: () => [], querySelector: () => null, getElementById: () => null };
 const { setupTaskNotesContextMenu } = await import("../src/ui/tasks/task-notes-context-menu.js");
+const {
+  TASK_NOTES_BLOCK_CONTEXT_TARGET_SELECTOR, TASK_NOTES_BLOCK_WITH_ID_SELECTOR,
+  TASK_NOTES_REDACTOR_SELECTOR, TASK_NOTES_TEXT_INPUT_SELECTOR
+} = await import("../src/ui/tasks/task-notes-constants.js");
 
 const bounds = { left: 30, right: 65, top: 30, bottom: 48, width: 170, height: 200 };
 
@@ -56,11 +60,21 @@ function mount() {
   document.createElement = element;
   const holder = element();
   const content = holder.appendChild(element());
-  content.closest = () => content;
+  const textBlock = { dataset: { id: "text-block" } };
+  content.closest = (selector) => ({
+    [TASK_NOTES_TEXT_INPUT_SELECTOR]: content,
+    [TASK_NOTES_REDACTOR_SELECTOR]: holder,
+    [TASK_NOTES_BLOCK_CONTEXT_TARGET_SELECTOR]: content,
+    [TASK_NOTES_BLOCK_WITH_ID_SELECTOR]: textBlock
+  })[selector] ?? null;
   const selectionRange = { commonAncestorContainer: content, cloneRange() {return { ...this };}, getBoundingClientRect: () => bounds };
   const calls = [];
   document.execCommand = (name) => {calls.push(name); return true;};
-  const native = { inlineToolbar: { open: () => calls.push("native") } };
+  const native = {
+    inlineToolbar: { open: () => calls.push("native") },
+    caret: { setToBlock: (id, position) => {calls.push([id, position]); return ["image-block", "text-block"].includes(id);} },
+    toolbar: { toggleBlockSettings: (opening) => calls.push(["block settings", opening]) }
+  };
   holder.querySelector = (selector) => ({ click: () => calls.push(selector.match(/data-item-name="([^"]+)/)[1]) });
   const cleanup = setupTaskNotesContextMenu(holder, () => native, {
     before: () => calls.push("before"),
@@ -71,7 +85,7 @@ function mount() {
     return {
       target, button: 2, clientX: 565, clientY: 452,
       preventDefault() {this.prevented = true;},
-      stopPropagation() {},
+      stopPropagation() {this.stopped = true;},
       stopImmediatePropagation() {},
       ...options
     };
@@ -93,9 +107,18 @@ function mount() {
 }
 
 describe("Notes context menu", () => {
-  it("keeps native right-click for caret-only text and restores a text range before editing it", () => {
+  it("opens the block settings for text without a selection", () => {
     const ui = mount();
-    assert.equal(ui.open().prevented, undefined);
+    assert.equal(ui.open({ target: ui.holder }).prevented, undefined);
+    const opened = ui.open();
+    assert.equal(opened.prevented, true);
+    assert.equal(opened.stopped, true);
+    assert.deepEqual(ui.calls, [["text-block", "start"], ["block settings", true]]);
+    ui.cleanup();
+  });
+
+  it("restores a selected text range before editing it", () => {
+    const ui = mount();
     ui.select();
     const press = ui.event(ui.content);
     ui.holder.dispatch("mousedown", press);
@@ -137,6 +160,27 @@ describe("Notes context menu", () => {
     ui.open();
     ui.action("block-delete");
     assert.deepEqual(ui.calls, ["delete blocks"]);
+    ui.cleanup();
+  });
+
+  it("opens the existing block settings for the right-clicked image", () => {
+    const ui = mount();
+    const block = ui.holder.appendChild(ui.document.createElement());
+    const image = block.appendChild(ui.document.createElement("img"));
+    block.dataset.id = "image-block";
+    image.closest = (selector) => ({
+      [TASK_NOTES_BLOCK_CONTEXT_TARGET_SELECTOR]: image,
+      [TASK_NOTES_BLOCK_WITH_ID_SELECTOR]: block
+    })[selector] ?? null;
+
+    const opened = ui.open({ target: image });
+    assert.equal(opened.prevented, true);
+    assert.equal(opened.stopped, true);
+    assert.deepEqual(ui.calls, [["image-block", "start"], ["block settings", true]]);
+
+    block.dataset.id = "removed-image";
+    assert.equal(ui.open({ target: image }).prevented, undefined);
+    assert.deepEqual(ui.calls.at(-1), ["removed-image", "start"]);
     ui.cleanup();
   });
 });

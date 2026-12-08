@@ -1,6 +1,6 @@
 import { TASK_NOTES_MEDIA_LOADING_ATTR } from "./task-notes-constants.js";
 
-export function showTaskNotesLoading(body, holder, whenLayoutReady) {
+export function showTaskNotesLoading(body, holder, { whenLayoutReady, whenEditorReady }) {
   const status = body.ownerDocument.createElement("span");
   status.className = "task-notes-media-status";
   status.setAttribute("data-test-skedpal", "task-notes-media-status");
@@ -8,10 +8,27 @@ export function showTaskNotesLoading(body, holder, whenLayoutReady) {
   status.textContent = "Loading notes…";
   holder.setAttribute(TASK_NOTES_MEDIA_LOADING_ATTR, "");
   body.appendChild(status);
+  let disposed = false;
+  holder.inert = true;
 
-  function settle() {
+  function enableEditor() {
+    if (!disposed) {holder.inert = false;}
+  }
+
+  function clearLoading() {
     holder.removeAttribute(TASK_NOTES_MEDIA_LOADING_ATTR);
     status.remove();
   }
-  void whenLayoutReady().then(settle, settle);
+
+  function settle() {
+    if (!disposed) {clearLoading();}
+  }
+
+  void whenEditorReady().then(enableEditor, enableEditor);
+  const ready = whenLayoutReady().then(settle, settle);
+  function cleanup() {
+    disposed = true;
+    clearLoading();
+  }
+  return Object.assign(cleanup, { ready });
 }

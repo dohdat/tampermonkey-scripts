@@ -37,10 +37,10 @@ import {
   resolveQuickAddContext,
   resolveQuickAddDefaults
 } from "./task-add-row-defaults.js";
-import { persistQuickAddTask } from "./task-add-row-submit.js";
+import { dispatchQuickAddTasksUpdated, persistQuickAddTask } from "./task-add-row-submit.js";
 import { markQuickAddTasksForAnimation, clearQuickAddTasksForAnimation } from "./task-add-row-animation.js"; import { buildParentMap, buildTaskDepthGetter } from "./tasks-render-helpers.js";
 const CLIPBOARD_LINE_REGEX = /\r?\n/; const CLIPBOARD_BULLET_REGEX = /^(?:[-*]|\d+[).])\s+/;
-async function noopAsync() {} function getRowParts(row) {
+function getRowParts(row) {
   if (!row) {return { button: null, input: null, grammarWrap: null, grammarButton: null };}
   return {
     button: row.querySelector?.("[data-add-task-button]") || null,
@@ -409,7 +409,7 @@ export function buildQuickAddTaskPayloadsFromTitles({
   return payloads;
 }
 export async function handleAddTaskInputSubmit(input, {
-  refreshTasksFn = noopAsync,
+  refreshTasksFn,
   saveQuickAddTaskFn = saveQuickAddTaskWithTemplate
 } = {}) { if (!input) {return false;}
   const row = input.closest?.("[data-add-task-row]");
@@ -437,14 +437,14 @@ export async function handleAddTaskInputSubmit(input, {
   markQuickAddTasksForAnimation([payload.id]);
   setAddTaskSavingState(input, true);
   try {
-    const didSave = await persistQuickAddTask(payload, state.tasksCache, { refreshTasksFn, saveQuickAddTaskFn });
-    if (!didSave) {
+    const saved = await persistQuickAddTask(payload, state.tasksCache, { refreshTasksFn, saveQuickAddTaskFn });
+    if (!saved) {
       clearQuickAddTasksForAnimation([payload.id]);
       return false;
     }
     setAddTaskSavingState(input, false);
     collapseAddTaskRowForInput(input);
-    window.dispatchEvent(new Event("skedpal:tasks-updated"));
+    dispatchQuickAddTasksUpdated(saved.cacheRefreshed);
     return true;
   } finally {
     setAddTaskSavingState(input, false);

@@ -406,6 +406,7 @@ function toggleTaskActionMenu(taskId, options = {}) {
 
 export function handleTaskContextMenu(event) {
   if (state.bulkEditActive) {return false;}
+  if (event?.target?.closest?.(TASK_NOTES_INTERACTION_SELECTOR)) {return false;}
   const target = resolveTaskContextMenuTarget(event);
   if (!target) {return false;}
   event.preventDefault?.();

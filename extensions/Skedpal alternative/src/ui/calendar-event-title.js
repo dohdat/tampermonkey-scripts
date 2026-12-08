@@ -87,21 +87,15 @@ function appendTaskTitleIndicators(titleMain, {
   }
 }
 
-function buildCalendarTitleText(text, { hasActionLinks, checklistTitleTask, linkGroup }) {
-  const titleTextNode = document.createElement(linkGroup.length ? "a" : "span");
-  if (linkGroup.length) {
-    titleTextNode.href = linkGroup[0];
-    titleTextNode.target = "_blank";
-    titleTextNode.rel = "noopener noreferrer";
-    markTaskLinkGroup(titleTextNode, linkGroup);
-  }
+function buildCalendarTitleText(text, { hasActionLinks, checklistTitleTask }) {
+  const titleTextNode = document.createElement("span");
   if (checklistTitleTask) {
     renderTaskChecklistTitle(titleTextNode, checklistTitleTask, text);
   } else {
     titleTextNode.textContent = text;
   }
   titleTextNode.className = hasActionLinks
-    ? "calendar-event-title-link calendar-event-title-link-text"
+    ? "calendar-event-title-link-text"
     : "calendar-event-title-text";
   titleTextNode.setAttribute(
     "data-test-skedpal",
@@ -119,8 +113,7 @@ function buildCalendarTitleMain({
   originalTaskTitle,
   titleOverride,
   source,
-  checklistTitleTask,
-  linkGroup
+  checklistTitleTask
 }) {
   const titleMain = document.createElement("span");
   titleMain.className = "calendar-event-title-main";
@@ -131,7 +124,7 @@ function buildCalendarTitleMain({
   if (source === "external") {
     titleMain.appendChild(buildExternalEventIcon());
   }
-  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks, checklistTitleTask, linkGroup }));
+  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks, checklistTitleTask }));
   appendTaskTitleIndicators(titleMain, {
     hasModifiedTimeMap,
     hasNotes,
@@ -243,8 +236,7 @@ export function buildEventTitle(item) {
       originalTaskTitle: item?.event?.originalTaskTitle || "",
       titleOverride: item?.event?.titleOverride || "",
       source,
-      checklistTitleTask,
-      linkGroup
+      checklistTitleTask
     }));
     if (usesActionLayout) {
       const actions = buildCalendarTitleActions(titleMeta, linkGroup);

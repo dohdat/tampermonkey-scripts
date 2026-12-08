@@ -123,6 +123,9 @@ class FakeElement {
     if (selector === "a") {
       return this.tagName === "A";
     }
+    if (selector === ".calendar-event") {
+      return this.classList.contains("calendar-event");
+    }
     if (selector === "[data-task-link-group]") {
       return Boolean(this.dataset.taskLinkGroup);
     }
@@ -319,11 +322,12 @@ describe("task link editor", () => {
     assert.ok(control.classList.contains("hidden"));
   });
 
-  it("opens both links by default from a task title or calendar event link", async () => {
+  it("opens grouped links from the Calendar link icon or Tasks view title", async () => {
     const { setupTaskLinkOpening } = await import("../src/ui/tasks/task-link-opening.js");
     const { buildTaskTitleText } = await import("../src/ui/tasks/task-title-elements.js");
     const { buildEventTitle } = await import("../src/ui/calendar-event-title.js");
     const { buildScheduledEvent } = await import("../src/ui/calendar-helpers.js");
+    const { resolveCalendarEventOpenDecision } = await import("../src/ui/calendar-interaction-routing.js");
     const root = new FakeElement("main");
     const task = {
       title: "Review MRs",
@@ -338,10 +342,15 @@ describe("task link editor", () => {
       start: "2026-12-02T18:00:00Z",
       end: "2026-12-02T18:15:00Z"
     }, 0, new Set());
-    const calendarTitle = root.appendChild(buildEventTitle({ event }));
-    const calendarTitleLink = byTest(calendarTitle, "calendar-event-title-link-text");
+    const calendarBlock = root.appendChild(new FakeElement("div"));
+    calendarBlock.classList.add("calendar-event");
+    const calendarTitle = calendarBlock.appendChild(buildEventTitle({ event }));
+    const calendarTitleText = byTest(calendarTitle, "calendar-event-title-link-text");
     const calendarIconLink = byTest(calendarTitle, "calendar-event-title-link");
-    assert.strictEqual(calendarTitleLink.tagName, "A");
+    const calendarIcon = byTest(calendarTitle, "calendar-event-title-link-icon");
+    assert.strictEqual(calendarTitleText.tagName, "SPAN");
+    assert.strictEqual(calendarTitleText.getAttribute("data-skedpal-tooltip"), undefined);
+    assert.strictEqual(calendarIconLink.getAttribute("data-skedpal-tooltip"), "Open all task links");
     assert.strictEqual(calendarTitle.querySelectorAll("[data-test-skedpal='calendar-event-title-link-icon']").length, 1);
     const ungroupedTitle = root.appendChild(buildEventTitle({
       event: { ...event, link: "https://example.com/\nhttps://second.example/task", openAllLinks: false }
@@ -353,18 +362,28 @@ describe("task link editor", () => {
       { url: "https://second.example/task", active: false }
     ];
 
-    for (const target of [taskLink, calendarTitleLink, calendarIconLink, nativeLink]) {
+    const clicks = [
+      [taskLink, true],
+      [calendarTitleText, false],
+      [calendarIcon, true],
+      [nativeLink, false]
+    ];
+    for (const [target, opensGroup] of clicks) {
+      const previousCount = calls.length;
       const click = {
         target,
         preventDefault() {this.defaultPrevented = true;},
         stopPropagation() {this.stopped = true;}
       };
       root._handlers.click(click);
-      assert.strictEqual(Boolean(click.defaultPrevented), target !== nativeLink);
-      assert.strictEqual(Boolean(click.stopped), target !== nativeLink);
+      assert.strictEqual(Boolean(click.defaultPrevented), opensGroup);
+      assert.strictEqual(Boolean(click.stopped), opensGroup);
+      assert.deepStrictEqual(calls.slice(previousCount), opensGroup ? expectedTabs : []);
     }
+    const routingOptions = { getEventMetaFromBlockFn: () => event };
+    assert.strictEqual(resolveCalendarEventOpenDecision({ target: calendarTitleText }, routingOptions).type, "open-task");
+    assert.strictEqual(resolveCalendarEventOpenDecision({ target: calendarIcon }, routingOptions).type, "ignore");
 
-    assert.deepStrictEqual(calls, [...expectedTabs, ...expectedTabs, ...expectedTabs]);
     cleanup();
     assert.strictEqual(root._handlers.click, undefined);
   });

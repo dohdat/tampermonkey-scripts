@@ -554,7 +554,9 @@ describe("calendar render", () => {
     const linkLabels = ["Open all task links"];
     assert.deepStrictEqual(links.map((link) => link.attributes["aria-label"]), linkLabels);
     assert.deepStrictEqual(links.map((link) => link.attributes["data-skedpal-tooltip"]), linkLabels);
-    assert.strictEqual(findByTestId(title, "calendar-event-title-link-text")[0].tagName, "A");
+    const [titleText] = findByTestId(title, "calendar-event-title-link-text");
+    assert.strictEqual(titleText.tagName, "SPAN");
+    assert.strictEqual(titleText.attributes["data-task-link-group"], undefined);
     assert.ok(links.every((link) => link.target === "_blank" && link.rel === "noopener noreferrer"));
     assert.strictEqual(longRows.length, 0);
     assert.strictEqual(longTitle.parentElement, events[1]);

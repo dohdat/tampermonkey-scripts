@@ -72,8 +72,8 @@ describe("animation styles", () => {
       const completedCards = css.match(/\.(?:task-card|calendar-event)--completed[^{,]*\{[^}]*\}/g) || [];
 
       assert.doesNotMatch(css, /taskComplete(?:CardSettle|CheckPop|Ripple)/);
-      assert.match(css, /\.task-title-text--completed\{[^}]*text-decoration:line-through/);
-      assert.match(css, /\.calendar-event-title--completed\{[^}]*text-decoration:line-through/);
+      assert.match(css, /\.task-title-text--completed\{[^}]*text-decoration:line-through;text-decoration-color:var\(--color-slate-400\);text-decoration-thickness:var\(--size-1px\)/);
+      assert.match(css, /\.calendar-event-title--completed\{[^}]*text-decoration:line-through;text-decoration-color:var\(--color-slate-400\);text-decoration-thickness:var\(--size-1px\)/);
       assert.match(css, /\.task-complete-btn--checked\{/);
       assert.match(css, /\.calendar-event-complete--checked\{/);
       assert.doesNotMatch(completedCards.join("\n"), /\b(?:animation|transform|border[\w-]*|outline[\w-]*|box-shadow):/);
@@ -182,9 +182,11 @@ describe("animation styles", () => {
     assert.match(css, /\.calendar-event\[data-calendar-pattern\] \.calendar-event-pin--active\{color:var\(--color-slate-100\)\}/);
   });
 
-  it("removes the underline from external calendar event titles with action links", () => {
+  it("styles Calendar task titles with links while keeping selection colors", () => {
     const css = readProjectFile("styles", "tailwind.css");
-    assert.ok(css.includes(".calendar-event--external .calendar-event-title-link-text{text-decoration:none}"));
+    assert.match(css, /\.calendar-event-title-link-text\{[^}]*text-decoration:none\}/);
+    assert.match(css, /\.calendar-event--task \.calendar-event-title-link-text\{[^}]*color:var\(--color-lime-300\);text-decoration:underline/);
+    assert.match(css, /\.calendar-event--selected\.calendar-event :is\([^)]*\.calendar-event-title-link-text[^)]*\)\{color:rgb\(var\(--calendar-selection-ink\)\);text-decoration-color:currentColor\}/);
   });
 
   it("keeps resting calendar events flat in light mode", () => {

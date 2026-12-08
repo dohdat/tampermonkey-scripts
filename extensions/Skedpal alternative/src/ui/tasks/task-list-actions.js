@@ -422,7 +422,7 @@ function handleCollapseActions(btn, action) {
           "collapsedFutureTaskZones",
           state.collapsedFutureTaskZones
         );
-        applyFutureStartCollapseDomState(state, action.toggleFutureStartCollapseId || "");
+        applyFutureStartCollapseDomState(state, btn);
       }
     }
   ];

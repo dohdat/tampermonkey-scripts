@@ -66,8 +66,7 @@ function buildTaskCardContext(
   getTaskDepthById,
   hasCollapsedAncestor,
   nameLookups,
-  timeMaps,
-  taskAddAnimationIds
+  timeMaps
 ) {
   const now = new Date();
   const missedTaskRowById = new Map(
@@ -86,7 +85,6 @@ function buildTaskCardContext(
     timeMapById,
     collapsedTasks: state.collapsedTasks,
     expandedTaskDetails: state.expandedTaskDetails,
-    taskAddAnimationIds,
     computeTotalDuration: buildDurationCalculator(childrenByParent),
     getTaskDepthById,
     hasCollapsedAncestor,
@@ -107,7 +105,7 @@ function buildTaskCardContext(
   };
 }
 
-export function buildTaskRenderModel(tasks, timeMaps, options = {}) {
+export function buildTaskRenderModel(tasks, timeMaps) {
   const timeMapById = new Map(timeMaps.map((tm) => [tm.id, normalizeTimeMap(tm)]));
   const baseTasks = tasks.filter((t) => !t.completed);
   const parentById = buildParentMap(tasks);
@@ -127,8 +125,7 @@ export function buildTaskRenderModel(tasks, timeMaps, options = {}) {
     getTaskDepthById,
     hasCollapsedAncestor,
     nameLookups,
-    timeMaps,
-    options.taskAddAnimationIds || new Set()
+    timeMaps
   );
   // A large view can contain many small task zones, each needing the same viewport buffer.
   context.viewportTaskCount = filteredTasks.length;

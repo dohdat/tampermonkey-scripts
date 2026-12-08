@@ -15,6 +15,8 @@ class Frame {
     attributes = new Map();
     classes = new Set();
     dataset = {};
+    style = {};
+    childNodes = [];
     messages = [];
     contentWindow = { postMessage: (data, target) => this.messages.push({ data, target }) };
     classList = { add: name => this.classes.add(name), contains: name => this.classes.has(name), remove: name => this.classes.delete(name) };
@@ -27,6 +29,17 @@ class Frame {
     getAttribute(name) { return this.attributes.get(name); }
     hasAttribute(name) { return this.attributes.has(name); }
     removeAttribute(name) { this.attributes.delete(name); }
+
+    append(child) {
+        child.parentElement = this;
+        this.childNodes.push(child);
+    }
+
+    insertBefore(child, reference) {
+        if (!reference) { this.append(child); return; }
+        child.parentElement = this;
+        this.childNodes.splice(this.childNodes.indexOf(reference), 0, child);
+    }
 
     remove() {
         const parent = this.parentElement;
@@ -171,7 +184,7 @@ test('a failed speculative request falls back to loading on demand', async () =>
 test('requests preload once when playback reaches the minute before trailing credits', () => {
     const video = Object.assign(new EventTarget(), {
         duration: 120, currentTime: 44, playbackRate: 1, paused: false,
-        closest: () => ({ matches: () => false, querySelector: () => video })
+        closest: () => ({ matches: () => false, querySelector: selector => selector === '.jw-media video' ? video : null })
     });
     const player = fixture({ video });
     let preloads = 0;
@@ -182,6 +195,34 @@ test('requests preload once when playback reaches the minute before trailing cre
     player.mediaListeners.get('timeupdate')({ target: video, type: 'timeupdate' });
     player.mediaListeners.get('timeupdate')({ target: video, type: 'timeupdate' });
     assert.equal(preloads, 1);
+});
+
+test('seek markers show the skip ranges and end the Outro before any post-credits scene', () => {
+    const slider = new Frame();
+    const knob = new Frame();
+    slider.append(knob);
+    slider.querySelector = selector => selector === ':scope > .jw-knob' ? knob : null;
+    const player = {
+        matches: () => false,
+        querySelector(selector) {
+            return selector === '.jw-slider-time .jw-slider-container' ? slider : video;
+        }
+    };
+    const video = Object.assign(new EventTarget(), {
+        duration: 100, currentTime: 40, playbackRate: 1, closest: () => player
+    });
+    const { setupNextEpisodePrompt, mediaListeners } = fixture({ video });
+    const prompt = setupNextEpisodePrompt(() => {}, () => {}, { signal: new AbortController().signal });
+    prompt.setPlayback('', { intro: { start: 5, end: 12 }, outro: { start: 85, end: 100 }, post_credits: { start: 95, end: 100 } });
+    const [track] = slider.childNodes;
+    assert.deepEqual(track.childNodes.map(band => [band.getAttribute('aria-label'), band.style.left, band.style.width]), [
+        ['Intro', '5%', '7%'], ['Outro', '85%', '10%']
+    ]);
+    assert.ok(track.childNodes.every(band => band.childNodes.length === 0));
+    mediaListeners.get('timeupdate')({ type: 'timeupdate', target: video });
+    assert.deepEqual(slider.childNodes, [track, knob]);
+    mediaListeners.get('emptied')({ type: 'emptied', target: video });
+    assert.deepEqual(slider.childNodes, [knob]);
 });
 
 test('the embed preloads media without autostarting', () => {
@@ -219,7 +260,7 @@ function introPrompt() {
     const skipButton = {};
     const player = {
         matches: () => false,
-        querySelector: () => video,
+        querySelector: selector => selector === '.jw-media video' ? video : null,
         append(panel) { panel.parentElement = this; }
     };
     const video = Object.assign(new EventTarget(), {
@@ -280,4 +321,42 @@ test('an interrupted intro skip restores any existing test selector', async () =
     lifecycle.abort();
     await flush();
     assert.equal(video.dataset.testSkedpal, 'original-video');
+});
+
+test('intro navigation stays hidden until a post-seek frame and the longer fade-in complete', async () => {
+    const { video, clickSkip } = introPrompt();
+    const animations = [];
+    let presentFrame;
+    video.readyState = 3;
+    video.animate = (frames, options) => {
+        const { promise: finished, resolve: finish } = Promise.withResolvers();
+        const animation = { frames, options, finished, finish, cancel() { this.cancelled = true; } };
+        animations.push(animation);
+        return animation;
+    };
+    video.requestVideoFrameCallback = callback => { presentFrame = callback; return 1; };
+    video.cancelVideoFrameCallback = id => { assert.equal(id, 1); };
+
+    clickSkip();
+    const [fadeOut] = animations;
+    assert.equal(video.dataset.testSkedpal, 'rido-intro-seek');
+    assert.equal(video.currentTime, 6);
+    fadeOut.finish();
+    await flush();
+    assert.equal(video.currentTime, 15);
+    assert.equal(animations.length, 1);
+    assert.equal(fadeOut.cancelled, undefined);
+
+    presentFrame();
+    await flush();
+    const fadeIn = animations[1];
+    assert.equal(fadeIn.frames[0].filter, 'brightness(0)');
+    assert.equal(fadeIn.currentTime, 0);
+    assert.ok(fadeIn.options.duration > fadeOut.options.duration);
+    assert.equal(fadeOut.cancelled, true);
+    assert.equal(video.dataset.testSkedpal, 'rido-intro-seek');
+
+    fadeIn.finish();
+    await flush();
+    assert.equal(video.dataset.testSkedpal, undefined);
 });

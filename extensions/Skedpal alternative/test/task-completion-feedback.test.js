@@ -8,10 +8,7 @@ import {
   triggerTaskCompletionFeedback,
   waitForTaskCompletionFeedback
 } from "../src/ui/tasks/task-completion-feedback.js";
-import {
-  TASK_COMPLETE_FEEDBACK_HOLD_MS,
-  TASK_COMPLETE_FEEDBACK_TITLE_DELAY_MS
-} from "../src/ui/constants.js";
+import { TASK_COMPLETE_FEEDBACK_HOLD_MS } from "../src/ui/constants.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -88,10 +85,6 @@ describe("task completion feedback", () => {
   });
 
   it("updates the clicked task card immediately for completion feedback", () => {
-    const originalMatchMedia = globalThis.matchMedia;
-    const originalSetTimeout = globalThis.setTimeout;
-    let capturedCallback = null;
-    let capturedDelay = null;
     const taskCard = new FakeElement("div");
     taskCard.setAttribute("data-test-skedpal", "task-card");
     const title = new FakeElement("div");
@@ -101,118 +94,24 @@ describe("task completion feedback", () => {
     taskCard.appendChild(title);
     taskCard.appendChild(completeBtn);
 
-    globalThis.matchMedia = () => ({ matches: false });
-    globalThis.setTimeout = (callback, delay) => {
-      capturedCallback = callback;
-      capturedDelay = delay;
-      return 1;
-    };
+    const result = triggerTaskCompletionFeedback(completeBtn);
 
-    try {
-      const result = triggerTaskCompletionFeedback(completeBtn);
-
-      assert.strictEqual(result, true);
-      assert.strictEqual(taskCard.classList.contains("task-card--completed"), true);
-      assert.strictEqual(taskCard.classList.contains("task-card--completing"), true);
-      assert.strictEqual(title.classList.contains("task-title-text--completed"), false);
-      assert.strictEqual(title.classList.contains("task-title-text--completing"), true);
-      assert.strictEqual(completeBtn.classList.contains("task-complete-btn--checked"), true);
-      assert.strictEqual(completeBtn.classList.contains("task-complete-btn--checking"), true);
-      assert.strictEqual(completeBtn.attributes["aria-pressed"], "true");
-      assert.strictEqual(completeBtn.attributes["aria-label"], "Mark incomplete");
-      assert.strictEqual(completeBtn.title, "");
-      assert.strictEqual(completeBtn.attributes["data-skedpal-tooltip"], "Mark incomplete");
-      assert.strictEqual(capturedDelay, TASK_COMPLETE_FEEDBACK_TITLE_DELAY_MS);
-      assert.ok(typeof capturedCallback === "function");
-      assert.ok(completeBtn.innerHTML.length > 0);
-
-      capturedCallback();
-
-      assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
-    } finally {
-      globalThis.matchMedia = originalMatchMedia;
-      globalThis.setTimeout = originalSetTimeout;
-    }
+    assert.strictEqual(result, true);
+    assert.strictEqual(taskCard.classList.contains("task-card--completed"), true);
+    assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
+    assert.strictEqual(completeBtn.classList.contains("task-complete-btn--checked"), true);
+    assert.strictEqual(completeBtn.attributes["aria-pressed"], "true");
+    assert.strictEqual(completeBtn.attributes["aria-label"], "Mark incomplete");
+    assert.strictEqual(completeBtn.title, "");
+    assert.strictEqual(completeBtn.attributes["data-skedpal-tooltip"], "Mark incomplete");
+    assert.ok(completeBtn.innerHTML.length > 0);
   });
 
   it("returns false when no completion button is available", () => {
     assert.strictEqual(triggerTaskCompletionFeedback(null), false);
   });
 
-  it("applies the task strike-through immediately when reduced motion is enabled", () => {
-    const originalMatchMedia = globalThis.matchMedia;
-    const taskCard = new FakeElement("div");
-    taskCard.setAttribute("data-test-skedpal", "task-card");
-    const title = new FakeElement("div");
-    title.setAttribute("data-test-skedpal", "task-title");
-    const completeBtn = new FakeElement("button");
-    taskCard.appendChild(title);
-    taskCard.appendChild(completeBtn);
-
-    globalThis.matchMedia = () => ({ matches: true });
-
-    try {
-      triggerTaskCompletionFeedback(completeBtn);
-
-      assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
-    } finally {
-      globalThis.matchMedia = originalMatchMedia;
-    }
-  });
-
-  it("applies the task strike-through immediately when animations are disabled in settings", () => {
-    const originalDocument = globalThis.document;
-    const originalMatchMedia = globalThis.matchMedia;
-    const taskCard = new FakeElement("div");
-    taskCard.setAttribute("data-test-skedpal", "task-card");
-    const title = new FakeElement("div");
-    title.setAttribute("data-test-skedpal", "task-title");
-    const completeBtn = new FakeElement("button");
-    taskCard.appendChild(title);
-    taskCard.appendChild(completeBtn);
-
-    globalThis.document = {
-      documentElement: {
-        dataset: { animationsEnabled: "false" }
-      }
-    };
-    globalThis.matchMedia = () => ({ matches: false });
-
-    try {
-      triggerTaskCompletionFeedback(completeBtn);
-
-      assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
-    } finally {
-      globalThis.document = originalDocument;
-      globalThis.matchMedia = originalMatchMedia;
-    }
-  });
-
-  it("applies the task strike-through immediately when timers are unavailable", () => {
-    const originalMatchMedia = globalThis.matchMedia;
-    const originalSetTimeout = globalThis.setTimeout;
-    const taskCard = new FakeElement("div");
-    taskCard.setAttribute("data-test-skedpal", "task-card");
-    const title = new FakeElement("div");
-    title.setAttribute("data-test-skedpal", "task-title");
-    const completeBtn = new FakeElement("button");
-    taskCard.appendChild(title);
-    taskCard.appendChild(completeBtn);
-
-    globalThis.matchMedia = () => ({ matches: false });
-    globalThis.setTimeout = undefined;
-
-    try {
-      triggerTaskCompletionFeedback(completeBtn);
-
-      assert.strictEqual(title.classList.contains("task-title-text--completed"), true);
-    } finally {
-      globalThis.matchMedia = originalMatchMedia;
-      globalThis.setTimeout = originalSetTimeout;
-    }
-  });
-
-  it("waits before resolving task completion feedback when animation should finish", async () => {
+  it("holds the completed state briefly before refreshing the view", async () => {
     const originalMatchMedia = globalThis.matchMedia;
     const originalSetTimeout = globalThis.setTimeout;
     let capturedDelay = null;
@@ -286,7 +185,7 @@ describe("task completion feedback", () => {
     }
   });
 
-  it("skips the wait when no task animation was triggered", async () => {
+  it("skips the wait when no completion feedback was shown", async () => {
     const result = await waitForTaskCompletionFeedback(false);
 
     assert.strictEqual(result, false);
@@ -318,11 +217,8 @@ describe("task completion feedback", () => {
 
     assert.strictEqual(result, true);
     assert.strictEqual(eventBlock.classList.contains("calendar-event--completed"), true);
-    assert.strictEqual(eventBlock.classList.contains("calendar-event--completing"), true);
     assert.strictEqual(title.classList.contains("calendar-event-title--completed"), true);
-    assert.strictEqual(title.classList.contains("calendar-event-title--completing"), true);
     assert.strictEqual(completeBtn.classList.contains("calendar-event-complete--checked"), true);
-    assert.strictEqual(completeBtn.classList.contains("calendar-event-complete--checking"), true);
     assert.strictEqual(completeBtn.attributes["aria-pressed"], "true");
     assert.strictEqual(completeBtn.attributes["aria-label"], "Mark incomplete");
     assert.strictEqual(completeBtn.title, "");
@@ -343,7 +239,6 @@ describe("task completion feedback", () => {
 
     assert.strictEqual(result, true);
     assert.strictEqual(titleLink.classList.contains("calendar-event-title--completed"), true);
-    assert.strictEqual(titleLink.classList.contains("calendar-event-title--completing"), true);
   });
 
   it("still updates the button when a calendar event title cannot be found", () => {
@@ -353,7 +248,6 @@ describe("task completion feedback", () => {
 
     assert.strictEqual(result, true);
     assert.strictEqual(completeBtn.classList.contains("calendar-event-complete--checked"), true);
-    assert.strictEqual(completeBtn.classList.contains("calendar-event-complete--checking"), true);
     assert.strictEqual(completeBtn.attributes["aria-pressed"], "true");
     assert.strictEqual(completeBtn.attributes["data-skedpal-tooltip"], "Mark incomplete");
   });

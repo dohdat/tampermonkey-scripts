@@ -51,32 +51,24 @@ class FakeElement {
   removeAttribute(name) {
     delete this.attributes[name];
   }
-}
 
-function findByTestId(root, testId) {
-  if (root?.dataset?.testSkedpal === testId) {return root;}
-  for (const child of root?.children || []) {
-    const match = findByTestId(child, testId);
-    if (match) {return match;}
+  getAttribute(name) {
+    return this.attributes[name];
   }
-  return null;
 }
 
-function buildSeparator(zoneId, futureTaskCount = 2) {
-  const separator = new FakeElement("task-future-start-separator");
-  separator.dataset.toggleFutureStartCollapse = zoneId;
-  const label = new FakeElement("task-future-start-separator-label");
-  label.textContent = "Starts later";
-  const summary = new FakeElement("task-future-start-separator-summary");
-  summary.textContent = futureTaskCount === 1 ? "1 task" : "2 tasks";
-  separator.appendChild(label);
-  separator.appendChild(summary);
-  return separator;
+function buildToggle(zoneId, list) {
+  const toggle = new FakeElement("task-future-start-toggle");
+  toggle.dataset.toggleFutureStartCollapse = zoneId;
+  toggle.setAttribute("aria-controls", "subsection-list");
+  toggle.ownerDocument = { getElementById: (id) => id === "subsection-list" ? list : null };
+  return toggle;
 }
 
-function buildTaskCard(taskId) {
+function buildTaskCard(taskId, startsLater = false) {
   const card = new FakeElement("task-card");
   card.dataset.taskId = taskId;
+  if (startsLater) {card.dataset.taskFutureStartGroup = "true";}
   return card;
 }
 
@@ -91,41 +83,38 @@ describe("future-start collapse DOM sync", () => {
     const zoneId = "section:one|subsection:two";
     const list = new FakeElement("subsection-task-zone");
     const todayCard = buildTaskCard("today");
-    const separator = buildSeparator(zoneId, 2);
-    const futureA = buildTaskCard("future-a");
-    const futureB = buildTaskCard("future-b");
-    const headerContent = [...separator.children];
+    const toggle = buildToggle(zoneId, list);
+    const futureA = buildTaskCard("future-a", true);
+    const futureB = buildTaskCard("future-b", true);
+    const addRow = new FakeElement("task-add-row");
     list.appendChild(todayCard);
-    list.appendChild(separator);
     list.appendChild(futureA);
     list.appendChild(futureB);
-    global.document = {
-      querySelectorAll: () => [separator]
-    };
+    list.appendChild(addRow);
 
     applyFutureStartCollapseDomState({
       collapsedFutureTaskZones: new Set([zoneId]),
       collapsedTasks: new Set(),
       tasksCache: [{ id: "today" }, { id: "future-a" }, { id: "future-b" }],
       tasksTimeMapsCache: []
-    }, zoneId);
+    }, toggle);
 
-    assert.strictEqual(separator.attributes["aria-expanded"], "false");
-    assert.strictEqual(findByTestId(separator, "task-future-start-separator-summary").textContent, "2 tasks");
+    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
     assert.strictEqual(futureA.hidden, true);
     assert.strictEqual(futureA.dataset.taskFutureStartHidden, "true");
     assert.strictEqual(futureB.hidden, true);
     assert.strictEqual(todayCard.hidden, false);
+    assert.strictEqual(addRow.hidden, false);
 
     applyFutureStartCollapseDomState({
       collapsedFutureTaskZones: new Set(),
       collapsedTasks: new Set(),
       tasksCache: [{ id: "today" }, { id: "future-a" }, { id: "future-b" }],
       tasksTimeMapsCache: []
-    }, zoneId);
+    }, toggle);
 
-    assert.strictEqual(separator.attributes["aria-expanded"], "true");
-    assert.deepStrictEqual(separator.children, headerContent);
+    assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+    assert.deepStrictEqual(list.children, [todayCard, futureA, futureB, addRow]);
     assert.strictEqual(futureA.hidden, false);
     assert.strictEqual(futureA.dataset.taskFutureStartHidden, undefined);
     assert.strictEqual(futureB.hidden, false);
@@ -134,63 +123,51 @@ describe("future-start collapse DOM sync", () => {
   it("keeps collapsed descendants hidden when expanding the future-start zone", () => {
     const zoneId = "section:one|subsection:two";
     const list = new FakeElement("subsection-task-zone");
-    const separator = buildSeparator(zoneId, 1);
-    const child = buildTaskCard("child");
+    const toggle = buildToggle(zoneId, list);
+    const child = buildTaskCard("child", true);
     child.hidden = true;
     child.dataset.taskFutureStartHidden = "true";
-    list.appendChild(separator);
     list.appendChild(child);
-    global.document = {
-      querySelectorAll: () => [separator]
-    };
 
     applyFutureStartCollapseDomState({
       collapsedFutureTaskZones: new Set(),
       collapsedTasks: new Set(["parent"]),
       tasksCache: [{ id: "parent" }, { id: "child", subtaskParentId: "parent" }],
       tasksTimeMapsCache: []
-    }, zoneId);
+    }, toggle);
 
     assert.strictEqual(child.hidden, true);
     assert.strictEqual(child.dataset.taskFutureStartHidden, undefined);
     assert.strictEqual(child.dataset.taskCollapsedHidden, "true");
   });
 
-  it("handles separators without task-card siblings", () => {
+  it("updates the header state if the controlled list is missing", () => {
     const zoneId = "section:one|subsection:two";
-    const separator = buildSeparator(zoneId, 1);
-    global.document = {
-      querySelectorAll: () => [separator]
-    };
+    const toggle = buildToggle(zoneId, null);
 
     applyFutureStartCollapseDomState({
       collapsedFutureTaskZones: new Set([zoneId]),
       collapsedTasks: new Set(),
       tasksCache: [],
       tasksTimeMapsCache: []
-    }, zoneId);
+    }, toggle);
 
-    assert.strictEqual(separator.attributes["aria-expanded"], "false");
-    assert.strictEqual(findByTestId(separator, "task-future-start-separator-summary").textContent, "1 task");
+    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
   });
 
-  it("skips malformed separators without replacing content", () => {
+  it("handles a toggle without a controlled list ID", () => {
     const zoneId = "section:one|subsection:two";
-    const separator = new FakeElement("task-future-start-separator");
-    separator.dataset.toggleFutureStartCollapse = zoneId;
-    global.document = {
-      querySelectorAll: () => [separator]
-    };
+    const toggle = new FakeElement("task-future-start-toggle");
+    toggle.dataset.toggleFutureStartCollapse = zoneId;
 
     applyFutureStartCollapseDomState({
       collapsedFutureTaskZones: new Set([zoneId]),
       collapsedTasks: new Set(),
       tasksCache: [],
       tasksTimeMapsCache: []
-    }, zoneId);
+    }, toggle);
 
-    assert.strictEqual(separator.attributes["aria-expanded"], "false");
-    assert.strictEqual(separator.children.length, 0);
+    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
   });
 
   it("handles missing task list DOM", () => {
@@ -202,7 +179,7 @@ describe("future-start collapse DOM sync", () => {
         collapsedTasks: new Set(),
         tasksCache: [],
         tasksTimeMapsCache: []
-      }, "missing")
+      }, null)
     );
   });
 });

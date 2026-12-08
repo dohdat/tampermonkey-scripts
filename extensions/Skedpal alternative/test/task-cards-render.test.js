@@ -46,6 +46,10 @@ class FakeElement {
       this.dataset[key] = value;
     }
   }
+
+  getAttribute(name) {
+    return this.attributes[name];
+  }
 }
 
 function installDomStubs() {
@@ -238,7 +242,7 @@ describe("task cards render", () => {
     assert.strictEqual(container.children[1].dataset.taskId, "t4");
   });
 
-  it("inserts a future-start separator before the first start-from-not-today task", () => {
+  it("puts the Later toggle in the header and links it to the list", () => {
     const OriginalDate = global.Date;
     const fixedNow = new OriginalDate("2026-04-14T12:00:00.000Z");
     global.Date = class extends OriginalDate {
@@ -256,6 +260,7 @@ describe("task cards render", () => {
 
     try {
       const container = new FakeElement();
+      const header = new FakeElement();
       const tasks = [
         {
           id: "t5",
@@ -281,31 +286,24 @@ describe("task cards render", () => {
 
       renderTaskCards(container, tasks, buildContext(tasks), {
         batchSize: 5,
-        showFutureStartSeparator: true,
+        appendFutureStartToggle: (toggle) => header.appendChild(toggle),
         futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1")
       });
 
-      assert.strictEqual(container.children.length, 3);
-      assert.strictEqual(container.children[0].dataset.taskId, "t5");
-      assert.strictEqual(
-        container.children[1].attributes["data-test-skedpal"],
-        "task-future-start-separator"
-      );
-      assert.strictEqual(container.children[1].attributes["aria-expanded"], "true");
-      assert.strictEqual(
-        container.children[1].dataset.toggleFutureStartCollapse,
-        buildFutureTaskZoneId("section-1", "sub-1")
-      );
-      const [label, summary] = container.children[1].children[1].children;
-      assert.strictEqual(label.textContent, "Starts later");
-      assert.strictEqual(summary.textContent, "1 task");
-      assert.strictEqual(container.children[2].dataset.taskId, "t6");
+      assert.deepStrictEqual(container.children.map((card) => card.dataset.taskId), ["t5", "t6"]);
+      assert.strictEqual(container.children[0].dataset.taskFutureStartGroup, undefined);
+      assert.strictEqual(container.children[1].dataset.taskFutureStartGroup, "true");
+      const [toggle] = header.children;
+      assert.strictEqual(toggle.attributes["data-test-skedpal"], "task-future-start-toggle");
+      assert.strictEqual(toggle.attributes["aria-expanded"], "true");
+      assert.strictEqual(toggle.attributes["aria-controls"], container.id);
+      assert.strictEqual(toggle.dataset.toggleFutureStartCollapse, buildFutureTaskZoneId("section-1", "sub-1"));
     } finally {
       global.Date = OriginalDate;
     }
   });
 
-  it("keeps later non-future tasks above the separator", () => {
+  it("keeps active tasks ahead of future-start tasks", () => {
     const container = new FakeElement();
     const tasks = [
       {
@@ -339,23 +337,17 @@ describe("task cards render", () => {
 
     renderTaskCards(container, tasks, buildContext(tasks), {
       batchSize: 5,
-      showFutureStartSeparator: true,
+      appendFutureStartToggle: () => {},
       futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1"),
       now: new Date("2026-04-14T12:00:00.000Z")
     });
 
-    assert.strictEqual(container.children.length, 4);
-    assert.strictEqual(container.children[0].dataset.taskId, "t14");
-    assert.strictEqual(container.children[1].dataset.taskId, "t16");
-    assert.strictEqual(
-      container.children[2].attributes["data-test-skedpal"],
-      "task-future-start-separator"
-    );
-    assert.strictEqual(container.children[3].dataset.taskId, "t15");
+    assert.deepStrictEqual(container.children.map((card) => card.dataset.taskId), ["t14", "t16", "t15"]);
   });
 
-  it("hides future-start tasks when the separator is collapsed", () => {
+  it("hides future-start tasks when the header toggle is collapsed", () => {
     const container = new FakeElement();
+    const header = new FakeElement();
     const tasks = [
       {
         id: "t9",
@@ -379,32 +371,51 @@ describe("task cards render", () => {
 
     renderTaskCards(container, tasks, buildContext(tasks), {
       batchSize: 5,
-      showFutureStartSeparator: true,
+      appendFutureStartToggle: (toggle) => header.appendChild(toggle),
       futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1"),
       futureStartCollapsed: true,
       now: new Date("2026-04-14T12:00:00.000Z")
     });
 
-    assert.strictEqual(container.children[1].attributes["aria-expanded"], "false");
-    assert.strictEqual(
-      container.children[1].children[1].children[1].attributes["data-test-skedpal"],
-      "task-future-start-separator-summary"
-    );
-    const [label, summary] = container.children[1].children[1].children;
-    assert.strictEqual(label.textContent, "Starts later");
-    assert.strictEqual(summary.textContent, "1 task");
-    assert.strictEqual(
-      container.children[1].children[0].attributes["data-test-skedpal"],
-      "task-future-start-separator-icon"
-    );
-    assert.strictEqual(container.children[2].hidden, true);
-    assert.strictEqual(container.children[2].attributes["aria-hidden"], "true");
-    assert.strictEqual(container.children[2].classList.contains("hidden"), true);
-    assert.strictEqual(container.children[2].dataset.taskFutureStartHidden, "true");
+    const [toggle] = header.children;
+    const futureCard = container.children[1];
+    assert.strictEqual(toggle.attributes["aria-expanded"], "false");
+    assert.strictEqual(toggle.attributes["aria-label"], "Later, 1 task");
+    assert.strictEqual(futureCard.hidden, true);
+    assert.strictEqual(futureCard.attributes["aria-hidden"], "true");
+    assert.strictEqual(futureCard.classList.contains("hidden"), true);
+    assert.strictEqual(futureCard.dataset.taskFutureStartHidden, "true");
+  });
+
+  it("honors a header toggle change while future rows are waiting to render", () => {
+    const originalFrame = global.requestAnimationFrame;
+    const pendingFrames = [];
+    const container = new FakeElement();
+    const header = new FakeElement();
+    const tasks = [
+      { id: "active", title: "Active task", order: 1, timeMapIds: [] },
+      { id: "future", title: "Future task", order: 2, timeMapIds: [], startFrom: "2999-01-01" }
+    ];
+    global.requestAnimationFrame = (callback) => pendingFrames.push(callback);
+
+    try {
+      renderTaskCards(container, tasks, buildContext(tasks), {
+        batchSize: 1,
+        appendFutureStartToggle: (toggle) => header.appendChild(toggle)
+      });
+
+      assert.strictEqual(container.children.length, 1);
+      header.children[0].setAttribute("aria-expanded", "false");
+      pendingFrames[0]();
+      assert.strictEqual(container.children[1].dataset.taskFutureStartHidden, "true");
+    } finally {
+      global.requestAnimationFrame = originalFrame;
+    }
   });
 
   it("counts future root task groups without counting their subtasks", () => {
     const container = new FakeElement();
+    const header = new FakeElement();
     const tasks = [
       {
         id: "t-parent-today",
@@ -457,26 +468,23 @@ describe("task cards render", () => {
 
     renderTaskCards(container, tasks, buildContext(tasks), {
       batchSize: 10,
-      showFutureStartSeparator: true,
+      appendFutureStartToggle: (toggle) => header.appendChild(toggle),
       futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1"),
       futureStartCollapsed: true,
       now: new Date("2026-04-14T12:00:00.000Z")
     });
 
-    assert.strictEqual(container.children[1].attributes["aria-expanded"], "false");
-    assert.strictEqual(container.children[1].children[1].children[1].textContent, "2 tasks");
-    assert.strictEqual(container.children[2].dataset.taskId, "t-parent-future");
-    assert.strictEqual(container.children[3].dataset.taskId, "t-child-a");
-    assert.strictEqual(container.children[4].dataset.taskId, "t-child-b");
-    assert.strictEqual(container.children[5].dataset.taskId, "t-second-future");
-    assert.strictEqual(container.children[2].hidden, true);
-    assert.strictEqual(container.children[3].hidden, true);
-    assert.strictEqual(container.children[4].hidden, true);
-    assert.strictEqual(container.children[5].hidden, true);
+    assert.strictEqual(header.children[0].attributes["aria-label"], "Later, 2 tasks");
+    const futureCards = container.children.slice(1);
+    assert.deepStrictEqual(futureCards.map((card) => card.dataset.taskId), [
+      "t-parent-future", "t-child-a", "t-child-b", "t-second-future"
+    ]);
+    assert.ok(futureCards.every((card) => card.hidden && card.dataset.taskFutureStartGroup === "true"));
   });
 
   it("shows the label, task count, and caret when expanded", () => {
     const container = new FakeElement();
+    const header = new FakeElement();
     const tasks = [
       {
         id: "t11",
@@ -509,21 +517,21 @@ describe("task cards render", () => {
 
     renderTaskCards(container, tasks, buildContext(tasks), {
       batchSize: 5,
-      showFutureStartSeparator: true,
+      appendFutureStartToggle: (toggle) => header.appendChild(toggle),
       futureStartZoneId: buildFutureTaskZoneId("section-1", "sub-1"),
       now: new Date("2026-04-14T12:00:00.000Z")
     });
 
-    const [caret, text] = container.children[1].children;
-    const [label, summary] = text.children;
-    assert.strictEqual(caret.attributes["data-test-skedpal"], "task-future-start-separator-icon");
+    const [label, summary, caret] = header.children[0].children;
+    assert.strictEqual(caret.attributes["data-test-skedpal"], "task-future-start-toggle-icon");
     assert.strictEqual(caret.attributes["aria-hidden"], "true");
-    assert.strictEqual(label.textContent, "Starts later");
-    assert.strictEqual(summary.textContent, "2 tasks");
+    assert.strictEqual(label.textContent, "Later");
+    assert.strictEqual(summary.textContent, "· 2");
   });
 
-  it("skips the separator when every task starts later", () => {
+  it("skips the header toggle when every task starts later", () => {
     const container = new FakeElement();
+    const header = new FakeElement();
     const tasks = [
       {
         id: "t7",
@@ -547,11 +555,12 @@ describe("task cards render", () => {
 
     renderTaskCards(container, tasks, buildContext(tasks), {
       batchSize: 5,
-      showFutureStartSeparator: true,
+      appendFutureStartToggle: (toggle) => header.appendChild(toggle),
       now: new Date("2026-04-14T12:00:00.000Z")
     });
 
     assert.strictEqual(container.children.length, 2);
+    assert.deepStrictEqual(header.children, []);
     assert.strictEqual(container.children[0].dataset.taskId, "t7");
     assert.strictEqual(container.children[1].dataset.taskId, "t8");
   });

@@ -6,7 +6,7 @@ import {
   FORTY,
   INDEX_NOT_FOUND,
   TWO,
-  TASK_FUTURE_START_SEPARATOR_TEST_ID,
+  TASK_FUTURE_START_TOGGLE_TEST_ID,
   TASK_FUTURE_START_SECTION_LABEL,
   caretDownIconSvg
 } from "../constants.js";
@@ -63,63 +63,50 @@ function renderDisclosureTaskCard(task, context, collapsed, startsLater, viewpor
   return card;
 }
 
-function buildFutureTaskSeparator(zoneId, futureTaskCount, isCollapsed) {
-  const separator = document.createElement("button");
-  separator.type = "button";
-  separator.className = "task-future-start-separator";
-  separator.dataset.toggleFutureStartCollapse = zoneId || "";
-  separator.setAttribute("data-test-skedpal", TASK_FUTURE_START_SEPARATOR_TEST_ID);
-  separator.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+function buildFutureTaskToggle(zoneId, listId, futureTaskCount, isCollapsed) {
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "task-future-start-toggle";
+  toggle.dataset.toggleFutureStartCollapse = zoneId;
+  toggle.setAttribute("data-test-skedpal", TASK_FUTURE_START_TOGGLE_TEST_ID);
+  toggle.setAttribute("aria-controls", listId);
+  toggle.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+  toggle.setAttribute("aria-label", `${TASK_FUTURE_START_SECTION_LABEL}, ${futureTaskCount} task${futureTaskCount === 1 ? "" : "s"}`);
 
   const icon = document.createElement("span");
-  icon.className = "task-future-start-separator__icon";
+  icon.className = "task-future-start-toggle__icon";
   icon.setAttribute("aria-hidden", "true");
-  icon.setAttribute("data-test-skedpal", "task-future-start-separator-icon");
+  icon.setAttribute("data-test-skedpal", "task-future-start-toggle-icon");
   icon.innerHTML = caretDownIconSvg;
 
   const label = document.createElement("span");
-  label.setAttribute("data-test-skedpal", "task-future-start-separator-label");
+  label.setAttribute("data-test-skedpal", "task-future-start-toggle-label");
   label.textContent = TASK_FUTURE_START_SECTION_LABEL;
 
   const summary = document.createElement("span");
-  summary.className = "task-future-start-separator__summary";
-  summary.setAttribute("data-test-skedpal", "task-future-start-separator-summary");
-  summary.textContent = `${futureTaskCount} task${futureTaskCount === 1 ? "" : "s"}`;
+  summary.className = "task-future-start-toggle__summary";
+  summary.setAttribute("data-test-skedpal", "task-future-start-toggle-summary");
+  summary.textContent = `· ${futureTaskCount}`;
 
-  const text = document.createElement("span");
-  text.className = "task-future-start-separator__text";
-  text.setAttribute("data-test-skedpal", "task-future-start-separator-text");
-  text.appendChild(label);
-  text.appendChild(summary);
-  separator.appendChild(icon);
-  separator.appendChild(text);
-  return separator;
+  toggle.appendChild(label);
+  toggle.appendChild(summary);
+  toggle.appendChild(icon);
+  return toggle;
 }
 
 function appendRenderedTaskBatch(
   target,
   tasks,
   context,
-  separatorIndex = INDEX_NOT_FOUND,
-  offset = 0,
-  options = {}
+  separatorIndex,
+  offset,
+  { futureStartCollapsed, viewportRows }
 ) {
-  const {
-    futureStartZoneId = "",
-    futureStartCollapsed = false,
-    futureTaskCount = 0,
-    viewportRows
-  } = options;
   tasks.forEach((task, batchIndex) => {
-    const taskIndex = offset + batchIndex;
-    if (separatorIndex === taskIndex) {
-      target.appendChild(
-        buildFutureTaskSeparator(futureStartZoneId, futureTaskCount, futureStartCollapsed)
-      );
-    }
+    const isFutureGroup = separatorIndex > 0 && offset + batchIndex >= separatorIndex;
     const collapsed = context?.hasCollapsedAncestor?.(task.id);
-    const startsLater = separatorIndex !== INDEX_NOT_FOUND && taskIndex >= separatorIndex && futureStartCollapsed;
-    const card = renderDisclosureTaskCard(task, context, collapsed, startsLater, viewportRows);
+    const card = renderDisclosureTaskCard(task, context, collapsed, isFutureGroup && futureStartCollapsed, viewportRows);
+    if (isFutureGroup) {card.dataset.taskFutureStartGroup = "true";}
     target.appendChild(card);
   });
 }
@@ -130,7 +117,7 @@ export function renderTaskCards(container, tasks, context, options = {}) {
     batchSize = FORTY,
     onComplete,
     shouldCancel,
-    showFutureStartSeparator = false,
+    appendFutureStartToggle,
     now = new Date(),
     futureStartZoneId = "",
     futureStartCollapsed = false
@@ -140,24 +127,29 @@ export function renderTaskCards(container, tasks, context, options = {}) {
     return;
   }
   const cancelCheck = typeof shouldCancel === "function" ? shouldCancel : null;
-  const partition = showFutureStartSeparator
+  const partition = appendFutureStartToggle
     ? partitionTasksByFutureStart(hierarchySorted, now)
     : {
       orderedTasks: hierarchySorted,
       separatorIndex: INDEX_NOT_FOUND,
       futureTaskCount: 0
     };
-  const separatorIndex = partition.separatorIndex > 0
-    ? partition.separatorIndex
-    : INDEX_NOT_FOUND;
+  const { separatorIndex } = partition;
+  let futureStartToggle;
+  if (separatorIndex > 0) {
+    container.id = `${TASK_FUTURE_START_TOGGLE_TEST_ID}-${encodeURIComponent(futureStartZoneId)}`;
+    futureStartToggle = buildFutureTaskToggle(futureStartZoneId, container.id, partition.futureTaskCount, futureStartCollapsed);
+    appendFutureStartToggle(futureStartToggle);
+  }
   const viewportRows = shouldUseTaskViewportRows(context?.viewportTaskCount ?? partition.orderedTasks.length);
-  if (partition.orderedTasks.length <= batchSize || context?.renderViewportRowsImmediately) {
-    appendRenderedTaskBatch(container, partition.orderedTasks, context, separatorIndex, 0, {
-      futureStartZoneId,
-      futureStartCollapsed,
-      futureTaskCount: partition.futureTaskCount,
+  function appendBatch(target, tasks, offset) {
+    appendRenderedTaskBatch(target, tasks, context, separatorIndex, offset, {
+      futureStartCollapsed: futureStartToggle?.getAttribute("aria-expanded") === "false",
       viewportRows
     });
+  }
+  if (partition.orderedTasks.length <= batchSize || context?.renderViewportRowsImmediately) {
+    appendBatch(container, partition.orderedTasks, 0);
     onComplete?.();
     return;
   }
@@ -168,12 +160,7 @@ export function renderTaskCards(container, tasks, context, options = {}) {
     shouldCancel: cancelCheck,
     renderBatch: (batch) => {
       const fragment = document.createDocumentFragment();
-      appendRenderedTaskBatch(fragment, batch, context, separatorIndex, renderedCount, {
-        futureStartZoneId,
-        futureStartCollapsed,
-        futureTaskCount: partition.futureTaskCount,
-        viewportRows
-      });
+      appendBatch(fragment, batch, renderedCount);
       renderedCount += batch.length;
       container.appendChild(fragment);
     },

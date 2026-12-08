@@ -38,7 +38,7 @@ import {
   resolveQuickAddDefaults
 } from "./task-add-row-defaults.js";
 import { dispatchQuickAddTasksUpdated, persistQuickAddTask } from "./task-add-row-submit.js";
-import { markQuickAddTasksForAnimation, clearQuickAddTasksForAnimation } from "./task-add-row-animation.js"; import { buildParentMap, buildTaskDepthGetter } from "./tasks-render-helpers.js";
+import { buildParentMap, buildTaskDepthGetter } from "./tasks-render-helpers.js";
 const CLIPBOARD_LINE_REGEX = /\r?\n/; const CLIPBOARD_BULLET_REGEX = /^(?:[-*]|\d+[).])\s+/;
 function getRowParts(row) {
   if (!row) {return { button: null, input: null, grammarWrap: null, grammarButton: null };}
@@ -434,14 +434,10 @@ export async function handleAddTaskInputSubmit(input, {
     parentTask,
     titleLiterals: literals
   });
-  markQuickAddTasksForAnimation([payload.id]);
   setAddTaskSavingState(input, true);
   try {
     const saved = await persistQuickAddTask(payload, state.tasksCache, { refreshTasksFn, saveQuickAddTaskFn });
-    if (!saved) {
-      clearQuickAddTasksForAnimation([payload.id]);
-      return false;
-    }
+    if (!saved) {return false;}
     setAddTaskSavingState(input, false);
     collapseAddTaskRowForInput(input);
     dispatchQuickAddTasksUpdated(saved.cacheRefreshed);

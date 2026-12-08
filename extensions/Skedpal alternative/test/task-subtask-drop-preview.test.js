@@ -252,25 +252,6 @@ class FakeAddTaskRow {
   }
 }
 
-class FakeFutureStartSeparator {
-  constructor(rect = { top: 100 }) {
-    this.attributes = { "data-test-skedpal": "task-future-start-separator" };
-    this.rect = rect;
-  }
-
-  closest(selector) {
-    return selector.includes('[data-test-skedpal="task-future-start-separator"]') ? this : null;
-  }
-
-  getAttribute(name) {
-    return this.attributes[name] || null;
-  }
-
-  getBoundingClientRect() {
-    return this.rect;
-  }
-}
-
 const originalTasksCache = state.tasksCache;
 const originalSelectionIds = state.taskSelectionIds;
 const originalTaskList = domRefs.taskList;
@@ -941,10 +922,9 @@ describe("task subtask drop preview", () => {
     const originalDocument = global.document;
     const dragged = new FakeTaskCard("dragged");
     const target = new FakeTaskCard("future-target", { top: 120, height: 80 });
-    const separator = new FakeFutureStartSeparator({ top: 100 });
     const zone = new FakeTaskZone({ dropSection: "section-1" });
-    zone.children = [separator, target];
-    target.previousElementSibling = separator;
+    zone.children = [target];
+    target.dataset.taskFutureStartGroup = "true";
     target.closest = buildTaskCardClosest(target, zone);
     state.tasksCache = [
       { id: "dragged" },
@@ -972,10 +952,9 @@ describe("task subtask drop preview", () => {
     const originalDocument = global.document;
     const dragged = new FakeTaskCard("future-dragged");
     const target = new FakeTaskCard("future-target", { top: 120, height: 80 });
-    const separator = new FakeFutureStartSeparator({ top: 100 });
     const zone = new FakeTaskZone({ dropSection: "section-1" });
-    zone.children = [separator, target];
-    target.previousElementSibling = separator;
+    zone.children = [target];
+    target.dataset.taskFutureStartGroup = "true";
     target.closest = buildTaskCardClosest(target, zone);
     state.tasksCache = [
       { id: "future-dragged", startFrom: "2999-01-01" },
@@ -1303,20 +1282,19 @@ describe("task subtask drop preview", () => {
     }
   });
 
-  it("shows the bottom add-task reorder line below a future-start separator", () => {
+  it("shows the bottom add-task reorder line below future tasks", () => {
     const originalDocument = global.document;
     const dragged = new FakeTaskCard("dragged");
     const first = new FakeTaskCard("first", { top: 20, height: 40 });
     const addRow = new FakeAddTaskRow();
-    const separator = new FakeFutureStartSeparator({ top: 120 });
     const future = new FakeTaskCard("future", { top: 150, height: 40 });
+    future.dataset.taskFutureStartGroup = "true";
     const zone = new FakeTaskZone({ dropSection: "section-1" });
     const wrapper = new FakeTaskZoneWrapper(zone);
     const outside = { closest: () => null };
-    zone.children = [first, addRow, separator, future];
-    first.nextElementSibling = addRow;
-    addRow.nextElementSibling = separator;
-    separator.nextElementSibling = future;
+    zone.children = [first, future, addRow];
+    first.nextElementSibling = future;
+    future.nextElementSibling = addRow;
     zone.getBoundingClientRect = () => ({ top: 20, bottom: 200, height: 180 });
     state.tasksCache = [
       { id: "dragged" },

@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.24
+ // @version      5.27
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -128,6 +128,7 @@
          let dbPromise;
          let active;
          let cacheTrack;
+         let cacheBuffer;
          const lifecycle = new AbortController();
          const listeners = { capture: true, signal: lifecycle.signal };
 
@@ -173,6 +174,7 @@
          function removeCacheTrack() {
              cacheTrack?.remove();
              cacheTrack = undefined;
+             cacheBuffer = undefined;
          }
 
          function render(session, video) {
@@ -193,8 +195,9 @@
              const videoRanges = cachedRanges(main, session.saved);
              const ranges = audio ? intersectRanges(videoRanges, cachedRanges(audio, session.saved)) : videoRanges;
              const rail = seekTrack.querySelector(':scope > .jw-rail') || seekTrack;
-             const nativeFill = [':scope > .jw-progress', ':scope > .jw-buffer'].map(selector => {
-                 const width = seekTrack.querySelector(selector)?.style.width;
+             const nativeBuffer = seekTrack.querySelector(':scope > .jw-buffer');
+             const nativeFill = [seekTrack.querySelector(':scope > .jw-progress'), nativeBuffer].map(element => {
+                 const width = element?.style.width;
                  return width?.endsWith('%') ? duration * parseFloat(width) / 100 : 0;
              });
              const visibleFrom = Math.max(video.currentTime + bufferedAhead(video), ...nativeFill);
@@ -216,6 +219,17 @@
                  cacheTrack.setAttribute('role', 'img');
                  cacheTrack.setAttribute('aria-label', 'Video cached on disk');
                  rail.append(cacheTrack);
+             }
+             if (nativeBuffer !== cacheBuffer) {
+                 cacheBuffer = nativeBuffer;
+                 const style = nativeBuffer && getComputedStyle(nativeBuffer);
+                 if (style?.backgroundColor && style.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+                     cacheTrack.style.setProperty('--tm-rido-cache-color', style.backgroundColor);
+                     cacheTrack.style.opacity = style.opacity;
+                 } else {
+                     cacheTrack.style.removeProperty('--tm-rido-cache-color');
+                     cacheTrack.style.removeProperty('opacity');
+                 }
              }
              const fill = 'linear-gradient(to right, ' + stops.join(', ') + ')';
              if (cacheTrack.style.getPropertyValue('--tm-rido-cache-fill') !== fill) {
@@ -816,6 +830,8 @@
      const PRELOADED_FRAME_CLASS = 'tm-rido-preloaded-frame';
      const AUTO_SEGMENT_DELAY_SECONDS = 3;
      const PLAYBACK_FADE_MS = 180;
+     const INTRO_FADE_IN_MS = 450;
+     const INTRO_FRAME_TIMEOUT_MS = 150;
      const EPISODE_LANDSCAPE_VIEWPORT = '(orientation: landscape)';
      const FIREFOX_LANDSCAPE_RETRY_MS = 300;
      const AUTOPLAY_TIMEOUT_MS = 15000;
@@ -828,7 +844,9 @@
      const CREDIT_RUNTIME_TOLERANCE = 12;
      const TRAILING_CREDITS_TOLERANCE = 3;
      const SKIP_SEGMENT_TYPES = ['intro', 'outro', 'post_credits'];
-     const NEXT_EPISODE_EVENTS = ['timeupdate', 'playing', 'pause', 'seeking', 'seeked', 'ratechange', 'durationchange', 'emptied', 'ended'];
+     const SEEK_SEGMENT_LABELS = { intro: 'Intro', outro: 'Outro' };
+     const NEXT_EPISODE_EVENTS = ['loadedmetadata', 'loadeddata', 'timeupdate', 'playing', 'pause',
+         'seeking', 'seeked', 'ratechange', 'durationchange', 'emptied', 'ended'];
      const EPISODE_BUTTONS = {
          previous: { label: 'Previous episode', icon: 'M2 4h3v16H2z M22 4 8 12l14 8z' },
          next: { label: 'Next episode', icon: 'M19 4h3v16h-3z M2 4l14 8-14 8z' }
@@ -1251,14 +1269,19 @@
                  button.tm-rido-cover-button { min-width:44px; min-height:44px; }
              }
              .jwplayer .tm-rido-cache-track {
-                 --tm-rido-cache-color:rgb(244 198 78 / .5);
+                 --tm-rido-cache-color:rgb(242 242 242 / .5);
                  position:absolute; inset:0; pointer-events:none;
                  background-image:var(--tm-rido-cache-fill);
              }
-             .jwplayer .jw-slider-container > .tm-rido-cache-track {
+             .jwplayer .jw-slider-container > :is(.tm-rido-cache-track, .tm-rido-seek-segments) {
                  top:50%; bottom:auto; height:5px; transform:translateY(-50%);
              }
              .jwplayer.jw-flag-ads .tm-rido-cache-track { display:none; }
+             .jwplayer .tm-rido-seek-segments { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+             .jwplayer .tm-rido-seek-segment {
+                 position:absolute; inset-block:0; min-width:2px; background:#ffd35a;
+             }
+             .jwplayer:is(.jw-flag-ads, .jw-state-error) .tm-rido-seek-segments { display:none; }
              .jwplayer .jw-display-controls:has(> .tm-rido-center-button) {
                  display:inline-flex; align-items:center; gap:.5rem;
              }
@@ -1266,7 +1289,8 @@
                  float:none; margin-inline:0;
              }
              .jwplayer .jw-display-controls:has(> .tm-rido-center-button) > .jw-display-icon-next { display:none !important; }
-             .jwplayer:has(video[data-test-skedpal="${INTRO_SEEK_TEST_ID}"]) .jw-svg-icon-buffer {
+             .jwplayer:has(video[data-test-skedpal="${INTRO_SEEK_TEST_ID}"])
+                 :is(.jw-svg-icon-buffer, .tm-rido-episode-button, .jw-display-icon-next) {
                  visibility:hidden !important;
              }
              .jwplayer button.tm-rido-center-button {
@@ -1406,19 +1430,22 @@
          return result;
      }
 
-     function fadePlayback(element, from, to) {
+     function fadePlayback(element, from, to, duration = PLAYBACK_FADE_MS) {
          if (!element?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
          try {
              return element.animate(
                  [{ filter: 'brightness(' + from + ')' }, { filter: 'brightness(' + to + ')' }],
-                 { duration: PLAYBACK_FADE_MS, easing: 'ease-in-out', fill: 'both' }
+                 { duration, easing: 'ease-in-out', fill: 'both' }
              );
          } catch { return null; }
      }
 
-     function fadePlaybackIn(element) {
-         const animation = fadePlayback(element, 0, 1);
-         animation?.finished.then(() => animation.cancel(), () => {});
+     function fadePlaybackIn(element, duration) {
+         const animation = fadePlayback(element, 0, 1, duration);
+         if (animation) {
+             animation.currentTime = 0;
+             animation.finished.then(() => animation.cancel(), () => {});
+         }
          return animation;
      }
 
@@ -1442,11 +1469,28 @@
          });
      }
 
+     function waitForIntroFrame(video, signal) {
+         if (!video.requestVideoFrameCallback || video.paused || video.seeking || signal.aborted ||
+             video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) return;
+         return new Promise(resolve => {
+             const id = video.requestVideoFrameCallback(finish);
+             const timeout = setTimeout(finish, INTRO_FRAME_TIMEOUT_MS);
+             signal.addEventListener('abort', finish, { once: true });
+             function finish() {
+                 video.cancelVideoFrameCallback(id);
+                 clearTimeout(timeout);
+                 signal.removeEventListener('abort', finish);
+                 resolve();
+             }
+         });
+     }
+
      function setupNextEpisodePrompt(advance, preload, options) {
          let label = '', community, panel, seconds, details, cancel;
          let skipPanel, skipTitle, skipButton, keepButton, skipTarget, skipClock;
          let skipInProgress = false, skipAnimation;
          let dismissed = false, advanced = false, creditAdvanceAt, preloadRequested = false;
+         let seekSegments, seekSegmentSignature;
          const watchedSegments = new Set();
          const skippedSegments = new Set();
 
@@ -1454,6 +1498,38 @@
              if (panel) panel.hidden = true;
              if (skipPanel) skipPanel.hidden = true;
              skipTarget = null;
+         }
+
+         function clearSeekSegments() {
+             seekSegments?.remove();
+             seekSegments = undefined;
+         }
+
+         function renderSeekSegments(player, duration, { intro, outro }) {
+             const slider = $('.jw-slider-time .jw-slider-container', player);
+             if (!slider || (!intro && !outro)) {
+                 clearSeekSegments();
+                 return;
+             }
+             const signature = [duration, intro?.start, intro?.end, outro?.start, outro?.end].join('/');
+             if (seekSegments?.parentElement === slider && seekSegmentSignature === signature) return;
+             clearSeekSegments();
+             seekSegmentSignature = signature;
+             seekSegments = document.createElement('div');
+             seekSegments.className = 'tm-rido-seek-segments';
+             seekSegments.dataset.testSkedpal = 'rido-seek-segments';
+             for (const [type, range] of Object.entries({ intro, outro })) {
+                 if (!range) continue;
+                 const band = document.createElement('span');
+                 band.className = 'tm-rido-seek-segment';
+                 band.dataset.testSkedpal = 'rido-seek-' + type;
+                 band.style.left = 100 * range.start / duration + '%';
+                 band.style.width = 100 * (range.end - range.start) / duration + '%';
+                 band.setAttribute('role', 'img');
+                 band.setAttribute('aria-label', SEEK_SEGMENT_LABELS[type]);
+                 seekSegments.append(band);
+             }
+             slider.insertBefore(seekSegments, $(':scope > .jw-knob', slider));
          }
 
          function goNext(automatic) {
@@ -1500,23 +1576,24 @@
              let fadeOut;
              let previousTestId;
              try {
+                 if (intro) {
+                     previousTestId = video.getAttribute('data-test-skedpal');
+                     video.dataset.testSkedpal = INTRO_SEEK_TEST_ID;
+                 }
                  fadeOut = fadePlayback(video, 1, 0);
                  skipAnimation = fadeOut;
                  await fadeOut?.finished;
                  if (options.signal.aborted || !video.isConnected || video.currentSrc !== src || video.seeking ||
                      video.currentTime < start || video.currentTime >= end || (automatic && video.paused)) return;
-                 if (intro) {
-                     previousTestId = video.getAttribute('data-test-skedpal');
-                     video.dataset.testSkedpal = INTRO_SEEK_TEST_ID;
-                 }
                  video.currentTime = end;
                  skippedSegments.add(type);
                  if (intro || fadeOut) await waitForPlaybackSeek(video, options.signal);
+                 if (intro && fadeOut) await waitForIntroFrame(video, options.signal);
              } catch (error) {
                  if (!options.signal.aborted) console.debug('RidoMovie segment skip interrupted', error);
              } finally {
                  if (fadeOut && !options.signal.aborted && video.isConnected) {
-                     skipAnimation = fadePlaybackIn(video);
+                     skipAnimation = fadePlaybackIn(video, intro ? INTRO_FADE_IN_MS : PLAYBACK_FADE_MS);
                      fadeOut.cancel();
                      await skipAnimation?.finished.catch(() => {});
                  } else {
@@ -1612,17 +1689,25 @@
              const player = current.closest('.jwplayer');
              if (!player) return;
              if (player.matches('.jw-flag-ads, .jw-state-error')) {
+                 clearSeekSegments();
                  hide();
                  return;
              }
              if (current !== ($('.jw-media video', player) || $('video', player))) return;
              const position = current.currentTime;
              const duration = current.duration;
-             if (advanced || eventType === 'emptied' || !Number.isFinite(duration) || duration <= 0 || current.seeking || current.loop) {
+             if (eventType === 'emptied' || !Number.isFinite(duration) || duration <= 0 || current.loop) {
                  if (eventType === 'emptied') {
                      creditAdvanceAt = undefined;
                      skipClock = undefined;
                  }
+                 clearSeekSegments();
+                 hide();
+                 return;
+             }
+             const segments = playbackSegments(current, community);
+             renderSeekSegments(player, duration, segments);
+             if (advanced || current.seeking) {
                  hide();
                  return;
              }
@@ -1632,7 +1717,7 @@
                  return;
              }
 
-             const { intro, outro, post_credits: post } = playbackSegments(current, community);
+             const { intro, outro, post_credits: post } = segments;
              const inside = range => range && position >= range.start && position < range.end;
              const trailingCredits = outro && duration - outro.end <= TRAILING_CREDITS_TOLERANCE &&
                  (!post || post.start < outro.start);
@@ -1696,6 +1781,7 @@
                  skipAnimation?.cancel();
                  panel?.remove();
                  skipPanel?.remove();
+                 clearSeekSegments();
              }
          };
      }

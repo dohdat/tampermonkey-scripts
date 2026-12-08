@@ -10,7 +10,6 @@ import { destroyTaskSortables, setupTaskSortables } from "./tasks-sortable.js";
 import { destroySectionSortables, setupSectionSortables } from "../sections-sortable.js";
 import { destroyTaskVirtualizers, initializeTaskVirtualizers } from "./task-virtualization.js";
 import { buildAddTaskRow } from "./task-add-row.js";
-import { clearQuickAddTasksForAnimation } from "./task-add-row-animation.js";
 import { buildSubsectionZone } from "./task-subsection-zone.js";
 import { destroySubsectionActionViewport, registerSubsectionActionViewport } from "./task-subsection-action-viewport.js";
 import { buildZoomTaskZone } from "./tasks-zoom-zone.js";
@@ -273,7 +272,7 @@ function buildSubsectionHeader(sub, section, isNoSection, options = {}) {
     holdSubsection, section.id, isNoSection, { schedulingHoldSourceSubsectionId, isSchedulingOnHold }
   ));
   subHeader.appendChild(subTitle);
-  return { subHeader, subCollapsed };
+  return { subHeader, subTitle, subTitleActions };
 }
 
 function buildSubsectionHeaderOptions(sub, sectionTasks, buildChildren, schedulingOnHoldSubsectionInfoById) {
@@ -311,7 +310,7 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
     options.schedulingOnHoldSubsectionInfoById
   );
   const subCollapsed = headerOptions.subCollapsed;
-  const { subHeader } = buildSubsectionHeader(sub, section, isNoSection, headerOptions);
+  const { subHeader, subTitle, subTitleActions } = buildSubsectionHeader(sub, section, isNoSection, headerOptions);
   const isCollapsed = Boolean(isAncestorCollapsed || subCollapsed);
   subWrap.appendChild(subHeader);
   const subBody = document.createElement("div");
@@ -330,6 +329,7 @@ function renderSubsection(sub, section, sectionTasks, context, options) {
     renderToken,
     {
       allowEmptyDropZone: children.length === 0,
+      appendFutureStartToggle: (toggle) => subTitle.insertBefore(toggle, subTitleActions),
       enableVirtualization,
       isCollapsed,
       shouldCancel: buildShouldCancel(renderToken),
@@ -508,7 +508,6 @@ function finalizeSectionRender(renderToken, scrollTop, focusedTaskId) {
   initializeTaskVirtualizers();
   setupTaskSortables();
   setupSectionSortables(taskList);
-  clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
   restoreTaskCardFocus(taskList, focusedTaskId);
 }
 
@@ -584,14 +583,12 @@ function renderTaskList(model, scrollTop) {
   const renderToken = ++taskRenderToken;
   if (state.zoomFilter?.type === "task") {
     renderTaskZoomView(model.baseTasks, model.filteredTasks, model.context, renderToken, wasTaskZoomRendered, scrollTop);
-    clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
     restoreTaskCardFocus(taskList, focusedTaskId);
     return;
   }
   lastTaskZoomAnimationKey = "";
   if (model.allSections.length === 0) {
     renderEmptyTasksState();
-    clearQuickAddTasksForAnimation([...state.taskAddAnimationIds]);
     return;
   }
   const sectionRenderOptions = {
@@ -613,9 +610,7 @@ function renderTaskList(model, scrollTop) {
 export function renderTasks(tasks, timeMaps, { preserveNotes = false } = {}) {
   const taskList = getTaskList(); if (!taskList) {return;}
   const renderSignature = syncRenderedTasksViewSignature(tasks, timeMaps);
-  const taskAddAnimationIds = new Set(state.taskAddAnimationIds);
-  const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps, { taskAddAnimationIds });
-  if (model.context) {model.context.taskAddAnimationIds = taskAddAnimationIds;}
+  const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps);
   const scrollTop = prepareTaskViewportRefresh(taskList, model.context);
   if (preserveNotes) {renderWithPreservedTaskNotes(model, scrollTop, renderTaskList);}
   else {renderTaskList(model, scrollTop);}

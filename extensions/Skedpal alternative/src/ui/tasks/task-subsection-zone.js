@@ -1,7 +1,6 @@
 import { shouldUseTaskViewportRows } from "./task-viewport-rows.js";
 import {
   TASK_EMPTY_DROP_ZONE_MIN_HEIGHT_CLASS,
-  TASK_FUTURE_START_SEPARATOR_TEST_ID,
   TASK_ZONE_CLASS
 } from "../constants.js";
 import { state } from "../state/page-state.js";
@@ -67,6 +66,7 @@ export function shouldVirtualizeSubsectionTaskList({
 
 function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
   const {
+    appendFutureStartToggle,
     enableVirtualization,
     footerElements,
     isCollapsed,
@@ -86,23 +86,11 @@ function renderSubsectionTaskList(subZoneList, subTasks, context, options) {
     renderToken,
     batchSize: 30,
     shouldCancel,
-    showFutureStartSeparator: true,
+    appendFutureStartToggle,
     futureStartZoneId,
     futureStartCollapsed,
     onComplete
   });
-}
-
-function placeSubsectionAddTaskRow(subZoneList, addTaskRow) {
-  if (!addTaskRow) {return;}
-  const futureStartSeparator = [...(subZoneList.children || [])].find(
-    (child) => child?.getAttribute?.("data-test-skedpal") === TASK_FUTURE_START_SEPARATOR_TEST_ID
-  );
-  if (futureStartSeparator) {
-    subZoneList.insertBefore(addTaskRow, futureStartSeparator);
-    return;
-  }
-  subZoneList.appendChild(addTaskRow);
 }
 
 function markEmptyDropZone(subZoneList, subTasks, addTaskRow) {
@@ -124,6 +112,7 @@ export function buildSubsectionZone(
 ) {
   const {
     allowEmptyDropZone = true,
+    appendFutureStartToggle,
     enableVirtualization,
     isCollapsed,
     shouldCancel,
@@ -150,10 +139,13 @@ export function buildSubsectionZone(
     sectionId: isNoSection ? "" : sectionId,
     subsectionId: sub.id
   }, {
+    appendFutureStartToggle,
     enableVirtualization,
     footerElements: addTaskRow ? [addTaskRow] : [],
     isCollapsed,
-    onComplete: () => placeSubsectionAddTaskRow(subZoneList, addTaskRow),
+    onComplete: () => {
+      if (addTaskRow) {subZoneList.appendChild(addTaskRow);}
+    },
     renderToken,
     shouldCancel
   });

@@ -160,7 +160,7 @@ describe("task subsection zone", () => {
     }
   });
 
-  it("renders the quick add row above the future-start separator", () => {
+  it("keeps Add task below the expanded future tasks", () => {
     const OriginalDate = global.Date;
     const fixedNow = new OriginalDate("2026-04-14T12:00:00.000Z");
     global.Date = class extends OriginalDate {
@@ -200,6 +200,7 @@ describe("task subsection zone", () => {
         }
       ];
 
+      const heading = new FakeElement();
       const zone = buildSubsectionZone(
         { id: "sub-1", name: "Subsection" },
         "section-1",
@@ -209,6 +210,7 @@ describe("task subsection zone", () => {
         false,
         1,
         {
+          appendFutureStartToggle: (toggle) => heading.appendChild(toggle),
           enableVirtualization: false,
           isCollapsed: false,
           shouldCancel: null,
@@ -218,20 +220,18 @@ describe("task subsection zone", () => {
 
       assert.strictEqual(zone.children.length, 1);
       assert.strictEqual(zone.children[0].attributes["data-test-skedpal"], "subsection-task-zone");
-      assert.strictEqual(zone.children[0].children[0].dataset.taskId, "task-1");
-      assert.strictEqual(zone.children[0].children[1].attributes["data-test-skedpal"], "task-add-row");
-      assert.strictEqual(
-        zone.children[0].children[2].attributes["data-test-skedpal"],
-        "task-future-start-separator"
-      );
-      assert.strictEqual(zone.children[0].children[2].attributes["aria-expanded"], "true");
-      assert.strictEqual(zone.children[0].children[3].dataset.taskId, "task-2");
+      const [activeTask, futureTask, addRow] = zone.children[0].children;
+      assert.strictEqual(activeTask.dataset.taskId, "task-1");
+      assert.strictEqual(futureTask.dataset.taskId, "task-2");
+      assert.strictEqual(futureTask.dataset.taskFutureStartGroup, "true");
+      assert.strictEqual(addRow.attributes["data-test-skedpal"], "task-add-row");
+      assert.strictEqual(heading.children[0].attributes["aria-expanded"], "true");
     } finally {
       global.Date = OriginalDate;
     }
   });
 
-  it("keeps the quick add row above collapsed batched future-start tasks", () => {
+  it("keeps Add task last with collapsed future tasks across render batches", () => {
     const OriginalDate = global.Date;
     const fixedNow = new OriginalDate("2026-04-14T12:00:00.000Z");
     global.Date = class extends OriginalDate {
@@ -273,6 +273,7 @@ describe("task subsection zone", () => {
       const futureZoneId = buildFutureTaskZoneId("section-1", "sub-1");
       state.collapsedFutureTaskZones.add(futureZoneId);
 
+      const heading = new FakeElement();
       const zone = buildSubsectionZone(
         { id: "sub-1", name: "Subsection" },
         "section-1",
@@ -282,6 +283,7 @@ describe("task subsection zone", () => {
         false,
         1,
         {
+          appendFutureStartToggle: (toggle) => heading.appendChild(toggle),
           enableVirtualization: true,
           isCollapsed: false,
           shouldCancel: null,
@@ -290,16 +292,10 @@ describe("task subsection zone", () => {
       );
 
       const rows = zone.children[0].children;
-      const addRowIndex = rows.findIndex(
-        (row) => row.attributes?.["data-test-skedpal"] === "task-add-row"
-      );
-      const separatorIndex = rows.findIndex(
-        (row) => row.attributes?.["data-test-skedpal"] === "task-future-start-separator"
-      );
-      assert.ok(addRowIndex > 0);
-      assert.ok(separatorIndex > addRowIndex);
-      assert.strictEqual(rows[separatorIndex].attributes["aria-expanded"], "false");
-      assert.strictEqual(rows[separatorIndex + 1].hidden, true);
+      assert.strictEqual(rows.length, tasks.length + 1);
+      assert.strictEqual(rows.at(-1).attributes["data-test-skedpal"], "task-add-row");
+      assert.strictEqual(heading.children[0].attributes["aria-expanded"], "false");
+      assert.ok(rows.slice(1, -1).every((row) => row.hidden));
     } finally {
       global.Date = OriginalDate;
     }

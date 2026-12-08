@@ -1,7 +1,6 @@
 import {
   ADD_TASK_ROW_TEST_ID,
   TASK_DRAG_HIDDEN_CLASS,
-  TASK_FUTURE_START_SEPARATOR_TEST_ID,
   TASK_REORDER_DROP_ADD_ROW_SLOP_PX,
   TASK_REORDER_DROP_AFTER_CLASS,
   TASK_REORDER_DROP_BEFORE_CLASS,
@@ -21,8 +20,6 @@ const TASK_CARD_SELECTOR = '[data-test-skedpal="task-card"]';
 const TASK_DROP_ZONE_SELECTOR = "[data-drop-section]";
 const REORDER_DROP_PREVIEW_ATTR = "data-reorder-drop-preview";
 const ADD_TASK_ROW_SELECTOR = `[data-test-skedpal="${ADD_TASK_ROW_TEST_ID}"]`;
-const FUTURE_START_SEPARATOR_SELECTOR =
-  `[data-test-skedpal="${TASK_FUTURE_START_SEPARATOR_TEST_ID}"]`;
 
 let activePreview = null;
 
@@ -372,45 +369,14 @@ function isNoopReorderPreview({ evt, zone, movedSubtreeIds, targetOrderIds, drop
   return previewOrderIds.join("\0") === originalOrderIds.join("\0");
 }
 
-function isFutureStartSeparator(node) {
-  return node?.getAttribute?.("data-test-skedpal") === TASK_FUTURE_START_SEPARATOR_TEST_ID;
-}
-
-function hasFutureStartSeparatorBeforeNode(node) {
-  let previous = node?.previousElementSibling || null;
-  while (previous) {
-    if (isFutureStartSeparator(previous)) {return true;}
-    previous = previous.previousElementSibling || null;
-  }
-  return false;
-}
-
-function getFutureStartSeparator(zone) {
-  return Array.from(zone?.children || []).find(isFutureStartSeparator) || null;
-}
-
-function isPointerOnFutureStartSeparator(originalEvent) {
-  return getPointerNodes(originalEvent).some((node) =>
-    isFutureStartSeparator(node) ||
-    Boolean(node?.closest?.(FUTURE_START_SEPARATOR_SELECTOR))
-  );
-}
-
-function isPointerBelowFutureStartSeparator(zone, originalEvent) {
-  const separator = getFutureStartSeparator(zone);
-  const pointerY = Number(originalEvent?.clientY);
-  const separatorTop = Number(separator?.getBoundingClientRect?.()?.top);
-  return Number.isFinite(pointerY) && Number.isFinite(separatorTop) && pointerY >= separatorTop;
-}
-
 function isFutureStartDropRegion(zone, card, originalEvent) {
-  if (card) {
-    return hasFutureStartSeparatorBeforeNode(card);
-  }
-  return (
-    isPointerOnFutureStartSeparator(originalEvent) ||
-    isPointerBelowFutureStartSeparator(zone, originalEvent)
+  if (card) {return card.dataset?.taskFutureStartGroup === "true";}
+  const firstFutureCard = Array.from(zone?.children || []).find((node) =>
+    node.dataset?.taskFutureStartGroup === "true" && !isHiddenTaskDropNode(node)
   );
+  const pointerY = Number(originalEvent?.clientY);
+  const futureTop = Number(firstFutureCard?.getBoundingClientRect?.()?.top);
+  return Number.isFinite(pointerY) && Number.isFinite(futureTop) && pointerY >= futureTop;
 }
 
 function isPointerBeforeCard(card, pointerY) {

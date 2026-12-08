@@ -102,7 +102,7 @@ export const TASK_COMPLETE_SOUND_MIN_GAIN = 0.0001, TASK_COMPLETE_SOUND_NOTE_MS 
 export const TASK_COMPLETE_SOUND_STAGGER_MS = 85, TASK_COMPLETE_SOUND_ATTACK_MS = 18;
 export const TASK_COMPLETE_SOUND_RELEASE_MS = 220, TASK_COMPLETE_SOUND_START_DELAY_S = ZERO;
 export const TASK_COMPLETE_SOUND_PITCH_BEND_RATIO = 1.02, TASK_COMPLETE_SOUND_IDLE_RESET_MS = 15000;
-export const TASK_COMPLETE_FEEDBACK_TITLE_DELAY_MS = 60, TASK_COMPLETE_FEEDBACK_HOLD_MS = 170;
+export const TASK_COMPLETE_FEEDBACK_HOLD_MS = 170;
 export const TASKS_UPDATED_REFRESH_DEBOUNCE_MS = 100, TASK_CACHE_UPDATED_EVENT = "skedpal:task-cache-updated";
 export const UI_TOOLTIP_EDGE_PADDING_PX = EIGHT, UI_TOOLTIP_OFFSET_PX = EIGHT;
 export const UI_TOOLTIP_POINTER_DELAY_MS = 700, UI_TOOLTIP_POINTER_EXIT_GRACE_MS = 180, UI_TOOLTIP_LEGACY_TITLE_ATTR = "data-skedpal-tooltip-title", HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
@@ -258,9 +258,8 @@ export const TASK_SELECTED_CLASS = "sortable-selected", TASK_SELECTION_MIN_COUNT
 export const TASK_SUBTASK_DROP_MIDDLE_BAND_RATIO = 0.65, TASK_SUBTASK_DROP_EDGE_BAND_DIVISOR = TWO, TASK_SUBTASK_DROP_BODY_HORIZONTAL_RATIO = 0.25, TASK_SUBTASK_DROP_REORDER_ZONE_MAX_PX = 96;
 export const TASK_REORDER_DROP_BEFORE_CLASS = "task-card-shell--reorder-drop-before", TASK_REORDER_DROP_AFTER_CLASS = "task-card-shell--reorder-drop-after", TASK_REORDER_DROP_EMPTY_CLASS = "task-drop-zone--reorder-drop-empty", TASK_REORDER_DROP_BOTTOM_CLASS = "task-add-row--reorder-drop-before", TASK_REORDER_DROP_ADD_ROW_SLOP_PX = 12;
 export const TASK_DROP_SETTLE_CLASS = "task-card-shell--drop-settle", TASK_DROP_SETTLE_HIGHLIGHT_MS = FIVE * ONE_HUNDRED + TWENTY;
-export const TASK_QUICK_ADD_CLASS = "task-card-shell--quick-add";
 export const sortableHighlightClasses = ["ring-1", "ring-lime-400/50"];
-export const TASK_FUTURE_START_SEPARATOR_TEST_ID = "task-future-start-separator", TASK_FUTURE_START_SECTION_LABEL = "Starts later", TASK_SEQUENTIAL_FUTURE_BLOCKED_TOOLTIP_PREFIX = "Waiting for earlier sequential task";
+export const TASK_FUTURE_START_TOGGLE_TEST_ID = "task-future-start-toggle", TASK_FUTURE_START_SECTION_LABEL = "Later", TASK_SEQUENTIAL_FUTURE_BLOCKED_TOOLTIP_PREFIX = "Waiting for earlier sequential task";
 function queryByTestId(testId) { return document.querySelector ? document.querySelector(`[data-test-skedpal='${testId}']`) : null; }
 export const domRefs = {
   views: [...document.querySelectorAll(".view")],

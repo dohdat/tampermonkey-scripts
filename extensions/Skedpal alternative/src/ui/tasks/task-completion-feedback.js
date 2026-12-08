@@ -1,8 +1,4 @@
-import {
-  checkboxCheckedIconSvg,
-  TASK_COMPLETE_FEEDBACK_TITLE_DELAY_MS,
-  TASK_COMPLETE_FEEDBACK_HOLD_MS
-} from "../constants.js";
+import { checkboxCheckedIconSvg, TASK_COMPLETE_FEEDBACK_HOLD_MS } from "../constants.js";
 import { areAnimationsEnabled } from "../theme.js";
 
 function addClass(node, className) {
@@ -36,32 +32,11 @@ export function applyCompletedTaskVisualState(taskCard, titleTextWrap, completeB
   addClass(completeBtn, "task-complete-btn--checked");
 }
 
-function scheduleCompletedTaskTitleState(titleTextWrap) {
-  if (!titleTextWrap) {return false;}
-  if (prefersReducedMotion()) {
-    addClass(titleTextWrap, "task-title-text--completed");
-    return false;
-  }
-  if (typeof globalThis.setTimeout !== "function") {
-    addClass(titleTextWrap, "task-title-text--completed");
-    return false;
-  }
-  globalThis.setTimeout(() => {
-    addClass(titleTextWrap, "task-title-text--completed");
-  }, TASK_COMPLETE_FEEDBACK_TITLE_DELAY_MS);
-  return true;
-}
-
 export function triggerTaskCompletionFeedback(completeBtn) {
   if (!completeBtn) {return false;}
   const taskCard = resolveTaskCardFromCompleteButton(completeBtn);
   const titleTextWrap = resolveTaskTitleFromCard(taskCard);
-  addClass(taskCard, "task-card--completed");
-  addClass(taskCard, "task-card--completing");
-  addClass(titleTextWrap, "task-title-text--completing");
-  scheduleCompletedTaskTitleState(titleTextWrap);
-  addClass(completeBtn, "task-complete-btn--checked");
-  addClass(completeBtn, "task-complete-btn--checking");
+  applyCompletedTaskVisualState(taskCard, titleTextWrap, completeBtn);
   setInnerHtml(completeBtn, checkboxCheckedIconSvg);
   setAttribute(completeBtn, "aria-pressed", "true");
   setAttribute(completeBtn, "aria-label", "Mark incomplete");
@@ -110,9 +85,6 @@ export function triggerCalendarCompletionFeedback(completeBtn) {
   const eventBlock = resolveCalendarEventBlockFromCompleteButton(completeBtn);
   const titleNode = resolveCalendarEventTitle(eventBlock);
   applyCompletedCalendarEventVisualState(eventBlock, titleNode, completeBtn);
-  addClass(eventBlock, "calendar-event--completing");
-  addClass(titleNode, "calendar-event-title--completing");
-  addClass(completeBtn, "calendar-event-complete--checking");
   setInnerHtml(completeBtn, checkboxCheckedIconSvg);
   setAttribute(completeBtn, "aria-pressed", "true");
   setAttribute(completeBtn, "aria-label", "Mark incomplete");

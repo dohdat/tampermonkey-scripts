@@ -1,17 +1,6 @@
-import { TASK_FUTURE_START_SEPARATOR_TEST_ID } from "../constants.js";
 import { buildCollapsedAncestorChecker, buildParentMap } from "./tasks-render-helpers.js";
 import { syncRenderedTasksViewSignature } from "./task-view-signature.js";
 import { mountDeferredTaskCard } from "./task-card.js";
-
-function getFutureStartSeparators(zoneId = "") {
-  const documentRef = globalThis.document;
-  if (!documentRef?.querySelectorAll) {return [];}
-  return Array.from(documentRef.querySelectorAll(
-    `[data-test-skedpal='${TASK_FUTURE_START_SEPARATOR_TEST_ID}'][data-toggle-future-start-collapse]`
-  )).filter(
-    (separator) => (separator.dataset?.toggleFutureStartCollapse || "") === zoneId
-  );
-}
 
 function setFutureStartCardHidden(card, hidden, hasCollapsedAncestor) {
   if (!card?.dataset?.taskId) {return;}
@@ -35,25 +24,18 @@ function setFutureStartCardHidden(card, hidden, hasCollapsedAncestor) {
   card.classList.remove("hidden");
 }
 
-function getFutureStartCards(separator) {
-  const siblings = Array.from(separator.parentElement?.children || []);
-  const startIndex = siblings.indexOf(separator);
-  if (startIndex < 0) {return [];}
-  return siblings
-    .slice(startIndex + 1)
-    .filter((node) => node?.dataset?.testSkedpal === "task-card" && node.dataset.taskId);
-}
-
-export function applyFutureStartCollapseDomState(state, zoneId = "") {
+export function applyFutureStartCollapseDomState(state, toggle) {
+  const zoneId = toggle?.dataset?.toggleFutureStartCollapse || "";
   const collapsed = state.collapsedFutureTaskZones?.has?.(zoneId) === true;
+  toggle?.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  const listId = toggle?.getAttribute("aria-controls");
+  const list = listId ? toggle.ownerDocument?.getElementById(listId) : null;
   const parentById = buildParentMap(state.tasksCache);
   const hasCollapsedAncestor = buildCollapsedAncestorChecker(parentById, state.collapsedTasks);
-  getFutureStartSeparators(zoneId).forEach((separator) => {
-    separator.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    getFutureStartCards(separator).forEach((card) => {
-      setFutureStartCardHidden(card, collapsed, hasCollapsedAncestor);
-      mountDeferredTaskCard(card, state);
-    });
+  Array.from(list?.children || []).forEach((card) => {
+    if (card.dataset?.taskFutureStartGroup !== "true") {return;}
+    setFutureStartCardHidden(card, collapsed, hasCollapsedAncestor);
+    mountDeferredTaskCard(card, state);
   });
   syncRenderedTasksViewSignature(state.tasksCache, state.tasksTimeMapsCache);
 }

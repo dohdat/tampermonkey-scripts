@@ -18,7 +18,6 @@ describe("animation styles", () => {
 
     assert.ok(css.includes("@keyframes notificationCenterIn"));
     assert.ok(css.includes("@keyframes taskDropSettleFlash"));
-    assert.ok(css.includes("@keyframes taskQuickAddIn{from{opacity:0}to{opacity:1}}"));
     assert.ok(!css.includes("@keyframes taskTitleInlineEditIn"));
     const dropSettleKeyframes = css
       .split("\n")
@@ -32,7 +31,6 @@ describe("animation styles", () => {
     assert.ok(css.includes("@keyframes notificationCenterIn{0%{opacity:0;transform:translateY(-4px) scale(.992)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes("@keyframes appViewIn{0%{opacity:0;transform:translateY(6px) scale(.997)}100%{opacity:1;transform:translateY(0) scale(1)}}"));
     assert.ok(css.includes(".task-card-shell--drop-settle [data-test-skedpal=\"task-card-surface\"]{animation:taskDropSettleFlash .52s ease-out}"));
-    assert.ok(css.includes(".task-card-shell--quick-add [data-test-skedpal=\"task-card-surface\"]{animation:taskQuickAddIn var(--motion-fast) ease-out both}"));
     assert.ok(!css.includes("animation:taskTitleInlineEditIn"));
     assert.ok(css.includes("animation:taskReorderMarkerLineIn .3s ease-out"));
     assert.ok(css.includes("animation:taskReorderMarkerDotIn .3s ease-out"));
@@ -48,6 +46,13 @@ describe("animation styles", () => {
     assert.ok(css.includes(".sidebar-fav-group-header:is(:hover,:focus-visible,.is-collapsed) .sidebar-fav-group-chevron,.sidebar-fav-item:is(:hover,:focus-visible,.is-collapsed) .sidebar-fav-sub-toggle{opacity:1}"));
   });
 
+  it("shows quick-added tasks without an entrance animation", () => {
+    for (const stylesheet of ["tailwind.input.css", "tailwind.css"]) {
+      const css = readProjectFile("styles", stylesheet);
+      assert.doesNotMatch(css, /taskQuickAddIn|\.task-card-shell--quick-add/);
+    }
+  });
+
   it("disables the added UI animations when reduced motion is requested", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
@@ -61,17 +66,18 @@ describe("animation styles", () => {
     assert.ok(css.includes("animation:none"));
   });
 
-  it("keeps completion feedback from drawing an outline around task or calendar cards", () => {
-    const css = readProjectFile("styles", "tailwind.input.css");
-    const completionRules = css
-      .split("\n")
-      .filter((line) => /^(?:@keyframes taskCompleteCardSettle\{|\.(?:task-card|calendar-event)--complet(?:ed|ing)[ {])/.test(line));
+  it("shows task and calendar completion without a bounce, pop, ripple, or card outline", () => {
+    for (const stylesheet of ["tailwind.input.css", "tailwind.css"]) {
+      const css = readProjectFile("styles", stylesheet);
+      const completedCards = css.match(/\.(?:task-card|calendar-event)--completed[^{,]*\{[^}]*\}/g) || [];
 
-    assert.match(css, /\.task-card--completing\{animation:taskCompleteCardSettle /);
-    assert.match(css, /\.calendar-event--completing\{animation:taskCompleteCardSettle /);
-    assert.match(css, /\.task-title-text--completed\{[^}]*text-decoration:line-through/);
-    assert.match(css, /\.calendar-event-title--completed\{[^}]*text-decoration:line-through/);
-    assert.doesNotMatch(completionRules.join("\n"), /\b(?:border[\w-]*|outline[\w-]*|box-shadow):/);
+      assert.doesNotMatch(css, /taskComplete(?:CardSettle|CheckPop|Ripple)/);
+      assert.match(css, /\.task-title-text--completed\{[^}]*text-decoration:line-through/);
+      assert.match(css, /\.calendar-event-title--completed\{[^}]*text-decoration:line-through/);
+      assert.match(css, /\.task-complete-btn--checked\{/);
+      assert.match(css, /\.calendar-event-complete--checked\{/);
+      assert.doesNotMatch(completedCards.join("\n"), /\b(?:animation|transform|border[\w-]*|outline[\w-]*|box-shadow):/);
+    }
   });
 
   it("highlights TimeMap customization without moving its button", () => {

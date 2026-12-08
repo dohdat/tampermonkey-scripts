@@ -74,6 +74,15 @@ class FakeElement {
     return child;
   }
 
+  insertBefore(child, reference) {
+    const index = this.children.indexOf(reference);
+    if (index < 0) {return this.appendChild(child);}
+    child.parentElement = this;
+    child.ownerDocument = this.ownerDocument;
+    this.children.splice(index, 0, child);
+    return child;
+  }
+
   removeChild(child) {
     this.children = this.children.filter((node) => node !== child);
     if (child?.parentElement === this) {
@@ -104,6 +113,10 @@ class FakeElement {
 
   removeAttribute(name) {
     delete this.attributes[name];
+  }
+
+  getAttribute(name) {
+    return this.attributes[name];
   }
 
   addEventListener() {}
@@ -242,6 +255,7 @@ describe("tasks render flow", () => {
     state.zoomFilter = null;
     state.collapsedSections = new Set();
     state.collapsedSubsections = new Set();
+    state.collapsedFutureTaskZones = new Set();
     state.collapsedTasks = new Set();
     state.expandedTaskDetails = new Set();
     cancelTaskZoomPrewarm();
@@ -253,6 +267,31 @@ describe("tasks render flow", () => {
     renderTasks([], []);
 
     assert.ok(taskList.innerHTML.includes("No sections yet"));
+  });
+
+  it("puts the Later count beside the zoomed subsection title and keeps Add task last", () => {
+    state.settingsCache.sections = [{ id: "personal", name: "Personal" }];
+    state.settingsCache.subsections = { personal: [{ id: "fixing", name: "Fixing/Cleaning" }] };
+    state.zoomFilter = { type: "subsection", sectionId: "personal", subsectionId: "fixing" };
+    const tasks = [
+      { id: "active", title: "Active task", order: 1 },
+      { id: "future-a", title: "Future task A", order: 2, startFrom: "2999-01-01" },
+      { id: "future-b", title: "Future task B", order: 3, startFrom: "2999-01-02" }
+    ].map((task) => ({ ...task, section: "personal", subsection: "fixing", timeMapIds: [] }));
+
+    renderTasks(tasks, []);
+
+    const heading = findByTestAttr(taskList, "subsection-title");
+    const title = findByTestAttr(heading, "subsection-title-text");
+    const toggle = heading.children[heading.children.indexOf(title) + 1];
+    const taskZone = findByTestAttr(taskList, "subsection-task-zone");
+    assert.strictEqual(title.textContent, "Fixing/Cleaning");
+    assert.strictEqual(toggle.getAttribute("data-test-skedpal"), "task-future-start-toggle");
+    assert.strictEqual(toggle.getAttribute("aria-label"), "Later, 2 tasks");
+    assert.strictEqual(toggle.getAttribute("aria-controls"), taskZone.id);
+    assert.deepStrictEqual(taskZone.children.map((node) => node.dataset.taskId || node.dataset.testSkedpal), [
+      "active", "future-a", "future-b", "task-add-row"
+    ]);
   });
 
   it("keeps the open Notes editor through another task's completion and undo", () => {

@@ -95,24 +95,19 @@ describe("task sortable", () => {
     const { handleTaskSortableChange } = await import("../src/ui/tasks/task-sortable-footer.js");
     const task = new FakeSortableNode({ taskId: "task-1" });
     const addRow = new FakeSortableNode();
-    const futureStart = new FakeSortableNode();
+    const futureTask = new FakeSortableNode({ taskId: "future-task", taskFutureStartGroup: "true" });
     addRow.setAttribute("data-test-skedpal", "task-add-row");
-    futureStart.setAttribute("data-test-skedpal", "task-future-start-separator");
     const zone = {
-      children: [addRow, task, futureStart],
+      children: [addRow, task, futureTask],
       appendChild(node) {
         this.children = this.children.filter((child) => child !== node);
         this.children.push(node);
-      },
-      insertBefore(node, reference) {
-        this.children = this.children.filter((child) => child !== node);
-        this.children.splice(this.children.indexOf(reference), 0, node);
       }
     };
 
     handleTaskSortableChange({ to: zone });
 
-    assert.deepStrictEqual(zone.children, [task, addRow, futureStart]);
+    assert.deepStrictEqual(zone.children, [task, futureTask, addRow]);
   });
 
   it("inherits parent fields when becoming a subtask", () => {
@@ -644,17 +639,15 @@ describe("task sortable", () => {
     assert.strictEqual(parentId, "grandparent");
   });
 
-  it("finds the next task id when a future-start separator sits below the drop point", async () => {
+  it("finds the next task id when the add row temporarily sits between tasks", async () => {
     installTasksSortableDomStubs();
     const { getDropBeforeId } = await import("../src/ui/tasks/tasks-sortable.js");
     const draggedTask = new FakeSortableNode({ taskId: "task-1" });
     const addRow = new FakeSortableNode({ testSkedpal: "task-add-row" });
-    const separator = new FakeSortableNode({ testSkedpal: "task-future-start-separator" });
     const futureTask = new FakeSortableNode({ taskId: "task-future-1" });
 
     draggedTask.nextElementSibling = addRow;
-    addRow.nextElementSibling = separator;
-    separator.nextElementSibling = futureTask;
+    addRow.nextElementSibling = futureTask;
 
     assert.strictEqual(getDropBeforeId(draggedTask), "task-future-1");
   });

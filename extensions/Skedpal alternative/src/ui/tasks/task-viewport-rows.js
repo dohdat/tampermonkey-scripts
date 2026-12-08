@@ -39,10 +39,8 @@ export function mountTaskViewportRow(card) {
   renderTaskCard(task, {
     ...row.context,
     collapsedTasks: state.collapsedTasks,
-    expandedTaskDetails: state.expandedTaskDetails,
-    taskAddAnimationIds: row.hasMountedBefore ? undefined : row.context.taskAddAnimationIds
+    expandedTaskDetails: state.expandedTaskDetails
   }, card);
-  row.hasMountedBefore = true;
 }
 
 function canReleaseTaskViewportRow(card, row) {

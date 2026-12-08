@@ -7,7 +7,6 @@ import {
   parseClipboardTaskTitles,
   buildQuickAddTaskPayloadsFromTitles
 } from "./task-add-row.js";
-import { markQuickAddTasksForAnimation } from "./task-add-row-animation.js";
 import { saveQuickAddTaskWithTemplate } from "./task-quick-add-template.js";
 import { maybeAutoSortSubsectionOnAdd } from "./task-auto-sort.js";
 import { dispatchQuickAddTasksUpdated, refreshQuickAddTaskViews } from "./task-add-row-submit.js";
@@ -103,7 +102,6 @@ export async function handleTaskListInputPaste(event, { refreshTasksFn } = {}) {
   });
   if (!payloads.length) {return;}
   event.preventDefault();
-  markQuickAddTasksForAnimation(payloads.map((payload) => payload.id));
   let taskSnapshot = Array.isArray(state.tasksCache) ? [...state.tasksCache] : [];
   for (const payload of payloads) {
     const createdTasks = await saveQuickAddTaskWithTemplate(payload, taskSnapshot);

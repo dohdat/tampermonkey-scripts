@@ -98,7 +98,8 @@ function collectTaskCardsForSelectionSync() {
   const cards = [];
   const seen = new Set();
   const addCard = (card) => {
-    if (!card || seen.has(card)) {return;}
+    // A modal can still be visible while its hidden state is animating out.
+    if (!card || seen.has(card) || card.closest?.(".task-modal.hidden")) {return;}
     seen.add(card);
     cards.push(card);
   };

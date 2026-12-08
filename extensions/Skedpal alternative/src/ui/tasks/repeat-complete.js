@@ -49,7 +49,7 @@ function collectRepeatCompleteSelectableOptions(root) {
   return options;
 }
 
-function resetRepeatCompleteSelection() {
+function resetRepeatCompleteSelection({ updateConfirm = true } = {}) {
   const { repeatCompleteModal, repeatCompleteConfirmBtn } = getRepeatCompleteRefs();
   if (repeatCompleteModal) {
     delete repeatCompleteModal.dataset.repeatCompleteSelectedTask;
@@ -58,7 +58,7 @@ function resetRepeatCompleteSelection() {
     delete repeatCompleteModal.dataset.repeatCompleteEditTask;
     delete repeatCompleteModal.dataset.repeatCompleteEditDate;
   }
-  if (repeatCompleteConfirmBtn) {
+  if (updateConfirm && repeatCompleteConfirmBtn) {
     repeatCompleteConfirmBtn.disabled = true;
     repeatCompleteConfirmBtn.textContent = REPEAT_COMPLETE_CONFIRM_LABEL;
   }
@@ -385,22 +385,24 @@ function setRepeatCompleteBodyLockState(repeatCompleteModal, options = {}) {
 }
 
 export function closeRepeatCompleteModal() {
-  const { repeatCompleteModal, repeatCompleteList } = getRepeatCompleteRefs();
+  const { repeatCompleteModal } = getRepeatCompleteRefs();
   const skippedBodyLock = repeatCompleteModal?.dataset?.repeatCompleteSkipBodyScrollLock === "true";
-  const scrollBody = repeatCompleteList?.parentElement;
-  if (scrollBody) {
-    scrollBody.scrollTop = 0;
-  }
   if (repeatCompleteModal) {
     repeatCompleteModal.classList.add("hidden");
     delete repeatCompleteModal.dataset.repeatCompleteTaskId;
     delete repeatCompleteModal.dataset.repeatCompleteSkipOpenAnimation;
     delete repeatCompleteModal.dataset.repeatCompleteSkipBodyScrollLock;
   }
-  resetRepeatCompleteSelection();
+  resetRepeatCompleteSelection({ updateConfirm: false });
   if (!skippedBodyLock) {
     document.body.classList.remove("modal-open");
   }
+}
+
+function showRepeatCompleteModal(modal, list) {
+  const opening = modal.classList.contains("hidden");
+  modal.classList.remove("hidden");
+  if (opening && list.parentElement) {list.parentElement.scrollTop = 0;}
 }
 
 export function openRepeatCompleteModal(task, options = {}) {
@@ -473,7 +475,7 @@ export function openRepeatCompleteModal(task, options = {}) {
   } else {
     resetRepeatCompleteSelection();
   }
-  repeatCompleteModal.classList.remove("hidden");
+  showRepeatCompleteModal(repeatCompleteModal, repeatCompleteList);
 }
 
 export function refreshOpenRepeatCompleteModal() {

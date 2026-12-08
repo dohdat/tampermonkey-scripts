@@ -140,27 +140,24 @@ describe("task calendar pattern picker", () => {
     }
   });
 
-  it("ships a wide transparent cartoon tile for every pattern in the calendar and picker", () => {
+  it("ships a compact transparent tile for every pattern in the calendar and picker", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    const revisions = { warning: "cartoon", important: "cartoon", church: "gold-line-art" };
 
     for (const value of Object.keys(CALENDAR_TASK_PATTERNS)) {
       const assetName = value === "travelling" ? "driving" : value;
       const path = `../icons/calendar-pattern-${assetName}.webp`;
-      const revision = revisions[value] || "sparse";
       const selector = new RegExp(`\\.calendar-event\\[data-calendar-pattern=${value}\\],\\.task-calendar-pattern-preview\\[data-calendar-pattern=${value}\\]\\{--calendar-pattern-image:([^;}]+)`);
       const patternImage = css.match(selector)?.[1];
-      assert.ok(patternImage?.startsWith(`url(${path}?v=${revision})`), `Missing cartoon tile for ${value}`);
+      assert.equal(patternImage, `url(${path}?v=compact-64)`, `Missing compact tile for ${value}`);
 
       const tile = readFileSync(new URL(path, import.meta.url));
       assert.equal(tile.toString("ascii", 0, 4), "RIFF");
-      assert.equal(tile.toString("ascii", 8, 16), "WEBPVP8L", `${value} should be lossless WebP`);
-      assert.equal(tile[20], 0x2f, `${value} lossless bitstream signature`);
-      // The VP8L bitstream packs width and height (minus one) into two 14-bit fields.
-      const header = tile.readUInt32LE(21);
-      assert.equal((header >>> 28) & 1, 1, `${value} should include alpha`);
-      assert.equal((header & 0x3fff) + 1, CALENDAR_PATTERN_TILE.width, `${value} tile width`);
-      assert.equal(((header >>> 14) & 0x3fff) + 1, CALENDAR_PATTERN_TILE.height, `${value} tile height`);
+      assert.equal(tile.toString("ascii", 8, 16), "WEBPVP8X", `${value} should be extended WebP`);
+      // VP8X stores an alpha flag and two 24-bit canvas dimensions minus one.
+      assert.equal(tile[20] & 0x10, 0x10, `${value} should include alpha`);
+      assert.equal(tile.readUIntLE(24, 3) + 1, CALENDAR_PATTERN_TILE.width, `${value} tile width`);
+      assert.equal(tile.readUIntLE(27, 3) + 1, CALENDAR_PATTERN_TILE.height, `${value} tile height`);
+      assert.ok(tile.length < 12_000, `${value} tile should stay below 12 KB`);
     }
   });
 
@@ -181,7 +178,7 @@ describe("task calendar pattern picker", () => {
 
   it("layers the Warning stickers over black and yellow safety stripes", () => {
     const css = readFileSync(new URL("../styles/tailwind.css", import.meta.url), "utf8");
-    assert.match(css, /\.calendar-event\[data-calendar-pattern=warning\][^{]*\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-warning\.webp\?v=cartoon\);--calendar-pattern-backdrop:repeating-linear-gradient\(45deg,color-mix\(in srgb,var\(--color-yellow-400\) 76%,var\(--color-warning-stripe-dark\)\) 0 10px,var\(--color-warning-stripe-dark\) 10px 20px\)/);
+    assert.match(css, /\.calendar-event\[data-calendar-pattern=warning\][^{]*\{--calendar-pattern-image:url\(\.\.\/icons\/calendar-pattern-warning\.webp\?v=compact-64\);--calendar-pattern-backdrop:repeating-linear-gradient\(45deg,color-mix\(in srgb,var\(--color-yellow-400\) 76%,var\(--color-warning-stripe-dark\)\) 0 10px,var\(--color-warning-stripe-dark\) 10px 20px\)/);
     assert.match(css, /\.calendar-event-pattern--scattered::?before\{background-image:var\(--calendar-pattern-backdrop,none\);background-size:100% 100%\}/);
   });
 

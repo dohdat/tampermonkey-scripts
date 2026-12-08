@@ -266,11 +266,11 @@ function openGlobalSearch(controller) {
 function closeGlobalSearch(controller) {
   clearGlobalSearchDebounce(controller);
   cancelGlobalSearchResultsRender(controller);
-  if (controller.searchBulkEditOpen) {controller.closeBulkEditBannerFn?.(); controller.searchBulkEditOpen = false;}
-  clearGlobalSearchSelection();
   // Closing the overlay can fire mouseover on the trigger while the pointer is still.
   dismissTooltipUntilInteraction(controller.nodes.trigger);
   setGlobalSearchModalVisibility(controller, false);
+  if (controller.searchBulkEditOpen) {controller.closeBulkEditBannerFn?.(); controller.searchBulkEditOpen = false;}
+  clearGlobalSearchSelection();
   controller.activeEntryId = "";
   syncGlobalSearchComboboxState(controller);
   function finishDismissal() {

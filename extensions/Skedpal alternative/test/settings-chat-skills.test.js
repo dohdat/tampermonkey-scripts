@@ -227,6 +227,7 @@ describe("settings chat skills", () => {
     assert.strictEqual(skills[0].trigger, "daily-standup");
     assert.strictEqual(root.getElementById("chat-skill-list").children.length, 1);
     assert.strictEqual(root.getElementById("chat-skill-modal").hidden, true);
+    assert.strictEqual(root.getElementById("chat-skill-name").value, "Daily standup");
 
     const row = root.getElementById("chat-skill-list").children[0];
     const editButton = row.children[1].children[0];
@@ -253,10 +254,13 @@ describe("settings chat skills", () => {
     assert.strictEqual(root.getElementById("chat-skill-trigger").value, "standup-notes");
 
     root.getElementById("chat-skill-cancel").listeners.click({ preventDefault() {} });
-    assert.strictEqual(root.getElementById("chat-skill-name").value, "");
+    assert.strictEqual(root.getElementById("chat-skill-name").value, "Daily standup");
+    assert.strictEqual(root.getElementById("chat-skill-modal-title").textContent, "Edit skill");
     assert.strictEqual(root.getElementById("chat-skill-modal").hidden, true);
 
     root.getElementById("chat-skill-add").listeners.click({ preventDefault() {} });
+    assert.strictEqual(root.getElementById("chat-skill-name").value, "");
+    assert.strictEqual(root.getElementById("chat-skill-modal-title").textContent, "Add skill");
     assert.strictEqual(root.getElementById("chat-skill-modal").hidden, false);
     root.listeners.keydown({ key: "Enter", preventDefault() {} });
     assert.strictEqual(root.getElementById("chat-skill-modal").hidden, false);

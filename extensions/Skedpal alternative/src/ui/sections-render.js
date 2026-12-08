@@ -98,7 +98,7 @@ function restoreSectionFormFocus(sectionId) {
 }
 
 export function closeSectionForm() {
-  const { sectionModal, sectionInput, sectionAddBtn } = domRefs;
+  const { sectionModal, sectionAddBtn } = domRefs;
   if (sectionAddBtn?.disabled) {return;}
   stopWatchingEditorDraft(sectionModal);
   if (sectionModal && !sectionModal.classList.contains("hidden")) {
@@ -108,8 +108,4 @@ export function closeSectionForm() {
     restoreSectionFormFocus(sectionModal.dataset.editSectionId);
   }
   if (sectionModal) {delete sectionModal.dataset.editSectionId;}
-  if (sectionInput) {
-    sectionInput.value = "";
-    sectionInput.setCustomValidity?.("");
-  }
 }

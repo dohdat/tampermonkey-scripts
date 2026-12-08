@@ -677,11 +677,16 @@ describe("sections ui", () => {
     assert.strictEqual(modal.attributes["aria-hidden"], "false");
     assert.strictEqual(input._focused, true);
 
+    input.value = "Section draft";
     sectionsModule.closeSectionForm();
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(modal.attributes["aria-hidden"], "true");
     assert.strictEqual(toggle._focused, true);
+    assert.strictEqual(input.value, "Section draft");
+
+    sectionsModule.openSectionForm();
     assert.strictEqual(input.value, "");
+    sectionsModule.closeSectionForm();
   });
 
   it("renders section and subsection select options", () => {
@@ -1496,7 +1501,7 @@ describe("sections ui", () => {
 
     assert.strictEqual(prevented, true);
     assert.strictEqual(state.settingsCache.sections.length, 1);
-    assert.strictEqual(sectionInput.value, "");
+    assert.strictEqual(sectionInput.value, "Focus");
     assert.strictEqual(modal.classList.contains("hidden"), true);
     assert.strictEqual(domRefs.sectionAddBtn.disabled, false);
     assert.strictEqual(loadCalls, 1);

@@ -2522,10 +2522,24 @@ describe("global search", () => {
     assert.strictEqual(modal.classList.contains("hidden"), false);
     assert.deepStrictEqual([...state.taskSelectionIds], renderedTaskIds);
 
+    let finishFade;
+    const finished = new Promise((resolve) => {finishFade = resolve;});
+    modal.getAnimations = () => [{ animationName: "modalFadeOut", finished }];
     fakeDocument.listeners.keydown(createHandledEvent({ key: "Escape" }));
+    await flushAsyncHandlers();
     assert.strictEqual(closedBulkEdits, 1);
     assert.strictEqual(modal.classList.contains("hidden"), true);
+    assert.ok(results.children.length > 0);
+    assert.deepStrictEqual([...state.taskSelectionIds], []);
+    assert.strictEqual(selectedCount.textContent, "3 selected");
+    assert.strictEqual(selectedCount.classList.contains("hidden"), false);
+    assert.strictEqual(bulkEdit.classList.contains("hidden"), false);
+    assert.strictEqual(selectAll.classList.contains("hidden"), true);
+    assert.strictEqual(selectButtons[0].attributes["aria-pressed"], "true");
 
+    finishFade();
+    await flushAsyncHandlers();
+    assert.strictEqual(results.children.length, 0);
     cleanup();
   });
 

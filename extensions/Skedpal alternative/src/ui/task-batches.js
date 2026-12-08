@@ -87,11 +87,6 @@ function closeTaskBatchModal(nodes) {
   document.body?.classList?.remove("modal-open");
 }
 
-function resetTaskBatchForm(nodes) {
-  if (nodes.idInput) {nodes.idInput.value = "";}
-  if (nodes.nameInput) {nodes.nameInput.value = "";}
-}
-
 function setTaskBatchFormValues(nodes, batch) {
   if (nodes.idInput) {nodes.idInput.value = batch?.id || "";}
   if (nodes.nameInput) {nodes.nameInput.value = batch?.name || "";}
@@ -252,11 +247,10 @@ export function initTaskBatchesSettings(persistSettings, options = {}) {
   const saveTasksFn = options.saveTasksFn || saveTasks;
   const loadTasksFn = options.loadTasksFn;
   const handleNewClick = function handleTaskBatchNewClick() {
-    resetTaskBatchForm(nodes);
+    setTaskBatchFormValues(nodes);
     openTaskBatchModal(nodes, "add");
   };
   const handleCancelClick = function handleTaskBatchCancelClick() {
-    resetTaskBatchForm(nodes);
     closeTaskBatchModal(nodes);
   };
   const handleSubmit = function handleTaskBatchSubmit(event) {
@@ -272,7 +266,6 @@ export function initTaskBatchesSettings(persistSettings, options = {}) {
       await persistTaskBatches(nextBatches, persistSettings);
       const updates = buildTaskBatchRenameUpdates(batch.id, batch.name);
       await persistTaskUpdates(updates, saveTasksFn, await resolveLoadTasksFn(loadTasksFn));
-      resetTaskBatchForm(nodes);
       closeTaskBatchModal(nodes);
       updateTaskBatchesSettingsUi();
     })().catch((error) => console.warn("Failed to save task batch.", error));

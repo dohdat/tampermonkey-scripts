@@ -654,7 +654,7 @@ describe("repeat complete modal", () => {
     assert.ok(rows.length >= 1);
   });
 
-  it("closes the modal and clears the modal-open body class", () => {
+  it("closes the modal while preserving its scroll position and confirm button", () => {
     const task = {
       id: "task-close",
       title: "Close modal",
@@ -663,12 +663,32 @@ describe("repeat complete modal", () => {
       completedOccurrences: []
     };
 
+    const scrollBody = new FakeElement("div");
+    const originalParent = domRefs.repeatCompleteList.parentElement;
+    scrollBody.appendChild(domRefs.repeatCompleteList);
+    domRefs.repeatCompleteModal.classList.add("hidden");
     openRepeatCompleteModal(task);
     assert.strictEqual(domRefs.repeatCompleteModal.className.includes("hidden"), false);
     document.body.classList.add("modal-open");
-    closeRepeatCompleteModal();
-    assert.ok(domRefs.repeatCompleteModal.className.includes("hidden"));
-    assert.strictEqual(document.body.className.includes("modal-open"), false);
+    scrollBody.scrollTop = 68;
+    setRepeatCompleteEditTarget(task.id, "2026-01-04T23:59:59.999Z");
+    const selectedLabel = domRefs.repeatCompleteConfirmBtn.textContent;
+    try {
+      closeRepeatCompleteModal();
+      assert.ok(domRefs.repeatCompleteModal.className.includes("hidden"));
+      assert.strictEqual(document.body.className.includes("modal-open"), false);
+      assert.strictEqual(scrollBody.scrollTop, 68);
+      assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
+      assert.strictEqual(domRefs.repeatCompleteConfirmBtn.textContent, selectedLabel);
+      assert.strictEqual(getRepeatCompleteSelection().taskId, "");
+
+      openRepeatCompleteModal(task);
+      assert.strictEqual(scrollBody.scrollTop, 0);
+      assert.strictEqual(domRefs.repeatCompleteConfirmBtn.disabled, false);
+      assert.notStrictEqual(domRefs.repeatCompleteConfirmBtn.textContent, selectedLabel);
+    } finally {
+      domRefs.repeatCompleteList.parentElement = originalParent;
+    }
   });
 
   it("clears the selected occurrence and disables confirm when selection is reset", () => {

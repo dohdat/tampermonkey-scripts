@@ -2930,12 +2930,12 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .task-calendar-pattern-preview::before{opacity:var(--calendar-pattern-opacity,.8)}
 .task-calendar-pattern-control :is(option,.task-custom-select__option):has(>.task-calendar-pattern-preview)::after{margin-inline-start:0}
 .calendar-event[data-calendar-pattern="warning"],.task-calendar-pattern-preview[data-calendar-pattern="warning"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-warning.webp?v=cartoon");
+  --calendar-pattern-image:url("../icons/calendar-pattern-warning.webp?v=compact-64");
   --calendar-pattern-backdrop:repeating-linear-gradient(45deg,color-mix(in srgb,var(--color-yellow-400) 76%,var(--color-warning-stripe-dark)) 0 10px,var(--color-warning-stripe-dark) 10px 20px);
   --calendar-pattern-opacity:1;
 }
 .calendar-event[data-calendar-pattern="important"],.task-calendar-pattern-preview[data-calendar-pattern="important"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-important.webp?v=cartoon");
+  --calendar-pattern-image:url("../icons/calendar-pattern-important.webp?v=compact-64");
   --calendar-pattern-surface:color-mix(in srgb,var(--color-red-600) 74%,var(--color-warning-stripe-dark));
 }
 .calendar-event[data-calendar-pattern="important"] .calendar-event-pattern::before,
@@ -2943,39 +2943,39 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
   background-position:center;background-size:auto var(--calendar-pattern-tile-height);
 }
 .calendar-event[data-calendar-pattern="meeting-prep"],.task-calendar-pattern-preview[data-calendar-pattern="meeting-prep"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-meeting-prep.webp?v=sparse");
+  --calendar-pattern-image:url("../icons/calendar-pattern-meeting-prep.webp?v=compact-64");
   --calendar-pattern-tint:var(--color-blue-500);
 }
 .calendar-event[data-calendar-pattern="travelling"],.task-calendar-pattern-preview[data-calendar-pattern="travelling"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-driving.webp?v=sparse");
+  --calendar-pattern-image:url("../icons/calendar-pattern-driving.webp?v=compact-64");
   --calendar-pattern-tint:var(--color-blue-400);
 }
 .calendar-event[data-calendar-pattern="eating"],.task-calendar-pattern-preview[data-calendar-pattern="eating"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-eating.webp?v=sparse");
+  --calendar-pattern-image:url("../icons/calendar-pattern-eating.webp?v=compact-64");
   --calendar-pattern-tint:var(--color-orange-400);
 }
 .calendar-event[data-calendar-pattern="exercise"],.task-calendar-pattern-preview[data-calendar-pattern="exercise"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-exercise.webp?v=sparse");
+  --calendar-pattern-image:url("../icons/calendar-pattern-exercise.webp?v=compact-64");
   --calendar-pattern-tint:var(--color-green-300);
 }
 .calendar-event[data-calendar-pattern="cleaning"],.task-calendar-pattern-preview[data-calendar-pattern="cleaning"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-cleaning.webp?v=sparse");
+  --calendar-pattern-image:url("../icons/calendar-pattern-cleaning.webp?v=compact-64");
   --calendar-pattern-tint:var(--color-cyan-400);
 }
 .calendar-event[data-calendar-pattern="shopping"],.task-calendar-pattern-preview[data-calendar-pattern="shopping"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-shopping.webp?v=sparse");
+  --calendar-pattern-image:url("../icons/calendar-pattern-shopping.webp?v=compact-64");
   --calendar-pattern-tint:var(--color-green-500);
 }
 .calendar-event[data-calendar-pattern="study"],.task-calendar-pattern-preview[data-calendar-pattern="study"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-study.webp?v=sparse");
+  --calendar-pattern-image:url("../icons/calendar-pattern-study.webp?v=compact-64");
   --calendar-pattern-tint:var(--color-purple-500);
 }
 .calendar-event[data-calendar-pattern="celebration"],.task-calendar-pattern-preview[data-calendar-pattern="celebration"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-celebration.webp?v=sparse");
+  --calendar-pattern-image:url("../icons/calendar-pattern-celebration.webp?v=compact-64");
   --calendar-pattern-tint:color-mix(in srgb,var(--color-yellow-400) 74%,rgb(var(--color-white-rgb)));
 }
 .calendar-event[data-calendar-pattern="church"],.task-calendar-pattern-preview[data-calendar-pattern="church"]{
-  --calendar-pattern-image:url("../icons/calendar-pattern-church.webp?v=gold-line-art");
+  --calendar-pattern-image:url("../icons/calendar-pattern-church.webp?v=compact-64");
   --calendar-pattern-surface:rgb(var(--color-white-rgb));
   --calendar-pattern-opacity:1;
 }

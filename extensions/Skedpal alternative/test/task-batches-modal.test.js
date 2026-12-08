@@ -290,6 +290,7 @@ describe("task batch settings modal", () => {
     assert.strictEqual(savedPartials[0].taskBatches[0].name, "Errands");
     assert.ok(savedPartials[0].taskBatches[0].id.startsWith("schedule-group-"));
     assert.strictEqual(root.getElementById("task-batch-modal").classList.contains("hidden"), true);
+    assert.strictEqual(root.getElementById("task-batch-name").value, "Errands");
     assert.strictEqual(root.getElementById("task-batch-list").children[0].children[1].textContent, "0 tasks");
 
     cleanup();
@@ -308,9 +309,10 @@ describe("task batch settings modal", () => {
     root.getElementById("task-batch-name").value = "Draft";
     root.getElementById("task-batch-cancel").listeners.click();
     assert.strictEqual(root.getElementById("task-batch-modal").classList.contains("hidden"), true);
-    assert.strictEqual(root.getElementById("task-batch-name").value, "");
+    assert.strictEqual(root.getElementById("task-batch-name").value, "Draft");
 
     root.getElementById("task-batch-new").listeners.click();
+    assert.strictEqual(root.getElementById("task-batch-name").value, "");
     assert.strictEqual(root.getElementById("task-batch-modal").listeners.click, undefined);
     assert.strictEqual(root.getElementById("task-batch-modal").classList.contains("hidden"), false);
 

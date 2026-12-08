@@ -87,7 +87,7 @@ export function syncGlobalSearchSelectionControls(controller) {
 
 export function registerGlobalSearchSelectionSync(controller) {
   return registerTaskSelectionChangeListener(() => {
-    syncGlobalSearchSelectionControls(controller);
+    if (!controller.nodes.modal.classList.contains("hidden")) {syncGlobalSearchSelectionControls(controller);}
   });
 }
 

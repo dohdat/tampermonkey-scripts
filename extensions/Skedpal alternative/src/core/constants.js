@@ -56,17 +56,17 @@ export const CALENDAR_PATTERN_SEARCH_TERMS = Object.freeze({
   church: "mass, worship, prayer, service, chapel, Sunday"
 });
 
-export const CALENDAR_PATTERN_TILE = Object.freeze({ width: 576, height: 192 });
+export const CALENDAR_PATTERN_TILE = Object.freeze({ width: 192, height: 64 });
 // The first height breakpoints in the calendar pattern container queries.
 export const CALENDAR_PATTERN_EXTRA_MIN_HEIGHT_REM = Object.freeze({ default: 8, shopping: 6.5 });
-const CALENDAR_PATTERN_EVEN_SPRITE_CUTS = Object.freeze({ first: 192, second: 384 });
+const CALENDAR_PATTERN_EVEN_SPRITE_CUTS = Object.freeze({ first: 64, second: 128 });
 // Column positions between the three illustrations in each tile.
 export const CALENDAR_PATTERN_SPRITE_CUTS = Object.freeze({
   warning: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   "meeting-prep": CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
-  travelling: Object.freeze({ first: 176, second: 367 }),
-  eating: Object.freeze({ first: 215, second: 387 }),
-  exercise: Object.freeze({ first: 184, second: 384 }),
+  travelling: Object.freeze({ first: 59, second: 122 }),
+  eating: Object.freeze({ first: 72, second: 129 }),
+  exercise: Object.freeze({ first: 61, second: 128 }),
   cleaning: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   shopping: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,
   study: CALENDAR_PATTERN_EVEN_SPRITE_CUTS,

@@ -72,6 +72,7 @@ function openSkillModal(refs) {
 }
 
 function closeSkillModal(refs) {
+  editingSkillId = "";
   if (!refs.modal) {return;}
   refs.modal.hidden = true;
   refs.modal.classList.add("hidden");
@@ -197,7 +198,6 @@ export async function saveChatSkillFromSettings(refs = getRefs()) {
   const skills = await getAllChatSkills();
   const skill = createSkillFromForm(refs, skills);
   await saveChatSkill(skill);
-  resetForm(refs);
   renderSkillList(refs, await getAllChatSkills());
   setStatus(refs, `Saved $${skill.trigger}.`, "success");
   closeSkillModal(refs);
@@ -236,7 +236,6 @@ async function handleListClick(event) {
   if (!skill) {return;}
   await deleteChatSkill(skill.id);
   if (editingSkillId === skill.id) {
-    resetForm(refs);
     closeSkillModal(refs);
   }
   renderSkillList(refs, await getAllChatSkills());
@@ -253,10 +252,7 @@ function handleAddClick(event) {
 
 function handleCancelClick(event) {
   event?.preventDefault?.();
-  const refs = getRefs();
-  resetForm(refs);
-  closeSkillModal(refs);
-  setStatus(refs, "");
+  closeSkillModal(getRefs());
 }
 
 function handleDocumentKeydown(event) {

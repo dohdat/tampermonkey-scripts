@@ -1,5 +1,5 @@
-const TASK_NOTES_TOOLBAR_GAP = 10;
-const TASK_NOTES_TOOLBAR_PADDING = 8;
+import { TASK_NOTES_INLINE_TOOLBAR_VERTICAL_GAP, TASK_NOTES_TOOLBAR_GAP, TASK_NOTES_TOOLBAR_PADDING } from "./task-notes-constants.js";
+
 const TASK_NOTES_DIVISOR_TWO = 2;
 
 function isFiniteNumber(value) {
@@ -77,6 +77,27 @@ function clampToolbarOffset(value, minValue, maxValue) {
   if (!isFiniteNumber(value)) {return minValue;}
   if (maxValue < minValue) {return minValue;}
   return Math.min(Math.max(value, minValue), maxValue);
+}
+
+export function resolveTaskNotesInlineToolbarPosition(bounds, selection, toolbar) {
+  const minLeft = bounds.left + TASK_NOTES_TOOLBAR_PADDING;
+  const maxLeft = bounds.right - toolbar.width - TASK_NOTES_TOOLBAR_PADDING;
+  const minTop = bounds.top + TASK_NOTES_TOOLBAR_PADDING;
+  const maxTop = bounds.bottom - toolbar.height - TASK_NOTES_TOOLBAR_PADDING;
+  const right = selection.right + TASK_NOTES_TOOLBAR_GAP;
+  const left = selection.left - toolbar.width - TASK_NOTES_TOOLBAR_GAP;
+  const below = selection.bottom + TASK_NOTES_INLINE_TOOLBAR_VERTICAL_GAP;
+
+  let position = { left: right, top: below };
+  if (right > maxLeft) {
+    position = left >= minLeft
+      ? { left, top: below }
+      : { left: selection.left, top: below <= maxTop ? below : selection.top - toolbar.height - TASK_NOTES_TOOLBAR_GAP };
+  }
+  return {
+    left: clampToolbarOffset(position.left, minLeft, maxLeft),
+    top: clampToolbarOffset(position.top, minTop, maxTop)
+  };
 }
 
 export function resolveTaskNotesToolbarPosition({

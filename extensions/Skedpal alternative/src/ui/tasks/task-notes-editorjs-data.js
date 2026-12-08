@@ -1,5 +1,6 @@
 import { linkifyTaskNotesInlineHtml } from "./task-notes-autolink.js";
-import { TASK_NOTES_STYLED_TEXT_TAGS } from "./task-notes-constants.js";
+import { TASK_NOTES_ATTACHMENT_FALLBACK_NAME, TASK_NOTES_STYLED_TEXT_TAGS } from "./task-notes-constants.js";
+import { TASK_NOTES_ATTACHMENT_BLOCK_TYPE, TASK_NOTES_ATTACHMENT_ID_PREFIX } from "../../core/constants.js";
 
 const EDITORJS_NOTES_SCHEMA = "skedpal-editorjs-notes-v1";
 const EDITORJS_PARAGRAPH_TYPE = "paragraph";
@@ -44,6 +45,7 @@ function parseChecklistMarkerContent(content) {
 
 function normalizeEditorJsInlineContent(value, options = {}) {
   let content = String(value || "");
+  if (options.sanitizeInline) {content = options.sanitizeInline(content);}
   if (options.editableMarkup) {
     // Editor.js's built-in Bold and Italic sanitizers keep b/i when saving.
     content = content.replace(/<(\/?)strong>/gi, "<$1b>").replace(/<(\/?)em>/gi, "<$1i>");
@@ -143,8 +145,17 @@ function normalizeEditorJsListBlock(block, type, options) {
   };
 }
 
+export function normalizeTaskNotesAttachment(data) {
+  const { id, name } = data ?? {};
+  if (typeof id !== "string" || !id.startsWith(TASK_NOTES_ATTACHMENT_ID_PREFIX) || id === TASK_NOTES_ATTACHMENT_ID_PREFIX) {
+    return null;
+  }
+  return { id, name: typeof name === "string" && name.trim() ? name.trim() : TASK_NOTES_ATTACHMENT_FALLBACK_NAME };
+}
+
 function normalizeEditorJsBlock(block, options = {}) {
   const type = String(block?.type || EDITORJS_PARAGRAPH_TYPE);
+  if (type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE) {return { type, data: normalizeTaskNotesAttachment(block.data) };}
   if (type === EDITORJS_CODE_TYPE) {
     return normalizeEditorJsCodeBlock(block);
   }
@@ -163,6 +174,7 @@ function normalizeEditorJsBlock(block, options = {}) {
 }
 
 function hasEditorJsBlockContent({ type, data }) {
+  if (type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE) {return Boolean(data);}
   if (type === "list") {return data.items.length > 0;}
   if (type === EDITORJS_CODE_TYPE) {return Boolean(data.code.trim());}
   const text = type === EDITORJS_PARAGRAPH_TYPE
@@ -312,6 +324,9 @@ function renderEditorJsListItems(items = [], style = "unordered") {
 
 function renderEditorJsBlock(block) {
   const normalized = normalizeEditorJsBlock(block);
+  if (normalized.type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE) {
+    return `<p>${escapeHtml(normalized.data.name)}</p>`;
+  }
   if (normalized.type === EDITORJS_CODE_TYPE) {
     return `<pre><code>${escapeHtml(normalized.data.code)}</code></pre>`;
   }
@@ -348,6 +363,7 @@ export function extractTaskNotesEditorJsText(value) {
   const data = parseTaskNotesEditorJsData(value);
   if (!data) {return "";}
   return normalizeTaskNotesEditorJsData(data).blocks.map((block) => {
+    if (block.type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE) {return block.data.name;}
     if (block.type === EDITORJS_CODE_TYPE) {
       return block.data.code || "";
     }

@@ -401,7 +401,7 @@ const {
 const { createInlineTitleImagePasteController } = await import(
   "../src/ui/tasks/task-inline-edit-images.js"
 );
-const { openTaskImageViewer, openTaskImageViewerForRecord, closeTaskImageViewer, cleanupTaskImageViewer } = await import(
+const { openTaskImageViewer, openTaskImageViewerForRecord, openTaskNotesImageViewer, closeTaskImageViewer, cleanupTaskImageViewer } = await import(
   "../src/ui/tasks/task-image-viewer.js"
 );
 const {
@@ -1644,6 +1644,32 @@ describe("task image viewer", () => {
     assert.ok(findByTestAttr(body, "task-image-viewer"));
     findByTestAttr(body, "task-image-viewer-close").dispatchEvent({ type: "click" });
     assert.strictEqual(findByTestAttr(body, "task-image-viewer"), null);
+  });
+
+  it("opens a Notes image from its Blob and releases the separate viewer URL on close", async () => {
+    const { body } = installDomStubs();
+    const focusCalls = [];
+    const notes = new FakeElement("div");
+    notes.matches = () => false;
+    notes.inert = false;
+    const trigger = { isConnected: true, closest: () => notes, focus: (options) => focusCalls.push(options) };
+    const image = { id: "notes-attachment:diagram", name: "diagram.png", blob: new Blob(["preview"], { type: "image/png" }) };
+    assert.strictEqual(openTaskNotesImageViewer(image, trigger), true);
+    const viewerImage = findByTestAttr(body, "task-image-viewer-image");
+    assert.strictEqual(await (await fetch(viewerImage.src)).text(), "preview");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-title").textContent, "diagram.png");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-download").disabled, false);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-delete").disabled, true);
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer-delete-all").disabled, true);
+    assert.strictEqual(notes.inert, true);
+    assert.strictEqual(notes.attributes["data-notes-image-viewer-underlay"], "");
+    assert.strictEqual(findByTestAttr(body, "task-image-viewer").attributes["data-notes-image-viewer"], "");
+    closeTaskImageViewer();
+    assert.strictEqual(notes.inert, false);
+    assert.strictEqual(notes.attributes["data-notes-image-viewer-underlay"], undefined);
+    assert.deepStrictEqual(focusCalls, [{ preventScroll: true }]);
+    await assert.rejects(fetch(viewerImage.src));
+    assert.strictEqual(openTaskNotesImageViewer({ blob: new Blob(["file"], { type: "text/plain" }) }), false);
   });
 
   it("closes the viewer after deleting the last attachment", async () => {

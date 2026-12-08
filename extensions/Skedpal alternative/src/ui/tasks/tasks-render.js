@@ -23,7 +23,7 @@ import {
 import { buildTaskRenderModel } from "./task-render-model.js";
 import { prewarmTaskRenderMeasurements } from "./task-render-prewarm.js";
 import { prepareTaskViewportRefresh, restoreTaskViewportRows } from "./task-viewport-rows.js";
-import { drainTaskDetailCleanupMap } from "./task-card-details-panel.js";
+import { drainTaskDetailCleanupMap, renderWithPreservedTaskNotes } from "./task-card-details-panel.js";
 import {
   buildCollapsedSubsectionTaskCount,
   countSubsectionTasks,
@@ -575,13 +575,8 @@ export function releaseTaskList() {
   state.tasksViewNeedsRender = true;
 }
 
-export function renderTasks(tasks, timeMaps) {
+function renderTaskList(model, scrollTop) {
   const taskList = getTaskList(); if (!taskList) {return;}
-  const renderSignature = syncRenderedTasksViewSignature(tasks, timeMaps);
-  const taskAddAnimationIds = new Set(state.taskAddAnimationIds);
-  const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps, { taskAddAnimationIds });
-  if (model.context) {model.context.taskAddAnimationIds = taskAddAnimationIds;}
-  const scrollTop = prepareTaskViewportRefresh(taskList, model.context);
   const focusedTaskId = getFocusedTaskCardId(taskList);
   cleanupTaskListRuntime();
   const wasTaskZoomRendered = hasRenderedTaskZoomView(taskList);
@@ -613,4 +608,15 @@ export function renderTasks(tasks, timeMaps) {
     renderBatch: (batch) => renderSectionBatch(batch, model.context, sectionRenderOptions),
     onComplete: () => finalizeSectionRender(renderToken, scrollTop, focusedTaskId)
   });
+}
+
+export function renderTasks(tasks, timeMaps, { preserveNotes = false } = {}) {
+  const taskList = getTaskList(); if (!taskList) {return;}
+  const renderSignature = syncRenderedTasksViewSignature(tasks, timeMaps);
+  const taskAddAnimationIds = new Set(state.taskAddAnimationIds);
+  const model = takePrewarmedTaskRenderModel(renderSignature) || buildTaskRenderModel(tasks, timeMaps, { taskAddAnimationIds });
+  if (model.context) {model.context.taskAddAnimationIds = taskAddAnimationIds;}
+  const scrollTop = prepareTaskViewportRefresh(taskList, model.context);
+  if (preserveNotes) {renderWithPreservedTaskNotes(model, scrollTop, renderTaskList);}
+  else {renderTaskList(model, scrollTop);}
 }

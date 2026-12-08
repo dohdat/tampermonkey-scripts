@@ -72,6 +72,8 @@ export const TASK_NOTES_CALLOUT_ICON = '<svg aria-hidden="true" data-test-skedpa
 export const TASK_NOTES_EXPANDED_ATTRIBUTE = "data-notes-expanded";
 export const TASK_NOTES_DIALOG_TEST_ID = "notes-focus-dialog";
 export const TASK_NOTES_OPEN_DIALOG_SELECTOR = `[data-test-skedpal="${TASK_NOTES_DIALOG_TEST_ID}"]:not([hidden])`;
+export const TASK_NOTES_IMAGE_VIEWER_ATTR = "data-notes-image-viewer";
+export const TASK_NOTES_IMAGE_VIEWER_UNDERLAY_ATTR = "data-notes-image-viewer-underlay";
 export const TASK_NOTES_DIALOG_CONTAINED_EVENTS = Object.freeze([
   "pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "keydown"
 ]);
@@ -84,6 +86,13 @@ export const TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR = `${TASK_NOTES_BLOCK_SETTI
 export const TASK_NOTES_INLINE_TOOLBAR_SELECTOR = ".ce-inline-toolbar";
 export const TASK_NOTES_INLINE_TOOLBAR_BUTTON_SELECTOR = `${TASK_NOTES_INLINE_TOOLBAR_SELECTOR} button`;
 export const TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR = `${TASK_NOTES_INLINE_TOOLBAR_SELECTOR} .ce-popover--inline.ce-popover--opened`;
+export const TASK_NOTES_INLINE_TOOLBAR_TEST_ID = "task-notes-inline-toolbar";
+export const TASK_NOTES_INLINE_TOOLBAR_SURFACE_SELECTOR = ":scope > .ce-popover__container";
+export const TASK_NOTES_INLINE_TOOLBAR_LEFT = "--task-notes-inline-toolbar-left";
+export const TASK_NOTES_INLINE_TOOLBAR_TOP = "--task-notes-inline-toolbar-top";
+export const TASK_NOTES_INLINE_TOOLBAR_VERTICAL_GAP = 16;
+export const TASK_NOTES_TOOLBAR_GAP = 10;
+export const TASK_NOTES_TOOLBAR_PADDING = 8;
 export const TASK_NOTES_OPEN_INLINE_CONVERSION_SELECTOR = `${TASK_NOTES_INLINE_TOOLBAR_SELECTOR} .ce-popover--nested.ce-popover--opened:has([data-item-name])`;
 export const TASK_NOTES_BULK_CONTROLS_SELECTOR = `[data-test-skedpal="${TASK_NOTES_BULK_HANDLE_TEST_ID}"],[data-test-skedpal="${TASK_NOTES_BULK_TOOLBAR_TEST_ID}"] ${TASK_NOTES_BLOCK_SETTINGS_SELECTOR}`;
 export const TASK_NOTES_LIST_STYLE_ATTRIBUTE = "data-notes-list-style";
@@ -91,6 +100,12 @@ export const TASK_NOTES_NATIVE_BLOCK_ACTIONS = Object.freeze(["move-up", "move-d
 export const TASK_NOTES_DUPLICATE_ACTION = "duplicate";
 export const TASK_NOTES_BLOCK_HANDLE_SELECTOR = ".ce-toolbar__settings-btn";
 export const TASK_NOTES_BLOCK_TOOLBAR_SELECTOR = ".ce-toolbar";
+export const TASK_NOTES_AUTO_EXPAND_CONTROL_SELECTOR = [
+  "a,button,[role='button'],input,select,audio,video,iframe,.ce-popover",
+  TASK_NOTES_BLOCK_TOOLBAR_SELECTOR,
+  TASK_NOTES_INLINE_TOOLBAR_SELECTOR,
+  TASK_NOTES_BULK_CONTROLS_SELECTOR
+].join(",");
 export const TASK_NOTES_BULK_TOOLBAR_TOP = "--task-notes-bulk-toolbar-top";
 export const TASK_NOTES_BULK_ALL_ATTRIBUTE = "data-notes-all-selected";
 export const TASK_NOTES_ROW_MIDPOINT = 0.5;
@@ -98,6 +113,11 @@ export const TASK_NOTES_REDACTOR_SELECTOR = ".codex-editor__redactor";
 export const TASK_NOTES_TEXT_INPUT_SELECTOR = '[contenteditable="true"],.ce-code__textarea';
 export const TASK_NOTES_HISTORY_LIMIT = 50;
 export const TASK_NOTES_EDITOR_BLOCK_SELECTOR = `:scope > .codex-editor > ${TASK_NOTES_REDACTOR_SELECTOR} > .ce-block`;
+export const TASK_NOTES_ATTACHMENT_FALLBACK_NAME = "Attachment";
+export const TASK_NOTES_ATTACHMENT_BLOCK_CLASS = "task-notes-attachment";
+export const TASK_NOTES_ATTACHMENT_ANCHOR_SELECTOR = ".ce-block[data-id]";
+export const TASK_NOTES_ATTACHMENT_IMAGE_SELECTOR = '[data-test-skedpal="task-notes-attachment-image"]';
+export const TASK_NOTES_IMAGE_EXPAND_DELAY_MS = 500;
 export const TASK_NOTES_BLOCK_CONTENT_SELECTOR = `:scope > .ce-block__content > :is(${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list,.ce-code)`;
 export const TASK_NOTES_CODE_CONTENT_SELECTOR = ".ce-code";
 export const TASK_NOTES_BLOCK_SELECTION_START_SELECTOR = `${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list:not(.cdx-list-checklist)`;

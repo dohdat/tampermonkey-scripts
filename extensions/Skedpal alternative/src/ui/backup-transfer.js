@@ -1,4 +1,5 @@
 import { JSON_INDENT } from "../constants.js";
+import { TASK_NOTES_ATTACHMENT_ID_PREFIX } from "../core/constants.js";
 import {
   getTaskAttachmentFileType,
   isImageAttachment,
@@ -50,8 +51,9 @@ export function parseBackupImportJson(text) {
 export async function hydrateBackupAttachments(snapshot) {
   const taskImages = [];
   for (const attachment of snapshot.taskImages) {
-    const type = getTaskAttachmentFileType(attachment);
-    if (!type || isImageAttachment(attachment) || !attachment?.dataUrl?.startsWith?.(`data:${type};base64,`)) {
+    const isNotesAttachment = typeof attachment?.id === "string" && attachment.id.startsWith(TASK_NOTES_ATTACHMENT_ID_PREFIX);
+    const type = isNotesAttachment ? attachment.type : getTaskAttachmentFileType(attachment);
+    if (!type || (!isNotesAttachment && isImageAttachment(attachment)) || !attachment?.dataUrl?.startsWith?.(`data:${type};base64,`)) {
       taskImages.push(attachment);
       continue;
     }

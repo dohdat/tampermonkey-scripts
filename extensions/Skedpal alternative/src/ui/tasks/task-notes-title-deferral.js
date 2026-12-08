@@ -1,6 +1,7 @@
 import { state } from "../state/page-state.js";
-import { refreshCalendarViewFromCache, syncTaskChecklistTitle, syncTaskNotesSummaryButtons } from "./task-detail-updates.js";
-import { deferTaskNotesTitle, isTaskChecklistTitleEnabled, releaseTaskNotesTitle } from "./task-checklist-title.js";
+import { refreshCalendarViewFromCache, syncCalendarChecklistTitles, syncTaskChecklistTitle, syncTaskNotesSummaryButtons } from "./task-detail-updates.js";
+import { deferTaskNotesTitle, getTaskChecklistTitleText, isTaskChecklistTitleEnabled, releaseTaskNotesTitle } from "./task-checklist-title.js";
+import { hasTaskNotesContent } from "./task-notes.js";
 
 export function setupTaskNotesTitleDeferral(task, taskCard) {
   let editing = Boolean(taskCard);
@@ -9,13 +10,18 @@ export function setupTaskNotesTitleDeferral(task, taskCard) {
 
   function publishTitle() {
     if (!snapshot) {return;}
+    const previousNotes = snapshot.notes;
     releaseTaskNotesTitle(snapshot);
     snapshot = null;
     const currentTask = state.tasksCache.find((entry) => entry.id === task.id) || task;
     syncTaskNotesSummaryButtons(currentTask);
-    if (!isTaskChecklistTitleEnabled(currentTask)) {return;}
-    syncTaskChecklistTitle(currentTask);
-    void refreshCalendarViewFromCache().catch((error) => console.warn("Failed to refresh calendar checklist titles.", error));
+    const titleChanged = getTaskChecklistTitleText({ ...currentTask, notes: previousNotes }) !== getTaskChecklistTitleText(currentTask);
+    if (titleChanged) {syncTaskChecklistTitle(currentTask);}
+    if (hasTaskNotesContent(previousNotes) !== hasTaskNotesContent(currentTask.notes)) {
+      void refreshCalendarViewFromCache().catch((error) => console.warn("Failed to refresh calendar Notes indicator.", error));
+    } else if (titleChanged) {
+      syncCalendarChecklistTitles(currentTask);
+    }
   }
 
   function handleClick(event) {
@@ -25,6 +31,12 @@ export function setupTaskNotesTitleDeferral(task, taskCard) {
 
   function handleFocusIn() {
     editing = true;
+  }
+
+  function bindCard(nextCard) {
+    taskCard?.removeEventListener?.("focusin", handleFocusIn);
+    taskCard = nextCard;
+    taskCard?.addEventListener?.("focusin", handleFocusIn);
   }
 
   function isChecklistTitleDeferred() {
@@ -39,9 +51,10 @@ export function setupTaskNotesTitleDeferral(task, taskCard) {
       return isChecklistTitleDeferred();
     },
     isChecklistTitleDeferred,
+    bindCard,
     cleanup() {
       eventTarget?.removeEventListener("click", handleClick, true);
-      taskCard?.removeEventListener?.("focusin", handleFocusIn);
+      bindCard(null);
       editing = false;
       publishTitle();
     }

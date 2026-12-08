@@ -256,9 +256,10 @@ async function handleTaskComplete(completeTaskId, completeBtn = null) {
   }
   await Promise.all(updates.map((t) => saveTask(t)));
   await persistGoogleCalendarTaskStateSettings(updates);
-  await loadTasks();
+  const refreshTasks = () => loadTasks({ preserveNotes: true });
+  await refreshTasks();
   const { undo, activityUndoAction } = createTaskCompletionUndo(snapshots, updates, {
-    refreshTasks: loadTasks,
+    refreshTasks,
     syncCalendarState: true
   });
   showUndoBanner(

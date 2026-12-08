@@ -45,6 +45,7 @@ class FakeElement {
     this.attributes[name] = value;
   }
 
+  hasAttribute(name) { return Object.hasOwn(this.attributes, name); }
   removeAttribute(name) { delete this.attributes[name]; }
   toggleAttribute(name, enabled) {
     if (enabled) {this.setAttribute(name, "");} else {this.removeAttribute(name);}

@@ -60,7 +60,7 @@ describe("backup transfer", () => {
     assert.throws(() => parseBackupImportJson("{not-json}"), /Invalid JSON backup file/);
   });
 
-  it("round-trips PDF and video bytes through a JSON backup alongside legacy images", async () => {
+  it("round-trips attachment bytes through a JSON backup alongside legacy images", async () => {
     const reader = globalThis.FileReader;
     globalThis.FileReader = class {
       async readAsDataURL(blob) {
@@ -72,8 +72,12 @@ describe("backup transfer", () => {
     const image = { id: "i", type: "image/png", dataUrl: "data:image/png;base64,dGVzdA==" };
     const pdf = { id: "p", type: "application/pdf", blob: new Blob(["pdf"], { type: "application/pdf" }) };
     const video = { id: "v", type: "video/mp4", blob: new Blob(["video"], { type: "video/mp4" }) };
+    const notesFiles = [
+      { id: "notes-attachment:image", type: "image/png", blob: new Blob(["image"], { type: "image/png" }) },
+      { id: "notes-attachment:file", type: "application/octet-stream", blob: new Blob(["file"], { type: "application/octet-stream" }) }
+    ];
     try {
-      const payload = await buildBackupExportPayload({ taskImages: [image, pdf, video] });
+      const payload = await buildBackupExportPayload({ taskImages: [image, pdf, video, ...notesFiles] });
       const parsed = parseBackupImportJson(payload);
       assert.strictEqual(parsed.taskImages[1].dataUrl, "data:application/pdf;base64,cGRm");
       assert.strictEqual(parsed.taskImages[2].dataUrl, "data:video/mp4;base64,dmlkZW8=");
@@ -83,6 +87,9 @@ describe("backup transfer", () => {
       assert.strictEqual(await restored.taskImages[1].blob.text(), "pdf");
       assert.strictEqual(restored.taskImages[2].blob.type, video.type);
       assert.strictEqual(await restored.taskImages[2].blob.text(), "video");
+      const restoredNotesFiles = restored.taskImages.slice(3);
+      assert.deepStrictEqual(restoredNotesFiles.map(({ blob }) => blob.type), notesFiles.map(({ type }) => type));
+      assert.deepStrictEqual(await Promise.all(restoredNotesFiles.map(({ blob }) => blob.text())), ["image", "file"]);
     } finally {
       globalThis.FileReader = reader;
     }

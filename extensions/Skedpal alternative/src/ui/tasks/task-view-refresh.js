@@ -31,10 +31,10 @@ export function shouldRefreshVisibleCalendar() {
   );
 }
 
-export function renderTimeMapsAndTasks(timeMaps) {
+export function renderTimeMapsAndTasks(timeMaps, taskRenderOptions) {
   const isTasksActive = isTasksViewActive();
   if (isTasksActive) {
-    renderTasks(state.tasksCache, timeMaps);
+    renderTasks(state.tasksCache, timeMaps, taskRenderOptions);
     renderBreadcrumb();
   } else {
     const pendingSignature = markTasksViewNeedsRender(timeMaps);

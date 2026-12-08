@@ -10,6 +10,7 @@ import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail
 import { buildTaskNotesEditorHolder, mountTaskNotesControls } from "./tasks/task-card-details.js";
 import { mountTaskNotesEditorJs } from "./tasks/task-notes-editorjs.js";
 import { renderTaskNotesHtml } from "./tasks/task-notes.js";
+import { getTaskNotesEditorInitialValue } from "./tasks/task-notes-content.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
 import { markTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
@@ -250,7 +251,8 @@ function mountCalendarEventNotesEditor({ task, value, occurrence }) {
     holder,
     keyboardScope: value,
     task,
-    initialHtml: renderTaskNotesHtml(task?.notes || ""),
+    initialHtml: getTaskNotesEditorInitialValue(task?.notes || ""),
+    enableAttachments: true,
     onNotesChange: (notes) => {
       deferCalendarEventChecklistTitle(task);
       previewTaskNotesDraft(task, notes, {

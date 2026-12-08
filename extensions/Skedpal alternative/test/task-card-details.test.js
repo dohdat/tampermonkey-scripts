@@ -39,6 +39,14 @@ class FakeElement {
     this.parentNode = null;
   }
 
+  contains(target) {
+    return this === target || this.children.some((child) => child.contains(target));
+  }
+
+  hasAttribute(name) {
+    return Object.hasOwn(this.attributes, name);
+  }
+
   addEventListener(type, handler) {
     this.listeners[type] = handler;
   }
@@ -197,6 +205,8 @@ describe("task card details", () => {
     const cleanup = setupTaskNotesFocus(body, actions, { taskTitle: "Example task" });
     const header = body.children.at(-1);
     assert.strictEqual(header.attributes["data-test-skedpal"], "notes-focus-header");
+    assert.strictEqual(header.children[0].textContent, "Notes");
+    assert.strictEqual(header.children[1].tagName, "H2");
     assert.strictEqual(header.children[1].textContent, "Example task");
     const [button] = actions.children;
     button.click = button.listeners.click;
@@ -220,6 +230,10 @@ describe("task card details", () => {
     assert.strictEqual(body.children[0], editor);
     body.ownerDocument.dispatchEvent({ type: "keydown", key: "Enter" });
     assert.strictEqual(dialog.hidden, false);
+    dialog.setAttribute("data-skedpal-modal-suspended", "");
+    body.ownerDocument.dispatchEvent({ type: "keydown", key: "Escape", preventDefault: () => assert.fail("Notes handled Escape under another dialog") });
+    assert.strictEqual(dialog.hidden, false);
+    dialog.removeAttribute("data-skedpal-modal-suspended");
     const backdropClick = { type: "click", target: dialog, stopPropagation() { this.stopped = true; } };
     dialog.dispatchEvent(backdropClick);
     assert.strictEqual(backdropClick.stopped, true);
@@ -286,6 +300,75 @@ describe("task card details", () => {
     assert.strictEqual(body.parentNode, owner);
     assert.strictEqual(ownerDocument.activeElement, button);
     cleanup();
+  });
+
+  it("expands overflowing Notes on a text click and preserves the caret", async () => {
+    installDomStubs();
+    const { setupTaskNotesFocus } = await import("../src/ui/tasks/task-notes-focus.js");
+    const section = new FakeElement("section");
+    const body = section.appendChild(new FakeElement());
+    const editor = body.appendChild(new FakeElement());
+    const paragraph = editor.appendChild(new FakeElement("p"));
+    const anchorNode = paragraph.appendChild(new FakeElement("span"));
+    const actions = body.appendChild(new FakeElement());
+    const ownerDocument = body.ownerDocument = editor.ownerDocument = new FakeElement("document");
+    ownerDocument.body = new FakeElement("body");
+    ownerDocument.createElement = (tagName) => new FakeElement(tagName);
+    body.querySelector = () => editor;
+    editor.clientHeight = 100;
+    editor.scrollHeight = 100;
+    editor.scrollTop = 40;
+    ownerDocument.activeElement = paragraph;
+    let refocused = false;
+    paragraph.focus = () => { refocused = true; };
+    let restoredCaret;
+    const selection = { isCollapsed: true, anchorNode, anchorOffset: 3, removeAllRanges() {}, addRange() {} };
+    ownerDocument.getSelection = () => selection;
+    ownerDocument.createRange = () => ({ setStart: (...value) => { restoredCaret = value; }, collapse() {} });
+    const cleanup = setupTaskNotesFocus(body, actions, { expandOnOverflowClick: true });
+    const clickText = () => editor.dispatchEvent({ type: "click", detail: 1, target: paragraph });
+    const image = { matches: (selector) => selector === '[data-test-skedpal="task-notes-attachment-image"]' };
+    const clickImage = (detail) => editor.dispatchEvent({ type: "click", detail, target: { closest: () => image } });
+    let imageExpansion;
+    global.setTimeout = (callback) => {imageExpansion = callback; return 1;};
+    global.clearTimeout = () => {imageExpansion = null;};
+    try {
+      clickText();
+      assert.strictEqual(body.parentNode, section);
+      editor.scrollHeight = 220;
+      editor.dispatchEvent({ type: "click", target: { closest: () => ({}) } });
+      assert.strictEqual(body.parentNode, section);
+      selection.isCollapsed = false;
+      clickText();
+      assert.strictEqual(body.parentNode, section);
+      selection.isCollapsed = true;
+      clickImage(1);
+      assert.strictEqual(typeof imageExpansion, "function");
+      assert.strictEqual(body.parentNode, section);
+      clickImage(2);
+      assert.strictEqual(imageExpansion, null);
+      clickImage(1);
+      ownerDocument.dispatchEvent({ type: "pointerdown" });
+      assert.strictEqual(imageExpansion, null);
+      clickImage(1);
+      imageExpansion();
+      assert.strictEqual(body.hasAttribute("data-notes-expanded"), true);
+      actions.children[0].focus = () => {};
+      actions.children[0].dispatchEvent({ type: "click" });
+      assert.strictEqual(body.parentNode, section);
+      clickText();
+      assert.strictEqual(actions.children[0].attributes["aria-expanded"], "true");
+      assert.strictEqual(body.parentNode, ownerDocument.body.children[0]);
+      assert.strictEqual(refocused, true);
+      assert.deepStrictEqual(restoredCaret, [anchorNode, 3]);
+      assert.strictEqual(editor.scrollTop, 40);
+      clickText();
+      assert.strictEqual(body.hasAttribute("data-notes-expanded"), true);
+    } finally {
+      cleanup();
+    }
+    assert.strictEqual(body.parentNode, section);
+    assert.strictEqual(editor.listeners.click, undefined);
   });
 
   it("publishes the latest checklist in the task title after clicking outside the card", async () => {

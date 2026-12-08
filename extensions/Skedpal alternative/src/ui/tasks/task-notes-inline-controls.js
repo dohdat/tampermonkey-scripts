@@ -1,9 +1,14 @@
 import {
   TASK_NOTES_INLINE_TOOLBAR_BUTTON_SELECTOR,
+  TASK_NOTES_INLINE_TOOLBAR_LEFT,
   TASK_NOTES_INLINE_TOOLBAR_SELECTOR,
+  TASK_NOTES_INLINE_TOOLBAR_SURFACE_SELECTOR,
+  TASK_NOTES_INLINE_TOOLBAR_TEST_ID,
+  TASK_NOTES_INLINE_TOOLBAR_TOP,
   TASK_NOTES_OPEN_INLINE_CONVERSION_SELECTOR,
   TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR
 } from "./task-notes-constants.js";
+import { resolveTaskNotesInlineToolbarPosition, resolveTaskNotesSelectionAnchorRect } from "./task-notes-toolbar-position.js";
 
 class InlineDecorationTool {
   static isInline = true;
@@ -47,9 +52,82 @@ export class StrikethroughInlineTool extends InlineDecorationTool {
   };
 }
 
+function getInlineToolbarBounds(holder) {
+  const { left, top, right, bottom } = holder.getBoundingClientRect();
+  const viewport = holder.ownerDocument.documentElement;
+  return {
+    left: Math.max(0, left),
+    top: Math.max(0, top),
+    right: Math.min(viewport.clientWidth, right),
+    bottom: Math.min(viewport.clientHeight, bottom)
+  };
+}
+
+function positionInlineToolbar(holder, popover, selection) {
+  const toolbar = popover.parentElement;
+  const parent = toolbar.offsetParent;
+  const surface = popover.querySelector(TASK_NOTES_INLINE_TOOLBAR_SURFACE_SELECTOR);
+  if (!parent || !surface || !holder.contains(selection?.anchorNode)) {return;}
+  const selected = resolveTaskNotesSelectionAnchorRect(selection);
+  if (!selected) {return;}
+  const bounds = getInlineToolbarBounds(holder);
+  if (selected.bottom <= bounds.top || selected.top >= bounds.bottom) {return;}
+  const position = resolveTaskNotesInlineToolbarPosition(bounds, selected, surface.getBoundingClientRect());
+  const origin = parent.getBoundingClientRect();
+  toolbar.setAttribute("data-test-skedpal", TASK_NOTES_INLINE_TOOLBAR_TEST_ID);
+  toolbar.style.setProperty(TASK_NOTES_INLINE_TOOLBAR_LEFT, `${position.left - origin.left - parent.clientLeft}px`);
+  toolbar.style.setProperty(TASK_NOTES_INLINE_TOOLBAR_TOP, `${position.top - origin.top - parent.clientTop}px`);
+}
+
+function setupInlineToolbarPositioning(holder) {
+  const document = holder.ownerDocument;
+  const view = document.defaultView;
+  if (!view) {return () => {};}
+  let frame;
+  let toolbar;
+
+  function syncPosition() {
+    const popover = holder.querySelector(TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR);
+    if (popover) {
+      toolbar = popover.parentElement;
+      positionInlineToolbar(holder, popover, document.getSelection());
+    } else {
+      toolbar?.removeAttribute("data-test-skedpal");
+      toolbar = null;
+    }
+  }
+
+  function schedulePosition() {
+    if (!toolbar || frame !== undefined) {return;}
+    frame = view.requestAnimationFrame(() => {
+      frame = undefined;
+      syncPosition();
+    });
+  }
+
+  function handlePopoverMutation(records) {
+    if (records.some(({ target }) => target.matches?.(TASK_NOTES_INLINE_TOOLBAR_SELECTOR) ||
+      target.parentElement?.matches(TASK_NOTES_INLINE_TOOLBAR_SELECTOR))) {syncPosition();}
+  }
+
+  // Editor.js opens the popover asynchronously after the selection event.
+  const observer = new view.MutationObserver(handlePopoverMutation);
+  observer.observe(holder, { childList: true, subtree: true, attributeFilter: ["class"] });
+  document.addEventListener("scroll", schedulePosition, true);
+  view.addEventListener("resize", schedulePosition);
+  return () => {
+    observer.disconnect();
+    document.removeEventListener("scroll", schedulePosition, true);
+    view.removeEventListener("resize", schedulePosition);
+    if (frame !== undefined) {view.cancelAnimationFrame(frame);}
+    toolbar?.removeAttribute("data-test-skedpal");
+  };
+}
+
 export function setupTaskNotesInlineControls(holder, getEditor) {
   const document = holder.ownerDocument;
   if (!document?.getSelection || !holder.querySelector) {return () => {};}
+  const cleanupPositioning = setupInlineToolbarPositioning(holder);
 
   function preserveConversionSelection(event) {
     const menu = holder.querySelector(TASK_NOTES_OPEN_INLINE_CONVERSION_SELECTOR);
@@ -89,6 +167,7 @@ export function setupTaskNotesInlineControls(holder, getEditor) {
   holder.addEventListener("mousedown", preserveTextFocus, true);
   holder.addEventListener("keydown", handleEscape, true);
   return () => {
+    cleanupPositioning();
     document.removeEventListener("selectionchange", preserveConversionSelection, true);
     document.removeEventListener("pointerdown", handleOutsidePointer, true);
     holder.removeEventListener("mousedown", preserveTextFocus, true);

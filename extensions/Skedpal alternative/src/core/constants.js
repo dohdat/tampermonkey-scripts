@@ -192,6 +192,9 @@ export const BACKUP_SNAPSHOT_STORES = {
 };
 
 export const TASK_ATTACHMENT_PDF_TYPE = "application/pdf";
+export const TASK_NOTES_ATTACHMENT_BLOCK_TYPE = "attachment";
+export const TASK_NOTES_ATTACHMENT_ID_PREFIX = "notes-attachment:";
+export const TASK_NOTES_ATTACHMENT_GENERIC_TYPE = "application/octet-stream";
 export const TASK_ATTACHMENT_TYPES_BY_EXTENSION = {
   pdf: TASK_ATTACHMENT_PDF_TYPE,
   mp4: "video/mp4",

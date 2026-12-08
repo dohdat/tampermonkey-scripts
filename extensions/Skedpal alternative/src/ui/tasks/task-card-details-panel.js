@@ -19,6 +19,46 @@ export function runTaskDetailCleanup(taskId, cleanupMap = state.taskDetailCleanu
   cleanup?.();
 }
 
+function preserveOpenTaskNotes(tasks) {
+  const available = new Map();
+  for (const task of tasks) {
+    if (!state.expandedTaskDetails.has(task.id)) {continue;}
+    const notes = state.taskDetailCleanup.get(task.id)?.takeNotes?.(task);
+    if (notes) {available.set(task.id, { notes, restoreScroll: notes.captureScroll() });}
+  }
+  if (!available.size) {return null;}
+  const restoredScroll = [];
+  return {
+    claim(task, surface) {
+      const entry = available.get(task.id);
+      if (!entry) {return null;}
+      entry.notes.rebind(task, surface);
+      available.delete(task.id);
+      restoredScroll.push(entry.restoreScroll);
+      return entry.notes;
+    },
+    finish() {
+      available.forEach(({ notes }) => notes.cleanup());
+      available.clear();
+      restoredScroll.splice(0).forEach((restore) => restore());
+    }
+  };
+}
+
+export function renderWithPreservedTaskNotes(model, scrollTop, renderList) {
+  const preservedNotes = preserveOpenTaskNotes(model.filteredTasks);
+  if (!preservedNotes) {renderList(model, scrollTop); return;}
+  // Reattach the existing editors before the next paint, including in later sections.
+  model.context.preservedNotes = preservedNotes;
+  model.context.renderViewportRowsImmediately = true;
+  try {
+    renderList(model, scrollTop ?? document.scrollingElement?.scrollTop);
+  } finally {
+    delete model.context.preservedNotes;
+    preservedNotes.finish();
+  }
+}
+
 function resolveExternalCalendarLabel(timeMapId) {
   const calendarId = String(timeMapId || "").slice(EXTERNAL_CALENDAR_TIMEMAP_PREFIX.length);
   if (!calendarId) {return "External calendar";}
@@ -64,12 +104,20 @@ function resolveDetailsOptions(task, timeMapById, options) {
   };
 }
 
-function registerTaskDetailsCleanup(taskId, metaCleanup, notesCleanup, cleanupMap) {
+function registerTaskDetailsCleanup(taskId, metaCleanup, notesDetails, cleanupMap) {
   runTaskDetailCleanup(taskId, cleanupMap);
-  cleanupMap.set(taskId, () => {
+  let notes = notesDetails;
+  function cleanup() {
     metaCleanup();
-    notesCleanup?.();
-  });
+    notes?.cleanup();
+  }
+  cleanup.takeNotes = (task) => {
+    if (!notes?.canReuse?.(task)) {return null;}
+    const reusedNotes = notes;
+    notes = null;
+    return reusedNotes;
+  };
+  cleanupMap.set(taskId, cleanup);
 }
 
 export function appendTaskDetailsToSurface(
@@ -93,7 +141,8 @@ export function appendTaskDetailsToSurface(
     derivedStartFrom: options.derivedStartFrom || null,
     hasChildren: Boolean(options.hasChildren)
   });
-  const notesDetails = buildTaskNotesDetails(task, { disableInteractions, taskCard: taskCardSurface });
+  const notesDetails = options.preservedNotes?.claim(task, taskCardSurface) ??
+    buildTaskNotesDetails(task, { disableInteractions, taskCard: taskCardSurface });
   detailsWrap.appendChild(meta);
   if (notesDetails.item) {
     detailsWrap.appendChild(notesDetails.item);
@@ -105,7 +154,7 @@ export function appendTaskDetailsToSurface(
   taskCardSurface.appendChild(detailsWrap);
   if (!disableInteractions) {
     registerTaskDetailsCleanup(
-      task.id, cleanup, notesDetails.cleanup, options.taskDetailCleanup || state.taskDetailCleanup
+      task.id, cleanup, notesDetails, options.taskDetailCleanup || state.taskDetailCleanup
     );
   }
   return detailsWrap;

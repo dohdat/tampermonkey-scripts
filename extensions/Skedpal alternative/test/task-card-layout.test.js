@@ -265,6 +265,15 @@ describe("task card layout styles", () => {
     assert.ok(css.includes(".notes-focus-panel[data-notes-expanded] .ce-toolbar__actions{left:calc(var(--notes-focus-toolbar-gutter) * -1)!important;right:auto!important}"));
   });
 
+  it("gives expanded Notes a wider panel, centered editor, and larger image previews", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /width:min\(var\(--size-1440px\),100%\);height:min\(var\(--size-1080px\),100%\)/);
+    assert.ok(css.includes(".notes-focus-panel[data-notes-expanded]>.notes-focus__header>*{inline-size:min(100%,var(--size-780px))}"));
+    assert.ok(css.includes(".notes-focus-panel[data-notes-expanded]>.task-notes-editorjs>.codex-editor{max-inline-size:var(--size-780px);margin-inline:auto}"));
+    assert.ok(css.includes(".notes-focus-panel[data-notes-expanded] .task-notes-attachment img{max-block-size:min(var(--size-620px),60dvh)}"));
+    assert.match(css, /\.task-notes-attachment :is\(img,video\)\{[^}]*max-block-size:var\(--size-360px\)/);
+  });
+
   it("limits checklist hover backgrounds to unselected blocks and rows", () => {
     const css = readProjectFile("styles", "tailwind.input.css").replace(/\s+/g, " ");
     const hoverRow = '.cdx-list__item:not(:has(>[data-test-skedpal="task-notes-checklist-selection"])):has(>.cdx-list__checkbox:hover,>.cdx-list__item-content:hover)::after';
@@ -278,6 +287,9 @@ describe("task card layout styles", () => {
     );
     assert.ok(
       css.includes(":is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs{max-block-size:min(var(--size-360px),45dvh);overflow:auto}")
+    );
+    assert.ok(
+      css.includes(':is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs[data-notes-empty="true"]{scrollbar-width:none}')
     );
     assert.match(css, /\.ce-inline-toolbar>\.ce-popover--inline\.ce-popover--opened\{\s*position:fixed;position-anchor:--task-notes-inline-menu/);
     assert.match(css, /:is\(\.ce-settings,\.ce-toolbox\)>\.ce-popover--opened\{\s*position:fixed;position-anchor:--task-notes-block-menu/);
@@ -349,7 +361,7 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs .ce-toolbar__plus:hover,.task-notes-editorjs .ce-toolbar__plus:focus-visible,.task-notes-editorjs .ce-toolbar__settings-btn:hover,.task-notes-editorjs .ce-toolbar__settings-btn:focus-visible{background:rgba(var(--color-sky-400-rgb),.12);color:var(--color-slate-200);opacity:1}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-toolbar__plus svg,.task-notes-editorjs .ce-toolbar__settings-btn svg{width:var(--size-14px);height:var(--size-14px)}")
+      css.includes(".task-notes-editorjs .ce-toolbar__plus svg,.task-notes-editorjs .ce-toolbar__settings-btn svg{width:var(--size-24px);height:var(--size-24px)}")
     );
     assert.ok(
       css.includes(".task-notes-editorjs .ce-toolbar__plus,.task-notes-editorjs .ce-toolbar__settings-btn,.task-notes-editorjs .ce-toolbar__actions,.task-notes-editorjs .ce-popover,.task-notes-editorjs .ce-popover__container,.task-notes-editorjs .ce-popover-item,.task-notes-editorjs .ce-conversion-toolbar,.task-notes-editorjs .ce-settings,.task-notes-editorjs .ce-settings__button,.task-notes-editorjs .ce-inline-toolbar,.task-notes-editorjs .ce-inline-tool,.task-notes-editorjs .ce-inline-toolbar__dropdown,.task-notes-editorjs .cdx-list__checkbox-check,.task-notes-editorjs .cdx-list__checkbox-check:before{animation:none!important;transition:none!important}")

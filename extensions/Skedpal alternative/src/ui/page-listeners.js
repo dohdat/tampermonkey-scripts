@@ -5,7 +5,7 @@ import { CALENDAR_SPLIT_VIEW_MODE } from "../core/constants.js";
 import { resetTimeMapForm, initTimeMapFormInteractions, handleTimeMapSubmit, handleTimeMapListClick, openTimeMapForm, closeTimeMapForm } from "./time-maps.js";
 import { setRepeatFromSelection } from "./repeat.js";
 import { registerRepeatEventHandlers } from "./repeat-events.js";
-import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener, loadTasks } from "./tasks/tasks-actions.js";
+import { handleRepeatOccurrenceComplete, closeRepeatCompleteModal, openTaskEditById, cleanupTasksUpdatedListener } from "./tasks/tasks-actions.js";
 import {
   handleRepeatCompleteConfirm,
   handleRepeatCompleteDatePickerChange,
@@ -51,8 +51,6 @@ import { initModalStack } from "./modal-stack.js";
 import { initModalBackdropClose } from "./modal-backdrop.js";
 import { buildPageModalKeyboardConfigs } from "./page-modal-keyboard.js";
 import { cleanupCodexChatbotFeature, syncCodexChatbotFeature } from "./codex-chat-feature.js";
-const handleTaskListKeydownEvent = (event) => handleTaskListInputKeydown(event, { refreshTasksFn: loadTasks });
-const handleTaskListPasteEvent = (event) => handleTaskListInputPaste(event, { refreshTasksFn: loadTasks });
 const {
   timeMapFormWrap,
   timeMapToggle,
@@ -464,10 +462,10 @@ function registerListHandlers() {
     );
   }
   if (taskList) {
-    taskList.addEventListener("keydown", handleTaskListKeydownEvent);
-    cleanupFns.push(() => taskList.removeEventListener("keydown", handleTaskListKeydownEvent));
-    taskList.addEventListener("paste", handleTaskListPasteEvent);
-    cleanupFns.push(() => taskList.removeEventListener("paste", handleTaskListPasteEvent));
+    taskList.addEventListener("keydown", handleTaskListInputKeydown);
+    cleanupFns.push(() => taskList.removeEventListener("keydown", handleTaskListInputKeydown));
+    taskList.addEventListener("paste", handleTaskListInputPaste);
+    cleanupFns.push(() => taskList.removeEventListener("paste", handleTaskListInputPaste));
   }
   return () => {
     cleanupFns.forEach((cleanup) => cleanup());

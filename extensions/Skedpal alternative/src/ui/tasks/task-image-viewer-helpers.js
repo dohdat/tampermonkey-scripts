@@ -10,6 +10,9 @@ import {
 } from "../constants.js";
 import { areAnimationsEnabled } from "../theme.js";
 import { getTaskAttachmentImagePreview } from "./task-image-viewer-render.js";
+import {
+  TASK_NOTES_IMAGE_VIEWER_ATTR, TASK_NOTES_IMAGE_VIEWER_UNDERLAY_ATTR, TASK_NOTES_OPEN_DIALOG_SELECTOR
+} from "./task-notes-constants.js";
 
 const TASK_IMAGE_VIEWER_LICENSE_KEY = "0000-0000-000-0000";
 const TASK_IMAGE_VIEWER_ZOOM_SCALE = 1.3;
@@ -28,6 +31,47 @@ function buildTaskImageViewerStrings() {
 
 function sanitizeTaskImageDownloadName(name) {
   return String(name || "").trim().replace(/[\\/:*?"<>|]+/g, "-") || "task-attachment";
+}
+
+export function configureTaskImageViewerSession(viewerState, options) {
+  viewerState.imageObjectUrl = options.imageObjectUrl || "";
+  viewerState.activeIndex = Math.max(0, viewerState.taskImages.findIndex((image) => image.id === options.imageId));
+  viewerState.returnFocusTo = options.returnFocusTo || null;
+  viewerState.isDeleting = false;
+  viewerState.deleteAction = "";
+  viewerState.canDelete = options.canDelete !== false;
+  viewerState.deleteSingleAttachmentFn = typeof options.deleteSingleAttachmentFn === "function" ? options.deleteSingleAttachmentFn : null;
+  viewerState.deleteAllAttachmentsFn = typeof options.deleteAllAttachmentsFn === "function" ? options.deleteAllAttachmentsFn : null;
+  viewerState.afterDeleteFn = typeof options.afterDeleteFn === "function" ? options.afterDeleteFn : null;
+}
+
+export function releaseNotesImagePreview(viewerState) {
+  if (!viewerState.imageObjectUrl) {return;}
+  viewerState.restoreNotesUnderlay?.();
+  viewerState.restoreNotesUnderlay = null;
+  URL.revokeObjectURL(viewerState.imageObjectUrl);
+  viewerState.imageObjectUrl = "";
+  viewerState.taskImages = [];
+}
+
+export function showImageViewerOverNotes(container, trigger) {
+  const notesDialog = trigger?.closest?.(TASK_NOTES_OPEN_DIALOG_SELECTOR);
+  if (!notesDialog || !container) {return null;}
+  const wasInert = notesDialog.inert;
+  notesDialog.setAttribute(TASK_NOTES_IMAGE_VIEWER_UNDERLAY_ATTR, "");
+  notesDialog.inert = true;
+  container.setAttribute(TASK_NOTES_IMAGE_VIEWER_ATTR, "");
+  if (notesDialog.matches(":popover-open")) {
+    container.setAttribute("popover", "manual");
+    container.showPopover();
+  }
+  return () => {
+    if (container.matches?.(":popover-open")) {container.hidePopover();}
+    container.removeAttribute("popover");
+    container.removeAttribute(TASK_NOTES_IMAGE_VIEWER_ATTR);
+    notesDialog.inert = wasInert;
+    notesDialog.removeAttribute(TASK_NOTES_IMAGE_VIEWER_UNDERLAY_ATTR);
+  };
 }
 
 export function buildTaskImageViewerSettings(globals) {

@@ -3,6 +3,7 @@ import {
   buildEmptyChecklistBlock,
   buildMountedTaskNotesEditorActions,
   createNotesSaveQueue,
+  ensureNotesAttachmentContinuation,
   flushEditorNotesSave,
   queueNotesPreview,
   setHolderState,
@@ -14,6 +15,10 @@ import { TaskNotesDuplicateTune } from "./task-notes-duplicate.js";
 import { createTaskNotesHistory, setupTaskNotesHistoryShortcuts } from "./task-notes-history.js";
 import { setupTaskNotesInlineControls, StrikethroughInlineTool, UnderlineInlineTool } from "./task-notes-inline-controls.js";
 import { TaskNotesCalloutTool, TaskNotesQuoteTool } from "./task-notes-text-block.js";
+import {
+  createTaskNotesAttachmentSession, setupTaskNotesAttachmentInput, TaskNotesAttachmentTool
+} from "./task-notes-attachments.js";
+import { TASK_NOTES_ATTACHMENT_BLOCK_TYPE } from "../../core/constants.js";
 import {
   TASK_NOTES_BLOCK_SELECTION_START_SELECTOR,
   TASK_NOTES_CHECKLIST_STYLE,
@@ -123,7 +128,7 @@ function decorateNotesListToolbox(entries) {
   }));
 }
 
-function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitleChange, onBlockMutation, onBeforeInlineFormat }) {
+function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitleChange, onBlockMutation, onBeforeInlineFormat, attachments }) {
   class TaskNotesHeaderTool extends Header {
     setLevel(level) {
       super.setLevel(level);
@@ -202,6 +207,7 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitle
     code: { class: TaskNotesCodeTool },
     quote: { class: TaskNotesQuoteTool, inlineToolbar: TASK_NOTES_INLINE_TOOLBAR },
     callout: { class: TaskNotesCalloutTool, inlineToolbar: TASK_NOTES_INLINE_TOOLBAR },
+    ...(attachments && { [TASK_NOTES_ATTACHMENT_BLOCK_TYPE]: { class: TaskNotesAttachmentTool, config: attachments } }),
     underline: { class: UnderlineInlineTool, config: { onBeforeInlineFormat, onBlockMutation } },
     strikethrough: { class: StrikethroughInlineTool, config: { onBeforeInlineFormat, onBlockMutation } }
   };
@@ -246,6 +252,7 @@ function buildTaskNotesEditorConfig({
   EditorjsList,
   Code,
   task,
+  attachments,
   onChecklistTitleChange,
   onBlockMutation,
   onBeforeInlineFormat,
@@ -264,7 +271,7 @@ function buildTaskNotesEditorConfig({
       }
     },
     inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
-    tools: buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitleChange, onBlockMutation, onBeforeInlineFormat }),
+    tools: buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitleChange, onBlockMutation, onBeforeInlineFormat, attachments }),
     tunes: [TASK_NOTES_DUPLICATE_ACTION, "moveUp", "moveDown", "delete"],
     onReady,
     onChange
@@ -328,10 +335,11 @@ async function initTaskNotesEditor(loadModules, { initialHtml, history, isDestro
   }
 }
 
-export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange, bubbleEditorKeydown }, loadModules = loadEditorJsModules) {
+export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange, bubbleEditorKeydown, enableAttachments = false }, loadModules = loadEditorJsModules) {
   if (typeof Element === "undefined" || !(holder instanceof Element)) {setHolderState(holder, "ready"); return () => {};}
   let editor = null, saveTimer = null, destroyed = false, clearing = false, renderingNormalizedNotes = false, shouldFlushNextChange = false, notesPreviewVersion = 0;
   const history = createTaskNotesHistory();
+  const attachments = enableAttachments ? createTaskNotesAttachmentSession() : null;
   function clearPendingSaveTimer() {
     if (!saveTimer) {return;}
     clearTimeout(saveTimer); saveTimer = null;
@@ -343,6 +351,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
   }));
   function queueSave(immediate = false) {
     if (destroyed || clearing || renderingNormalizedNotes) {return;}
+    if (attachments) {ensureNotesAttachmentContinuation(editor.blocks);}
     const saveImmediately = immediate || shouldFlushNextChange;
     shouldFlushNextChange = false;
     setHolderState(holder, "dirty");
@@ -361,7 +370,7 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
     }, TASK_NOTES_EDITOR_SAVE_DELAY_MS);
   }
   void initTaskNotesEditor(loadModules, {
-    holder, task, initialHtml, history, onChecklistTitleChange,
+    holder, task, initialHtml, history, onChecklistTitleChange, attachments,
     isDestroyed: () => destroyed, setEditor: (instance) => { editor = instance; },
     // Editor.js batches change callbacks, so save menu edits before the editor can close.
     onBlockMutation: () => queueSave(true), onChange: () => queueSave(),
@@ -380,12 +389,20 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
     onBlockMutation: () => queueSave(true),
     onDelete: (selection) => actions.deleteNotes(selection, { focus: true })
   });
+  const cleanupAttachmentInput = attachments && setupTaskNotesAttachmentInput(holder, {
+    getEditor: () => editor,
+    session: attachments,
+    canInsert: () => Boolean(editor?.blocks) && !destroyed && !clearing && !renderingNormalizedNotes,
+    beforeInsert: () => { void history.record(editor.save()); },
+    onInsert: () => queueSave(true)
+  });
   function cleanup() {
     if (saveTimer) {void enqueueSave(editor, notesPreviewVersion);}
     clearPendingSaveTimer();
     destroyed = true;
     cleanupHistory();
     cleanupInteractions();
+    cleanupAttachmentInput?.();
     const editorToDestroy = editor;
     editor = null;
     return destroyTaskNotesEditor(editorToDestroy, actions.getPendingMutation() ?? getQueuedSave());

@@ -16,6 +16,7 @@ import {
   renderTaskNotesHtml
 } from "./task-notes.js";
 import { renderTaskNotesCheckboxes } from "./task-notes-checkboxes.js";
+import { getTaskNotesEditorInitialValue } from "./task-notes-content.js";
 import { previewTaskNotesDraft, updateTaskChecklistTitleSetting, updateTaskNotesDraft } from "./task-detail-updates.js";
 import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
 import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
@@ -208,18 +209,23 @@ export function buildTaskNotesActions({ task, editorActions }) {
 export function mountTaskNotesControls(body, { task, editorActions, expandButtonTestId }) {
   const { actions, cleanup: cleanupActions } = buildTaskNotesActions({ task, editorActions });
   body.appendChild(actions);
-  const cleanupFocus = setupTaskNotesFocus(body, actions, { buttonTestId: expandButtonTestId, taskTitle: task.title });
+  const cleanupFocus = setupTaskNotesFocus(body, actions, {
+    buttonTestId: expandButtonTestId,
+    taskTitle: task.title,
+    expandOnOverflowClick: true
+  });
   return () => {
     cleanupFocus();
     cleanupActions();
   };
 }
 
-function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteractions, taskCard }) {
+function mountExpandedTaskNotesBody({ bodyWrap, task, disableInteractions, taskCard }) {
   if (disableInteractions) {
-    bodyWrap.appendChild(buildTaskNotesStaticBody(notesHtml));
-    return () => {};
+    bodyWrap.appendChild(buildTaskNotesStaticBody(renderTaskNotesHtml(task?.notes || "")));
+    return { cleanup: () => {} };
   }
+  let savedNotes = task.notes || "";
   const holder = buildTaskNotesEditorHolder({
     notesEmpty: !hasTaskNotesContent(task?.notes || "")
   });
@@ -229,19 +235,35 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, notesHtml, disableInteract
     holder,
     keyboardScope: bodyWrap,
     task,
-    initialHtml: notesHtml,
+    initialHtml: getTaskNotesEditorInitialValue(task?.notes || ""),
+    enableAttachments: true,
     onNotesChange: (notes) => previewTaskNotesDraft(task, notes, { deferTitleUpdates: titleDeferral.defer() }),
-    onSave: (notes) => {
+    onSave: async (notes) => {
       titleDeferral.defer();
-      return updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates: titleDeferral.isChecklistTitleDeferred });
+      await updateTaskNotesDraft(task, notes, { shouldDeferTitleUpdates: titleDeferral.isChecklistTitleDeferred });
+      savedNotes = notes;
     },
     onChecklistTitleChange: (checked) => updateTaskChecklistTitleSetting(task, checked)
   });
   const cleanupControls = mountTaskNotesControls(bodyWrap, { task, editorActions: editorCleanup });
-  return () => {
-    cleanupControls();
-    titleDeferral.cleanup();
-    editorCleanup();
+  return {
+    canReuse(nextTask) {
+      const nextNotes = nextTask.notes || "";
+      return nextTask.title === task.title && (nextNotes === savedNotes || nextNotes === task.notes);
+    },
+    rebind(nextTask, nextCard) {
+      Object.assign(task, nextTask, { notes: task.notes });
+      titleDeferral.bindCard(nextCard);
+    },
+    captureScroll() {
+      const scrollTop = holder.scrollTop;
+      return () => { holder.scrollTop = scrollTop; };
+    },
+    cleanup() {
+      cleanupControls();
+      titleDeferral.cleanup();
+      editorCleanup();
+    }
   };
 }
 
@@ -255,18 +277,11 @@ export function buildTaskNotesDetails(task, { disableInteractions = false, taskC
   bodyWrap.setAttribute("data-test-skedpal", "task-notes-section-body");
   wrap.appendChild(bodyWrap);
 
-  const notesHtml = renderTaskNotesHtml(task?.notes || "");
-  const cleanupBody = mountExpandedTaskNotesBody({
+  const notesBody = mountExpandedTaskNotesBody({
     bodyWrap,
     task,
-    notesHtml,
     disableInteractions,
     taskCard
   });
-  return {
-    item: wrap,
-    cleanup: () => {
-      cleanupBody();
-    }
-  };
+  return { item: wrap, ...notesBody };
 }

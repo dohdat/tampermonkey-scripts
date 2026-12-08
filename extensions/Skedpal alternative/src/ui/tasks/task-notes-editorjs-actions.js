@@ -5,6 +5,7 @@ import {
 } from "./task-notes-editorjs-data.js";
 import { TASK_NOTES_CHECKLIST_STYLE } from "./task-notes-constants.js";
 import { removeNotesDeletionSelection } from "./task-notes-bulk-deletion.js";
+import { TASK_NOTES_ATTACHMENT_BLOCK_TYPE } from "../../core/constants.js";
 
 export function buildEmptyChecklistBlock() {
   return {
@@ -18,7 +19,19 @@ export function buildEmptyChecklistBlock() {
 }
 
 export function withDefaultNotesBlock(data) {
-  return data.blocks.length ? data : { ...data, blocks: [buildEmptyChecklistBlock()] };
+  const { blocks } = data;
+  if (!blocks.length) {return { ...data, blocks: [buildEmptyChecklistBlock()] };}
+  if (blocks[blocks.length - 1]?.type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE) {
+    return { ...data, blocks: [...blocks, { type: "paragraph", data: { text: "" } }] };
+  }
+  return data;
+}
+
+export function ensureNotesAttachmentContinuation(blocks) {
+  const count = blocks.getBlocksCount();
+  if (count && blocks.getBlockByIndex(count - 1)?.name === TASK_NOTES_ATTACHMENT_BLOCK_TYPE) {
+    blocks.insert("paragraph", {}, undefined, count, false);
+  }
 }
 
 export function setHolderState(holder, state) {
@@ -54,7 +67,7 @@ export async function flushEditorNotesSave({
     if (!result) {return;}
     const { normalizedData, serialized, shouldRenderNormalized } = result;
     if (shouldRenderNormalized && typeof editor.render === "function" && !isDestroyed()) {
-      setRenderingNormalized(true); await editor.render(normalizedData); setRenderingNormalized(false);
+      setRenderingNormalized(true); await editor.render(withDefaultNotesBlock(normalizedData)); setRenderingNormalized(false);
     }
     holder.dataset.notesEmpty = serialized ? "false" : "true";
     setHolderState(holder, "saved");

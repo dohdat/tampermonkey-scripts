@@ -86,6 +86,59 @@ describe("Task Notes inline controls", () => {
     ui.cleanup();
   });
 
+  it("positions the mounted formatting menu and stops watching after teardown", () => {
+    let onMutation, onFrame, stopped, menu;
+    const anchorNode = {};
+    const selectionRect = { left: 180, top: 285, right: 272, bottom: 305 };
+    const selection = { anchorNode, rangeCount: 1, getRangeAt: () => ({ getBoundingClientRect: () => selectionRect }) };
+    const toolbar = {
+      matches: (selector) => selector === TASK_NOTES_INLINE_TOOLBAR_SELECTOR,
+      offsetParent: { clientLeft: 0, clientTop: 0, getBoundingClientRect: () => ({ left: 105, top: 205 }) },
+      style: new Map(),
+      setAttribute(name, value) { this[name] = value; },
+      removeAttribute(name) { delete this[name]; }
+    };
+    toolbar.style.setProperty = toolbar.style.set.bind(toolbar.style);
+    const view = {
+      MutationObserver: class {
+        constructor(callback) { onMutation = callback; }
+        observe() {}
+        disconnect() { stopped = true; }
+      },
+      requestAnimationFrame(callback) { onFrame = callback; return 1; },
+      cancelAnimationFrame() { onFrame = null; },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    const document = {
+      ...eventTarget(), defaultView: view, getSelection: () => selection,
+      documentElement: { clientWidth: 800, clientHeight: 600 }
+    };
+    const holder = {
+      ...eventTarget(), ownerDocument: document, contains: (node) => node === anchorNode,
+      getBoundingClientRect: () => ({ left: 100, top: 200, right: 660, bottom: 520 }),
+      querySelector: (selector) => selector === TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR ? menu : null
+    };
+    const cleanup = setupTaskNotesInlineControls(holder);
+    menu = { parentElement: toolbar, querySelector: () => ({ getBoundingClientRect: () => ({ width: 150, height: 38 }) }) };
+    onMutation([{ target: toolbar }]);
+    assert.equal(toolbar["data-test-skedpal"], "task-notes-inline-toolbar");
+    assert.equal(toolbar.style.get("--task-notes-inline-toolbar-left"), "177px");
+    assert.equal(toolbar.style.get("--task-notes-inline-toolbar-top"), "116px");
+
+    selectionRect.top -= 10;
+    selectionRect.bottom -= 10;
+    document.dispatch("scroll");
+    onFrame();
+    assert.equal(toolbar.style.get("--task-notes-inline-toolbar-top"), "106px");
+    document.dispatch("scroll");
+    cleanup();
+    assert.equal(stopped, true);
+    assert.equal(onFrame, null);
+    assert.equal(toolbar["data-test-skedpal"], undefined);
+    assert.equal(document.listeners.size, 0);
+  });
+
   for (const [Tool, command] of [[StrikethroughInlineTool, "strikeThrough"], [UnderlineInlineTool, "underline"]]) {
     it(`records each successful ${command} command separately`, () => {
       const originalDocument = global.document;

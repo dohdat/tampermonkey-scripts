@@ -401,9 +401,9 @@ export async function getTaskImagesByTaskId(taskId) {
   return getAllByIndex("task-images", "taskId", taskId);
 }
 
-export async function saveTaskImage(taskImage) {
-  return putItem("task-images", taskImage);
-}
+export const saveTaskImage = (taskImage) => putItem("task-images", taskImage);
+export const saveTaskNotesAttachments = (attachments) => putItems("task-images", attachments);
+export const getTaskNotesAttachment = (id) => getItem("task-images", id);
 
 export async function deleteTaskImage(id) {
   return deleteItem("task-images", id);

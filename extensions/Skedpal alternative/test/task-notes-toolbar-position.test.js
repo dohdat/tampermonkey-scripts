@@ -1,11 +1,37 @@
 import assert from "assert";
 import { describe, it } from "mocha";
 import {
+  resolveTaskNotesInlineToolbarPosition,
   resolveTaskNotesSelectionAnchorRect,
   resolveTaskNotesToolbarPosition
 } from "../src/ui/tasks/task-notes-toolbar-position.js";
 
 describe("task notes toolbar position", () => {
+  const inlineBounds = { left: 100, top: 200, right: 660, bottom: 520 };
+  const inlineToolbar = { width: 150, height: 38 };
+
+  it("opens the inline toolbar below and to the right of the selected text", () => {
+    const selection = { left: 180, top: 285, right: 272, bottom: 305 };
+    assert.deepStrictEqual(resolveTaskNotesInlineToolbarPosition(inlineBounds, selection, inlineToolbar), { left: 282, top: 321 });
+  });
+
+  it("opens the inline toolbar on the left when the selection is near the right edge", () => {
+    const selection = { left: 505, top: 285, right: 620, bottom: 305 };
+    assert.deepStrictEqual(resolveTaskNotesInlineToolbarPosition(inlineBounds, selection, inlineToolbar), { left: 345, top: 321 });
+  });
+
+  it("keeps the toolbar inside the bottom edge when the full gap will not fit", () => {
+    const selection = { left: 180, top: 463, right: 272, bottom: 483 };
+    assert.deepStrictEqual(resolveTaskNotesInlineToolbarPosition(inlineBounds, selection, inlineToolbar), { left: 282, top: 474 });
+  });
+
+  it("keeps the toolbar clear of a wide selection above or below it", () => {
+    const selection = { left: 115, top: 352, right: 645, bottom: 408 };
+    assert.deepStrictEqual(resolveTaskNotesInlineToolbarPosition(inlineBounds, selection, inlineToolbar), { left: 115, top: 424 });
+    const nearBottom = { ...selection, top: 439, bottom: 495 };
+    assert.deepStrictEqual(resolveTaskNotesInlineToolbarPosition(inlineBounds, nearBottom, inlineToolbar), { left: 115, top: 391 });
+  });
+
   it("uses the selection range bounding rect when available", () => {
     const rect = resolveTaskNotesSelectionAnchorRect({
       rangeCount: 1,

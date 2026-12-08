@@ -82,6 +82,10 @@ class FakeElement {
     return child;
   }
 
+  remove() {
+    this.parentElement?.removeChild(this);
+  }
+
   replaceChildren(...children) {
     this.children = [];
     children.forEach((child) => this.appendChild(child));
@@ -249,6 +253,51 @@ describe("tasks render flow", () => {
     renderTasks([], []);
 
     assert.ok(taskList.innerHTML.includes("No sections yet"));
+  });
+
+  it("keeps the open Notes editor through another task's completion and undo", () => {
+    state.settingsCache.sections = Array.from({ length: 4 }, (_, index) => ({ id: `section-${index}`, name: `Section ${index}` }));
+    const task = { id: "with-notes", title: "Notes", section: "section-3", timeMapIds: [], durationMin: 30, notes: "Keep this editor" };
+    const other = { id: "to-complete", title: "Complete this", section: "section-3", timeMapIds: [], durationMin: 30 };
+    const frames = [];
+    global.requestAnimationFrame = (callback) => frames.push(callback);
+    state.expandedTaskDetails.add(task.id);
+    try {
+      renderTasks([task, other], []);
+      while (frames.length) {frames.shift()();}
+      const holder = findByTestAttr(taskList, "task-notes-editorjs");
+      assert.ok(holder);
+      holder.scrollTop = 84;
+
+      renderTasks([{ ...task }, { ...other, completed: true }], [], { preserveNotes: true });
+      assert.strictEqual(findByTestAttr(taskList, "task-notes-editorjs"), holder);
+      assert.strictEqual(holder.scrollTop, 84);
+      assert.deepStrictEqual(taskList.querySelectorAll("[data-test-skedpal='task-card']").map((card) => card.dataset.taskId), [task.id]);
+      assert.strictEqual(frames.length, 0);
+
+      renderTasks([{ ...task }, { ...other, completed: false }], [], { preserveNotes: true });
+      assert.strictEqual(findByTestAttr(taskList, "task-notes-editorjs"), holder);
+      assert.strictEqual(taskList.querySelectorAll("[data-test-skedpal='task-card']").length, 2);
+    } finally {
+      releaseTaskList();
+      global.requestAnimationFrame = global.window.requestAnimationFrame;
+    }
+  });
+
+  it("remounts Notes when the stored note was changed elsewhere", () => {
+    state.settingsCache.sections = [{ id: "work", name: "Work" }];
+    const task = { id: "with-updated-notes", title: "Notes", section: "work", timeMapIds: [], durationMin: 30, notes: "Before" };
+    state.expandedTaskDetails.add(task.id);
+    try {
+      renderTasks([task], []);
+      const first = findByTestAttr(taskList, "task-notes-editorjs");
+      renderTasks([{ ...task, notes: "Changed elsewhere" }], [], { preserveNotes: true });
+      const refreshed = findByTestAttr(taskList, "task-notes-editorjs");
+      assert.ok(first && refreshed);
+      assert.notStrictEqual(refreshed, first);
+    } finally {
+      releaseTaskList();
+    }
   });
 
   [null, { type: "task", taskId: "task-1", sectionId: "section-1" }].forEach((zoomFilter) => {

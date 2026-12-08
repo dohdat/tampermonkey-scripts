@@ -85,7 +85,7 @@ export function syncTaskChecklistTitle(task) {
   });
 }
 
-function syncCalendarChecklistTitles(task) {
+export function syncCalendarChecklistTitles(task) {
   if (!task?.id || typeof document?.querySelectorAll !== "function") {return;}
   document.querySelectorAll('[data-test-skedpal="calendar-event"]').forEach((eventBlock) => {
     syncCalendarEventChecklistTitle(eventBlock, task);

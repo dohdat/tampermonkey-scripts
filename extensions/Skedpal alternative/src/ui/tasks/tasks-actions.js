@@ -236,7 +236,7 @@ export async function loadTasks(options = {}) {
   if (options.renderTimeMapList) {
     deps.renderTimeMapsFn(deps.buildTimeMapsWithUsageCountsFn(tasks, timeMaps));
   }
-  deps.renderTimeMapsAndTasksFn(timeMaps);
+  deps.renderTimeMapsAndTasksFn(timeMaps, { preserveNotes: options.preserveNotes });
   deps.refreshOpenRepeatCompleteModalFn();
   deps.syncNotificationToggleStateFn();
   emitTaskCacheUpdated();
@@ -585,7 +585,7 @@ export async function handleReschedule(options = {}) {
 
 function handleTasksUpdated() {
   clearScheduleIssueNotifications();
-  queueTasksUpdatedRefresh(loadTasks, updateScheduleSummary, {
+  queueTasksUpdatedRefresh(() => loadTasks({ preserveNotes: true }), updateScheduleSummary, {
     shouldDefer: () => Boolean(state.draggingTaskId)
   });
 }

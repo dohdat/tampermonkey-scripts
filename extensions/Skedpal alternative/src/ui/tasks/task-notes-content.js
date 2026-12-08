@@ -2,7 +2,11 @@ import { TASK_NOTES_TEXT_CACHE_MAX_CHARS, TASK_NOTES_TEXT_CACHE_MAX_ENTRIES, TAS
 import { linkifyTaskNotesText } from "./task-notes-autolink.js";
 import { buildTaskNotesSanitizedAttributeString } from "./task-notes-command-actions.js";
 import { TASK_NOTES_ALLOWED_TAGS } from "./task-notes-constants.js";
-import { extractTaskNotesEditorJsText, isTaskNotesEditorJsValue, renderTaskNotesEditorJsHtml } from "./task-notes-editorjs-data.js";
+import {
+  extractTaskNotesEditorJsText, isTaskNotesEditorJsValue, normalizeTaskNotesEditorJsData,
+  parseTaskNotesEditorJsData, renderTaskNotesEditorJsHtml
+} from "./task-notes-editorjs-data.js";
+import { TASK_NOTES_ATTACHMENT_BLOCK_TYPE } from "../../core/constants.js";
 
 const TASK_NOTES_ELEMENT_NODE = 1;
 // Store only strings so parsed documents can be collected after each cache miss.
@@ -208,6 +212,14 @@ export function sanitizeTaskNotesHtml(value) {
 
 export function renderTaskNotesHtml(value) {
   return sanitizeTaskNotesHtml(value);
+}
+
+export function getTaskNotesEditorInitialValue(value) {
+  const data = parseTaskNotesEditorJsData(value);
+  if (!data?.blocks.some((block) => block?.type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE)) {
+    return renderTaskNotesHtml(value);
+  }
+  return normalizeTaskNotesEditorJsData(data, { sanitizeInline: (html) => sanitizeNotesHtmlWithDom(html, true) });
 }
 
 function storeTaskNotesPlainText(value, text) {

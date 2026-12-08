@@ -17,10 +17,12 @@ import {
 } from "./task-notes.js";
 import { renderTaskNotesCheckboxes } from "./task-notes-checkboxes.js";
 import { getTaskNotesEditorInitialValue } from "./task-notes-content.js";
+import { TASK_NOTES_ATTACHMENT_BLOCK_TYPE } from "../../core/constants.js";
 import { previewTaskNotesDraft, updateTaskChecklistTitleSetting, updateTaskNotesDraft } from "./task-detail-updates.js";
 import { mountTaskNotesEditorJs } from "./task-notes-editorjs.js";
 import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
 import { setupTaskNotesFocus } from "./task-notes-focus.js";
+import { showTaskNotesLoading } from "./task-notes-loading.js";
 import { addTaskNotesGrammarButton } from "./task-notes-grammar.js";
 import {
   buildReminderDeleteButton,
@@ -247,9 +249,11 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, disableInteractions, taskC
     onChecklistTitleChange: (checked) => updateTaskChecklistTitleSetting(task, checked)
   });
   const cleanupControls = mountTaskNotesControls(bodyWrap, { task, editorActions: editorCleanup });
+  if (editorCleanup.whenLayoutReady && initialHtml?.blocks?.some((block) => block.type === TASK_NOTES_ATTACHMENT_BLOCK_TYPE)) {
+    showTaskNotesLoading(bodyWrap, holder, editorCleanup.whenLayoutReady);
+  }
   return {
     appendAttachmentBlocks: editorCleanup.appendAttachmentBlocks,
-    whenLayoutReady: initialHtml?.blocks && editorCleanup.whenLayoutReady,
     canReuse(nextTask) {
       const nextNotes = nextTask.notes || "";
       return nextTask.title === task.title && (nextNotes === savedNotes || nextNotes === task.notes);

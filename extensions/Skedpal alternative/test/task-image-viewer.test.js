@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import assert from "assert";
 import { beforeEach, describe, it } from "mocha";
-import { getTaskImagesByTaskId, saveTaskImage } from "../src/data/db.js";
+import { getTaskImagesByTaskId, getTaskNotesAttachment, saveTaskImage, saveTaskNotesAttachments } from "../src/data/db.js";
 
 const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 
@@ -1670,6 +1670,50 @@ describe("task image viewer", () => {
     assert.deepStrictEqual(focusCalls, [{ preventScroll: true }]);
     await assert.rejects(fetch(viewerImage.src));
     assert.strictEqual(openTaskNotesImageViewer({ blob: new Blob(["file"], { type: "text/plain" }) }), false);
+  });
+
+  it("opens Notes images from the task paperclip and revokes their viewer URLs", async () => {
+    const { body } = installDomStubs();
+    const image = { id: "notes-attachment:row-diagram", name: "diagram.png", blob: new Blob(["embedded"], { type: "image/png" }) };
+    await saveTaskNotesAttachments([image]);
+    const notes = JSON.stringify({ blocks: [{ type: "attachment", data: { id: image.id, name: image.name } }] });
+    const task = { id: "task-notes-only-viewer", title: "Notes only", notes, imageIds: [] };
+    state.tasksCache = [task];
+    assert.equal(await openTaskImageViewer(task.id), true);
+    const viewerImage = findByTestAttr(body, "task-image-viewer-image");
+    assert.equal(await (await fetch(viewerImage.src)).text(), "embedded");
+    assert.equal(findByTestAttr(body, "task-image-viewer-delete").disabled, true);
+    assert.equal(findByTestAttr(body, "task-image-viewer-delete-all").disabled, true);
+    closeTaskImageViewer();
+    await assert.rejects(fetch(viewerImage.src));
+  });
+
+  it("keeps embedded Notes files when deleting task-level attachments from a mixed gallery", async () => {
+    const { body } = installDomStubs();
+    const image = { id: "notes-attachment:mixed-diagram", name: "notes.png", blob: new Blob(["note"], { type: "image/png" }) };
+    const pdf = { id: "notes-attachment:pdf", name: "brief.pdf", blob: new Blob(["pdf"], { type: "application/pdf" }) };
+    const task = { id: "task-mixed-gallery", title: "Mixed gallery", imageIds: ["legacy-mixed"],
+      notes: JSON.stringify({ blocks: [image, pdf, { id: "notes-attachment:missing" }].map(({ id, name }) =>
+        ({ type: "attachment", data: { id, name } })) }) };
+    state.tasksCache = [task];
+    await saveTaskNotesAttachments([image, pdf]);
+    await saveTaskImage({ id: "legacy-mixed", taskId: task.id, name: "legacy.png", dataUrl: "data:image/png;base64,bGVnYWN5" });
+    assert.equal(await openTaskImageViewer(task.id), true);
+    assert.equal(findByTestAttr(body, "task-image-viewer-thumbs").children.length, 3);
+    const bulk = findByTestAttr(body, "task-image-viewer-delete-all");
+    assert.equal(bulk.attributes["aria-label"], "Delete task-level attachments");
+    await bulk.listeners.click();
+    assert.equal(findByTestAttr(body, "task-image-viewer-thumbs").children.length, 2);
+    assert.equal(findByTestAttr(body, "task-image-viewer-title").textContent, "notes.png");
+    assert.equal(findByTestAttr(body, "task-image-viewer-delete").disabled, true);
+    assert.equal(await (await getTaskNotesAttachment(image.id)).blob.text(), "note");
+    findByTestAttr(body, "task-image-viewer-next").click();
+    assert.equal(findByTestAttr(body, "task-image-viewer-title").textContent, "brief.pdf");
+    assert.equal(findByTestAttr(body, "task-image-viewer-download").disabled, false);
+    await domRefs.notificationUndoButton.onclick();
+    assert.equal(findByTestAttr(body, "task-image-viewer-thumbs").children.length, 3);
+    assert.equal(findByTestAttr(body, "task-image-viewer-title").textContent, "brief.pdf");
+    closeTaskImageViewer();
   });
 
   it("closes the viewer after deleting the last attachment", async () => {

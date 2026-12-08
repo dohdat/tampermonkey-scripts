@@ -352,7 +352,7 @@ describe("task modal layout", () => {
     assert.match(styles, /\[data-task-property-layout="true"\] #task-timemap-options \[data-test-skedpal="task-timemap-regular-heading"\],\s*#subsection-timemap-options \[data-test-skedpal="timemap-regular-heading"\]\{margin-block-start:var\(--size-4px\)\}/);
     assert.ok(styles.includes(".task-form-attachments__attach{order:0;display:inline-flex;align-items:center;justify-content:center;width:var(--size-28px);min-width:var(--size-28px);height:var(--size-28px);min-height:var(--size-28px);padding:0;"));
     assert.ok(styles.includes(".task-link-editor--embedded{margin-bottom:var(--space-0-75);padding-bottom:var(--space-0-65);border-bottom:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.72);overflow:visible}"));
-    assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--radius-ui-sm);"));
+    assert.ok(styles.includes(".task-modal__panel{width:min(var(--size-900px),100%);max-height:calc(100vh - var(--space-2-5));background:linear-gradient(135deg,var(--color-slate-800),var(--color-slate-900));border:var(--size-1px) solid var(--color-slate-700);border-radius:var(--radius-ui-lg);"));
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header):where(:not(dialog),[open]){display:flex;flex-direction:column}"));
     assert.ok(styles.includes(".task-modal__panel:has(> .task-modal__header) > .task-modal__form{flex:1 1 auto;min-height:0;overflow-y:auto}"));
     assert.match(styles, /\.task-modal__panel:has\(> \.task-modal__header\) \.task-modal__actions\{\s*position:sticky;bottom:0;z-index:1;/);
@@ -367,7 +367,9 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));
     assert.ok(styles.includes("button[class]{border-radius:var(--radius-ui-sm)}"));
-    assert.ok(styles.includes(".task-modal__section,.settings-switch,.settings-switch--compact,.settings-general-card,[data-test-skedpal=\"settings-section-sidebar\"],[data-test-skedpal=\"settings-compact-card\"],[data-test-skedpal=\"settings-section-button\"],[data-test-skedpal=\"task-card-surface\"],[data-test-skedpal=\"task-template-card\"],[data-test-skedpal=\"task-template-subtask-row\"],[data-test-skedpal=\"timemap-card\"],.date-picker-panel,.date-picker-card,.date-picker-calendar,.date-picker-summary,.date-picker-quick-option,.priority-dropdown__menu,.priority-dropdown__option,.calendar-guest-picker__menu,.calendar-guest-picker__option,.notification-center__item,.calendar-grid,.calendar-event,.calendar-range-picker,.calendar-view-day-only,.calendar-month-day,.calendar-month-overflow-popover{border-radius:var(--radius-ui-sm)}"));
+    assert.match(styles, /\.global-search-panel\{[^}]*border-radius:var\(--radius-ui-lg\)/);
+    assert.match(styles, /\.task-image-viewer-gallery \.lg-outer\{[^}]*border-radius:var\(--radius-ui-lg\)/);
+    assert.match(styles, /\.task-modal__section,\.settings-switch,[^{]*calendar-month-overflow-popover\{border-radius:var\(--radius-ui-sm\)\}/);
     assert.ok(styles.includes(".modal-close-btn{margin-left:auto;height:var(--size-35px);width:var(--size-35px);border-radius:var(--radius-ui-sm);"));
     assert.ok(styles.includes(".modal-close-btn:hover{border-color:transparent!important;background:rgba(var(--color-slate-700-rgb),.78)!important;color:var(--color-slate-100)}"));
     assert.match(styles, /\.dialog-close-btn,\.lg-toolbar \.dialog-close-btn\{[^}]*width:var\(--size-28px\);height:var\(--size-28px\);[^}]*background:transparent/);

@@ -52,6 +52,13 @@ export class StrikethroughInlineTool extends InlineDecorationTool {
   };
 }
 
+export class ClearFormattingInlineTool extends InlineDecorationTool {
+  static format = {
+    id: "clear-formatting", title: "Clear formatting", command: "removeFormat", sanitize: {},
+    path: "M4 7h12m-9 12 5-12m3 8 5 5m0-5-5 5"
+  };
+}
+
 function getInlineToolbarBounds(holder) {
   const { left, top, right, bottom } = holder.getBoundingClientRect();
   const viewport = holder.ownerDocument.documentElement;

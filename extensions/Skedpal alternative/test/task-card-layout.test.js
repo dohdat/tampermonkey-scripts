@@ -54,7 +54,7 @@ describe("task card layout styles", () => {
       css.includes(".task-card-shell:hover:not(:where([data-task-hover-suppressed] *)) .task-collapse-btn,.task-collapse-btn:focus-visible{color:var(--color-lime-300);opacity:.9}")
     );
     assert.ok(
-      css.includes(".task-card-surface{margin-left:0}")
+      css.includes(".task-card-surface{margin-left:0;border-radius:var(--radius-ui-block)}")
     );
     assert.ok(
       css.includes('[data-test-skedpal="task-card-surface"]')
@@ -81,7 +81,7 @@ describe("task card layout styles", () => {
       css.includes("#task-list .task-card-shell.sortable-selected>.task-drag-handle{opacity:.92;pointer-events:auto;color:var(--color-lime-300)}")
     );
     assert.ok(
-      css.includes(".task-drag-handle__dot{display:block;width:var(--size-6px);height:var(--size-6px);border-radius:999px;background:currentColor;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55)}")
+      css.includes(".task-drag-handle__dot{display:block;width:var(--size-6px);height:var(--size-6px);border-radius:var(--radius-ui-pill);background:currentColor;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55)}")
     );
     assert.ok(
       css.includes(".title-icon-btn.task-drag-handle[data-task-drag-handle],.title-icon-btn[data-subsection-drag-handle][data-zoom-subsection]{cursor:pointer!important}")
@@ -246,11 +246,37 @@ describe("task card layout styles", () => {
     assert.ok(css.includes(`${inlineNotes} .task-notes-rich{font-size:var(--font-size-sm);`));
   });
 
-  it("uses the same spacing for note line breaks and separate paragraph blocks", () => {
+  it("separates adjacent Notes blocks and keeps soft breaks at the paragraph line height", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const inlineNotes = '[data-test-skedpal="task-notes-section-body"]:not([data-notes-expanded])';
+    assert.ok(css.includes(".task-notes-editorjs .codex-editor__redactor>.ce-block+.ce-block{margin-block-start:var(--space-0-25)}"));
     assert.ok(css.includes(`${inlineNotes}{--task-notes-paragraph-line-height:calc(1.5em + var(--space-0-2) * 2)}`));
     assert.ok(css.includes(".task-notes-editorjs .ce-paragraph{padding-block:0;line-height:var(--task-notes-paragraph-line-height,2.4em)}"));
+  });
+
+  it("paints selection over Notes images without blocking their controls", () => {
+    const css = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
+    const overlay = ".task-notes-attachment__image-preview::before";
+    const selectAll = `.task-notes-editorjs[data-notes-all-selected] ${overlay}`;
+    const selectBlocks = `.task-notes-editorjs :is(.ce-block--selected,[data-test-skedpal="task-notes-bulk-selected-block"]) ${overlay}`;
+    const rule = css.split(`${selectAll},\n${selectBlocks}{`)[1]?.split("}")[0];
+    assert.match(rule, /position:absolute;inset:0;/);
+    assert.match(rule, /pointer-events:none/);
+    assert.match(rule, /background:rgba\(var\(--color-sky-400-rgb\),\.16\)/);
+  });
+
+  it("uses the shared radius scale for Notes selections, previews, and utility classes", () => {
+    const source = readProjectFile("styles", "tailwind.input.css");
+    assert.match(source, /\.task-notes-editorjs\[data-notes-all-selected\] \.ce-block__content,[^{]*\{border-radius:var\(--radius-ui-block\)/);
+    assert.match(source, /\.task-notes-attachment :is\(img,video\)\{[^}]*border-radius:var\(--radius-ui-xs\)/);
+    assert.match(source, /\.task-notes-attachment\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
+    const compiled = readProjectFile("styles", "tailwind.css");
+    assert.ok(compiled.includes(".rounded{border-radius:var(--radius-ui-block)}"));
+    assert.ok(compiled.includes(".rounded-md{border-radius:var(--radius-ui-sm)}"));
+    assert.ok(compiled.includes(".rounded-lg{border-radius:var(--radius-ui-md)}"));
+    assert.ok(compiled.includes(".rounded-xl{border-radius:var(--radius-ui-lg)}"));
+    assert.ok(compiled.includes(".rounded-2xl{border-radius:var(--radius-ui-xl)}"));
+    assert.ok(compiled.includes(".rounded-full{border-radius:var(--radius-ui-pill)}"));
   });
 
   it("only overrides Editor.js toolbar positioning for a single empty notes paragraph", () => {
@@ -286,8 +312,9 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-section__body:has(>.task-notes-section__actions){padding-top:var(--size-30px)}")
     );
     assert.ok(
-      css.includes(":is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs{max-block-size:min(var(--size-360px),45dvh);overflow:auto}")
+      css.includes(":is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs{--task-notes-inline-max-height:min(var(--size-360px),45dvh);max-block-size:var(--task-notes-inline-max-height);overflow:auto}")
     );
+    assert.ok(css.includes(".task-notes-section__body:not([data-notes-expanded])>.task-notes-editorjs[data-notes-media-loading]{min-block-size:var(--task-notes-inline-max-height)}"));
     assert.ok(
       css.includes(':is(.task-notes-section__body,.calendar-event-modal__detail-value--notes-editor):not([data-notes-expanded])>.task-notes-editorjs[data-notes-empty="true"]{scrollbar-width:none}')
     );
@@ -349,7 +376,7 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs h3.ce-header,.task-notes-rich h3{font-size:var(--font-size-base);font-weight:var(--font-weight-bold);line-height:var(--line-height-snug)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .ce-block--selected .ce-block__content{border-radius:var(--radius-ui-sm);background:rgba(var(--color-slate-700-rgb),.28)}")
+      css.includes(".task-notes-editorjs .ce-block--selected .ce-block__content{border-radius:var(--radius-ui-block);background:rgba(var(--color-slate-700-rgb),.28)}")
     );
     assert.ok(
       css.includes('.task-notes-editorjs [data-test-skedpal="task-notes-checklist-selection"]{background:rgba(var(--color-sky-400-rgb),.16)}')

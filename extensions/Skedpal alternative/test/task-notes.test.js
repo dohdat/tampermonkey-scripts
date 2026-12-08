@@ -958,6 +958,10 @@ describe("task notes", () => {
       }
     }
     class FakeHeader {
+      static get toolbox() {
+        return { icon: "<svg></svg>", title: "Heading" };
+      }
+
       static get conversionConfig() {
         return { export: "text" };
       }
@@ -1058,11 +1062,17 @@ describe("task notes", () => {
         "list", { style: "checklist", meta: {}, items: [{ content: "", meta: { checked: false }, items: [] }] },
         undefined, 0, true, true
       ]);
-      assert.deepStrictEqual(editorConfig.inlineToolbar, ["link", "bold", "italic", "underline", "strikethrough"]);
-      assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar);
-      assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar);
+      assert.deepStrictEqual(editorConfig.inlineToolbar, ["convertTo", "link", "bold", "italic", "underline", "strikethrough", "clear-formatting"]);
+      assert.deepStrictEqual(editorConfig.tools.header.inlineToolbar, editorConfig.inlineToolbar.slice(1));
+      assert.deepStrictEqual(editorConfig.tools.list.inlineToolbar, editorConfig.inlineToolbar.slice(1));
       assert.equal(editorConfig.tools.quote.class.toolbox.title, "Quote");
       assert.equal(editorConfig.tools.callout.class.toolbox.title, "Callout");
+      const header = editorConfig.tools.header;
+      assert.equal(header.config.defaultLevel, 2);
+      assert.deepStrictEqual(header.class.toolbox.map(({ title, data }) => [title, data.level]), [
+        ["Heading 1", 1], ["Heading 2", 2], ["Heading 3", 3]
+      ]);
+      assert.match(header.class.toolbox[2].icon, /data-notes-heading-level="3"/);
       assert.deepStrictEqual(editorConfig.tools.header.class.conversionConfig, { export: "text" });
       const openedHeadingLevels = [];
       const headerTool = new editorConfig.tools.header.class({

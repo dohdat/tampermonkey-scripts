@@ -129,8 +129,14 @@ describe("theme", () => {
       });
   });
 
-  it("defines a shared compact UI radius token", () => {
+  it("defines shared radii for media, blocks, controls, and larger surfaces", () => {
+    assert.strictEqual(themeVars["--radius-ui-xs"], "2px");
+    assert.strictEqual(themeVars["--radius-ui-block"], "4px");
     assert.strictEqual(themeVars["--radius-ui-sm"], "6px");
+    assert.strictEqual(themeVars["--radius-ui-md"], "8px");
+    assert.strictEqual(themeVars["--radius-ui-lg"], "12px");
+    assert.strictEqual(themeVars["--radius-ui-xl"], "16px");
+    assert.strictEqual(themeVars["--radius-ui-pill"], "9999px");
   });
 
   it("keeps notification banner shadows neutral", () => {

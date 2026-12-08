@@ -5,6 +5,7 @@ import {
   TASK_NOTES_AUTO_EXPAND_CONTROL_SELECTOR,
   TASK_NOTES_BULK_ALL_ATTRIBUTE,
   TASK_NOTES_BULK_CONTROLS_SELECTOR,
+  TASK_NOTES_CONTEXT_MENU_SELECTOR,
   TASK_NOTES_DIALOG_CONTAINED_EVENTS,
   TASK_NOTES_DIALOG_TEST_ID,
   TASK_NOTES_EXPANDED_ATTRIBUTE,
@@ -42,6 +43,7 @@ function buildNotesFocusHeader(ownerDocument, taskTitle, label) {
 }
 
 export function isTaskNotesEditorHandlingEscape(body, target) {
+  if (body.querySelector?.(TASK_NOTES_CONTEXT_MENU_SELECTOR)) {return true;}
   if (target?.closest?.(TASK_NOTES_BULK_CONTROLS_SELECTOR)) {return true;}
   if (body.querySelector?.(TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR)) {return true;}
   if (body.querySelector?.(TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR)) {return true;}

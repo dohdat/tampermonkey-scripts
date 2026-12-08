@@ -9,6 +9,9 @@ import { getTaskNotesAttachment, saveTaskNotesAttachments } from "../../data/db.
 import { downloadIconSvg, ENTER_KEY, paperclipIconSvg, SPACE_KEY } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 import { openTaskNotesImageViewer } from "./task-image-viewer.js";
+import { triggerTaskImageDownload } from "./task-image-viewer-helpers.js";
+import { buildTaskNotesImagePreview, loadTaskNotesAttachmentPreview } from "./task-notes-image-preview.js";
+import { setupTaskNotesImageResize } from "./task-notes-image-resize.js";
 import {
   TASK_NOTES_ATTACHMENT_ANCHOR_SELECTOR, TASK_NOTES_ATTACHMENT_BLOCK_CLASS, TASK_NOTES_ATTACHMENT_FALLBACK_NAME
 } from "./task-notes-constants.js";
@@ -32,9 +35,21 @@ function buildTaskNotesAttachmentRecord(file) {
   return { id, name, type: blob.type, blob };
 }
 
-export async function saveTaskNotesAttachmentFiles(files) {
+function prepareTaskNotesAttachments(files) {
   const records = files.map(buildTaskNotesAttachmentRecord);
-  await saveTaskNotesAttachments(records);
+  let previous = Promise.resolve();
+  const previews = records.map((record) => {
+    previous = previous.then(() => buildTaskNotesImagePreview(record));
+    return previous;
+  });
+  const write = Promise.all(previews).then((results) =>
+    saveTaskNotesAttachments([...records, ...results.filter(Boolean)]));
+  return { records, previews, write };
+}
+
+export async function saveTaskNotesAttachmentFiles(files) {
+  const { records, write } = prepareTaskNotesAttachments(files);
+  await write;
   return records.map(normalizeTaskNotesAttachment);
 }
 
@@ -45,12 +60,6 @@ function createAttachmentElement(document, tag, part) {
 }
 
 function createMediaPreview(document, file, url) {
-  if (isImageAttachment(file)) {
-    const image = createAttachmentElement(document, "img", "image");
-    image.src = url;
-    image.alt = file.name;
-    return image;
-  }
   if (isVideoAttachment(file.type) || file.type.startsWith("audio/")) {
     const tag = isVideoAttachment(file.type) ? "video" : "audio";
     const player = createAttachmentElement(document, tag, tag);
@@ -69,16 +78,22 @@ function createMediaPreview(document, file, url) {
   return null;
 }
 
-function setupNotesImageViewer(image, attachment) {
+function setupNotesImageActions(image, download, name, withOriginal) {
   image.tabIndex = 0;
   image.setAttribute("role", "button");
-  image.setAttribute("aria-label", `Open ${attachment.name} in image viewer`);
+  image.setAttribute("aria-label", `Open ${name} in image viewer`);
   image.title = "Double-click to open image viewer";
 
   function handleOpenImage(event) {
     event.preventDefault();
     event.stopPropagation();
-    if (!event.repeat) {openTaskNotesImageViewer(attachment, image);}
+    return event.repeat ? undefined : withOriginal((attachment) => openTaskNotesImageViewer(attachment, image));
+  }
+
+  function handleDownloadImage(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    return withOriginal(triggerTaskImageDownload);
   }
 
   function handleImageKeydown(event) {
@@ -87,10 +102,33 @@ function setupNotesImageViewer(image, attachment) {
 
   image.addEventListener("dblclick", handleOpenImage);
   image.addEventListener("keydown", handleImageKeydown);
+  download.addEventListener("click", handleDownloadImage);
   return () => {
     image.removeEventListener("dblclick", handleOpenImage);
     image.removeEventListener("keydown", handleImageKeydown);
+    download.removeEventListener("click", handleDownloadImage);
   };
+}
+
+function showImageAttachment(element, name, url) {
+  const document = element.ownerDocument;
+  const frame = createAttachmentElement(document, "div", "image-preview");
+  frame.className = "task-notes-attachment__image-preview";
+  const image = createAttachmentElement(document, "img", "image");
+  image.decoding = "async";
+  image.src = url;
+  image.alt = name;
+  const download = buildIconButton({
+    button: createAttachmentElement(document, "button", "download"),
+    label: `Download ${name}`,
+    className: "task-notes-attachment__image-download",
+    iconSvg: downloadIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-attachment-image-download-svg" '),
+    iconTestId: "task-notes-attachment-download-icon",
+    labelTestId: "task-notes-attachment-download-label"
+  });
+  frame.append(image, download);
+  element.replaceChildren(frame);
+  return { image, download };
 }
 
 function showAttachment(element, data, blob, url) {
@@ -100,23 +138,6 @@ function showAttachment(element, data, blob, url) {
   download.download = data.name;
   const downloadLabel = `Download ${data.name}`;
   const preview = createMediaPreview(document, { name: data.name, type: blob.type }, url);
-  if (isImageAttachment(blob)) {
-    const frame = createAttachmentElement(document, "div", "image-preview");
-    frame.className = "task-notes-attachment__image-preview";
-    buildIconButton({
-      button: download,
-      type: blob.type,
-      label: downloadLabel,
-      className: "task-notes-attachment__image-download",
-      iconSvg: downloadIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-attachment-image-download-svg" '),
-      iconTestId: "task-notes-attachment-download-icon",
-      labelTestId: "task-notes-attachment-download-label"
-    });
-    frame.append(preview, download);
-    element.replaceChildren(frame);
-    return preview;
-  }
-
   const icon = createAttachmentElement(document, "span", "download-icon");
   const label = createAttachmentElement(document, "span", "filename");
   icon.innerHTML = paperclipIconSvg.replace("<svg ", '<svg data-test-skedpal="task-notes-attachment-icon" ');
@@ -124,17 +145,22 @@ function showAttachment(element, data, blob, url) {
   download.setAttribute("aria-label", downloadLabel);
   download.append(icon, label);
   element.replaceChildren(...(preview ? [preview, download] : [download]));
-  return preview;
 }
 
 export class TaskNotesAttachmentTool {
   static isReadOnlySupported = true;
 
-  constructor({ data, config }) {
+  constructor({ data, config, readOnly }) {
     this.data = normalizeTaskNotesAttachment(data);
     this.findRecord = config.getAttachment;
+    this.findPreview = config.getPreview ?? this.findRecord;
     this.pendingWrite = config.getPendingWrite(this.data?.id);
     this.trackPreviewLoad = config.trackPreviewLoad;
+    this.onResize = readOnly ? null : (width) => {
+      config.onBeforeResize?.();
+      this.data = { ...this.data, width };
+      config.onBlockMutation?.();
+    };
   }
 
   render() {
@@ -152,17 +178,17 @@ export class TaskNotesAttachmentTool {
 
   async loadPreview(element) {
     try {
-      const record = await this.findRecord(this.data.id);
+      const record = await this.findPreview(this.data.id);
       if (this.element !== element) {return;}
       if (!(record?.blob instanceof Blob)) {
         element.textContent = `${this.data.name} · File unavailable`;
         return;
       }
       this.url = URL.createObjectURL(record.blob);
-      const preview = showAttachment(element, this.data, record.blob, this.url);
       if (isImageAttachment(record.blob)) {
-        this.cleanupImageViewer = setupNotesImageViewer(preview, { ...this.data, blob: record.blob });
-        await preview.decode?.().catch(() => {});
+        await this.renderImagePreview(element, record);
+      } else {
+        showAttachment(element, this.data, record.blob, this.url);
       }
       if (this.pendingWrite && !await this.pendingWrite && this.element === element) {
         this.destroy();
@@ -174,9 +200,34 @@ export class TaskNotesAttachmentTool {
     }
   }
 
+  async renderImagePreview(element, record) {
+    const { image, download } = showImageAttachment(element, this.data.name, this.url);
+    this.cleanupImageActions = setupNotesImageActions(image, download, this.data.name, (action) => this.withOriginal(element, action));
+    if (record.originalWidth && record.originalHeight) {
+      // Establish the final size from the thumbnail record while the browser decodes its pixels.
+      image.width = record.originalWidth;
+      image.height = record.originalHeight;
+    } else {
+      await image.decode?.().catch(() => {});
+    }
+    if (this.element === element) {
+      this.cleanupImageResize = setupTaskNotesImageResize(image, this.data.width, this.onResize, record);
+    }
+  }
+
+  async withOriginal(element, action) {
+    try {
+      const record = await this.findRecord(this.data.id);
+      if (this.element === element && record?.blob instanceof Blob) {action({ ...this.data, blob: record.blob });}
+    } catch (error) {
+      console.warn("Failed to open the original Notes image.", error);
+    }
+  }
+
   async save() {
+    const data = this.data;
     if (this.pendingWrite && !await this.pendingWrite) {return {};}
-    return this.data ?? {};
+    return data ?? {};
   }
 
   validate(data) {return Boolean(normalizeTaskNotesAttachment(data));}
@@ -185,8 +236,10 @@ export class TaskNotesAttachmentTool {
 
   destroy() {
     this.element = null;
-    this.cleanupImageViewer?.();
-    this.cleanupImageViewer = null;
+    this.cleanupImageActions?.();
+    this.cleanupImageActions = null;
+    this.cleanupImageResize?.();
+    this.cleanupImageResize = null;
     if (this.url) {URL.revokeObjectURL(this.url); this.url = null;}
   }
 }
@@ -196,12 +249,12 @@ export function createTaskNotesAttachmentSession() {
   const previewLoads = new Set();
 
   function storeFiles(files) {
-    const records = files.map(buildTaskNotesAttachmentRecord);
-    const saved = saveTaskNotesAttachments(records).then(() => true, (error) => {
+    const { records, previews, write } = prepareTaskNotesAttachments(files);
+    const saved = write.then(() => true, (error) => {
       console.warn("Failed to save Notes attachments.", error);
       return false;
     });
-    for (const record of records) {pending.set(record.id, { record, saved });}
+    records.forEach((record, index) => pending.set(record.id, { record, saved, preview: previews[index] }));
     void saved.then(() => records.forEach(({ id }) => pending.delete(id)));
     return records.map(normalizeTaskNotesAttachment);
   }
@@ -209,6 +262,10 @@ export function createTaskNotesAttachmentSession() {
   return {
     storeFiles,
     getAttachment: (id) => pending.get(id)?.record ?? getTaskNotesAttachment(id),
+    async getPreview(id) {
+      const entry = pending.get(id);
+      return entry ? await entry.preview ?? entry.record : loadTaskNotesAttachmentPreview(id);
+    },
     getPendingWrite: (id) => pending.get(id)?.saved,
     trackPreviewLoad(load) {
       previewLoads.add(load);

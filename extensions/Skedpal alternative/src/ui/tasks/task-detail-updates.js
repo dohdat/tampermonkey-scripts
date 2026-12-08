@@ -10,6 +10,7 @@ import { isTaskStartingInFuture } from "./task-future-start.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { buildTaskNotesButton, updateTaskNotesButtonState } from "./task-notes-button.js";
+import { syncTaskAttachmentsButton } from "./task-attachments-button.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
 import { setTaskNotesForRepeatOccurrence } from "./task-repeat-checklist.js";
 import {
@@ -59,6 +60,7 @@ export function syncTaskNotesSummaryButtons(task) {
   const taskId = task.id;
   const hasNotes = hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "");
   getRenderedTaskCards(taskId).forEach((taskCard) => {
+    syncTaskAttachmentsButton(taskCard.querySelector?.('[data-test-skedpal="task-title-actions"]'), task);
     const detailsOpen = taskCard.dataset.globalSearchTaskCard
       ? Boolean(taskCard.querySelector?.('[data-test-skedpal="task-details"]'))
       : state.expandedTaskDetails?.has?.(taskId) === true;

@@ -466,6 +466,22 @@ describe("task card", () => {
     assert.strictEqual(titleActions.children[1], hoverActions);
   });
 
+  it("shows the paperclip for files embedded in Notes and counts each file once", async () => {
+    const { syncTaskAttachmentsButton } = await import("../src/ui/tasks/task-attachments-button.js");
+    const actions = document.createElement("div");
+    const file = { type: "attachment", data: { id: "notes-attachment:row-image", name: "diagram.png" } };
+    const task = { id: "task-note-with-file", notes: JSON.stringify({ blocks: [file, file] }) };
+    syncTaskAttachmentsButton(actions, task);
+    const badge = findByTestAttr(actions, "task-attachments-btn");
+    assert.equal(badge.dataset.viewTaskAttachments, task.id);
+    assert.equal(badge.attributes["aria-label"], "View 1 attachment");
+    syncTaskAttachmentsButton(actions, { ...task, imageIds: ["legacy"] });
+    assert.equal(findByTestAttr(actions, "task-attachments-btn"), badge);
+    assert.equal(badge.attributes["aria-label"], "View 2 attachments");
+    syncTaskAttachmentsButton(actions, { ...task, notes: "" });
+    assert.equal(badge.removed, true);
+  });
+
   it("renders a notes button when the task has notes", () => {
     const task = {
       id: "t-notes",

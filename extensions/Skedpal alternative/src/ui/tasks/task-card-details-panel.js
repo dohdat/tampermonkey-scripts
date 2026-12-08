@@ -5,7 +5,6 @@ import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { state } from "../state/page-state.js";
 import { buildTaskCreatedHelper, buildTaskNotesDetails } from "./task-card-details.js";
 import { buildTaskMeta } from "./task-card-detail-meta.js";
-import { revealTaskDetailsWhenReady } from "./task-details-reveal.js";
 
 export function drainTaskDetailCleanupMap(cleanupMap = state.taskDetailCleanup) {
   if (!(cleanupMap instanceof Map) || cleanupMap.size === 0) {return;}
@@ -154,7 +153,6 @@ export function appendTaskDetailsToSurface(
     detailsWrap.appendChild(createdHelper);
   }
   taskCardSurface.appendChild(detailsWrap);
-  revealTaskDetailsWhenReady(detailsWrap, notesDetails.whenLayoutReady, options.revealMediaNotes);
   if (!disableInteractions) {
     registerTaskDetailsCleanup(
       task.id, cleanup, notesDetails, options.taskDetailCleanup || state.taskDetailCleanup

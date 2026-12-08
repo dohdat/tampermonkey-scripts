@@ -38,6 +38,10 @@ class FakeElement {
     return this.attributes[name];
   }
 
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
+
   addEventListener(type, handler) {
     this.listeners.set(`${type}:${this.listeners.size}`, handler);
   }
@@ -183,41 +187,29 @@ describe("task details DOM sync", () => {
     assert.strictEqual(state.taskDetailCleanup.has("task-1"), false);
   });
 
-  it("reveals the media panel once, using its fully laid out height", async () => {
-    const { revealTaskDetailsWhenReady } = await import("../src/ui/tasks/task-details-reveal.js");
-    const pendingAttr = "data-task-details-layout-pending";
-    const revealingAttr = "data-task-details-revealing";
-    const details = new FakeElement();
-    details.isConnected = true;
-    const dimensions = { marginTop: "5px", paddingTop: "8px", paddingBottom: "8px", borderTopWidth: "1px", borderBottomWidth: "1px" };
-    details.ownerDocument = { defaultView: { getComputedStyle: () => dimensions } };
-    details.removeAttribute = (name) => { delete details.attributes[name]; };
-    details.getBoundingClientRect = () => {
+  it("keeps attachment loading in the Notes editor while task fields stay available", async () => {
+    const { showTaskNotesLoading } = await import("../src/ui/tasks/task-notes-loading.js");
+    const pendingAttr = "data-notes-media-loading";
+    for (const previewFailed of [false, true]) {
+      const details = new FakeElement();
+      const taskField = details.appendChild(new FakeElement("button"));
+      const body = details.appendChild(new FakeElement());
+      body.ownerDocument = new FakeDocument([]);
+      const holder = body.appendChild(new FakeElement());
+      let finish;
+      const layout = new Promise((resolve, reject) => { finish = previewFailed ? reject : resolve; });
+      showTaskNotesLoading(body, holder, () => layout);
+      const status = body.querySelector("[data-test-skedpal='task-notes-media-status']");
+      assert.equal(status.getAttribute("role"), "status");
+      assert.equal(holder.getAttribute(pendingAttr), "");
       assert.equal(details.getAttribute(pendingAttr), undefined);
-      return { height: 480 };
-    };
-    let ready, finishAnimation;
-    const animationCalls = [];
-    details.animate = (frames, options) => {
-      animationCalls.push({ frames, options });
-      return { finished: new Promise((resolve) => { finishAnimation = resolve; }) };
-    };
-    const layout = new Promise((resolve) => { ready = resolve; });
-
-    revealTaskDetailsWhenReady(details, () => layout, true);
-    assert.equal(details.getAttribute(pendingAttr), "");
-    assert.equal(details.inert, true);
-    assert.equal(animationCalls.length, 0);
-    ready();
-    await layout;
-    assert.equal(details.inert, false);
-    assert.equal(details.getAttribute(revealingAttr), "");
-    assert.equal(animationCalls.length, 1);
-    assert.equal(animationCalls[0].frames[0].height, "0px");
-    assert.deepEqual(animationCalls[0].frames[1], { height: "480px", ...dimensions });
-    finishAnimation();
-    await Promise.resolve();
-    assert.equal(details.getAttribute(revealingAttr), undefined);
+      assert.equal(details.inert, undefined);
+      assert.equal(taskField.disabled, false);
+      finish();
+      await layout.catch(() => {});
+      assert.equal(holder.getAttribute(pendingAttr), undefined);
+      assert.equal(status.parentNode, null);
+    }
   });
 
   it("skips missing surfaces and existing panels during in-place sync", async () => {

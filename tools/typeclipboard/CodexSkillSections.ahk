@@ -64,16 +64,21 @@ GetLegacyCodexSkillSectionTitle(skills, index) {
 
 EncodeCodexSkillTitle(entry, title) {
     ; The INI list uses comma delimiters, so encode titles as UTF-16 units.
-    if (title = "")
-        return entry
-    entry .= ":"
-    Loop, % StrLen(title)
-        entry .= Format("{:04X}", NumGet(&title + 2 * (A_Index - 1), "UShort"))
-    return entry
+    return title = "" ? entry : entry ":" EncodeCodexSkillText(title)
 }
 
 DecodeCodexSkillTitle(entry) {
-    encoded := StrSplit(entry, ":",, 3)[3]
+    return DecodeCodexSkillText(StrSplit(entry, ":",, 3)[3])
+}
+
+EncodeCodexSkillText(text) {
+    encoded := ""
+    Loop, % StrLen(text)
+        encoded .= Format("{:04X}", NumGet(&text + 2 * (A_Index - 1), "UShort"))
+    return encoded
+}
+
+DecodeCodexSkillText(encoded) {
     length := StrLen(encoded) // 4
     if (!length)
         return ""
@@ -151,26 +156,27 @@ AddCodexSkillDivider(sections, sectionIndex, afterIndex, title) {
     return divider
 }
 
-GetVisibleCodexSkillEntries(sections, installed, sectionsOnly, search) {
+GetVisibleCodexSkillEntries(sections, installed, sectionsOnly, search, aliases := "") {
     if (!sectionsOnly)
-        return GetVisibleCodexSkillTabEntries(sections, installed, 0, search)
+        return GetVisibleCodexSkillTabEntries(sections, installed, 0, search, true, aliases)
 
     visible := []
     for index, section in sections {
         matchesTitle := search = "" || InStr(section.title, search)
-        matchingSkills := GetVisibleCodexSkillTabEntries(sections, installed, index, matchesTitle ? "" : search, search = "")
+        matchingSkills := GetVisibleCodexSkillTabEntries(sections, installed, index, matchesTitle ? "" : search, search = "", aliases)
         if (matchesTitle || matchingSkills.Length())
             visible.Push("section:" index, matchingSkills*)
     }
     return visible
 }
 
-GetVisibleCodexSkillTabEntries(sections, installed, index, search, showDividers := true) {
+GetVisibleCodexSkillTabEntries(sections, installed, index, search, showDividers := true, aliases := "") {
     visible := []
     entries := index ? sections[index].entries : installed
     for _, entry in entries {
         if (GetCodexSkillDividerId(entry) ? showDividers && search = ""
-            : (search = "" || InStr(entry, search)) && (!index || FindCodexSkillIndex(installed, entry)))
+            : (search = "" || InStr(entry, search) || InStr(GetCodexSkillAlias(aliases, entry), search))
+                && (!index || FindCodexSkillIndex(installed, entry)))
             visible.Push(entry)
     }
     return visible

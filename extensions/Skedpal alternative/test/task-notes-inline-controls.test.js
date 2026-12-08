@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "mocha";
-import { setupTaskNotesInlineControls, StrikethroughInlineTool, UnderlineInlineTool } from "../src/ui/tasks/task-notes-inline-controls.js";
+import { ClearFormattingInlineTool, setupTaskNotesInlineControls, StrikethroughInlineTool, UnderlineInlineTool } from "../src/ui/tasks/task-notes-inline-controls.js";
 import {
   TASK_NOTES_INLINE_TOOLBAR_SELECTOR,
   TASK_NOTES_OPEN_INLINE_CONVERSION_SELECTOR,
@@ -139,7 +139,7 @@ describe("Task Notes inline controls", () => {
     assert.equal(document.listeners.size, 0);
   });
 
-  for (const [Tool, command] of [[StrikethroughInlineTool, "strikeThrough"], [UnderlineInlineTool, "underline"]]) {
+  for (const [Tool, command] of [[StrikethroughInlineTool, "strikeThrough"], [UnderlineInlineTool, "underline"], [ClearFormattingInlineTool, "removeFormat"]]) {
     it(`records each successful ${command} command separately`, () => {
       const originalDocument = global.document;
       const events = [];

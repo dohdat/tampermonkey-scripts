@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 import { describe, it } from "mocha";
-import { deleteTask, deleteTaskImage, getAllTaskImages, getAllTasks, getTaskImagesByTaskId, getTaskNotesAttachment, saveTask } from "../src/data/db.js";
+import { deleteTask, deleteTaskImage, getAllTaskImages, getAllTasks, getTaskImagesByTaskId, getTaskNotesAttachment, saveTask, saveTaskNotesAttachments } from "../src/data/db.js";
 import { state } from "../src/ui/state/page-state.js";
 import {
   appendMountedNotesAttachmentBlocks, createTaskNotesAttachmentSession, getTaskNotesAttachmentFiles, insertTaskNotesAttachments,
@@ -10,6 +10,9 @@ import {
 import { getTaskNotesEditorInitialValue, hasTaskNotesContent } from "../src/ui/tasks/task-notes-content.js";
 import { ensureNotesAttachmentContinuation, withDefaultNotesBlock } from "../src/ui/tasks/task-notes-editorjs-actions.js";
 import { appendPastedTaskNotesFiles } from "../src/ui/tasks/task-notes-file-paste.js";
+import { setupTaskNotesImageResize } from "../src/ui/tasks/task-notes-image-resize.js";
+import { TASK_NOTES_IMAGE_PREVIEW_ID_PREFIX } from "../src/core/constants.js";
+import { buildTaskNotesImagePreview, loadTaskNotesAttachmentPreview } from "../src/ui/tasks/task-notes-image-preview.js";
 import {
   extractTaskNotesEditorJsText, renderTaskNotesEditorJsHtml, serializeTaskNotesEditorJsData
 } from "../src/ui/tasks/task-notes-editorjs-data.js";
@@ -157,16 +160,49 @@ describe("Notes attachments", () => {
   });
 
   it("keeps attachment references through save and remount and renders a safe filename in text views", () => {
-    const block = { type: "attachment", data: { ...attachment, url: "javascript:alert(1)" } };
+    const block = { type: "attachment", data: { ...attachment, width: 320, url: "javascript:alert(1)" } };
     const invalid = { type: "attachment", data: { id: "task-image", name: "invalid" } };
     const saved = serializeTaskNotesEditorJsData({ blocks: [paragraph, block, invalid] });
-    const expected = [paragraph, { type: "attachment", data: attachment }];
+    const expected = [paragraph, { type: "attachment", data: { ...attachment, width: 320 } }];
     assert.deepEqual(JSON.parse(saved).blocks, expected);
     assert.deepEqual(getTaskNotesEditorInitialValue(saved).blocks, expected);
     assert.equal(renderTaskNotesEditorJsHtml(saved), "<p>Existing note</p><p>diagram &lt;1&gt;.png</p>");
     assert.equal(extractTaskNotesEditorJsText(saved), "Existing note\n\ndiagram <1>.png");
     assert.equal(hasTaskNotesContent(serializeTaskNotesEditorJsData({ blocks: [block] })), true);
     assert.equal(serializeTaskNotesEditorJsData({ blocks: [invalid] }), "");
+  });
+
+  it("resizes from both edges and only saves a completed resize", () => {
+    const document = createMockDocument();
+    const frame = document.createElement("div");
+    const props = new Map();
+    const widthProperty = "--task-notes-image-width";
+    frame.style = { setProperty: (name, value) => props.set(name, value), getPropertyValue: (name) => props.get(name) };
+    frame.getBoundingClientRect = () => ({ width: Math.min(700, parseFloat(props.get(widthProperty))) });
+    const createElement = document.createElement;
+    document.createElement = (tag) => Object.assign(createElement(tag), {
+      dataset: {}, setPointerCapture() {}, remove() { frame.children.splice(frame.children.indexOf(this), 1); }
+    });
+    const widths = [];
+    const clean = setupTaskNotesImageResize({ parentElement: frame, naturalWidth: 900, naturalHeight: 450 }, 480,
+      (width) => widths.push(width));
+    const [left, right] = frame.children;
+    const fire = (el, type, options) => el.listeners.get(type)({
+      pointerId: 1, button: 0, clientX: 0, preventDefault() {}, stopPropagation() {}, ...options
+    });
+    fire(right, "pointerdown");
+    fire(right, "pointermove", { clientX: 40 });
+    assert.deepEqual(widths, []);
+    fire(right, "pointerup");
+    fire(left, "pointerdown");
+    fire(left, "pointermove", { clientX: 50 });
+    fire(left, "pointercancel");
+    assert.equal(props.get(widthProperty), "560px");
+    fire(left, "keydown", { key: "ArrowRight" });
+    assert.deepEqual(widths, [560, 544]);
+    clean();
+    assert.equal(frame.children.length, 0);
+    assert.equal(right.listeners.size, 0);
   });
 
   it("persists Blobs separately from notes and reopens them from the backup store", async () => {
@@ -257,18 +293,22 @@ describe("Notes attachments", () => {
           assert.deepEqual(block.children, [content]);
           assert.equal(download.className, "task-notes-attachment__image-download");
           assert.equal(download.children[1].className, "sr-only");
+          assert.equal(download.tag, "button");
+          assert.equal(download.listeners.has("click"), true);
+          assert.equal(await (await fetch(preview.src)).text(), "test");
         } else {
           assert.equal(download.children[1].textContent, attachment.name);
+          assert.equal(download.download, attachment.name);
+          assert.equal(await (await fetch(download.href)).text(), "test");
         }
-        assert.equal(download.download, attachment.name);
         assert.equal(download.attributes["aria-label"], `Download ${attachment.name}`);
         assert.equal(download.attributes["data-test-skedpal"], "task-notes-attachment-download");
         assert.deepEqual(await tool.save(), attachment);
         assert.equal(tool.validate(await tool.save()), true);
-        assert.equal(await (await fetch(download.href)).text(), "test");
         tool.removed();
         assert.equal(preview.listeners.size, 0);
-        await assert.rejects(fetch(download.href));
+        assert.equal(download.listeners.size, 0);
+        await assert.rejects(fetch(isImage ? preview.src : download.href));
       }
     } finally {
       if (originalDocument) {globalThis.document = originalDocument;}
@@ -298,6 +338,103 @@ describe("Notes attachments", () => {
       finishDecode();
       await loaded;
       assert.equal(ready, true);
+    } finally {
+      tool.destroy();
+      globalThis.document = originalDocument;
+    }
+  });
+});
+
+describe("Notes image previews", () => {
+  it("encodes a bounded WebP without modifying the original and caches previews for old files", async () => {
+    const originalBitmap = globalThis.createImageBitmap;
+    const originalCanvas = globalThis.OffscreenCanvas;
+    const original = { id: "notes-attachment:old-preview-fixture", type: "image/png", blob: new Blob(["original"], { type: "image/png" }) };
+    const cacheId = `${TASK_NOTES_IMAGE_PREVIEW_ID_PREFIX}${original.id}`;
+    const closed = [];
+    const draws = [];
+    let width = 2400;
+    globalThis.createImageBitmap = async () => ({ width, height: 1200, close: () => closed.push(width) });
+    globalThis.OffscreenCanvas = class {
+      constructor(canvasWidth, canvasHeight) {
+        this.width = canvasWidth;
+        this.height = canvasHeight;
+      }
+      getContext() {return { drawImage: (...args) => draws.push(args.slice(1)) };}
+      async convertToBlob({ type }) {return new Blob(["small"], { type });}
+    };
+    try {
+      await saveTaskNotesAttachments([original]);
+      const first = await loadTaskNotesAttachmentPreview(original.id);
+      assert.equal(await first.blob.text(), "small");
+      assert.deepEqual(draws, [[0, 0, 800, 400]]);
+      assert.deepEqual([first.originalWidth, first.originalHeight, first.type], [2400, 1200, "image/webp"]);
+      assert.equal(await (await loadTaskNotesAttachmentPreview(original.id)).blob.text(), "small");
+      assert.equal(await (await getTaskNotesAttachment(original.id)).blob.text(), "original");
+      const session = createTaskNotesAttachmentSession();
+      width = 600;
+      const [ref] = session.storeFiles([new File(["next original"], "portrait.png", { type: "image/png" })]);
+      try {
+        assert.equal(await (await session.getPreview(ref.id)).blob.text(), "small");
+        assert.equal(await (await session.getAttachment(ref.id)).blob.text(), "next original");
+        assert.equal(await session.getPendingWrite(ref.id), true);
+        assert.equal(await (await createTaskNotesAttachmentSession().getPreview(ref.id)).blob.text(), "small");
+        assert.deepEqual(draws[1], [0, 0, 400, 800]);
+        assert.deepEqual(closed, [2400, 600]);
+      } finally {
+        await deleteTaskImage(ref.id);
+        await deleteTaskImage(`${TASK_NOTES_IMAGE_PREVIEW_ID_PREFIX}${ref.id}`);
+      }
+      globalThis.createImageBitmap = async () => {throw new Error("Invalid");};
+      assert.equal(await buildTaskNotesImagePreview(original), null);
+    } finally {
+      globalThis.createImageBitmap = originalBitmap;
+      globalThis.OffscreenCanvas = originalCanvas;
+      await deleteTaskImage(original.id);
+      await deleteTaskImage(cacheId);
+    }
+  });
+
+  it("renders only the preview and loads the original when its viewer or download is requested", async () => {
+    const originalDocument = globalThis.document;
+    const document = createMockDocument();
+    const createElement = document.createElement;
+    let downloaded;
+    let decodes = 0;
+    document.body = { appendChild() {} };
+    document.createElement = (tag) => Object.assign(createElement(tag), {
+      decode() {decodes += 1; return Promise.resolve();},
+      click() {downloaded = fetch(this.href).then((response) => response.text());},
+      remove() {}
+    });
+    globalThis.document = document;
+    const previewBlob = new Blob(["preview"], { type: "image/webp" });
+    const original = new Blob(["original"], { type: "image/png" });
+    let originalReads = 0;
+    const tool = new TaskNotesAttachmentTool({
+      data: attachment,
+      config: {
+        getPreview: () => ({ blob: previewBlob, originalWidth: 1920, originalHeight: 1080 }),
+        getAttachment: () => {originalReads += 1; return { blob: original };},
+        getPendingWrite: () => undefined
+      }
+    });
+    const event = { preventDefault() {}, stopPropagation() {} };
+    try {
+      const block = tool.render();
+      await Promise.resolve();
+      const [image, download] = block.children[0].children;
+      assert.deepEqual([image.width, image.height], [1920, 1080]);
+      assert.equal(decodes, 0);
+      assert.equal(await (await fetch(image.src)).text(), "preview");
+      assert.equal(originalReads, 0);
+      await download.listeners.get("click")(event);
+      assert.equal(await downloaded, "original");
+      assert.equal(originalReads, 1);
+      await image.listeners.get("dblclick")(event);
+      assert.equal(originalReads, 2);
+      await image.listeners.get("dblclick")({ ...event, repeat: true });
+      assert.equal(originalReads, 2);
     } finally {
       tool.destroy();
       globalThis.document = originalDocument;

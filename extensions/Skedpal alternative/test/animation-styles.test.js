@@ -289,8 +289,9 @@ describe("animation styles", () => {
   it("keeps week calendar event titles inset from the left border", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{--calendar-event-block-padding:var(--space-0-35);padding:var(--calendar-event-block-padding) var(--size-8px);border-radius:var(--radius-ui-sm)}'));
-    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{--calendar-event-block-padding:var(--size-4px);padding:var(--calendar-event-block-padding) var(--size-6px) var(--calendar-event-block-padding) var(--size-8px);border-radius:var(--radius-ui-sm);box-shadow:0 8px 18px rgba(var(--color-black-rgb),.14)}'));
+    assert.match(css, /^\.calendar-event\{[^}]*border-radius:var\(--radius-ui-block\)/m);
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{--calendar-event-block-padding:var(--space-0-35);padding:var(--calendar-event-block-padding) var(--size-8px)}'));
+    assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event{--calendar-event-block-padding:var(--size-4px);padding:var(--calendar-event-block-padding) var(--size-6px) var(--calendar-event-block-padding) var(--size-8px);box-shadow:0 8px 18px rgba(var(--color-black-rgb),.14)}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-title,'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--task .calendar-event-time{padding-left:calc(var(--size-20px) + var(--space-0-45));padding-right:0}'));
     assert.ok(css.includes('[data-test-skedpal="app-main-content"][data-calendar-view-mode="week"] .calendar-event--external .calendar-event-title{padding-left:calc(var(--size-4px) + var(--space-0-35));padding-right:0}'));

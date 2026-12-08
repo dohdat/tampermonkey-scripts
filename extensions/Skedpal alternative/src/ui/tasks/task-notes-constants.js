@@ -74,14 +74,37 @@ export const TASK_NOTES_DIALOG_TEST_ID = "notes-focus-dialog";
 export const TASK_NOTES_OPEN_DIALOG_SELECTOR = `[data-test-skedpal="${TASK_NOTES_DIALOG_TEST_ID}"]:not([hidden])`;
 export const TASK_NOTES_IMAGE_VIEWER_ATTR = "data-notes-image-viewer";
 export const TASK_NOTES_IMAGE_VIEWER_UNDERLAY_ATTR = "data-notes-image-viewer-underlay";
-export const TASK_DETAILS_REVEAL_MS = 160;
-export const TASK_DETAILS_LAYOUT_PENDING_ATTR = "data-task-details-layout-pending";
-export const TASK_DETAILS_REVEALING_ATTR = "data-task-details-revealing";
+export const TASK_NOTES_IMAGE_PREVIEW_MAX_EDGE = 800;
+export const TASK_NOTES_IMAGE_PREVIEW_TYPE = "image/webp";
+export const TASK_NOTES_IMAGE_PREVIEW_QUALITY = 0.75;
+export const TASK_NOTES_MEDIA_LOADING_ATTR = "data-notes-media-loading";
 export const TASK_NOTES_DIALOG_CONTAINED_EVENTS = Object.freeze([
   "pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "keydown"
 ]);
 export const TASK_NOTES_CHECKLIST_STYLE = "checklist";
 export const TASK_NOTES_DEFAULT_HEADER_LEVEL = 2;
+const TASK_NOTES_MAX_HEADER_LEVEL = 3;
+export const TASK_NOTES_HEADER_LEVELS = Object.freeze([1, TASK_NOTES_DEFAULT_HEADER_LEVEL, TASK_NOTES_MAX_HEADER_LEVEL]);
+export const TASK_NOTES_HEADER_LEVEL_ATTRIBUTE = "data-notes-heading-level";
+export const TASK_NOTES_CONTEXT_MENU_SELECTOR = '[data-test-skedpal="task-notes-context-menu"]';
+export const TASK_NOTES_CONTEXT_MENU_OPEN_ATTRIBUTE = "data-notes-context-open";
+export const TASK_NOTES_CONTEXT_MOUSE_BUTTON = 2;
+export const TASK_NOTES_TEXT_CONTEXT_ACTIONS = Object.freeze([
+  [{ id: "cut", label: "Cut", shortcut: "X" }, { id: "copy", label: "Copy", shortcut: "C" }, { id: "paste", label: "Paste", shortcut: "V" }],
+  [
+    { id: "bold", label: "Bold", shortcut: "B" },
+    { id: "italic", label: "Italic", shortcut: "I" },
+    { id: "underline", label: "Underline", shortcut: "U" },
+    { id: "strikeThrough", label: "Strikethrough" },
+    { id: "link", label: "Link…" },
+    { id: "removeFormat", label: "Clear formatting" }
+  ],
+  [{ id: "convert-to", label: "Convert block to…" }]
+]);
+export const TASK_NOTES_BLOCK_CONTEXT_ACTIONS = Object.freeze([
+  [{ id: "block-convert", label: "Block settings…" }, { id: "block-duplicate", label: "Duplicate selected blocks" }],
+  [{ id: "block-delete", label: "Delete selected blocks" }]
+]);
 export const TASK_NOTES_BULK_TOOLBAR_TEST_ID = "task-notes-bulk-toolbar";
 export const TASK_NOTES_BULK_HANDLE_TEST_ID = "task-notes-bulk-convert";
 export const TASK_NOTES_BLOCK_SETTINGS_SELECTOR = ".ce-settings";
@@ -117,12 +140,16 @@ export const TASK_NOTES_TEXT_INPUT_SELECTOR = '[contenteditable="true"],.ce-code
 export const TASK_NOTES_HISTORY_LIMIT = 50;
 export const TASK_NOTES_EDITOR_BLOCK_SELECTOR = `:scope > .codex-editor > ${TASK_NOTES_REDACTOR_SELECTOR} > .ce-block`;
 export const TASK_NOTES_ATTACHMENT_FALLBACK_NAME = "Attachment";
+export const TASK_NOTES_IMAGE_MIN_WIDTH = 80;
+export const TASK_NOTES_IMAGE_RESIZE_STEP = 16;
+export const TASK_NOTES_IMAGE_WIDTH_PROPERTY = "--task-notes-image-width";
+export const TASK_NOTES_IMAGE_ASPECT_RATIO_PROPERTY = "--task-notes-image-aspect-ratio";
 export const TASK_NOTES_PASTE_PENDING_LABEL = "Adding to Notes...";
 export const TASK_NOTES_PASTE_SUCCESS_LABEL = "Added to Notes.";
 export const TASK_NOTES_PASTE_ERROR_LABEL = "Couldn't add files to Notes.";
 export const TASK_NOTES_ATTACHMENT_BLOCK_CLASS = "task-notes-attachment";
 export const TASK_NOTES_ATTACHMENT_ANCHOR_SELECTOR = ".ce-block[data-id]";
-export const TASK_NOTES_BLOCK_CONTENT_SELECTOR = `:scope > .ce-block__content > :is(${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list,.ce-code)`;
+export const TASK_NOTES_BLOCK_CONTENT_SELECTOR = `:scope > .ce-block__content > :is(${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list,.ce-code,.${TASK_NOTES_ATTACHMENT_BLOCK_CLASS})`;
 export const TASK_NOTES_CODE_CONTENT_SELECTOR = ".ce-code";
 export const TASK_NOTES_BLOCK_SELECTION_START_SELECTOR = `${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list:not(.cdx-list-checklist)`;
 export const TASK_NOTES_LIST_ROW_SELECTOR = ".cdx-list__item";

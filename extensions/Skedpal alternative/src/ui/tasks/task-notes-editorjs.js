@@ -11,9 +11,10 @@ import {
 } from "./task-notes-editorjs-actions.js";
 import { setupTaskNotesChecklistSelection } from "./task-notes-checklist-selection.js";
 import { setupTaskNotesBulkConversion } from "./task-notes-bulk-conversion.js";
+import { setupTaskNotesContextMenu } from "./task-notes-context-menu.js";
 import { TaskNotesDuplicateTune } from "./task-notes-duplicate.js";
 import { createTaskNotesHistory, setupTaskNotesHistoryShortcuts } from "./task-notes-history.js";
-import { setupTaskNotesInlineControls, StrikethroughInlineTool, UnderlineInlineTool } from "./task-notes-inline-controls.js";
+import { ClearFormattingInlineTool, setupTaskNotesInlineControls, StrikethroughInlineTool, UnderlineInlineTool } from "./task-notes-inline-controls.js";
 import { TaskNotesCalloutTool, TaskNotesQuoteTool } from "./task-notes-text-block.js";
 import {
   createTaskNotesAttachmentSession, setupTaskNotesAttachmentInput, TaskNotesAttachmentTool
@@ -24,6 +25,8 @@ import {
   TASK_NOTES_CHECKLIST_STYLE,
   TASK_NOTES_DEFAULT_HEADER_LEVEL,
   TASK_NOTES_DUPLICATE_ACTION,
+  TASK_NOTES_HEADER_LEVELS,
+  TASK_NOTES_HEADER_LEVEL_ATTRIBUTE,
   TASK_NOTES_LIST_STYLE_ATTRIBUTE,
   TASK_NOTES_PLACEHOLDER
 } from "./task-notes-constants.js";
@@ -39,11 +42,9 @@ import {
 } from "../constants.js";
 
 const TASK_NOTES_EDITOR_SAVE_DELAY_MS = 650;
-const TASK_NOTES_MIN_HEADER_LEVEL = 1;
-const TASK_NOTES_MAX_HEADER_LEVEL = 3;
 const TASK_NOTES_MAX_LIST_LEVEL = 3;
 const TASK_NOTES_LIST_COUNTER_TYPES = Object.freeze(["numeric"]);
-const TASK_NOTES_INLINE_TOOLBAR = Object.freeze(["link", "bold", "italic", "underline", "strikethrough"]);
+const TASK_NOTES_INLINE_TOOLBAR = Object.freeze(["link", "bold", "italic", "underline", "strikethrough", "clear-formatting"]);
 const TASK_NOTES_HIDDEN_LIST_SETTING_LABELS = new Set([
   "Start with",
   "Counter type",
@@ -59,13 +60,6 @@ const TASK_NOTES_CONTAINED_EVENT_TYPES = Object.freeze([
   "dblclick",
   "keydown"
 ]);
-const TASK_NOTES_HEADER_LEVELS = Object.freeze(
-  Array.from(
-    { length: TASK_NOTES_MAX_HEADER_LEVEL },
-    (_, index) => index + TASK_NOTES_MIN_HEADER_LEVEL
-  )
-);
-
 function getElementFromNode(node) {
   if (!node) {return null;}
   if (node.nodeType === 1) {return node;}
@@ -128,8 +122,17 @@ function decorateNotesListToolbox(entries) {
   }));
 }
 
-function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitleChange, onBlockMutation, onBeforeInlineFormat, attachments }) {
-  class TaskNotesHeaderTool extends Header {
+function createTaskNotesHeaderTool(Header) {
+  return class TaskNotesHeaderTool extends Header {
+    static get toolbox() {
+      const { icon } = super.toolbox;
+      return TASK_NOTES_HEADER_LEVELS.map((level) => ({
+        title: `Heading ${level}`,
+        data: { level },
+        icon: icon.replace("<svg", `<svg data-test-skedpal="task-notes-heading-icon" ${TASK_NOTES_HEADER_LEVEL_ATTRIBUTE}="${level}"`)
+      }));
+    }
+
     setLevel(level) {
       super.setLevel(level);
       // Let Editor.js close the settings menu and refresh its editable element before measuring.
@@ -137,8 +140,10 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitle
         if (this.render().isConnected) {this.api.toolbar.open();}
       });
     }
-  }
+  };
+}
 
+function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitleChange, onBlockMutation, onBeforeInlineFormat, attachments }) {
   function buildChecklistTitleSetting() {
     return {
       label: isTaskChecklistTitleEnabled(task) ? "Shown in title" : TASK_CHECKLIST_TITLE_CONTROL_LABEL,
@@ -188,7 +193,7 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitle
     [TASK_NOTES_DUPLICATE_ACTION]: { class: TaskNotesDuplicateTune, config: { onBlockDuplicate: onBlockMutation } },
     paragraph: { config: { preserveBlank: true } },
     header: {
-      class: TaskNotesHeaderTool,
+      class: createTaskNotesHeaderTool(Header),
       inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
       config: {
         levels: TASK_NOTES_HEADER_LEVELS,
@@ -207,9 +212,12 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitle
     code: { class: TaskNotesCodeTool },
     quote: { class: TaskNotesQuoteTool, inlineToolbar: TASK_NOTES_INLINE_TOOLBAR },
     callout: { class: TaskNotesCalloutTool, inlineToolbar: TASK_NOTES_INLINE_TOOLBAR },
-    ...(attachments && { [TASK_NOTES_ATTACHMENT_BLOCK_TYPE]: { class: TaskNotesAttachmentTool, config: attachments } }),
+    ...(attachments && { [TASK_NOTES_ATTACHMENT_BLOCK_TYPE]: {
+      class: TaskNotesAttachmentTool, config: { ...attachments, onBeforeResize: onBeforeInlineFormat, onBlockMutation }
+    } }),
     underline: { class: UnderlineInlineTool, config: { onBeforeInlineFormat, onBlockMutation } },
-    strikethrough: { class: StrikethroughInlineTool, config: { onBeforeInlineFormat, onBlockMutation } }
+    strikethrough: { class: StrikethroughInlineTool, config: { onBeforeInlineFormat, onBlockMutation } },
+    "clear-formatting": { class: ClearFormattingInlineTool, config: { onBeforeInlineFormat, onBlockMutation } }
   };
 }
 
@@ -270,7 +278,7 @@ function buildTaskNotesEditorConfig({
         blockTunes: { delete: { Delete: "Delete block" } }
       }
     },
-    inlineToolbar: TASK_NOTES_INLINE_TOOLBAR,
+    inlineToolbar: ["convertTo", ...TASK_NOTES_INLINE_TOOLBAR],
     tools: buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitleChange, onBlockMutation, onBeforeInlineFormat, attachments }),
     tunes: [TASK_NOTES_DUPLICATE_ACTION, "moveUp", "moveDown", "delete"],
     onReady,
@@ -291,7 +299,7 @@ function destroyTaskNotesEditor(editor, queuedSave = null) {
   return undefined;
 }
 
-function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBlockMutation, onDelete, bubbleEditorKeydown }) {
+function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBlockMutation, onBeforeInlineFormat, onDelete, bubbleEditorKeydown }) {
   const cleanupHolderEvents = setupHolderEventContainment(holder, onChecklistToggle, bubbleEditorKeydown);
   const cleanupInlineControls = setupTaskNotesInlineControls(holder, getEditor);
   const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, () => getEditor()?.toolbar?.close());
@@ -302,11 +310,17 @@ function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBl
       return onDelete(selection);
     }
   });
+  const cleanupContextMenu = setupTaskNotesContextMenu(holder, getEditor, {
+    bulk: cleanupBulkConversion.contextActions,
+    before: onBeforeInlineFormat,
+    after: onBlockMutation
+  });
   function clearSelection() {
     cleanupBulkConversion.clearSelection?.();
     cleanupChecklistSelection.clearSelection?.();
   }
   function cleanup() {
+    cleanupContextMenu();
     cleanupBulkConversion();
     cleanupChecklistSelection();
     cleanupInlineControls();
@@ -373,12 +387,14 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
       }, TASK_NOTES_EDITOR_SAVE_DELAY_MS);
     }
   }
+  function recordBeforeFormatting() {void history.record(editor?.save());}
+  function onBlockMutation() {queueSave(true);}
+
   const initialization = initTaskNotesEditor(loadModules, {
     holder, task, initialHtml, history, onChecklistTitleChange, attachments,
     isDestroyed: () => destroyed, setEditor: (instance) => { editor = instance; },
     // Editor.js batches change callbacks, so save menu edits before the editor can close.
-    onBlockMutation: () => queueSave(true), onChange: () => queueSave(),
-    onBeforeInlineFormat: () => { void history.record(editor?.save()); }
+    onBlockMutation, onBeforeInlineFormat: recordBeforeFormatting, onChange: () => queueSave()
   });
   const actions = buildMountedTaskNotesEditorActions({
     holder, keyboardScope, task, onSave, history, clearPendingSaveTimer, getQueuedSave,
@@ -390,15 +406,14 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
   const cleanupInteractions = setupTaskNotesInteractions(holder, () => editor, {
     bubbleEditorKeydown,
     onChecklistToggle: () => { shouldFlushNextChange = true; void history.record(editor?.save()); },
-    onBlockMutation: () => queueSave(true),
+    onBlockMutation, onBeforeInlineFormat: recordBeforeFormatting,
     onDelete: (selection) => actions.deleteNotes(selection, { focus: true })
   });
   const cleanupAttachmentInput = attachments && setupTaskNotesAttachmentInput(holder, {
     getEditor: () => editor, session: attachments,
     initialization, getPendingMutation: actions.getPendingMutation, getQueuedSave, isDestroyed: () => destroyed,
     canInsert: () => Boolean(editor?.blocks) && !destroyed && !clearing && !renderingNormalizedNotes,
-    beforeInsert: () => { void history.record(editor.save()); },
-    onInsert: () => queueSave(true)
+    beforeInsert: recordBeforeFormatting, onInsert: onBlockMutation
   });
 
   function cleanup() {

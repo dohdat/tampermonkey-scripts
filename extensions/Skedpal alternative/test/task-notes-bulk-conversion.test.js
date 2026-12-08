@@ -143,14 +143,14 @@ function mount(blocks) {
   document.activeElement = holder;
   const bulkActive = () => toolbar.getAttribute("data-test-skedpal") === "task-notes-bulk-toolbar";
 
-  async function activate(format) {
+  async function activate(format, level) {
     if (bulkActive() && !settingsOpen) {await holder.dispatch("click", { target: trigger });}
     const target = createElement();
     settings.appendChild(target);
     target.closest = (selector) => selector === ".ce-settings" ? settings : target;
     const isList = !["header", "paragraph", "duplicate", "quote", "callout"].includes(format);
     target.dataset.itemName = isList ? "list" : format;
-    target.querySelector = () => ({ getAttribute: () => format });
+    target.querySelector = () => ({ getAttribute: () => level ?? format });
     await holder.dispatch("click", { target, stopImmediatePropagation() {} });
   }
 
@@ -250,16 +250,17 @@ describe("Task Notes bulk conversion", () => {
     ui.cleanup();
   });
 
-  it("uses the native Heading item for selected checklist rows", async () => {
-    const first = item("First");
-    const ui = mount([createListBlock("list", [first, item("Second"), item("Third")], [1, 2])]);
-    ui.holder.dispatch("pointerup");
-    await ui.convert("header");
-    assert.deepEqual(ui.calls[1], [[
-      { type: "header", data: { text: "Second", level: 2 } },
-      { type: "header", data: { text: "Third", level: 2 } }
-    ], 1]);
-    ui.cleanup();
+  it("applies each explicit heading level to selected checklist rows", async () => {
+    for (const level of [1, 2, 3]) {
+      const ui = mount([createListBlock("list", [item("First"), item("Second"), item("Third")], [1, 2])]);
+      ui.holder.dispatch("pointerup");
+      await ui.convert("header", level);
+      assert.deepEqual(ui.calls[1], [[
+        { type: "header", data: { text: "Second", level } },
+        { type: "header", data: { text: "Third", level } }
+      ], 1]);
+      ui.cleanup();
+    }
   });
 
   it("converts selected checklist rows to a Callout with line breaks", async () => {

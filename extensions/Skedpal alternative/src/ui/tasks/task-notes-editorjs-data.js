@@ -146,11 +146,15 @@ function normalizeEditorJsListBlock(block, type, options) {
 }
 
 export function normalizeTaskNotesAttachment(data) {
-  const { id, name } = data ?? {};
+  const { id, name, width } = data ?? {};
   if (typeof id !== "string" || !id.startsWith(TASK_NOTES_ATTACHMENT_ID_PREFIX) || id === TASK_NOTES_ATTACHMENT_ID_PREFIX) {
     return null;
   }
-  return { id, name: typeof name === "string" && name.trim() ? name.trim() : TASK_NOTES_ATTACHMENT_FALLBACK_NAME };
+  return {
+    id,
+    name: typeof name === "string" && name.trim() ? name.trim() : TASK_NOTES_ATTACHMENT_FALLBACK_NAME,
+    ...(Number.isSafeInteger(width) && width > 0 ? { width } : {})
+  };
 }
 
 function normalizeEditorJsBlock(block, options = {}) {

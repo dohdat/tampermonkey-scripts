@@ -347,7 +347,7 @@ export function buildTaskDueReminderBadge(task, now = new Date()) {
   dot.setAttribute("aria-hidden", "true");
   dot.style.width = "4px";
   dot.style.height = "4px";
-  dot.style.borderRadius = "999px";
+  dot.style.borderRadius = "var(--radius-ui-pill)";
   dot.style.backgroundColor = TASK_CARD_WARNING_COLOR;
 
   const label = document.createElement("span");
@@ -375,7 +375,7 @@ export function buildTaskScheduleGroupBadge(task) {
   dot.setAttribute("aria-hidden", "true");
   dot.style.width = "4px";
   dot.style.height = "4px";
-  dot.style.borderRadius = "999px";
+  dot.style.borderRadius = "var(--radius-ui-pill)";
   dot.style.backgroundColor = themeColors.sky400;
 
   const label = document.createElement("span");
@@ -416,7 +416,7 @@ export function buildTaskMissedBadge(row) {
   dot.setAttribute("aria-hidden", "true");
   dot.style.width = "4px";
   dot.style.height = "4px";
-  dot.style.borderRadius = "999px";
+  dot.style.borderRadius = "var(--radius-ui-pill)";
   dot.style.backgroundColor = TASK_CARD_MISSED_COLOR;
 
   const label = document.createElement("span");

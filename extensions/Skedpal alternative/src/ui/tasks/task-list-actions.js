@@ -525,7 +525,7 @@ async function handleTaskActions(action, options = {}) {
     },
     {
       when: Boolean(action.viewTaskAttachmentsId),
-      run: () => openTaskImageViewer(action.viewTaskAttachmentsId)
+      run: () => openTaskImageViewer(action.viewTaskAttachmentsId, options.triggerElement)
     },
     {
       when: action.addSubtaskId !== undefined,

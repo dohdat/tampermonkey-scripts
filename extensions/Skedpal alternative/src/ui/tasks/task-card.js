@@ -4,7 +4,6 @@ import {
   checkboxCheckedIconSvg,
   checkboxIconSvg,
   openInNewTabIconSvg,
-  paperclipIconSvg,
   TASK_CHILD_INDENT_PX,
   TASK_CHILD_SPLIT_INDENT_PX,
   TASK_QUICK_ADD_CLASS
@@ -14,6 +13,7 @@ import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
 import { hasTaskNotesContent } from "./task-notes.js";
 import { buildTaskNotesButton } from "./task-notes-button.js";
+import { syncTaskAttachmentsButton } from "./task-attachments-button.js";
 import { getTaskNotesTitleDisplayTask } from "./task-checklist-title.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
@@ -98,7 +98,7 @@ function applyTaskCardBaseStyles(taskCard, task, depth, options = {}) {
 
 function buildTaskCardSurface(task, depth, timeMapById) {
   const taskCardSurface = document.createElement("div");
-  taskCardSurface.className = "task-card-surface rounded-2xl border-slate-800 bg-slate-900 shadow";
+  taskCardSurface.className = "task-card-surface border-slate-800 bg-slate-900 shadow";
   taskCardSurface.setAttribute("data-test-skedpal", "task-card-surface");
   taskCardSurface.style.padding = "2px";
   if (depth > 0) {
@@ -215,33 +215,6 @@ function buildDetailsToggleButton(taskId, detailsOpen) {
   return detailsToggleBtn;
 }
 
-function buildTaskAttachmentsButton(task) {
-  const imageIds = Array.isArray(task?.imageIds) ? task.imageIds.filter(Boolean) : [];
-  if (!imageIds.length) {return null;}
-  const attachmentCount = imageIds.length;
-  const tooltipText = `View ${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}`;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.dataset.viewTaskAttachments = task.id;
-  button.className = "title-icon-btn task-attachments-btn";
-  button.setAttribute("data-skedpal-tooltip", tooltipText);
-  button.setAttribute(
-    "aria-label",
-    tooltipText
-  );
-  button.setAttribute("data-test-skedpal", "task-attachments-btn");
-  const icon = document.createElement("span");
-  icon.setAttribute("data-test-skedpal", "task-attachments-icon");
-  icon.innerHTML = paperclipIconSvg;
-  const count = document.createElement("span");
-  count.className = "task-attachments-btn-count";
-  count.setAttribute("data-test-skedpal", "task-attachments-count");
-  count.textContent = String(attachmentCount);
-  button.appendChild(icon);
-  button.appendChild(count);
-  return button;
-}
-
 function buildTaskTitleHoverActions(task, detailsOpen) {
   const hoverActions = document.createElement("div");
   hoverActions.className = "title-actions task-title-hover-actions";
@@ -261,8 +234,7 @@ function buildTaskTitleActions(task, detailsOpen, deferTitleActions) {
   const titleActions = document.createElement("div");
   titleActions.className = "task-title-actions";
   titleActions.setAttribute("data-test-skedpal", "task-title-actions");
-  const attachmentsBtn = buildTaskAttachmentsButton(task);
-  if (attachmentsBtn) {titleActions.appendChild(attachmentsBtn);}
+  syncTaskAttachmentsButton(titleActions, task);
   if (deferTitleActions) {
     registerTaskTitleActions(titleActions, () =>
       buildTaskTitleHoverActions(task, titleActions.closest

@@ -19,6 +19,7 @@ export function ensureSortableStyles() {
   border-radius: var(--radius-ui-sm);
   box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.7), 0 10px 25px rgba(74, 222, 128, 0.45);
 }
+.task-card-shell.sortable-chosen { border-radius: var(--radius-ui-block); }
 .${TASK_DRAG_HIDDEN_CLASS} { display: none !important; }
 `;
   document.head.appendChild(style);

@@ -1,4 +1,6 @@
 import {
+  TASK_IMAGE_DELETE_ALL_LABEL,
+  TASK_IMAGE_DELETING_ALL_LABEL,
   TASK_IMAGE_DOWNLOAD_LABEL,
   TASK_IMAGE_VIEWER_CLOSE_LABEL,
   TASK_IMAGE_VIEWER_FULLSCREEN_LABEL,
@@ -10,6 +12,9 @@ import {
 } from "../constants.js";
 import { areAnimationsEnabled } from "../theme.js";
 import { getTaskAttachmentImagePreview } from "./task-image-viewer-render.js";
+import { getTaskNotesAttachment } from "../../data/db.js";
+import { isImageAttachment } from "../../data/task-attachment-files.js";
+import { getTaskNotesAttachmentRefs, isTaskNotesAttachmentId } from "./task-notes-attachment-refs.js";
 import {
   TASK_NOTES_IMAGE_VIEWER_ATTR, TASK_NOTES_IMAGE_VIEWER_UNDERLAY_ATTR, TASK_NOTES_OPEN_DIALOG_SELECTOR
 } from "./task-notes-constants.js";
@@ -34,7 +39,7 @@ function sanitizeTaskImageDownloadName(name) {
 }
 
 export function configureTaskImageViewerSession(viewerState, options) {
-  viewerState.imageObjectUrl = options.imageObjectUrl || "";
+  viewerState.imageObjectUrls = options.imageObjectUrls ?? [];
   viewerState.activeIndex = Math.max(0, viewerState.taskImages.findIndex((image) => image.id === options.imageId));
   viewerState.returnFocusTo = options.returnFocusTo || null;
   viewerState.isDeleting = false;
@@ -46,12 +51,49 @@ export function configureTaskImageViewerSession(viewerState, options) {
 }
 
 export function releaseNotesImagePreview(viewerState) {
-  if (!viewerState.imageObjectUrl) {return;}
   viewerState.restoreNotesUnderlay?.();
   viewerState.restoreNotesUnderlay = null;
-  URL.revokeObjectURL(viewerState.imageObjectUrl);
-  viewerState.imageObjectUrl = "";
-  viewerState.taskImages = [];
+  viewerState.imageObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+  viewerState.imageObjectUrls = [];
+  viewerState.taskImages = viewerState.taskImages.filter(isManagedTaskImage);
+}
+
+export const isManagedTaskImage = (image) => Boolean(image?.id) && !isTaskNotesAttachmentId(image.id);
+
+export function buildViewerFallbackTask(viewerState) {
+  return {
+    id: viewerState.taskId,
+    title: viewerState.taskTitle,
+    imageIds: viewerState.taskImages.filter(isManagedTaskImage).map(({ id }) => id)
+  };
+}
+
+export function syncTaskImageViewerStateFromTask(viewerState, task, taskImages) {
+  viewerState.taskId = task.id;
+  viewerState.taskTitle = task.title || "Task attachment";
+  viewerState.taskImages = taskImages;
+}
+
+export function taskImageViewerDeleteAllLabel(images, deleting) {
+  if (deleting) {return TASK_IMAGE_DELETING_ALL_LABEL;}
+  return images.every(isManagedTaskImage) ? TASK_IMAGE_DELETE_ALL_LABEL : "Delete task-level attachments";
+}
+
+export async function readNotesImagesForViewer(notes) {
+  const refs = getTaskNotesAttachmentRefs(notes);
+  const records = await Promise.all(refs.map(({ id }) => getTaskNotesAttachment(id)));
+  const imageObjectUrls = [];
+  const taskImages = records.flatMap((record, index) => {
+    if (!(record?.blob instanceof Blob)) {return [];}
+    const { blob } = record;
+    const image = { ...refs[index], type: blob.type, blob };
+    if (isImageAttachment(blob)) {
+      image.dataUrl = URL.createObjectURL(blob);
+      imageObjectUrls.push(image.dataUrl);
+    }
+    return [image];
+  });
+  return { taskImages, imageObjectUrls };
 }
 
 export function showImageViewerOverNotes(container, trigger) {

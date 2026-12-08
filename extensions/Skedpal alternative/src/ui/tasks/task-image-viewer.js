@@ -7,7 +7,6 @@ import {
   TASK_IMAGE_DELETED_LABEL,
   TASK_IMAGE_DELETE_ALL_LABEL,
   TASK_IMAGE_DELETE_LABEL,
-  TASK_IMAGE_DELETING_ALL_LABEL,
   TASK_IMAGE_DELETING_LABEL,
   TASK_IMAGE_DOWNLOAD_LABEL,
   TASK_IMAGE_FULL_PAGE_LABEL,
@@ -33,10 +32,15 @@ import {
 } from "./task-image-viewer-dom.js";
 import {
   buildTaskImageViewerSettings,
+  buildViewerFallbackTask,
   configureTaskImageViewerSession,
   dispatchTaskImageViewerTaskUpdate,
+  isManagedTaskImage,
+  readNotesImagesForViewer,
   releaseNotesImagePreview,
   showImageViewerOverNotes,
+  syncTaskImageViewerStateFromTask,
+  taskImageViewerDeleteAllLabel,
   triggerTaskImageDownload
 } from "./task-image-viewer-helpers.js";
 import {
@@ -72,7 +76,7 @@ const viewerState = {
   taskId: "",
   taskTitle: "",
   taskImages: [],
-  imageObjectUrl: "",
+  imageObjectUrls: [],
   restoreNotesUnderlay: null,
   activeIndex: 0,
   returnFocusTo: null,
@@ -128,8 +132,6 @@ function setTaskImageViewerBuiltInButtonState(button, disabled, label) {
   button.classList?.toggle?.("task-image-viewer__control--disabled", disabled);
   button.classList?.toggle?.("disabled", disabled);
 }
-
-function buildViewerFallbackTask() { return { id: viewerState.taskId, title: viewerState.taskTitle, imageIds: viewerState.taskImages.map((taskImage) => taskImage?.id).filter(Boolean) }; }
 
 function getTaskImageViewerDom() {
   const body = document.body;
@@ -328,8 +330,8 @@ function syncTaskImageViewerBuiltInButtons(dom, disableNavigation, hasPreview) {
 function syncTaskImageViewerCustomButtons(controlRefs, current) {
   const canDownload = current?.blob instanceof Blob || Boolean(getTaskAttachmentImagePreview(current));
   setTaskImageViewerButtonState(controlRefs?.downloadBtn, !canDownload || viewerState.isDeleting, TASK_IMAGE_DOWNLOAD_LABEL, controlRefs?.downloadLabel);
-  setTaskImageViewerButtonState(controlRefs?.deleteBtn, !viewerState.canDelete || !current || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_SINGLE ? TASK_IMAGE_DELETING_LABEL : TASK_IMAGE_DELETE_LABEL, controlRefs?.deleteLabel);
-  setTaskImageViewerButtonState(controlRefs?.deleteAllBtn, !viewerState.canDelete || !viewerState.taskImages.length || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_ALL ? TASK_IMAGE_DELETING_ALL_LABEL : TASK_IMAGE_DELETE_ALL_LABEL, controlRefs?.deleteAllLabel);
+  setTaskImageViewerButtonState(controlRefs?.deleteBtn, !viewerState.canDelete || !isManagedTaskImage(current) || viewerState.isDeleting, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_SINGLE ? TASK_IMAGE_DELETING_LABEL : TASK_IMAGE_DELETE_LABEL, controlRefs?.deleteLabel);
+  setTaskImageViewerButtonState(controlRefs?.deleteAllBtn, !viewerState.canDelete || !viewerState.taskImages.some(isManagedTaskImage) || viewerState.isDeleting, taskImageViewerDeleteAllLabel(viewerState.taskImages, viewerState.deleteAction === TASK_IMAGE_VIEWER_DELETE_ACTION_ALL), controlRefs?.deleteAllLabel);
 }
 
 function syncTaskImageViewerButtons() {
@@ -374,7 +376,7 @@ function handleTaskImageViewerAfterOpen() {
   viewerState.isOpen = true;
   document.body?.classList?.add("modal-open");
   syncTaskImageViewerDom();
-  if (viewerState.imageObjectUrl) {viewerState.restoreNotesUnderlay = showImageViewerOverNotes(viewerState.dom?.container, viewerState.returnFocusTo);}
+  if (viewerState.imageObjectUrls.length) {viewerState.restoreNotesUnderlay = showImageViewerOverNotes(viewerState.dom?.container, viewerState.returnFocusTo);}
   viewerState.dom?.container?.setAttribute(MODAL_OPEN_ATTR, "");
 }
 function handleTaskImageViewerBeforeSlide(event) {
@@ -454,27 +456,21 @@ function ensureTaskImageViewer() {
   return viewerState.instance;
 }
 
-function syncTaskImageViewerStateFromTask(task, taskImages) {
-  viewerState.taskId = task.id;
-  viewerState.taskTitle = task.title || "Task attachment";
-  viewerState.taskImages = taskImages;
-}
-
 async function syncTaskImageViewerStateFromStorage(options = {}) {
   const { preferredTaskImageId = "" } = options;
   if (!viewerState.taskId) {return;}
 
-  const task =
-    state.tasksCache.find((entry) => entry?.id === viewerState.taskId) || buildViewerFallbackTask();
+  const task = getTaskForImageViewerMutation();
   const previousActiveTaskImageId = getActiveTaskImage()?.id || "";
   const taskImages = sortTaskImages(task, await getTaskImagesByTaskId(viewerState.taskId));
+  taskImages.push(...viewerState.taskImages.filter((image) => !isManagedTaskImage(image)));
 
   if (!taskImages.length) {
     closeTaskImageViewer();
     return;
   }
 
-  syncTaskImageViewerStateFromTask(task, taskImages);
+  syncTaskImageViewerStateFromTask(viewerState, task, taskImages);
 
   const nextActiveTaskImageId = [preferredTaskImageId, previousActiveTaskImageId].find((id) =>
     taskImages.some((taskImage) => taskImage?.id === id)
@@ -515,10 +511,13 @@ function showTaskImagesDeleteUndo(taskSnapshot, taskImages) {
   showUndoBanner(TASK_IMAGE_DELETED_ALL_LABEL, async () => {
     await restoreTaskImageAttachments(taskSnapshot, restoredTaskImages);
     dispatchTaskImageViewerTaskUpdate();
+    if (viewerState.isOpen && viewerState.taskId === taskSnapshot.id) {await syncTaskImageViewerStateFromStorage();}
   });
 }
 
-function getTaskForImageViewerMutation() { return state.tasksCache.find((entry) => entry?.id === viewerState.taskId) || buildViewerFallbackTask(); }
+function getTaskForImageViewerMutation() {
+  return state.tasksCache.find((entry) => entry?.id === viewerState.taskId) || buildViewerFallbackTask(viewerState);
+}
 
 function applyTaskImageDeleteResult(result, fallbackImages) {
   viewerState.taskTitle = result?.updatedTask?.title || result?.updatedOwner?.title || viewerState.taskTitle;
@@ -548,7 +547,7 @@ async function deleteSingleTaskImageWithCustomHandler(current) {
 async function deleteSingleTaskImage() {
   if (!viewerState.canDelete) {return;}
   const current = getActiveTaskImage();
-  if (!current?.id || viewerState.isDeleting) {return;}
+  if (!isManagedTaskImage(current) || viewerState.isDeleting) {return;}
 
   viewerState.isDeleting = true;
   viewerState.deleteAction = TASK_IMAGE_VIEWER_DELETE_ACTION_SINGLE;
@@ -592,7 +591,7 @@ async function deleteSingleTaskImage() {
 
 async function deleteAllTaskImages() {
   if (!viewerState.canDelete) {return;}
-  if (!viewerState.taskImages.length || viewerState.isDeleting) {return;}
+  if (!viewerState.taskImages.some(isManagedTaskImage) || viewerState.isDeleting) {return;}
 
   viewerState.isDeleting = true;
   viewerState.deleteAction = TASK_IMAGE_VIEWER_DELETE_ACTION_ALL;
@@ -608,13 +607,14 @@ async function deleteAllTaskImages() {
     }
     const task = getTaskForImageViewerMutation();
     const taskSnapshot = JSON.parse(JSON.stringify(task));
-    const taskImageSnapshots = viewerState.taskImages.map((taskImage) =>
+    const taskImageSnapshots = viewerState.taskImages.filter(isManagedTaskImage).map((taskImage) =>
       JSON.parse(JSON.stringify(taskImage))
     );
     const result = await removeAllTaskImageAttachments(task);
 
     viewerState.taskTitle = result?.updatedTask?.title || viewerState.taskTitle;
-    closeTaskImageViewer();
+    viewerState.taskImages = viewerState.taskImages.filter((image) => !isManagedTaskImage(image));
+    syncAfterTaskImageDelete();
     dispatchTaskImageViewerTaskUpdate();
     showTaskImagesDeleteUndo(taskSnapshot, taskImageSnapshots);
   } catch (error) {
@@ -623,7 +623,7 @@ async function deleteAllTaskImages() {
     viewerState.isDeleting = false;
     viewerState.deleteAction = "";
     if (viewerState.isOpen) {
-      syncTaskImageViewerButtons();
+      syncTaskImageViewerDom();
     }
   }
 }
@@ -633,16 +633,16 @@ function handleTaskImageViewerDeleteClick(event) { event?.preventDefault?.(); re
 function handleTaskImageViewerDeleteAllClick(event) { event?.preventDefault?.(); return deleteAllTaskImages(); }
 export function closeTaskImageViewer() { viewerState.instance?.closeGallery?.(true); }
 export function getOpenTaskImageViewer() { return viewerState.isOpen ? viewerState.dom?.container : null; }
-export async function openTaskImageViewer(taskId) {
+export async function openTaskImageViewer(taskId, returnFocusTo) {
   if (!taskId) {return false;}
   const task = state.tasksCache.find((entry) => entry?.id === taskId);
   if (!task) {return false;}
-  return openTaskImageViewerForRecord(task, { canDelete: true });
+  return openTaskImageViewerForRecord(task, { canDelete: true, includeNotesAttachments: true, returnFocusTo });
 }
 
 function openTaskImageViewerWithImages(task, taskImages, options) {
   releaseNotesImagePreview(viewerState);
-  syncTaskImageViewerStateFromTask(task, taskImages);
+  syncTaskImageViewerStateFromTask(viewerState, task, taskImages);
   configureTaskImageViewerSession(viewerState, options);
   refreshTaskImageViewerSlides();
   viewerState.instance.openGallery(viewerState.activeIndex);
@@ -652,8 +652,10 @@ function openTaskImageViewerWithImages(task, taskImages, options) {
 export async function openTaskImageViewerForRecord(task, options = {}) {
   if (!task?.id || !ensureTaskImageViewer()) {return false;}
   const taskImages = sortTaskImages(task, await getTaskImagesByTaskId(task.id));
-  if (!taskImages.length) {return false;}
-  return openTaskImageViewerWithImages(task, taskImages, options);
+  const notes = options.includeNotesAttachments ? await readNotesImagesForViewer(task.notes) : null;
+  const gallery = notes ? [...taskImages, ...notes.taskImages] : taskImages;
+  if (!gallery.length) {return false;}
+  return openTaskImageViewerWithImages(task, gallery, { ...options, imageObjectUrls: notes?.imageObjectUrls });
 }
 
 export function openTaskNotesImageViewer(image, returnFocusTo) {
@@ -661,7 +663,7 @@ export function openTaskNotesImageViewer(image, returnFocusTo) {
   // The viewer can outlive the inline preview if the editor rerenders or closes.
   const imageObjectUrl = URL.createObjectURL(image.blob);
   return openTaskImageViewerWithImages({ id: "", title: "Notes attachment" },
-    [{ ...image, type: image.blob.type, dataUrl: imageObjectUrl }], { canDelete: false, returnFocusTo, imageObjectUrl });
+    [{ ...image, type: image.blob.type, dataUrl: imageObjectUrl }], { canDelete: false, returnFocusTo, imageObjectUrls: [imageObjectUrl] });
 }
 export function cleanupTaskImageViewer() {
   attachmentVideo.clear();

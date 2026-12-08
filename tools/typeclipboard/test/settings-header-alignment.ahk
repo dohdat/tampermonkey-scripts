@@ -12,7 +12,7 @@ if (!settings.window)
 
 closeInk := MeasureHeaderIcon(settings, settings.closeButton)
 for _, pressEnter in [false, true] {
-    CodexSkillPicker.pressEnter := pressEnter
+    settings.pressEnter := pressEnter
     toggleInk := MeasureHeaderIcon(settings, settings.pressEnterButton)
     state := pressEnter ? "on" : "off"
     FileAppend, % "Enter " state ": " toggleInk.x ", " toggleInk.y "; Close: " closeInk.x ", " closeInk.y ".`n", *

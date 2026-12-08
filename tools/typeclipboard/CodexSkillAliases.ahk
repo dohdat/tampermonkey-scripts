@@ -1,10 +1,10 @@
-GetCodexSkillAliasKey(skill) {
+GetCodexSkillKey(skill) {
     StringLower, skill, skill
     return "_" skill
 }
 
 GetCodexSkillAlias(aliases, skill) {
-    return IsObject(aliases) ? aliases[GetCodexSkillAliasKey(skill)] : ""
+    return IsObject(aliases) ? aliases[GetCodexSkillKey(skill)] : ""
 }
 
 LoadCodexSkillAliases(path, skills) {
@@ -14,7 +14,7 @@ LoadCodexSkillAliases(path, skills) {
     for _, skill in skills {
         IniRead, encoded, %path%, Aliases, %skill%, %A_Space%
         if (RegExMatch(encoded, "^(?:[0-9A-F]{4})+\z"))
-            aliases[GetCodexSkillAliasKey(skill)] := DecodeCodexSkillText(encoded)
+            aliases[GetCodexSkillKey(skill)] := DecodeCodexSkillText(encoded)
     }
     return aliases
 }
@@ -24,7 +24,7 @@ SaveCodexSkillAlias(path, aliases, skill, alias) {
     IniWrite, % EncodeCodexSkillText(alias), %path%, Aliases, %skill%
     if (ErrorLevel)
         return false
-    aliases[GetCodexSkillAliasKey(skill)] := alias
+    aliases[GetCodexSkillKey(skill)] := alias
     return true
 }
 

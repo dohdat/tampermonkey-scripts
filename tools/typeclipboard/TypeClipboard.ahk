@@ -658,7 +658,6 @@ ShowCodexSkillPicker() {
     ControlGet, targetControlHwnd, Hwnd,, %targetControl%, ahk_id %target%
 
     settingsPath := A_ScriptDir "\TypeClipboard-skills.ini"
-    IniRead, savedPressEnter, %settingsPath%, Picker, PressEnterAfterInsert, 0
 
     DestroyCodexSkillPicker()
     Gui, CodexSkillPicker:+AlwaysOnTop +ToolWindow -Caption +Border +E0x80000 +LabelCodexSkillPicker +Hwndwindow
@@ -680,8 +679,7 @@ ShowCodexSkillPicker() {
         , mouseX: mouseX, mouseY: mouseY, search: search, list: list, activeSection: sections.Length() ? 1 : 0
         , allTab: allTab, addTab: addTab, settingsButton: settingsButton, tabButtons: [], tabIndices: {}
         , icons: Object(addTab, "+", settingsButton, Chr(0xE713)), clientWidth: 356
-        , settingsPath: settingsPath, sections: sections
-        , pressEnter: savedPressEnter = 1
+        , settingsPath: settingsPath, sections: sections, autoEnter: LoadCodexSkillAutoEnter(settingsPath)
         , skills: skills, aliases: LoadCodexSkillAliases(settingsPath, skills), visible: []}
     ApplyCodexSkillPickerTheme(CodexSkillPicker)
     OnMessage(0x002B, Func("DrawCodexSkillPickerItem"))
@@ -1041,12 +1039,13 @@ DrawCodexSkillPickerItem(wParam, drawItem, message, hwnd) {
     hovered := index = view.hoveredRow && entry != "" && !divider
     fill := hovered ? 0x6A5846 : (selected && entry != "" && !divider ? 0x5A4B3D : surface)
     ink := entry = "" || divider ? 0xBDAE9F : 0xF4ECE5
-    PaintCodexPickerControl(control, dc, rect, label, fill, ink, surface, divider ? 0 : 8, false, divider && label = "")
+    rightLabel := IsCodexSkillAutoEnterEnabled(CodexSkillPicker, entry) ? "Auto-enter" : ""
+    PaintCodexPickerControl(control, dc, rect, label, fill, ink, surface, divider ? 0 : 8
+        , false, divider && label = "", false, rightLabel)
     return 1
 }
 
 DrawCodexSkillPickerButton(view, control, dc, rect, state) {
-    global CodexSkillPicker
     disabled := state & 0x4
     hovered := !disabled && control = view.hoveredButton
     focused := state & 0x10
@@ -1057,7 +1056,7 @@ DrawCodexSkillPickerButton(view, control, dc, rect, state) {
     settingsAction := control = view.addTab || (view.gui = "CodexSkillSettings" && FindCodexSkillIndex(view.actions, control))
         || control = view.tabOptionsButton || (view.gui = "CodexSkillSettings" && view.icons.HasKey(control))
     restingFill := settingsAction ? (disabled ? 0x413932 : 0x4A4036) : surface
-    autoEnterOn := control = view.pressEnterButton && CodexSkillPicker.pressEnter
+    autoEnterOn := control = view.pressEnterButton && view.pressEnter
     if (autoEnterOn)
         fill := hovered || focused ? 0x88735F : 0x665443
     else
@@ -1080,7 +1079,8 @@ GetCodexSkillButtonLabel(control) {
     return StrGet(&label, "UTF-16")
 }
 
-PaintCodexPickerControl(control, dc, bounds, text, fill, ink, surface, padding, focused := false, line := false, centerIcon := false) {
+PaintCodexPickerControl(control, dc, bounds, text, fill, ink, surface, padding, focused := false, line := false
+    , centerIcon := false, rightLabel := "") {
     ; COLORREF values use BGR order. Stock brushes and pens need no allocation.
     context := DllCall("gdi32\SaveDC", "Ptr", dc)
     brush := DllCall("gdi32\GetStockObject", "Int", 18, "Ptr")  ; DC_BRUSH
@@ -1119,13 +1119,21 @@ PaintCodexPickerControl(control, dc, bounds, text, fill, ink, surface, padding, 
         DllCall("gdi32\SetTextColor", "Ptr", dc, "UInt", ink)
         if (!centerIcon || !PaintCenteredCodexPickerIcon(dc, text, left, top, right, bottom)) {
             VarSetCapacity(textRect, 16)
-            NumPut(left + Round(padding * A_ScreenDPI / 96), textRect, 0, "Int")
             NumPut(top, textRect, 4, "Int")
-            NumPut(right - (padding ? 6 : 0), textRect, 8, "Int")
             NumPut(bottom, textRect, 12, "Int")
+            textRight := right - (padding ? Round(6 * A_ScreenDPI / 96) : 0)
+            flags := 0x8824  ; DT_END_ELLIPSIS | DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER
+            if (rightLabel != "") {
+                labelLeft := textRight - Round(72 * A_ScreenDPI / 96)
+                NumPut(labelLeft, textRect, 0, "Int")
+                NumPut(textRight, textRect, 8, "Int")
+                DllCall("DrawTextW", "Ptr", dc, "WStr", rightLabel, "Int", -1, "Ptr", &textRect, "UInt", flags | 2)  ; DT_RIGHT
+                textRight := labelLeft - Round(6 * A_ScreenDPI / 96)
+            }
+            NumPut(left + Round(padding * A_ScreenDPI / 96), textRect, 0, "Int")
+            NumPut(textRight, textRect, 8, "Int")
             if (!padding || !DrawCodexSkillColorText(dc, &textRect, text, fill, ink)) {
-                flags := 0x8824 | (padding ? 0 : 1)  ; DT_END_ELLIPSIS | DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER
-                DllCall("DrawTextW", "Ptr", dc, "WStr", text, "Int", -1, "Ptr", &textRect, "UInt", flags)
+                DllCall("DrawTextW", "Ptr", dc, "WStr", text, "Int", -1, "Ptr", &textRect, "UInt", flags | (padding ? 0 : 1))
             }
         }
     }
@@ -1165,7 +1173,7 @@ ShowCodexSkillSettings() {
     Gui, CodexSkillSettings:Font, s10 cE5ECF4, Segoe UI
     Gui, CodexSkillSettings:Add, Text, xm ym w316 h30 +0x200 hwndtitleBar, Codex Skills Settings
     Gui, CodexSkillSettings:Font, s11, Segoe UI Symbol
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x340 yp w34 h30 hwndpressEnterButton gToggleCodexSkillInsertPreference, % GetCodexSkillInsertPreferenceLabel(picker.pressEnter)
+    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x340 yp w34 h30 hwndpressEnterButton gToggleSelectedCodexSkillAutoEnter, Select a skill to set Auto-enter
     Gui, CodexSkillSettings:Font, s8, Segoe MDL2 Assets
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x382 yp w34 h30 hwndcloseButton gCloseCodexSkillSettings, Close settings
     Gui, CodexSkillSettings:Font, s9, Segoe UI
@@ -1399,6 +1407,7 @@ UpdateCodexSkillSettingsActions() {
     state := skill = "" ? "Disable" : "Enable"
     assignmentState := skill != "" && !divider ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%assignmentState%, % settings.sectionActionButton
+    UpdateCodexSkillAutoEnterButton(picker, divider ? "" : skill)
     deleteState := divider || GetCodexSkillDeletionPaths(skill).Length() ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%deleteState%, % settings.deleteButton
     GuiControl, CodexSkillSettings:, % settings.deleteButton, % divider ? "Remove divider" : "Delete skill"
@@ -1442,6 +1451,10 @@ ShowCodexSkillSectionMenu(window, skill, x, y) {
         edit := Func("EditCodexSkillAlias").Bind(skill)
         label := GetCodexSkillAlias(picker.aliases, skill) != "" ? "Edit alias..." : "Set alias..."
         Menu, CodexSkillSectionChoices, Add, %label%, % edit
+        toggleAutoEnter := Func("ToggleCodexSkillAutoEnter").Bind(skill)
+        Menu, CodexSkillSectionChoices, Add, &Auto-enter, % toggleAutoEnter
+        if (IsCodexSkillAutoEnterEnabled(picker, skill))
+            Menu, CodexSkillSectionChoices, Check, &Auto-enter
         Menu, CodexSkillSectionChoices, Add
     }
     for index, section in picker.sections {
@@ -1811,29 +1824,61 @@ SaveCodexSkillSections(sections, selectedSettingsEntry := "", activeSection := -
     return true
 }
 
-GetCodexSkillInsertPreferenceLabel(pressEnter) {
-    return "Press Enter after insert (" (pressEnter ? "on" : "off") ")"
+LoadCodexSkillAutoEnter(path) {
+    skills := {}
+    IniRead, entries, %path%, AutoEnter
+    Loop, Parse, entries, `n, `r
+        if (RegExMatch(A_LoopField, "^([a-zA-Z0-9][a-zA-Z0-9_-]*)=([01])\z", preference))
+            skills[GetCodexSkillKey(preference1)] := preference2 = "1"
+    return skills
 }
 
-ToggleCodexSkillInsertPreference() {
+IsCodexSkillAutoEnterEnabled(picker, skill) {
+    return picker.autoEnter[GetCodexSkillKey(skill)] = 1
+}
+
+UpdateCodexSkillAutoEnterButton(picker, skill) {
+    settings := picker.settings
+    button := settings.pressEnterButton
+    settings.pressEnter := IsCodexSkillAutoEnterEnabled(picker, skill)
+    state := skill = "" ? "Disable" : "Enable"
+    label := skill = "" ? "Select a skill to set Auto-enter"
+        : "Auto-enter for $" skill " (" (settings.pressEnter ? "on" : "off") ")"
+    GuiControl, CodexSkillSettings:%state%, %button%
+    GuiControl, CodexSkillSettings:, %button%, %label%
+    DllCall("InvalidateRect", "Ptr", button, "Ptr", 0, "Int", 0)
+    if (settings.hoveredButton = button) {
+        ToolTip,,,, 20
+        TrackCodexSkillMouse(button, 0x3)
+    }
+}
+
+ToggleSelectedCodexSkillAutoEnter() {
+    global CodexSkillPicker
+    if (CodexSkillPicker.settings)
+        ToggleCodexSkillAutoEnter(GetSelectedCodexSkillEntry(CodexSkillPicker.settings))
+}
+
+ToggleCodexSkillAutoEnter(skill) {
     global CodexSkillPicker
     picker := CodexSkillPicker
     settings := picker.settings
-    if (!settings)
+    if (!picker.window || !FindCodexSkillIndex(picker.skills, skill))
         return
-    value := picker.pressEnter ? 0 : 1
-    IniWrite, %value%, % picker.settingsPath, Picker, PressEnterAfterInsert
+    value := IsCodexSkillAutoEnterEnabled(picker, skill) ? 0 : 1
+    IniWrite, %value%, % picker.settingsPath, AutoEnter, %skill%
     if (ErrorLevel) {
-        Gui, CodexSkillSettings:+OwnDialogs
-        MsgBox, 48, Codex Skills Settings, Could not save the Enter preference.
+        view := settings ? settings : picker
+        Gui, % view.gui ":+OwnDialogs"
+        MsgBox, 48, Codex Skills, Could not save Auto-enter for this skill.
         return
     }
-    picker.pressEnter := value = 1
-    button := settings.pressEnterButton
-    GuiControl, CodexSkillSettings:, %button%, % GetCodexSkillInsertPreferenceLabel(picker.pressEnter)
-    DllCall("InvalidateRect", "Ptr", button, "Ptr", 0, "Int", 0)
-    if (settings.hoveredButton = button)
-        TrackCodexSkillMouse(button, 0x3)
+    picker.autoEnter[GetCodexSkillKey(skill)] := value
+    DllCall("InvalidateRect", "Ptr", picker.list, "Ptr", 0, "Int", 0)
+    if (settings) {
+        DllCall("InvalidateRect", "Ptr", settings.list, "Ptr", 0, "Int", 0)
+        UpdateCodexSkillAutoEnterButton(picker, skill)
+    }
 }
 
 InsertCodexSkill(skill := "", window := 0) {
@@ -1852,7 +1897,7 @@ InsertCodexSkill(skill := "", window := 0) {
     if (skill = "" || GetCodexSkillDividerId(skill))
         return
 
-    pressEnter := picker.pressEnter
+    pressEnter := IsCodexSkillAutoEnterEnabled(picker, skill)
     if (pressEnter) {
         ; The Enter key used to choose the skill belongs to the picker.
         KeyWait, Enter

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      1.41
+// @version      1.42
 // @description  Filter GitLab merge-request lists, navigate between dashboards, and use reviewer and Codex launch tools on internal merge requests.
 // @author       Mohammad Sh + Dat Do
 // @match        https://gitlab.com/*
@@ -9,8 +9,8 @@
 // @exclude      https://cd.splunkdev.com/-/user_settings/ssh_keys
 // @run-at       document-start
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=gitlab.com
-// @updateURL    file:///D:/tampermonkey-scripts/tools/codex-review/code-review.js
-// @downloadURL  file:///D:/tampermonkey-scripts/tools/codex-review/code-review.js
+// @updateURL    https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/codex-review/code-review.js
+// @downloadURL  https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/codex-review/code-review.js
 // @grant        none
 // @license MIT
 // ==/UserScript==

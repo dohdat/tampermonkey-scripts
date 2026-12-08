@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.27
+ // @version      5.28
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -11,6 +11,8 @@
  // @grant        unsafeWindow
  // @grant        GM_xmlhttpRequest
  // @connect      api.introdb.app
+ // @updateURL    https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/ridomovie/ridomovie.user.js
+ // @downloadURL  https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/ridomovie/ridomovie.user.js
  // ==/UserScript==
 
  (function prepareRidoMovie(start) {

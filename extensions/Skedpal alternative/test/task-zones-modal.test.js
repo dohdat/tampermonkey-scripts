@@ -129,7 +129,8 @@ function buildRefs() {
   root.create("task-zone", "select");
   root.create("subsection-task-zone", "select");
   const closeButton = root.create("task-zone-cancel", "button");
-  modal.closeButtons = [closeButton];
+  const closeIcon = root.create("task-zone-modal-close", "button");
+  modal.closeButtons = [closeButton, closeIcon];
   return root;
 }
 
@@ -177,7 +178,6 @@ describe("task zone modal", () => {
     root.getElementById("task-zone-name").value = "Draft";
     root.getElementById("task-zone-cancel").listeners.click();
     assert.strictEqual(root.getElementById("task-zone-modal").classList.contains("hidden"), true);
-    assert.strictEqual(root.getElementById("task-zone-name").value, "");
 
     state.settingsCache = {
       zones: [{ id: "zone-house", name: "House work", maxHoursPerDay: 2, maxHoursPerWeek: null }]
@@ -196,6 +196,7 @@ describe("task zone modal", () => {
     assert.strictEqual(root.getElementById("task-zone-modal").classList.contains("hidden"), true);
 
     root.getElementById("task-zone-new").listeners.click();
+    assert.strictEqual(root.getElementById("task-zone-name").value, "");
     root.listeners.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
     assert.strictEqual(root.getElementById("task-zone-modal").classList.contains("hidden"), true);
 
@@ -203,4 +204,36 @@ describe("task zone modal", () => {
     assert.strictEqual(root.getElementById("task-zone-form").listeners.submit, undefined);
     assert.strictEqual(root.listeners.keydown, undefined);
   });
+
+  for (const closeId of ["task-zone-cancel", "task-zone-modal-close"]) {
+    it(`preserves Edit zone fields while closing via ${closeId}`, () => {
+      const root = global.document;
+      const zone = { id: "house", name: "House work", maxHoursPerDay: 2, maxHoursPerWeek: 8 };
+      state.settingsCache = { zones: [zone] };
+      const cleanup = initTaskZonesSettings(() => assert.fail("Dismissing Edit zone must not save"));
+
+      const modal = root.getElementById("task-zone-modal");
+      const name = root.getElementById("task-zone-name");
+      const daily = root.getElementById("task-zone-max-day");
+      const weekly = root.getElementById("task-zone-max-week");
+      const list = root.getElementById("task-zone-list");
+      const editClick = { target: { closest: () => ({ dataset: { zoneEdit: zone.id } }) } };
+
+      try {
+        list.listeners.click(editClick);
+        name.value = "Draft zone name";
+        daily.value = 3;
+        root.getElementById(closeId).listeners.click();
+
+        assert.strictEqual(modal.classList.contains("hidden"), true);
+        assert.deepStrictEqual([name.value, daily.value, weekly.value], ["Draft zone name", 3, 8]);
+        assert.deepStrictEqual(state.settingsCache.zones, [zone]);
+
+        list.listeners.click(editClick);
+        assert.deepStrictEqual([name.value, daily.value, weekly.value], ["House work", 2, 8]);
+      } finally {
+        cleanup();
+      }
+    });
+  }
 });

@@ -306,7 +306,7 @@ function installDomStubs() {
 }
 
 installDomStubs();
-const { domRefs, dayOptions, TIMEMAP_DUPLICATE_DAY_PRESETS } = await import("../src/ui/constants.js");
+const { domRefs, dayOptions, MODAL_FADE_OUT_ANIMATION, TIMEMAP_DUPLICATE_DAY_PRESETS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { getAllTimeMaps, saveTask, saveTimeMap } = await import("../src/data/db.js");
 domRefs.timeMapColorInput = elements.get("timemap-color");
@@ -1330,6 +1330,86 @@ describe("time maps", () => {
     });
   });
 
+  for (const dismiss of ["Cancel", "close button", "Escape"]) {
+    it(`keeps the edited TimeMap visible through ${dismiss} dismissal`, async () => {
+      const modal = elements.get("timemap-modal");
+      const section = elements.get("timemap-section-content");
+      const name = elements.get("timemap-name");
+      const rows = elements.get("timemap-day-rows");
+      const previousCloseButtons = domRefs.timeMapModalCloseButtons;
+      const cancel = new FakeElement("button");
+      const close = new FakeElement("button");
+      domRefs.timeMapModalCloseButtons = [cancel, close];
+      section.appendChild(modal);
+      let finishFade;
+      const finished = new Promise((resolve) => { finishFade = resolve; });
+      modal.getAnimations = () => [{ animationName: MODAL_FADE_OUT_ANIMATION, finished }];
+
+      const cleanup = initTimeMapFormInteractions();
+      try {
+        const timeMap = { id: "tm-evening", name: "Evening", rules: [{ day: 1, startTime: "17:00", endTime: "23:00" }] };
+        await openTimeMapEditById(timeMap.id, [timeMap], { openInPlace: true });
+        name.value = "Evening draft";
+        const rulesBeforeClose = collectTimeMapRules(rows);
+
+        if (dismiss === "Escape") {
+          document._handlers.keydown({ key: "Escape", preventDefault() {}, stopPropagation() {} });
+        } else {
+          const button = dismiss === "Cancel" ? cancel : close;
+          button._handlers.click();
+        }
+        await Promise.resolve();
+
+        assert.strictEqual(modal.classList.contains("hidden"), true);
+        assert.strictEqual(modal.parentNode, document.body);
+        assert.strictEqual(elements.get("timemap-modal-title").textContent, "Edit TimeMap");
+        assert.strictEqual(name.value, "Evening draft");
+        assert.deepStrictEqual(collectTimeMapRules(rows), rulesBeforeClose);
+
+        finishFade();
+        await Promise.resolve();
+        assert.strictEqual(modal.parentNode, section);
+
+        openTimeMapForm();
+        assert.strictEqual(name.value, "");
+        assert.strictEqual(elements.get("timemap-modal-title").textContent, "Add TimeMap");
+        assert.strictEqual(rows.children.length, dayOptions.length);
+      } finally {
+        finishFade();
+        delete modal.getAnimations;
+        closeTimeMapForm();
+        cleanup();
+        domRefs.timeMapModalCloseButtons = previousCloseButtons;
+      }
+    });
+  }
+
+  it("keeps a reopened TimeMap in the body when its previous fade completes", async () => {
+    const modal = elements.get("timemap-modal");
+    const section = elements.get("timemap-section-content");
+    section.appendChild(modal);
+    let finishFade;
+    const finished = new Promise((resolve) => { finishFade = resolve; });
+    modal.getAnimations = () => [{ animationName: MODAL_FADE_OUT_ANIMATION, finished }];
+
+    try {
+      openTimeMapForm();
+      const dismissal = closeTimeMapForm();
+      await Promise.resolve();
+      openTimeMapForm();
+      finishFade();
+      await dismissal;
+
+      assert.strictEqual(modal.parentNode, document.body);
+      assert.strictEqual(modal.classList.contains("hidden"), false);
+    } finally {
+      finishFade();
+      delete modal.getAnimations;
+      closeTimeMapForm();
+    }
+    assert.strictEqual(modal.parentNode, section);
+  });
+
   it("includes the default checkbox state in time map form data", () => {
     elements.get("timemap-name").value = "Defaultable";
     elements.get("timemap-color").value = "#22c55e";
@@ -1418,8 +1498,8 @@ describe("time maps", () => {
     assert.strictEqual(savedSettings[0]?.defaultTimeMapId, "tm-uuid");
     assert.strictEqual(state.settingsCache.defaultTimeMapId, "tm-uuid");
     assert.deepStrictEqual(loadTasksCalls, [{ reloadTimeMaps: true, renderTimeMapList: true }]);
-    assert.strictEqual(elements.get("timemap-name").value, "");
-    assert.strictEqual(elements.get("timemap-set-default").checked, false);
+    assert.strictEqual(elements.get("timemap-name").value, "Deep Work");
+    assert.strictEqual(elements.get("timemap-set-default").checked, true);
   });
 
   it("prefills the timemap form for edit flows", async () => {
@@ -2316,9 +2396,9 @@ describe("time maps", () => {
     domRefs.timeMapDayRows = dayRows;
     domRefs.timeMapDayChips = dayChips;
     domRefs.timeMapColorAutoAssignBtn = elements.get("timemap-color-auto-assign");
+    openTimeMapForm();
     elements.get("timemap-name").value = "Dismiss me";
     elements.get("timemap-id").value = "tm-dismiss";
-    openTimeMapForm();
 
     const cleanup = initTimeMapFormInteractions();
     assert.strictEqual(dayRows.children.length, dayOptions.length);

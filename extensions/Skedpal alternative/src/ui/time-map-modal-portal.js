@@ -1,6 +1,8 @@
 import { setDisclosureButtonState } from "./task-templates-utils.js";
+import { afterModalExit } from "./modal-stack.js";
 
 let restorePortaledTimeMapModal = null;
+let pendingRestore = null;
 
 export function ensureTimeMapSectionExpanded(timeMapSectionContent, timeMapSectionToggleBtn) {
   if (!timeMapSectionContent) {return;}
@@ -20,6 +22,7 @@ export function registerClickListener(target, handler, cleanupFns) {
 }
 
 export function portalTimeMapModalToBody(timeMapModal, body = document.body) {
+  pendingRestore = null;
   const originalParent = timeMapModal?.parentNode || null;
   if (!originalParent || !body || originalParent === body) {return;}
   restorePortaledTimeMapModal = () => {
@@ -30,7 +33,14 @@ export function portalTimeMapModalToBody(timeMapModal, body = document.body) {
   body.appendChild(timeMapModal);
 }
 
-export function restoreTimeMapModalParent() {
-  restorePortaledTimeMapModal?.();
-  restorePortaledTimeMapModal = null;
+export function restoreTimeMapModalAfterExit(modal, cleanup) {
+  function restore() {
+    if (pendingRestore !== restore) {return;}
+    pendingRestore = null;
+    cleanup();
+    restorePortaledTimeMapModal?.();
+    restorePortaledTimeMapModal = null;
+  }
+  pendingRestore = restore;
+  return modal ? afterModalExit(modal, restore) : restore();
 }

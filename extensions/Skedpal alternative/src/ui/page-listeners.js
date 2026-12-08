@@ -55,7 +55,6 @@ import { cleanupCodexChatbotFeature, syncCodexChatbotFeature } from "./codex-cha
 const {
   timeMapFormWrap,
   timeMapToggle,
-  timeMapModalCloseButtons,
   taskFormWrap,
   taskModalCloseButtons,
   sectionForm,
@@ -91,11 +90,6 @@ const {
   taskOrganizationModalCloseBtns,
   taskOrganizationModalOutput
 } = domRefs;
-
-function handleTimeMapCancelClick() {
-  resetTimeMapForm();
-  closeTimeMapForm();
-}
 
 function handleTimeMapToggleClick() {
   if (timeMapFormWrap.classList.contains("hidden")) {
@@ -340,10 +334,6 @@ function registerTimeMapHandlers() {
     timeMapReset.addEventListener("click", resetTimeMapForm);
     cleanupFns.push(() => timeMapReset.removeEventListener("click", resetTimeMapForm));
   }
-  timeMapModalCloseButtons.forEach((btn) => {
-    btn.addEventListener("click", handleTimeMapCancelClick);
-    cleanupFns.push(() => btn.removeEventListener("click", handleTimeMapCancelClick));
-  });
   if (timeMapToggle) {
     timeMapToggle.addEventListener("click", handleTimeMapToggleClick);
     cleanupFns.push(() => timeMapToggle.removeEventListener("click", handleTimeMapToggleClick));

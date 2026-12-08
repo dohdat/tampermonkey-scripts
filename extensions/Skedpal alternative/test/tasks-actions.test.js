@@ -189,6 +189,7 @@ const {
   SCHEDULE_ISSUE_NOTIFICATION_SETTINGS_KEYS
 } = await import("../src/ui/constants.js");
 const { formatLocalDateInputValue } = await import("../src/ui/title-date-utils.js");
+const { getScheduledEvents } = await import("../src/ui/calendar-helpers.js");
 
 const repeatSelect = new FakeElement("select");
 const subtaskScheduleSelect = new FakeElement("select");
@@ -2326,7 +2327,12 @@ describe("tasks actions", () => {
     const renderCalls = [];
     const summaryCalls = [];
     state.tasksCache = [
-      { id: "task-a", title: "A", scheduleStatus: "unscheduled" },
+      {
+        id: "task-a",
+        title: "A",
+        scheduleStatus: "scheduled",
+        scheduledInstances: [{ start: "2020-01-07T09:00:00.000Z", end: "2020-01-07T10:00:00.000Z" }]
+      },
       { id: "task-b", title: "B", scheduleStatus: "scheduled" }
     ];
     state.tasksTimeMapsCache = [{ id: "tm-1" }];
@@ -2365,6 +2371,46 @@ describe("tasks actions", () => {
     assert.strictEqual(state.tasksCache[1].scheduleStatus, "scheduled");
     assert.deepStrictEqual(renderCalls, [[{ id: "tm-1" }]]);
     assert.deepStrictEqual(summaryCalls, [["task-a:scheduled", "task-b:scheduled"]]);
+  });
+
+  it("refreshes expired calendar blocks already moved by an earlier schedule run", async () => {
+    const expired = { start: "2020-01-07T09:00:00.000Z", end: "2020-01-07T10:00:00.000Z" };
+    const upcoming = { start: "2099-01-07T09:00:00.000Z", end: "2099-01-07T10:00:00.000Z" };
+    const cachedTask = { id: "task-a", title: "A", scheduleStatus: "scheduled", scheduledInstances: [expired] };
+    const savedTask = { ...cachedTask, scheduledInstances: [upcoming] };
+    state.tasksCache = [cachedTask];
+    assert.strictEqual(getScheduledEvents(state.tasksCache)[0].start.toISOString(), expired.start);
+
+    let renderedStarts;
+    await handleReschedule({
+      rescheduleButtons,
+      scheduleStatus,
+      requestRescheduleFn: async () => ({ ok: true, scheduled: 1, updatedTasks: [] }),
+      loadTasksFn: (options) => loadTasks({
+        ...options,
+        getAllTasksFn: async () => [savedTask],
+        ensureTaskIdsFn: async (tasks) => tasks,
+        migrateSectionsAndTasksFn: async (tasks) => ({ tasks, settings: {} }),
+        ensureDefaultSectionsPresentFn: async () => {},
+        renderSectionsFn: () => {},
+        renderFavoriteShortcutsFn: () => {},
+        renderTaskSectionOptionsFn: () => {},
+        renderTaskTimeMapOptionsFn: () => {},
+        renderTimeMapsAndTasksFn: (_timeMaps, renderOptions) => {
+          assert.strictEqual(renderOptions.preserveNotes, true);
+          renderedStarts = getScheduledEvents(state.tasksCache).map((event) => event.start.toISOString());
+        },
+        refreshOpenRepeatCompleteModalFn: () => {},
+        syncNotificationToggleStateFn: () => {}
+      }),
+      renderTimeMapsAndTasksFn: () => {},
+      updateScheduleSummaryFn: async (tasks) => {
+        assert.deepStrictEqual(tasks, [savedTask]);
+        return { unscheduledTasks: [] };
+      }
+    });
+
+    assert.deepStrictEqual(renderedStarts, [upcoming.start]);
   });
 
   it("reports reschedule errors and still triggers refresh work", async () => {

@@ -60,16 +60,10 @@ function openZoneModal(nodes, mode = "add") {
 }
 
 function closeZoneModal(nodes) {
+  // Keep the form values visible until the shared exit animation finishes.
   nodes.modal?.classList.add("hidden");
   nodes.modal?.setAttribute("aria-hidden", "true");
   document.body?.classList?.remove("modal-open");
-}
-
-function resetZoneForm(nodes) {
-  if (nodes.idInput) {nodes.idInput.value = "";}
-  if (nodes.nameInput) {nodes.nameInput.value = "";}
-  if (nodes.maxDayInput) {nodes.maxDayInput.value = "";}
-  if (nodes.maxWeekInput) {nodes.maxWeekInput.value = "";}
 }
 
 function setZoneFormValues(nodes, zone) {
@@ -208,11 +202,10 @@ export function initTaskZonesSettings(persistSettings) {
   const nodes = getZoneNodes();
   if (!nodes.list || !nodes.form || !nodes.modal) {return () => {};}
   const handleNewClick = function handleTaskZoneNewClick() {
-    resetZoneForm(nodes);
+    setZoneFormValues(nodes);
     openZoneModal(nodes, "add");
   };
-  const handleCancelClick = function handleTaskZoneCancelClick() {
-    resetZoneForm(nodes);
+  const handleClose = function handleTaskZoneClose() {
     closeZoneModal(nodes);
   };
   const handleSubmit = function handleTaskZoneSubmit(event) {
@@ -224,10 +217,9 @@ export function initTaskZonesSettings(persistSettings) {
     const nextZones = index >= 0
       ? zones.map((entry) => (entry.id === zone.id ? zone : entry))
       : [...zones, zone];
-    void persistZones(nextZones, persistSettings).then(() => {
-      resetZoneForm(nodes);
-      closeZoneModal(nodes);
-    }).catch((error) => console.warn("Failed to save zone.", error));
+    void persistZones(nextZones, persistSettings)
+      .then(handleClose)
+      .catch((error) => console.warn("Failed to save zone.", error));
   };
   const handleListClick = function handleTaskZoneListClick(event) {
     const target = event.target;
@@ -251,17 +243,17 @@ export function initTaskZonesSettings(persistSettings) {
   const cleanupKeyboardShortcuts = initModalKeyboardShortcuts([
     {
       getModal: () => nodes.modal,
-      onClose: handleCancelClick
+      onClose: handleClose
     }
   ]);
   nodes.newBtn?.addEventListener("click", handleNewClick);
-  nodes.closeButtons.forEach((button) => button.addEventListener("click", handleCancelClick));
+  nodes.closeButtons.forEach((button) => button.addEventListener("click", handleClose));
   nodes.form.addEventListener("submit", handleSubmit);
   nodes.list.addEventListener("click", handleListClick);
   updateTaskZonesSettingsUi();
   return () => {
     nodes.newBtn?.removeEventListener("click", handleNewClick);
-    nodes.closeButtons.forEach((button) => button.removeEventListener("click", handleCancelClick));
+    nodes.closeButtons.forEach((button) => button.removeEventListener("click", handleClose));
     nodes.form.removeEventListener("submit", handleSubmit);
     nodes.list.removeEventListener("click", handleListClick);
     cleanupKeyboardShortcuts();

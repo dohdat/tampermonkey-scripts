@@ -35,10 +35,6 @@ function createGlobalSearchControls(overrides = {}) {
       const { handleReschedule } = await import("./tasks/tasks-actions.js");
       return handleReschedule();
     },
-    resetTimeMapForm: async () => {
-      const { resetTimeMapForm } = await import("./time-maps.js");
-      return resetTimeMapForm();
-    },
     openTimeMapForm: async () => {
       const { openTimeMapForm } = await import("./time-maps.js");
       return openTimeMapForm();
@@ -88,7 +84,6 @@ const GLOBAL_SEARCH_COMMAND_HANDLERS = Object.freeze({
   },
   "new-timemap": async (_payload, controls) => {
     await openSettingsSection("timemaps", controls);
-    await controls.resetTimeMapForm();
     await controls.openTimeMapForm();
   }
 });

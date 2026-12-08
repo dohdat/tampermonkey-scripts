@@ -1,39 +1,41 @@
 #NoEnv
 #SingleInstance Off
 
-CodexSkillPicker := {}
-Gui, Fixture:Font, s10, Segoe UI
-Gui, Fixture:Add, ListBox, w344 hwndlist
-
-width := Round(344 * A_ScreenDPI / 96)
-height := Round(23 * A_ScreenDPI / 96)
-VarSetCapacity(bounds, 16, 0)
-NumPut(width, bounds, 8, "Int")
-NumPut(height, bounds, 12, "Int")
-screen := DllCall("GetDC", "Ptr", 0, "Ptr")
-dc := DllCall("gdi32\CreateCompatibleDC", "Ptr", screen, "Ptr")
-bitmap := DllCall("gdi32\CreateCompatibleBitmap", "Ptr", screen, "Int", width, "Int", height, "Ptr")
-prior := DllCall("gdi32\SelectObject", "Ptr", dc, "Ptr", bitmap, "Ptr")
-surface := 0x3A322D, selected := 0x5A4B3D, ink := 0xF4ECE5
-
-PaintCodexPickerControl(list, dc, &bounds, "Audit SkedPal", surface, ink, surface, 8)
-plainText := CountEmojiPixels(dc, width, height, ink)
-PaintCodexPickerControl(list, dc, &bounds, Chr(0x26A1) Chr(0xFE0F) " Audit SkedPal", selected, ink, surface, 8)
-lightning := CountEmojiPixels(dc, width, height, ink)
-PaintCodexPickerControl(list, dc, &bounds, Chr(0x1F680) " Publish SkedPal", surface, ink, surface, 8)
-rocket := CountEmojiPixels(dc, width, height, ink)
-
-CodexSkillPicker.colorText := ""
-DllCall("gdi32\SelectObject", "Ptr", dc, "Ptr", prior)
-DllCall("gdi32\DeleteObject", "Ptr", bitmap)
-DllCall("gdi32\DeleteDC", "Ptr", dc)
-DllCall("ReleaseDC", "Ptr", 0, "Ptr", screen)
+plainText := PaintFixtureSkillRow("Audit SkedPal")
+lightning := PaintFixtureSkillRow(Chr(0x26A1) Chr(0xFE0F) " Audit SkedPal", 0x5A4B3D)
+rocket := PaintFixtureSkillRow(Chr(0x1F680) " Publish SkedPal")
 if (plainText || !lightning || !rocket) {
     FileAppend, % "Unexpected color pixels (plain text " plainText ", lightning " lightning ", rocket " rocket ").`n", **
     ExitApp, 1
 }
 FileAppend, % "Skill emoji rendering passed (" lightning " lightning pixels, " rocket " rocket pixels).`n", *
 ExitApp, 0
+
+PaintFixtureSkillRow(text, fill := 0x3A322D) {
+    ; Another picker window has a different control and drawing context.
+    Gui, Fixture:Font, s10, Segoe UI
+    Gui, Fixture:Add, ListBox, w344 hwndlist
+    width := Round(344 * A_ScreenDPI / 96)
+    height := Round(23 * A_ScreenDPI / 96)
+    VarSetCapacity(bounds, 16, 0)
+    NumPut(width, bounds, 8, "Int")
+    NumPut(height, bounds, 12, "Int")
+    screen := DllCall("GetDC", "Ptr", 0, "Ptr")
+    dc := DllCall("gdi32\CreateCompatibleDC", "Ptr", screen, "Ptr")
+    bitmap := DllCall("gdi32\CreateCompatibleBitmap", "Ptr", screen, "Int", width, "Int", height, "Ptr")
+    prior := DllCall("gdi32\SelectObject", "Ptr", dc, "Ptr", bitmap, "Ptr")
+    ink := 0xF4ECE5
+    try {
+        PaintCodexPickerControl(list, dc, &bounds, text, fill, ink, 0x3A322D, 8)
+        return CountEmojiPixels(dc, width, height, ink)
+    } finally {
+        DllCall("gdi32\SelectObject", "Ptr", dc, "Ptr", prior)
+        DllCall("gdi32\DeleteObject", "Ptr", bitmap)
+        DllCall("gdi32\DeleteDC", "Ptr", dc)
+        DllCall("ReleaseDC", "Ptr", 0, "Ptr", screen)
+        Gui, Fixture:Destroy
+    }
+}
 
 CountEmojiPixels(dc, width, height, ink) {
     colorful := 0

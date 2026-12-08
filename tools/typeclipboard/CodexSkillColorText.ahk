@@ -1,10 +1,11 @@
 DrawCodexSkillColorText(dc, bounds, text, fill, ink) {
-    global CodexSkillPicker
+    static renderer
     if (!RegExMatch(text, "[^\x00-\x7F]"))
         return false
-    if (!CodexSkillPicker.colorText)
-        CodexSkillPicker.colorText := new CodexSkillColorTextRenderer
-    return CodexSkillPicker.colorText.Draw(dc, bounds, text, fill, ink)
+    ; Keep the Direct2D target between popup windows. Draw binds it to the current DC.
+    if (!renderer)
+        renderer := new CodexSkillColorTextRenderer
+    return renderer.Draw(dc, bounds, text, fill, ink)
 }
 
 class CodexSkillColorTextRenderer {
@@ -107,8 +108,10 @@ class CodexSkillColorTextRenderer {
         NumPut(top, paintRect, 4, "Int")
         NumPut(right, paintRect, 8, "Int")
         NumPut(bottom, paintRect, 12, "Int")
-        if (DllCall(CodexSkillComMethod(target, 57), "Ptr", target, "Ptr", dc, "Ptr", &paintRect) < 0)  ; BindDC
+        if (DllCall(CodexSkillComMethod(target, 57), "Ptr", target, "Ptr", dc, "Ptr", &paintRect) < 0) {  ; BindDC
+            this.ReleaseTarget()
             return false
+        }
         VarSetCapacity(layout, 16, 0)  ; D2D1_RECT_F relative to the bound area
         NumPut(width, layout, 8, "Float")
         NumPut(height, layout, 12, "Float")

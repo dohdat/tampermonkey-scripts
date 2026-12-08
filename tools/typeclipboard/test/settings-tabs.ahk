@@ -12,9 +12,12 @@ WinWaitActive, Skills Settings Test,, 2
 SysGet, workArea, MonitorWorkArea
 MouseMove, % workAreaLeft + (workAreaRight - workAreaLeft) // 4
     , % workAreaTop + (workAreaBottom - workAreaTop) // 4, 0
+previousBatchLines := A_BatchLines
 ShowCodexSkillPicker()
+Assert(A_BatchLines == previousBatchLines, "opening restores the script's batch timing")
 picker := CodexSkillPicker
 Assert(picker.window, "picker opened")
+Assert(picker.targetControl, "picker remembers a focused child control")
 picker.settingsPath := fixtureSettingsPath
 picker.skills := ["audit-schedule", "publish-scheduler", "unassigned"]
 picker.sections := [{title: "Work", entries: []}, {title: "SkedPal", entries: ["audit-schedule", "publish-scheduler"]}]
@@ -83,6 +86,21 @@ ClickSettingsControl(view.closeButton)
 WinWaitActive, % "ahk_id " picker.window,, 2
 Assert(!picker.settings && !ErrorLevel, "clicking Close restores the picker")
 AssertPickerPosition(picker, pickerX, pickerY)
+
+Assert(CloseCodexSkillPicker(), "picker returns to the original fixture")
+Gui, Fixture:Destroy
+Gui, Fixture:+HwndfocuslessTarget
+Gui, Fixture:Show, w300 h80, Skills Window Without Focused Control
+WinWaitActive, ahk_id %focuslessTarget%,, 2
+Assert(!ErrorLevel, "window without a focusable child is active")
+try {
+    ShowCodexSkillPicker()
+} catch error {
+    Assert(false, "opening without a focused child threw in " error.What)
+}
+Assert(CodexSkillPicker.target = focuslessTarget && !CodexSkillPicker.targetControl
+    && WinActive("ahk_id " CodexSkillPicker.window), "picker opens without a focused child control")
+Assert(CloseCodexSkillPicker() && WinActive("ahk_id " focuslessTarget), "closing restores the top-level window")
 
 FileAppend, Settings tab tests passed.`n, *
 ExitApp, 0

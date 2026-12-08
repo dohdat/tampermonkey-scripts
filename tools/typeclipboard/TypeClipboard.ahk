@@ -652,10 +652,28 @@ ShowCodexSkillPicker() {
     if (!target || IsDesktopOrShellWindow(target))
         return
 
+    previousBatchLines := A_BatchLines
+    SetBatchLines, -1
+    try {
+        OpenCodexSkillPicker(target)
+    } finally {
+        SetBatchLines, %previousBatchLines%
+    }
+}
+
+OpenCodexSkillPicker(target) {
+    global CodexSkillPicker
     CoordMode, Mouse, Screen
     MouseGetPos, mouseX, mouseY
-    ControlGetFocus, targetControl, ahk_id %target%
-    ControlGet, targetControlHwnd, Hwnd,, %targetControl%, ahk_id %target%
+    targetControlHwnd := 0
+    ; Custom editors can own keyboard focus without exposing a child control.
+    try {
+        ControlGetFocus, targetControl, ahk_id %target%
+        if (targetControl != "")
+            ControlGet, targetControlHwnd, Hwnd,, %targetControl%, ahk_id %target%
+    } catch {
+        targetControlHwnd := 0
+    }
 
     settingsPath := A_ScriptDir "\TypeClipboard-skills.ini"
 
@@ -1928,7 +1946,6 @@ DestroyCodexSkillPicker() {
     if (CodexSkillPicker.settings)
         Gui, CodexSkillSettings:Destroy
     Gui, CodexSkillPicker:Destroy
-    CodexSkillPicker.colorText := ""
     CodexSkillPicker := {}
 }
 

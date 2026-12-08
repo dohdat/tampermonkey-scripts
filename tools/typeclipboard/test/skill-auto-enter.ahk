@@ -25,23 +25,13 @@ MouseMove, % workAreaLeft + (workAreaRight - workAreaLeft) // 3
 
 picker := OpenFixturePicker()
 Assert(!IsCodexSkillAutoEnterEnabled(picker, "review-fixture"), "legacy global Auto-enter leaves new skills off")
+ToggleFixtureAutoEnter(picker, 1, true)
 ShowCodexSkillSettings()
 settings := picker.settings
 Assert(settings.window, "Settings opens")
-AssertSelectedAutoEnter(settings, 1, "review-fixture", false)
-WinGetPos, x, y, width, height, % "ahk_id " settings.pressEnterButton
-centerX := x + width // 2
-centerY := y + height // 2
-Click, %centerX%, %centerY%
-Sleep, 100
-Assert(settings.pressEnter, "clicking the Settings toggle enables the selected skill")
 AssertAutoEnterIcon(settings, 1, true)
 AssertAutoEnterIcon(settings, 2, false)
-AssertSelectedAutoEnter(settings, 2, "draft-fixture", false)
-AssertSelectedAutoEnter(settings, 1, "review-fixture", true)
-GuiControl, CodexSkillSettings:Choose, % settings.list, 3
-UpdateCodexSkillSettingsActions()
-Assert(!DllCall("IsWindowEnabled", "Ptr", settings.pressEnterButton), "dividers have no Auto-enter preference")
+AssertAutoEnterIcon(settings, 3, false)
 CloseCodexSkillSettings()
 AssertAutoEnterIcon(picker, 1, true)
 AssertAutoEnterIcon(picker, 2, false)
@@ -53,14 +43,7 @@ AssertInsertion(picker, 2, "draft-fixture", false)
 picker := OpenFixturePicker()
 AssertAutoEnterIcon(picker, 1, true)
 AssertAutoEnterTooltip(picker, processId)
-Run, % """" A_AhkPath """ /script /ErrorStdOut """ A_ScriptFullPath """ choose-auto-enter " processId
-ClickPickerRow(picker, 1, "Right")
-Loop, 40 {
-    if (!IsCodexSkillAutoEnterEnabled(picker, "review-fixture") && !picker.interacting)
-        break
-    Sleep, 25
-}
-Assert(!IsCodexSkillAutoEnterEnabled(picker, "review-fixture"), "right-click Auto-enter turns the skill off")
+ToggleFixtureAutoEnter(picker, 1, false)
 AssertAutoEnterIcon(picker, 1, false)
 AssertInsertion(picker, 1, "review-fixture", false)
 
@@ -84,13 +67,17 @@ OpenFixturePicker() {
     return picker
 }
 
-AssertSelectedAutoEnter(settings, row, skill, enabled) {
-    GuiControl, CodexSkillSettings:Choose, % settings.list, %row%
-    UpdateCodexSkillSettingsActions()
-    Assert(settings.pressEnter = enabled && DllCall("IsWindowEnabled", "Ptr", settings.pressEnterButton)
-        , "toggle state follows $" skill)
-    label := GetCodexSkillButtonLabel(settings.pressEnterButton)
-    Assert(label == "Auto-enter for $" skill " (" (enabled ? "on" : "off") ")", "tooltip names the selected skill")
+ToggleFixtureAutoEnter(picker, row, enabled) {
+    global processId
+    skill := picker.visible[row]
+    Run, % """" A_AhkPath """ /script /ErrorStdOut """ A_ScriptFullPath """ choose-auto-enter " processId
+    ClickPickerRow(picker, row, "Right")
+    Loop, 40 {
+        if (IsCodexSkillAutoEnterEnabled(picker, skill) = enabled && !picker.interacting)
+            break
+        Sleep, 25
+    }
+    Assert(IsCodexSkillAutoEnterEnabled(picker, skill) = enabled, "right-click Auto-enter changes $" skill)
 }
 
 AssertAutoEnterIcon(view, row, visible) {

@@ -11,13 +11,13 @@ if (!settings.window)
     FailAlignmentTest("Settings did not open.")
 
 closeInk := MeasureHeaderIcon(settings, settings.closeButton)
-for _, pressEnter in [false, true] {
-    settings.pressEnter := pressEnter
-    toggleInk := MeasureHeaderIcon(settings, settings.pressEnterButton)
-    state := pressEnter ? "on" : "off"
-    FileAppend, % "Enter " state ": " toggleInk.x ", " toggleInk.y "; Close: " closeInk.x ", " closeInk.y ".`n", *
-    if (Abs(toggleInk.y - closeInk.y) > 1 || Abs(toggleInk.x) > 0.5 || Abs(toggleInk.y) > 0.5)
-        FailAlignmentTest("Enter " state " icon is misaligned.")
+if (Abs(closeInk.x) > 0.5 || Abs(closeInk.y) > 0.5)
+    FailAlignmentTest("Close icon is misaligned.")
+WinGetPos,, headerY,,, % "ahk_id " settings.closeButton
+for _, button in settings.buttons {
+    WinGetPos,, buttonY,,, ahk_id %button%
+    if (button != settings.closeButton && buttonY = headerY)
+        FailAlignmentTest("Close should be the only Settings header button.")
 }
 
 FileAppend, Settings header alignment tests passed.`n, *

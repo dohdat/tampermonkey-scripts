@@ -3,7 +3,7 @@ LayoutCodexSkillSettingsTabs(view, sections) {
     right := 416
     x := left
     y := 54
-    view.buttons := [view.pressEnterButton, view.closeButton, view.allTab, view.addTab, view.tabOptionsButton]
+    view.buttons := [view.closeButton, view.allTab, view.addTab, view.tabOptionsButton]
     view.buttons.Push(view.actions*)
     LayoutCodexSkillTabs(view, sections, left, right, x, y)
     if (x + 133 > right) {  ; All skills, + Tab and their gap

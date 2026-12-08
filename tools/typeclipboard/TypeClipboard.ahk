@@ -1043,7 +1043,7 @@ DrawCodexSkillPickerItem(wParam, drawItem, message, hwnd) {
     hovered := index = view.hoveredRow && entry != "" && !divider
     fill := hovered ? 0x6A5846 : (selected && entry != "" && !divider ? 0x5A4B3D : surface)
     ink := entry = "" || divider ? 0xBDAE9F : 0xF4ECE5
-    rightIcon := IsCodexSkillAutoEnterEnabled(CodexSkillPicker, entry) ? GetCodexSkillAutoEnterIcon() : ""
+    rightIcon := IsCodexSkillAutoEnterEnabled(CodexSkillPicker, entry) ? Chr(0x21B5) : ""
     PaintCodexPickerControl(control, dc, rect, label, fill, ink, surface, divider ? 0 : 8
         , false, divider && label = "", false, rightIcon)
     return 1
@@ -1060,21 +1060,14 @@ DrawCodexSkillPickerButton(view, control, dc, rect, state) {
     settingsAction := control = view.addTab || (view.gui = "CodexSkillSettings" && FindCodexSkillIndex(view.actions, control))
         || control = view.tabOptionsButton || (view.gui = "CodexSkillSettings" && view.icons.HasKey(control))
     restingFill := settingsAction ? (disabled ? 0x413932 : 0x4A4036) : surface
-    autoEnterOn := control = view.pressEnterButton && view.pressEnter
-    if (autoEnterOn)
-        fill := hovered || focused ? 0x88735F : 0x665443
-    else
-        fill := hovered ? (deleting ? 0x584468 : 0x705B45) : (activeTab || focused ? 0x5A4B3D : restingFill)
+    fill := hovered ? (deleting ? 0x584468 : 0x705B45) : (activeTab || focused ? 0x5A4B3D : restingFill)
     ink := disabled ? 0x999089 : (deleting ? 0xB5B6F1 : 0xF4ECE5)
     label := GetCodexSkillButtonLabel(control)
     caption := view.icons.HasKey(control) ? view.icons[control] : label
-    if (control = view.pressEnterButton && !autoEnterOn)
-        caption := Chr(0x2298)
     drag := view.tabDrag
     if (drag.moved && control = drag.control)
         fill := restingFill
-    headerIcon := control = view.pressEnterButton || control = view.closeButton
-    PaintCodexPickerControl(control, dc, rect, caption, fill, ink, surface, 0, focused, false, headerIcon)
+    PaintCodexPickerControl(control, dc, rect, caption, fill, ink, surface, 0, focused, false, control = view.closeButton)
 }
 
 GetCodexSkillButtonLabel(control) {
@@ -1177,9 +1170,7 @@ ShowCodexSkillSettings() {
     Gui, CodexSkillSettings:Margin, 12, 12
     Gui, CodexSkillSettings:Color, 2D323A, 262B32
     Gui, CodexSkillSettings:Font, s10 cE5ECF4, Segoe UI
-    Gui, CodexSkillSettings:Add, Text, xm ym w316 h30 +0x200 hwndtitleBar, Codex Skills Settings
-    Gui, CodexSkillSettings:Font, s11, Segoe UI Symbol
-    Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x340 yp w34 h30 hwndpressEnterButton gToggleSelectedCodexSkillAutoEnter, Select a skill to set Auto-enter
+    Gui, CodexSkillSettings:Add, Text, xm ym w358 h30 +0x200 hwndtitleBar, Codex Skills Settings
     Gui, CodexSkillSettings:Font, s8, Segoe MDL2 Assets
     Gui, CodexSkillSettings:Add, Custom, ClassButton +TabStop +0xB x382 yp w34 h30 hwndcloseButton gCloseCodexSkillSettings, Close settings
     Gui, CodexSkillSettings:Font, s9, Segoe UI
@@ -1202,10 +1193,10 @@ ShowCodexSkillSettings() {
         , tabOptionsButton: tabOptionsButton
         , sectionActionButton: sectionActionButton, moveUpButton: moveUpButton, moveDownButton: moveDownButton
         , deleteButton: deleteButton, addDividerButton: addDividerButton, renameButton: renameButton
-        , pressEnterButton: pressEnterButton, closeButton: closeButton
+        , closeButton: closeButton
         , actions: [addDividerButton, sectionActionButton, renameButton, moveUpButton, moveDownButton, deleteButton]
         , icons: Object(moveUpButton, Chr(0xE74A), moveDownButton, Chr(0xE74B), deleteButton, Chr(0xE74D)
-            , closeButton, Chr(0xE8BB), pressEnterButton, GetCodexSkillAutoEnterIcon())}
+            , closeButton, Chr(0xE8BB))}
     ClearCodexSkillButtonHover(picker)
     ClearCodexSkillPickerRowHover(picker)
     picker.settings := settings
@@ -1413,7 +1404,6 @@ UpdateCodexSkillSettingsActions() {
     state := skill = "" ? "Disable" : "Enable"
     assignmentState := skill != "" && !divider ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%assignmentState%, % settings.sectionActionButton
-    UpdateCodexSkillAutoEnterButton(picker, divider ? "" : skill)
     deleteState := divider || GetCodexSkillDeletionPaths(skill).Length() ? "Enable" : "Disable"
     GuiControl, CodexSkillSettings:%deleteState%, % settings.deleteButton
     GuiControl, CodexSkillSettings:, % settings.deleteButton, % divider ? "Remove divider" : "Delete skill"
@@ -1843,52 +1833,20 @@ IsCodexSkillAutoEnterEnabled(picker, skill) {
     return picker.autoEnter[GetCodexSkillKey(skill)] = 1
 }
 
-GetCodexSkillAutoEnterIcon() {
-    return Chr(0x21B5)
-}
-
-UpdateCodexSkillAutoEnterButton(picker, skill) {
-    settings := picker.settings
-    button := settings.pressEnterButton
-    settings.pressEnter := IsCodexSkillAutoEnterEnabled(picker, skill)
-    state := skill = "" ? "Disable" : "Enable"
-    label := skill = "" ? "Select a skill to set Auto-enter"
-        : "Auto-enter for $" skill " (" (settings.pressEnter ? "on" : "off") ")"
-    GuiControl, CodexSkillSettings:%state%, %button%
-    GuiControl, CodexSkillSettings:, %button%, %label%
-    DllCall("InvalidateRect", "Ptr", button, "Ptr", 0, "Int", 0)
-    if (settings.hoveredButton = button) {
-        ToolTip,,,, 20
-        TrackCodexSkillMouse(button, 0x3)
-    }
-}
-
-ToggleSelectedCodexSkillAutoEnter() {
-    global CodexSkillPicker
-    if (CodexSkillPicker.settings)
-        ToggleCodexSkillAutoEnter(GetSelectedCodexSkillEntry(CodexSkillPicker.settings))
-}
-
 ToggleCodexSkillAutoEnter(skill) {
     global CodexSkillPicker
     picker := CodexSkillPicker
-    settings := picker.settings
-    if (!picker.window || !FindCodexSkillIndex(picker.skills, skill))
+    if (!picker.window || picker.settings || !FindCodexSkillIndex(picker.skills, skill))
         return
     value := IsCodexSkillAutoEnterEnabled(picker, skill) ? 0 : 1
     IniWrite, %value%, % picker.settingsPath, AutoEnter, %skill%
     if (ErrorLevel) {
-        view := settings ? settings : picker
-        Gui, % view.gui ":+OwnDialogs"
+        Gui, CodexSkillPicker:+OwnDialogs
         MsgBox, 48, Codex Skills, Could not save Auto-enter for this skill.
         return
     }
     picker.autoEnter[GetCodexSkillKey(skill)] := value
     DllCall("InvalidateRect", "Ptr", picker.list, "Ptr", 0, "Int", 0)
-    if (settings) {
-        DllCall("InvalidateRect", "Ptr", settings.list, "Ptr", 0, "Int", 0)
-        UpdateCodexSkillAutoEnterButton(picker, skill)
-    }
 }
 
 InsertCodexSkill(skill := "", window := 0) {

@@ -23,43 +23,38 @@ function installDomStubs() {
 
 installDomStubs();
 
-const { createSelectedTaskImagePasteController } = await import(
-  "../src/ui/tasks/task-selection-image-paste.js"
+const { createSelectedTaskPasteController: createPasteController } = await import(
+  "../src/ui/tasks/task-selection-paste.js"
 );
 const { state } = await import("../src/ui/state/page-state.js");
 
-describe("task selection image paste", () => {
+describe("task selection paste", () => {
   beforeEach(() => {
     installDomStubs();
     state.tasksCache = [];
   });
 
-  it("attaches clipboard images to a single selected task", async () => {
+  it("sends pasted images, videos and PDFs to the selected task's Notes", async () => {
     const notifications = [];
-    const dispatchedEvents = [];
-    const task = { id: "task-selected-image", title: "Selected image task" };
-    const controller = createSelectedTaskImagePasteController({
+    const received = [];
+    const files = [new File(["image"], "clip.png", { type: "image/png" }),
+      new File(["video"], "clip.webm"), new File(["pdf"], "report.pdf")];
+    const task = { id: "task-selected-files", title: "Selected task" };
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => [task.id],
       getTaskByIdFn: () => task,
       showNotificationBannerFn: (message, options) => {
         notifications.push({ message, options });
       },
-      getClipboardImageFilesFn: () => [{ type: "image/png", name: "clip.png" }],
-      getNavigatorClipboardImageFilesFn: async () => [],
-      attachTaskImagesFn: async () => ({
-        updatedTask: { ...task, imageIds: ["img-selected"] },
-        taskImages: [{ id: "img-selected" }]
-      }),
-      dispatchTasksUpdatedFn: () => {
-        dispatchedEvents.push("skedpal:tasks-updated");
-      }
+      appendTaskNotesFilesFn: async (taskId, receivedFiles) => received.push({ taskId, files: receivedFiles }),
+      dispatchTasksUpdatedFn: () => assert.fail("Notes must use their own update path")
     });
 
     let prevented = false;
     const handled = await controller.handlePaste({
       target: { tagName: "DIV" },
       clipboardData: {
-        items: [{ type: "image/png" }]
+        files, getData: () => "https://example.com/clipboard-metadata"
       },
       preventDefault: () => {
         prevented = true;
@@ -70,14 +65,19 @@ describe("task selection image paste", () => {
     assert.strictEqual(prevented, true);
     assert.deepStrictEqual(
       notifications.map((entry) => entry.message),
-      ["Attaching image...", "Attachment added."]
+      ["Adding to Notes...", "Added to Notes."]
     );
-    assert.deepStrictEqual(dispatchedEvents, ["skedpal:tasks-updated"]);
+    assert.deepStrictEqual(received, [{ taskId: task.id, files }]);
+  });
+
+  it("leaves file paste alone after the focused editor has handled it", async () => {
+    const controller = createPasteController({ getSelectedTaskIdsFn: () => assert.fail("Already handled") });
+    assert.equal(await controller.handlePaste({ defaultPrevented: true }), false);
   });
 
   it("does not intercept pastes from editable targets", async () => {
     const notifications = [];
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-editable"],
       showNotificationBannerFn: (message) => {
         notifications.push(message);
@@ -102,7 +102,7 @@ describe("task selection image paste", () => {
   });
 
   it("does not intercept pastes from contenteditable targets", async () => {
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-editable"],
       getClipboardImageFilesFn: () => [{ type: "image/png", name: "clip.png" }]
     });
@@ -124,7 +124,7 @@ describe("task selection image paste", () => {
 
   it("ignores non-image pastes even when tasks are selected", async () => {
     const notifications = [];
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-no-image"],
       showNotificationBannerFn: (message) => {
         notifications.push(message);
@@ -161,7 +161,7 @@ describe("task selection image paste", () => {
     let undoMessage = "";
     let undoHandler = null;
 
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => [task.id],
       getTaskByIdFn: () => task,
       showNotificationBannerFn: (message, options) => {
@@ -233,7 +233,7 @@ describe("task selection image paste", () => {
     };
     state.tasksCache = [task];
 
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => [task.id],
       getTaskByIdFn: () => task,
       showNotificationBannerFn: () => {},
@@ -263,7 +263,7 @@ describe("task selection image paste", () => {
 
   it("ignores pasted text that is not a valid http link", async () => {
     const notifications = [];
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-no-link"],
       showNotificationBannerFn: (message) => {
         notifications.push(message);
@@ -294,7 +294,7 @@ describe("task selection image paste", () => {
   });
 
   it("ignores pasted links that do not use http or https", async () => {
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-non-http-link"],
       getClipboardImageFilesFn: () => []
     });
@@ -324,7 +324,7 @@ describe("task selection image paste", () => {
     const task = { id: "task-text-fallback-link", title: "Text fallback task", link: "" };
     const saveCalls = [];
 
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => [task.id],
       getTaskByIdFn: () => task,
       showNotificationBannerFn: () => {},
@@ -361,7 +361,7 @@ describe("task selection image paste", () => {
   });
 
   it("ignores selected-task link paste when clipboard text access is unavailable", async () => {
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-missing-clipboard-data"],
       getClipboardImageFilesFn: () => []
     });
@@ -382,7 +382,7 @@ describe("task selection image paste", () => {
   });
 
   it("returns without intercepting when no task is selected", async () => {
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => [],
       getClipboardImageFilesFn: () => [{ type: "image/png", name: "clip.png" }]
     });
@@ -403,7 +403,7 @@ describe("task selection image paste", () => {
 
   it("requires exactly one selected task for image paste", async () => {
     const notifications = [];
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-1", "task-2"],
       showNotificationBannerFn: (message, options) => {
         notifications.push({ message, options });
@@ -433,7 +433,7 @@ describe("task selection image paste", () => {
 
   it("requires exactly one selected task for link paste", async () => {
     const notifications = [];
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-1", "task-2"],
       showNotificationBannerFn: (message, options) => {
         notifications.push({ message, options });
@@ -469,7 +469,7 @@ describe("task selection image paste", () => {
 
   it("shows an error when the selected task cannot be resolved", async () => {
     const notifications = [];
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => ["task-missing"],
       getTaskByIdFn: () => null,
       showNotificationBannerFn: (message, options) => {
@@ -493,23 +493,24 @@ describe("task selection image paste", () => {
     assert.strictEqual(prevented, true);
     assert.deepStrictEqual(
       notifications.map((entry) => entry.message),
-      ["Image failed."]
+      ["Couldn't add files to Notes."]
     );
   });
 
-  it("shows an error when selected task paste saves no attachments", async () => {
+  it("uses the clipboard image fallback when the paste event has an image hint", async () => {
     const notifications = [];
-    const task = { id: "task-no-save", title: "No save" };
-    const controller = createSelectedTaskImagePasteController({
+    const file = new File(["image"], "clipboard.png", { type: "image/png" });
+    const task = { id: "task-fallback-image", title: "Fallback image" };
+    const received = [];
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => [task.id],
       getTaskByIdFn: () => task,
       showNotificationBannerFn: (message, options) => {
         notifications.push({ message, options });
       },
-      getClipboardImageFilesFn: () => [{ type: "image/png", name: "clip.png" }],
-      attachTaskImagesFn: async () => ({
-        updatedTask: { ...task, imageIds: ["img-unsaved"] }
-      })
+      getClipboardImageFilesFn: () => [],
+      getNavigatorClipboardImageFilesFn: async () => [file],
+      appendTaskNotesFilesFn: async (id, files) => received.push({ id, files })
     });
 
     const handled = await controller.handlePaste({
@@ -521,10 +522,8 @@ describe("task selection image paste", () => {
     });
 
     assert.strictEqual(handled, true);
-    assert.deepStrictEqual(
-      notifications.map((entry) => entry.message),
-      ["Attaching image...", "Image failed."]
-    );
+    assert.deepStrictEqual(notifications.map((entry) => entry.message), ["Adding to Notes...", "Added to Notes."]);
+    assert.deepStrictEqual(received, [{ id: task.id, files: [file] }]);
   });
 
   it("shows an error when selected task attachment fails", async () => {
@@ -537,7 +536,7 @@ describe("task selection image paste", () => {
     };
 
     try {
-      const controller = createSelectedTaskImagePasteController({
+      const controller = createPasteController({
         getSelectedTaskIdsFn: () => [task.id],
         getTaskByIdFn: () => task,
         showNotificationBannerFn: (message, options) => {
@@ -545,8 +544,8 @@ describe("task selection image paste", () => {
         },
         getClipboardImageFilesFn: () => [{ type: "image/png", name: "clip.png" }],
         getNavigatorClipboardImageFilesFn: async () => [],
-        attachTaskImagesFn: async () => {
-          throw new Error("Image read failed");
+        appendTaskNotesFilesFn: async () => {
+          throw new Error("Notes write failed");
         }
       });
 
@@ -561,7 +560,7 @@ describe("task selection image paste", () => {
       assert.strictEqual(handled, true);
       assert.deepStrictEqual(
         notifications.map((entry) => entry.message),
-        ["Attaching image...", "Image failed."]
+        ["Adding to Notes...", "Couldn't add files to Notes."]
       );
       assert.strictEqual(errors.length > 0, true);
     } finally {
@@ -579,7 +578,7 @@ describe("task selection image paste", () => {
     };
 
     try {
-      const controller = createSelectedTaskImagePasteController({
+      const controller = createPasteController({
         getSelectedTaskIdsFn: () => [task.id],
         getTaskByIdFn: () => task,
         showNotificationBannerFn: (message, options) => {
@@ -616,7 +615,7 @@ describe("task selection image paste", () => {
     }
   });
 
-  it("uses the default task lookup and Event dispatch for selected image paste", async () => {
+  it("uses the default task lookup and Event dispatch for selected link paste", async () => {
     const notifications = [];
     const dispatchedEvents = [];
     const task = { id: "task-default-dispatch", title: "Default dispatch" };
@@ -626,22 +625,19 @@ describe("task selection image paste", () => {
       return true;
     };
 
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => [task.id],
       showNotificationBannerFn: (message, options) => {
         notifications.push({ message, options });
       },
-      getClipboardImageFilesFn: () => [{ type: "image/png", name: "clip.png" }],
-      attachTaskImagesFn: async () => ({
-        updatedTask: { ...task, imageIds: ["img-default-dispatch"] },
-        taskImages: [{ id: "img-default-dispatch" }]
-      })
+      saveTaskFn: async () => {},
+      showUndoBannerFn: () => {}
     });
 
     const handled = await controller.handlePaste({
       target: { tagName: "DIV" },
       clipboardData: {
-        items: [{ type: "image/png" }]
+        getData: () => "https://example.com/default-dispatch"
       },
       preventDefault: () => {}
     });
@@ -650,7 +646,7 @@ describe("task selection image paste", () => {
     assert.deepStrictEqual(dispatchedEvents, ["skedpal:tasks-updated"]);
     assert.deepStrictEqual(
       notifications.map((entry) => entry.message),
-      ["Attaching image...", "Attachment added."]
+      ["Attaching link..."]
     );
   });
 
@@ -666,20 +662,17 @@ describe("task selection image paste", () => {
     };
 
     try {
-      const controller = createSelectedTaskImagePasteController({
+      const controller = createPasteController({
         getSelectedTaskIdsFn: () => [task.id],
         showNotificationBannerFn: () => {},
-        getClipboardImageFilesFn: () => [{ type: "image/png", name: "clip.png" }],
-        attachTaskImagesFn: async () => ({
-          updatedTask: { ...task, imageIds: ["img-fallback-dispatch"] },
-          taskImages: [{ id: "img-fallback-dispatch" }]
-        })
+        saveTaskFn: async () => {},
+        showUndoBannerFn: () => {}
       });
 
       const handled = await controller.handlePaste({
         target: { tagName: "DIV" },
         clipboardData: {
-          items: [{ type: "image/png" }]
+          getData: () => "https://example.com/fallback-dispatch"
         },
         preventDefault: () => {}
       });
@@ -693,6 +686,7 @@ describe("task selection image paste", () => {
 
   it("keeps attachment success working when dispatchEvent is unavailable", async () => {
     const notifications = [];
+    const undo = [];
     const task = { id: "task-no-dispatch-event", title: "No dispatch event" };
     state.tasksCache = [task];
     global.window = {
@@ -700,22 +694,19 @@ describe("task selection image paste", () => {
       removeEventListener: () => {}
     };
 
-    const controller = createSelectedTaskImagePasteController({
+    const controller = createPasteController({
       getSelectedTaskIdsFn: () => [task.id],
       showNotificationBannerFn: (message, options) => {
         notifications.push({ message, options });
       },
-      getClipboardImageFilesFn: () => [{ type: "image/png", name: "clip.png" }],
-      attachTaskImagesFn: async () => ({
-        updatedTask: { ...task, imageIds: ["img-no-dispatch-event"] },
-        taskImages: [{ id: "img-no-dispatch-event" }]
-      })
+      saveTaskFn: async () => {},
+      showUndoBannerFn: (label) => undo.push(label)
     });
 
     const handled = await controller.handlePaste({
       target: { tagName: "DIV" },
       clipboardData: {
-        items: [{ type: "image/png" }]
+        getData: () => "https://example.com/no-dispatch-event"
       },
       preventDefault: () => {}
     });
@@ -723,7 +714,8 @@ describe("task selection image paste", () => {
     assert.strictEqual(handled, true);
     assert.deepStrictEqual(
       notifications.map((entry) => entry.message),
-      ["Attaching image...", "Attachment added."]
+      ["Attaching link..."]
     );
+    assert.deepStrictEqual(undo, ["Link attached."]);
   });
 });

@@ -74,6 +74,9 @@ export const TASK_NOTES_DIALOG_TEST_ID = "notes-focus-dialog";
 export const TASK_NOTES_OPEN_DIALOG_SELECTOR = `[data-test-skedpal="${TASK_NOTES_DIALOG_TEST_ID}"]:not([hidden])`;
 export const TASK_NOTES_IMAGE_VIEWER_ATTR = "data-notes-image-viewer";
 export const TASK_NOTES_IMAGE_VIEWER_UNDERLAY_ATTR = "data-notes-image-viewer-underlay";
+export const TASK_DETAILS_REVEAL_MS = 160;
+export const TASK_DETAILS_LAYOUT_PENDING_ATTR = "data-task-details-layout-pending";
+export const TASK_DETAILS_REVEALING_ATTR = "data-task-details-revealing";
 export const TASK_NOTES_DIALOG_CONTAINED_EVENTS = Object.freeze([
   "pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu", "keydown"
 ]);
@@ -114,10 +117,11 @@ export const TASK_NOTES_TEXT_INPUT_SELECTOR = '[contenteditable="true"],.ce-code
 export const TASK_NOTES_HISTORY_LIMIT = 50;
 export const TASK_NOTES_EDITOR_BLOCK_SELECTOR = `:scope > .codex-editor > ${TASK_NOTES_REDACTOR_SELECTOR} > .ce-block`;
 export const TASK_NOTES_ATTACHMENT_FALLBACK_NAME = "Attachment";
+export const TASK_NOTES_PASTE_PENDING_LABEL = "Adding to Notes...";
+export const TASK_NOTES_PASTE_SUCCESS_LABEL = "Added to Notes.";
+export const TASK_NOTES_PASTE_ERROR_LABEL = "Couldn't add files to Notes.";
 export const TASK_NOTES_ATTACHMENT_BLOCK_CLASS = "task-notes-attachment";
 export const TASK_NOTES_ATTACHMENT_ANCHOR_SELECTOR = ".ce-block[data-id]";
-export const TASK_NOTES_ATTACHMENT_IMAGE_SELECTOR = '[data-test-skedpal="task-notes-attachment-image"]';
-export const TASK_NOTES_IMAGE_EXPAND_DELAY_MS = 500;
 export const TASK_NOTES_BLOCK_CONTENT_SELECTOR = `:scope > .ce-block__content > :is(${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list,.ce-code)`;
 export const TASK_NOTES_CODE_CONTENT_SELECTOR = ".ce-code";
 export const TASK_NOTES_BLOCK_SELECTION_START_SELECTOR = `${TASK_NOTES_TEXT_BLOCK_SELECTOR},.cdx-list:not(.cdx-list-checklist)`;

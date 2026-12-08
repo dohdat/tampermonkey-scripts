@@ -302,14 +302,16 @@ describe("task card details", () => {
     cleanup();
   });
 
-  it("expands overflowing Notes on a text click and preserves the caret", async () => {
+  it("expands overflowing Notes only from the blank editor or panel background", async () => {
     installDomStubs();
     const { setupTaskNotesFocus } = await import("../src/ui/tasks/task-notes-focus.js");
     const section = new FakeElement("section");
     const body = section.appendChild(new FakeElement());
     const editor = body.appendChild(new FakeElement());
     const paragraph = editor.appendChild(new FakeElement("p"));
-    const anchorNode = paragraph.appendChild(new FakeElement("span"));
+    paragraph.closest = (selector) => selector.includes('[contenteditable="true"]') ? paragraph : null;
+    const image = editor.appendChild(new FakeElement("img"));
+    image.closest = (selector) => selector.includes("[role='button']") ? image : null;
     const actions = body.appendChild(new FakeElement());
     const ownerDocument = body.ownerDocument = editor.ownerDocument = new FakeElement("document");
     ownerDocument.body = new FakeElement("body");
@@ -318,57 +320,41 @@ describe("task card details", () => {
     editor.clientHeight = 100;
     editor.scrollHeight = 100;
     editor.scrollTop = 40;
-    ownerDocument.activeElement = paragraph;
-    let refocused = false;
-    paragraph.focus = () => { refocused = true; };
-    let restoredCaret;
-    const selection = { isCollapsed: true, anchorNode, anchorOffset: 3, removeAllRanges() {}, addRange() {} };
+    const selection = { isCollapsed: true };
     ownerDocument.getSelection = () => selection;
-    ownerDocument.createRange = () => ({ setStart: (...value) => { restoredCaret = value; }, collapse() {} });
     const cleanup = setupTaskNotesFocus(body, actions, { expandOnOverflowClick: true });
-    const clickText = () => editor.dispatchEvent({ type: "click", detail: 1, target: paragraph });
-    const image = { matches: (selector) => selector === '[data-test-skedpal="task-notes-attachment-image"]' };
-    const clickImage = (detail) => editor.dispatchEvent({ type: "click", detail, target: { closest: () => image } });
-    let imageExpansion;
-    global.setTimeout = (callback) => {imageExpansion = callback; return 1;};
-    global.clearTimeout = () => {imageExpansion = null;};
+    const button = actions.children[0];
+    button.focus = () => { editor.scrollTop = 0; };
+    const clickEditor = (target, detail = 1) => editor.dispatchEvent({ type: "click", detail, target });
     try {
-      clickText();
+      clickEditor(editor);
       assert.strictEqual(body.parentNode, section);
       editor.scrollHeight = 220;
-      editor.dispatchEvent({ type: "click", target: { closest: () => ({}) } });
+      clickEditor(paragraph);
+      clickEditor(image);
+      clickEditor(image, 2);
       assert.strictEqual(body.parentNode, section);
       selection.isCollapsed = false;
-      clickText();
+      clickEditor(editor);
       assert.strictEqual(body.parentNode, section);
       selection.isCollapsed = true;
-      clickImage(1);
-      assert.strictEqual(typeof imageExpansion, "function");
-      assert.strictEqual(body.parentNode, section);
-      clickImage(2);
-      assert.strictEqual(imageExpansion, null);
-      clickImage(1);
-      ownerDocument.dispatchEvent({ type: "pointerdown" });
-      assert.strictEqual(imageExpansion, null);
-      clickImage(1);
-      imageExpansion();
-      assert.strictEqual(body.hasAttribute("data-notes-expanded"), true);
-      actions.children[0].focus = () => {};
-      actions.children[0].dispatchEvent({ type: "click" });
-      assert.strictEqual(body.parentNode, section);
-      clickText();
-      assert.strictEqual(actions.children[0].attributes["aria-expanded"], "true");
+      clickEditor(editor);
+      assert.strictEqual(button.attributes["aria-expanded"], "true");
       assert.strictEqual(body.parentNode, ownerDocument.body.children[0]);
-      assert.strictEqual(refocused, true);
-      assert.deepStrictEqual(restoredCaret, [anchorNode, 3]);
       assert.strictEqual(editor.scrollTop, 40);
-      clickText();
+
+      button.dispatchEvent({ type: "click" });
+      assert.strictEqual(body.parentNode, section);
+      body.dispatchEvent({ type: "click", detail: 1, target: button });
+      assert.strictEqual(body.parentNode, section);
+      body.dispatchEvent({ type: "click", detail: 1, target: body });
       assert.strictEqual(body.hasAttribute("data-notes-expanded"), true);
     } finally {
       cleanup();
     }
     assert.strictEqual(body.parentNode, section);
     assert.strictEqual(editor.listeners.click, undefined);
+    assert.strictEqual(body.listeners.click, undefined);
   });
 
   it("publishes the latest checklist in the task title after clicking outside the card", async () => {

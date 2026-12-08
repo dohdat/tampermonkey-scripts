@@ -13,7 +13,7 @@ export function addNotesFocusButton(actions, testId, onToggle) {
   button.setAttribute("data-notes-focus-toggle", "");
   let expanded = false;
 
-  function setExpanded(nextExpanded, restoreEditorFocus) {
+  function setExpanded(nextExpanded, restoreScroll) {
     if (expanded === nextExpanded) {return;}
     expanded = nextExpanded;
     const label = expanded ? "Restore notes" : "Expand notes";
@@ -22,7 +22,7 @@ export function addNotesFocusButton(actions, testId, onToggle) {
     button.setAttribute("data-skedpal-tooltip", label);
     button.children[0].innerHTML = expanded ? minimizeIconSvg : maximizeIconSvg;
     button.children[1].textContent = label;
-    onToggle(expanded, button, restoreEditorFocus);
+    onToggle(expanded, button, restoreScroll);
   }
 
   function toggleNotesFocus() {
@@ -32,7 +32,7 @@ export function addNotesFocusButton(actions, testId, onToggle) {
   button.addEventListener("click", toggleNotesFocus);
   actions.appendChild(button);
   return {
-    expand: (restoreEditorFocus) => setExpanded(true, restoreEditorFocus),
+    expand: (restoreScroll) => setExpanded(true, restoreScroll),
     cleanup: () => button.removeEventListener("click", toggleNotesFocus)
   };
 }

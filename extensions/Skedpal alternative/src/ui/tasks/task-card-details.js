@@ -226,6 +226,7 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, disableInteractions, taskC
     return { cleanup: () => {} };
   }
   let savedNotes = task.notes || "";
+  const initialHtml = getTaskNotesEditorInitialValue(savedNotes);
   const holder = buildTaskNotesEditorHolder({
     notesEmpty: !hasTaskNotesContent(task?.notes || "")
   });
@@ -235,7 +236,7 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, disableInteractions, taskC
     holder,
     keyboardScope: bodyWrap,
     task,
-    initialHtml: getTaskNotesEditorInitialValue(task?.notes || ""),
+    initialHtml,
     enableAttachments: true,
     onNotesChange: (notes) => previewTaskNotesDraft(task, notes, { deferTitleUpdates: titleDeferral.defer() }),
     onSave: async (notes) => {
@@ -247,6 +248,8 @@ function mountExpandedTaskNotesBody({ bodyWrap, task, disableInteractions, taskC
   });
   const cleanupControls = mountTaskNotesControls(bodyWrap, { task, editorActions: editorCleanup });
   return {
+    appendAttachmentBlocks: editorCleanup.appendAttachmentBlocks,
+    whenLayoutReady: initialHtml?.blocks && editorCleanup.whenLayoutReady,
     canReuse(nextTask) {
       const nextNotes = nextTask.notes || "";
       return nextTask.title === task.title && (nextNotes === savedNotes || nextNotes === task.notes);

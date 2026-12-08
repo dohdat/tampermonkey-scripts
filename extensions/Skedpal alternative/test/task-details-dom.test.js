@@ -183,6 +183,43 @@ describe("task details DOM sync", () => {
     assert.strictEqual(state.taskDetailCleanup.has("task-1"), false);
   });
 
+  it("reveals the media panel once, using its fully laid out height", async () => {
+    const { revealTaskDetailsWhenReady } = await import("../src/ui/tasks/task-details-reveal.js");
+    const pendingAttr = "data-task-details-layout-pending";
+    const revealingAttr = "data-task-details-revealing";
+    const details = new FakeElement();
+    details.isConnected = true;
+    const dimensions = { marginTop: "5px", paddingTop: "8px", paddingBottom: "8px", borderTopWidth: "1px", borderBottomWidth: "1px" };
+    details.ownerDocument = { defaultView: { getComputedStyle: () => dimensions } };
+    details.removeAttribute = (name) => { delete details.attributes[name]; };
+    details.getBoundingClientRect = () => {
+      assert.equal(details.getAttribute(pendingAttr), undefined);
+      return { height: 480 };
+    };
+    let ready, finishAnimation;
+    const animationCalls = [];
+    details.animate = (frames, options) => {
+      animationCalls.push({ frames, options });
+      return { finished: new Promise((resolve) => { finishAnimation = resolve; }) };
+    };
+    const layout = new Promise((resolve) => { ready = resolve; });
+
+    revealTaskDetailsWhenReady(details, () => layout, true);
+    assert.equal(details.getAttribute(pendingAttr), "");
+    assert.equal(details.inert, true);
+    assert.equal(animationCalls.length, 0);
+    ready();
+    await layout;
+    assert.equal(details.inert, false);
+    assert.equal(details.getAttribute(revealingAttr), "");
+    assert.equal(animationCalls.length, 1);
+    assert.equal(animationCalls[0].frames[0].height, "0px");
+    assert.deepEqual(animationCalls[0].frames[1], { height: "480px", ...dimensions });
+    finishAnimation();
+    await Promise.resolve();
+    assert.equal(details.getAttribute(revealingAttr), undefined);
+  });
+
   it("skips missing surfaces and existing panels during in-place sync", async () => {
     const existing = buildTaskCard("task-2");
     const existingPanel = new FakeElement("div");

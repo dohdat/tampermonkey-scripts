@@ -1443,6 +1443,46 @@ describe("task notes", () => {
     }
   });
 
+  it("waits for the mounted editor and its first attachment previews before layout is ready", async () => {
+    const originalElement = global.Element;
+    class FakeBrowserElement {
+      addEventListener() {}
+      removeEventListener() {}
+    }
+    const holder = new FakeBrowserElement();
+    holder.dataset = {};
+    let finishEditor, finishPreview;
+    const editorReady = new Promise((resolve) => { finishEditor = resolve; });
+    const previewReady = new Promise((resolve) => { finishPreview = resolve; });
+    class PendingEditor {
+      constructor(config) {
+        this.isReady = editorReady;
+        config.tools.attachment.config.trackPreviewLoad(previewReady);
+      }
+
+      destroy() {}
+    }
+    global.Element = FakeBrowserElement;
+    try {
+      const cleanup = mountTaskNotesEditorJsWithLoader({
+        holder, task: { id: "pending-preview-editor" }, initialHtml: "", enableAttachments: true
+      }, async () => ({ EditorJS: PendingEditor, Header: class {}, EditorjsList: class {}, Code: class {} }));
+      let ready = false;
+      const layout = cleanup.whenLayoutReady().then(() => { ready = true; });
+      await Promise.resolve();
+      assert.equal(ready, false);
+      finishEditor();
+      await Promise.resolve();
+      assert.equal(ready, false);
+      finishPreview();
+      await layout;
+      assert.equal(ready, true);
+      cleanup();
+    } finally {
+      global.Element = originalElement;
+    }
+  });
+
   it("destroys an Editor.js instance that becomes ready after its holder closes", async () => {
     const originalElement = global.Element;
     class FakeBrowserElement {}

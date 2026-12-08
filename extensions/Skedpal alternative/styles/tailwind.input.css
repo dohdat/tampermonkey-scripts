@@ -1958,6 +1958,8 @@ select.field-input option,select.field-input optgroup{background:var(--color-sla
 @container (max-width:420px){.task-template-list .task-title-actions{opacity:1;pointer-events:auto}}
 @media (hover:none){.task-template-list :is(.task-title-actions,.task-card-shell .task-drag-handle){opacity:1;pointer-events:auto}}
 .task-details{margin-top:var(--space-0-35);display:flex;flex-direction:column;gap:var(--space-0-35);padding:var(--space-0-45);border:var(--size-1px) solid rgba(var(--color-slate-700-rgb),.6);border-radius:var(--radius-ui-sm);box-shadow:var(--shadow-float)}
+.task-details[data-task-details-layout-pending]{block-size:0;min-block-size:0;margin-block-start:0;padding-block:0;border-block-width:0;visibility:hidden;box-shadow:none}
+.task-details:is([data-task-details-layout-pending],[data-task-details-revealing]){overflow:clip}
 .task-card-shell:is(.sortable-selected,:not(:where(#task-list *)):has(>.task-card-surface>.task-details :is(:focus,select:open,:popover-open,.ce-popover--opened)))>.task-card-surface>.task-details{
   --task-details-label-color:color-mix(in srgb,var(--color-slate-100) 56%,var(--color-slate-400));
   background-color:color-mix(in srgb,var(--card-selection-fill) 80%,rgb(var(--color-black-rgb)));

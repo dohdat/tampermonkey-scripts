@@ -18,7 +18,7 @@ export function getTaskNotesAttachmentFiles(transfer) {
   const files = Array.from(transfer?.files ?? []);
   if (files.length) {return files;}
   return Array.from(transfer?.items ?? []).filter(({ kind }) => kind === "file")
-    .map((item) => item.getAsFile()).filter(Boolean);
+    .map((item) => item.getAsFile?.()).filter(Boolean);
 }
 
 function buildTaskNotesAttachmentRecord(file) {
@@ -30,6 +30,12 @@ function buildTaskNotesAttachmentRecord(file) {
   const name = file.name || TASK_NOTES_ATTACHMENT_FALLBACK_NAME;
   // A notes block or task copy can refer to the same stored file.
   return { id, name, type: blob.type, blob };
+}
+
+export async function saveTaskNotesAttachmentFiles(files) {
+  const records = files.map(buildTaskNotesAttachmentRecord);
+  await saveTaskNotesAttachments(records);
+  return records.map(normalizeTaskNotesAttachment);
 }
 
 function createAttachmentElement(document, tag, part) {
@@ -128,6 +134,7 @@ export class TaskNotesAttachmentTool {
     this.data = normalizeTaskNotesAttachment(data);
     this.findRecord = config.getAttachment;
     this.pendingWrite = config.getPendingWrite(this.data?.id);
+    this.trackPreviewLoad = config.trackPreviewLoad;
   }
 
   render() {
@@ -136,7 +143,10 @@ export class TaskNotesAttachmentTool {
     element.contentEditable = "false";
     element.textContent = this.data?.name ?? TASK_NOTES_ATTACHMENT_FALLBACK_NAME;
     this.element = element;
-    if (this.data) {void this.loadPreview(element);}
+    if (this.data) {
+      const load = this.loadPreview(element);
+      this.trackPreviewLoad?.(load);
+    }
     return element;
   }
 
@@ -152,6 +162,7 @@ export class TaskNotesAttachmentTool {
       const preview = showAttachment(element, this.data, record.blob, this.url);
       if (isImageAttachment(record.blob)) {
         this.cleanupImageViewer = setupNotesImageViewer(preview, { ...this.data, blob: record.blob });
+        await preview.decode?.().catch(() => {});
       }
       if (this.pendingWrite && !await this.pendingWrite && this.element === element) {
         this.destroy();
@@ -182,6 +193,7 @@ export class TaskNotesAttachmentTool {
 
 export function createTaskNotesAttachmentSession() {
   const pending = new Map();
+  const previewLoads = new Set();
 
   function storeFiles(files) {
     const records = files.map(buildTaskNotesAttachmentRecord);
@@ -197,15 +209,16 @@ export function createTaskNotesAttachmentSession() {
   return {
     storeFiles,
     getAttachment: (id) => pending.get(id)?.record ?? getTaskNotesAttachment(id),
-    getPendingWrite: (id) => pending.get(id)?.saved
+    getPendingWrite: (id) => pending.get(id)?.saved,
+    trackPreviewLoad(load) {
+      previewLoads.add(load);
+      void load.then(() => previewLoads.delete(load));
+    },
+    waitForPreviews: () => Promise.allSettled(previewLoads)
   };
 }
 
-export function insertTaskNotesAttachments(editor, files, targetBlockId) {
-  const { blocks, caret } = editor;
-  const currentIndex = targetBlockId ? blocks.getBlockIndex(targetBlockId) : blocks.getCurrentBlockIndex();
-  const lastIndex = blocks.getBlocksCount() - 1;
-  const anchorIndex = currentIndex >= 0 ? currentIndex : lastIndex;
+function insertAttachmentBlocks(blocks, files, anchorIndex) {
   const anchor = anchorIndex >= 0 ? blocks.getBlockByIndex(anchorIndex) : null;
   const replace = Boolean(anchor?.isEmpty && anchor.name !== TASK_NOTES_ATTACHMENT_BLOCK_TYPE);
   let index = replace ? anchorIndex : anchorIndex + 1;
@@ -217,10 +230,37 @@ export function insertTaskNotesAttachments(editor, files, targetBlockId) {
   if (!next || next.name === TASK_NOTES_ATTACHMENT_BLOCK_TYPE) {
     next = blocks.insert("paragraph", {}, undefined, index, false);
   }
+  return next;
+}
+
+export function insertTaskNotesAttachments(editor, files, targetBlockId) {
+  const { blocks, caret } = editor;
+  const currentIndex = targetBlockId ? blocks.getBlockIndex(targetBlockId) : blocks.getCurrentBlockIndex();
+  const anchorIndex = currentIndex >= 0 ? currentIndex : blocks.getBlocksCount() - 1;
+  const next = insertAttachmentBlocks(blocks, files, anchorIndex);
   caret.setToBlock(next, "start");
 }
 
-export function setupTaskNotesAttachmentInput(holder, { getEditor, session, canInsert, beforeInsert, onInsert }) {
+export async function appendMountedNotesAttachmentBlocks(files, {
+  holder, initialization, getEditor, getPendingMutation, getQueuedSave, isDestroyed, canInsert, beforeInsert, onInsert
+}) {
+  await initialization;
+  await getEditor()?.isReady;
+  await getPendingMutation();
+  await getQueuedSave();
+  if (isDestroyed()) {return false;}
+  if (!canInsert()) {throw new Error("Notes editor is unavailable");}
+  beforeInsert();
+  const { blocks } = getEditor();
+  insertAttachmentBlocks(blocks, files, blocks.getBlocksCount() - 1);
+  onInsert();
+  await getQueuedSave();
+  if (holder.dataset.editorState === "error") {throw new Error("Could not save Notes");}
+  return true;
+}
+
+export function setupTaskNotesAttachmentInput(holder, input) {
+  const { getEditor, session, canInsert, beforeInsert, onInsert } = input;
   function handleFiles(event) {
     if (event.defaultPrevented || !canInsert()) {return;}
     const target = event.target?.closest?.(TASK_NOTES_ATTACHMENT_ANCHOR_SELECTOR);
@@ -244,9 +284,12 @@ export function setupTaskNotesAttachmentInput(holder, { getEditor, session, canI
   holder.addEventListener("paste", handleFiles, true);
   holder.addEventListener("drop", handleFiles, true);
   holder.addEventListener("dragover", handleFileDragOver, true);
-  return () => {
+  function cleanup() {
     holder.removeEventListener("paste", handleFiles, true);
     holder.removeEventListener("drop", handleFiles, true);
     holder.removeEventListener("dragover", handleFileDragOver, true);
-  };
+  }
+  return Object.assign(cleanup, {
+    appendAttachmentBlocks: (files) => appendMountedNotesAttachmentBlocks(files, { ...input, holder })
+  });
 }

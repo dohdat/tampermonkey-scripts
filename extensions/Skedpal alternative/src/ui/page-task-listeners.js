@@ -69,7 +69,7 @@ import { handleTaskSelectionKeydown, setupTaskSelectionHoverReset } from "./task
 import { setupAutoOpenBulkEditOnTaskSelection } from "./tasks/task-selection-auto-bulk-edit.js";
 import { deleteSelectedTasks } from "./tasks/task-delete-selected.js";
 import { completeSelectedTasks } from "./tasks/task-complete-selected.js";
-import { createSelectedTaskImagePasteController } from "./tasks/task-selection-image-paste.js";
+import { createSelectedTaskPasteController } from "./tasks/task-selection-paste.js";
 import { runBulkEditDuplicateAction, runBulkEditReminderAction } from "./tasks/task-bulk-edit-actions.js";
 import { setupTaskDurationControls } from "./tasks/task-duration-listeners.js";
 import { setupTaskLinkEditor } from "./tasks/task-link-editor.js";
@@ -108,7 +108,7 @@ let reportTimeMapSearchDebounceTimer = null;
 const taskTitleGrammarSuccessTimers = new WeakMap();
 const TASK_TITLE_GRAMMAR_DEFAULT_LABEL = "Fix grammar";
 const TASK_TITLE_GRAMMAR_SUCCESS_LABEL = "Grammar fixed";
-const taskSelectionImagePasteController = createSelectedTaskImagePasteController();
+const taskSelectionPasteController = createSelectedTaskPasteController();
 function clearReportTimeMapSearchDebounceTimer() {
   if (!reportTimeMapSearchDebounceTimer) {return;}
   clearTimeout(reportTimeMapSearchDebounceTimer);
@@ -190,7 +190,7 @@ function handleDocumentTaskSelectionClick(event) {
   handleTaskSelectionDocumentClick(event);
   handleAddTaskOutsideClick(event);
 }
-function handleDocumentTaskSelectionPaste(event) { void taskSelectionImagePasteController.handlePaste(event); }
+function handleDocumentTaskSelectionPaste(event) { void taskSelectionPasteController.handlePaste(event); }
 
 function handleDocumentTaskSelectionKeydown(event) {
   if (document.getElementById(TASK_BULK_DUPLICATE_DIALOG_ID)?.hidden === false) {return;}

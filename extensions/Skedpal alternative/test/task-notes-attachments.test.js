@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 import { describe, it } from "mocha";
-import { getAllTaskImages, getTaskImagesByTaskId, deleteTaskImage } from "../src/data/db.js";
+import { deleteTask, deleteTaskImage, getAllTaskImages, getAllTasks, getTaskImagesByTaskId, getTaskNotesAttachment, saveTask } from "../src/data/db.js";
+import { state } from "../src/ui/state/page-state.js";
 import {
-  createTaskNotesAttachmentSession, getTaskNotesAttachmentFiles, insertTaskNotesAttachments,
+  appendMountedNotesAttachmentBlocks, createTaskNotesAttachmentSession, getTaskNotesAttachmentFiles, insertTaskNotesAttachments,
   setupTaskNotesAttachmentInput, TaskNotesAttachmentTool
 } from "../src/ui/tasks/task-notes-attachments.js";
 import { getTaskNotesEditorInitialValue, hasTaskNotesContent } from "../src/ui/tasks/task-notes-content.js";
 import { ensureNotesAttachmentContinuation, withDefaultNotesBlock } from "../src/ui/tasks/task-notes-editorjs-actions.js";
+import { appendPastedTaskNotesFiles } from "../src/ui/tasks/task-notes-file-paste.js";
 import {
   extractTaskNotesEditorJsText, renderTaskNotesEditorJsHtml, serializeTaskNotesEditorJsData
 } from "../src/ui/tasks/task-notes-editorjs-data.js";
@@ -98,6 +100,22 @@ describe("Notes attachments", () => {
     assert.deepEqual(focus, [{ block: second, position: "start" }]);
   });
 
+  it("appends files after a mounted Notes draft without moving focus", async () => {
+    const first = { name: "paragraph", data: { text: "First" } };
+    const draft = { name: "paragraph", data: { text: "Unsaved draft" } };
+    const blocks = [first, draft];
+    const { editor, focus } = makeEditor(blocks, 0);
+    const steps = [];
+    assert.equal(await appendMountedNotesAttachmentBlocks([attachment], {
+      holder: { dataset: { editorState: "saved" } }, getEditor: () => editor,
+      getPendingMutation: () => null, getQueuedSave: () => null, isDestroyed: () => false,
+      canInsert: () => true, beforeInsert: () => steps.push("history"), onInsert: () => steps.push("save")
+    }), true);
+    assert.deepEqual(blocks.slice(0, 3), [first, draft, { name: "attachment", data: attachment }]);
+    assert.deepEqual(focus, []);
+    assert.deepEqual(steps, ["history", "save"]);
+  });
+
   it("intercepts file paste only while an editor can accept it and removes listeners on teardown", () => {
     const callbacks = new Map();
     const holder = {
@@ -169,6 +187,51 @@ describe("Notes attachments", () => {
     }
   });
 
+  it("persists repeated task pastes as Notes blocks without changing task attachment IDs", async () => {
+    const task = { id: "paste-files-notes-task", imageIds: ["existing-task-attachment"],
+      notes: serializeTaskNotesEditorJsData({ blocks: [paragraph, { type: "attachment", data: attachment }] }) };
+    const previousCache = state.tasksCache;
+    state.tasksCache = [task];
+    await saveTask(task);
+    try {
+      await Promise.all([
+        appendPastedTaskNotesFiles(task.id, [new File(["video"], "clip.webm")]),
+        appendPastedTaskNotesFiles(task.id, [new File(["pdf"], "report.pdf")])
+      ]);
+      const saved = (await getAllTasks()).find(({ id }) => id === task.id);
+      const blocks = JSON.parse(saved.notes).blocks;
+      assert.deepEqual(blocks.slice(0, 2), [paragraph, { type: "attachment", data: attachment }]);
+      const appended = blocks.slice(2);
+      assert.deepEqual(appended.map(({ type, data }) => [type, data.name]), [["attachment", "clip.webm"], ["attachment", "report.pdf"]]);
+      assert.deepEqual(saved.imageIds, ["existing-task-attachment"]);
+      assert.deepEqual(await getTaskImagesByTaskId(task.id), []);
+      const stored = await Promise.all(appended.map(({ data }) => getTaskNotesAttachment(data.id)));
+      assert.deepEqual(stored.map(({ blob }) => blob.type), ["video/webm", "application/pdf"]);
+    } finally {
+      state.tasksCache = previousCache;
+      const saved = (await getAllTasks()).find(({ id }) => id === task.id);
+      const appended = JSON.parse(saved.notes).blocks.slice(2);
+      await Promise.all(appended.map(({ data }) => deleteTaskImage(data.id)));
+      await deleteTask(task.id);
+    }
+  });
+
+  it("hands pasted files to the open Notes editor instead of writing over its draft", async () => {
+    const taskId = "paste-files-open-notes-task";
+    let items;
+    state.taskDetailCleanup.set(taskId, { appendNotesAttachmentBlocks: async (blocks) => {items = blocks; return true;} });
+    try {
+      await appendPastedTaskNotesFiles(taskId, [new File(["image"], "open.png", { type: "image/png" })]);
+      assert.equal(items.length, 1);
+      assert.equal(items[0].name, "open.png");
+      const record = await getTaskNotesAttachment(items[0].id);
+      assert.equal(await record.blob.text(), "image");
+    } finally {
+      state.taskDetailCleanup.delete(taskId);
+      if (items) {await Promise.all(items.map(({ id }) => deleteTaskImage(id)));}
+    }
+  });
+
   it("renders inline media and downloads, then revokes preview URLs when a block is removed", async () => {
     const originalDocument = globalThis.document;
     globalThis.document = createMockDocument();
@@ -210,6 +273,34 @@ describe("Notes attachments", () => {
     } finally {
       if (originalDocument) {globalThis.document = originalDocument;}
       else {delete globalThis.document;}
+    }
+  });
+
+  it("waits for the image to decode before reporting its preview ready", async () => {
+    const originalDocument = globalThis.document;
+    const preview = createMockDocument();
+    const createElement = preview.createElement;
+    let finishDecode;
+    const decode = new Promise((resolve) => { finishDecode = resolve; });
+    preview.createElement = (tag) => Object.assign(createElement(tag), { decode: () => decode });
+    globalThis.document = preview;
+    const session = createTaskNotesAttachmentSession();
+    const tool = new TaskNotesAttachmentTool({
+      data: attachment,
+      config: { ...session, getAttachment: () => ({ blob: new Blob(["image"], { type: "image/png" }) }) }
+    });
+    try {
+      tool.render();
+      let ready = false;
+      const loaded = session.waitForPreviews().then(() => { ready = true; });
+      await Promise.resolve();
+      assert.equal(ready, false);
+      finishDecode();
+      await loaded;
+      assert.equal(ready, true);
+    } finally {
+      tool.destroy();
+      globalThis.document = originalDocument;
     }
   });
 });

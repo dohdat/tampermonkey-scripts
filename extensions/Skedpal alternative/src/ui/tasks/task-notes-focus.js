@@ -2,17 +2,16 @@ import { addNotesFocusButton } from "../notes-focus-button.js";
 import { MODAL_SUSPENDED_ATTR, TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR, TASK_NOTES_EDITOR_SELECTOR } from "../constants.js";
 import { setManagedDialogOpen } from "../modal-micromodal.js";
 import {
-  TASK_NOTES_ATTACHMENT_IMAGE_SELECTOR,
   TASK_NOTES_AUTO_EXPAND_CONTROL_SELECTOR,
   TASK_NOTES_BULK_ALL_ATTRIBUTE,
   TASK_NOTES_BULK_CONTROLS_SELECTOR,
   TASK_NOTES_DIALOG_CONTAINED_EVENTS,
   TASK_NOTES_DIALOG_TEST_ID,
   TASK_NOTES_EXPANDED_ATTRIBUTE,
-  TASK_NOTES_IMAGE_EXPAND_DELAY_MS,
   TASK_NOTES_OPEN_BLOCK_SETTINGS_SELECTOR,
   TASK_NOTES_OPEN_DIALOG_SELECTOR,
-  TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR
+  TASK_NOTES_OPEN_INLINE_TOOLBAR_SELECTOR,
+  TASK_NOTES_TEXT_INPUT_SELECTOR
 } from "./task-notes-constants.js";
 
 const originByExpandedNotesDialog = new WeakMap();
@@ -70,63 +69,33 @@ function showNotesFocusDialog(dialog, usePopover) {
   }
 }
 
-function captureNotesClickFocus(editor, selection) {
-  const document = editor.ownerDocument;
-  const active = editor.contains(document.activeElement) ? document.activeElement : editor;
-  const { anchorNode, anchorOffset } = selection ?? {};
-  const scrollTop = editor.scrollTop;
-  return () => {
-    active.focus({ preventScroll: true });
-    // Moving the editor resets its DOM selection. Restore the clicked caret.
-    if (anchorNode && active.contains(anchorNode)) {
-      const range = document.createRange();
-      range.setStart(anchorNode, anchorOffset);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
-    editor.scrollTop = scrollTop;
-  };
-}
-
 function setupNotesOverflowExpansion(body, expand) {
   const editor = body.querySelector?.(`:scope > ${TASK_NOTES_EDITOR_SELECTOR}`);
   if (!editor) {return () => {};}
   const document = editor.ownerDocument;
-  let imageClickTimer;
 
   function canExpand() {
     return !body.hasAttribute(TASK_NOTES_EXPANDED_ATTRIBUTE) && editor.clientHeight > 0 && editor.scrollHeight > editor.clientHeight;
   }
 
-  function expandEditor() {
-    if (!canExpand()) {return;}
-    const selection = document.getSelection();
-    if (selection?.isCollapsed === false) {return;}
-    expand(captureNotesClickFocus(editor, selection));
-  }
-
-  function cancelImageExpansion() {
-    clearTimeout(imageClickTimer);
-    imageClickTimer = undefined;
-  }
-
   function handleNotesClick(event) {
-    cancelImageExpansion();
     if (!canExpand() || event.defaultPrevented || event.detail > 1) {return;}
-    const control = event.target?.closest?.(`${TASK_NOTES_AUTO_EXPAND_CONTROL_SELECTOR},${TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR}`);
-    if (!control) {expandEditor(); return;}
-    // Give the image its double-click gesture before moving the editor.
-    if (control.matches?.(TASK_NOTES_ATTACHMENT_IMAGE_SELECTOR)) {
-      imageClickTimer = setTimeout(expandEditor, TASK_NOTES_IMAGE_EXPAND_DELAY_MS);
-    }
+    const editableOrControl = event.target?.closest?.(`${TASK_NOTES_TEXT_INPUT_SELECTOR},${TASK_NOTES_AUTO_EXPAND_CONTROL_SELECTOR},${TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR}`);
+    if (editableOrControl || document.getSelection()?.isCollapsed === false) {return;}
+    const scrollTop = editor.scrollTop;
+    event.stopPropagation?.();
+    expand(() => { editor.scrollTop = scrollTop; });
+  }
+
+  function handleNotesBodyClick(event) {
+    // The editor consumes its own clicks. Handle clicks in the outer padding too.
+    if (event.target === body) {handleNotesClick(event);}
   }
 
   editor.addEventListener("click", handleNotesClick);
-  document.addEventListener("pointerdown", cancelImageExpansion, true);
+  body.addEventListener("click", handleNotesBodyClick);
   return () => {
-    cancelImageExpansion();
-    document.removeEventListener("pointerdown", cancelImageExpansion, true);
+    body.removeEventListener("click", handleNotesBodyClick);
     editor.removeEventListener("click", handleNotesClick);
   };
 }
@@ -174,7 +143,7 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
     if (event.target === dialog || event.type === "keydown") {event.stopPropagation();}
   }
 
-  function toggleExpandedNotes(expanded, button, restoreEditorFocus) {
+  function toggleExpandedNotes(expanded, button, restoreScroll) {
     if (expanded) {
       const parent = body.parentNode;
       if (!parent) {return;}
@@ -203,8 +172,8 @@ export function setupTaskNotesFocus(body, actions, { buttonTestId = "task-notes-
         return;
       }
     }
-    if (restoreEditorFocus) {restoreEditorFocus();}
-    else {button.focus({ preventScroll: true });}
+    button.focus({ preventScroll: true });
+    restoreScroll?.();
   }
 
   const { expand, cleanup: cleanupButton } = addNotesFocusButton(actions, buttonTestId, toggleExpandedNotes);

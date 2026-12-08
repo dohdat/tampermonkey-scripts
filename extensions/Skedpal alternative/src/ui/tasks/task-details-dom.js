@@ -64,6 +64,7 @@ function syncTaskCardDetails(card, task, { expandedTaskDetails, taskDetailCleanu
   if (detailsPanel || !task) {return;}
   appendTaskDetailsToSurface(surface, task, timeMapById, {
     detailsOpen: true,
+    revealMediaNotes: true,
     hasChildren: parentTaskIds.has(task.id),
     taskDetailCleanup
   });

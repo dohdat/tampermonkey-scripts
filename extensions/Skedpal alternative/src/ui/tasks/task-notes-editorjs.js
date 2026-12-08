@@ -335,6 +335,12 @@ async function initTaskNotesEditor(loadModules, { initialHtml, history, isDestro
   }
 }
 
+async function waitForNotesLayout(initialization, getEditor, attachments) {
+  await initialization;
+  await getEditor()?.isReady;
+  await attachments?.waitForPreviews();
+}
+
 export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holder, task, initialHtml, onNotesChange, onSave, onChecklistTitleChange, bubbleEditorKeydown, enableAttachments = false }, loadModules = loadEditorJsModules) {
   if (typeof Element === "undefined" || !(holder instanceof Element)) {setHolderState(holder, "ready"); return () => {};}
   let editor = null, saveTimer = null, destroyed = false, clearing = false, renderingNormalizedNotes = false, shouldFlushNextChange = false, notesPreviewVersion = 0;
@@ -360,16 +366,14 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
     void history.record(snapshot);
     queueNotesPreview(snapshot, onNotesChange, () => !destroyed && previewVersion === notesPreviewVersion);
     clearPendingSaveTimer();
-    if (saveImmediately) {
-      void enqueueSave(editor, previewVersion);
-      return;
+    if (saveImmediately) {void enqueueSave(editor, previewVersion);} else {
+      saveTimer = setTimeout(() => {
+        saveTimer = null;
+        void enqueueSave(editor, previewVersion);
+      }, TASK_NOTES_EDITOR_SAVE_DELAY_MS);
     }
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      void enqueueSave(editor, previewVersion);
-    }, TASK_NOTES_EDITOR_SAVE_DELAY_MS);
   }
-  void initTaskNotesEditor(loadModules, {
+  const initialization = initTaskNotesEditor(loadModules, {
     holder, task, initialHtml, history, onChecklistTitleChange, attachments,
     isDestroyed: () => destroyed, setEditor: (instance) => { editor = instance; },
     // Editor.js batches change callbacks, so save menu edits before the editor can close.
@@ -390,12 +394,13 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
     onDelete: (selection) => actions.deleteNotes(selection, { focus: true })
   });
   const cleanupAttachmentInput = attachments && setupTaskNotesAttachmentInput(holder, {
-    getEditor: () => editor,
-    session: attachments,
+    getEditor: () => editor, session: attachments,
+    initialization, getPendingMutation: actions.getPendingMutation, getQueuedSave, isDestroyed: () => destroyed,
     canInsert: () => Boolean(editor?.blocks) && !destroyed && !clearing && !renderingNormalizedNotes,
     beforeInsert: () => { void history.record(editor.save()); },
     onInsert: () => queueSave(true)
   });
+
   function cleanup() {
     if (saveTimer) {void enqueueSave(editor, notesPreviewVersion);}
     clearPendingSaveTimer();
@@ -409,6 +414,8 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
   }
   cleanup.flushPendingChanges = async function flushPendingChanges() { clearPendingSaveTimer(); await enqueueSave(editor, notesPreviewVersion); };
   return Object.assign(cleanup, actions, {
+    appendAttachmentBlocks: cleanupAttachmentInput?.appendAttachmentBlocks,
+    whenLayoutReady: () => waitForNotesLayout(initialization, () => editor, attachments),
     fixGrammar: () => fixTaskNotesGrammar({
       holder,
       canApply: () => Boolean(editor?.save) && !destroyed && !clearing && !renderingNormalizedNotes && isGrammarFixEnabled(),

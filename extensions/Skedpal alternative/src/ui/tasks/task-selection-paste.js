@@ -1,28 +1,24 @@
 import {
-  TASK_IMAGE_ATTACH_SUCCESS_LABEL,
-  TASK_IMAGE_ATTACHING_LABEL,
   TASK_LINK_ATTACHED_LABEL,
   TASK_LINK_ATTACHING_LABEL
 } from "../constants.js";
 import { saveTask } from "../../data/db.js";
+import { getTaskAttachmentFileType, isImageAttachment } from "../../data/task-attachment-files.js";
 import { showNotificationBanner, showUndoBanner } from "../notifications.js";
 import { state } from "../state/page-state.js";
 import { getSelectedTaskIds } from "./task-selection-utils.js";
 import {
-  attachTaskImages,
   getClipboardImageFiles,
   getNavigatorClipboardImageFiles
 } from "./task-images.js";
 import { normalizeTaskLinksInputValue } from "./task-links.js";
-import {
-  attemptClipboardTaskImageAttachment,
-  resolveClipboardImageFiles
-} from "./task-image-paste.js";
+import { resolveClipboardImageFiles } from "./task-image-paste.js";
+import { getTaskNotesAttachmentFiles } from "./task-notes-attachments.js";
+import { TASK_NOTES_PASTE_ERROR_LABEL, TASK_NOTES_PASTE_PENDING_LABEL, TASK_NOTES_PASTE_SUCCESS_LABEL } from "./task-notes-constants.js";
+import { appendPastedTaskNotesFiles } from "./task-notes-file-paste.js";
 
-const TASK_IMAGE_ATTACH_ERROR_BANNER_LABEL = "Image failed.";
-const TASK_IMAGE_ATTACH_SINGLE_SELECT_BANNER_LABEL = "Select one task.";
 const TASK_LINK_ATTACH_ERROR_BANNER_LABEL = "Link failed.";
-const TASK_LINK_ATTACH_SINGLE_SELECT_BANNER_LABEL = "Select one task.";
+const TASK_PASTE_SINGLE_SELECT_BANNER_LABEL = "Select one task.";
 
 function isEditablePasteTarget(target) {
   if (!target) {return false;}
@@ -66,11 +62,10 @@ function getSingleSelectedTask({
   selectedTaskIds,
   getTaskByIdFn,
   showNotificationBannerFn,
-  singleSelectLabel,
   errorLabel
 }) {
   if (selectedTaskIds.length !== 1) {
-    showNotificationBannerFn(singleSelectLabel, {
+    showNotificationBannerFn(TASK_PASTE_SINGLE_SELECT_BANNER_LABEL, {
       autoHideMs: 2500
     });
     return null;
@@ -79,20 +74,6 @@ function getSingleSelectedTask({
   if (task) {return task;}
   showAttachError(showNotificationBannerFn, errorLabel);
   return null;
-}
-
-async function attachSelectedTaskImages({
-  task,
-  imageFiles,
-  attachTaskImagesFn,
-  getNavigatorClipboardImageFilesFn
-}) {
-  return attemptClipboardTaskImageAttachment({
-    activeTask: task,
-    imageFiles,
-    attachTaskImagesFn,
-    getNavigatorClipboardImageFilesFn
-  });
 }
 
 function getClipboardText(clipboardData) {
@@ -149,51 +130,34 @@ async function attachSelectedTaskLink({
   });
 }
 
-async function processSelectedTaskImagePaste({
+async function processSelectedTaskNotesPaste({
   event,
   selectedTaskIds,
   getTaskByIdFn,
   showNotificationBannerFn,
-  attachTaskImagesFn,
-  getNavigatorClipboardImageFilesFn,
-  dispatchTasksUpdatedFn,
-  imageFiles
+  appendTaskNotesFilesFn,
+  files
 }) {
   event.preventDefault();
   const task = getSingleSelectedTask({
     selectedTaskIds,
     getTaskByIdFn,
     showNotificationBannerFn,
-    singleSelectLabel: TASK_IMAGE_ATTACH_SINGLE_SELECT_BANNER_LABEL,
-    errorLabel: TASK_IMAGE_ATTACH_ERROR_BANNER_LABEL
+    errorLabel: TASK_NOTES_PASTE_ERROR_LABEL
   });
   if (!task) {return true;}
 
-  showNotificationBannerFn(TASK_IMAGE_ATTACHING_LABEL, { autoHideMs: 0 });
+  showNotificationBannerFn(TASK_NOTES_PASTE_PENDING_LABEL, { autoHideMs: 0 });
   try {
-    const attachment = await attachSelectedTaskImages({
-      task,
-      imageFiles,
-      attachTaskImagesFn,
-      getNavigatorClipboardImageFilesFn
-    });
-    if (attachment.attachError) {
-      throw attachment.attachError;
-    }
-    if (!(attachment.result?.taskImages || []).length) {
-      showAttachError(showNotificationBannerFn, TASK_IMAGE_ATTACH_ERROR_BANNER_LABEL);
-      return true;
-    }
-    dispatchTasksUpdatedFn();
-    showNotificationBannerFn(TASK_IMAGE_ATTACH_SUCCESS_LABEL, {
+    await appendTaskNotesFilesFn(task.id, files);
+    showNotificationBannerFn(TASK_NOTES_PASTE_SUCCESS_LABEL, {
       autoHideMs: 2000
     });
-    return true;
   } catch (error) {
-    console.error("Failed to attach pasted task image to selected task.", error);
-    showAttachError(showNotificationBannerFn, TASK_IMAGE_ATTACH_ERROR_BANNER_LABEL);
-    return true;
+    console.error("Failed to paste files into task Notes.", error);
+    showAttachError(showNotificationBannerFn, TASK_NOTES_PASTE_ERROR_LABEL);
   }
+  return true;
 }
 
 async function processSelectedTaskLinkPaste({
@@ -213,7 +177,6 @@ async function processSelectedTaskLinkPaste({
     selectedTaskIds,
     getTaskByIdFn,
     showNotificationBannerFn,
-    singleSelectLabel: TASK_LINK_ATTACH_SINGLE_SELECT_BANNER_LABEL,
     errorLabel: TASK_LINK_ATTACH_ERROR_BANNER_LABEL
   });
   if (!task) {return true;}
@@ -235,12 +198,12 @@ async function processSelectedTaskLinkPaste({
   }
 }
 
-export function createSelectedTaskImagePasteController({
+export function createSelectedTaskPasteController({
   getSelectedTaskIdsFn = getSelectedTaskIds,
   getTaskByIdFn = getTaskById,
   showNotificationBannerFn = showNotificationBanner,
   showUndoBannerFn = showUndoBanner,
-  attachTaskImagesFn = attachTaskImages,
+  appendTaskNotesFilesFn = appendPastedTaskNotesFiles,
   getClipboardImageFilesFn = getClipboardImageFiles,
   getNavigatorClipboardImageFilesFn = getNavigatorClipboardImageFiles,
   saveTaskFn = saveTask,
@@ -248,25 +211,25 @@ export function createSelectedTaskImagePasteController({
 } = {}) {
   return {
     async handlePaste(event) {
-      if (isEditablePasteTarget(event?.target || null)) {return false;}
+      if (event?.defaultPrevented || isEditablePasteTarget(event?.target || null)) {return false;}
       const selectedTaskIds = getSelectedTaskIdsFn();
       if (!selectedTaskIds.length) {return false;}
 
-      const imageFiles = await resolveClipboardImageFiles({
+      const directFiles = getTaskNotesAttachmentFiles(event?.clipboardData)
+        .filter((file) => isImageAttachment(file) || getTaskAttachmentFileType(file));
+      const files = directFiles.length ? directFiles : await resolveClipboardImageFiles({
         clipboardData: event?.clipboardData,
         getClipboardImageFilesFn,
         getNavigatorClipboardImageFilesFn
       });
-      if (imageFiles.length) {
-        return processSelectedTaskImagePaste({
+      if (files.length) {
+        return processSelectedTaskNotesPaste({
           event,
           selectedTaskIds,
           getTaskByIdFn,
           showNotificationBannerFn,
-          attachTaskImagesFn,
-          getNavigatorClipboardImageFilesFn,
-          dispatchTasksUpdatedFn,
-          imageFiles
+          appendTaskNotesFilesFn,
+          files
         });
       }
 

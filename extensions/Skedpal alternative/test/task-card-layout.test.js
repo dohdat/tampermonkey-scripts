@@ -13,6 +13,13 @@ function readProjectFile(...segments) {
 }
 
 describe("task card layout styles", () => {
+  it("sizes the subtask chevron independently of its button", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.ok(
+      css.includes('[data-test-skedpal="task-collapse-btn"]>svg{width:var(--size-18px);height:var(--size-18px)}')
+    );
+  });
+
   it("hides reminder delete buttons on pointer devices until row hover or button focus", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.match(css, /@media \(hover:hover\)\{\s*:is\(\.task-reminder-edit-menu-row,\.task-reminder-value\):not\(:hover\)>\[data-test-skedpal="task-reminder-delete"\]:not\(:focus-visible\)\{opacity:0;pointer-events:none\}/);

@@ -443,6 +443,17 @@ describe("task modal layout", () => {
     assert.match(styles, /:is\(\.task-modal__actions,\.global-search-saved-filter-actions\) \.btn:focus-visible\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
   });
 
+  it("keeps native and custom dropdown items at regular weight", () => {
+    const styles = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(styles, /select:not\(\[multiple\],\[size\]\) option\{font-weight:normal\}/);
+    assert.match(styles, /:is\(\.priority-dropdown__option,\.calendar-guest-picker__option,\.task-subsection-search-option\)\s*\{[^}]*font-weight:normal/);
+    assert.match(styles, /\.priority-dropdown__option :is\(\.priority-dropdown__label,\.priority-dropdown__value\)\{font-weight:inherit\}/);
+    assert.match(styles, /\.task-bulk-edit-select-option\{[^}]*font-weight:normal/);
+    assert.match(styles, /\.task-bulk-edit-more-panel :is\(\.task-bulk-edit-select-option,\.task-bulk-edit-panel__footer-button\)\{[^}]*font-weight:normal/);
+    assert.match(styles, /\.calendar-range-menu \[aria-pressed="true"\],\.calendar-range-menu \[aria-expanded="true"\]\{background:var\(--dropdown-hover\)\}/);
+  });
+
   it("keeps inline task title editing controls aligned", () => {
     const styles = readProjectFile("styles", "tailwind.input.css").replace(/\r\n/g, "\n");
 

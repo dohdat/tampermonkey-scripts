@@ -186,6 +186,8 @@ describe("animation styles", () => {
     const css = readProjectFile("styles", "tailwind.css");
     assert.match(css, /\.calendar-event-title-link-text\{[^}]*text-decoration:none\}/);
     assert.match(css, /\.calendar-event--task \.calendar-event-title-link-text\{[^}]*color:var\(--color-lime-300\);text-decoration:underline/);
+    assert.match(css, /:where\(:root\[data-theme-mode=light\]\) \.calendar-event--task \.calendar-event-title-link-text\{color:var\(--color-green-800\);text-decoration-color:currentColor\}/);
+    assert.match(css, /:where\(:root\[data-theme-mode=light\]\) \.calendar-event--task \.calendar-event-title-link-text:hover\{text-decoration-thickness:var\(--size-2px\)\}/);
     assert.match(css, /\.calendar-event--selected\.calendar-event :is\([^)]*\.calendar-event-title-link-text[^)]*\)\{color:rgb\(var\(--calendar-selection-ink\)\);text-decoration-color:currentColor\}/);
   });
 
@@ -213,8 +215,6 @@ describe("animation styles", () => {
     assert.ok(css.includes(':root[data-theme-mode="dark"] :is(.calendar-event,.task-card-surface){--calendar-event-tint:20%}'));
     assert.match(css, /\.calendar-day-col>\.calendar-event:not\([^)]*\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
     assert.ok(css.includes(".calendar-event--google-color{filter:none}"));
-    const googlePastRule = ".calendar-event--past:where(.calendar-event--google-color){filter:saturate(.4) brightness(.78)}";
-    assert.ok(css.indexOf(googlePastRule) > css.indexOf(".calendar-event--google-color{filter:none}"));
     const darkGooglePastRule = [
       ':where(:root[data-theme-mode="dark"]) .calendar-event--past:where(.calendar-event--google-color){',
       "  --calendar-event-past-google-fill:color-mix(in srgb,var(--calendar-event-accent-color),var(--calendar-google-dark-surface));",
@@ -237,6 +237,15 @@ describe("animation styles", () => {
     assert.ok(!css.includes(".calendar-event--past{opacity:"));
     assert.ok(!css.includes(".calendar-event--future-start{opacity:"));
     assert.ok(css.includes("color:var(--calendar-event-foreground,var(--color-amber-300));cursor:pointer;touch-action:none"));
+  });
+
+  it("uses stronger light-mode task fills and fades past calendar events", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /:where\(:root\[data-theme-mode="light"\]\) \.calendar-event--task\{--calendar-event-tint:32%\}/);
+    assert.match(css, /:where\(:root\[data-theme-mode="light"\]\) \.calendar-event--past:not\(\.calendar-event--selected\)\{\s*--calendar-event-tint:8%;\s*filter:none;/);
+    assert.match(css, /:where\(:root\[data-theme-mode="light"\]\) \.calendar-event--past:where\(\.calendar-event--google-color\):not\(\.calendar-event--selected\)\{\s*background-color:color-mix\(in srgb,var\(--calendar-event-accent-color\) 36%,var\(--color-slate-800\)\)!important;/);
+    assert.match(css, /:where\(:root\[data-theme-mode="light"\]\) \.calendar-event--past:not\(\.calendar-event--selected\)\s+:is\(\.calendar-event-title,\.calendar-event-title-link-text,\.calendar-event-time\)\{color:var\(--color-slate-500\)\}/);
   });
 
   it("keeps reminder alert task cards from blinking", () => {

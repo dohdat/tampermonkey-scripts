@@ -16,6 +16,7 @@ export const themeColors = {
   green200: "#86efad",
   green500: "#22c55f",
   green600: "#16a34b",
+  green800: "#166534",
 
   emerald100: "#bbf7d1",
   emerald900: "#0a2416",
@@ -105,6 +106,7 @@ export const themeVars = {
   "--color-green-400": themeColors.green500,
   "--color-green-300": themeColors.green200,
   "--color-green-200": themeColors.green200,
+  "--color-green-800": themeColors.green800,
   "--color-green-500-rgb": "34, 197, 94",
   "--color-green-400-rgb": "34, 197, 94",
   "--color-green-300-rgb": "134, 239, 172",

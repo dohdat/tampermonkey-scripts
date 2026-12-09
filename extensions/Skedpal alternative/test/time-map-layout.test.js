@@ -29,6 +29,13 @@ describe("time map layout styles", () => {
     assert.ok(css.includes(".timemap-day-duplicate-picker__footer>.btn{min-inline-size:var(--space-7);transition:none}"));
   });
 
+  it("keeps the override day trash visible on the last stacked range", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+
+    assert.match(css, /\[data-timeline-stack\]:has\(> \.timemap-timeline-row \+ \.timemap-timeline-row\) :is\(\.timemap-block-drag-handle,\.timemap-block-remove:not\(\[data-day-remove\]\)\)\{visibility:hidden\}/);
+    assert.match(css, /\.timemap-timeline-row:not\(:last-child\) \[data-day-remove\]\{visibility:hidden\}/);
+  });
+
   it("uses the shared compact radius for timeline ranges and controls", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 

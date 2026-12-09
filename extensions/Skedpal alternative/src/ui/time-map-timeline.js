@@ -13,6 +13,7 @@ import {
   TIME_MAP_LABEL_HOURS,
   TIME_MAP_MINUTES_IN_DAY,
   TIME_MAP_MINUTE_STEP,
+  TIME_MAP_RANGE_COMMAND_LABELS,
   dragHandleIconSvg,
   favoriteIconSvg,
   titleOverridePencilIconSvg
@@ -297,10 +298,10 @@ export function createTimelineRow(
   const timeBlock = createTimeBlock(day, block, options);
   timeline.appendChild(timeBlock);
   const removeBtn = buildIconButton({
-    label: "Remove time range",
+    label: options.removeWholeDay ? TIME_MAP_RANGE_COMMAND_LABELS.removeDay : TIME_MAP_RANGE_COMMAND_LABELS.remove,
     preset: "delete",
     className: "timemap-block-remove",
-    dataset: { blockRemove: "true" },
+    dataset: { blockRemove: "true", ...(options.removeWholeDay && { dayRemove: "true" }) },
     testId: "timemap-block-remove",
     iconTestId: "timemap-block-remove-icon",
     labelTestId: "timemap-block-remove-label"
@@ -332,7 +333,8 @@ export function createTimeline(day, blocks, options = {}) {
   safeBlocks.forEach((block, index) => {
     timelineStack.appendChild(createTimelineRow(day, block, {
       rowActions: index === safeBlocks.length - 1 ? options.rowActions : null,
-      allowTitleOverride: Boolean(options.allowTitleOverride)
+      allowTitleOverride: Boolean(options.allowTitleOverride),
+      removeWholeDay: options.removeWholeDay
     }));
   });
   return timelineStack;

@@ -1552,7 +1552,8 @@ select:not([multiple],[size]) option{font-weight:normal}
 .timemap-timeline-row + .timemap-timeline-row .task-timemap-global-block{display:none}
 [data-timeline-stack]:has(> .timemap-timeline-row + .timemap-timeline-row) .timemap-timeline-row{pointer-events:none}
 [data-timeline-stack] :is(.timemap-block-range,.timemap-block-time-editor,.timemap-day-duplicate-picker){pointer-events:auto}
-[data-timeline-stack]:has(> .timemap-timeline-row + .timemap-timeline-row) :is(.timemap-block-drag-handle,.timemap-block-remove){visibility:hidden}
+[data-timeline-stack]:has(> .timemap-timeline-row + .timemap-timeline-row) :is(.timemap-block-drag-handle,.timemap-block-remove:not([data-day-remove])){visibility:hidden}
+.timemap-timeline-row:not(:last-child) [data-day-remove]{visibility:hidden}
 [data-timeline-stack]:has(> .timemap-timeline-row + .timemap-timeline-row) .timemap-block-range[data-block-compact="true"]{min-width:0;padding-inline:0}
 [data-timeline-stack] .timemap-block-label{min-width:0}
 [data-timeline-stack]:has(> .timemap-timeline-row + .timemap-timeline-row) .timemap-block-handle{top:0;bottom:0;width:min(var(--size-12px),25%)}

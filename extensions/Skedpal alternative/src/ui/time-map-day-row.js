@@ -189,7 +189,8 @@ function createDayBody(day, blocks, options = {}) {
   body.setAttribute("data-test-skedpal", "timemap-day-body");
   const timeline = createTimeline(day, blocks, {
     rowActions: [...createDayActions(day).children],
-    allowTitleOverride: Boolean(options.allowTitleOverride)
+    allowTitleOverride: Boolean(options.allowTitleOverride),
+    removeWholeDay: options.removeWholeDay
   });
   body.appendChild(timeline);
   body.appendChild(createTimeMapRangePicker());
@@ -213,6 +214,9 @@ export function createTimeMapDayRow(day, blocks = [], options = {}) {
   row.dataset.dayRow = String(day);
   if (options.allowTitleOverride) {
     row.dataset.allowTitleOverride = "true";
+  }
+  if (options.removeWholeDay) {
+    row.dataset.removeWholeDay = "true";
   }
   row.className = "timemap-day-row";
   row.setAttribute("data-test-skedpal", "timemap-day-row");

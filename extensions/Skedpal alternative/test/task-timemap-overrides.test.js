@@ -237,13 +237,11 @@ describe("task TimeMap overrides UI", () => {
     const addButton = rows.querySelector("[data-block-add]");
     rows._handlers.click({ target: addButton, currentTarget: rows });
     const firstDayRow = rows.querySelector("[data-day-row]");
-    const beforeRemoveCount = firstDayRow.querySelectorAll("[data-test-skedpal='timemap-timeline-row']").length;
-    const removeButton = firstDayRow.querySelector("[data-block-remove]");
+    const timelineRows = firstDayRow.querySelectorAll("[data-test-skedpal='timemap-timeline-row']");
+    assert.strictEqual(timelineRows.length, 2);
+    const removeButton = timelineRows.at(-1).querySelector("[data-day-remove]");
     rows._handlers.click({ target: removeButton, currentTarget: rows });
-    assert.strictEqual(
-      firstDayRow.querySelectorAll("[data-test-skedpal='timemap-timeline-row']").length,
-      beforeRemoveCount - 1
-    );
+    assert.ok(!rows.querySelector('[data-day-row="0"]'));
     const duplicateButton = rows.querySelector("[data-day-duplicate]");
     rows._handlers.click({ target: duplicateButton, currentTarget: rows });
     elements.get("task-timemap-override-reset")._handlers.click();
@@ -855,34 +853,18 @@ describe("task TimeMap overrides UI", () => {
     cleanup();
   });
 
-  it("makes removed override days available in the day chips", async () => {
+  it("clears every range on the selected day and saves the other days", async () => {
     const { dayOptions, domRefs } = await import("../src/ui/constants.js");
     const { state } = await import("../src/ui/state/page-state.js");
     const { renderTaskTimeMapOptions } = await import("../src/ui/time-maps.js");
     const {
       initTaskTimeMapOverrides,
-      renderTaskTimeMapOverrides
+      collectTaskTimeMapOverrides
     } = await import("../src/ui/tasks/task-timemap-overrides.js");
     domRefs.taskTimeMapOptions = elements.get("task-timemap-options");
-    state.tasksTimeMapsCache = [{
-      id: "tm-all-days",
-      name: "All days",
-      color: "#84cc16",
-      rules: dayOptions.map((day) => ({
-        day: day.value,
-        startTime: "07:00",
-        endTime: "23:00"
-      }))
-    }];
-    renderTaskTimeMapOverrides({
-      "tm-all-days": {
-        rules: dayOptions.map((day) => ({
-          day: day.value,
-          startTime: "07:00",
-          endTime: "23:00"
-        }))
-      }
-    });
+    const rules = dayOptions.map(({ value: day }) => ({ day, startTime: "07:00", endTime: "12:00" }));
+    rules.push({ day: 1, startTime: "20:00", endTime: "23:00" });
+    state.tasksTimeMapsCache = [{ id: "tm-all-days", name: "All days", rules }];
     renderTaskTimeMapOptions(state.tasksTimeMapsCache, ["tm-all-days"]);
     const cleanup = initTaskTimeMapOverrides();
 
@@ -898,13 +880,19 @@ describe("task TimeMap overrides UI", () => {
 
     const rows = elements.get("task-timemap-override-day-rows");
     const removedDayRow = rows.querySelector("[data-day-row=\"1\"]");
-    const removeButton = removedDayRow.querySelector("[data-block-remove]");
+    assert.strictEqual(removedDayRow.querySelectorAll("[data-block]").length, 2);
+    const removeButton = removedDayRow.querySelectorAll("[data-day-remove]").at(-1);
+    assert.strictEqual(removeButton.getAttribute("aria-label"), "Remove all time ranges for this day");
     rows._handlers.click({ target: removeButton, currentTarget: rows });
 
     const mondayChip = dayChips.children.find((chip) => chip.dataset.dayValue === "1");
     assert.ok(!rows.querySelector("[data-day-row=\"1\"]"));
     assert.strictEqual(mondayChip.disabled, false);
     assert.strictEqual(mondayChip.attributes["aria-pressed"], "false");
+    await elements.get("task-timemap-override-save")._handlers.click();
+    assert.deepStrictEqual(collectTaskTimeMapOverrides(["tm-all-days"]), {
+      "tm-all-days": { rules: rules.filter(({ day }) => day !== 1) }
+    });
     cleanup();
   });
 

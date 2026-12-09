@@ -240,7 +240,7 @@ function openOverrideModal(timeMapId, context = "task", options = {}) {
   nodes.rows.dataset.linkOverrideBaseTaskLinks = getActiveOverrideTaskLinks();
   nodes.rows.dataset.notesOverrideBaseTaskNotes = getActiveOverrideTaskNotes();
   syncOverrideTimelineHeader();
-  renderDayRows(nodes.rows, getEditableRules(timeMap), { allowTitleOverride: true });
+  renderDayRows(nodes.rows, getEditableRules(timeMap), { allowTitleOverride: true, removeWholeDay: true });
   syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
   showTimeMapModal(nodes.modal, nodes.panel);
   return true;
@@ -437,7 +437,7 @@ function duplicateOverrideRules(dayRow, selectedDays, rows, timeMap) {
     collectTimeMapRules
   );
   if (!duplicated.length) {return false;}
-  renderDayRows(rows, duplicated, { allowTitleOverride: true });
+  renderDayRows(rows, duplicated, { allowTitleOverride: true, removeWholeDay: true });
   syncOverrideRows(rows, getOverrideNodes().dayChips, timeMap);
   return true;
 }
@@ -457,7 +457,7 @@ function handleOverrideDayChipsClick(event) {
     syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
     return;
   }
-  nodes.rows.appendChild(createTimeMapDayRow(day, [], { allowTitleOverride: true }));
+  nodes.rows.appendChild(createTimeMapDayRow(day, [], { allowTitleOverride: true, removeWholeDay: true }));
   sortTimeMapDayRows(nodes.rows);
   syncOverrideRows(nodes.rows, nodes.dayChips, timeMap);
 }

@@ -25,6 +25,11 @@ describe("task card layout styles", () => {
     assert.match(css, /@media \(hover:hover\)\{\s*:is\(\.task-reminder-edit-menu-row,\.task-reminder-value\):not\(:hover\)>\[data-test-skedpal="task-reminder-delete"\]:not\(:focus-visible\)\{opacity:0;pointer-events:none\}/);
   });
 
+  it("keeps the task title start aligned when hover actions take up space", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.task-title-main>\.task-complete-btn\{flex-shrink:0\}/);
+  });
+
   it("truncates long task titles and keeps the task row on one line in tasks view", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(

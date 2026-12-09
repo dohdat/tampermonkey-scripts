@@ -93,7 +93,7 @@ describe("task card layout styles", () => {
       css.includes("#task-list .task-card-shell.sortable-selected>.task-drag-handle{opacity:.92;pointer-events:auto;color:var(--color-lime-300)}")
     );
     assert.ok(
-      css.includes(".task-drag-handle__dot{display:block;width:var(--size-6px);height:var(--size-6px);border-radius:var(--radius-ui-pill);background:currentColor;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55)}")
+      css.includes(".task-drag-handle__dot{display:block;width:var(--size-6px);height:var(--size-6px);border-radius:var(--radius-ui-pill);background:radial-gradient(circle closest-side,currentColor calc(100% - var(--size-1px) / 2),transparent);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55)}")
     );
     assert.ok(
       css.includes(".title-icon-btn.task-drag-handle[data-task-drag-handle],.title-icon-btn[data-subsection-drag-handle][data-zoom-subsection]{cursor:pointer!important}")

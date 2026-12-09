@@ -1881,7 +1881,8 @@ select:not([multiple],[size]) option{font-weight:normal}
 .task-drag-handle:hover:not(:where([data-task-hover-suppressed] *)){background:transparent!important;color:var(--color-lime-300)}
 #task-list .task-card-shell:not(.sortable-selected,.task-card--dragging,.sortable-drag)>.task-drag-handle{color:var(--color-slate-400)}
 #task-list .task-card-shell.sortable-selected>.task-drag-handle{opacity:.92;pointer-events:auto;color:var(--color-lime-300)}
-.task-drag-handle__dot{display:block;width:var(--size-6px);height:var(--size-6px);border-radius:var(--radius-ui-pill);background:currentColor;box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55)}
+/* Soften the circle edge so fractional display scaling does not make adjacent dots look different sizes. */
+.task-drag-handle__dot{display:block;width:var(--size-6px);height:var(--size-6px);border-radius:var(--radius-ui-pill);background:radial-gradient(circle closest-side,currentColor calc(100% - var(--size-1px) / 2),transparent);box-shadow:0 0 0 var(--size-1px) rgba(var(--color-slate-950-rgb),.55)}
 .task-drag-handle:focus-visible .task-drag-handle__dot{box-shadow:0 0 0 var(--size-2px) rgba(var(--color-slate-950-rgb),.7),0 0 0 var(--size-4px) rgba(var(--color-lime-400-rgb),.28)}
 .task-title-row{position:relative;display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:var(--space-0-3);min-width:0;padding-left:0;margin-left:0}
 .task-title-row--editing{flex-wrap:nowrap;align-items:center}

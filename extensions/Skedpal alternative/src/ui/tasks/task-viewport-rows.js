@@ -2,6 +2,7 @@ import {
   TASK_VIEWPORT_IDLE_MS,
   TASK_VIEWPORT_ROW_BATCH_SIZE,
   TASK_VIEWPORT_ROW_BUFFER_PX,
+  TASK_VIEWPORT_VISITED_ROW_LIMIT,
   TASK_VIRTUALIZATION_THRESHOLD,
   TWO
 } from "../constants.js";
@@ -58,9 +59,8 @@ function releaseTaskViewportRow(card, row, height) {
   row.mounted = false;
 }
 
-function releaseRows(queued, limit = 0) {
-  if (state.draggingTaskId || queued.size <= limit) {return;}
-  const releases = [];
+function collectRowReleases(releases, queued, limit) {
+  if (queued.size <= limit) {return;}
   for (const card of queued) {
     queued.delete(card);
     const row = rows.get(card);
@@ -72,13 +72,20 @@ function releaseRows(queued, limit = 0) {
     }
     if (queued.size === limit) {break;}
   }
+}
+
+function releaseOffscreenRows(visitedLimit, prefetchLimit = 0) {
+  if (state.draggingTaskId) {return;}
+  const releases = [];
+  collectRowReleases(releases, pending, visitedLimit);
+  collectRowReleases(releases, prefetched, prefetchLimit);
   releases.forEach(({ card, row, height }) => releaseTaskViewportRow(card, row, height));
 }
 
 function scheduleViewportCleanup() {
   clearTimeout(idleTimer);
-  if (pending.size || prefetched.size) {
-    idleTimer = setTimeout(flushTaskViewportRows, TASK_VIEWPORT_IDLE_MS);
+  if (pending.size > TASK_VIEWPORT_VISITED_ROW_LIMIT || prefetched.size) {
+    idleTimer = setTimeout(() => releaseOffscreenRows(TASK_VIEWPORT_VISITED_ROW_LIMIT), TASK_VIEWPORT_IDLE_MS);
   }
 }
 
@@ -106,7 +113,8 @@ function mountViewportBatch({ target, rootBounds, boundingClientRect }) {
   const siblingKey = towardBottom ? "nextElementSibling" : "previousElementSibling";
   let sibling = target[siblingKey];
   // Prepare nearby siblings together so consecutive scroll frames can reuse their markup.
-  for (let index = 0; sibling && index < TASK_VIEWPORT_ROW_BATCH_SIZE; index++) {
+  for (let index = 0; sibling && index < TASK_VIEWPORT_ROW_BATCH_SIZE &&
+    prefetched.size < TASK_VIEWPORT_ROW_BATCH_SIZE * TWO; index++) {
     const row = rows.get(sibling);
     if (!row) {break;}
     prefetchRow(sibling, row);
@@ -130,12 +138,10 @@ function handleViewportEntries(entries) {
       pending.add(target);
     }
   }
-  if (entering.length) {
-    // Apply departures with arrivals to avoid restyling on both sets of scroll frames.
-    releaseRows(pending);
-    entering.forEach(mountViewportBatch);
-    releaseRows(prefetched, TASK_VIEWPORT_ROW_BATCH_SIZE * TWO);
-  }
+  // Keep recently visited rows ready for reverse scrolling. Measure evictions before writing to the DOM.
+  releaseOffscreenRows(TASK_VIEWPORT_VISITED_ROW_LIMIT,
+    entering.length ? TASK_VIEWPORT_ROW_BATCH_SIZE : TASK_VIEWPORT_ROW_BATCH_SIZE * TWO);
+  entering.forEach(mountViewportBatch);
   scheduleViewportCleanup();
 }
 
@@ -177,8 +183,7 @@ export function restoreTaskViewportRows(scrollTop) {
 
 export function flushTaskViewportRows() {
   clearTimeout(idleTimer);
-  releaseRows(pending);
-  releaseRows(prefetched);
+  releaseOffscreenRows(0);
 }
 
 export function destroyTaskViewportRows() {

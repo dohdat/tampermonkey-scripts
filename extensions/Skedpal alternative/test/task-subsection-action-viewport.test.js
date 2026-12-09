@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "mocha";
 
-it("keeps offscreen subsection actions lightweight and preserves keyboard focus", async () => {
+it("mounts subsection actions once and keeps them available for keyboard focus and reverse scrolling", async () => {
   const previousDocument = globalThis.document;
   const previousObserver = globalThis.IntersectionObserver;
   globalThis.document = { getElementById: () => null, querySelectorAll: () => [] };
@@ -11,10 +11,12 @@ it("keeps offscreen subsection actions lightweight and preserves keyboard focus"
   const listeners = new Map();
   let update;
   let watched;
+  let unwatched;
   let disconnected = false;
   globalThis.IntersectionObserver = class {
     constructor(callback) { update = callback; }
     observe(target) { watched = target; }
+    unobserve(target) { unwatched = target; }
     disconnect() { disconnected = true; }
   };
   domRefs.taskList = {
@@ -26,10 +28,9 @@ it("keeps offscreen subsection actions lightweight and preserves keyboard focus"
   };
   const button = { closest: () => title };
   const ownerDocument = {
-    activeElement: null,
     createElement: (tag) => ({ tag, setAttribute() {} })
   };
-  const title = { ownerDocument, contains: (node) => node === button };
+  const title = { ownerDocument };
   const actions = { replaceChildren(...children) { this.children = children; } };
   let buildCount = 0;
   try {
@@ -39,20 +40,16 @@ it("keeps offscreen subsection actions lightweight and preserves keyboard focus"
     assert.ok(actions.children.every(({ tag }) => tag === "span"));
     assert.strictEqual(buildCount, 0);
 
-    update([{ target: title, isIntersecting: true }]);
-    assert.deepStrictEqual(actions.children, [button]);
-    ownerDocument.activeElement = button;
     update([{ target: title, isIntersecting: false }]);
-    assert.deepStrictEqual(actions.children, [button]);
-    ownerDocument.activeElement = null;
-    listeners.get("focusout")({ target: button, relatedTarget: null });
     assert.strictEqual(actions.children.length, 6);
 
     listeners.get("focusin")({ target: button });
     assert.deepStrictEqual(actions.children, [button]);
-    assert.strictEqual(buildCount, 2);
-    listeners.get("focusout")({ target: button, relatedTarget: button });
+    assert.strictEqual(unwatched, title);
+    update([{ target: title, isIntersecting: false }]);
+    update([{ target: title, isIntersecting: true }]);
     assert.deepStrictEqual(actions.children, [button]);
+    assert.strictEqual(buildCount, 1);
   } finally {
     destroySubsectionActionViewport();
     domRefs.taskList = previousTaskList;

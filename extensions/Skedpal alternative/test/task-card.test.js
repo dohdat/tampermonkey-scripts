@@ -127,7 +127,8 @@ const {
   EXTERNAL_CALENDAR_TIMEMAP_PREFIX,
   reminderIconSvg,
   SUBSECTION_HOLD_UNTIL_RELEASE,
-  TASK_DEADLINE_NOTIFICATION_SOURCE
+  TASK_DEADLINE_NOTIFICATION_SOURCE,
+  TASK_VIEWPORT_VISITED_ROW_LIMIT
 } = await import("../src/ui/constants.js");
 const { themeColors } = await import("../src/ui/theme.js");
 const { formatCalendarEventDateTime } = await import("../src/ui/calendar-event-formatting.js");
@@ -289,7 +290,7 @@ describe("task card", () => {
     }
   });
 
-  it("mounts upcoming sibling rows together and reclaims offscreen rows after scrolling pauses", () => {
+  it("retains visited rows and reclaims unused prefetches after scrolling pauses", () => {
     const originalObserver = globalThis.IntersectionObserver;
     const { setTimeout: originalSetTimeout, clearTimeout: originalClearTimeout } = globalThis;
     const tasks = ["first", "second", "third"].map((id) => ({ id, title: id, durationMin: 15 }));
@@ -318,19 +319,23 @@ describe("task card", () => {
       notify([{ target: first, isIntersecting: true, rootBounds: { top: 0, height: 100 },
         boundingClientRect: { top: 80, height: 40 } }]);
       const prefetchedHeader = findByTestAttr(second, "task-title-row");
+      const firstHeader = findByTestAttr(first, "task-title-row");
       assert.ok(prefetchedHeader);
+      assert.ok(firstHeader);
       assert.ok(findByTestAttr(third, "task-title-row"));
 
       notify([{ target: first, isIntersecting: false }, { target: second, isIntersecting: true }]);
       assert.ok(findByTestAttr(first, "task-title-row"));
       assert.strictEqual(findByTestAttr(second, "task-title-row"), prefetchedHeader);
       cleanup();
-      assert.strictEqual(findByTestAttr(first, "task-title-row"), null);
+      assert.strictEqual(findByTestAttr(first, "task-title-row"), firstHeader);
       assert.strictEqual(findByTestAttr(second, "task-title-row"), prefetchedHeader);
       assert.strictEqual(findByTestAttr(third, "task-title-row"), null);
       assert.strictEqual(third.children[0].style.minHeight, "40px");
 
-      notify([{ target: second, isIntersecting: false }]);
+      notify([{ target: first, isIntersecting: true }]);
+      assert.strictEqual(findByTestAttr(first, "task-title-row"), firstHeader);
+
       destroyTaskViewportRows();
       assert.strictEqual(cleanup, undefined);
     } finally {
@@ -338,6 +343,43 @@ describe("task card", () => {
       globalThis.IntersectionObserver = originalObserver;
       globalThis.setTimeout = originalSetTimeout;
       globalThis.clearTimeout = originalClearTimeout;
+    }
+  });
+
+  it("evicts older offscreen rows once the visited row limit is exceeded", () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    let notify;
+    globalThis.IntersectionObserver = class {
+      constructor(callback) {notify = callback;}
+      observe() {}
+      disconnect() {}
+    };
+    const tasks = Array.from({ length: TASK_VIEWPORT_VISITED_ROW_LIMIT + 2 }, (_, index) => ({
+      id: `visited-${index}`, title: `Task ${index}`, durationMin: 15
+    }));
+    const context = {
+      tasks, timeMapById: new Map(), computeTotalDuration: () => 15, getTaskDepthById: () => 0
+    };
+    try {
+      const cards = tasks.map((task) => {
+        const card = buildTaskViewportRow(task, context);
+        card.isConnected = true;
+        card.matches = () => false;
+        return card;
+      });
+      cards[0].matches = () => true;
+      for (const card of cards) {
+        notify([{ target: card, isIntersecting: true }]);
+        notify([{ target: card, isIntersecting: false, boundingClientRect: { height: 40 } }]);
+      }
+      assert.ok(findByTestAttr(cards[0], "task-title-row"));
+      assert.strictEqual(cards[1].dataset.taskViewportPlaceholder, "true");
+      assert.strictEqual(cards[1].children[0].style.minHeight, "40px");
+      assert.ok(findByTestAttr(cards[2], "task-title-row"));
+      assert.ok(findByTestAttr(cards.at(-1), "task-title-row"));
+    } finally {
+      destroyTaskViewportRows();
+      globalThis.IntersectionObserver = originalObserver;
     }
   });
 
@@ -369,6 +411,67 @@ describe("task card", () => {
     } finally {
       cleanup();
     }
+    assert.deepStrictEqual(root.listeners, {});
+  });
+
+  it("defers wheel-driven hover changes and restores actions after scrolling or pointer movement", () => {
+    const root = new FakeElement();
+    const tasks = ["start", "under-pointer", "focused"].map((id) => ({ id, title: id, durationMin: 15 }));
+    const titles = tasks.map(task => {
+      const card = renderTaskCard(task, {
+        tasks, timeMapById: new Map(), computeTotalDuration: () => 15,
+        deferTitleActions: true, collapsedTasks: new Set(), expandedTaskDetails: new Set(), getTaskDepthById: () => 0
+      });
+      const title = findByTestAttr(card, "task-title-row");
+      title.closest = selector => {
+        if (selector === "#task-list") {return root;}
+        return selector.includes("task-title-row") ? title : card;
+      };
+      title.contains = () => false;
+      title.matches = () => false;
+      return title;
+    });
+    const [start, underPointer, focused] = titles;
+    const getActions = (title) => findByTestAttr(title, "task-title-hover-actions");
+    const { setTimeout: originalSetTimeout, clearTimeout: originalClearTimeout } = globalThis;
+    let timer;
+    globalThis.setTimeout = callback => {timer = callback; return 1;};
+    globalThis.clearTimeout = () => {timer = undefined;};
+    root.elementFromPoint = () => underPointer;
+    const cleanup = initTaskTitleActions(root);
+    const point = { clientX: 120, clientY: 180 };
+    try {
+      root.dispatchEvent({ type: "pointerover", target: start });
+      const actions = getActions(start);
+      assert.ok(actions);
+      actions.remove = () => findByTestAttr(start, "task-title-actions").replaceChildren();
+
+      root.dispatchEvent({ type: "wheel", target: start, deltaY: 24, ...point });
+      root.dispatchEvent({ type: "pointerout", target: start, relatedTarget: underPointer });
+      root.dispatchEvent({ type: "pointerover", target: underPointer, relatedTarget: start, ...point });
+      root.dispatchEvent({ type: "pointermove", target: underPointer, movementX: 0, movementY: 0 });
+      assert.strictEqual(getActions(start), actions);
+      assert.strictEqual(getActions(underPointer), null);
+
+      root.dispatchEvent({ type: "focusin", target: focused });
+      assert.ok(getActions(focused));
+      root.dispatchEvent({ type: "scroll" });
+      timer();
+      assert.strictEqual(getActions(start), null);
+      assert.ok(getActions(underPointer));
+
+      root.dispatchEvent({ type: "wheel", target: underPointer, deltaY: 24, ...point });
+      root.dispatchEvent({ type: "pointermove", target: start, movementX: 3, movementY: 0 });
+      assert.ok(getActions(start));
+      assert.strictEqual(timer, undefined);
+      root.dispatchEvent({ type: "wheel", target: start, deltaY: 24, ...point });
+      assert.ok(timer);
+    } finally {
+      cleanup();
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+    }
+    assert.strictEqual(timer, undefined);
     assert.deepStrictEqual(root.listeners, {});
   });
 

@@ -244,29 +244,30 @@ export function getMissedTaskRows(
   tasks = [],
   settings = state.settingsCache,
   now = new Date(),
-  timeMaps = state.tasksTimeMapsCache
+  timeMaps = state.tasksTimeMapsCache,
+  { candidateTasks = tasks, firstOccurrenceUnscheduled } = {}
 ) {
-  const firstOccurrenceUnscheduled = buildFirstOccurrenceUnscheduledMaps(
+  const unscheduled = firstOccurrenceUnscheduled || buildFirstOccurrenceUnscheduledMaps(
     tasks,
     settings,
     now,
     timeMaps
   );
-  const tasksWithMetrics = (tasks || []).map((task) => {
+  const parentIds = new Set(
+    (tasks || []).filter((task) => task.subtaskParentId).map((task) => task.subtaskParentId)
+  );
+  const nextChildByParent = buildSequentialSingleNextChildMap(tasks, now);
+  const tasksWithMetrics = (candidateTasks || []).map((task) => {
     const metrics = buildTaskReportMetrics(task, now, settings, tasks, timeMaps);
     return {
       ...task,
-      firstOccurrenceUnscheduled: firstOccurrenceUnscheduled.unscheduledById.has(task.id),
+      firstOccurrenceUnscheduled: unscheduled.unscheduledById.has(task.id),
       firstOccurrenceUnscheduledOccurrenceDate:
-        firstOccurrenceUnscheduled.unscheduledOccurrenceDateById.get(task.id) || null,
+        unscheduled.unscheduledOccurrenceDateById.get(task.id) || null,
       expectedCount: metrics.expectedCount,
       missedLastRun: metrics.missedLastRun
     };
   });
-  const parentIds = new Set(
-    tasksWithMetrics.filter((task) => task.subtaskParentId).map((task) => task.subtaskParentId)
-  );
-  const nextChildByParent = buildSequentialSingleNextChildMap(tasksWithMetrics, now);
   return tasksWithMetrics
     .filter((task) => shouldIncludeMissedTask(task, parentIds, nextChildByParent, now))
     .map((task) => {

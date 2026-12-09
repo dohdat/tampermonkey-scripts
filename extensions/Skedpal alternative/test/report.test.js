@@ -190,6 +190,25 @@ describe("report", () => {
     assert.strictEqual(rows[0].missedLastRun, 4);
   });
 
+  it("limits missed rows to the requested tasks while still checking the full hierarchy", () => {
+    const parent = { id: "parent", scheduleStatus: "unscheduled", missedCount: 1 };
+    const child = { id: "child", subtaskParentId: "parent", scheduleStatus: "unscheduled", missedCount: 1 };
+    const other = { id: "other", scheduleStatus: "unscheduled", missedCount: 1 };
+    const tasks = [parent, child, other];
+    const now = new Date(2026, 7, 16);
+    const allRows = getMissedTaskRows(tasks, {}, now, []);
+
+    assert.deepStrictEqual(allRows.map((row) => row.id).sort(), ["child", "other"]);
+    assert.deepStrictEqual(
+      getMissedTaskRows(tasks, {}, now, [], { candidateTasks: [parent] }),
+      []
+    );
+    assert.deepStrictEqual(
+      getMissedTaskRows(tasks, {}, now, [], { candidateTasks: [child] }),
+      allRows.filter((row) => row.id === child.id)
+    );
+  });
+
   it("does not report pending partial work as missed", () => {
     const tasks = [{
       id: "partially-completed-task",

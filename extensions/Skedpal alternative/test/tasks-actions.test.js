@@ -1131,12 +1131,21 @@ describe("tasks actions", () => {
     assert.strictEqual(values.suppressMissedRepeatNotifications, false);
   });
 
-  it("loads tasks and refreshes timemap-related views", async () => {
+  it("starts task and TimeMap reads before settings are ready and renders after settings load", async () => {
     const calls = [];
-    const tasks = await loadTasks({
+    const settings = Promise.withResolvers();
+    const loading = loadTasks({
+      settingsReady: settings.promise,
+      reloadTimeMaps: true,
       renderTimeMapList: true,
-      getAllTasksFn: async () => [{ id: "task-1" }],
-      getAllTimeMapsFn: async () => [{ id: "tm-1", days: [1], startTime: "09:00", endTime: "10:00" }],
+      getAllTasksFn: async () => {
+        calls.push("read-tasks");
+        return [{ id: "task-1" }];
+      },
+      getAllTimeMapsFn: async () => {
+        calls.push("read-timemaps");
+        return [{ id: "tm-1", days: [1], startTime: "09:00", endTime: "10:00" }];
+      },
       ensureTaskIdsFn: async (loadedTasks) => loadedTasks,
       migrateSectionsAndTasksFn: async (loadedTasks) => ({
         tasks: loadedTasks.map((task) => ({ ...task, title: "Loaded" })),
@@ -1155,11 +1164,17 @@ describe("tasks actions", () => {
       syncNotificationToggleStateFn: () => calls.push("sync-notifications")
     });
 
+    await Promise.resolve();
+    assert.deepStrictEqual(calls, ["read-tasks", "read-timemaps"]);
+    settings.resolve();
+    const tasks = await loading;
     assert.deepStrictEqual(tasks, [{ id: "task-1", title: "Loaded" }]);
     assert.strictEqual(state.settingsCache.defaultTimeMapId, "tm-1");
     assert.strictEqual(state.tasksCache[0].title, "Loaded");
     assert.strictEqual(state.tasksTimeMapsCache[0].id, "tm-1");
     assert.deepStrictEqual(calls, [
+      "read-tasks",
+      "read-timemaps",
       "ensure-defaults",
       "render-sections",
       "render-favorites",

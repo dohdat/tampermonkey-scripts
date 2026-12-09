@@ -26,6 +26,7 @@ class FakeElement {
       }
     });
     Object.defineProperty(this, "innerHTML", {
+      configurable: true,
       enumerable: true,
       get: () => this._innerHTML,
       set: (value) => {
@@ -470,6 +471,7 @@ describe("navigation", () => {
     navigation.switchView("tasks");
 
     assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.tasksView.dataset.viewAnimation, "none");
     assert.strictEqual(refs.calendarView.classList.contains("hidden"), true);
     assert.strictEqual(refs.appShell.dataset.activeView, "tasks");
     assert.strictEqual(refs.tasksButton.classList.contains("is-active"), true);
@@ -479,6 +481,16 @@ describe("navigation", () => {
     assert.strictEqual(refs.calendarViewDayOnly.classList.contains("hidden"), true);
     assert.deepStrictEqual(scrollCalls, [{ top: 0, left: 0, behavior: "auto" }]);
     assert.strictEqual(windowStub.location.href, "https://example.test/?view=tasks");
+  });
+
+  it("restores the standard Tasks entry animation when returning from another workspace", () => {
+    const refs = setupNavDom("calendar");
+
+    navigation.switchView("tasks");
+    navigation.switchView("settings");
+    navigation.switchView("tasks");
+
+    assert.strictEqual(refs.tasksView.dataset.viewAnimation, undefined);
   });
 
   it("dismisses the calendar event modal before switching views", () => {
@@ -909,6 +921,45 @@ describe("navigation", () => {
     assert.deepEqual(state.navStack, [filter]);
   });
 
+  it("keeps the mounted list when reopening the same favorite subsection", () => {
+    setupNavDom("tasks");
+    const filter = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };
+    const rendered = new FakeElement("div");
+    taskListElement.appendChild(rendered);
+    state.zoomFilter = filter;
+    state.tasksViewRenderSignature = buildTaskViewRenderSignature();
+    const historyCount = historyCalls.length;
+
+    navigation.navigateToZoomFilter({ ...filter }, { deferRender: false });
+
+    assert.equal(taskListElement.children[0], rendered);
+    assert.equal(historyCalls.length, historyCount);
+  });
+
+  it("renders only the latest favorite when two subsection jumps arrive before the next frame", () => {
+    setupNavDom("tasks");
+    const first = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };
+    const second = { ...first, subsectionId: "sub-2" };
+    const rendered = new FakeElement("div");
+    taskListElement.appendChild(rendered);
+    const frames = [];
+    const previousRaf = global.requestAnimationFrame;
+    global.requestAnimationFrame = (callback) => frames.push(callback);
+
+    try {
+      navigation.navigateToZoomFilter(first, { deferRender: true });
+      navigation.navigateToZoomFilter(second, { deferRender: true });
+
+      frames.shift()();
+      assert.equal(taskListElement.children[0], rendered);
+      frames.shift()();
+      assert.notEqual(taskListElement.children[0], rendered);
+      assert.deepEqual(state.navStack, [first, second]);
+    } finally {
+      global.requestAnimationFrame = previousRaf;
+    }
+  });
+
   it("returns directly to the previous Calendar position on Back after task zoom", () => {
     const refs = setupNavDom("tasks");
     const subsection = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };
@@ -1247,6 +1298,47 @@ describe("navigation", () => {
     assert.strictEqual(refs.settingsView.classList.contains("hidden"), false);
     assert.strictEqual(refs.reportView.classList.contains("hidden"), true);
     assert.ok(refs.navBreadcrumb.childElementCount > 0);
+  });
+
+  it("rebuilds released Tasks once with the history entry's zoom already applied", () => {
+    const refs = setupNavDom("calendar");
+    const filter = { type: "subsection", sectionId: "section-1", subsectionId: "sub-1" };
+    const original = Object.getOwnPropertyDescriptor(taskListElement, "innerHTML");
+    const renders = [];
+    Object.defineProperty(taskListElement, "innerHTML", {
+      ...original,
+      set(value) {
+        if (value === "") {renders.push(state.zoomFilter);}
+        original.set.call(this, value);
+      }
+    });
+    state.tasksViewNeedsRender = true;
+    windowStub.location.href = "https://example.test/?view=tasks&zoom=subsection%3Asection-1%3Asub-1";
+
+    try {
+      navigation.applyNavigationFromUrl();
+
+      assert.deepStrictEqual(renders, [filter]);
+      assert.deepStrictEqual(state.zoomFilter, filter);
+      assert.strictEqual(refs.appShell.dataset.activeView, "tasks");
+      assert.strictEqual(state.tasksViewNeedsRender, false);
+      assert.deepStrictEqual(historyCalls, []);
+    } finally {
+      Object.defineProperty(taskListElement, "innerHTML", original);
+    }
+  });
+
+  it("reuses a retained unfiltered task list when restoring its history entry", () => {
+    setupNavDom("calendar");
+    const retained = new FakeElement("div");
+    taskListElement.appendChild(retained);
+    state.tasksViewRenderSignature = buildTaskViewRenderSignature();
+
+    navigation.applyNavigationFromUrl();
+
+    assert.ok(taskListElement.children[0] === retained, "expected the retained list to keep its original DOM");
+    assert.strictEqual(state.zoomFilter, null);
+    assert.deepStrictEqual(historyCalls, []);
   });
 
   it("focuses the current time when a Calendar history entry has no stored scroll position", () => {

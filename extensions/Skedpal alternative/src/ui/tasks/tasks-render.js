@@ -21,7 +21,7 @@ import {
 } from "./task-render-indexes.js";
 import { buildTaskRenderModel } from "./task-render-model.js";
 import { prewarmTaskRenderMeasurements } from "./task-render-prewarm.js";
-import { prepareTaskViewportRefresh, restoreTaskViewportRows } from "./task-viewport-rows.js";
+import { mountVisibleTaskViewportRows, prepareTaskViewportRefresh, restoreTaskViewportRows } from "./task-viewport-rows.js";
 import { drainTaskDetailCleanupMap, renderWithPreservedTaskNotes } from "./task-card-details-panel.js";
 import {
   buildCollapsedSubsectionTaskCount,
@@ -605,6 +605,9 @@ function renderTaskList(model, scrollTop) {
     renderBatch: (batch) => renderSectionBatch(batch, model.context, sectionRenderOptions),
     onComplete: () => finalizeSectionRender(renderToken, scrollTop, focusedTaskId)
   });
+  if (state.zoomFilter?.type === "subsection" && !Number.isFinite(scrollTop)) {
+    mountVisibleTaskViewportRows();
+  }
 }
 
 export function renderTasks(tasks, timeMaps, { preserveNotes = false } = {}) {

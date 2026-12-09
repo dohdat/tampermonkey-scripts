@@ -220,6 +220,12 @@ describe("task card layout styles", () => {
     assert.match(notesBody, /background:color-mix\(in srgb,var\(--color-slate-950\) 78%,var\(--color-slate-800\)\)/);
   });
 
+  it("spaces the divider above the first visible Starts later task", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /@scope \(\.tasks-layout-tight \[data-test-skedpal="subsection-task-zone"\]>\.task-card-shell:nth-child\(1 of \[data-task-future-start-group="true"\]:not\(\[hidden\],\.hidden\)\)\)\{\s*:scope\{--task-later-divider-space:var\(--size-6px\);margin-block-start:var\(--task-later-divider-space\)\}/);
+    assert.match(css, /:scope:not\(\.sortable-ghost,\.sortable-drag,\.task-card-shell--reorder-drop-before,\.task-card-shell--reorder-drop-after\)::before\{[^}]*pointer-events:none;[^}]*block-size:var\(--size-1px\);background:rgba\(var\(--color-slate-400-rgb\),\.4\)/);
+  });
+
   it("dims future-start task summaries at rest and keeps them readable on hover or selection", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.ok(

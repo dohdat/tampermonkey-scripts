@@ -130,10 +130,11 @@ function compareSiblingOrder(a, b, indexById) {
   return (indexById.get(a?.id) ?? Number.MAX_SAFE_INTEGER) - (indexById.get(b?.id) ?? Number.MAX_SAFE_INTEGER);
 }
 
-function buildFirstOccurrenceEntryMap(tasks, now, horizonEnd) {
+function buildFirstOccurrenceEntryMap(tasks, now, horizonEnd, tasksById) {
   const entriesById = new Map();
   tasks.forEach((task) => {
     if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return;}
+    if (!resolveSequentialSingleParent(task, tasksById)) {return;}
     const entries = getOccurrenceEntries(task, now, horizonEnd, tasks);
     if (entries.length) {
       entriesById.set(task.id, entries[0]);
@@ -238,13 +239,13 @@ export function countSubsectionTasks(subsectionId, sectionTasks, buildChildren) 
   );
 }
 
-export function buildFirstOccurrenceOutOfRangeMap(tasks, settings) {
+export function buildFirstOccurrenceOutOfRangeMap(tasks, settings, candidateTasks = tasks) {
   const now = new Date();
   const horizonDays =
     Number(settings?.schedulingHorizonDays) || DEFAULT_SCHEDULING_HORIZON_DAYS;
   const horizonEnd = endOfDay(addDays(now, horizonDays));
   const outOfRangeById = new Map();
-  tasks.forEach((task) => {
+  candidateTasks.forEach((task) => {
     if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return;}
     const occurrences = getUpcomingOccurrences(
       task,
@@ -274,7 +275,8 @@ export function buildFirstOccurrenceUnscheduledMaps(
   tasks,
   settings,
   now = new Date(),
-  timeMaps = []
+  timeMaps = [],
+  candidateTasks = tasks
 ) {
   const horizonDays =
     Number(settings?.schedulingHorizonDays) || DEFAULT_SCHEDULING_HORIZON_DAYS;
@@ -283,7 +285,7 @@ export function buildFirstOccurrenceUnscheduledMaps(
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const childrenByParent = buildChildrenByParent(tasks);
   const indexById = buildTaskIndexMap(tasks);
-  const firstEntryById = buildFirstOccurrenceEntryMap(tasks, now, occurrenceHorizonEnd);
+  const firstEntryById = buildFirstOccurrenceEntryMap(tasks, now, occurrenceHorizonEnd, tasksById);
   const nextChildByParent = buildSequentialSingleNextChildMap(tasks, now);
   const holidayDateSet = normalizeHolidayDateSet(settings?.holidayDates);
   const unscheduledById = new Map();
@@ -300,7 +302,7 @@ export function buildFirstOccurrenceUnscheduledMaps(
     tasksById,
     holidayDateSet
   };
-  tasks.forEach((task) => {
+  candidateTasks.forEach((task) => {
     const occurrenceDate = getFirstUnscheduledOccurrenceDate(task, context);
     if (occurrenceDate) {
       unscheduledById.set(task.id, true);

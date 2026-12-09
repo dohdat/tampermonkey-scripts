@@ -832,16 +832,14 @@ describe("app shell layout", () => {
     assert.ok(favoritesIndex < calendarIndex);
   });
 
-  it("uses a neutral shell gradient and a red floating reschedule button", () => {
+  it("shares the workspace gradient with startup and keeps the floating reschedule button red", () => {
     const shellMarkup = readProjectFile("pages", "partials", "app-shell.html");
     const indexMarkup = readProjectFile("pages", "index.html");
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(
-      shellMarkup.includes(
-        'bg-[radial-gradient(circle_at_16%_10%,rgba(var(--color-white-rgb),0.03),transparent_26%),radial-gradient(circle_at_82%_0%,rgba(var(--color-red-400-rgb),0.05),transparent_32%),linear-gradient(180deg,var(--color-slate-900)_0%,var(--color-slate-950)_100%)]'
-      )
-    );
+    assert.ok(indexMarkup.includes('data-test-skedpal="workspace-root"'));
+    assert.match(css, /html\[data-test-skedpal="workspace-root"\]\{[^}]*background-image:\s*radial-gradient\([^}]*background-attachment:fixed;/);
+    assert.ok(!shellMarkup.includes("bg-[radial-gradient"));
     assert.ok(indexMarkup.includes('data-test-skedpal="reschedule-btn"'));
     assert.ok(indexMarkup.indexOf('data-test-skedpal="view-calendar-btn"') < indexMarkup.indexOf('data-test-skedpal="reschedule-btn"'));
     assert.ok(indexMarkup.includes('data-test-skedpal="view-calendar-icon"'));

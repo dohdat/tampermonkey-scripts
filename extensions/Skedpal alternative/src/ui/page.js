@@ -1,10 +1,4 @@
-import {
-  INDEX_NOT_FOUND,
-  NINETY,
-  TWO,
-  TWO_THOUSAND_FIVE_HUNDRED,
-  domRefs
-} from "./constants.js";
+import { CALENDAR_STARTUP_REQUEST_TIMEOUT_MS, domRefs } from "./constants.js";
 import { renderDayRows } from "./time-maps.js";
 import { initSettings } from "./settings.js";
 import { loadTaskTemplates } from "./task-templates.js";
@@ -24,7 +18,7 @@ import {
   parseViewFromUrl
 } from "./utils.js";
 import { state } from "./state/page-state.js";
-import { initCalendarView, renderCalendar } from "./calendar.js";
+import { renderCalendar } from "./calendar.js";
 import { getCalendarRange } from "./calendar-utils.js";
 import { refreshExternalEvents } from "./calendar-external.js";
 import { applyTheme } from "./theme.js";
@@ -33,45 +27,76 @@ import { pinCurrentExtensionTabFromUrl } from "./tab-pin.js";
 import { initSidebarVersion } from "./app-version.js";
 import { initDialogCloseButtons, initFieldHelpButtons } from "./icon-button.js";
 import { syncTaskCustomSelects } from "./tasks/task-custom-select.js";
+import { mountVisibleTaskViewportRows } from "./tasks/task-viewport-rows.js";
 
 let newTaskIntentHandled = false;
 
 async function hydrate() {
   renderDayRows(domRefs.timeMapDayRows);
-  await initSettings();
-  initTasksUpdatedListener();
-  syncTaskCustomSelects();
   const initialZoom = parseZoomFromUrl();
   if (initialZoom) {
     state.zoomFilter = initialZoom;
   }
-  await loadTasks({ reloadTimeMaps: true, renderTimeMapList: true });
-  await loadTaskTemplates();
-  handleNewTaskIntentFromUrl();
-  const isCalendarView = domRefs.appShell?.dataset?.activeView === "calendar";
-  const isCalendarSplit = domRefs.tasksCalendarSplitWrap?.dataset?.split === "true";
+  const settingsReady = initSettings().then(() => {
+    initTasksUpdatedListener();
+    syncTaskCustomSelects();
+  });
+  await Promise.all([
+    loadTasks({ reloadTimeMaps: true, settingsReady }),
+    loadTaskTemplates().catch((error) => {
+      console.error("Failed to load task templates.", error);
+    })
+  ]);
+  mountVisibleTaskViewportRows();
+  pushNavigation(initialZoom);
+}
+
+function isCalendarVisible() {
+  return domRefs.appShell?.dataset?.activeView === "calendar" ||
+    domRefs.tasksCalendarSplitWrap?.dataset?.split === "true";
+}
+
+async function refreshStartupCalendar(requestTimeoutMs) {
+  const visible = isCalendarVisible();
   const viewMode = state.calendarViewMode || "day";
   const range = getCalendarRange(state.calendarAnchorDate, viewMode);
-  const refreshPromise = refreshExternalEvents(range, viewMode, {
+  await refreshExternalEvents(range, viewMode, {
     calendarUi: true,
-    allowStateUpdate: isCalendarView || isCalendarSplit
-  }).catch((error) => {
-    console.warn("Failed to refresh external calendar events on load.", error);
+    allowStateUpdate: visible,
+    requestTimeoutMs
   });
-  if (isCalendarView || isCalendarSplit) {
+  if (visible && isCalendarVisible()) {
     await renderCalendar();
-    refreshPromise.then((updated) => {
-      if (updated) {
-        renderCalendar();
-      }
+  }
+}
+
+async function prepareVisibleStartupCalendar() {
+  if (!isCalendarVisible() || parseNewTaskFromUrl() || state.settingsCache.googleCalendarIds?.length === 0) {
+    return false;
+  }
+  try {
+    await refreshStartupCalendar(CALENDAR_STARTUP_REQUEST_TIMEOUT_MS);
+  } catch (error) {
+    console.warn("Failed to prepare the Calendar on load.", error);
+  }
+  return true;
+}
+
+function schedulePostStartupWork(calendarPrepared) {
+  function queuePostStartupWork() {
+    setTimeout(() => {
+      const calendarRefresh = calendarPrepared ? undefined : refreshStartupCalendar();
+      Promise.all([updateScheduleSummary(), calendarRefresh]).catch((error) => {
+        console.warn("Failed to finish background page startup.", error);
+      });
     });
   }
-  if (initialZoom) {
-    pushNavigation(initialZoom);
+
+  if (document.visibilityState === "visible" && typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(queuePostStartupWork);
   } else {
-    pushNavigation(null);
+    queuePostStartupWork();
   }
-  await updateScheduleSummary();
 }
 
 function clearNewTaskParams() {
@@ -89,48 +114,16 @@ function handleNewTaskIntentFromUrl() {
   newTaskIntentHandled = true;
   openNewTaskWithDefaults({ ...payload, propertyLayout: true });
   clearNewTaskParams();
-  finishPageBoot();
   return true;
 }
 
 function finishPageBoot() {
+  domRefs.appShell?.removeAttribute("inert");
+  domRefs.floatingActions?.removeAttribute("inert");
   document.body?.removeAttribute("data-skedpal-booting");
   if (document.body?.dataset) {
     document.body.dataset.skedpalBooted = "true";
   }
-}
-
-function markPageBooted() {
-  let bootFinished = false;
-  let timeoutId = 0;
-  const completeBoot = () => {
-    if (bootFinished) {return;}
-    bootFinished = true;
-    if (timeoutId && typeof window !== "undefined" && typeof window.clearTimeout === "function") {
-      window.clearTimeout(timeoutId);
-    }
-    finishPageBoot();
-  };
-  if (typeof window !== "undefined" && typeof window.setTimeout === "function") {
-    timeoutId = window.setTimeout(completeBoot, TWO_THOUSAND_FIVE_HUNDRED);
-  }
-  const scheduleFrame = typeof window !== "undefined" && typeof window.requestAnimationFrame === "function"
-    ? window.requestAnimationFrame.bind(window)
-    : null;
-  if (!scheduleFrame) {
-    completeBoot();
-    return;
-  }
-  const waitForStableRender = (lastCount = INDEX_NOT_FOUND, stableFrames = 0, frames = 0) => {
-    const taskCardCount = document.querySelectorAll("[data-test-skedpal='task-card']").length;
-    const nextStableFrames = taskCardCount === lastCount ? stableFrames + 1 : 0;
-    if ((document.readyState === "complete" && nextStableFrames >= TWO) || frames >= NINETY) {
-      completeBoot();
-      return;
-    }
-    scheduleFrame(() => waitForStableRender(taskCardCount, nextStableFrames, frames + 1));
-  };
-  scheduleFrame(() => waitForStableRender());
 }
 
 applyTheme(document.documentElement, document.documentElement.dataset.themeId);
@@ -140,12 +133,13 @@ initSidebarVersion();
 pinCurrentExtensionTabFromUrl();
 initViewFromUrl(parseViewFromUrl);
 registerEventListeners();
-initCalendarView();
 export const pageReady = hydrate()
+  .then(prepareVisibleStartupCalendar)
+  .then(schedulePostStartupWork)
   .catch((error) => {
     console.error("Failed to hydrate SkedPal page.", error);
   })
   .finally(() => {
+    finishPageBoot();
     handleNewTaskIntentFromUrl();
-    markPageBooted();
   });

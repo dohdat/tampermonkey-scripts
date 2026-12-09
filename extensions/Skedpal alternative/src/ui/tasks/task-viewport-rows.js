@@ -152,6 +152,18 @@ export function buildTaskViewportRow(task, context) {
   return card;
 }
 
+export function mountVisibleTaskViewportRows(buffer = 0) {
+  if (rows.size === 0) {return;}
+  const bottom = document.documentElement.clientHeight + buffer;
+  // Read the placeholder geometry together before mounting any more cards.
+  const visibleCards = [...rows.keys()].filter((card) => {
+    if (card.hidden) {return false;}
+    const bounds = card.getBoundingClientRect();
+    return bounds.height > 0 && bounds.bottom > -buffer && bounds.top < bottom;
+  });
+  visibleCards.forEach(mountTaskViewportRow);
+}
+
 export function restoreTaskViewportRows(scrollTop) {
   if (!Number.isFinite(scrollTop)) {return;}
   const scroller = document.scrollingElement;
@@ -160,14 +172,7 @@ export function restoreTaskViewportRows(scrollTop) {
     if (state.expandedTaskDetails.has(row.task.id)) {mountTaskViewportRow(card);}
   });
   scroller.scrollTop = scrollTop;
-  const bottom = document.documentElement.clientHeight + TASK_VIEWPORT_ROW_BUFFER_PX;
-  // Read the placeholder geometry together before mounting any more cards.
-  const visibleCards = [...rows.keys()].filter((card) => {
-    if (card.hidden) {return false;}
-    const bounds = card.getBoundingClientRect();
-    return bounds.height > 0 && bounds.bottom > -TASK_VIEWPORT_ROW_BUFFER_PX && bounds.top < bottom;
-  });
-  visibleCards.forEach(mountTaskViewportRow);
+  mountVisibleTaskViewportRows(TASK_VIEWPORT_ROW_BUFFER_PX);
 }
 
 export function flushTaskViewportRows() {

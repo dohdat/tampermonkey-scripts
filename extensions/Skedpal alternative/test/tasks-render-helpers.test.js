@@ -291,9 +291,37 @@ describe("tasks render helpers", () => {
       assert.strictEqual(outOfRange.get("repeat-out"), true);
       assert.strictEqual(outOfRange.has("repeat-in"), false);
       assert.strictEqual(outOfRange.has("one-off"), false);
+      assert.deepStrictEqual(buildFirstOccurrenceOutOfRangeMap(
+        tasks,
+        { schedulingHorizonDays: 14 },
+        [tasks[1]]
+      ), new Map());
     } finally {
       global.Date = OriginalDate;
     }
+  });
+
+  it("builds first-occurrence warnings only for the requested task rows", async () => {
+    const { buildFirstOccurrenceUnscheduledMaps } =
+      await import("../src/ui/tasks/tasks-render-helpers.js");
+    const now = new Date(2026, 4, 11, 12);
+    const selected = {
+      id: "selected",
+      scheduleStatus: "unscheduled",
+      durationMin: 30,
+      repeatAnchor: new Date(2026, 4, 11, 8).toISOString(),
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      scheduledInstances: []
+    };
+    const tasks = [selected, { ...selected, id: "other" }];
+    const settings = { schedulingHorizonDays: 14 };
+    const all = buildFirstOccurrenceUnscheduledMaps(tasks, settings, now);
+    const scoped = buildFirstOccurrenceUnscheduledMaps(tasks, settings, now, [], [selected]);
+
+    assert.deepStrictEqual([...all.unscheduledById.keys()], ["selected", "other"]);
+    assert.deepStrictEqual([...scoped.unscheduledById.keys()], ["selected"]);
+    assert.deepStrictEqual(scoped.unscheduledOccurrenceDateById.get("selected"),
+      all.unscheduledOccurrenceDateById.get("selected"));
   });
 
   it("does not mark the first completion-based daily occurrence as unscheduled when a block exists", async () => {

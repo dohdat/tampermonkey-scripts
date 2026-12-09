@@ -1,19 +1,21 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-test-skedpal="workspace-root">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Personal SkedPal Scheduler</title>
     <link rel="icon" type="image/png" sizes="16x16" href="../icons/skedpal-orb-16.png" data-test-skedpal="favicon-16" />
     <link rel="icon" type="image/png" sizes="32x32" href="../icons/skedpal-orb-32.png" data-test-skedpal="favicon-32" />
+    <link rel="preload" as="image" href="../icons/icon48.png" fetchpriority="high" data-test-skedpal="page-loading-icon-preload" />
     <script src="../src/ui/theme-bootstrap.js"></script>
     <style id="skedpal-theme">
       :root{}
     </style>
     <style id="skedpal-bootstrap-style">
-      html,body{background:var(--skedpal-bootstrap-page,var(--color-slate-950,#09090b))!important;}
+      html:not([data-theme-mode="light"]){color-scheme:dark;}
+      html[data-theme-mode="light"]{color-scheme:light;}
       body[data-skedpal-booting="true"] [data-test-skedpal="app-shell"],
-      body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;pointer-events:none;}
+      body[data-skedpal-booting="true"] [data-test-skedpal="floating-actions"]{visibility:hidden;opacity:0;}
     </style>
     <link rel="stylesheet" href="../vendor/lightgallery/css/lightgallery-bundle.min.css" />
     <link rel="stylesheet" href="../vendor/tippy-6.3.7/tippy.css" data-test-skedpal="tippy-styles" />
@@ -21,13 +23,18 @@
     <link rel="stylesheet" href="../styles/tailwind.css?v=task-link-click-toggle" />
   </head>
   <body
-    class="min-h-screen bg-zinc-950 text-slate-100 font-body"
+    class="min-h-screen text-slate-100 font-body"
     data-skedpal-booting="true"
     data-test-skedpal="page-body"
   >
+    <div role="status" data-test-skedpal="page-loading-status">
+      <img src="../icons/icon48.png" width="48" height="48" alt="" decoding="sync" data-test-skedpal="page-loading-icon" />
+      <span class="sr-only" data-test-skedpal="page-loading-label">Loading SkedPal…</span>
+    </div>
     <div
       class="fixed top-4 right-4 z-20 flex flex-row items-center gap-2"
       data-test-skedpal="floating-actions"
+      inert
     >
       <button
         class="nav-btn inline-flex h-9 w-9 shrink-0 items-center justify-center"
@@ -52,7 +59,7 @@
         Reschedule
       </button>
     </div>
-<div class="app-shell min-h-screen bg-[radial-gradient(circle_at_16%_10%,rgba(var(--color-white-rgb),0.03),transparent_26%),radial-gradient(circle_at_82%_0%,rgba(var(--color-red-400-rgb),0.05),transparent_32%),linear-gradient(180deg,var(--color-slate-900)_0%,var(--color-slate-950)_100%)]" data-test-skedpal="app-shell">
+<div class="app-shell min-h-screen" data-test-skedpal="app-shell" inert>
   <aside class="sidebar" aria-label="Primary navigation" id="sidebar" data-test-skedpal="sidebar">
     <div class="relative flex items-center justify-between gap-3" data-test-skedpal="sidebar-brand-row">
       <div class="sidebar-brand" data-test-skedpal="sidebar-brand">

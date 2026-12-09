@@ -61,6 +61,7 @@ function filterTasksByZoom(baseTasks) {
 
 function buildTaskCardContext(
   baseTasks,
+  filteredTasks,
   timeMapById,
   childrenByParent,
   getTaskDepthById,
@@ -69,14 +70,18 @@ function buildTaskCardContext(
   timeMaps
 ) {
   const now = new Date();
-  const missedTaskRowById = new Map(
-    getMissedTaskRows(baseTasks, state.settingsCache, now).map((row) => [row.id, row])
-  );
   const firstOccurrenceUnscheduled = buildFirstOccurrenceUnscheduledMaps(
     baseTasks,
     state.settingsCache,
     now,
-    timeMaps
+    timeMaps,
+    filteredTasks
+  );
+  const missedTaskRowById = new Map(
+    getMissedTaskRows(baseTasks, state.settingsCache, now, timeMaps, {
+      candidateTasks: filteredTasks,
+      firstOccurrenceUnscheduled
+    }).map((row) => [row.id, row])
   );
   return {
     deferTitleActions: true,
@@ -88,7 +93,11 @@ function buildTaskCardContext(
     computeTotalDuration: buildDurationCalculator(childrenByParent),
     getTaskDepthById,
     hasCollapsedAncestor,
-    firstOccurrenceOutOfRangeByTaskId: buildFirstOccurrenceOutOfRangeMap(baseTasks, state.settingsCache),
+    firstOccurrenceOutOfRangeByTaskId: buildFirstOccurrenceOutOfRangeMap(
+      baseTasks,
+      state.settingsCache,
+      filteredTasks
+    ),
     schedulingOnHoldTaskInfoById: buildSchedulingOnHoldTaskInfoMap(
       baseTasks,
       state.settingsCache,
@@ -120,6 +129,7 @@ export function buildTaskRenderModel(tasks, timeMaps) {
   const sectionTaskIndex = buildTaskSectionIndex(filteredTasks);
   const context = buildTaskCardContext(
     baseTasks,
+    filteredTasks,
     timeMapById,
     childrenByParent,
     getTaskDepthById,

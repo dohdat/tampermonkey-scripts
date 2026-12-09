@@ -31,6 +31,23 @@ export function resolveCalendarEntryAnimation(currentView, nextView, fromTaskZoo
   return fromTaskZoom ? "calendar-from-zoom" : "none";
 }
 
+function setViewEntryAnimation(view, animation) {
+  if (!view?.dataset) {return;}
+  if (animation) {
+    view.dataset.viewAnimation = animation;
+  } else {
+    delete view.dataset.viewAnimation;
+  }
+}
+
+export function applyViewEntryAnimations(currentView, nextView, calendarView, targetView, fromTaskZoom) {
+  if (currentView === nextView) {return;}
+  setViewEntryAnimation(calendarView, resolveCalendarEntryAnimation(currentView, nextView, fromTaskZoom));
+  if (nextView === "tasks") {
+    setViewEntryAnimation(targetView, currentView === "calendar" ? "none" : null);
+  }
+}
+
 function isSplitCalendarPromotion(
   currentView,
   nextView,

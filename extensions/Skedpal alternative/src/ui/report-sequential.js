@@ -23,8 +23,12 @@ function resolveSequentialSingleNextOccurrenceAt(task, tasks, now) {
 }
 
 export function buildSequentialSingleNextChildMap(tasks, now = new Date()) {
+  const parentModeById = new Map();
+  for (const task of tasks || []) {
+    if (task?.id) {parentModeById.set(task.id, task.subtaskScheduleMode);}
+  }
   const byParent = (tasks || []).reduce((map, task, index) => {
-    if (!task?.subtaskParentId) {return map;}
+    if (parentModeById.get(task?.subtaskParentId) !== SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE) {return map;}
     if (!map.has(task.subtaskParentId)) {map.set(task.subtaskParentId, []);}
     map.get(task.subtaskParentId).push({
       id: task.id,
@@ -35,14 +39,8 @@ export function buildSequentialSingleNextChildMap(tasks, now = new Date()) {
     });
     return map;
   }, new Map());
-  const parentModeById = (tasks || []).reduce((map, task) => {
-    if (!task?.id) {return map;}
-    map.set(task.id, task.subtaskScheduleMode || "");
-    return map;
-  }, new Map());
   const nextChildByParent = new Map();
   byParent.forEach((children, parentId) => {
-    if (parentModeById.get(parentId) !== SUBTASK_SCHEDULE_SEQUENTIAL_SINGLE) {return;}
     const active = children.filter((child) => !child.completed);
     if (!active.length) {return;}
     active.sort((a, b) => {

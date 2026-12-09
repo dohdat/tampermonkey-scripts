@@ -376,7 +376,7 @@ describe("tasks render flow", () => {
     }
   });
 
-  it("mounts the visible rows during a large task list refresh without waiting for observers or batches", () => {
+  it("mounts visible rows immediately during a large refresh and when opening a subsection", () => {
     const previousObserver = global.IntersectionObserver;
     const previousTasks = state.tasksCache;
     const frames = [];
@@ -417,6 +417,19 @@ describe("tasks render flow", () => {
       assert.ok(findByTestAttr(cards[52], "task-title").innerHTML.includes("Edited title"));
       assert.strictEqual(cards[0].dataset.taskViewportPlaceholder, "true");
       assert.strictEqual(findByTestAttr(cards[0], "task-title-row"), null);
+
+      state.settingsCache.subsections = {
+        "section-4": [{ id: "sub-1", name: "Favorite", parentId: "" }]
+      };
+      state.zoomFilter = { type: "subsection", sectionId: "section-4", subsectionId: "sub-1" };
+      state.tasksCache = editedTasks.map((task) => ({ ...task, subsection: "sub-1" }));
+      document.documentElement.clientHeight = 220;
+      document.scrollingElement.scrollTop = 0;
+      renderTasks(state.tasksCache, []);
+
+      const favoriteCards = taskList.querySelectorAll("[data-test-skedpal='task-card']");
+      assert.ok(findByTestAttr(favoriteCards[0], "task-title-row"));
+      assert.strictEqual(favoriteCards.at(-1).dataset.taskViewportPlaceholder, "true");
     } finally {
       releaseTaskList();
       global.IntersectionObserver = previousObserver;

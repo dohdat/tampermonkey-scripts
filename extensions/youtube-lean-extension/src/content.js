@@ -21,7 +21,7 @@
     document.documentElement.setAttribute(globalThis.YouTubeLeanConstants.leanAttribute, "true");
     document.documentElement.setAttribute("data-youtube-lean-watch", String(isWatchPage));
     if (globalThis.YouTubeLeanCore.isShortsPath(pathname)) {
-      window.location.replace("https://www.youtube.com/");
+      window.location.replace(globalThis.YouTubeLeanConstants.youtubeHomeUrl);
       return;
     }
 
@@ -30,6 +30,26 @@
 
   function onNavigationFinished() {
     updateRouteState();
+  }
+
+  function onBackspace(event) {
+    if (event.key !== "Backspace" || event.defaultPrevented || event.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        globalThis.YouTubeLeanCore.isHomePath(window.location.pathname)) {
+      return;
+    }
+
+    const { textEntrySelector, youtubeHomeUrl } = globalThis.YouTubeLeanConstants;
+    if (event.composedPath().some((target) =>
+      target.isContentEditable || target.matches?.(textEntrySelector))) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) {
+      window.location.replace(youtubeHomeUrl);
+    }
   }
 
   function onTilePointerOver(event) {
@@ -90,19 +110,23 @@
     clearShortsCleanupTimers();
   }
 
-  function onPageHide() {
-    teardown();
+  function onPageHide(event) {
+    if (!event.persisted) {
+      teardown();
+    }
   }
 
   function setupListeners() {
     window.addEventListener("yt-navigate-finish", onNavigationFinished, true);
     window.addEventListener("pagehide", onPageHide, true);
+    window.addEventListener("keydown", onBackspace, true);
     document.addEventListener("pointerover", onTilePointerOver, true);
     document.addEventListener("mouseover", onTileMouseOver, true);
 
     return function removeAllListeners() {
       window.removeEventListener("yt-navigate-finish", onNavigationFinished, true);
       window.removeEventListener("pagehide", onPageHide, true);
+      window.removeEventListener("keydown", onBackspace, true);
       document.removeEventListener("pointerover", onTilePointerOver, true);
       document.removeEventListener("mouseover", onTileMouseOver, true);
     };

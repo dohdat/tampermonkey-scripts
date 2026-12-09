@@ -12,6 +12,7 @@ import { BACKUP_AUTO_SAVED_MESSAGE } from "../core/constants.js";
 import {
   BACKUP_FILENAME_PAD_LENGTH,
   HORIZON_PERSIST_DEBOUNCE_MS,
+  SETTINGS_SECTION_TIMEMAPS,
   SIXTY,
   domRefs
 } from "./constants.js";
@@ -24,6 +25,7 @@ import { initTaskTemplates, loadTaskTemplates, syncTaskTemplatePanel } from "./t
 import { initTaskZonesSettings, updateTaskZonesSettingsUi } from "./task-zones.js";
 import { initTaskBatchesSettings, updateTaskBatchesSettingsUi } from "./task-batches.js";
 import { initTimeMapSectionToggle } from "./time-map-settings-toggle.js";
+import { buildTimeMapsWithUsageCounts, renderTimeMaps } from "./time-maps.js";
 import { initGoogleCalendarSectionToggle } from "./settings-google-calendar-toggle.js";
 import {
   buildBackupExportPayload,
@@ -547,18 +549,30 @@ function initBackupSettings(persistSettings) {
   };
 }
 
+function syncSettingsPanels() {
+  syncTaskTemplatePanel();
+  if (
+    domRefs.appShell?.dataset.activeView === "settings" &&
+    state.settingsActiveSection === SETTINGS_SECTION_TIMEMAPS &&
+    domRefs.timeMapList?.childElementCount === 0
+  ) {
+    renderTimeMaps(buildTimeMapsWithUsageCounts(state.tasksCache));
+  }
+}
+
 export async function initSettings(prefetchedSettings) {
-  const settings = prefetchedSettings || (await getSettings());
+  const [settings, cachedCalendars] = await Promise.all([
+    prefetchedSettings || getSettings(),
+    loadCalendarListCache().catch((error) => {
+      console.warn("Failed to load cached calendar list.", error);
+      return [];
+    })
+  ]);
   state.settingsCache = { ...DEFAULT_SETTINGS, ...settings };
   hydrateNotificationActivities(state.settingsCache);
   applyTheme(globalThis.document?.documentElement || null, state.settingsCache.themeId, state.settingsCache.priorityColors);
   applyAnimationsPreference();
-  try {
-    state.googleCalendarListCache = await loadCalendarListCache();
-  } catch (error) {
-    console.warn("Failed to load cached calendar list.", error);
-    state.googleCalendarListCache = [];
-  }
+  state.googleCalendarListCache = cachedCalendars;
   applyCollapsedPreferences(state.settingsCache);
   const { persistSettings, persistSettingsSafely } = createSettingsPersistor();
   const cleanupFns = [];
@@ -582,7 +596,7 @@ export async function initSettings(prefetchedSettings) {
   cleanupFns.push(initAutoRescheduleSetting(persistSettings));
   cleanupFns.push(initTaskBackgroundSetting(persistSettingsSafely));
   cleanupFns.push(initNotepadAutoOpenSetting(persistSettingsSafely));
-  cleanupFns.push(initSettingsSectionNav(syncTaskTemplatePanel));
+  cleanupFns.push(initSettingsSectionNav(syncSettingsPanels));
   cleanupFns.push(initTaskZonesSettings(persistSettings));
   cleanupFns.push(initTaskBatchesSettings(persistSettings));
   cleanupFns.push(initTimeMapSectionToggle());

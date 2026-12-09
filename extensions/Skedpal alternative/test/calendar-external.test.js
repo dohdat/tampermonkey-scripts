@@ -1126,6 +1126,32 @@ describe("calendar external events", () => {
     assert.ok(state.calendarExternalRangeKey.length > 0);
   });
 
+  it("keeps cached events when the startup request misses its deadline", async () => {
+    const calendarIds = ["calendar-1"];
+    state.settingsCache = { ...state.settingsCache, googleCalendarIds: calendarIds };
+    const key = buildKey(bufferedRange, viewMode, calendarIds);
+    const cached = {
+      id: "cached",
+      calendarId: calendarIds[0],
+      start: range.start.toISOString(),
+      end: range.end.toISOString()
+    };
+    await saveCalendarCacheEntry({
+      key, viewMode, calendarIdsKey: calendarIds[0], range: bufferedRange,
+      events: [cached], updatedAt: new Date(0).toISOString()
+    });
+    let respond;
+    globalThis.chrome = { runtime: { sendMessage: (_message, callback) => { respond = callback; } } };
+
+    await refreshExternalEvents(range, viewMode, { allowStateUpdate: true, requestTimeoutMs: 5 });
+
+    assert.equal(state.calendarExternalPendingKey, "");
+    assert.deepStrictEqual(state.calendarExternalEvents.map((event) => event.id), ["cached"]);
+    respond({ ok: true, events: [{ ...cached, id: "late" }] });
+    await Promise.resolve();
+    assert.deepStrictEqual(state.calendarExternalEvents.map((event) => event.id), ["cached"]);
+  });
+
   it("creates calendar tasks when treating calendars as tasks", async () => {
     await withMockedNow("2026-01-06T00:00:00Z", async () => {
       const previousWindow = globalThis.window;

@@ -213,7 +213,8 @@ export async function loadTasks(options = {}) {
     deps.getAllTasksFn(),
     shouldReloadTimeMaps
       ? deps.getAllTimeMapsFn()
-      : Promise.resolve(state.tasksTimeMapsCache)
+      : Promise.resolve(state.tasksTimeMapsCache),
+    options.settingsReady
   ]);
   const tasksWithIds = await deps.ensureTaskIdsFn(tasksRaw);
   const { tasks, settings: normalizedSettings } = await deps.migrateSectionsAndTasksFn(

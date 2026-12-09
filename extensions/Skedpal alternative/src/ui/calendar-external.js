@@ -13,6 +13,7 @@ import {
 import { GOOGLE_CALENDAR_TASK_IMPORT_LOOKBACK_DAYS } from "../core/constants.js";
 import { state } from "./state/page-state.js";
 import { applyExternalEventOverrides } from "./calendar-external-overrides.js";
+import { requestExternalCalendarEvents } from "./calendar-external-request.js";
 import {
   buildBufferedExternalRange,
   getExternalCacheViewMode
@@ -306,18 +307,6 @@ function schedulePrefetch(range, viewMode, options = {}) {
   }, CALENDAR_EXTERNAL_PREFETCH_DELAY_MS);
 }
 
-async function requestExternalEvents(runtime, payload) {
-  return new Promise((resolve, reject) => {
-    runtime.sendMessage(payload, (resp) => {
-      if (runtime.lastError) {
-        reject(new Error(runtime.lastError.message));
-      } else {
-        resolve(resp);
-      }
-    });
-  });
-}
-
 async function syncCalendarTasksFromEvents(events) {
   const tasksToSync = coerceEvents(events || []);
   const { tasksToSave } = buildCalendarTaskUpdates({
@@ -510,9 +499,10 @@ function handleExternalFetchUnavailable(fetchRange, key, allowStateUpdate) {
   return { updated: false };
 }
 
-function handleExternalFetchFailure(fetchRange, key, allowStateUpdate) {
-  if (allowStateUpdate) {
-    setEmptyExternalState(fetchRange, key);
+function handleExternalFetchFailure(fetchRange, key, allowStateUpdate, existingEntry) {
+  if (allowStateUpdate && state.calendarExternalRangeKey === key) {
+    if (existingEntry) {setExternalStateFromCache(existingEntry);}
+    else {setEmptyExternalState(fetchRange, key);}
   }
   return { updated: true };
 }
@@ -542,12 +532,12 @@ async function fetchExternalEvents({
   prepareExternalFetchState({ fetchRange, key, existingEntry, allowStateUpdate });
   pendingFetches.add(key);
   try {
-    const response = assertExternalResponseOk(await requestExternalEvents(runtime, {
+    const response = assertExternalResponseOk(await requestExternalCalendarEvents(runtime, {
       type: "calendar-events",
       timeMin: fetchRange.start.toISOString(),
       timeMax: fetchRange.end.toISOString(),
       calendarIds
-    }));
+    }, options.requestTimeoutMs));
     const updatedEntry = await applyExternalEventsUpdate({
       fetchRange,
       viewMode,
@@ -564,7 +554,7 @@ async function fetchExternalEvents({
     return { updated: true };
   } catch (error) {
     console.warn("Failed to fetch external calendar events.", error);
-    return handleExternalFetchFailure(fetchRange, key, allowStateUpdate);
+    return handleExternalFetchFailure(fetchRange, key, allowStateUpdate, existingEntry);
   } finally {
     pendingFetches.delete(key);
     if (state.calendarExternalPendingKey === key) {state.calendarExternalPendingKey = "";}

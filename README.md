@@ -16,6 +16,7 @@ Existing Windows installations use hidden junctions at the old root paths. A jun
 ## Tools
 
 - [Codex Review](tools/codex-review/) contains the Tampermonkey userscript, review launchers, and tests. [Raw userscript](https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/codex-review/code-review.js)
+- [Jira Tools](tools/jira-tools/jira-tools.user.js) adds Jira shortcuts, Salesforce case links and URL markers, and troubleshooting and RCA prompts. [Raw userscript](https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/refs/heads/main/tools/jira-tools/jira-tools.user.js)
 - [RidoMovie Continue Watching + Favorites](tools/ridomovie/ridomovie.user.js) is a Tampermonkey userscript for watch history and favorites. [Raw userscript](https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/ridomovie/ridomovie.user.js)
 - [Cisco Webex Auto Join](tools/webex/cisco-webex-auto-join.user.js) joins Webex in the browser after confirming the microphone is muted and the camera is off.
 - [TypeClipboard](tools/typeclipboard/) contains the launcher, controller helper, and machine-local settings and Python dependencies. Start [TypeClipboard.ahk](tools/typeclipboard/TypeClipboard.ahk) with AutoHotkey v1.

@@ -15,6 +15,7 @@ function readProjectFile(...segments) {
 describe("task templates layout", () => {
   it("renders templates with regular task card shell structures", () => {
     const source = readProjectFile("src", "ui", "task-templates.js");
+    const tree = readProjectFile("src", "ui", "task-templates-utils.js");
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.ok(source.includes('import { buildTaskCardShell } from "./tasks/task-card.js";'));
@@ -37,7 +38,7 @@ describe("task templates layout", () => {
     assert.ok(source.includes('"title-icon-btn task-collapse-btn"'));
     assert.ok(source.includes('"task-template-subtask-collapse-btn"'));
     assert.ok(source.includes("toggleTemplateSubtaskChildren(btn);"));
-    assert.ok(source.includes("row.appendChild(buildTemplateSubtaskCollapseButton(subtask, false));"));
+    assert.ok(source.includes("row.appendChild(buildTemplateSubtaskCollapseButton(subtask, isExpanded));"));
     assert.ok(!source.includes("dragHandle.dataset.templateId = templateId;"));
     assert.ok(
       source.includes(
@@ -51,7 +52,7 @@ describe("task templates layout", () => {
     );
     assert.ok(source.includes('count.className = "settings-list-meta task-template-meta"'));
     assert.ok(source.includes('duration.className = "settings-list-meta task-template-meta"'));
-    assert.ok(source.includes('"task-template-branch hidden"'));
+    assert.ok(tree.includes('childWrap.className = `task-template-branch${isExpanded ? "" : " hidden"}`'));
     assert.ok(source.includes('`task-template-branch${isExpanded ? "" : " hidden"}`'));
     assert.ok(source.includes("state.expandedTaskTemplateIds instanceof Set"));
     assert.match(css, /\.task-template-list \.task-card-surface\{[^}]*background:transparent!important;box-shadow:none/);

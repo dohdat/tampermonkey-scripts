@@ -55,6 +55,60 @@ export function getExpandedTemplateIds(list) {
   return expanded;
 }
 
+export function getExpandedTemplateSubtaskIds(list) {
+  const expandedByTemplate = new Map();
+  for (const branch of list.querySelectorAll("[data-test-skedpal='task-template-subtask-children']:not(.hidden)")) {
+    const { templateId, parentSubtaskId } = branch.dataset;
+    if (!expandedByTemplate.has(templateId)) {expandedByTemplate.set(templateId, new Set());}
+    expandedByTemplate.get(templateId).add(parentSubtaskId);
+  }
+  return expandedByTemplate;
+}
+
+export function buildTemplateSubtaskTree(subtasks) {
+  const items = Array.isArray(subtasks) ? subtasks : [];
+  const ids = new Set(items.map((entry) => entry.id).filter(Boolean));
+  const childrenByParent = items.reduce((map, subtask) => {
+    const parentKey =
+      subtask.subtaskParentId && ids.has(subtask.subtaskParentId)
+        ? subtask.subtaskParentId
+        : "";
+    if (!map.has(parentKey)) {map.set(parentKey, []);}
+    map.get(parentKey).push(subtask);
+    return map;
+  }, new Map());
+  return { roots: childrenByParent.get("") || [], childrenByParent };
+}
+
+export function renderTemplateSubtaskTree(container, subtasks, { buildSubtaskRow, expandedSubtaskIds = new Set() }) {
+  const { templateId } = container.dataset;
+  const { roots, childrenByParent } = buildTemplateSubtaskTree(subtasks);
+  const visited = new Set();
+  const appendSubtask = (subtask, parentContainer) => {
+    if (subtask.id && visited.has(subtask.id)) {return;}
+    if (subtask.id) {visited.add(subtask.id);}
+    const node = document.createElement("div");
+    node.dataset.subtaskId = subtask.id || "";
+    node.setAttribute("data-template-subtask-node", "true");
+    node.setAttribute("data-test-skedpal", "task-template-subtask-node");
+    const children = childrenByParent.get(subtask.id) || [];
+    const isExpanded = expandedSubtaskIds.has(subtask.id);
+    node.appendChild(buildSubtaskRow(subtask, templateId, { hasChildren: children.length > 0, isExpanded }));
+    if (children.length) {
+      const childWrap = document.createElement("div");
+      childWrap.className = `task-template-branch${isExpanded ? "" : " hidden"}`;
+      childWrap.setAttribute("data-test-skedpal", "task-template-subtask-children");
+      childWrap.setAttribute("data-template-subtask-container", "true");
+      childWrap.dataset.parentSubtaskId = subtask.id || "";
+      childWrap.dataset.templateId = templateId;
+      node.appendChild(childWrap);
+      children.forEach((child) => appendSubtask(child, childWrap));
+    }
+    parentContainer.appendChild(node);
+  };
+  roots.forEach((subtask) => appendSubtask(subtask, container));
+}
+
 export function getTemplateCardFromNode(node) {
   if (!node?.closest) {return null;}
   return node.closest("[data-template-card]");

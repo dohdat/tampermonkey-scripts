@@ -24,6 +24,9 @@ import {
   openTemplateAttachments
 } from "./task-template-attachments.js";
 import {
+  buildTemplateSubtaskTree,
+  getExpandedTemplateSubtaskIds,
+  renderTemplateSubtaskTree,
   setDisclosureButtonState,
   toggleTemplateSubtaskList
 } from "./task-templates-utils.js";
@@ -108,7 +111,7 @@ function buildTemplateCollapseButton(template, isExpanded) {
   return collapseBtn;
 }
 
-function buildTemplateSubtaskCollapseButton(subtask, isExpanded = true) {
+function buildTemplateSubtaskCollapseButton(subtask, isExpanded) {
   const tooltipText = isExpanded ? "Collapse template subtasks" : "Expand template subtasks";
   const collapseBtn = document.createElement("button");
   collapseBtn.type = "button";
@@ -160,14 +163,14 @@ function renderEmptyTemplateList(container) {
   container.appendChild(empty);
 }
 
-function appendTemplateSubtaskControls(row, subtask, hasChildren) {
+function appendTemplateSubtaskControls(row, subtask, { hasChildren, isExpanded }) {
   row.appendChild(buildTemplateDragHandle({ subtaskId: subtask.id || "" }));
   if (hasChildren) {
-    row.appendChild(buildTemplateSubtaskCollapseButton(subtask, false));
+    row.appendChild(buildTemplateSubtaskCollapseButton(subtask, isExpanded));
   }
 }
 
-function buildSubtaskRow(subtask, templateId, hasChildren = false) {
+function buildSubtaskRow(subtask, templateId, { hasChildren, isExpanded }) {
   const { shell: row, surface } = buildTemplateTaskShell(subtask, {
     dataTest: "task-template-subtask-row",
     depth: 0,
@@ -177,7 +180,7 @@ function buildSubtaskRow(subtask, templateId, hasChildren = false) {
   row.setAttribute("data-template-subtask-row", "true");
   row.dataset.subtaskId = subtask.id || "";
   row.dataset.templateId = templateId || "";
-  appendTemplateSubtaskControls(row, subtask, hasChildren);
+  appendTemplateSubtaskControls(row, subtask, { hasChildren, isExpanded });
 
   const header = document.createElement("div");
   header.className = "task-title-row title-hover-group";
@@ -234,24 +237,6 @@ function buildSubtaskRow(subtask, templateId, hasChildren = false) {
   return row;
 }
 
-function buildTemplateSubtaskTree(subtasks) {
-  const items = Array.isArray(subtasks) ? subtasks : [];
-  const ids = new Set(items.map((entry) => entry.id).filter(Boolean));
-  const childrenByParent = items.reduce((map, subtask) => {
-    const parentKey =
-      subtask.subtaskParentId && ids.has(subtask.subtaskParentId)
-        ? subtask.subtaskParentId
-        : "";
-    if (!map.has(parentKey)) {map.set(parentKey, []);}
-    map.get(parentKey).push(subtask);
-    return map;
-  }, new Map());
-  return {
-    roots: childrenByParent.get("") || [],
-    childrenByParent
-  };
-}
-
 function collectTemplateDescendantIds(subtasks, parentId) {
   if (!parentId) {return new Set();}
   const { childrenByParent } = buildTemplateSubtaskTree(subtasks);
@@ -267,33 +252,6 @@ function collectTemplateDescendantIds(subtasks, parentId) {
     });
   }
   return toRemove;
-}
-
-function renderSubtaskTree(container, templateId, subtasks) {
-  const { roots, childrenByParent } = buildTemplateSubtaskTree(subtasks);
-  const visited = new Set();
-  const appendSubtask = (subtask, parentContainer) => {
-    if (subtask.id && visited.has(subtask.id)) {return;}
-    if (subtask.id) {visited.add(subtask.id);}
-    const node = document.createElement("div");
-    node.dataset.subtaskId = subtask.id || "";
-    node.setAttribute("data-template-subtask-node", "true");
-    node.setAttribute("data-test-skedpal", "task-template-subtask-node");
-    const children = childrenByParent.get(subtask.id) || [];
-    node.appendChild(buildSubtaskRow(subtask, templateId, children.length > 0));
-    if (children.length) {
-      const childWrap = document.createElement("div");
-      childWrap.className = "task-template-branch hidden";
-      childWrap.setAttribute("data-test-skedpal", "task-template-subtask-children");
-      childWrap.setAttribute("data-template-subtask-container", "true");
-      childWrap.dataset.parentSubtaskId = subtask.id || "";
-      childWrap.dataset.templateId = templateId || "";
-      node.appendChild(childWrap);
-      children.forEach((child) => appendSubtask(child, childWrap));
-    }
-    parentContainer.appendChild(node);
-  };
-  roots.forEach((subtask) => appendSubtask(subtask, container));
 }
 
 function buildTemplateTitle(template, subtaskCount, { isSubtask = false, showCount = true } = {}) {
@@ -362,7 +320,7 @@ function buildTemplateActions(template) {
   return actions;
 }
 
-function buildTemplateSubtaskList(template, isExpanded) {
+function buildTemplateSubtaskList(template, isExpanded, expandedSubtaskIds) {
   if (!Array.isArray(template.subtasks) || template.subtasks.length === 0) {return null;}
   const subtaskList = document.createElement("div");
   subtaskList.className = `task-template-branch${isExpanded ? "" : " hidden"}`;
@@ -371,11 +329,11 @@ function buildTemplateSubtaskList(template, isExpanded) {
   subtaskList.dataset.parentSubtaskId = "";
   subtaskList.setAttribute("data-template-subtask-container", "true");
   subtaskList.setAttribute("data-test-skedpal", "task-template-subtask-list");
-  if (isExpanded) {renderSubtaskTree(subtaskList, template.id, template.subtasks);}
+  if (isExpanded) {renderTemplateSubtaskTree(subtaskList, template.subtasks, { buildSubtaskRow, expandedSubtaskIds });}
   return subtaskList;
 }
 
-function buildTemplateCard(template, isExpanded) {
+function buildTemplateCard(template, isExpanded, expandedSubtaskIds) {
   const subtaskCount = (template.subtasks || []).length;
   const { shell: card, surface } = buildTemplateTaskShell(template, {
     dataTest: "task-template-card",
@@ -408,7 +366,7 @@ function buildTemplateCard(template, isExpanded) {
   header.appendChild(titleCluster);
   surface.appendChild(header);
 
-  const subtaskList = buildTemplateSubtaskList(template, isExpanded);
+  const subtaskList = buildTemplateSubtaskList(template, isExpanded, expandedSubtaskIds);
   if (subtaskList) {
     surface.appendChild(subtaskList);
   }
@@ -420,6 +378,7 @@ export function renderTaskTemplates() {
   const list = domRefs.taskTemplateList;
   if (!list) {return;}
   const expandedIds = state.expandedTaskTemplateIds instanceof Set ? state.expandedTaskTemplateIds : new Set();
+  const expandedSubtaskIds = getExpandedTemplateSubtaskIds(list);
   destroyTemplateSortables();
   list.innerHTML = "";
   const templates = sortTemplates(state.taskTemplatesCache || []);
@@ -430,7 +389,7 @@ export function renderTaskTemplates() {
   const fragment = document.createDocumentFragment();
   templates.forEach((template) => {
     const isExpanded = expandedIds.has(template.id || "");
-    fragment.appendChild(buildTemplateCard(template, isExpanded));
+    fragment.appendChild(buildTemplateCard(template, isExpanded, expandedSubtaskIds.get(template.id)));
   });
   list.appendChild(fragment);
   setupTemplateSortables(list);
@@ -497,7 +456,7 @@ const templateClickHandlers = [
       if (isExpanded) {
         state.expandedTaskTemplateIds.add(templateId);
         const template = findTemplateById(templateId);
-        if (list && template) {renderSubtaskTree(list, templateId, template.subtasks || []);}
+        if (list && template) {renderTemplateSubtaskTree(list, template.subtasks, { buildSubtaskRow });}
       } else {
         state.expandedTaskTemplateIds.delete(templateId);
         destroyTemplateSortables();

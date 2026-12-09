@@ -33,6 +33,7 @@ import { mergeReminderEntries } from "../ui/tasks/task-reminders-helpers.js";
 import { resolveSubsectionDeadline } from "../core/subsection-deadline.js";
 import { SUBSECTION_DEADLINE_MODE_DATE } from "../core/constants.js";
 import { getSubsectionReferenceLinks } from "../core/subsection-reference-links.js";
+import { getJiraTaskDefaults } from "../core/jira-task-defaults.js";
 
 const UNTITLED_TASK_TITLE = "Untitled task";
 const DATE_ONLY_LENGTH = 10;
@@ -308,6 +309,7 @@ export function buildQuickCreateTask({
   now = new Date()
 } = {}) {
   const { section, subsection, template } = resolveTemplateDefaults(settings, link);
+  const jira = getJiraTaskDefaults(link);
   const repeat = template?.repeat ? { ...template.repeat } : { ...DEFAULT_TASK_REPEAT };
   const task = {
     id,
@@ -315,9 +317,9 @@ export function buildQuickCreateTask({
     createdAt: now.toISOString(),
     durationMin: toPositiveNumberOr(template?.durationMin, DEFAULT_TASK_DURATION_MIN),
     minBlockMin: toPositiveNumberOr(template?.minBlockMin, DEFAULT_TASK_MIN_BLOCK_MIN),
-    priority: toPositiveNumberOr(template?.priority, DEFAULT_TASK_PRIORITY),
-    deadline: normalizeTaskDate(resolveSubsectionDeadline(template, now)),
-    startFrom: normalizeTaskDate(template?.startFrom),
+    priority: jira.priority ?? toPositiveNumberOr(template?.priority, DEFAULT_TASK_PRIORITY),
+    deadline: normalizeTaskDate(jira.deadline ?? resolveSubsectionDeadline(template, now)),
+    startFrom: normalizeTaskDate(jira.startFrom ?? template?.startFrom),
     subtaskParentId: null,
     link: String(link || "").trim(),
     notes: template?.notes || "",

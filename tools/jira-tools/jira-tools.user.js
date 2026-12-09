@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Jira Tools
 // @namespace    skedpal-jira-tools
-// @version      1.8.1
-// @description  Adds Jira issue and board shortcuts, Salesforce case markers, Skynet and SplunkBOT links, and copyable troubleshooting and RCA prompts.
+// @version      1.10.0
+// @description  Adds Jira shortcuts, priority, date and Salesforce case URL markers, Skynet and SplunkBOT links, and troubleshooting and RCA prompts.
 // @match        https://splunk.atlassian.net/*
 // @match        *://*.atlassian.net/*
 // @match        *://*/browse/*
@@ -20,8 +20,18 @@
     const SPLUNK_JIRA_ORIGIN = 'https://splunk.atlassian.net';
     const SALESFORCE_CASE_PARAM = 'salesforceCase';
     const SALESFORCE_CASE_LABEL = 'Salesforce Case #';
-    const CASE_SYNC_DELAY = 300;
-    const CASE_POLL_INTERVAL = 1500;
+    const JIRA_PRIORITY_PARAM = 'priority';
+    const JIRA_PRIORITY_SELECTOR = '[data-testid="issue-field-priority-readview-full.ui.priority.wrapper"]';
+    const JIRA_PRIORITY_CODE = /^P[0-5](?=$|[\s:–—-])/i;
+    const JIRA_DATE_PARAM_BY_FIELD = {
+        duedate: 'dueDate',
+        customfield_23101: 'startDate',
+    };
+    const JIRA_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const JIRA_EMPTY_DATE = /^Add (?:due |start )?date$/i;
+    const JIRA_DISPLAY_DATE = /\b([A-Za-z]{3})\s+(\d{1,2}),\s+(\d{4})\b/;
+    const ISSUE_URL_SYNC_DELAY = 300;
+    const ISSUE_URL_POLL_INTERVAL = 1500;
     const COPY_PROMPT_RESET_DELAY = 1500;
     const COPY_ACTION_RESET_DELAY = 1200;
     const SPLUNKBOT_LINK_CONTAINER = 'jira-splunkbot-container';
@@ -33,7 +43,7 @@
     const detailButtonCleanups = new Map();
     const actionButtonCleanups = new Map();
     const copyFeedback = new Map();
-    let caseTimer;
+    let issueUrlTimer;
 
     const FIELD_LABELS = {
         description: ['Description'],
@@ -556,9 +566,9 @@ Additional logs/SPL searches required for RCA if unresolved`;
         });
     }
 
-    // Salesforce case marker
-    function isCaseMarkerPage() {
-        return location.origin === SPLUNK_JIRA_ORIGIN && location.pathname.startsWith('/browse/');
+    // Jira issue URL markers
+    function isIssuePage() {
+        return location.origin === SPLUNK_JIRA_ORIGIN && /^\/browse\/[A-Z][A-Z0-9]*-\d+\/?$/i.test(location.pathname);
     }
 
     function getCaseFieldText(element) {
@@ -604,20 +614,64 @@ Additional logs/SPL searches required for RCA if unresolved`;
         return caseNumber;
     }
 
-    function syncCaseUrl() {
-        if (!isCaseMarkerPage()) return;
-        const caseNumber = findSalesforceCaseValue();
-        if (!caseNumber) return;
-
-        const url = new URL(location.href);
-        if (url.searchParams.get(SALESFORCE_CASE_PARAM) === caseNumber) return;
-        url.searchParams.set(SALESFORCE_CASE_PARAM, caseNumber);
-        window.history.replaceState(window.history.state, '', url.toString());
+    function getVisibleField(selector) {
+        return Array.from(document.querySelectorAll(selector))
+            .find((element) => isVisible(element, element.getBoundingClientRect()));
     }
 
-    function scheduleCaseSync() {
-        window.clearTimeout(caseTimer);
-        if (isCaseMarkerPage()) caseTimer = window.setTimeout(syncCaseUrl, CASE_SYNC_DELAY);
+    function getJiraDateValue(fieldId) {
+        const field = getVisibleField(
+            `[data-testid="issue.issue-view-layout.issue-view-date-field.${fieldId}"] ` +
+            '[data-testid="issue-field-date.ui.issue-field-date--container"]'
+        );
+        if (!field) return undefined;
+
+        const text = normalizeWhitespace(field.textContent);
+        if (!text || JIRA_EMPTY_DATE.test(text)) return '';
+        const parts = text.match(JIRA_DISPLAY_DATE);
+        if (!parts) return undefined;
+        const [, monthName, day, year] = parts;
+        const month = JIRA_MONTHS.indexOf(monthName) + 1;
+        if (!month) return undefined;
+
+        const value = `${year}-${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`;
+        const date = new Date(`${value}T00:00:00Z`);
+        return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value) ? value : undefined;
+    }
+
+    function syncIssueUrlParam(params, name, value) {
+        if (value === undefined) return;
+        const current = params.getAll(name);
+        if (value && (current.length !== 1 || current[0] !== value)) {
+            params.set(name, value);
+        } else if (!value && current.length) {
+            params.delete(name);
+        }
+    }
+
+    function syncIssueUrl() {
+        if (!isIssuePage()) return;
+
+        const url = new URL(location.href);
+        syncIssueUrlParam(url.searchParams, SALESFORCE_CASE_PARAM, findSalesforceCaseValue() || undefined);
+
+        const priorityField = getVisibleField(JIRA_PRIORITY_SELECTOR);
+        if (priorityField) {
+            const priority = priorityField.textContent.trim().match(JIRA_PRIORITY_CODE)?.[0].toUpperCase() || '';
+            syncIssueUrlParam(url.searchParams, JIRA_PRIORITY_PARAM, priority);
+        }
+        for (const [fieldId, param] of Object.entries(JIRA_DATE_PARAM_BY_FIELD)) {
+            syncIssueUrlParam(url.searchParams, param, getJiraDateValue(fieldId));
+        }
+
+        if (url.href !== location.href) {
+            window.history.replaceState(window.history.state, '', url.href);
+        }
+    }
+
+    function scheduleIssueUrlSync() {
+        window.clearTimeout(issueUrlTimer);
+        if (isIssuePage()) issueUrlTimer = window.setTimeout(syncIssueUrl, ISSUE_URL_SYNC_DELAY);
     }
 
     // Jira shortcuts and RCA prompt
@@ -908,7 +962,7 @@ If information is missing, state assumptions explicitly.
     }
 
     function ensureButtons() {
-        if (isCaseMarkerPage() && /^\/browse\/[^/]+$/.test(location.pathname)) {
+        if (isIssuePage()) {
             addButton(BUTTON_ID, 'Copy Jira Fields', onCopyFieldsClick, 24);
             addButton(RCA_BUTTON_ID, 'RCA', onRCAClick, 144);
         } else {
@@ -985,20 +1039,20 @@ If information is missing, state assumptions explicitly.
         ensureButtons();
         if (onSplunkJira) {
             syncIssueLinksAndCards();
-            scheduleCaseSync();
+            scheduleIssueUrlSync();
         }
     }
 
     const observer = new MutationObserver(syncPage);
-    const caseInterval = location.origin === SPLUNK_JIRA_ORIGIN
-        ? window.setInterval(syncCaseUrl, CASE_POLL_INTERVAL)
+    const issueUrlInterval = location.origin === SPLUNK_JIRA_ORIGIN
+        ? window.setInterval(syncIssueUrl, ISSUE_URL_POLL_INTERVAL)
         : undefined;
 
     function onPageHide(event) {
         if (event.persisted) return;
         observer.disconnect();
-        window.clearInterval(caseInterval);
-        window.clearTimeout(caseTimer);
+        window.clearInterval(issueUrlInterval);
+        window.clearTimeout(issueUrlTimer);
         window.removeEventListener('popstate', syncPage);
         window.removeEventListener('pagehide', onPageHide);
         cleanUpButtons(cardCleanups);

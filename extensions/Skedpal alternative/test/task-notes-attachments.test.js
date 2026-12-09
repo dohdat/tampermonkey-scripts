@@ -119,7 +119,7 @@ describe("Notes attachments", () => {
     assert.deepEqual(steps, ["history", "save"]);
   });
 
-  it("intercepts file paste only while an editor can accept it and removes listeners on teardown", () => {
+  it("accepts pasted and dropped files while the editor is ready and removes listeners on teardown", () => {
     const callbacks = new Map();
     const holder = {
       addEventListener(type, callback, capture) {assert.equal(capture, true); callbacks.set(type, callback);},
@@ -152,9 +152,11 @@ describe("Notes attachments", () => {
     callbacks.get("paste")({ ...event, clipboardData: { files: [file] } });
     assert.deepEqual(captured, ["prevent", "stop", "history", "save"]);
     assert.deepEqual(blocks.map(({ name }) => name), ["paragraph", "attachment", "paragraph"]);
-    const dataTransfer = { types: ["Files"] };
+    const dataTransfer = { types: ["Files"], files: [file] };
     callbacks.get("dragover")({ ...event, dataTransfer, stopPropagation: () => captured.push("drag") });
     assert.equal(dataTransfer.dropEffect, "copy");
+    callbacks.get("drop")({ ...event, dataTransfer });
+    assert.deepEqual(blocks.map(({ name }) => name), ["paragraph", "attachment", "paragraph", "attachment", "paragraph"]);
     cleanup();
     assert.equal(callbacks.size, 0);
   });
@@ -286,6 +288,7 @@ describe("Notes attachments", () => {
         assert.equal(preview.listeners.has("dblclick"), isImage);
         const download = content.children.at(-1);
         if (isImage) {
+          assert.equal(preview.draggable, false);
           assert.equal(preview.tabIndex, 0);
           assert.equal(preview.attributes.role, "button");
           assert.equal(preview.listeners.has("keydown"), true);

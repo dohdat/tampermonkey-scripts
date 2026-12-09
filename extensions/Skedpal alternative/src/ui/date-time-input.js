@@ -1,4 +1,5 @@
 import { FIFTY_NINE, TWELVE, TWO } from "./constants.js";
+export { parseLocalDateOnlyInput } from "../core/local-date.js";
 
 const READABLE_DATE_TIME_REGEX = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2})\s*(AM|PM)$/i;
 
@@ -22,17 +23,6 @@ export function parseReadableDateTimeInput(value) {
   if (!isValidReadableTime(hourValue, minute)) {return null;}
   const hour = (hourValue % TWELVE) + (meridiemText.toUpperCase() === "PM" ? TWELVE : 0);
   const date = new Date(year, month - 1, day, hour, minute, 0, 0);
-  return !Number.isNaN(date.getTime()) && isSameReadableDate(date, year, month, day) ? date : null;
-}
-
-export function parseLocalDateOnlyInput(value) {
-  const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) {return null;}
-  const [, yearText, monthText, dayText] = match;
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const date = new Date(year, month - 1, day, 0, 0, 0, 0);
   return !Number.isNaN(date.getTime()) && isSameReadableDate(date, year, month, day) ? date : null;
 }
 

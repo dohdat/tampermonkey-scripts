@@ -55,6 +55,8 @@ import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
 import { toDateTimeInputValue } from "../date-picker-utils.js";
 import { clearCalendarGuestsInput, fillTaskGuestsInput } from "../calendar-create-guests.js";
 import { resolveSubsectionDeadline } from "../../core/subsection-deadline.js";
+import { getJiraTaskDefaults } from "../../core/jira-task-defaults.js";
+import { getLocalDateKey } from "../../core/scheduler/date-utils.js";
 export {
   handleTaskTitleConversionPreviewClick,
   handleTaskTitleInputBackspace,
@@ -119,8 +121,9 @@ function formatTaskDatePickerInputValue(value = "") {
   if (!value || /^\d{4}-\d{2}-\d{2}$/.test(value)) {return value || "";}
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {return value;}
-  const isMidnight = (date.getHours() === 0 && date.getMinutes() === 0) || (date.getUTCHours() === 0 && date.getUTCMinutes() === 0);
-  return isMidnight ? value.slice(0, TEN) : toDateTimeInputValue(date);
+  if (date.getHours() === 0 && date.getMinutes() === 0) {return getLocalDateKey(date);}
+  const isUtcMidnight = date.getUTCHours() === 0 && date.getUTCMinutes() === 0;
+  return isUtcMidnight ? value.slice(0, TEN) : toDateTimeInputValue(date);
 }
 
 function formatTaskCreatedHelperText(createdAt) {
@@ -253,6 +256,23 @@ export function syncTaskMinBlockHelper() {
   formatMinutesInputValue(taskMinBlockInput);
 }
 
+function setTaskPriorityValue(priority) {
+  document.getElementById("task-priority").value = String(priority || DEFAULT_TASK_PRIORITY);
+  applyPrioritySelectColor(taskPriorityInput);
+  notifyPriorityChange();
+}
+
+function setTaskDateValues({ deadline, startFrom }) {
+  if (deadline !== undefined) {
+    taskDeadlineInput.value = formatTaskDatePickerInputValue(deadline);
+    syncTaskDeadlineNotificationUi();
+  }
+  if (startFrom !== undefined) {
+    taskStartFromInput.value = formatTaskDatePickerInputValue(startFrom);
+  }
+  syncTaskDateClearButtons();
+}
+
 export function resetTaskForm() {
   resetTaskFormMode();
   repeatStore.repeatTarget = "task";
@@ -267,9 +287,7 @@ export function resetTaskForm() {
   setMinutesInputValue(document.getElementById("task-duration"), DEFAULT_TASK_DURATION_MIN);
   setMinutesInputValue(taskMinBlockInput, DEFAULT_TASK_MIN_BLOCK_MIN);
   setTaskDurationSyncValue(DEFAULT_TASK_DURATION_MIN, DEFAULT_TASK_MIN_BLOCK_MIN);
-  document.getElementById("task-priority").value = String(DEFAULT_TASK_PRIORITY);
-  applyPrioritySelectColor(taskPriorityInput);
-  notifyPriorityChange();
+  setTaskPriorityValue(DEFAULT_TASK_PRIORITY);
   taskDeadlineInput.value = "";
   taskStartFromInput.value = "";
   syncTaskDateClearButtons();
@@ -331,13 +349,8 @@ function setTaskFormBasics({
     minBlockMin || DEFAULT_TASK_MIN_BLOCK_MIN,
     syncMinBlockToDuration
   );
-  document.getElementById("task-priority").value = String(priority || DEFAULT_TASK_PRIORITY);
-  applyPrioritySelectColor(taskPriorityInput);
-  notifyPriorityChange();
-  taskDeadlineInput.value = formatTaskDatePickerInputValue(deadline);
-  syncTaskDeadlineNotificationUi();
-  taskStartFromInput.value = formatTaskDatePickerInputValue(startFrom);
-  syncTaskDateClearButtons();
+  setTaskPriorityValue(priority);
+  setTaskDateValues({ deadline, startFrom });
   fillTaskGuestsInput(taskGuestsInput, { guestEmails });
   renderTaskAvailabilityRules(availabilityRules);
   renderTaskTimeMapOverrides(timeMapOverrides);
@@ -438,6 +451,9 @@ export function openNewTaskWithDefaults(options = {}) {
   applyAutoDetectedSubsectionForLink(link);
   state.taskTitleNeedsSubsectionPrefix = Boolean(title.trim());
   syncTaskFormWithSelectedSubsection();
+  const jira = getJiraTaskDefaults(link);
+  if (jira.priority !== undefined) {setTaskPriorityValue(jira.priority);}
+  if (jira.deadline || jira.startFrom) {setTaskDateValues(jira);}
   openTaskForm({ propertyLayout });
   switchView("tasks");
 }

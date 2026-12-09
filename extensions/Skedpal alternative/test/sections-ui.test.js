@@ -2690,6 +2690,49 @@ describe("sections ui", () => {
     assert.strictEqual(state.taskTitleNeedsSubsectionPrefix, false);
   });
 
+  it("prefills Jira priority and dates in the right-click create form after subsection defaults", () => {
+    const issueUrl = "https://splunk.atlassian.net/browse/ALAC-872";
+    state.settingsCache.sections = [{ id: "s1", name: "Work" }];
+    state.settingsCache.subsections = {
+      s1: [{
+        id: "jira",
+        name: "Jira",
+        template: { link: issueUrl, priority: 2, deadline: "2026-11-30", startFrom: "2026-11-01" }
+      }]
+    };
+    state.tasksTimeMapsCache = [];
+
+    openNewTaskWithDefaults({
+      title: "Jira issue",
+      link: `${issueUrl}?priority=P2&dueDate=2026-11-20&startDate=2026-11-04`,
+      propertyLayout: true
+    });
+
+    assert.strictEqual(elementMap.get("task-subsection").value, "jira");
+    assert.strictEqual(elementMap.get("task-priority").value, "4");
+    assert.strictEqual(elementMap.get("task-deadline").value, "2026-11-20");
+    assert.strictEqual(elementMap.get("task-start-from").value, "2026-11-04");
+
+    openNewTaskWithDefaults({ title: "Jira issue", link: issueUrl, propertyLayout: true });
+
+    assert.strictEqual(elementMap.get("task-priority").value, "2");
+    assert.strictEqual(elementMap.get("task-deadline").value, "2026-11-30");
+    assert.strictEqual(elementMap.get("task-start-from").value, "2026-11-01");
+  });
+
+  it("reopens dates saved at local midnight on the original calendar day", () => {
+    openTaskEdit({
+      id: "jira-task",
+      title: "Jira issue",
+      deadline: new Date(2026, 10, 20).toISOString(),
+      startFrom: new Date(2026, 10, 4).toISOString(),
+      repeat: { type: "none" }
+    }, { switchView: false });
+
+    assert.strictEqual(elementMap.get("task-deadline").value, "2026-11-20");
+    assert.strictEqual(elementMap.get("task-start-from").value, "2026-11-04");
+  });
+
   it("updates title helper text and allows excluding conversion highlights", () => {
     const titleInput = elementMap.get("task-title");
     const helper = elementMap.get("task-title-helper");

@@ -3,6 +3,7 @@ import {
   EIGHT,
   ELEVEN,
   FIVE,
+  FOUR,
   FOURTEEN,
   MINUTES_PER_HOUR,
   MS_PER_DAY,
@@ -12,6 +13,7 @@ import {
   NINE,
   TEN,
   THIRTEEN,
+  THREE,
   TWELVE,
   TWENTY,
   TWO,
@@ -100,6 +102,20 @@ export const TASK_PRIORITY_COLOR_HEX = Object.freeze({
   3: "#38bdf9",
   4: "#fbbf25",
   5: "#e41e40"
+});
+
+export const JIRA_ISSUE_ORIGIN = "https://splunk.atlassian.net";
+export const JIRA_DUE_DATE_PARAM = "dueDate";
+export const JIRA_START_DATE_PARAM = "startDate";
+export const JIRA_PRIORITY_PARAM = "priority";
+export const JIRA_ISSUE_PATH_PATTERN = /^\/browse\/[A-Z][A-Z0-9]*-\d+\/?$/i;
+export const JIRA_TASK_PRIORITY_BY_CODE = Object.freeze({
+  P0: FIVE,
+  P1: FIVE,
+  P2: FOUR,
+  P3: THREE,
+  P4: TWO,
+  P5: ONE
 });
 
 export const DARK_CALENDAR_PRIORITY_FILLS = Object.freeze({

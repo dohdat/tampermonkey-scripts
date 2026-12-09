@@ -115,6 +115,7 @@ function showImageAttachment(element, name, url) {
   const frame = createAttachmentElement(document, "div", "image-preview");
   frame.className = "task-notes-attachment__image-preview";
   const image = createAttachmentElement(document, "img", "image");
+  image.draggable = false;
   image.decoding = "async";
   image.src = url;
   image.alt = name;

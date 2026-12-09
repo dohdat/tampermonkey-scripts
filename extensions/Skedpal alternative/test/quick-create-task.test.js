@@ -11,6 +11,31 @@ import {
 } from "../src/background/quick-create-template.js";
 
 describe("quick create task", () => {
+  it("uses Jira priority and dates ahead of matching subsection defaults", () => {
+    const issueUrl = "https://splunk.atlassian.net/browse/ALAC-872";
+    const settings = {
+      sections: [{ id: "work", name: "Work" }],
+      subsections: {
+        work: [{
+          id: "jira",
+          template: { link: issueUrl, priority: 2, startFrom: "2026-11-01", deadline: "2026-11-30" }
+        }]
+      }
+    };
+    const markedLink = `${issueUrl}?salesforceCase=0123456&priority=P2&dueDate=2026-11-20&startDate=2026-11-04#details`;
+    const markedTask = buildQuickCreateTask({ link: markedLink, settings });
+    assert.strictEqual(markedTask.subsection, "jira");
+    assert.strictEqual(markedTask.priority, 4);
+    assert.strictEqual(markedTask.deadline, new Date(2026, 10, 20).toISOString());
+    assert.strictEqual(markedTask.startFrom, new Date(2026, 10, 4).toISOString());
+    assert.strictEqual(markedTask.link, markedLink);
+
+    const unmarkedTask = buildQuickCreateTask({ link: `${issueUrl}?priority=P8&dueDate=2026-02-30`, settings });
+    assert.strictEqual(unmarkedTask.priority, 2);
+    assert.strictEqual(unmarkedTask.deadline, new Date(2026, 10, 30).toISOString());
+    assert.strictEqual(unmarkedTask.startFrom, new Date(2026, 10, 1).toISOString());
+  });
+
   it("builds a default task at the end of the default section", () => {
     const now = new Date("2026-05-07T12:00:00.000Z");
     const task = buildQuickCreateTask({

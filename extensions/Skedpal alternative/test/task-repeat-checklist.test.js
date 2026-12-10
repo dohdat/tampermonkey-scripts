@@ -77,6 +77,37 @@ describe("repeat task checklists", () => {
     assert.strictEqual(resetRepeatChecklistForNextOccurrence(task).notes, notes);
   });
 
+  it("keeps a nested failure on its weekly occurrence and clears it from the next one", () => {
+    const occurrence = { occurrenceId: "task-2026-12-10", start: new Date(2026, 11, 10, 12) };
+    const next = { occurrenceId: "task-2026-12-17", start: new Date(2026, 11, 17, 12) };
+    const task = { repeat: { type: "custom", unit: "week" } };
+    const notes = JSON.stringify({
+      blocks: [{
+        type: "list",
+        data: { style: "checklist", items: [{
+          content: "Habits", meta: { checked: true }, items: [
+            { content: "Exercise", meta: { checked: false, failed: true }, items: [] }
+          ]
+        }] }
+      }]
+    });
+    const updated = setTaskNotesForRepeatOccurrence(task, notes, occurrence);
+    const completed = resetRepeatChecklistForNextOccurrence(updated, occurrence);
+
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(completed, occurrence), notes);
+    const nextItem = JSON.parse(getTaskNotesForRepeatOccurrence(completed, next)).blocks[0].data.items[0];
+    assert.deepStrictEqual(nextItem.meta, { checked: false });
+    assert.deepStrictEqual(nextItem.items[0].meta, { checked: false });
+  });
+
+  it("resets failed legacy markers without altering a dash in note text", () => {
+    const task = { notes: "<ul><li>[-] Milk</li><li>[x] Use [-] in label</li></ul>" };
+    assert.strictEqual(
+      resetRepeatChecklistForNextOccurrence(task).notes,
+      "<ul><li>[ ] Milk</li><li>[ ] Use [-] in label</li></ul>"
+    );
+  });
+
   it("keeps the current daily checklist across midnight and clears it on completion", () => {
     const occurrence = new Date(2026, 10, 22, 20, 0, 0);
     const rescheduled = new Date(2026, 10, 23, 20, 0, 0);

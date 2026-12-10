@@ -607,7 +607,9 @@ body:has(>[data-test-skedpal="bulk-task-hold-date-input"]) .date-picker-modal{z-
 [data-test-skedpal="task-notes-grammar"][data-success="true"]{color:var(--color-lime-300)}
 [data-test-skedpal="task-notes-grammar"][data-loading="true"]{cursor:progress;opacity:.65}
 .task-notes-section__action[data-test-skedpal="task-notes-clear"]:is(:hover,:focus-visible){background:rgba(var(--color-red-400-rgb),.1);color:var(--color-red-400)}
-.task-checklist-title-item--checked{text-decoration:line-through;text-decoration-thickness:var(--size-1px);opacity:.65}
+:is(.task-checklist-title-item--checked,.task-checklist-title-item--failed){text-decoration:line-through;text-decoration-thickness:var(--size-1px);opacity:.65}
+.task-checklist-title-item--failed{text-decoration-color:var(--color-red-400)}
+.task-checklist-title-failed-mark{color:var(--color-red-400);font-size:1.35em;font-weight:var(--font-weight-extrabold);line-height:0;vertical-align:-.02em}
 .task-notes-editorjs{position:relative;min-height:var(--size-36px);padding-left:calc((var(--size-24px) * 2) + var(--space-0-5));padding-right:var(--space-0-5);color:var(--color-slate-100);font-size:var(--font-size-sm)}
 .task-notes-editorjs:focus{outline:none}
 .task-notes-editorjs .codex-editor,.task-notes-editorjs .ce-block,.task-notes-editorjs .ce-block__content,.task-notes-editorjs .ce-paragraph,.task-notes-editorjs .ce-header,.task-notes-editorjs .cdx-list{animation:none!important;transition:none!important}
@@ -722,9 +724,10 @@ body:has(.task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover--opened)
 .task-notes-checkbox{display:inline-grid;width:var(--size-14px);height:var(--size-14px);margin:0 var(--space-0-45) 0 0;place-content:center;box-sizing:border-box;border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.7);border-radius:var(--radius-ui-xs);background:var(--color-slate-900);vertical-align:-0.15em}
 .task-notes-checkbox[aria-checked="true"]{border-color:var(--color-lime-400);background:var(--color-lime-400)}
 .task-notes-checkbox[aria-checked="true"]:after{content:"";display:block;box-sizing:border-box;width:var(--size-6px);height:var(--size-4px);margin-top:calc(var(--size-1px) * -1);border-right:var(--size-2px) solid var(--color-slate-100);border-bottom:var(--size-2px) solid var(--color-slate-100);transform:rotate(45deg)}
+.task-notes-checkbox[aria-checked="mixed"]{position:relative;border-color:var(--color-red-400)}
 .task-notes-checkbox[aria-disabled="true"]{opacity:.75}
 .task-notes-checkbox-label{transition:color var(--motion-base) ease,opacity var(--motion-base) ease,text-decoration-color var(--motion-base) ease}
-.task-notes-checkbox[aria-checked="true"]+.task-notes-checkbox-label{color:var(--color-slate-400);opacity:.72;text-decoration:line-through;text-decoration-color:currentColor;text-decoration-thickness:var(--size-1px)}
+.task-notes-checkbox:is([aria-checked="true"],[aria-checked="mixed"])+.task-notes-checkbox-label{color:var(--color-slate-400);opacity:.72;text-decoration:line-through;text-decoration-thickness:var(--size-1px)}
 .task-notes-editorjs .cdx-list-checklist{--spacing-s:var(--space-0-2);--size-checkbox:var(--size-16px);--line-height:var(--size-26px);--checkbox-background:transparent;--color-border:rgba(var(--color-slate-400-rgb),.68);--color-bg-checked:rgba(var(--color-lime-400-rgb),.14);--color-tick:var(--color-lime-300)}
 .task-notes-editorjs .ce-block:has(+ .ce-block > .ce-block__content > .cdx-list-checklist)
   > .ce-block__content > .cdx-list-checklist{padding-block-end:0}
@@ -733,12 +736,16 @@ body:has(.task-notes-editorjs :is(.ce-settings,.ce-toolbox) .ce-popover--opened)
 .task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox{width:var(--size-28px);height:var(--line-height);padding:0;align-items:center}
 .task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox-check{border-radius:var(--radius-ui-xs)}
 .task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox--checked .cdx-list__checkbox-check{border-color:rgba(var(--color-lime-400-rgb),.42)}
+.task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox--failed .cdx-list__checkbox-check{border-color:rgba(var(--color-red-400-rgb),.58);background-color:rgba(var(--color-red-400-rgb),.14)}
 .task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox-check svg{display:none}
 .task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox-check::after{position:absolute;inset:0;mask-size:var(--size-checkbox);pointer-events:none}
-@media (hover:hover){.task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox:not(.cdx-list__checkbox--checked,.cdx-list__checkbox--no-hover):hover .cdx-list__checkbox-check::after{background-color:currentColor;visibility:visible}}
+@media (hover:hover){.task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox:not(.cdx-list__checkbox--checked,.cdx-list__checkbox--failed,.cdx-list__checkbox--no-hover):hover .cdx-list__checkbox-check::after{background-color:currentColor;visibility:visible}}
+.task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox:focus-visible .cdx-list__checkbox-check{outline:var(--size-1px) solid var(--color-sky-400);outline-offset:var(--size-2px)}
 /* Keep the leading gap outside the editable so Chromium paints both caret positions from the same origin. */
 .task-notes-editorjs .cdx-list-checklist .cdx-list__item-content{min-width:0;margin-inline-start:var(--space-0-2);padding-inline:0 var(--space-0-5)}
-.task-notes-editorjs .cdx-list__checkbox--checked+.cdx-list__item-content{color:var(--color-slate-400);text-decoration:line-through;text-decoration-color:rgba(var(--color-slate-400-rgb),.65);text-decoration-thickness:var(--size-1px)}
+.task-notes-editorjs :is(.cdx-list__checkbox--checked,.cdx-list__checkbox--failed)+.cdx-list__item-content{color:var(--color-slate-400);text-decoration:line-through;text-decoration-color:rgba(var(--color-slate-400-rgb),.65);text-decoration-thickness:var(--size-1px)}
+.task-notes-editorjs .cdx-list__checkbox--failed+.cdx-list__item-content,
+.task-notes-checkbox[aria-checked="mixed"]+.task-notes-checkbox-label{text-decoration-color:var(--color-red-400)}
 .task-notes-editorjs .cdx-list-checklist .cdx-list__item{isolation:isolate}
 .task-notes-editorjs .cdx-list-checklist .cdx-list__item::after,
 .task-notes-editorjs [data-test-skedpal="task-notes-checklist-selection"]{grid-area:1/1/2/-1;z-index:-1;pointer-events:none;border-radius:var(--radius-ui-block)}
@@ -4312,6 +4319,25 @@ button.repeat-complete-option--selected:hover{background:rgba(var(--color-lime-4
 }
 .task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox--checked .cdx-list__checkbox-check::after,
 :is(.priority-dropdown .priority-dropdown__option,.task-custom-select__option,[data-task-subsection-option],[data-task-schedule-group-option],select:not(.sr-only,[multiple],[size]) option):is([aria-selected="true"],:checked)::after{visibility:visible}
+.task-notes-editorjs .cdx-list-checklist .cdx-list__checkbox--failed .cdx-list__checkbox-check::after,
+.task-notes-checkbox[aria-checked="mixed"]::after {
+  /* Match the shared checkmark's 2-unit stroke in its 24-unit viewBox. */
+  --cross-half-stroke:calc(var(--size-checkbox,var(--size-16px)) / 24);
+  --cross-stroke-start:calc(50% - var(--cross-half-stroke));
+  --cross-stroke-end:calc(50% + var(--cross-half-stroke));
+  content:"";
+  position:absolute;
+  inset:0;
+  width:var(--size-8px);
+  height:var(--size-8px);
+  margin:auto;
+  color:var(--color-red-400);
+  background:
+    linear-gradient(45deg,transparent var(--cross-stroke-start),currentColor 0 var(--cross-stroke-end),transparent 0),
+    linear-gradient(-45deg,transparent var(--cross-stroke-start),currentColor 0 var(--cross-stroke-end),transparent 0);
+  mask:none;
+  visibility:visible;
+}
 [data-task-subsection-option]{gap:var(--space-0-45)}
 .task-subsection-search-panel :is(.field-input[type="text"],.field-input[type="search"]),
 .task-custom-select__menu .task-custom-select__search,.global-search-filter-option-search-input,.task-action-menu-search,.task-bulk-edit-move-search,.task-bulk-edit-select-search {

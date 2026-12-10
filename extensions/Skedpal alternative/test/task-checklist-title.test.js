@@ -103,6 +103,14 @@ describe("task checklist title", () => {
     );
   });
 
+  it("allows a task to close once every checklist item has a recorded result", () => {
+    const notes = "[x] Milk\n[-] Prune juice";
+    assert.deepStrictEqual(getTaskChecklistTitleItems(notes)[1], { checked: false, failed: true, text: "Prune juice" });
+    assert.strictEqual(isTaskChecklistCompletionBlocked({ notes }), false);
+    assert.strictEqual(isTaskChecklistCompletionBlocked({ notes: notes + "\n[ ] Water" }), true);
+    assert.strictEqual(getTaskChecklistTitleText({ title: "Prep", notes: notes + "\n[ ] Water" }), "Prep: Water, Milk, × Prune juice");
+  });
+
   it("updates every visible task completion control during the Notes preview", () => {
     const completeButton = {
       attributes: {},
@@ -253,5 +261,29 @@ describe("task checklist title", () => {
   it("handles missing title containers safely", () => {
     assert.strictEqual(appendTaskChecklistTitleSuffix(null, {}), false);
     assert.strictEqual(renderTaskChecklistTitle(null, {}), false);
+  });
+
+  it("renders an accessible failure mark immediately before each failed title phrase", () => {
+    const priorDocument = global.document;
+    global.document = {
+      createElement: () => new FakeTitleNode(),
+      createTextNode: (textContent) => ({ textContent })
+    };
+    try {
+      const title = new FakeTitleNode();
+      renderTaskChecklistTitle(title, { title: "Prep", notes: "[ ] Water\n[x] Milk\n[-] Prune juice" });
+      const [suffix] = title.children;
+      const marks = suffix.children.filter((node) =>
+        node.attributes?.["data-test-skedpal"] === "task-checklist-title-failed-mark"
+      );
+      assert.strictEqual(marks.length, 1);
+      assert.strictEqual(marks[0].textContent, "×\u00a0");
+      assert.strictEqual(marks[0].attributes["aria-label"], "Failed");
+      const phrase = suffix.children[suffix.children.indexOf(marks[0]) + 1];
+      assert.strictEqual(phrase.className, "task-checklist-title-item--failed");
+      assert.strictEqual(phrase.textContent, "Prune juice");
+    } finally {
+      global.document = priorDocument;
+    }
   });
 });

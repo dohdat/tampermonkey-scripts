@@ -5,8 +5,9 @@ global.document ??= { querySelectorAll: () => [], querySelector: () => null, get
 
 const { TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR } = await import("../src/ui/constants.js");
 const { setupTaskNotesChecklistSelection } = await import("../src/ui/tasks/task-notes-checklist-selection.js");
+const { extendTaskNotesChecklistRenderer } = await import("../src/ui/tasks/task-notes-checklist-status.js");
 const { TASK_NOTES_BULK_ALL_ATTRIBUTE } = await import("../src/ui/tasks/task-notes-constants.js");
-const { rootSelector, contentSelector, toolbarSelector, checkedClass, selectionTestId } = TASK_NOTES_CHECKLIST_SELECTION;
+const { rootSelector, contentSelector, toolbarSelector, checkedClass, failedClass, selectionTestId } = TASK_NOTES_CHECKLIST_SELECTION;
 
 function eventTarget() {
   const listeners = new Map();
@@ -22,6 +23,7 @@ function eventTarget() {
         type, button: 0, pointerId: 1, detail: 1,
         preventDefault() { this.defaultPrevented = true; },
         stopPropagation() { this.propagationStopped = true; },
+        stopImmediatePropagation() { this.stopPropagation(); },
         ...options
       };
       listeners.get(type)?.(event);
@@ -45,6 +47,7 @@ function createChecklist(top, initialStates) {
   };
   const boxes = initialStates.map((initiallyChecked, index) => {
     const classes = new Set(initiallyChecked ? [checkedClass] : []);
+    const attributes = new Map();
     const row = { appendChild(marker) { this.marker = marker; marker.row = this; } };
     return {
       parentElement: row,
@@ -57,13 +60,14 @@ function createChecklist(top, initialStates) {
         contains: (name) => classes.has(name),
         toggle: (name, present) => present ? classes.add(name) : classes.delete(name)
       },
-      setAttribute() {}
+      setAttribute: (name, value) => attributes.set(name, value),
+      getAttribute: (name) => attributes.get(name)
     };
   });
   return { list, boxes };
 }
 
-function mountChecklist() {
+function mountChecklist(mutation) {
   const { list, boxes } = createChecklist(10, [true, false, true, false]);
   const other = createChecklist(110, [false, false]);
   const gutter = { closest: () => null };
@@ -86,7 +90,7 @@ function mountChecklist() {
     querySelectorAll: (selector) => selector === rootSelector ? [list, other.list] : [...boxes, ...other.boxes],
     focus() { this.focused = true; }
   };
-  const cleanup = setupTaskNotesChecklistSelection(holder, () => { holder.toolbarClosed = true; });
+  const cleanup = setupTaskNotesChecklistSelection(holder, () => { holder.toolbarClosed = true; }, mutation);
 
   function pointer(type, target, clientY, options = {}) {
     return ownerDocument.dispatch(type, { target, clientX: 40, clientY, ...options });
@@ -112,6 +116,75 @@ function mountChecklist() {
 }
 
 describe("Task Notes checklist row selection", () => {
+  it("marks a checkbox failed on right-click and clears failure with X", () => {
+    const changes = [];
+    const ui = mountChecklist({ before: () => changes.push("before"), after: () => changes.push("after") });
+    const box = ui.boxes[0];
+    const menu = ui.holder.dispatch("contextmenu", { target: box, button: 2 });
+
+    assert.equal(menu.defaultPrevented, true);
+    assert.equal(menu.propagationStopped, true);
+    assert.equal(box.classList.contains(checkedClass), false);
+    assert.equal(box.classList.contains(failedClass), true);
+    assert.equal(box.getAttribute("aria-checked"), "mixed");
+    ui.holder.dispatch("keydown", { key: "x", target: box, repeat: true });
+    assert.equal(box.classList.contains(failedClass), true);
+
+    ui.holder.dispatch("keydown", { key: "X", target: box });
+    assert.equal(box.getAttribute("aria-checked"), "false");
+    assert.deepEqual(changes, ["before", "after", "before", "after"]);
+    ui.cleanup();
+    assert.equal(ui.holder.listeners.has("contextmenu"), false);
+  });
+
+  it("applies a failed result to the selected rows and clears it when they are checked", () => {
+    const ui = mountChecklist();
+    ui.pointer("pointerdown", ui.boxes[1], 31);
+    ui.pointer("pointermove", ui.boxes[2], 51);
+    ui.pointer("pointerup", ui.boxes[2], 51);
+
+    ui.holder.dispatch("contextmenu", { target: ui.boxes[1], button: 2 });
+    assert.deepEqual(ui.boxes.map((box) => box.classList.contains(failedClass)), [false, true, true, false]);
+    ui.pointer("pointerdown", ui.boxes[1], 31);
+    ui.pointer("pointerup", ui.boxes[1], 31);
+    ui.click(ui.boxes[1]);
+    assert.equal(ui.boxes[2].classList.contains(failedClass), false);
+    assert.ok(ui.checked()[2]);
+    ui.cleanup();
+  });
+
+  it("activates a focused checkbox with Space and lets Tab move focus", () => {
+    const ui = mountChecklist();
+    const box = ui.boxes[1];
+    box.click = () => ui.click(box);
+    assert.equal(ui.holder.dispatch("keydown", { key: " ", target: box }).defaultPrevented, true);
+    assert.equal(box.classList.contains(checkedClass), true);
+    const tab = ui.holder.dispatch("keydown", { key: "Tab", target: box });
+    assert.equal(tab.propagationStopped, true);
+    assert.equal(tab.defaultPrevented, undefined);
+    ui.cleanup();
+  });
+
+  it("restores failed metadata in the list renderer and saves the next checked state", () => {
+    const { boxes: [box] } = createChecklist(0, [false]);
+    const item = { querySelector: () => box };
+    const renderer = {
+      renderItem: () => item,
+      getItemMeta: () => ({ checked: box.classList.contains(checkedClass) }),
+      toggleCheckbox: () => box.classList.toggle(checkedClass, !box.classList.contains(checkedClass))
+    };
+    extendTaskNotesChecklistRenderer(renderer);
+    renderer.renderItem("Exercise", { checked: false, failed: true });
+    assert.equal(box.getAttribute("role"), "checkbox");
+    assert.equal(box.tabIndex, 0);
+    assert.deepEqual(renderer.getItemMeta(item), { checked: false, failed: true });
+
+    renderer.toggleCheckbox(box);
+    assert.equal(box.classList.contains(failedClass), false);
+    assert.equal(box.getAttribute("aria-checked"), "true");
+    assert.deepEqual(renderer.getItemMeta(item), { checked: true });
+  });
+
   it("sets every checklist box in selected Notes to the clicked box's next state", () => {
     const ui = mountChecklist();
     const boxes = [...ui.boxes, ...ui.other.boxes];

@@ -12,11 +12,13 @@ function resetEditorJsChecklistItems(items = []) {
   let changed = false;
   const nextItems = (Array.isArray(items) ? items : []).map((item) => {
     const childResult = resetEditorJsChecklistItems(item?.items);
-    const wasChecked = item?.meta?.checked === true;
-    changed = changed || wasChecked || childResult.changed;
+    const wasRecorded = item?.meta?.checked === true || item?.meta?.failed === true;
+    const meta = wasRecorded ? { ...item.meta, checked: false } : item?.meta;
+    if (wasRecorded) {delete meta.failed;}
+    changed = changed || wasRecorded || childResult.changed;
     return {
       ...item,
-      meta: wasChecked ? { ...item.meta, checked: false } : item?.meta,
+      meta,
       items: childResult.items
     };
   });
@@ -26,7 +28,10 @@ function resetEditorJsChecklistItems(items = []) {
 function resetChecklistItems(notes) {
   const source = String(notes || "");
   const editorData = parseTaskNotesEditorJsData(source);
-  if (!editorData) {return source.replace(/\[x\]/giu, "[ ]");}
+  if (!editorData) {
+    return source.replace(/\[x\]/giu, "[ ]")
+      .replace(/(^|<(?:li|p|br)\b[^>]*>)([^\S\n]*(?:[-*][^\S\n]+)?)\[-\]/gimu, "$1$2[ ]");
+  }
   let changed = false;
   const blocks = normalizeTaskNotesEditorJsData(editorData).blocks.map((block) => {
     if (block.type !== "list" || block.data?.style !== "checklist") {return block;}

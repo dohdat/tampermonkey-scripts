@@ -10,6 +10,7 @@ import {
   withDefaultNotesBlock
 } from "./task-notes-editorjs-actions.js";
 import { setupTaskNotesChecklistSelection } from "./task-notes-checklist-selection.js";
+import { extendTaskNotesChecklistRenderer } from "./task-notes-checklist-status.js";
 import { setupTaskNotesBulkConversion } from "./task-notes-bulk-conversion.js";
 import { setupTaskNotesContextMenu } from "./task-notes-context-menu.js";
 import { TaskNotesDuplicateTune } from "./task-notes-duplicate.js";
@@ -166,6 +167,13 @@ function buildEditorJsTools(Header, EditorjsList, Code, task, { onChecklistTitle
   class TaskNotesListTool extends EditorjsList {
     static get toolbox() {return decorateNotesListToolbox(super.toolbox);}
 
+    changeTabulatorByStyle() {
+      super.changeTabulatorByStyle();
+      if (this.listStyle === TASK_NOTES_CHECKLIST_STYLE) {
+        extendTaskNotesChecklistRenderer(this.list.renderer);
+      }
+    }
+
     render() {
       const list = super.render();
       if (this.listStyle === TASK_NOTES_CHECKLIST_STYLE) {decorateNotesListPlaceholder(list);}
@@ -306,7 +314,10 @@ function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBl
     cleanupBulkConversion.clearSelection?.();
     getEditor()?.toolbar?.close();
   }
-  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, startChecklistRange);
+  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, startChecklistRange, {
+    before: onBeforeInlineFormat,
+    after: onBlockMutation
+  });
   const cleanupBulkConversion = setupTaskNotesBulkConversion(holder, getEditor, {
     onBlockMutation,
     onDelete: (selection) => {

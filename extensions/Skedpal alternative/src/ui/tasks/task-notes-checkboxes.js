@@ -1,9 +1,11 @@
+import { TASK_NOTES_CHECKLIST_FAILED_MARKER } from "../../core/constants.js";
+
 const TASK_NOTES_TEXT_NODE = 3;
 const TASK_NOTES_TREE_WALKER_TEXT = 4;
 const TASK_NOTES_FIRST_CHECKBOX_INDEX = 0;
 const TASK_NOTES_BEFORE_FIRST_CHECKBOX_INDEX = -1;
-const TASK_NOTES_CHECKBOX_LINE_RE = /^(\s*)(?:[-*]\s+)?\[( |x|X)\]\s*/;
-const TASK_NOTES_CHECKBOX_MARKER_RE = /\[( |x|X)\]/g;
+const TASK_NOTES_CHECKBOX_LINE_RE = /^(\s*)(?:[-*]\s+)?\[([- xX])\]\s*/;
+const TASK_NOTES_CHECKBOX_MARKER_RE = /\[([- xX])\]/g;
 
 function createTaskNotesTextNode(value) {
   if (typeof document?.createTextNode === "function") {
@@ -21,14 +23,17 @@ function createTaskNotesFragment() {
   return span;
 }
 
-function createTaskNotesCheckbox(index, checked, disabled) {
+function createTaskNotesCheckbox(index, marker, disabled) {
+  const checked = marker.toLowerCase() === "x";
+  const failed = marker === TASK_NOTES_CHECKLIST_FAILED_MARKER;
   const checkbox = document.createElement("span");
   checkbox.setAttribute("role", "checkbox");
-  checkbox.setAttribute("aria-checked", String(checked));
+  checkbox.setAttribute("aria-checked", failed ? "mixed" : String(checked));
   checkbox.setAttribute("aria-disabled", String(disabled));
   checkbox.className = "task-notes-checkbox";
   checkbox.dataset.taskNotesCheckboxIndex = String(index);
-  checkbox.setAttribute("aria-label", checked ? "Mark note item incomplete" : "Mark note item complete");
+  const action = checked ? "Mark note item incomplete" : "Mark note item complete";
+  checkbox.setAttribute("aria-label", failed ? "Failed checklist item" : action);
   checkbox.setAttribute("data-test-skedpal", "task-notes-checkbox");
   return checkbox;
 }
@@ -72,12 +77,11 @@ function replaceTaskNotesTextNodeWithCheckbox(node, index, match, disabled) {
   const text = node.nodeValue ?? node.textContent ?? "";
   const fragment = createTaskNotesFragment();
   const prefix = match[1] || "";
-  const checked = match[2].toLowerCase() === "x";
   const remainder = text.slice(match[0].length);
   if (prefix) {
     fragment.appendChild(createTaskNotesTextNode(prefix));
   }
-  fragment.appendChild(createTaskNotesCheckbox(index, checked, disabled));
+  fragment.appendChild(createTaskNotesCheckbox(index, match[2], disabled));
   fragment.appendChild(createTaskNotesCheckboxLabel(remainder));
   if (typeof node.replaceWith === "function") {
     node.replaceWith(fragment);

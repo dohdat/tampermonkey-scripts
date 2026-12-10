@@ -1,6 +1,8 @@
 import { linkifyTaskNotesInlineHtml } from "./task-notes-autolink.js";
 import { TASK_NOTES_ATTACHMENT_FALLBACK_NAME, TASK_NOTES_STYLED_TEXT_TAGS } from "./task-notes-constants.js";
-import { TASK_NOTES_ATTACHMENT_BLOCK_TYPE, TASK_NOTES_ATTACHMENT_ID_PREFIX } from "../../core/constants.js";
+import {
+  TASK_NOTES_ATTACHMENT_BLOCK_TYPE, TASK_NOTES_ATTACHMENT_ID_PREFIX, TASK_NOTES_CHECKLIST_FAILED_MARKER
+} from "../../core/constants.js";
 
 const EDITORJS_NOTES_SCHEMA = "skedpal-editorjs-notes-v1";
 const EDITORJS_PARAGRAPH_TYPE = "paragraph";
@@ -9,9 +11,7 @@ const EDITORJS_DEFAULT_HEADER_LEVEL = 2;
 const EDITORJS_MIN_HEADER_LEVEL = 1;
 const EDITORJS_MAX_HEADER_LEVEL = 6;
 const EDITORJS_TEXT_NODE = 3;
-const EDITORJS_CHECKLIST_MARKER_PATTERN = /^\s*(?:-\s*)?\[([ xX])\]\s*(.*)$/s;
-const EDITORJS_CHECKLIST_MARKER_STATE_MATCH_INDEX = 1;
-const EDITORJS_CHECKLIST_MARKER_CONTENT_MATCH_INDEX = 2;
+const EDITORJS_CHECKLIST_MARKER_PATTERN = /^\s*(?:-\s*)?\[([- xX])\]\s*(.*)$/s;
 
 function escapeHtml(value) {
   return String(value || "")
@@ -29,18 +29,20 @@ function looksLikeEditorJsData(value) {
 function parseChecklistMarkerContent(content) {
   const sourceContent = String(content || "");
   const markerMatch = sourceContent.match(EDITORJS_CHECKLIST_MARKER_PATTERN);
-  if (!markerMatch) {
-    return {
-      content: sourceContent,
-      checked: false,
-      isChecklist: false
-    };
-  }
+  if (!markerMatch) {return { content: sourceContent, meta: null };}
+  const [, marker, itemContent] = markerMatch;
   return {
-    content: markerMatch[EDITORJS_CHECKLIST_MARKER_CONTENT_MATCH_INDEX] || "",
-    checked: markerMatch[EDITORJS_CHECKLIST_MARKER_STATE_MATCH_INDEX].toLowerCase() === "x",
-    isChecklist: true
+    content: itemContent,
+    meta: {
+      checked: marker.toLowerCase() === "x",
+      ...(marker === TASK_NOTES_CHECKLIST_FAILED_MARKER && { failed: true })
+    }
   };
+}
+
+function getChecklistMarker(meta) {
+  if (meta?.failed === true) {return TASK_NOTES_CHECKLIST_FAILED_MARKER;}
+  return meta?.checked ? "x" : " ";
 }
 
 function normalizeEditorJsInlineContent(value, options = {}) {
@@ -76,22 +78,21 @@ function normalizeEditorJsListItemsWithState(items = [], options = {}) {
     .map((item) => {
       if (typeof item === "string") {
         const parsedContent = parseChecklistMarkerContent(item);
-        hasChecklistMarkers = hasChecklistMarkers || parsedContent.isChecklist;
+        hasChecklistMarkers ||= Boolean(parsedContent.meta);
         return {
           content: normalizeEditorJsInlineContent(parsedContent.content, options),
-          meta: parsedContent.isChecklist ? { checked: parsedContent.checked } : {},
+          meta: parsedContent.meta ?? {},
           items: []
         };
       }
       const parsedContent = parseChecklistMarkerContent(item?.content);
       const childResult = normalizeEditorJsListItemsWithState(item?.items, options);
-      hasChecklistMarkers = hasChecklistMarkers || parsedContent.isChecklist || childResult.hasChecklistMarkers;
+      hasChecklistMarkers ||= Boolean(parsedContent.meta) || childResult.hasChecklistMarkers;
+      const meta = { ...(item?.meta && typeof item.meta === "object" ? item.meta : {}), ...parsedContent.meta };
+      if (parsedContent.meta && !parsedContent.meta.failed) {delete meta.failed;}
       return {
         content: normalizeEditorJsInlineContent(parsedContent.content, options),
-        meta: {
-          ...(item?.meta && typeof item.meta === "object" ? item.meta : {}),
-          ...(parsedContent.isChecklist ? { checked: parsedContent.checked } : {})
-        },
+        meta,
         items: childResult.items
       };
     })
@@ -250,11 +251,11 @@ function convertListElementToItemsWithState(listElement) {
         .filter((child) => ["ul", "ol"].includes(String(child?.tagName || "").toLowerCase()))
         .map((nestedList) => convertListElementToItemsWithState(nestedList));
       hasChecklistMarkers = hasChecklistMarkers
-        || parsedContent.isChecklist
+        || Boolean(parsedContent.meta)
         || childResults.some((childResult) => childResult.hasChecklistMarkers);
       return {
         content: parsedContent.content,
-        meta: parsedContent.isChecklist ? { checked: parsedContent.checked } : {},
+        meta: parsedContent.meta ?? {},
         items: childResults.flatMap((childResult) => childResult.items)
       };
     })
@@ -320,7 +321,7 @@ export function buildTaskNotesEditorJsDataFromHtml(value = "", options = {}) {
 
 function renderEditorJsListItems(items = [], style = "unordered") {
   return normalizeEditorJsListItems(items).map((item) => {
-    const marker = style === "checklist" ? `[${item.meta?.checked ? "x" : " "}] ` : "";
+    const marker = style === "checklist" ? `[${getChecklistMarker(item.meta)}] ` : "";
     const nested = item.items.length ? `<ul>${renderEditorJsListItems(item.items, style)}</ul>` : "";
     return `<li>${marker}${item.content}${nested}</li>`;
   }).join("");
@@ -356,7 +357,7 @@ export function renderTaskNotesEditorJsHtml(value) {
 
 function extractListItemText(item, index, style) {
   const prefix = style === "ordered" ? `${index + 1}. ` : "- ";
-  const checklist = style === "checklist" ? `[${item.meta?.checked ? "x" : " "}] ` : "";
+  const checklist = style === "checklist" ? `[${getChecklistMarker(item.meta)}] ` : "";
   const nested = item.items.map((child, childIndex) =>
     extractListItemText(child, childIndex, style)
   ).join("");

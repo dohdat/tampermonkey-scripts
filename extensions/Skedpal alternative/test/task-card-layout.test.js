@@ -373,7 +373,11 @@ describe("task card layout styles", () => {
       css.includes(".task-notes-editorjs .cdx-list-checklist .cdx-list__item-content{min-width:0;margin-inline-start:var(--space-0-2);padding-inline:0 var(--space-0-5)}")
     );
     assert.ok(
-      css.includes(".task-notes-editorjs .cdx-list__checkbox--checked+.cdx-list__item-content{color:var(--color-slate-400);text-decoration:line-through")
+      css.includes(".task-notes-editorjs :is(.cdx-list__checkbox--checked,.cdx-list__checkbox--failed)+.cdx-list__item-content{color:var(--color-slate-400);text-decoration:line-through")
+    );
+    assert.match(
+      css,
+      /\.cdx-list__checkbox--failed\+\.cdx-list__item-content,\s*\.task-notes-checkbox\[aria-checked="mixed"\]\+\.task-notes-checkbox-label\{text-decoration-color:var\(--color-red-400\)\}/
     );
     assert.ok(
       css.includes('.task-notes-editorjs .ce-popover-item:not(.ce-popover-item--active) [data-test-skedpal="task-notes-checklist-title-icon"] path{visibility:hidden}')

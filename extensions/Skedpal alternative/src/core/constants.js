@@ -209,6 +209,7 @@ export const BACKUP_SNAPSHOT_STORES = {
 
 export const TASK_ATTACHMENT_PDF_TYPE = "application/pdf";
 export const TASK_NOTES_ATTACHMENT_BLOCK_TYPE = "attachment";
+export const TASK_NOTES_CHECKLIST_FAILED_MARKER = "-";
 export const TASK_NOTES_ATTACHMENT_ID_PREFIX = "notes-attachment:";
 export const TASK_NOTES_IMAGE_PREVIEW_ID_PREFIX = `${TASK_NOTES_ATTACHMENT_ID_PREFIX}preview:`;
 export const TASK_NOTES_ATTACHMENT_GENERIC_TYPE = "application/octet-stream";

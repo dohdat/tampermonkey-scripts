@@ -3,8 +3,9 @@ import {
   TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR
 } from "../constants.js";
 import { TASK_NOTES_BULK_ALL_ATTRIBUTE, TASK_NOTES_BULK_CONTROLS_SELECTOR } from "./task-notes-constants.js";
+import { setTaskNotesChecklistStatus } from "./task-notes-checklist-status.js";
 
-const { rootSelector, contentSelector, dragExcludedSelector, toolbarSelector, checkedClass, selectionTestId, checkboxTestId } = TASK_NOTES_CHECKLIST_SELECTION;
+const { rootSelector, contentSelector, dragExcludedSelector, toolbarSelector, checkedClass, failedClass, selectionTestId } = TASK_NOTES_CHECKLIST_SELECTION;
 
 function getCheckboxes(holder) {
   return Array.from(holder.querySelectorAll(`${rootSelector} ${TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR}`));
@@ -41,7 +42,7 @@ function getDragStart(holder, event, checkbox) {
   return { checkboxes, anchor: getCheckboxIndexAtHeight(checkboxes, clientY), allowDefault: Boolean(target.closest?.(toolbarSelector)) };
 }
 
-function createChecklistSelection(holder) {
+function createChecklistSelection(holder, mutation) {
   const markers = new Map();
 
   function select(checkboxes) {
@@ -62,29 +63,76 @@ function createChecklistSelection(holder) {
     }
   }
 
-  function handleKeydown(event) {
-    if (event.key !== "Escape" || ![...markers.keys()].some((checkbox) => holder.contains(checkbox))) {return;}
+  function getSelectedCheckboxes(clicked) {
+    if (holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE)) {return getCheckboxes(holder);}
+    return markers.has(clicked) ? markers.keys() : [clicked];
+  }
+
+  function getInteractiveCheckbox(target) {
+    const checkbox = target?.closest?.(TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR);
+    return checkbox?.getAttribute?.("aria-disabled") === "true" ? null : checkbox;
+  }
+
+  function toggleFailure(event, clicked) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const failed = !clicked.classList.contains(failedClass);
+    mutation.before?.();
+    for (const checkbox of getSelectedCheckboxes(clicked)) {
+      if (holder.contains(checkbox)) {setTaskNotesChecklistStatus(checkbox, { failed });}
+    }
+    mutation.after?.();
+  }
+
+  function handleContextMenu(event) {
+    const clicked = getInteractiveCheckbox(event.target);
+    if (clicked) {toggleFailure(event, clicked);}
+  }
+
+  function clearSelectionOnEscape(event) {
+    if (![...markers.keys()].some((checkbox) => holder.contains(checkbox))) {return;}
     event.preventDefault();
     event.stopPropagation();
     select([]);
   }
 
-  function handleCheckboxClick(event) {
-    const clicked = event.target.closest?.(TASK_NOTES_CHECKLIST_TOGGLE_SELECTOR);
-    if (!clicked) {return;}
-    const allSelected = holder.hasAttribute(TASK_NOTES_BULK_ALL_ATTRIBUTE);
-    if (!allSelected && !markers.has(clicked)) {return;}
-    const selected = allSelected ? getCheckboxes(holder) : markers.keys();
-    const checked = !clicked.classList.contains(checkedClass);
-    // The list tool toggles the clicked box itself and saves the checked classes for all rows.
-    for (const checkbox of selected) {
-      if (checkbox === clicked || !holder.contains(checkbox) || checkbox.classList.contains(checkedClass) === checked) {continue;}
-      checkbox.setAttribute("data-test-skedpal", checkboxTestId);
-      checkbox.classList.toggle(checkedClass, checked);
+  function handleKeydown(event) {
+    if (event.key === "Escape") {clearSelectionOnEscape(event); return;}
+    const checkbox = getInteractiveCheckbox(event.target);
+    if (checkbox) {handleCheckboxKeydown(event, checkbox);}
+  }
+
+  function handleCheckboxKeydown(event, checkbox) {
+    if ([event.ctrlKey, event.metaKey, event.altKey].some(Boolean)) {return;}
+    switch (event.key.toLowerCase()) {
+      case "tab":
+      case "backspace":
+        // The list tool handles these keys as editing commands. Keep the checkbox's default focus navigation.
+        event.stopPropagation();
+        break;
+      case "x":
+        if (!event.repeat) {toggleFailure(event, checkbox);}
+        break;
+      case " ":
+      case "enter":
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!event.repeat) {checkbox.click();}
+        break;
     }
   }
 
-  return { select, has: (checkbox) => markers.has(checkbox), handleKeydown, handleCheckboxClick };
+  function handleCheckboxClick(event) {
+    const clicked = getInteractiveCheckbox(event.target);
+    if (!clicked) {return;}
+    const checked = !clicked.classList.contains(checkedClass);
+    // The list tool toggles the clicked box. Apply its next state to the rest of the selection.
+    for (const checkbox of getSelectedCheckboxes(clicked)) {
+      if (checkbox !== clicked && holder.contains(checkbox)) {setTaskNotesChecklistStatus(checkbox, { checked });}
+    }
+  }
+
+  return { select, has: (checkbox) => markers.has(checkbox), handleKeydown, handleCheckboxClick, handleContextMenu };
 }
 
 function setupChecklistDrag(holder, selection, focusChecklistSelection) {
@@ -176,23 +224,25 @@ function setupChecklistDrag(holder, selection, focusChecklistSelection) {
   };
 }
 
-export function setupTaskNotesChecklistSelection(holder, onSelectionStart) {
+export function setupTaskNotesChecklistSelection(holder, onSelectionStart, mutation = {}) {
   if (!holder.ownerDocument) {return () => {};}
   function focusChecklistSelection() {
     onSelectionStart?.();
     holder.ownerDocument.getSelection()?.removeAllRanges();
     holder.focus({ preventScroll: true });
   }
-  const selection = createChecklistSelection(holder);
-  const { handleKeydown, handleCheckboxClick } = selection;
+  const selection = createChecklistSelection(holder, mutation);
+  const { handleKeydown, handleCheckboxClick, handleContextMenu } = selection;
   const cleanupDrag = setupChecklistDrag(holder, selection, focusChecklistSelection);
   holder.addEventListener("keydown", handleKeydown, true);
   holder.addEventListener("click", handleCheckboxClick, true);
+  holder.addEventListener("contextmenu", handleContextMenu, true);
   function cleanup() {
     cleanupDrag();
     selection.select([]);
     holder.removeEventListener("keydown", handleKeydown, true);
     holder.removeEventListener("click", handleCheckboxClick, true);
+    holder.removeEventListener("contextmenu", handleContextMenu, true);
   }
   return Object.assign(cleanup, { clearSelection: () => selection.select([]) });
 }

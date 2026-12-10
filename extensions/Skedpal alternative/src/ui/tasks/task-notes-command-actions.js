@@ -1,5 +1,5 @@
 const TASK_NOTES_TEXT_NODE = 3;
-const TASK_NOTES_CHECKLIST_LINE_RE = /^\s*(?:[-*]\s+)?\[(?: |x|X)\]\s*/;
+const TASK_NOTES_CHECKLIST_LINE_RE = /^\s*(?:[-*]\s+)?\[[- xX]\]\s*/;
 
 function normalizeTaskNotesLinkValue(value) {
   return String(value || "").trim();

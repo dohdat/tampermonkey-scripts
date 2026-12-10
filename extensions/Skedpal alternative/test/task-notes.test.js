@@ -662,7 +662,8 @@ describe("task notes", () => {
             firstElementChild: createElementNode("div", [
               createElementNode("ul", [
                 createElementNode("li", [createTextNode("[ ] Testing notes")]),
-                createElementNode("li", [createTextNode("[x] Done")])
+                createElementNode("li", [createTextNode("[x] Done")]),
+                createElementNode("li", [createTextNode("[-] Missed")])
               ])
             ])
           }
@@ -670,13 +671,18 @@ describe("task notes", () => {
       }
     };
 
-    const data = buildTaskNotesEditorJsDataFromHtml("<ul><li>[ ] Testing notes</li><li>[x] Done</li></ul>");
+    const data = buildTaskNotesEditorJsDataFromHtml("<ul><li>[ ] Testing notes</li><li>[x] Done</li><li>[-] Missed</li></ul>");
 
     assert.strictEqual(data.blocks[0].data.style, "checklist");
     assert.strictEqual(data.blocks[0].data.items[0].content, "Testing notes");
     assert.deepStrictEqual(data.blocks[0].data.items[0].meta, { checked: false });
     assert.strictEqual(data.blocks[0].data.items[1].content, "Done");
     assert.deepStrictEqual(data.blocks[0].data.items[1].meta, { checked: true });
+    assert.deepStrictEqual(data.blocks[0].data.items[2].meta, { checked: false, failed: true });
+    const saved = serializeTaskNotesEditorJsData(data);
+    assert.deepStrictEqual(buildTaskNotesEditorJsDataFromHtml(saved).blocks, data.blocks);
+    assert.match(renderTaskNotesEditorJsHtml(saved), /<li>\[-\] Missed<\/li>/u);
+    assert.match(extractTaskNotesEditorJsText(saved), /- \[-\] Missed/u);
   });
 
   it("repairs saved Editor.js lists that contain literal checkbox markers", () => {
@@ -1762,6 +1768,19 @@ describe("task notes", () => {
       toggleTaskNotesCheckboxAtIndex(notes, 1, false),
       "<ul><li>[ ] Add checkbox support</li><li>[ ] Verify detail clicks</li></ul>"
     );
+  });
+
+  it("renders failed markers as red-X checklist controls in the read-only preview", () => {
+    let replacement;
+    const textNode = {
+      nodeType: 3,
+      textContent: "[-] Missed",
+      replaceWith: (node) => { replacement = node; }
+    };
+    assert.strictEqual(renderTaskNotesCheckboxes({ childNodes: [textNode] }, { disabled: true }), 1);
+    assert.strictEqual(replacement.children[0].getAttribute("aria-checked"), "mixed");
+    assert.strictEqual(replacement.children[0].getAttribute("aria-label"), "Failed checklist item");
+    assert.strictEqual(replacement.children[1].textContent, "Missed");
   });
 
   it("leaves note checkbox markers unchanged when the index is invalid", () => {

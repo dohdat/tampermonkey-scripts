@@ -540,7 +540,7 @@ function startInlineTitleEdit(titleEl, task, options = {}) {
   }
 
   function handleInlineTitlePointerDown(event) {
-    if (event.target !== input) {return;}
+    if (event.target !== input || event.shiftKey) {return;}
     applyInlineTitleCaret(input, event.clientX);
   }
   removeListeners = registerInlineTitleEditListeners({

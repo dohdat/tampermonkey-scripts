@@ -1811,7 +1811,7 @@ describe("inline edit parsing guard", () => {
     global.document.createElement = originalCreateElement;
   });
 
-  it("sets caret when clicking inside input text", async () => {
+  it("places the caret on normal clicks and leaves Shift-click selection to the input", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"
     );
@@ -1856,6 +1856,8 @@ describe("inline edit parsing guard", () => {
     });
     input.dispatchEvent({ type: "pointerdown", target: input, clientX: 1 });
     assert.strictEqual(input._selection.start, 0);
+    input.dispatchEvent({ type: "pointerdown", target: input, clientX: 35, shiftKey: true });
+    assert.deepStrictEqual(input._selection, { start: 0, end: 0 });
     global.document.createElement = originalCreateElement;
   });
 

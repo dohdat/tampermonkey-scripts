@@ -229,7 +229,7 @@ function applyCalendarEventModalFields(task, eventMeta) {
     domRefs.calendarEventModalDetails,
     "calendar-event-modal-details"
   );
-  renderTaskDetailRows(displayTask, eventMeta, calendarEventModalDetails, handleTaskDetailAction);
+  renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, handleTaskDetailAction);
 }
 
 function openTaskDetailTaskZoom(taskId, options = {}) {

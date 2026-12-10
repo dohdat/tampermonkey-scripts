@@ -1,5 +1,6 @@
 import { TASK_REPEAT_NONE } from "../../constants.js";
 import { startOfWeek } from "../../core/scheduler/date-utils.js";
+import { resolveTimeMapContentOverrides } from "../../core/scheduler/availability-utils.js";
 import { getLocalDateKey } from "../utils.js";
 import { parseCompletedOccurrenceDate } from "./repeat-complete-history.js";
 import {
@@ -85,7 +86,22 @@ function getDailyRepeatChecklistNotes(task, dateKey) {
   return hasLegacyDraft ? task.notes : undefined;
 }
 
-export function getTaskNotesForRepeatOccurrence(task = {}, occurrence = null) {
+export function getTimeMapOccurrenceNotes(task, occurrence, content = null) {
+  const timeMapId = occurrence?.timeMapId;
+  if (!timeMapId) {return null;}
+  const start = occurrence.start ?? occurrence.occurrenceStart;
+  const { notesOverride, notesOverrideRange } = content ??
+    resolveTimeMapContentOverrides(task.timeMapOverrides, timeMapId, start);
+  if (notesOverride === undefined) {return null;}
+  const key = JSON.stringify([getChecklistOccurrenceKey(task, occurrence), timeMapId, ...notesOverrideRange]);
+  const saved = task.timeMapNotesByOccurrence?.[key];
+  const notes = saved?.template === notesOverride && typeof saved.notes === "string" ? saved.notes : notesOverride;
+  return { key, template: notesOverride, notes };
+}
+
+export function getTaskNotesForRepeatOccurrence(task = {}, occurrence = null, content = null) {
+  const override = getTimeMapOccurrenceNotes(task, occurrence, content);
+  if (override) {return override.notes;}
   const key = getChecklistOccurrenceKey(task, occurrence);
   const taskNotes = String(task.notes || "");
   if (!key) {return taskNotes;}
@@ -107,6 +123,16 @@ function hasRepeatChecklistProgress(task, notes) {
 
 export function setTaskNotesForRepeatOccurrence(task = {}, notes = "", occurrence = null) {
   const nextNotes = String(notes || "");
+  const override = getTimeMapOccurrenceNotes(task, occurrence);
+  if (override) {
+    return {
+      ...task,
+      timeMapNotesByOccurrence: {
+        ...(task.timeMapNotesByOccurrence || {}),
+        [override.key]: { template: override.template, notes: nextNotes }
+      }
+    };
+  }
   const updatedTask = { ...task, notes: nextNotes };
   if (!hasRepeatChecklistProgress(task, nextNotes)) {return updatedTask;}
   if (isCompletionBasedDailyRepeat(task)) {

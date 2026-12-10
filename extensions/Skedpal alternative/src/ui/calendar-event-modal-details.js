@@ -70,14 +70,6 @@ function applyLinkValueAttributes(node, row, index) {
   markTaskLinkGroup(node, row.linkGroup || []);
 }
 
-function buildRangeNotesDetailValue(notes) {
-  const value = document.createElement("div");
-  value.className = "calendar-event-modal__detail-value calendar-event-modal__detail-value--multiline calendar-event-modal__range-notes task-notes-rich";
-  value.setAttribute("data-test-skedpal", "calendar-event-modal-range-notes");
-  value.innerHTML = renderTaskNotesHtml(notes);
-  return value;
-}
-
 function buildDetailValueNode(row) {
   if (row.isLink) {
     const value = document.createElement("a");
@@ -240,41 +232,48 @@ function clearNodeChildren(node) {
   }
 }
 
-function mountCalendarEventNotesEditor({ task, value, occurrence }) {
+function mountCalendarEventNotesEditor({ task, value, occurrence, notes: initialNotes, timeMapNotes }) {
   if (!task?.id || !value || value.dataset?.notesEditing === "true") {return null;}
   value.dataset.notesEditing = "true";
   value.classList?.add("calendar-event-modal__detail-value--notes-editor");
   clearNodeChildren(value);
-  const holder = buildCalendarEventNotesEditorHolder(task);
+  const editorTask = { ...task, notes: initialNotes };
+  let savedOverrideHtml = timeMapNotes ? renderTaskNotesHtml(initialNotes) : null;
+  const holder = buildCalendarEventNotesEditorHolder(editorTask);
   value.appendChild(holder);
   const cleanupScrollPreservation = setupCalendarEventNotesScrollPreservation(value);
   const editorActions = mountTaskNotesEditorJs({
     holder,
     keyboardScope: value,
-    task,
-    initialHtml: getTaskNotesEditorInitialValue(task?.notes || ""),
-    enableAttachments: true,
+    task: editorTask,
+    initialHtml: getTaskNotesEditorInitialValue(initialNotes),
+    enableAttachments: !timeMapNotes,
     onNotesChange: (notes) => {
       deferCalendarEventChecklistTitle(task);
+      editorTask.notes = notes;
       previewTaskNotesDraft(task, notes, {
         occurrence,
         deferTitleUpdates: Boolean(getDeferredCalendarEventChecklistTitle(task.id))
       });
-      syncCalendarEventModalChecklistCompletion(task);
+      syncCalendarEventModalChecklistCompletion(editorTask);
     },
     onSave: async (notes) => {
+      const overrideHtml = timeMapNotes ? renderTaskNotesHtml(notes) : null;
+      if (timeMapNotes && overrideHtml === savedOverrideHtml) {return;}
       deferCalendarEventChecklistTitle(task);
       await updateTaskNotesDraft(task, notes, {
         occurrence,
         shouldDeferTitleUpdates: () => Boolean(getDeferredCalendarEventChecklistTitle(task.id))
       });
-      if (getDeferredCalendarEventChecklistTitle(task.id)) {syncCalendarEventModalChecklistCompletion(task);}
+      savedOverrideHtml = overrideHtml;
+      editorTask.notes = notes;
+      if (getDeferredCalendarEventChecklistTitle(task.id)) {syncCalendarEventModalChecklistCompletion(editorTask);}
     },
-    onChecklistTitleChange: (checked) => updateCalendarEventModalChecklistTitle(task, checked)
+    onChecklistTitleChange: (checked) => updateCalendarEventModalChecklistTitle(task, checked, editorTask)
   });
   const cleanupToolbar = setupCalendarEventNotesToolbar(holder, editorActions.whenEditorReady);
   const cleanupControls = mountTaskNotesControls(value, {
-    task,
+    task: editorTask,
     editorActions,
     expandButtonTestId: "calendar-event-modal-notes-expand"
   });
@@ -374,13 +373,15 @@ function buildDetailRowFrame(row, external) {
 
 function appendTaskDetailRow(container, row, index, context = {}) {
   const wrap = buildDetailRowFrame(row, context.external);
-  const value = row.notesHtml ? buildRangeNotesDetailValue(row.notesHtml) : buildDetailValueNode(row);
+  const value = buildDetailValueNode(row);
   if (row.isLink) {
     applyLinkValueAttributes(value, row, index);
   } else if (row.notesEditor && context.task?.id) {
     value.setAttribute("data-test-skedpal", `calendar-event-modal-detail-value-${index}`);
-    mountCalendarEventNotesEditor({ task: context.task, value, occurrence: context.eventMeta });
-  } else if (!row.notesHtml) {
+    mountCalendarEventNotesEditor({
+      task: context.task, value, occurrence: context.eventMeta, notes: row.notes, timeMapNotes: row.timeMapNotes
+    });
+  } else {
     appendDetailValueText(value, row, index);
     if (row.multiline) {
       value.classList.add("calendar-event-modal__detail-value--multiline");
@@ -553,7 +554,7 @@ export function renderTaskDetailRows(task, eventMeta, container, onZoom) {
     {
       title: "Details",
       testId: "calendar-event-modal-extra-section",
-      labels: new Set(["Link", "Notes", "Task checklist"]),
+      labels: new Set(["Link", "Notes"]),
       labelPrefixes: ["Link "]
     },
     {

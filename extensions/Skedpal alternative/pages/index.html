@@ -2518,7 +2518,7 @@
             <section
               class="task-form-property-group"
               aria-labelledby="task-form-scheduling-title"
-              data-task-property-fields="task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"
+              data-task-property-fields="task-start-from-field task-deadline-field task-repeat-field task-streak-enabled-wrap task-modal-section-timemaps"
               data-test-skedpal="task-form-scheduling"
             >
               <h4 id="task-form-scheduling-title" class="task-form-property-group__title" data-test-skedpal="task-form-scheduling-title">Scheduling</h4>
@@ -3001,6 +3001,15 @@
                   <option value="custom">Saved pattern</option>
                   <option value="custom-new">Custom...</option>
                 </select>
+              </label>
+              <label class="field task-modal__section-full cursor-pointer hidden" id="task-streak-enabled-wrap" data-test-skedpal="task-streak-enabled-wrap">
+                <span class="field-label" data-test-skedpal="task-streak-enabled-copy">Streak</span>
+                <span class="settings-switch__control self-center" data-test-skedpal="task-streak-enabled-input-control">
+                  <input type="checkbox" class="settings-switch__input" role="switch" id="task-streak-enabled" data-test-skedpal="task-streak-enabled-input" disabled />
+                  <span class="settings-switch__track" aria-hidden="true" data-test-skedpal="task-streak-enabled-input-track">
+                    <span class="settings-switch__thumb" data-test-skedpal="task-streak-enabled-input-thumb"></span>
+                  </span>
+                </span>
               </label>
 
               <details class="task-organization-more task-modal__section-full" data-test-skedpal="task-organization-more">

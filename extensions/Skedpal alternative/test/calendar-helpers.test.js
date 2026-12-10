@@ -122,6 +122,29 @@ describe("calendar helper branches", () => {
     assert.strictEqual(event.checklistTitleEnabled, true);
   });
 
+  it("uses the scheduled TimeMap checklist for the title, notes, and completion state", () => {
+    const task = {
+      id: "task-checklist-override",
+      title: "Prep",
+      notes: "[ ] Default item",
+      timeMapOverrides: {
+        evening: { rules: [{ day: 3, startTime: "17:00", endTime: "22:00", notesOverride: "[-] Evening item" }] }
+      }
+    };
+    const event = buildScheduledEvent(task, {
+      start: "2026-01-07T18:00:00", end: "2026-01-07T18:15:00", timeMapId: "evening"
+    }, 0, new Set());
+    assert.strictEqual(event.title, "Prep: × Evening item");
+    assert.strictEqual(event.notes, "[-] Evening item");
+    assert.strictEqual(event.checklistNotes, event.notes);
+    task.timeMapOverrides.evening.rules[0].notesOverride = "";
+    const empty = buildScheduledEvent(task, {
+      start: "2026-01-07T18:00:00", end: "2026-01-07T18:15:00", timeMapId: "evening"
+    }, 0, new Set());
+    assert.strictEqual(empty.title, "Prep");
+    assert.strictEqual(empty.checklistNotes, "");
+  });
+
   it("uses unchecked checklist state for a new completion-based daily occurrence", () => {
     const task = {
       id: "task-repeat-checklist-title",

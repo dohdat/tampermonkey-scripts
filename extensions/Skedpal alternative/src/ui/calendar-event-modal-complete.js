@@ -3,7 +3,7 @@ import { buildRepeatOccurrenceCompletionIso } from "./calendar-event-modal-model
 import { toggleTaskCompletionFallback } from "./calendar-event-modal-task-actions.js";
 import { triggerTaskButton } from "./calendar-event-modal-helpers.js";
 import { isTaskChecklistCompletionBlocked } from "./tasks/task-checklist-title.js";
-import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
+import { getTaskNotesForRepeatOccurrence, getTimeMapOccurrenceNotes } from "./tasks/task-repeat-checklist.js";
 import { flushCalendarEventModalDetailNotes } from "./calendar-event-modal-details.js";
 import { state } from "./state/page-state.js";
 
@@ -12,12 +12,19 @@ export async function completeCalendarEventModalTask({ activeTask, activeEventMe
   const pendingNotesFlush = flushCalendarEventModalDetailNotes();
   if (pendingNotesFlush) {await pendingNotesFlush;}
   const currentTask = state.tasksCache.find((task) => task?.id === activeTask.id) || activeTask;
+  const { occurrenceId = "", start } = activeEventMeta || {};
   const occurrenceTask = {
     ...currentTask,
     notes: getTaskNotesForRepeatOccurrence(currentTask, activeEventMeta)
   };
   if (isTaskChecklistCompletionBlocked(occurrenceTask)) {
     notify?.("Complete every checklist item first.");
+    return;
+  }
+  if (getTimeMapOccurrenceNotes(currentTask, activeEventMeta)) {
+    const { completeScheduledTask } = await import("./calendar.js");
+    await completeScheduledTask(activeEventMeta);
+    closeModal();
     return;
   }
   const occurrenceIso = buildRepeatOccurrenceCompletionIso(occurrenceTask, activeEventMeta);
@@ -27,7 +34,7 @@ export async function completeCalendarEventModalTask({ activeTask, activeEventMe
         detail: {
           taskId: currentTask.id,
           occurrenceIso,
-          occurrenceId: activeEventMeta?.occurrenceId || "",
+          occurrenceId,
           completedDurationMin: getScheduledDurationMin(activeEventMeta)
         }
       })
@@ -36,8 +43,8 @@ export async function completeCalendarEventModalTask({ activeTask, activeEventMe
     return;
   }
   const partialUpdate = buildPartialCompletionUpdate(currentTask, {
-    occurrenceId: activeEventMeta?.occurrenceId || "",
-    occurrenceIso: activeEventMeta?.start,
+    occurrenceId,
+    occurrenceIso: start,
     completedDurationMin: getScheduledDurationMin(activeEventMeta)
   });
   if (partialUpdate) {

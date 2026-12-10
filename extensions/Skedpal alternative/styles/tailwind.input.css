@@ -3320,8 +3320,7 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-modal__detail-label--multiline,.calendar-event-modal__detail-value--multiline{align-self:start}
 .calendar-event-modal__detail-value--multiline{white-space:pre-wrap;overflow-wrap:anywhere}
 .calendar-event-modal__detail-value--notes-editor{position:relative;width:100%;align-self:stretch;white-space:normal}
-.calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor,
-.calendar-event-modal__range-notes{max-block-size:min(var(--size-180px),45dvh);overflow:auto}
+.calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor{max-block-size:min(var(--size-180px),45dvh);overflow:auto}
 .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor{--calendar-event-notes-toolbar-gutter:calc((var(--size-24px) * 2) + var(--space-0-75));--task-notes-paragraph-line-height:calc(var(--line-height-base) * 1em + var(--size-2px));min-height:var(--size-70px);padding-top:var(--size-4px);padding-left:calc(var(--calendar-event-notes-toolbar-gutter) + var(--size-6px));padding-bottom:var(--space-0-45);border-radius:var(--radius-ui-sm);background:color-mix(in srgb,var(--color-slate-950) 78%,var(--color-slate-800))}
 #calendar-create-description:not([data-notes-expanded])>.task-notes-editorjs>.codex-editor--narrow>.codex-editor__redactor,
 .calendar-event-modal__detail-value--notes-editor:not([data-notes-expanded])>.calendar-event-modal__notes-editor>.codex-editor--narrow>.codex-editor__redactor{margin-inline:0}

@@ -10,7 +10,7 @@ import {
   parseCompletedOccurrenceDate,
   removeCompletedOccurrenceEntries
 } from "./repeat-complete-history.js";
-import { resetRepeatChecklistForNextOccurrence } from "./task-repeat-checklist.js";
+import { getTimeMapOccurrenceNotes, resetRepeatChecklistForNextOccurrence } from "./task-repeat-checklist.js";
 import { playTaskCompletionSound } from "../task-completion-sound.js";
 import { getLocalDateKey } from "../utils.js";
 import { buildRepeatCompletionActivityMessage } from "./task-activity-message.js";
@@ -133,6 +133,7 @@ export async function handleRepeatOccurrenceCompleteAction({
   completionDateMode,
   occurrenceId,
   completedDurationMin,
+  scheduledOccurrence,
   now,
   readTasks,
 }) {
@@ -177,10 +178,8 @@ export async function handleRepeatOccurrenceCompleteAction({
     return;
   }
   void playTaskCompletionSound();
-  const checklistReset = resetRepeatChecklistForNextOccurrence(task, {
-    start: occurrenceIso,
-    occurrenceId
-  }, storedOccurrenceIso);
+  const checklistReset = getTimeMapOccurrenceNotes(task, scheduledOccurrence) ? task :
+    resetRepeatChecklistForNextOccurrence(task, { start: occurrenceIso, occurrenceId }, storedOccurrenceIso);
   const nextTask = buildRepeatOccurrenceSavePayload(checklistReset, [
     ...completedOccurrences,
     buildCompletedOccurrenceMarker(storedOccurrenceIso, now, occurrenceId)

@@ -8,6 +8,7 @@ const GitLabAutoReviewers = require("./code-review.js");
 class FakeElement {
   constructor(tagName) {
     this.tagName = tagName;
+    this.nodeType = 1;
     this.children = [];
     this.dataset = {};
     this.style = {};
@@ -158,6 +159,10 @@ function matchesSelector(element, selector) {
   const testIdMatch = selector.match(/^\[data-testid="([^"]+)"\]$/);
   if (testIdMatch) return element.dataset.testid === testIdMatch[1];
 
+  const attributeMatch = selector.match(/^\[([\w-]+)="([^"]+)"\]$/);
+  if (attributeMatch) return element.getAttribute(attributeMatch[1]) === attributeMatch[2];
+  if (selector === "section.crud") return element.tagName === "section" && element.classList.contains("crud");
+
   if (selector.startsWith(".")) {
     return element.classList.contains(selector.slice(1));
   }
@@ -169,10 +174,16 @@ function runUserscript(url, document, savedState = {}) {
   const source = readFileSync(require.resolve("./code-review.js"), "utf8");
   const storage = new Map(Object.entries(savedState));
   const observers = [];
+  const timers = new Map();
+  let nextTimeoutId = 0;
   const window = new FakeElement("window");
   window.location = new URL(url);
-  window.setTimeout = () => 1;
-  window.clearTimeout = () => {};
+  window.setTimeout = (callback) => {
+    const id = ++nextTimeoutId;
+    timers.set(id, callback);
+    return id;
+  };
+  window.clearTimeout = (id) => timers.delete(id);
   window.getComputedStyle = (element) => element.style;
   window.requestIdleCallback = (callback) => callback();
 
@@ -181,7 +192,10 @@ function runUserscript(url, document, savedState = {}) {
   document.getElementById = (id) => document.querySelector("#" + id);
 
   class MutationObserver {
-    constructor() { observers.push(this); }
+    constructor(callback) {
+      this.callback = callback;
+      observers.push(this);
+    }
     observe() { this.active = true; }
     disconnect() { this.active = false; }
   }
@@ -191,6 +205,8 @@ function runUserscript(url, document, savedState = {}) {
     document,
     window,
     MutationObserver,
+    HTMLElement: FakeElement,
+    Node: { ELEMENT_NODE: 1 },
     console: { log() {}, warn() {} },
     setTimeout: window.setTimeout,
     clearTimeout: window.clearTimeout,
@@ -209,7 +225,7 @@ function runUserscript(url, document, savedState = {}) {
   }
 
   inject();
-  return { window, storage, observers, inject };
+  return { window, storage, observers, timers, inject };
 }
 
 function appendTestElement(parent, tag, testId, text = "") {
@@ -226,9 +242,6 @@ test("the merged userscript filters the GitLab dashboard using the existing hidd
     hiddenMRs: '["29","30"]',
     hiddenMRsMeta: '{"30":{"updatedAt":"2026-12-01T00:00:00Z"}}',
   });
-  const filterStyle = document.getElementById("custom-mr-hide-style");
-  assert.equal(filterStyle.hasAttribute("data-dashboard-loading"), true);
-
   document.body = document.appendChild(new FakeElement("body"));
   const list = appendTestElement(document.body, "div", "merge-request-dashboard-list");
   const approved = appendTestElement(list, "div", "merge-request");
@@ -249,7 +262,7 @@ test("the merged userscript filters the GitLab dashboard using the existing hidd
   updated.appendChild(new FakeElement("time")).setAttribute("datetime", "2026-12-02T00:00:00Z");
 
   document.listeners.DOMContentLoaded();
-  assert.equal(filterStyle.hasAttribute("data-dashboard-loading"), false);
+  assert.equal(document.getElementById("mr-loading-message"), null);
   assert.equal(document.getElementById("auto-reviewers-style"), null);
   assert.ok(document.getElementById("go-my-mr-btn"));
   assert.equal(approved.style.display, "none");
@@ -276,6 +289,81 @@ test("the merged userscript filters the GitLab dashboard using the existing hidd
   assert.equal(updated.style.display, "");
   assert.equal(hidden.style.display, "");
   assert.equal(storage.has("hiddenMRs"), false);
+  window.__gitlabMrHideState.teardown();
+});
+
+test("dashboard filters each list as its rows arrive and keeps pending or errored lists visible", () => {
+  const document = new FakeElement("html");
+  document.body = document.appendChild(new FakeElement("body"));
+  const { window, observers, timers } = runUserscript("https://cd.splunkdev.com/dashboard/merge_requests", document);
+  const [observer] = observers;
+  window.requestIdleCallback = () => assert.fail("Dashboard filtering must not wait for an idle callback");
+
+  const assigned = appendTestElement(document.body, "section", "merge-request-dashboard-list");
+  assigned.className = "crud";
+  const review = appendTestElement(document.body, "section", "merge-request-dashboard-list");
+  review.className = "crud";
+  const reviewCount = appendTestElement(review, "span", "merge-request-list-count", "-");
+  const approved = appendTestElement(assigned, "div", "merge-request");
+  appendTestElement(approved, "span", "mr-approvals", "2/2");
+  const visible = appendTestElement(assigned, "div", "merge-request");
+  observer.callback([
+    { type: "childList", target: document.body, addedNodes: [assigned, review], removedNodes: [] },
+  ]);
+
+  assert.equal(approved.style.display, "none");
+  assert.ok(visible.querySelector(".custom-hide-mr-btn"));
+  assert.equal(assigned.style.display, "");
+  assert.equal(review.style.display, "");
+  assert.equal(document.getElementById("mr-loading-message"), null);
+  assert.equal(timers.size, 0);
+
+  visible.querySelector(".custom-hide-mr-btn").listeners.click({ preventDefault() {}, stopPropagation() {} });
+  assert.equal(assigned.style.display, "none");
+  assert.equal(timers.size, 0);
+
+  reviewCount.textContent = "1";
+  const error = appendTestElement(review, "div", "load-error");
+  error.setAttribute("role", "alert");
+  observer.callback([{ type: "childList", target: review, addedNodes: [error], removedNodes: [] }]);
+  assert.equal(review.style.display, "");
+  assert.equal(timers.size, 0);
+
+  error.remove();
+  const reviewed = appendTestElement(review, "div", "merge-request");
+  appendTestElement(reviewed, "span", "mr-approvals", "1/1");
+  observer.callback([{ type: "childList", target: review, addedNodes: [reviewed], removedNodes: [error] }]);
+  assert.equal(reviewed.style.display, "none");
+  assert.equal(timers.size, 0);
+  const emptyMessage = document.getElementById("mr-empty-message");
+  assert.equal(emptyMessage.style.display, "");
+
+  review.setAttribute("aria-busy", "true");
+  observer.callback([{ type: "attributes", target: review }]);
+  assert.equal(emptyMessage.style.display, "none");
+  assert.equal(review.style.display, "");
+  window.__gitlabMrHideState.teardown();
+});
+
+test("dashboard ignores unrelated document mutations", () => {
+  const document = new FakeElement("html");
+  document.body = document.appendChild(new FakeElement("body"));
+  const { window, observers } = runUserscript("https://cd.splunkdev.com/dashboard/merge_requests", document);
+  const [observer] = observers;
+  const list = appendTestElement(document.body, "div", "merge-request-dashboard-list");
+  const approved = appendTestElement(list, "div", "merge-request");
+  const badge = appendTestElement(approved, "span", "mr-approvals", "1/2");
+  badge.setAttribute("aria-label", "1 of 2 given. You've approved");
+  const sidebar = appendTestElement(document.body, "aside", "sidebar");
+  const link = appendTestElement(sidebar, "a", "home-link");
+
+  observer.callback([{ type: "childList", target: sidebar, addedNodes: [link], removedNodes: [] }]);
+  assert.equal(approved.querySelector(".custom-hide-mr-btn"), null);
+  observer.callback([{ type: "attributes", target: badge }]);
+  assert.equal(approved.style.display, "none");
+  badge.setAttribute("aria-label", "1 of 2 given");
+  observer.callback([{ type: "attributes", target: badge }]);
+  assert.equal(approved.style.display, "");
   window.__gitlabMrHideState.teardown();
 });
 

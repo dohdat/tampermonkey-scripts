@@ -7,6 +7,26 @@ import {
 } from "../src/ui/tasks/task-repeat-checklist.js";
 
 describe("repeat task checklists", () => {
+  it("keeps TimeMap checklist changes on their own occurrence and range", () => {
+    const rule = { day: 1, startTime: "08:00", endTime: "10:00", notesOverride: "[ ] Morning item" };
+    const task = {
+      notes: "[x] Default item",
+      repeat: { type: "custom", unit: "week" },
+      timeMapOverrides: {
+        custom: { rules: [rule, { day: 1, startTime: "12:00", endTime: "14:00", notesOverride: "[ ] Lunch item" }] }
+      }
+    };
+    const occurrence = { timeMapId: "custom", start: new Date(2026, 11, 7, 9), occurrenceId: "first" };
+    const result = setTaskNotesForRepeatOccurrence(task, "[-] Morning item", occurrence);
+    assert.strictEqual(result.notes, task.notes);
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(result, occurrence), "[-] Morning item");
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(result, { ...occurrence, occurrenceId: "next" }), "[ ] Morning item");
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(result, { ...occurrence, start: new Date(2026, 11, 7, 13) }), "[ ] Lunch item");
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(result, { ...occurrence, timeMapId: "other" }), "[x] Default item");
+    rule.notesOverride = "[ ] Updated template";
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(result, occurrence), "[ ] Updated template");
+  });
+
   it("keeps completed checklist items on their occurrence and resets the next one", () => {
     const today = new Date(2026, 10, 19, 20, 0, 0);
     const tomorrow = new Date(2026, 10, 20, 20, 0, 0);

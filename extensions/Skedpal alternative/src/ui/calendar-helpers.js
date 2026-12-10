@@ -125,9 +125,9 @@ function isScheduledInstanceCompleted(
 }
 
 export function resolveScheduledTaskContent(task, timeMapId, start) {
-  const { titleOverride = "", linkOverride, notesOverride } =
+  const { titleOverride = "", linkOverride, notesOverride, notesOverrideRange } =
     resolveTimeMapContentOverrides(task.timeMapOverrides, timeMapId, start);
-  return { titleOverride, link: linkOverride ?? (task.link || ""), notesOverride };
+  return { titleOverride, link: linkOverride ?? (task.link || ""), notesOverride, notesOverrideRange };
 }
 
 export function buildScheduledEvent(
@@ -144,11 +144,13 @@ export function buildScheduledEvent(
     return null;
   }
   const timeMapId = instance.timeMapId || "";
-  const { titleOverride, link, notesOverride } = resolveScheduledTaskContent(task, timeMapId, dates.start);
+  const content = resolveScheduledTaskContent(task, timeMapId, dates.start);
+  const { titleOverride, link } = content;
   const occurrenceNotes = getTaskNotesForRepeatOccurrence(task, {
     start: dates.start,
-    occurrenceId: instance.occurrenceId
-  });
+    occurrenceId: instance.occurrenceId,
+    timeMapId
+  }, content);
   return {
     taskId: task.id,
     title: titleOverride || getTaskChecklistTitleText({ ...task, notes: occurrenceNotes }),
@@ -157,7 +159,7 @@ export function buildScheduledEvent(
     link,
     openAllLinks: isTaskOpenAllLinksEnabled(task.openAllLinks),
     calendarPattern: normalizeTaskCalendarPattern(task.calendarPattern),
-    notes: notesOverride ?? occurrenceNotes,
+    notes: occurrenceNotes,
     checklistNotes: occurrenceNotes,
     checklistTitleEnabled: task.checklistTitleEnabled !== false,
     ...resolveCalendarTaskScheduleGroupFields(task),

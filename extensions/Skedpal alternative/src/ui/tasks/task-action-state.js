@@ -113,6 +113,9 @@ function resolveTaskCompletionState(existingTask) {
     ...(existingTask?.checklistNotesByOccurrence ? {
       checklistNotesByOccurrence: existingTask.checklistNotesByOccurrence
     } : {}),
+    ...(existingTask?.timeMapNotesByOccurrence ? {
+      timeMapNotesByOccurrence: existingTask.timeMapNotesByOccurrence
+    } : {}),
     ...(existingTask?.hasActiveRepeatChecklist ? { hasActiveRepeatChecklist: true } : {})
   };
 }

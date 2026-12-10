@@ -233,7 +233,8 @@ async function handleRepeatOccurrenceCompleteEvent(event) {
   if (!detail.taskId || !detail.occurrenceIso) {return;}
   await handleRepeatOccurrenceComplete(detail.taskId, detail.occurrenceIso, {
     occurrenceId: detail.occurrenceId,
-    completedDurationMin: detail.completedDurationMin
+    completedDurationMin: detail.completedDurationMin,
+    scheduledOccurrence: detail.scheduledOccurrence
   });
 }
 

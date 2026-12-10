@@ -81,6 +81,14 @@ function readTimeMapMarkupSources() {
 }
 
 describe("task modal layout", () => {
+  it("includes a single initially hidden Streak switch beside Repeat in both copies of the modal", () => {
+    for (const markup of readTaskModalMarkupSources()) {
+      assert.strictEqual([...markup.matchAll(/\bid="task-streak-enabled"/g)].length, 1);
+      assert.match(markup, /data-test-skedpal="task-repeat-select"[^>]*>[\s\S]*?<\/select>\s*<\/label>\s*<label class="[^"]*\bhidden" id="task-streak-enabled-wrap" data-test-skedpal="task-streak-enabled-wrap">/);
+      assert.match(markup, /id="task-streak-enabled-wrap"[^>]*>\s*<span[^>]*>Streak<\/span>\s*<span[^>]*>\s*<input type="checkbox" class="settings-switch__input" role="switch" id="task-streak-enabled"[^>]* disabled/);
+    }
+  });
+
   it("locks the document and contains scroll gestures while the task form is open", () => {
     const styles = readProjectFile("styles", "tailwind.input.css");
     assert.ok(styles.includes("html{overflow-y:scroll;scrollbar-gutter:stable}"));
@@ -107,7 +115,7 @@ describe("task modal layout", () => {
         ["task-form-organization", "task-form-organization-title", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field task-calendar-pattern-field"]
       ],
       [
-        ["task-form-scheduling", "task-form-scheduling-title", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"],
+        ["task-form-scheduling", "task-form-scheduling-title", "task-start-from-field task-deadline-field task-repeat-field task-streak-enabled-wrap task-modal-section-timemaps"],
         ["task-form-setup", "task-form-setup-title", "task-template-field task-subtask-schedule-wrap task-guests-field"]
       ]
     ]);
@@ -166,8 +174,6 @@ describe("task modal layout", () => {
     assert.ok(markup.includes('data-test-skedpal="task-template-select"'));
     assert.ok(markup.includes('data-test-skedpal="task-zone-select"'));
     assert.match(markup, /class="settings-switch__input"\s+role="switch"\s+id="task-suppress-missed-repeat-notifications"/);
-    assert.ok(!markup.includes('Keep count'));
-    assert.ok(!markup.includes('data-test-skedpal="task-streak-enabled-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-id"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-wrap"'));
     assert.ok(markup.includes('data-test-skedpal="task-schedule-group-name"'));

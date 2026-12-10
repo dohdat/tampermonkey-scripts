@@ -9,8 +9,10 @@ export function refreshCalendarEventChecklistTitles(taskId) {
   void refreshCalendarViewFromCache().catch((error) => console.warn("Failed to refresh calendar checklist titles.", error));
 }
 
-export function updateCalendarEventModalChecklistTitle(task, checked) {
+export function updateCalendarEventModalChecklistTitle(task, checked, displayTask = task) {
   return updateTaskChecklistTitleSetting(task, checked, () => {
-    renderTaskChecklistTitle(domRefs.calendarEventModalTitle, task);
+    displayTask.checklistTitleEnabled = task.checklistTitleEnabled;
+    displayTask.checklistTitleOptOut = task.checklistTitleOptOut;
+    renderTaskChecklistTitle(domRefs.calendarEventModalTitle, displayTask);
   });
 }

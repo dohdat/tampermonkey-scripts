@@ -272,7 +272,8 @@ export function syncCalendarEventChecklistTitle(block, task = {}) {
   const titleTask = getDeferredCalendarEventChecklistTitle(task.id) || task;
   const occurrenceTask = { ...task, notes: getTaskNotesForRepeatOccurrence(titleTask, {
     start: occurrenceStart,
-    occurrenceId: block.dataset.eventOccurrenceId
+    occurrenceId: block.dataset.eventOccurrenceId,
+    timeMapId: block.dataset.eventTimeMapId
   }) };
   renderTaskChecklistTitle(title, occurrenceTask);
   block.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(occurrenceTask));

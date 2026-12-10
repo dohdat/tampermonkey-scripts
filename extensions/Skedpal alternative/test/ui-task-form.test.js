@@ -410,7 +410,7 @@ describe("task form ui", () => {
     const groups = [
       [primaryProperties, "task-form-effort", "task-duration-field task-min-block-field task-priority-field"],
       [primaryProperties, "task-form-organization", "task-section-field task-subsection-field task-schedule-group-wrap task-zone-field task-calendar-pattern-field"],
-      [moreProperties, "task-form-scheduling", "task-start-from-field task-deadline-field task-repeat-field task-modal-section-timemaps"],
+      [moreProperties, "task-form-scheduling", "task-start-from-field task-deadline-field task-repeat-field task-streak-enabled-wrap task-modal-section-timemaps"],
       [moreProperties, "task-form-setup", "task-template-field task-subtask-schedule-wrap task-guests-field"]
     ].map(([column, testId, propertyFields]) => {
       const group = add(column, testId);

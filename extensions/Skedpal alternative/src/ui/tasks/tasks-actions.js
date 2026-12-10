@@ -166,6 +166,7 @@ export async function handleRepeatOccurrenceComplete(taskId, occurrenceIso, opti
     completionDateMode: options.completionDateMode,
     occurrenceId: options.occurrenceId,
     completedDurationMin: options.completedDurationMin,
+    scheduledOccurrence: options.scheduledOccurrence,
     now: options.now
   });
 }

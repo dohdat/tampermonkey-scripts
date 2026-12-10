@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      1.42
+// @version      1.43
 // @description  Filter GitLab merge-request lists, navigate between dashboards, and use reviewer and Codex launch tools on internal merge requests.
 // @author       Mohammad Sh + Dat Do
 // @match        https://gitlab.com/*
@@ -2023,10 +2023,6 @@ function injectGitLabDashboardStyles() {
     outline: 2px solid var(--gl-focus-ring-outer-color, Highlight);
     outline-offset: -2px;
       }
-      html:has(#custom-mr-hide-style[data-dashboard-loading]) #gitlab-mr-actions,
-      html:has(#custom-mr-hide-style[data-dashboard-loading]) main [data-testid="base-layout-content"] {
-    display: none !important;
-      }
       /* Empty state overlay */
       #mr-empty-message {
     position: fixed;
@@ -2078,7 +2074,7 @@ const GITLAB_MR_APPROVAL_SELECTOR = '[data-testid="mr-approvals"], [data-testid=
 function createGitLabMrFilters({ listenForButtonClick, buttonCleanupMap, onChange }) {
     const OWN_USERNAME = routes.ownUsername;
     const MR_ROW_SELECTOR = GITLAB_MR_ROW_SELECTOR;
-    const approvedMRs = new Set();
+    let approvedMRs = new Set();
     let hidden = true;
     const savedHiddenMRs = readHiddenState('hiddenMRs');
     const manualHiddenMRs = new Set(Array.isArray(savedHiddenMRs) ? savedHiddenMRs : []);
@@ -2270,13 +2266,16 @@ function createGitLabMrFilters({ listenForButtonClick, buttonCleanupMap, onChang
     }
 
     function findApprovedMRs() {
-        approvedMRs.clear();
+        const previouslyApproved = approvedMRs;
+        approvedMRs = new Set();
         for (const [row, approved] of collectRowsWithApprovals()) {
             addHideButton(row);
             const manuallyHidden = applyManualHide(row);
             if (hasDraftTitle(row) || shouldHideOwnAssigneeRow(row) ||
                 (!manuallyHidden && approved)) {
                 approvedMRs.add(row);
+            } else if (hidden && !manuallyHidden && previouslyApproved.has(row)) {
+                setRowHidden(row, false);
             }
         }
         if (hidden) hideApproved();
@@ -2310,9 +2309,10 @@ function createGitLabMrFilters({ listenForButtonClick, buttonCleanupMap, onChang
     }
 
     function isVisibleNonApproved(row) {
+        if (row.style.display === 'none' || isApprovedMR(row)) return false;
         const style = window.getComputedStyle(row);
         return style.display !== 'none' && style.visibility !== 'hidden' &&
-            row.offsetParent !== null && !isApprovedMR(row);
+            row.offsetParent !== null;
     }
 
     function hasVisibleNonApprovedMRs() {
@@ -2498,18 +2498,23 @@ function startGitLabDashboard() {
 
     let runScheduled = false;
     let isTornDown = false;
-    let wasOnDashboard = isCdMergeRequestsDashboard();
+    let lastRunUrl;
     let hasCompletedInitialRun = false;
     let clearInitialLoadingTimeout;
-    let clearEmptyMessageShowTimeout;
-    let hasEmptyMessageDelayElapsed = false;
     const cleanupFns = new Set();
     const buttonCleanupMap = new WeakMap();
     const INITIAL_LOADING_TIMEOUT_MS = 2500;
-    const DASHBOARD_MOUNT_TIMEOUT_MS = 15000;
-    const EMPTY_MESSAGE_SHOW_DELAY_MS = 500;
     const DASHBOARD_LIST_SELECTOR = '[data-testid="merge-request-dashboard-list"]';
-    const DASHBOARD_TAB_SELECTOR = '[data-testid="merge-request-dashboard-tab"]';
+    const DASHBOARD_MUTATION_SELECTOR = [
+        DASHBOARD_LIST_SELECTOR,
+        '[data-testid="merge-request-dashboard-tab"]',
+        '[data-testid="page-heading"]',
+        '[data-testid="merge-request-count-explanation"]',
+        '[data-testid="merge-requests-shortcut-button"]',
+        'a[href*="reviewer_username"]',
+        'a[href*="assignee_username"]',
+        'section.crud',
+    ].join(', ');
     const MR_ROW_SELECTOR = GITLAB_MR_ROW_SELECTOR;
     const filters = createGitLabMrFilters({
         listenForButtonClick, buttonCleanupMap, onChange: updateFilteredView
@@ -2518,9 +2523,9 @@ function startGitLabDashboard() {
         filters, setTextIfChanged, listenForButtonClick, removeButton, refresh: runAll
     });
 
-    function updateFilteredView(showEmptyImmediately = false) {
+    function updateFilteredView() {
         hideEmptySections();
-        updateEmptyMessage(showEmptyImmediately);
+        updateEmptyMessage();
         actions.update();
     }
 
@@ -2603,6 +2608,10 @@ function startGitLabDashboard() {
         if (Number.isNaN(review)) return;
         let adjustedReview = review;
         if (reviewBadge.dataset.adjusted !== 'true') {
+            if (isCdMergeRequestsDashboard()) {
+                const lists = getActiveDashboardLists();
+                if (!lists.length || lists.some(isDashboardListLoading)) return;
+            }
             const approvals = Array.from(document.querySelectorAll(GITLAB_MR_APPROVAL_SELECTOR));
             adjustedReview = Math.max(0, review - approvals.filter(isApprovalSatisfied).length);
             reviewBadge.textContent = String(adjustedReview);
@@ -2685,11 +2694,8 @@ function startGitLabDashboard() {
 
     function setLoadingState(isLoading) {
         const overlay = document.getElementById('mr-loading-message');
-        const dashboardLoading = isLoading && isCdMergeRequestsDashboard();
-        if (dashboardLoading) injectGitLabDashboardStyles();
-        document.getElementById('custom-mr-hide-style')
-            ?.toggleAttribute('data-dashboard-loading', dashboardLoading);
-        const showLoading = isLoading && (dashboardLoading || hasMergeRequestContext() || routes.isMyRequests(window.location));
+        const showLoading = isLoading && !isCdMergeRequestsDashboard() &&
+            (hasMergeRequestContext() || routes.isMyRequests(window.location));
 
         if (!showLoading) {
             if (overlay) overlay.style.display = 'none';
@@ -2697,25 +2703,14 @@ function startGitLabDashboard() {
         }
 
         if (!document.body) return;
-        const text = dashboardLoading ? 'Loading…' : 'Filtering merge requests…';
+        const text = 'Filtering merge requests…';
         const message = getDashboardMessage('mr-loading-message', 'gitlab-loading-message', text, true);
         setTextIfChanged(message.firstElementChild, text);
         message.style.display = '';
     }
 
-    function isDashboardLoading() {
-        return document.getElementById('custom-mr-hide-style')
-            ?.hasAttribute('data-dashboard-loading') === true;
-    }
-
     function shouldWaitForInitialContent() {
-        if (!routes.isList(window.location)) return false;
-        if (isCdMergeRequestsDashboard()) {
-            const lists = getActiveDashboardLists();
-            return lists.length > 0
-                ? lists.some(isDashboardListLoading)
-                : !hasCompletedInitialRun;
-        }
+        if (!routes.isList(window.location) || isCdMergeRequestsDashboard()) return false;
         return !hasCompletedInitialRun && (hasMergeRequestContext() || routes.isMyRequests(window.location)) &&
             !hasMergeRequestRows() && !hasKnownEmptyState();
     }
@@ -2726,88 +2721,51 @@ function startGitLabDashboard() {
         clearInitialLoadingTimeout = null;
     }
 
-    function clearPendingEmptyMessageShowTimeout() {
-        if (!clearEmptyMessageShowTimeout) return;
-        clearEmptyMessageShowTimeout();
-        clearEmptyMessageShowTimeout = null;
-    }
-
-    function scheduleEmptyMessageShow() {
-        if (clearEmptyMessageShowTimeout || hasEmptyMessageDelayElapsed) return;
-        function onEmptyMessageDelay() {
-            clearEmptyMessageShowTimeout = null;
-            hasEmptyMessageDelayElapsed = true;
-            updateEmptyMessage();
-        }
-        clearEmptyMessageShowTimeout = addTimeout(
-            onEmptyMessageDelay,
-            EMPTY_MESSAGE_SHOW_DELAY_MS
-        );
-    }
-
     function armInitialLoadingTimeout() {
         clearPendingInitialLoadingTimeout();
+        if (isCdMergeRequestsDashboard()) return;
         function onInitialLoadingTimeout() {
             clearInitialLoadingTimeout = null;
             if (hasCompletedInitialRun) return;
-            if (isCdMergeRequestsDashboard() && getActiveDashboardLists().length > 0) return;
             hasCompletedInitialRun = true;
             runAll();
         }
-        clearInitialLoadingTimeout = addTimeout(
-            onInitialLoadingTimeout,
-            isCdMergeRequestsDashboard() ? DASHBOARD_MOUNT_TIMEOUT_MS : INITIAL_LOADING_TIMEOUT_MS
-        );
+        clearInitialLoadingTimeout = addTimeout(onInitialLoadingTimeout, INITIAL_LOADING_TIMEOUT_MS);
     }
 
     function beginInitialLoading() {
         hasCompletedInitialRun = false;
-        resetEmptyMessage();
+        hideEmptyMessage();
         setLoadingState(true);
         armInitialLoadingTimeout();
     }
 
-    function syncDashboardRoute() {
-        const onDashboard = isCdMergeRequestsDashboard();
-        if (onDashboard === wasOnDashboard) return;
-        wasOnDashboard = onDashboard;
-        if (onDashboard) beginInitialLoading();
-        else if (isDashboardLoading()) setLoadingState(false);
-    }
-
-    function resetEmptyMessage() {
-        hasEmptyMessageDelayElapsed = false;
-        clearPendingEmptyMessageShowTimeout();
+    function hideEmptyMessage() {
         const overlay = document.getElementById('mr-empty-message');
         if (overlay) overlay.style.display = 'none';
     }
 
-    function updateEmptyMessage(showImmediately = false) {
+    function updateEmptyMessage() {
         const lists = isCdMergeRequestsDashboard() ? getActiveDashboardLists() : [];
-        const canShowEmptyMessage = hasCompletedInitialRun &&
-            !lists.some(isDashboardListUnsettled) && hasOnlyFilteredDashboardRows(lists);
-        if (isDashboardLoading() || !canShowEmptyMessage) {
-            resetEmptyMessage();
-        } else if (!showImmediately && !hasEmptyMessageDelayElapsed) {
-            scheduleEmptyMessageShow();
-        } else {
-            clearPendingEmptyMessageShowTimeout();
-            hasEmptyMessageDelayElapsed = true;
-            const message = getDashboardMessage('mr-empty-message', 'gitlab-empty-message',
-                'All current merge requests are hidden by filters');
-            message.style.display = '';
+        const canShowEmptyMessage = hasOnlyFilteredDashboardRows(lists) &&
+            !lists.some(isDashboardListUnsettled);
+        if (!canShowEmptyMessage) {
+            hideEmptyMessage();
+            return;
         }
+        const message = getDashboardMessage('mr-empty-message', 'gitlab-empty-message',
+            'All current merge requests are hidden by filters');
+        message.style.display = '';
     }
 
 
     function runAll() {
         if (isTornDown) return;
-        GitLabAutoReviewers.syncRoute();
-        syncDashboardRoute();
-        if (isDashboardLoading() && shouldWaitForInitialContent()) {
-            setLoadingState(true);
-            return;
+        if (lastRunUrl !== window.location.href) {
+            lastRunUrl = window.location.href;
+            hideEmptyMessage();
         }
+        GitLabAutoReviewers.syncRoute();
         try {
             injectGitLabDashboardStyles();
             actions.sync(hasMergeRequestContext());
@@ -2825,24 +2783,18 @@ function startGitLabDashboard() {
             // no-op: keep the script resilient on unknown DOMs
         } finally {
             if (shouldWaitForInitialContent()) {
-                resetEmptyMessage();
+                hideEmptyMessage();
                 setLoadingState(true);
                 return;
             }
-            const revealingDashboard = isDashboardLoading();
             hasCompletedInitialRun = true;
             clearPendingInitialLoadingTimeout();
             setLoadingState(false);
-            if (routes.isList(window.location)) updateFilteredView(revealingDashboard);
+            if (routes.isList(window.location)) updateFilteredView();
         }
     }
 
     function scheduleRunAll(showLoading = false) {
-        syncDashboardRoute();
-        if (!isDashboardLoading() && isCdMergeRequestsDashboard() && shouldWaitForInitialContent()) {
-            resetEmptyMessage();
-            setLoadingState(true);
-        }
         if (runScheduled) return;
         runScheduled = true;
         if (showLoading || !hasCompletedInitialRun) {
@@ -2852,7 +2804,8 @@ function startGitLabDashboard() {
             runScheduled = false;
             runAll();
         }
-        if (isDashboardLoading()) {
+        if (isCdMergeRequestsDashboard()) {
+            // Apply dashboard changes in the same turn as GitLab renders them.
             queueMicrotask(onScheduledRun);
             return;
         }
@@ -2869,16 +2822,23 @@ function startGitLabDashboard() {
     }
 
     function onDashboardMutations(mutations) {
-        let shouldRun = false;
+        const onDashboard = isCdMergeRequestsDashboard();
+        let shouldRun = lastRunUrl !== window.location.href;
         for (const mutation of mutations) {
             if (isOwnedNode(mutation.target)) continue;
+            const target = mutation.target;
+            const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
             if (mutation.type === 'childList') {
                 cleanupRemovedHideButtons(mutation.removedNodes);
-                shouldRun ||= [...mutation.addedNodes, ...mutation.removedNodes].some((node) => !isOwnedNode(node));
-            } else {
-                const target = mutation.target;
-                const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
-                shouldRun ||= Boolean(element?.closest(DASHBOARD_TAB_SELECTOR + ', ' + DASHBOARD_LIST_SELECTOR));
+                shouldRun ||= [...mutation.addedNodes, ...mutation.removedNodes].some((node) =>
+                    !isOwnedNode(node) && (!onDashboard ||
+                        element?.closest(DASHBOARD_MUTATION_SELECTOR) ||
+                        (node.nodeType === Node.ELEMENT_NODE &&
+                            (node.matches(DASHBOARD_MUTATION_SELECTOR) || node.querySelector(DASHBOARD_MUTATION_SELECTOR))))
+                );
+            } else if (onDashboard) {
+                shouldRun ||= Boolean(element?.closest(DASHBOARD_MUTATION_SELECTOR) ||
+                    (mutation.type === 'attributes' && element?.querySelector(DASHBOARD_LIST_SELECTOR)));
             }
         }
         if (shouldRun) scheduleRunAll();
@@ -2893,7 +2853,7 @@ function startGitLabDashboard() {
             subtree: true,
             characterData: true,
             attributes: true,
-            attributeFilter: ['aria-busy', 'aria-hidden', 'hidden'],
+            attributeFilter: ['aria-busy', 'aria-hidden', 'aria-label', 'hidden', 'datetime'],
         });
         cleanupFns.add(() => observer.disconnect());
 
@@ -2911,17 +2871,6 @@ function startGitLabDashboard() {
     }
 
     if (document.readyState === 'loading') {
-        if (isCdMergeRequestsDashboard()) {
-            setLoadingState(true);
-            if (!document.body) {
-                const loadingObserver = new MutationObserver(() => {
-                    setLoadingState(true);
-                    if (document.body) loadingObserver.disconnect();
-                });
-                loadingObserver.observe(document, { childList: true, subtree: true });
-                cleanupFns.add(() => loadingObserver.disconnect());
-            }
-        }
         function onDomContentLoaded() {
             safeInit();
             cleanupDomReady();

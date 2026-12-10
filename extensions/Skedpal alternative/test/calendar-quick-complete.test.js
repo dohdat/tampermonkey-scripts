@@ -151,6 +151,56 @@ describe("calendar quick complete", () => {
     assert.deepStrictEqual(completed.map((event) => event.occurrenceId), [occurrenceId]);
   });
 
+  it("saves and completes a TimeMap checklist without changing the base task notes", async () => {
+    const instance = {
+      start: new Date(2026, 0, 6, 12),
+      end: new Date(2026, 0, 6, 13),
+      occurrenceId: "time-map-checklist-2026-01-06",
+      timeMapId: "custom"
+    };
+    const task = {
+      id: "time-map-checklist",
+      title: "Prep",
+      notes: "[x] Done in base checklist\n[ ] Default item",
+      repeat: { type: "custom", unit: "week" },
+      scheduleStatus: "scheduled",
+      scheduledInstances: [instance],
+      timeMapOverrides: {
+        custom: { rules: [{ day: 2, startTime: "11:00", endTime: "14:00", notesOverride: "[ ] Custom item" }] }
+      }
+    };
+    const event = { ...instance, taskId: task.id };
+    state.tasksCache = [task];
+    const completed = [];
+    function trackCompletion({ detail }) { completed.push(detail); }
+    window.addEventListener("skedpal:repeat-occurrence-complete", trackCompletion);
+    try {
+      await completeScheduledTask(event);
+      assert.deepStrictEqual(completed, []);
+      await updateTaskNotesDraft(task, "[-] Custom item", { occurrence: event, shouldDeferTitleUpdates: () => true });
+      const [saved] = await getAllTasks();
+      assert.strictEqual(saved.notes, "[x] Done in base checklist\n[ ] Default item");
+      assert.strictEqual(getScheduledEvents([saved])[0]?.checklistNotes, "[-] Custom item");
+      state.tasksCache = [saved];
+      await completeScheduledTask(event);
+      assert.deepStrictEqual(completed.map(({ scheduledOccurrence }) => scheduledOccurrence), [event]);
+      await handleRepeatOccurrenceCompleteAction({
+        ...completed[0],
+        tasksCache: state.tasksCache,
+        saveTask,
+        loadTasks: async () => {},
+        closeRepeatCompleteModal: () => {},
+        showUndoBanner: () => {}
+      });
+      const [completedTask] = await getAllTasks();
+      assert.strictEqual(completedTask.completedOccurrences.length, 1);
+      assert.strictEqual(completedTask.notes, saved.notes);
+      assert.deepStrictEqual(completedTask.timeMapNotesByOccurrence, saved.timeMapNotesByOccurrence);
+    } finally {
+      window.removeEventListener("skedpal:repeat-occurrence-complete", trackCompletion);
+    }
+  });
+
   it("completes a scheduled task subtree and emits updates", async () => {
     let tasksUpdated = false;
     const handleTasksUpdated = () => {

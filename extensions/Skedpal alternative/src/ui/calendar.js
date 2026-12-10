@@ -124,7 +124,8 @@ export async function completeScheduledTask(eventMeta, options = {}) {
           taskId: task.id,
           occurrenceIso,
           occurrenceId: eventMeta.occurrenceId || "",
-          completedDurationMin: getScheduledDurationMin(eventMeta)
+          completedDurationMin: getScheduledDurationMin(eventMeta),
+          scheduledOccurrence: eventMeta
         }
       })
     );

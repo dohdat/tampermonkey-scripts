@@ -11,7 +11,7 @@ import {
   TASK_MIN_BLOCK_LABEL
 } from "./constants.js";
 import { extractTaskNotesPlainText, hasTaskNotesContent } from "./tasks/task-notes.js";
-import { getTaskChecklistTitleItems } from "./tasks/task-checklist-title.js";
+import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 import { getTaskLinkItems } from "./tasks/task-links.js";
 import { getEnabledTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { getPriorityShortLabel } from "./tasks/task-priority-dropdown.js";
@@ -100,12 +100,6 @@ function getTaskBatchLabel(task, eventMeta) {
   ).trim();
 }
 
-function getTaskNotesLabel(task) {
-  const notesValue = task?.notes || "";
-  if (!hasTaskNotesContent(notesValue)) {return "";}
-  return extractTaskNotesPlainText(notesValue);
-}
-
 function pushDetailRow(rows, label, value, extra = {}) {
   if (!value) {return;}
   rows.push({ label, value, ...extra });
@@ -129,17 +123,14 @@ function pushTaskLinkRows(rows, scheduledLinks, openAllLinks) {
   });
 }
 
-function pushTaskNotesRows(rows, task, notesOverride) {
-  if (notesOverride !== undefined) {
-    if (notesOverride) {
-      rows.push({ label: "Notes", multiline: true, notesHtml: notesOverride });
-    }
-    if (!getTaskChecklistTitleItems(task.notes).length) {return;}
-  }
-  const notesLabel = getTaskNotesLabel(task);
+function pushTaskNotesRow(rows, task, eventMeta, content) {
+  const notes = getTaskNotesForRepeatOccurrence(task, eventMeta, content);
+  if (content.notesOverride === "" && !hasTaskNotesContent(notes)) {return;}
   rows.push({
-    label: notesOverride === undefined ? "Notes" : "Task checklist",
-    value: notesLabel,
+    label: "Notes",
+    value: extractTaskNotesPlainText(notes),
+    notes,
+    timeMapNotes: content.notesOverride !== undefined,
     multiline: true,
     notesEditor: true,
     taskId: task?.id || ""
@@ -188,8 +179,8 @@ export function buildTaskDetailRows(task, eventMeta) {
   });
   pushDetailRow(rows, TASK_FIELD_LABELS.repeat, getTaskRepeatScheduleLabel(task));
   pushDetailRow(rows, TASK_FIELD_LABELS.streak, getTaskStreakLabel(task));
-  const { link, notesOverride } = resolveScheduledTaskContent(task, eventMeta?.timeMapId, eventMeta?.start);
-  pushTaskLinkRows(rows, link, task.openAllLinks);
-  pushTaskNotesRows(rows, task, notesOverride);
+  const content = resolveScheduledTaskContent(task, eventMeta?.timeMapId, eventMeta?.start);
+  pushTaskLinkRows(rows, content.link, task.openAllLinks);
+  pushTaskNotesRow(rows, task, eventMeta, content);
   return rows;
 }

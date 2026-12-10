@@ -104,6 +104,14 @@ class FakeElement {
     return this.attributes[name];
   }
 
+  removeAttribute(name) {
+    delete this.attributes[name];
+    if (name.startsWith("data-")) {
+      const key = name.slice(5).replace(/-([a-z])/gu, (_, char) => char.toUpperCase());
+      delete this.dataset[key];
+    }
+  }
+
   addEventListener(type, handler) {
     this._handlers[type] = handler;
   }
@@ -306,7 +314,7 @@ function installDomStubs() {
 }
 
 installDomStubs();
-const { domRefs, dayOptions, MODAL_FADE_OUT_ANIMATION, TIMEMAP_DUPLICATE_DAY_PRESETS } = await import("../src/ui/constants.js");
+const { domRefs, dayOptions, MODAL_CLOSING_ATTR, MODAL_FADE_OUT_ANIMATION, TIMEMAP_DUPLICATE_DAY_PRESETS } = await import("../src/ui/constants.js");
 const { state } = await import("../src/ui/state/page-state.js");
 const { getAllTimeMaps, saveTask, saveTimeMap } = await import("../src/data/db.js");
 domRefs.timeMapColorInput = elements.get("timemap-color");
@@ -1500,6 +1508,87 @@ describe("time maps", () => {
     assert.deepStrictEqual(loadTasksCalls, [{ reloadTimeMaps: true, renderTimeMapList: true }]);
     assert.strictEqual(elements.get("timemap-name").value, "Deep Work");
     assert.strictEqual(elements.get("timemap-set-default").checked, true);
+  });
+
+  it("refreshes the saved TimeMap before fading out the editor", async () => {
+    const modal = elements.get("timemap-modal");
+    const section = elements.get("timemap-section-content");
+    const name = elements.get("timemap-name");
+    const list = elements.get("timemap-list");
+    const timeMap = { id: "tm-shopping", name: "Shopping", rules: [{ day: 1, startTime: "17:00", endTime: "21:00" }] };
+    section.appendChild(modal);
+    renderTimeMaps([timeMap]);
+    await openTimeMapEditById(timeMap.id, [timeMap], { openInPlace: true });
+    name.value = "Shopping and errands";
+
+    const refreshStarted = Promise.withResolvers();
+    const finishRefresh = Promise.withResolvers();
+    const fadeStarted = Promise.withResolvers();
+    const finishFade = Promise.withResolvers();
+    modal.getAnimations = () => {
+      modal.setAttribute(MODAL_CLOSING_ATTR, "");
+      fadeStarted.resolve();
+      return [{ animationName: MODAL_FADE_OUT_ANIMATION, finished: finishFade.promise }];
+    };
+    const submit = handleTimeMapSubmit({ preventDefault() {} }, {
+      saveTimeMapFn: async () => {},
+      loadTasksFn: async () => {
+        refreshStarted.resolve();
+        await finishRefresh.promise;
+        renderTimeMaps([{ ...timeMap, name: name.value }]);
+      }
+    });
+
+    try {
+      await refreshStarted.promise;
+      assert.strictEqual(modal.classList.contains("hidden"), false);
+      assert.strictEqual(findByTestAttr(list, "timemap-name").textContent, "Shopping");
+      await handleTimeMapSubmit({ preventDefault() {} }, {
+        saveTimeMapFn: async () => assert.fail("A second submit must wait for the current save")
+      });
+
+      finishRefresh.resolve();
+      await fadeStarted.promise;
+      assert.strictEqual(findByTestAttr(list, "timemap-name").textContent, "Shopping and errands");
+      assert.strictEqual(name.value, "Shopping and errands");
+      assert.strictEqual(modal.parentNode, document.body);
+    } finally {
+      finishRefresh.resolve();
+      finishFade.resolve();
+      await submit;
+      delete modal.getAnimations;
+    }
+    assert.strictEqual(modal.parentNode, section);
+    assert.strictEqual(modal.getAttribute(MODAL_CLOSING_ATTR), undefined);
+  });
+
+  it("keeps a reopened TimeMap editor open when an earlier save finishes", async () => {
+    const modal = elements.get("timemap-modal");
+    const timeMap = { id: "tm-shopping", name: "Shopping", rules: [{ day: 1, startTime: "17:00", endTime: "21:00" }] };
+    await openTimeMapEditById(timeMap.id, [timeMap], { openInPlace: true });
+
+    const refreshStarted = Promise.withResolvers();
+    const finishRefresh = Promise.withResolvers();
+    const submit = handleTimeMapSubmit({ preventDefault() {} }, {
+      saveTimeMapFn: async () => {},
+      loadTasksFn: () => {
+        refreshStarted.resolve();
+        return finishRefresh.promise;
+      }
+    });
+
+    try {
+      await refreshStarted.promise;
+      await closeTimeMapForm();
+      await openTimeMapEditById(timeMap.id, [timeMap], { openInPlace: true });
+      finishRefresh.resolve();
+      await submit;
+      assert.strictEqual(modal.classList.contains("hidden"), false);
+    } finally {
+      finishRefresh.resolve();
+      await submit;
+      await closeTimeMapForm();
+    }
   });
 
   it("prefills the timemap form for edit flows", async () => {

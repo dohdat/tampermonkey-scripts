@@ -550,6 +550,15 @@ function filterOrderedRepeatTaskEntries(task, now, horizonEnd, allTasks, timeMap
   return filterOrderedRepeatEntries(task, parentEntries, context);
 }
 
+export function getPinnedOneOffOccurrenceId(task, tasks, pinnedByTaskId) {
+  // A one-off task's generated ID can change when its deadline or the horizon moves.
+  const occurrenceId = pinnedByTaskId.get(task.id)?.[0]?.occurrenceId;
+  if (!occurrenceId || !isNonRepeating(task.repeat)) {return "";}
+  const parent = task.subtaskParentId && tasks.find((entry) => entry?.id === task.subtaskParentId);
+  if (parent?.repeat?.repeatSubtasksInOrder) {return "";}
+  return occurrenceId;
+}
+
 export function getOccurrenceEntries(
   task,
   now = new Date(),

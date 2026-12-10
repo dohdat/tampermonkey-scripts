@@ -14,7 +14,6 @@ import {
   TIME_MAP_MINUTES_IN_DAY,
   TIME_MAP_MINUTE_STEP,
   TIME_MAP_RANGE_COMMAND_LABELS,
-  dragHandleIconSvg,
   favoriteIconSvg,
   titleOverridePencilIconSvg
 } from "./constants.js";
@@ -29,7 +28,6 @@ import { getTimeMapDragGaps } from "./time-map-available-range.js";
 
 const clampNumber = (value, min, max) => Math.min(Math.max(value, min), max);
 const snapMinutes = (value) => Math.round(value / TIME_MAP_MINUTE_STEP) * TIME_MAP_MINUTE_STEP;
-const INDEX_NOT_FOUND = -1;
 
 function normalizeTimeMapRuleMode(mode) {
   return mode === TIME_MAP_RULE_MODE_FALLBACK
@@ -281,16 +279,6 @@ export function createTimelineRow(
   const timelineRow = document.createElement("div");
   timelineRow.className = "timemap-timeline-row";
   timelineRow.setAttribute("data-test-skedpal", "timemap-timeline-row");
-  const dragHandle = buildIconButton({
-    label: "Reorder time range",
-    iconSvg: dragHandleIconSvg,
-    className: "timemap-block-drag-handle",
-    dataset: { timelineRowDrag: "true" },
-    testId: "timemap-block-drag-handle",
-    iconTestId: "timemap-block-drag-handle-icon",
-    labelTestId: "timemap-block-drag-handle-label"
-  });
-  dragHandle.draggable = true;
   const timeline = document.createElement("div");
   timeline.className = "timemap-timeline";
   timeline.dataset.timeline = day;
@@ -316,7 +304,6 @@ export function createTimelineRow(
     }
   });
   actions.appendChild(removeBtn);
-  timelineRow.appendChild(dragHandle);
   timelineRow.appendChild(timeline);
   timelineRow.appendChild(actions);
   return timelineRow;
@@ -360,115 +347,6 @@ function isTimelineRowActionTarget(target) {
   );
 }
 
-function findTimelineStack(row) {
-  return row?.parentElement || null;
-}
-
-function getTimelineActions(timelineRow) {
-  return timelineRow?.querySelector?.("[data-test-skedpal='timemap-timeline-actions']")
-    || [...(timelineRow?.children || [])].find(
-      (child) => child?.attributes?.["data-test-skedpal"] === "timemap-timeline-actions"
-    )
-    || null;
-}
-
-function isDayActionNode(node) {
-  return Boolean(
-    node?.dataset?.blockAdd !== undefined
-    || node?.dataset?.dayDuplicate !== undefined
-    || node?.dataset?.dayDuplicatePicker !== undefined
-  );
-}
-
-function getDayActionNodes(timelineRow) {
-  return [...(getTimelineActions(timelineRow)?.children || [])].filter(isDayActionNode);
-}
-
-function appendBeforeRemove(actions, action) {
-  const removeButton = actions?.querySelector?.("[data-block-remove]")
-    || [...(actions?.children || [])].find((child) => child?.dataset?.blockRemove !== undefined)
-    || null;
-  if (removeButton && typeof actions.insertBefore === "function") {
-    actions.insertBefore(action, removeButton);
-    return;
-  }
-  actions?.appendChild?.(action);
-}
-
-function syncDayActionsToLastTimelineRow(timelineRow) {
-  const timelineStack = findTimelineStack(timelineRow);
-  const rows = [...(timelineStack?.children || [])];
-  const lastRow = rows[rows.length - 1] || null;
-  const targetActions = getTimelineActions(lastRow);
-  if (!targetActions) {return;}
-  rows.forEach((row) => {
-    if (row === lastRow) {return;}
-    getDayActionNodes(row).forEach((action) => {
-      appendBeforeRemove(targetActions, action);
-    });
-  });
-}
-
-function shouldInsertTimelineRowBefore(activeIndex, targetIndex, targetRow, clientY) {
-  const rect = targetRow.getBoundingClientRect?.() || null;
-  const hasVerticalMetrics = Number.isFinite(rect?.top) && Number.isFinite(rect?.height);
-  if (!hasVerticalMetrics) {
-    return targetIndex < activeIndex;
-  }
-  return clientY < rect.top + (rect.height / TWO);
-}
-
-function getTimelineRowInsertReference(siblings, activeIndex, targetIndex, targetRow, clientY) {
-  const insertBefore = shouldInsertTimelineRowBefore(
-    activeIndex,
-    targetIndex,
-    targetRow,
-    clientY
-  );
-  return insertBefore ? targetRow : siblings[targetIndex + 1] || null;
-}
-
-function getTimelineRowDropPosition(activeRow, targetRow, clientY) {
-  if (!activeRow || !targetRow || activeRow === targetRow) {return null;}
-  const stack = findTimelineStack(activeRow);
-  if (!stack || stack !== findTimelineStack(targetRow)) {return null;}
-  const siblings = [...(stack.children || [])];
-  const activeIndex = siblings.indexOf(activeRow);
-  const targetIndex = siblings.indexOf(targetRow);
-  if (activeIndex === INDEX_NOT_FOUND || targetIndex === INDEX_NOT_FOUND) {return null;}
-  return shouldInsertTimelineRowBefore(activeIndex, targetIndex, targetRow, clientY)
-    ? "before"
-    : "after";
-}
-
-function createRowDropIndicatorController() {
-  let row = null;
-  let position = "";
-
-  function clear() {
-    if (!row) {return;}
-    row.classList.remove("timemap-timeline-row--drop-before");
-    row.classList.remove("timemap-timeline-row--drop-after");
-    row = null;
-    position = "";
-  }
-
-  function sync(nextRow, nextPosition) {
-    if (row === nextRow && position === nextPosition) {return;}
-    clear();
-    if (!nextRow || !nextPosition) {return;}
-    nextRow.classList.add(
-      nextPosition === "before"
-        ? "timemap-timeline-row--drop-before"
-        : "timemap-timeline-row--drop-after"
-    );
-    row = nextRow;
-    position = nextPosition;
-  }
-
-  return { clear, sync };
-}
-
 function findTimelineBlock(timeline) {
   if (!timeline) {return null;}
   const queryMatch = timeline.querySelector?.("[data-block]");
@@ -491,34 +369,12 @@ function resolveDragTarget(event) {
   if (!target || isTimelineRowActionTarget(target)) {
     return null;
   }
-  if (target.closest?.("[data-timeline-row-drag]")) {
-    return null;
-  }
   const timeline = target.closest?.("[data-timeline]")
     || findTimelineRow(target)?.querySelector?.("[data-timeline]")
     || null;
   if (!timeline) {return null;}
   const block = target.closest?.("[data-block]") || null;
   return { target, block, timeline };
-}
-
-function reorderTimelineRow(activeRow, targetRow, clientY) {
-  if (!activeRow || !targetRow || activeRow === targetRow) {return;}
-  const stack = findTimelineStack(activeRow);
-  if (!stack || stack !== findTimelineStack(targetRow)) {return;}
-  const siblings = [...(stack.children || [])];
-  const activeIndex = siblings.indexOf(activeRow);
-  const targetIndex = siblings.indexOf(targetRow);
-  if (activeIndex === INDEX_NOT_FOUND || targetIndex === INDEX_NOT_FOUND) {return;}
-  const nextSibling = getTimelineRowInsertReference(
-    siblings,
-    activeIndex,
-    targetIndex,
-    targetRow,
-    clientY
-  );
-  if (nextSibling === activeRow) {return;}
-  stack.insertBefore(activeRow, nextSibling);
 }
 
 function buildDragState(target, block, timeline, event) {
@@ -573,76 +429,6 @@ export function setupTimeMapTimelineInteractions(container) {
     dragThresholdPx: TIME_MAP_DRAG_THRESHOLD_PX,
     resolveDragTarget
   });
-}
-
-export function setupTimeMapTimelineRowReorderInteractions(container) {
-  let activeRow = null;
-  const dropIndicator = createRowDropIndicatorController();
-
-  function clearActiveRow() {
-    dropIndicator.clear();
-    if (!activeRow) {return;}
-    activeRow.classList.remove("timemap-timeline-row--dragging");
-    syncDayActionsToLastTimelineRow(activeRow);
-    activeRow = null;
-  }
-
-  function handleDragStart(event) {
-    const target = getEventTargetElement(event);
-    const handle = target?.closest?.("[data-timeline-row-drag]") || null;
-    const row = findTimelineRow(handle);
-    if (!row) {return;}
-    activeRow = row;
-    activeRow.classList.add("timemap-timeline-row--dragging");
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData?.("text/plain", "timemap-timeline-row");
-    }
-  }
-
-  function handleDragOver(event) {
-    const target = getEventTargetElement(event);
-    const row = findTimelineRow(target);
-    if (!activeRow || !row || row === activeRow || findTimelineStack(row) !== findTimelineStack(activeRow)) {
-      dropIndicator.clear();
-      return;
-    }
-    event.preventDefault?.();
-    dropIndicator.sync(row, getTimelineRowDropPosition(activeRow, row, event.clientY));
-    reorderTimelineRow(activeRow, row, event.clientY);
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = "move";
-    }
-  }
-
-  function handleDrop(event) {
-    if (!activeRow) {return;}
-    const target = getEventTargetElement(event);
-    const row = findTimelineRow(target);
-    if (!row || findTimelineStack(row) !== findTimelineStack(activeRow)) {
-      clearActiveRow();
-      return;
-    }
-    event.preventDefault?.();
-    reorderTimelineRow(activeRow, row, event.clientY);
-    clearActiveRow();
-  }
-
-  function handleDragEnd() {
-    clearActiveRow();
-  }
-
-  container.addEventListener("dragstart", handleDragStart);
-  container.addEventListener("dragover", handleDragOver);
-  container.addEventListener("drop", handleDrop);
-  container.addEventListener("dragend", handleDragEnd);
-  return () => {
-    container.removeEventListener("dragstart", handleDragStart);
-    container.removeEventListener("dragover", handleDragOver);
-    container.removeEventListener("drop", handleDrop);
-    container.removeEventListener("dragend", handleDragEnd);
-    clearActiveRow();
-  };
 }
 
 export function toggleTimeBlockMode(trigger) {

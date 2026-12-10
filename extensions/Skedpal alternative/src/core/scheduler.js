@@ -8,6 +8,7 @@ import {
 import {
   getOccurrenceEntries,
   buildOccurrenceId,
+  getPinnedOneOffOccurrenceId,
   getUpcomingOccurrences
 } from "./scheduler/occurrences.js";
 import { hasTaskSpecificCalendarAvailability, normalizeTask } from "./scheduler/task-utils.js?v=0.1.38";
@@ -211,14 +212,13 @@ function buildScheduleCandidate({
   normalized,
   completedOccurrences,
   entry,
-  index,
+  occurrenceId,
   now,
   horizonEnd,
   hasExplicitDeadline,
   hierarchyRank
 }) {
   const occurrenceDate = entry.date;
-  const occurrenceId = buildCandidateOccurrenceId(task, normalized, entry, index);
   if (isOccurrenceCompleted(completedOccurrences, occurrenceDate, normalized.repeat, occurrenceId)) {
     return null;
   }
@@ -290,9 +290,11 @@ function buildScheduleCandidates(tasks, now, horizonEnd, options = {}) {
         now,
         horizonEnd
       });
+      const pinnedOccurrenceId = getPinnedOneOffOccurrenceId(task, tasks, options.pinnedByTaskId);
       effectiveEntries.forEach((entry, index) => {
+        const occurrenceId = pinnedOccurrenceId || buildCandidateOccurrenceId(task, normalized, entry, index);
         const candidate = buildScheduleCandidate({
-          task, normalized, completedOccurrences, entry, index, now, horizonEnd, hasExplicitDeadline, hierarchyRank
+          task, normalized, completedOccurrences, entry, occurrenceId, now, horizonEnd, hasExplicitDeadline, hierarchyRank
         });
         if (candidate) {candidates.push(candidate);}
       });
@@ -578,6 +580,7 @@ export function scheduleTasks({
     horizonEnd,
     {
       pinnedTaskIds: pinnedState.pinnedTaskIdSet,
+      pinnedByTaskId: pinnedState.pinnedByTaskId,
       schedulingDisabledTaskIds,
       previousSequentialTaskById,
       hierarchyRank,

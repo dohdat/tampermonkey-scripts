@@ -8,7 +8,6 @@ import {
   normalizeTimeRange,
   setTimeBlockMinutes,
   setupTimeMapTimelineInteractions,
-  setupTimeMapTimelineRowReorderInteractions,
   syncTimeMapTimelineHeader,
   toggleTimeBlockMode,
   timeStringToMinutes
@@ -229,9 +228,6 @@ class FakeElement {
       if (selector === "[data-day-duplicate-picker]" && current.dataset?.dayDuplicatePicker) {
         return current;
       }
-      if (selector === "[data-timeline-row-drag]" && current.dataset?.timelineRowDrag) {
-        return current;
-      }
       if (selector === "[data-block]" && current.dataset?.block) {
         return current;
       }
@@ -362,17 +358,17 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(block.attributes.title, undefined);
   });
 
-  it("builds timelines with default blocks", () => {
+  it("builds a default time range with only the timeline and its actions", () => {
     installDomStubs();
     const timelineStack = createTimeline(1, []);
     assert.strictEqual(timelineStack.children.length, 1);
     const timelineRow = timelineStack.children[0];
-    assert.strictEqual(timelineRow.children.length, 3);
+    assert.strictEqual(timelineRow.children.length, 2);
+    const [timeline, actions] = timelineRow.children;
     assert.strictEqual(
-      timelineRow.children[0].attributes["data-test-skedpal"],
-      "timemap-block-drag-handle"
+      timeline.attributes["data-test-skedpal"],
+      "timemap-timeline"
     );
-    const timeline = timelineRow.children[1];
     assert.strictEqual(timeline.dataset.timeline, 1);
     assert.strictEqual(timeline.children.length, 1);
     assert.strictEqual(timeline.children[0].dataset.startMinute, "420");
@@ -380,7 +376,6 @@ describe("time map timeline helpers", () => {
     assert.ok(timeline.children[0].attributes["aria-label"].includes("7:00 AM"));
     assert.ok(timeline.children[0].attributes["aria-label"].includes("11:00 PM"));
     assert.strictEqual(timeline.children[0].attributes.title, undefined);
-    const actions = timelineRow.children[2];
     assert.strictEqual(actions.attributes["data-test-skedpal"], "timemap-timeline-actions");
     assert.strictEqual(actions.children[0].dataset.blockRemove, "true");
   });
@@ -394,14 +389,11 @@ describe("time map timeline helpers", () => {
     assert.strictEqual(timelineStack.children.length, 2);
 
     const extraRow = createTimelineRow(1, { startTime: "16:00", endTime: "17:00" });
-    assert.strictEqual(extraRow.children.length, 3);
-    assert.strictEqual(extraRow.children[1].children.length, 1);
+    assert.strictEqual(extraRow.children.length, 2);
+    const [timeline, actions] = extraRow.children;
+    assert.strictEqual(timeline.children.length, 1);
     assert.strictEqual(
-      extraRow.children[0].attributes["data-skedpal-tooltip"],
-      "Reorder time range"
-    );
-    assert.strictEqual(
-      extraRow.children[2].children[0].attributes["data-skedpal-tooltip"],
+      actions.children[0].attributes["data-skedpal-tooltip"],
       "Remove time range"
     );
   });
@@ -1003,161 +995,6 @@ describe("time map timeline helpers", () => {
     global.Element = originalElement;
   });
 
-  it("reorders timeline rows when dragging from the row drag handle", () => {
-    const originalElement = global.Element;
-    installDomStubs();
-    const container = new FakeElement("div");
-    const firstRow = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
-    const secondRow = createTimelineRow("mon", { startTime: "04:00", endTime: "06:00" });
-    const addButton = new FakeElement("button");
-    addButton.setAttribute("data-block-add", "true");
-    const duplicateButton = new FakeElement("button");
-    duplicateButton.setAttribute("data-day-duplicate", "true");
-    const duplicatePicker = new FakeElement("div");
-    duplicatePicker.setAttribute("data-day-duplicate-picker", "true");
-    const secondActions = secondRow.children[2];
-    secondActions.appendChild(addButton);
-    secondActions.appendChild(duplicateButton);
-    secondActions.appendChild(duplicatePicker);
-    firstRow._rect = { top: 0, height: 40, width: 240, left: 0 };
-    secondRow._rect = { top: 50, height: 40, width: 240, left: 0 };
-    container.appendChild(firstRow);
-    container.appendChild(secondRow);
-
-    global.Element = FakeElement;
-    const cleanup = setupTimeMapTimelineRowReorderInteractions(container);
-    const dragStart = [...(container._handlers.get("dragstart") || [])][0];
-    const dragOver = [...(container._handlers.get("dragover") || [])][0];
-    const drop = [...(container._handlers.get("drop") || [])][0];
-
-    dragStart({
-      type: "dragstart",
-      target: secondRow.children[0],
-      dataTransfer: {
-        effectAllowed: "",
-        setData() {}
-      }
-    });
-    dragOver({
-      type: "dragover",
-      target: firstRow,
-      clientY: 10,
-      dataTransfer: {},
-      preventDefault() {}
-    });
-    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), true);
-    drop({
-      type: "drop",
-      target: firstRow,
-      clientY: 10,
-      preventDefault() {}
-    });
-
-    assert.strictEqual(container.children[0], secondRow);
-    assert.strictEqual(container.children[1], firstRow);
-    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), false);
-    assert.strictEqual(secondActions.children.includes(addButton), false);
-    assert.strictEqual(firstRow.children[2].children.includes(addButton), true);
-    assert.strictEqual(firstRow.children[2].children.includes(duplicateButton), true);
-    assert.strictEqual(firstRow.children[2].children.includes(duplicatePicker), true);
-
-    cleanup();
-    global.Element = originalElement;
-  });
-
-  it("handles row reorder edge cases and cleanup", () => {
-    const originalElement = global.Element;
-    installDomStubs();
-    const container = new FakeElement("div");
-    const firstRow = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
-    const secondRow = createTimelineRow("mon", { startTime: "04:00", endTime: "06:00" });
-    const otherContainer = new FakeElement("div");
-    const otherRow = createTimelineRow("tue", { startTime: "07:00", endTime: "08:00" });
-    container.appendChild(firstRow);
-    container.appendChild(secondRow);
-    otherContainer.appendChild(otherRow);
-
-    global.Element = FakeElement;
-    const cleanup = setupTimeMapTimelineRowReorderInteractions(container);
-    const dragStart = [...(container._handlers.get("dragstart") || [])][0];
-    const dragOver = [...(container._handlers.get("dragover") || [])][0];
-    const drop = [...(container._handlers.get("drop") || [])][0];
-    const dragEnd = [...(container._handlers.get("dragend") || [])][0];
-
-    dragStart({ type: "dragstart", target: firstRow.children[0] });
-    dragOver({ type: "dragover", target: firstRow, clientY: 0 });
-    dragOver({ type: "dragover", target: otherRow, clientY: 0 });
-    drop({ type: "drop", target: otherRow, clientY: 0 });
-    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--dragging"), false);
-
-    dragStart({ type: "dragstart", target: secondRow.children[0] });
-    dragOver({
-      type: "dragover",
-      target: firstRow,
-      clientY: 0,
-      preventDefault() {}
-    });
-    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), true);
-    assert.strictEqual(container.children[0], secondRow);
-    dragEnd();
-    assert.strictEqual(secondRow.classList.contains("timemap-timeline-row--dragging"), false);
-    assert.strictEqual(firstRow.classList.contains("timemap-timeline-row--drop-before"), false);
-
-    cleanup();
-    global.Element = originalElement;
-  });
-
-  it("updates the reorder indicator when the drop position changes", () => {
-    const originalElement = global.Element;
-    installDomStubs();
-    const container = new FakeElement("div");
-    const firstRow = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
-    const secondRow = createTimelineRow("mon", { startTime: "04:00", endTime: "06:00" });
-    firstRow._rect = { top: 0, height: 40, width: 240, left: 0 };
-    secondRow._rect = { top: 50, height: 40, width: 240, left: 0 };
-    container.appendChild(firstRow);
-    container.appendChild(secondRow);
-
-    global.Element = FakeElement;
-    const cleanup = setupTimeMapTimelineRowReorderInteractions(container);
-    const dragStart = [...(container._handlers.get("dragstart") || [])][0];
-    const dragOver = [...(container._handlers.get("dragover") || [])][0];
-
-    dragStart({ type: "dragstart", target: firstRow.children[0] });
-    dragOver({
-      type: "dragover",
-      target: secondRow,
-      clientY: 85,
-      dataTransfer: {},
-      preventDefault() {}
-    });
-
-    assert.strictEqual(secondRow.classList.contains("timemap-timeline-row--drop-after"), true);
-    assert.strictEqual(secondRow.classList.contains("timemap-timeline-row--drop-before"), false);
-
-    cleanup();
-    global.Element = originalElement;
-  });
-
-  it("ignores noop reorder starts and inactive drops", () => {
-    const originalElement = global.Element;
-    installDomStubs();
-    const container = new FakeElement("div");
-    const row = createTimelineRow("mon", { startTime: "01:00", endTime: "03:00" });
-    container.appendChild(row);
-
-    global.Element = FakeElement;
-    const cleanup = setupTimeMapTimelineRowReorderInteractions(container);
-    const dragStart = [...(container._handlers.get("dragstart") || [])][0];
-    const drop = [...(container._handlers.get("drop") || [])][0];
-
-    dragStart({ type: "dragstart", target: new FakeElement("button") });
-    drop({ type: "drop", target: row });
-
-    cleanup();
-    global.Element = originalElement;
-  });
-
   it("ignores invalid drag targets and pointer moves", () => {
     const originalElement = global.Element;
     const container = new FakeElement("div");
@@ -1203,9 +1040,6 @@ describe("time map timeline helpers", () => {
     const orphan = new FakeElement("div");
     pointerDown({ target: orphan, pointerType: "mouse", button: 0 });
 
-    const rowDragHandle = new FakeElement("button");
-    rowDragHandle.setAttribute("data-timeline-row-drag", "true");
-    pointerDown({ target: rowDragHandle, pointerType: "mouse", button: 0 });
 
     pointerDown({ target: block, pointerType: "mouse", button: 0, clientX: 0, clientY: 0, pointerId: 2 });
 

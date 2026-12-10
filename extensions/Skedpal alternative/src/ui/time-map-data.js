@@ -1,3 +1,6 @@
+import { saveSettings, saveTimeMap } from "../data/db.js";
+import { state } from "./state/page-state.js";
+
 function createTimeMapFormError(error) {
   return {
     ok: false,
@@ -131,6 +134,22 @@ export function resolveTimeMapSubmitDefaultState(currentDefaultTimeMapId, timeMa
     nextDefaultTimeMapId,
     defaultChanged: nextDefaultTimeMapId !== (currentDefaultTimeMapId || null)
   };
+}
+
+export async function persistTimeMapForm(timeMap, options) {
+  const { setAsDefault, ...timeMapPayload } = timeMap;
+  const saveTimeMapFn = options.saveTimeMapFn || saveTimeMap;
+  const saveSettingsFn = options.saveSettingsFn || saveSettings;
+  await saveTimeMapFn(timeMapPayload);
+  const { nextDefaultTimeMapId, defaultChanged } = resolveTimeMapSubmitDefaultState(
+    state.settingsCache.defaultTimeMapId,
+    timeMapPayload.id,
+    setAsDefault
+  );
+  if (defaultChanged) {
+    state.settingsCache = { ...state.settingsCache, defaultTimeMapId: nextDefaultTimeMapId };
+    await saveSettingsFn(state.settingsCache);
+  }
 }
 
 function hasSameTimeMapIds(currentIds = [], nextIds = []) {

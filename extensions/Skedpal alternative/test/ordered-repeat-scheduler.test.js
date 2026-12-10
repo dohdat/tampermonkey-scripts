@@ -73,6 +73,39 @@ describe("ordered repeat scheduling", () => {
     assert.deepStrictEqual(result.unscheduled, []);
   });
 
+  it("keeps future occurrences of a pinned child that inherits its parent's repeat", () => {
+    const now = new Date(2026, 0, 5, 8);
+    const repeat = buildRepeat();
+    const timeMapId = "tm-1";
+    const taskId = "child-1";
+    const pin = {
+      taskId,
+      occurrenceId: `${taskId}-2026-01-05`,
+      timeMapId,
+      start: new Date(2026, 0, 5, 10),
+      end: new Date(2026, 0, 5, 10, 30),
+      pinned: true
+    };
+    const result = scheduleTasks({
+      tasks: [
+        { id: "parent", repeat, repeatAnchor: now },
+        { id: taskId, order: 1, subtaskParentId: "parent", durationMin: 30, timeMapIds: [timeMapId] },
+        { id: "child-2", order: 2, subtaskParentId: "parent", durationMin: 30, timeMapIds: [timeMapId] }
+      ],
+      timeMaps: [{ id: timeMapId, rules: [{ day: now.getDay(), startTime: "09:00", endTime: "17:00" }] }],
+      busy: [],
+      schedulingHorizonDays: 20,
+      now,
+      pinnedPlacements: [pin]
+    });
+
+    assert.deepStrictEqual(result.scheduled.filter((placement) => placement.pinned), [pin]);
+    assert.deepStrictEqual(
+      result.scheduled.map((placement) => placement.occurrenceId),
+      [pin.occurrenceId, "child-2-2026-01-12", `${taskId}-2026-01-19`]
+    );
+  });
+
   it("lets ordered repeats override a sequential parent chain", () => {
     const now = new Date(2026, 8, 15, 10, 0, 0, 0);
     const repeat = {

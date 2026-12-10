@@ -1546,6 +1546,37 @@ describe("scheduler", () => {
     assert.strictEqual(other.start.getHours(), 10);
   });
 
+  it("keeps only the saved pin for a one-off task after the scheduling horizon moves", () => {
+    const now = new Date(2026, 11, 10, 14);
+    const timeMapId = "tm-1";
+    const taskId = "install-guard-rail";
+    const pin = {
+      taskId,
+      occurrenceId: `${taskId}-2026-12-23`,
+      timeMapId,
+      start: shiftDate(now, 0, 15, 0),
+      end: shiftDate(now, 0, 16, 0),
+      pinned: true
+    };
+    const result = scheduleTasks({
+      tasks: [{ id: taskId, durationMin: 60, timeMapIds: [timeMapId] }],
+      timeMaps: [{
+        id: timeMapId,
+        rules: [
+          { day: now.getDay(), startTime: "15:00", endTime: "16:00" },
+          { day: now.getDay(), startTime: "20:15", endTime: "21:15" }
+        ]
+      }],
+      busy: [],
+      schedulingHorizonDays: 14,
+      now,
+      pinnedPlacements: [pin]
+    });
+
+    assert.deepStrictEqual(result.scheduled, [pin]);
+    assert.deepStrictEqual(result.unscheduled, []);
+  });
+
   it("does not duplicate pinned completion-based daily repeats after the day rolls over", () => {
     const now = new Date(2026, 3, 23, 8, 25, 0, 0);
     const timeMaps = [
@@ -3831,7 +3862,7 @@ describe("scheduler", () => {
     const pinnedPlacements = [
       {
         taskId: "child-2",
-        occurrenceId: `child-2-${toLocalDateKey(shiftDate(now, 0, 23, 59))}`,
+        occurrenceId: `child-2-${toLocalDateKey(shiftDate(now, -1, 23, 59))}`,
         timeMapId: "tm-1",
         start: shiftDate(now, 0, 10, 0),
         end: shiftDate(now, 0, 11, 0),
@@ -3850,6 +3881,7 @@ describe("scheduler", () => {
 
     const byTaskId = new Map(result.scheduled.map((slot) => [slot.taskId, slot]));
     assert.strictEqual(byTaskId.get("child-1").start.getHours(), 9);
+    assert.strictEqual(byTaskId.get("child-2").start.getHours(), 10);
     assert.strictEqual(byTaskId.get("child-3").start.getHours(), 11);
   });
 

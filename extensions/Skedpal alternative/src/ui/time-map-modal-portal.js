@@ -1,3 +1,4 @@
+import { MODAL_CLOSING_ATTR } from "./constants.js";
 import { setDisclosureButtonState } from "./task-templates-utils.js";
 import { afterModalExit } from "./modal-stack.js";
 
@@ -37,6 +38,8 @@ export function restoreTimeMapModalAfterExit(modal, cleanup) {
   function restore() {
     if (pendingRestore !== restore) {return;}
     pendingRestore = null;
+    // Moving the editor restarts its CSS animation if the closing attribute is still present.
+    modal?.removeAttribute(MODAL_CLOSING_ATTR);
     cleanup();
     restorePortaledTimeMapModal?.();
     restorePortaledTimeMapModal = null;

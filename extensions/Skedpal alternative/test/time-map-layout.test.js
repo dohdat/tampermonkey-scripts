@@ -32,7 +32,7 @@ describe("time map layout styles", () => {
   it("keeps the override day trash visible on the last stacked range", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.match(css, /\[data-timeline-stack\]:has\(> \.timemap-timeline-row \+ \.timemap-timeline-row\) :is\(\.timemap-block-drag-handle,\.timemap-block-remove:not\(\[data-day-remove\]\)\)\{visibility:hidden\}/);
+    assert.match(css, /\[data-timeline-stack\]:has\(> \.timemap-timeline-row \+ \.timemap-timeline-row\) \.timemap-block-remove:not\(\[data-day-remove\]\)\{visibility:hidden\}/);
     assert.match(css, /\.timemap-timeline-row:not\(:last-child\) \[data-day-remove\]\{visibility:hidden\}/);
   });
 
@@ -48,10 +48,6 @@ describe("time map layout styles", () => {
     assert.ok(
       css.includes(".timemap-block-range{position:absolute;top:var(--size-2px);bottom:var(--size-2px);border-radius:var(--radius-ui-sm);")
     );
-    assert.ok(
-      css.includes(".timemap-block-drag-handle{height:14px;width:14px;border:0;background:transparent;color:var(--color-slate-400);display:inline-flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;cursor:all-scroll!important;")
-    );
-    assert.ok(css.includes(".timemap-block-drag-handle *{cursor:inherit}"));
     assert.ok(
       css.includes(".timemap-block-range[data-block-compact=\"true\"]{min-width:var(--size-48px,48px);padding:0 var(--space-0-45)}")
     );

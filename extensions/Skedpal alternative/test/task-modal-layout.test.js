@@ -521,7 +521,6 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".timemap-day-footer{display:contents}"));
     assert.ok(styles.includes("[data-test-skedpal=\"timemap-timeline-stack\"]{display:grid;gap:var(--timemap-time-range-gap)}"));
     assert.ok(styles.includes(".timemap-timeline-row{position:relative;display:grid;grid-template-columns:var(--timemap-row-control-column) minmax(0,1fr);gap:var(--timemap-row-control-gap);"));
-    assert.ok(styles.includes(".timemap-block-drag-handle{height:14px;width:14px;"));
     assert.ok(styles.includes(".timemap-timeline-actions{position:absolute;left:calc(100% + var(--timemap-row-control-gap));top:50%;display:flex;width:var(--timemap-row-actions-column);align-items:center;justify-content:flex-end;gap:var(--space-0-25);transform:translateY(-50%)}"));
     assert.ok(styles.includes(".timemap-block-remove{height:18px;width:18px;"));
     assert.ok(styles.includes(".timemap-editor-day-rows-wrap > .timemap-timeline-header{margin-top:var(--space-0-25);margin-bottom:var(--space-0-2);height:var(--size-16px)}"));

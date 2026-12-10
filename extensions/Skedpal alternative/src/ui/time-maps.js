@@ -1,4 +1,4 @@
-import { getAllTasks, getAllTimeMaps, saveSettings, saveTask, saveTimeMap, deleteTimeMap } from "../data/db.js";
+import { getAllTasks, getAllTimeMaps, saveSettings, saveTask, deleteTimeMap } from "../data/db.js";
 import { domRefs, TIMEMAP_GROUP_GOOGLE_CALENDAR_LABEL, TIMEMAP_GROUP_REGULAR_LABEL } from "./constants.js";
 import { isExternalCalendarTimeMapId, normalizeTimeMap, resolveTimeMapIdsAfterDelete, uuid } from "./utils.js";
 import { state } from "./state/page-state.js";
@@ -17,12 +17,12 @@ import {
 import { buildDefaultTimeMapRules, getDuplicatedRulesForAllDays, getDuplicatedRulesForSelectedDays, getTimeMapDayRowsList, removeTimeMapDay, sortTimeMapDayRows, syncTimeMapDayChips } from "./time-map-day-utils.js";
 import { appendTimeMapBlockRow, removeTimeMapBlockRow } from "./time-map-row-actions.js";
 import { ensureTimeMapSectionExpanded, portalTimeMapModalToBody, registerClickListener, restoreTimeMapModalAfterExit } from "./time-map-modal-portal.js";
-import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
+import { setupTimeMapTimelineInteractions, syncTimeMapTimelineHeader } from "./time-map-timeline.js";
 import { closeTimeMapInlineEditor } from "./time-map-timeline-interactions.js";
 import { handleTimeMapRangePickerClick } from "./time-map-range-picker.js";
 import { createTimeMapDayRow } from "./time-map-day-row.js";
 import { initTimeMapModalInteractions, setTimeMapEditorMode, showTimeMapEditor, hideTimeMapModal } from "./time-map-modal.js";
-import { buildTimeMapDeletePlan, buildTimeMapEditModel, buildValidatedTimeMapFormData, resolveTimeMapSubmitDefaultState } from "./time-map-data.js";
+import { buildTimeMapDeletePlan, buildTimeMapEditModel, buildValidatedTimeMapFormData, persistTimeMapForm } from "./time-map-data.js";
 import { setupTimeMapHolidayFallbackVisibility, syncTimeMapHolidayFallbackOptions, syncTimeMapHolidayFallbackVisibility } from "./time-map-holiday-fallback.js";
 import { handleDuplicateDayPickerClick, setupDuplicateDayPickerOutsideDismiss } from "./time-map-day-duplicate-actions.js";
 import { collectSelectedValues, collectTimeMapRules } from "./time-map-rules.js";
@@ -36,6 +36,7 @@ const getTimeMapSectionContent = () => domRefs.timeMapSectionContent, getTimeMap
 const getTimeMapSetDefaultInput = () => document.getElementById("timemap-set-default");
 const getTimeMapSkipHolidaysInput = () => document.getElementById("timemap-skip-holidays");
 const getTimeMapHolidayFallbackOptions = () => document.getElementById("timemap-holiday-fallback-options");
+let activeTimeMapSave = null;
 
 function handleRemoveBlockClick(trigger) { removeTimeMapBlockRow(trigger, getTimeMapDayChips, getTimeMapDayRows, syncTimeMapDayChips); }
 function handleAddBlockClick(trigger) { appendTimeMapBlockRow(trigger); }
@@ -377,30 +378,21 @@ export function duplicateCurrentTimeMapRangesToDays(selectedDays) {
 
 export async function handleTimeMapSubmit(event, options = {}) {
   event.preventDefault();
+  if (activeTimeMapSave) {return;}
   const timeMap = getTimeMapFormData();
   if (!timeMap) {return;}
-  const { setAsDefault, ...timeMapPayload } = timeMap;
-  const saveTimeMapFn = options.saveTimeMapFn || saveTimeMap;
-  const saveSettingsFn = options.saveSettingsFn || saveSettings;
-  await saveTimeMapFn(timeMapPayload);
-  const {
-    nextDefaultTimeMapId,
-    defaultChanged
-  } = resolveTimeMapSubmitDefaultState(
-    state.settingsCache.defaultTimeMapId,
-    timeMapPayload.id,
-    setAsDefault
-  );
-  if (defaultChanged) {
-    state.settingsCache = {
-      ...state.settingsCache,
-      defaultTimeMapId: nextDefaultTimeMapId
-    };
-    await saveSettingsFn(state.settingsCache);
+  activeTimeMapSave = { dismissed: false };
+  try {
+    await persistTimeMapForm(timeMap, options);
+    try {
+      const loadTasksFn = options.loadTasksFn || (await import("./tasks/tasks-actions.js")).loadTasks;
+      await loadTasksFn({ reloadTimeMaps: true, renderTimeMapList: true });
+    } finally {
+      if (!activeTimeMapSave.dismissed) {await closeTimeMapForm();}
+    }
+  } finally {
+    activeTimeMapSave = null;
   }
-  closeTimeMapForm();
-  const loadTasksFn = options.loadTasksFn || (await import("./tasks/tasks-actions.js")).loadTasks;
-  await loadTasksFn({ reloadTimeMaps: true, renderTimeMapList: true });
 }
 
 function applyTimeMapEditModel(model, timeMaps = state.tasksTimeMapsCache || []) {
@@ -485,7 +477,6 @@ function setupTimeMapDayRowsInteractions(timeMapDayRows, cleanupFns) {
   cleanupFns.push(() => timeMapDayRows.removeEventListener("click", handleTimeMapDayRowsClick));
   setupDuplicateDayPickerOutsideDismiss(timeMapDayRows, cleanupFns, applyTimeMapDuplicateSelection);
   cleanupFns.push(setupTimeMapTimelineInteractions(timeMapDayRows));
-  cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(timeMapDayRows));
 }
 
 function ensureDefaultTimeMapDayRows(timeMapDayRows) {
@@ -537,6 +528,7 @@ export function openTimeMapForm() {
 }
 
 export function closeTimeMapForm() {
+  if (activeTimeMapSave) {activeTimeMapSave.dismissed = true;}
   const modal = getTimeMapModal();
   stopWatchingEditorDraft(modal);
   closeTimeMapColorPicker();

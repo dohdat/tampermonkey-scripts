@@ -5,7 +5,7 @@ import { state } from "../state/page-state.js";
 import { pickTimeMapColor } from "../time-map-colors.js";
 import { collectSelectedValues, collectTimeMapRules, renderTimeMapOptions, renderDayRows, renderTaskTimeMapOptions, renderSubsectionTimeMapOptions } from "../time-maps.js";
 import { buildBulkEditTimeMapOverrideAction } from "../time-map-task-option-action.js";
-import { setupTimeMapTimelineInteractions, setupTimeMapTimelineRowReorderInteractions, timeStringToMinutes } from "../time-map-timeline.js";
+import { setupTimeMapTimelineInteractions, timeStringToMinutes } from "../time-map-timeline.js";
 import { closeTimeMapInlineEditor } from "../time-map-timeline-interactions.js";
 import { handleTimeMapRangePickerClick } from "../time-map-range-picker.js";
 import { getTimeMapRuleKey } from "../time-map-rules.js";
@@ -622,7 +622,6 @@ export function initTaskTimeMapOverrides() {
       applyOverrideDuplicateSelection(payload, nodes.rows, getActiveTimeMap())
     );
     cleanupFns.push(setupTimeMapTimelineInteractions(nodes.rows));
-    cleanupFns.push(setupTimeMapTimelineRowReorderInteractions(nodes.rows));
   }
   if (nodes.dayChips) {
     nodes.dayChips.addEventListener("click", handleOverrideDayChipsClick);

@@ -121,7 +121,8 @@ export function applySavedGlobalSearchFilter(controller, savedFilterId = "", eve
     savedFilter.filters?.moreOptions ||
     savedFilter.filters?.completed ||
     savedFilter.filters?.taskBatch ||
-    savedFilter.filters?.zone
+    savedFilter.filters?.zone ||
+    savedFilter.filters?.streak
   );
   actions.applyFilterState(controller, { ...savedFilter.filters });
   return true;

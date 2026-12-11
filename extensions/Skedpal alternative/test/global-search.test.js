@@ -626,6 +626,39 @@ describe("global search", () => {
     assert.deepStrictEqual(matches.map((entry) => entry.id).sort(), ["task:series", "task:title"]);
   });
 
+  it("finds active streaks and tasks with tracking enabled", () => {
+    const repeat = { type: "custom", unit: "day", interval: 1, dayMode: "completion" };
+    const today = new Date();
+    const lastWeek = new Date(today);
+    lastWeek.setDate(lastWeek.getDate() - 7);
+    const active = {
+      id: "active",
+      title: "Read a book",
+      repeat,
+      streakEnabled: true,
+      completedOccurrences: [today.toISOString()]
+    };
+    const entries = buildGlobalSearchEntries({
+      tasks: [
+        active,
+        { ...active, id: "broken", title: "Stretch", completedOccurrences: [lastWeek.toISOString()] },
+        { ...active, id: "new", title: "Practice piano", completedOccurrences: [] },
+        { ...active, id: "disabled", streakEnabled: false },
+        { ...active, id: "one-off", repeat: { type: "none" } },
+        { ...active, id: "completed", completed: true },
+        { ...active, id: "deleted", deleted: true }
+      ]
+    });
+
+    const findIds = (filters, query = "") =>
+      filterGlobalSearchEntries(entries, query, 40, filters).map((entry) => entry.id);
+    assert.deepStrictEqual(findIds({ streak: ["active"] }), ["task:active"]);
+    assert.deepStrictEqual(findIds({ streak: ["enabled"] }), ["task:active", "task:broken", "task:new"]);
+    assert.deepStrictEqual(findIds({ streak: ["enabled"] }, "piano"), ["task:new"]);
+    assert.deepStrictEqual(findIds({ streak: ["active"], completed: "any" }), ["task:completed"]);
+    assert.strictEqual(getGlobalSearchSavedFilterName({ streak: ["active"] }), "Active streak");
+  });
+
   it("filters task results by selected filter values", () => {
     const toDateKey = (date) =>
       `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -3357,7 +3390,9 @@ describe("global search", () => {
         timeMapOverrides: {
           "timemap-1": { rules: [{ day: 1, startTime: "09:00", endTime: "10:00" }] }
         },
-        repeat: { type: "custom", unit: "day", interval: 1 },
+        repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+        streakEnabled: true,
+        completedOccurrences: [todayKey],
         scheduleGroupId: "batch-house",
         scheduleGroupName: "House batch",
         zoneId: "zone-home",
@@ -3443,6 +3478,9 @@ describe("global search", () => {
     assert.ok(findFilterGroup(filters, "section"));
     assert.strictEqual(findFilterGroup(filters, "subsection"), null);
     assert.ok(findFilterGroup(filters, "timeMap"));
+    const streakGroup = findFilterGroup(filters, "streak");
+    const streakToggle = findByTestAttr(streakGroup, "global-search-filter-category-toggle");
+    assert.strictEqual(streakToggle?.getAttribute("aria-label"), "Streak");
     const moreOptionsGroup = findFilterGroup(filters, "moreOptions");
     assert.ok(moreOptionsGroup);
     assert.ok(moreOptionsGroup.className.includes("priority-dropdown"));
@@ -3602,6 +3640,17 @@ describe("global search", () => {
       target: selectedHomeSectionChip
     });
     assert.strictEqual(findFilterGroup(filters, "subsection"), null);
+    assert.ok(matchCount.classList.contains("hidden"));
+
+    filters.listeners.click({ target: streakToggle });
+    const streakOptions = findAllByTestAttr(findFilterGroup(filters, "streak"), "global-search-filter-option");
+    assert.deepStrictEqual(streakOptions.map((node) => node.dataset.globalSearchFilterValue), ["active", "enabled"]);
+    filters.listeners.click({ target: streakOptions[0] });
+    const activeStreakChip = findActiveFilterChip(filters, "Streak", "Active streak");
+    assert.ok(activeStreakChip);
+    assert.strictEqual(findGlobalSearchResult(results)?.dataset.globalSearchEntryId, "task:task-p3");
+    assert.ok(findByTestAttr(results, "task-repeat-streak"));
+    filters.listeners.click({ target: activeStreakChip });
     assert.ok(matchCount.classList.contains("hidden"));
 
     const scheduleGroup = findAllByTestAttr(filters, "global-search-filter-group")

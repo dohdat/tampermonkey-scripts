@@ -15,6 +15,7 @@ import {
   UI_GLOBAL_SEARCH_COMPLETED_LAST_MONTH_DAYS,
   UI_GLOBAL_SEARCH_SUBSECTION_FILTER_SEPARATOR
 } from "./constants.js";
+import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 
 const DEADLINE_FILTER_MATCHERS = Object.freeze({
   overdue: ({ deadlineKey, todayKey }) => deadlineKey < todayKey,
@@ -169,6 +170,13 @@ function matchesStatusFilter(payload = {}, filterValue) {
   }
 }
 
+function matchesStreakFilter(task, value) {
+  if (value === "enabled") {return Boolean(task);}
+  return value === "active" &&
+    Boolean(task?.completedOccurrences?.length) &&
+    getRepeatStreak(task).current > 0;
+}
+
 function matchesSubsectionFilter(payload = {}, filterValue = "") {
   const value = String(filterValue || "").trim();
   const separatorIndex = value.indexOf(UI_GLOBAL_SEARCH_SUBSECTION_FILTER_SEPARATOR);
@@ -239,6 +247,7 @@ const GLOBAL_SEARCH_TASK_FILTER_MATCHERS = Object.freeze({
   timeMap: (payload, value) => Array.isArray(payload.timeMapIds) && payload.timeMapIds.includes(value),
   taskBatch: (payload, value) => String(payload.taskBatchId || "") === value,
   zone: (payload, value) => String(payload.zoneId || "") === value,
+  streak: (payload, value) => matchesStreakFilter(payload.streakTask, value),
   moreOptions: (payload, value) => matchesMoreOptionsFilter(payload, value)
 });
 

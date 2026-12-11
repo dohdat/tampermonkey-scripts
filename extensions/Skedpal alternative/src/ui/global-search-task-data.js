@@ -28,6 +28,16 @@ function hasTaskSchedule(task) {
   return Boolean(task.scheduledStart || (Array.isArray(task.scheduledInstances) && task.scheduledInstances.length));
 }
 
+function getTaskSearchRecurrence(task) {
+  const recurring = Boolean(task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE);
+  return {
+    recurring,
+    streakTask: recurring && task.streakEnabled ? task : null,
+    calendarEventRepeat: task.repeat?.unit === CALENDAR_REPEAT_UNIT,
+    skipMissedRepeatAlerts: Boolean(task.suppressMissedRepeatNotifications)
+  };
+}
+
 export function getGlobalSearchTaskData(task = {}) {
   return {
     durationMin: getPositiveTaskMinutes(task.durationMin),
@@ -46,9 +56,7 @@ export function getGlobalSearchTaskData(task = {}) {
     hasCalendarPattern: Boolean(normalizeTaskCalendarPattern(task.calendarPattern)),
     hasTimeMapOverrides: hasAnyTaskTimeMapOverride(task.timeMapOverrides),
     hasTimeMapTitleOverrides: hasTaskTimeMapTitleOverride(task.timeMapOverrides),
-    recurring: Boolean(task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE),
-    calendarEventRepeat: task.repeat?.unit === CALENDAR_REPEAT_UNIT,
-    skipMissedRepeatAlerts: Boolean(task.suppressMissedRepeatNotifications),
+    ...getTaskSearchRecurrence(task),
     startsInFuture: isStartFromNotToday(task.startFrom, new Date()),
     subtaskParentId: String(task.subtaskParentId || "").trim(),
     subtaskScheduleMode: normalizeSubtaskScheduleMode(task.subtaskScheduleMode)

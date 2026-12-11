@@ -1,5 +1,5 @@
-import { TASK_CHECKLIST_TITLE_FAILED_MARK, TASK_CHECKLIST_TITLE_SEPARATOR } from "../constants.js";
 import { TASK_NOTES_CHECKLIST_FAILED_MARKER } from "../../core/constants.js";
+import { TASK_CHECKLIST_TITLE_FAILED_MARK } from "../constants.js";
 import { extractTaskNotesPlainText } from "./task-notes.js";
 
 const deferredTaskNotesTitles = new Map();
@@ -67,56 +67,57 @@ export function buildTaskChecklistTitleFields(enabled) {
 }
 
 export function shouldShowTaskChecklistTitle(task = {}) {
-  return task?.checklistTitleEnabled !== false && getTaskChecklistTitleItems(task?.notes || "").length > 0;
+  return Boolean(getChecklistTitleProgress(task));
 }
 
 function isChecklistItemRecorded(item) {
   return item.checked || Boolean(item.failed);
 }
 
-function getChecklistItemsInTitleOrder(notes) {
-  return getTaskChecklistTitleItems(notes).sort((a, b) => Number(isChecklistItemRecorded(a)) - Number(isChecklistItemRecorded(b)));
+function getChecklistTitleProgress(task) {
+  if (task?.checklistTitleEnabled === false) {return null;}
+  const items = getTaskChecklistTitleItems(task?.notes);
+  if (!items.length) {return null;}
+  const checkedCount = items.filter((item) => item.checked).length;
+  return {
+    progress: ` (${checkedCount}/${items.length})`,
+    failedItems: items.filter((item) => item.failed)
+  };
 }
 
 export function getTaskChecklistTitleText(task = {}, fallbackTitle = "Untitled task") {
   const title = String(task?.title || "").trim() || fallbackTitle;
-  if (!shouldShowTaskChecklistTitle(task)) {return title;}
-  const checklistText = getChecklistItemsInTitleOrder(task.notes)
-    .map((item) => item.failed ? `${TASK_CHECKLIST_TITLE_FAILED_MARK} ${item.text}` : item.text)
-    .join(", ");
-  return `${title}${TASK_CHECKLIST_TITLE_SEPARATOR}${checklistText}`;
+  const summary = getChecklistTitleProgress(task);
+  if (!summary) {return title;}
+  const failedText = summary.failedItems.map((item) => `${TASK_CHECKLIST_TITLE_FAILED_MARK} ${item.text}`).join(", ");
+  return failedText ? `${title}${summary.progress} ${failedText}` : `${title}${summary.progress}`;
 }
 
-function appendChecklistTitleItem(container, item, index) {
-  if (index > 0) {
-    container.appendChild(document.createTextNode(", "));
-  }
-  if (item.failed) {
-    const mark = document.createElement("span");
-    mark.className = "task-checklist-title-failed-mark";
-    mark.setAttribute("data-test-skedpal", "task-checklist-title-failed-mark");
-    mark.setAttribute("role", "img");
-    mark.setAttribute("aria-label", "Failed");
-    mark.textContent = `${TASK_CHECKLIST_TITLE_FAILED_MARK}\u00a0`;
-    container.appendChild(mark);
-  }
-  const itemNode = document.createElement("span");
-  itemNode.className = "task-checklist-title-item";
-  itemNode.classList.toggle("task-checklist-title-item--checked", item.checked);
-  itemNode.classList.toggle("task-checklist-title-item--failed", Boolean(item.failed));
-  itemNode.textContent = item.text;
-  itemNode.setAttribute("data-test-skedpal", "task-checklist-title-item");
-  container.appendChild(itemNode);
+function appendFailedChecklistTitleItem(suffix, item, index) {
+  suffix.appendChild(document.createTextNode(index === 0 ? " " : ", "));
+  const mark = document.createElement("span");
+  mark.className = "task-checklist-title-failed-mark";
+  mark.setAttribute("data-test-skedpal", "task-checklist-title-failed-mark");
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", "Failed");
+  mark.textContent = `${TASK_CHECKLIST_TITLE_FAILED_MARK}\u00a0`;
+  suffix.appendChild(mark);
+
+  const name = document.createElement("span");
+  name.className = "task-checklist-title-failed-item";
+  name.setAttribute("data-test-skedpal", "task-checklist-title-failed-item");
+  name.textContent = item.text;
+  suffix.appendChild(name);
 }
 
 export function appendTaskChecklistTitleSuffix(container, task = {}) {
-  if (!container || !shouldShowTaskChecklistTitle(task)) {return false;}
+  if (!container) {return false;}
+  const summary = getChecklistTitleProgress(task);
+  if (!summary) {return false;}
   const suffix = document.createElement("span");
   suffix.setAttribute("data-test-skedpal", "task-checklist-title-suffix");
-  suffix.appendChild(document.createTextNode(TASK_CHECKLIST_TITLE_SEPARATOR));
-  getChecklistItemsInTitleOrder(task.notes).forEach((item, index) => {
-    appendChecklistTitleItem(suffix, item, index);
-  });
+  suffix.textContent = summary.progress;
+  summary.failedItems.forEach((item, index) => appendFailedChecklistTitleItem(suffix, item, index));
   container.appendChild(suffix);
   return true;
 }
@@ -129,8 +130,6 @@ export function syncTaskChecklistTitleSuffix(container, task = {}) {
 export function renderTaskChecklistTitle(container, task = {}, fallbackTitle = "Untitled task") {
   if (!container) {return false;}
   container.textContent = String(task?.title || "").trim() || fallbackTitle;
-  if (!shouldShowTaskChecklistTitle(task)) {return false;}
-  appendTaskChecklistTitleSuffix(container, task);
-  return true;
+  return appendTaskChecklistTitleSuffix(container, task);
 }
 

@@ -30,8 +30,7 @@ function resetChecklistItems(notes) {
   const source = String(notes || "");
   const editorData = parseTaskNotesEditorJsData(source);
   if (!editorData) {
-    return source.replace(/\[x\]/giu, "[ ]")
-      .replace(/(^|<(?:li|p|br)\b[^>]*>)([^\S\n]*(?:[-*][^\S\n]+)?)\[-\]/gimu, "$1$2[ ]");
+    return source.replace(/(^|<(?:li|p|br|div)\b[^>]*>)([^\S\n]*(?:[-*][^\S\n]+)?)\[[-x]\]/gimu, "$1$2[ ]");
   }
   let changed = false;
   const blocks = normalizeTaskNotesEditorJsData(editorData).blocks.map((block) => {
@@ -86,6 +85,11 @@ function getDailyRepeatChecklistNotes(task, dateKey) {
   return hasLegacyDraft ? task.notes : undefined;
 }
 
+function getTimeMapChecklistTemplate(task, notes) {
+  const repeatType = task.repeat?.type;
+  return repeatType && repeatType !== TASK_REPEAT_NONE ? resetChecklistItems(notes) : notes;
+}
+
 export function getTimeMapOccurrenceNotes(task, occurrence, content = null) {
   const timeMapId = occurrence?.timeMapId;
   if (!timeMapId) {return null;}
@@ -95,7 +99,9 @@ export function getTimeMapOccurrenceNotes(task, occurrence, content = null) {
   if (notesOverride === undefined) {return null;}
   const key = JSON.stringify([getChecklistOccurrenceKey(task, occurrence), timeMapId, ...notesOverrideRange]);
   const saved = task.timeMapNotesByOccurrence?.[key];
-  const notes = saved?.template === notesOverride && typeof saved.notes === "string" ? saved.notes : notesOverride;
+  const notes = saved?.template === notesOverride && typeof saved.notes === "string"
+    ? saved.notes
+    : getTimeMapChecklistTemplate(task, notesOverride);
   return { key, template: notesOverride, notes };
 }
 

@@ -493,6 +493,7 @@ describe("calendar event modal", () => {
     openCalendarEventModal(eventMeta);
 
     const completeAction = getActionButton(refs, "complete");
+    assert.strictEqual(findByTestId(refs.title, "task-checklist-title-suffix")[0]?.textContent, " (1/2)");
     assert.strictEqual(refs.complete.disabled, true);
     assert.strictEqual(completeAction.disabled, true);
     assert.strictEqual(completeAction.attributes["data-skedpal-tooltip"], "Complete every checklist item first");
@@ -506,10 +507,11 @@ describe("calendar event modal", () => {
     assert.doesNotMatch(getActionButton(refs, "complete").innerHTML, /checkbox-blocked-icon/);
   });
 
-  it("opens and closes the task modal and releases deferred checklist titles", async () => {
+  it("keeps checklist progress stable until the task modal closes", async () => {
     const { deferCalendarEventChecklistTitle, getDeferredCalendarEventChecklistTitle } = await import(
       "../src/ui/calendar-event-modal-state.js"
     );
+    const { previewTaskNotesDraft } = await import("../src/ui/tasks/task-detail-updates.js");
     const eventMeta = {
       taskId: "task-1",
       timeMapId: "tm-1",
@@ -517,12 +519,18 @@ describe("calendar event modal", () => {
       end: new Date(2026, 0, 6, 10, 30, 0)
     };
     state.zoomFilter = null;
+    const task = state.tasksCache.find((entry) => entry.id === eventMeta.taskId);
+    task.notes = "[ ] Milk";
+    const getProgress = () => findByTestId(refs.title, "task-checklist-title-suffix").at(-1)?.textContent;
 
     openCalendarEventModal(eventMeta);
     assert.strictEqual(isCalendarEventModalOpen(), true);
     assert.strictEqual(refs.modal.hidden, false);
-    deferCalendarEventChecklistTitle(state.tasksCache.find((task) => task.id === eventMeta.taskId));
+    assert.strictEqual(getProgress(), " (0/1)");
+    deferCalendarEventChecklistTitle(task);
     assert.ok(getDeferredCalendarEventChecklistTitle(eventMeta.taskId));
+    previewTaskNotesDraft(task, "[x] Milk", { deferTitleUpdates: true, occurrence: eventMeta });
+    assert.strictEqual(getProgress(), " (0/1)");
 
     closeCalendarEventModal();
 
@@ -530,6 +538,10 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.hidden, true);
     assert.strictEqual(isCalendarEventModalOpen(), false);
     assert.strictEqual(getDeferredCalendarEventChecklistTitle(eventMeta.taskId), null);
+
+    openCalendarEventModal(eventMeta);
+    assert.strictEqual(getProgress(), " (1/1)");
+    closeCalendarEventModal();
   });
 
   it("closes the mounted modal when the cached modal reference is detached", () => {

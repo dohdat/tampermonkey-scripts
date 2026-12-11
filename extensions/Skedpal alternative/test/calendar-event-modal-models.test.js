@@ -68,7 +68,7 @@ describe("calendar event modal models", () => {
       {}
     );
 
-    assert.strictEqual(model.title, "Prep: Milk, Prune juice");
+    assert.strictEqual(model.title, "Prep (1/2)");
   });
 
   it("keeps today's and future defer dates available", () => {

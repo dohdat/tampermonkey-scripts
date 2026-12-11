@@ -299,7 +299,7 @@ describe("inline edit parsing guard", () => {
     assert.ok(restoredAnchor);
     const restoredIcon = findByTestAttr(titleEl, "task-title-link-icon");
     assert.ok(restoredIcon);
-    assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-item")?.textContent, "Check filter");
+    assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-suffix")?.textContent, " (0/1)");
   });
 
   it("starts inline edit for plain titles without preventing default", async () => {
@@ -1014,7 +1014,7 @@ describe("inline edit parsing guard", () => {
     assert.strictEqual(titleEl.textContent, task.title);
   });
 
-  it("restores checklist title items on blur when the title is unchanged", async () => {
+  it("restores checklist progress on blur when the title is unchanged", async () => {
     const { handleTaskTitleDoubleClick } = await import(
       "../src/ui/tasks/task-inline-edit.js"
     );
@@ -1042,8 +1042,8 @@ describe("inline edit parsing guard", () => {
     assert.ok(input);
     input.dispatchEvent({ type: "blur" });
     assert.strictEqual(titleEl.textContent, task.title);
-    assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-item")?.textContent, "Check water");
-    assert.strictEqual(titleEl.attributes["data-skedpal-tooltip"], "Blur title: Check water");
+    assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-suffix")?.textContent, " (0/1)");
+    assert.strictEqual(titleEl.attributes["data-skedpal-tooltip"], "Blur title (0/1)");
   });
 
   it("saves changed inline titles through inline edit handlers", async () => {
@@ -1098,10 +1098,8 @@ describe("inline edit parsing guard", () => {
       assert.strictEqual(savedTasks.length, 1);
       assert.strictEqual(savedTasks[0].title, "New title");
       assert.strictEqual(savedTasks[0].notes, task.notes);
-      const checklistItem = findByTestAttr(titleEl, "task-checklist-title-item");
-      assert.strictEqual(checklistItem?.textContent, "Change filter");
-      assert.strictEqual(checklistItem.classList.contains("task-checklist-title-item--checked"), true);
-      assert.strictEqual(titleEl.attributes["data-skedpal-tooltip"], "New title: Change filter");
+      assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-suffix")?.textContent, " (1/1)");
+      assert.strictEqual(titleEl.attributes["data-skedpal-tooltip"], "New title (1/1)");
       assert.strictEqual(loadCalled, 1);
     } finally {
       state.inlineTitleEditHandlers = null;

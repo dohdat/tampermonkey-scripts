@@ -166,7 +166,7 @@ describe("calendar quick complete", () => {
       scheduleStatus: "scheduled",
       scheduledInstances: [instance],
       timeMapOverrides: {
-        custom: { rules: [{ day: 2, startTime: "11:00", endTime: "14:00", notesOverride: "[ ] Custom item" }] }
+        custom: { rules: [{ day: 2, startTime: "11:00", endTime: "14:00", notesOverride: "[-] Custom item" }] }
       }
     };
     const event = { ...instance, taskId: task.id };
@@ -175,6 +175,7 @@ describe("calendar quick complete", () => {
     function trackCompletion({ detail }) { completed.push(detail); }
     window.addEventListener("skedpal:repeat-occurrence-complete", trackCompletion);
     try {
+      assert.strictEqual(getScheduledEvents([task])[0]?.checklistNotes, "[ ] Custom item");
       await completeScheduledTask(event);
       assert.deepStrictEqual(completed, []);
       await updateTaskNotesDraft(task, "[-] Custom item", { occurrence: event, shouldDeferTitleUpdates: () => true });

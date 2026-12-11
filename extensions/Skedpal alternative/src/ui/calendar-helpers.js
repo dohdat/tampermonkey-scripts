@@ -155,7 +155,7 @@ export function buildScheduledEvent(
     taskId: task.id,
     title: titleOverride || getTaskChecklistTitleText({ ...task, notes: occurrenceNotes }),
     titleOverride,
-    originalTaskTitle: task.title || "Untitled task",
+    originalTaskTitle: String(task.title || "").trim() || "Untitled task",
     link,
     openAllLinks: isTaskOpenAllLinksEnabled(task.openAllLinks),
     calendarPattern: normalizeTaskCalendarPattern(task.calendarPattern),

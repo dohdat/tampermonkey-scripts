@@ -863,7 +863,7 @@ describe("calendar render", () => {
     await renderCalendar(tasks);
 
     const complete = findByTestId(domRefs.calendarGrid, "calendar-event-complete")[0];
-    assert.strictEqual(findByTestId(domRefs.calendarGrid, "task-checklist-title-item")[0].textContent, "Gather data");
+    assert.strictEqual(findByTestId(domRefs.calendarGrid, "task-checklist-title-suffix")[0].textContent, " (0/1)");
     assert.strictEqual(complete.disabled, true);
     assert.strictEqual(complete.attributes["aria-disabled"], "true");
     assert.strictEqual(complete.attributes["data-skedpal-tooltip"], "Complete every checklist item first");

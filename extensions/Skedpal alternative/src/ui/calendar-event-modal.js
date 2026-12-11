@@ -203,13 +203,9 @@ async function triggerCalendarEventShortcutAction(action) {
 function applyCalendarEventModalFields(task, eventMeta) {
   const displayTask = { ...task, notes: getTaskNotesForRepeatOccurrence(task, eventMeta) };
   const model = buildTaskCalendarEventModalModel(displayTask, eventMeta);
-  setCalendarModalText(
-    domRefs.calendarEventModalTitle,
-    "calendar-event-modal-title",
-    model.title
-  );
+  const title = resolveCalendarModalRef(domRefs.calendarEventModalTitle, "calendar-event-modal-title");
   const deferredTitle = getDeferredCalendarEventChecklistTitle(task.id);
-  renderTaskChecklistTitle(domRefs.calendarEventModalTitle, deferredTitle
+  renderTaskChecklistTitle(title, deferredTitle
     ? { ...displayTask, notes: getTaskNotesForRepeatOccurrence(deferredTitle, eventMeta) }
     : displayTask);
   renderCalendarEventTiming(resolveCalendarModalRef(domRefs.calendarEventModalTime, "calendar-event-modal-time"), model.timing);

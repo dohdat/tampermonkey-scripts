@@ -15,7 +15,8 @@ const {
   hasIncompleteTaskChecklistItems,
   isTaskChecklistCompletionBlocked,
   renderTaskChecklistTitle,
-  shouldShowTaskChecklistTitle
+  shouldShowTaskChecklistTitle,
+  syncTaskChecklistTitleSuffix
 } = await import("../src/ui/tasks/task-checklist-title.js");
 const { buildEventTitle, syncCalendarEventChecklistTitle } = await import("../src/ui/calendar-event-title.js");
 const { previewTaskNotesDraft } = await import("../src/ui/tasks/task-detail-updates.js");
@@ -52,6 +53,10 @@ class FakeTitleNode {
     this.children = this.children.filter((child) => child !== node);
   }
 
+  remove() {
+    this.parentNode?.removeChild(this);
+  }
+
   addEventListener(type, handler) {
     this.listeners[type] = handler;
   }
@@ -71,14 +76,18 @@ describe("task checklist title", () => {
     ]);
   });
 
-  it("shows checklist items by default and respects an off setting", () => {
+  it("shows checked and total counts by default and respects an off setting", () => {
     const task = {
       title: "Prep",
       notes: "<ul><li>[ ] Milk</li><li>[x] Prune juice</li></ul>"
     };
 
     assert.strictEqual(shouldShowTaskChecklistTitle(task), true);
-    assert.strictEqual(getTaskChecklistTitleText(task), "Prep: Milk, Prune juice");
+    assert.strictEqual(getTaskChecklistTitleText(task), "Prep (1/2)");
+    assert.strictEqual(getTaskChecklistTitleText({
+      ...task,
+      notes: "[ ] Milk\n[ ] Bottles\n[ ] Sleep sack\n[ ] Food\n[ ] Water"
+    }), "Prep (0/5)");
     task.checklistTitleEnabled = false;
     assert.strictEqual(shouldShowTaskChecklistTitle(task), false);
     assert.strictEqual(getTaskChecklistTitleText(task), "Prep");
@@ -108,7 +117,7 @@ describe("task checklist title", () => {
     assert.deepStrictEqual(getTaskChecklistTitleItems(notes)[1], { checked: false, failed: true, text: "Prune juice" });
     assert.strictEqual(isTaskChecklistCompletionBlocked({ notes }), false);
     assert.strictEqual(isTaskChecklistCompletionBlocked({ notes: notes + "\n[ ] Water" }), true);
-    assert.strictEqual(getTaskChecklistTitleText({ title: "Prep", notes: notes + "\n[ ] Water" }), "Prep: Water, Milk, × Prune juice");
+    assert.strictEqual(getTaskChecklistTitleText({ title: "Prep", notes: notes + "\n[ ] Water" }), "Prep (1/3) × Prune juice");
   });
 
   it("updates every visible task completion control during the Notes preview", () => {
@@ -166,16 +175,17 @@ describe("task checklist title", () => {
       id: "task-preview",
       title: "Prep",
       checklistTitleEnabled: true,
-      notes: "[x] Milk",
-      repeat: { unit: "day", dayMode: "completion" }
+      notes: "[ ] Milk",
+      repeat: { unit: "day", dayMode: "completion" },
+      checklistNotesByOccurrence: { "2026-11-22": "[x] Milk" }
     };
 
     assert.strictEqual(syncCalendarEventChecklistTitle(block, task), true);
-    assert.strictEqual(block.attributes["data-skedpal-tooltip"], "Prep: Milk");
+    assert.strictEqual(block.attributes["data-skedpal-tooltip"], "Prep (1/1)");
     global.document = priorDocument;
   });
 
-  it("keeps calendar title items unstruck during Notes edits and applies the changes after close", () => {
+  it("holds the calendar block count during Notes edits and updates it after close", () => {
     const priorDocument = global.document;
     global.document = {
       createElement: () => new FakeTitleNode(),
@@ -198,21 +208,21 @@ describe("task checklist title", () => {
       deferCalendarEventChecklistTitle(task);
       setActiveTaskCalendarEventModalState(task, { taskId: task.id });
       deferCalendarEventChecklistTitle(task);
-      task.notes = "[x] Milk\n[ ] Bottles\n[x] Sleep sack\n[ ] Food";
+      task.notes = "[x] Milk\n[ ] Bottles\n[-] Sleep sack\n[ ] Food";
       deferCalendarEventChecklistTitle(task);
       const rebuilt = buildEventTitle({ event: { ...task, taskId: task.id, start } });
-      assert.strictEqual(rebuilt.children[0].children[0].children[0].children.at(-1).className, "task-checklist-title-item");
+      const checklistSuffix = '[data-test-skedpal="task-checklist-title-suffix"]';
+      assert.strictEqual(rebuilt.children[0].children[0].querySelector(checklistSuffix).textContent, " (0/4)");
       syncCalendarEventChecklistTitle(block, task);
-      assert.strictEqual(title.children.at(-1).children.at(-1).className, "task-checklist-title-item");
-      const getRenderedOrder = () => title.children.at(-1).children
-        .filter((node) => node.attributes?.["data-test-skedpal"] === "task-checklist-title-item")
-        .map((node) => node.textContent);
-      assert.deepStrictEqual(getRenderedOrder(), ["Milk", "Bottles", "Sleep sack", "Food"]);
+      assert.strictEqual(title.children.at(-1).textContent, " (0/4)");
+      assert.deepStrictEqual(title.children.at(-1).children, []);
       clearActiveCalendarEventModalState();
       syncCalendarEventChecklistTitle(block, task);
-      assert.strictEqual(title.children.at(-1).children.at(-1).className, "task-checklist-title-item--checked");
-      assert.deepStrictEqual(getRenderedOrder(), ["Bottles", "Food", "Milk", "Sleep sack"]);
-      assert.strictEqual(getTaskChecklistTitleText(task), "Prep: Bottles, Food, Milk, Sleep sack");
+      assert.strictEqual(title.children.at(-1).textContent, " (1/4)");
+      const [, mark, failed] = title.children.at(-1).children;
+      assert.strictEqual(mark.attributes["aria-label"], "Failed");
+      assert.strictEqual(failed.textContent, "Sleep sack");
+      assert.strictEqual(getTaskChecklistTitleText(task), "Prep (1/4) × Sleep sack");
       assert.deepStrictEqual(getTaskChecklistTitleItems(task.notes).map((item) => item.text),
         ["Milk", "Bottles", "Sleep sack", "Food"]);
     } finally {
@@ -230,15 +240,15 @@ describe("task checklist title", () => {
 
   it("uses the fallback title when a checklist title has no base task title", () => {
     assert.strictEqual(
-      getTaskChecklistTitleText({}, "Untitled task"),
-      "Untitled task"
+      getTaskChecklistTitleText({ title: " ", notes: "[ ] Done" }, "Untitled task"),
+      "Untitled task (0/1)"
     );
     assert.deepStrictEqual(getTaskChecklistTitleItems("[ ]   \n[x] Done"), [
       { checked: true, text: "Done" }
     ]);
   });
 
-  it("renders and refreshes title fragments for checked checklist items", () => {
+  it("renders and replaces the checklist count without changing the base title", () => {
     const priorDocument = global.document;
     global.document = {
       createElement: () => new FakeTitleNode(),
@@ -251,9 +261,14 @@ describe("task checklist title", () => {
     };
     const title = new FakeTitleNode();
 
-    assert.strictEqual(appendTaskChecklistTitleSuffix(title, task), true);
-    assert.strictEqual(title.children[0].attributes["data-test-skedpal"], "task-checklist-title-suffix");
     assert.strictEqual(renderTaskChecklistTitle(title, task), true);
+    assert.strictEqual(title.textContent, "Prep");
+    assert.strictEqual(title.children[0].attributes["data-test-skedpal"], "task-checklist-title-suffix");
+    assert.strictEqual(title.children[0].textContent, " (1/2)");
+    assert.strictEqual(syncTaskChecklistTitleSuffix(title, { ...task, notes: "[x] Milk\n[x] Prune juice" }), true);
+    assert.deepStrictEqual(title.children.map((child) => child.textContent), [" (2/2)"]);
+    assert.strictEqual(syncTaskChecklistTitleSuffix(title, { ...task, checklistTitleEnabled: false }), false);
+    assert.deepStrictEqual(title.children, []);
     assert.strictEqual(title.textContent, "Prep");
     global.document = priorDocument;
   });
@@ -263,25 +278,22 @@ describe("task checklist title", () => {
     assert.strictEqual(renderTaskChecklistTitle(null, {}), false);
   });
 
-  it("renders an accessible failure mark immediately before each failed title phrase", () => {
+  it("names failed items in order and marks each failure accessibly", () => {
     const priorDocument = global.document;
     global.document = {
       createElement: () => new FakeTitleNode(),
       createTextNode: (textContent) => ({ textContent })
     };
     try {
+      const task = { title: "Prep", notes: "[x] Milk\n[-] Water\n[-] Food" };
       const title = new FakeTitleNode();
-      renderTaskChecklistTitle(title, { title: "Prep", notes: "[ ] Water\n[x] Milk\n[-] Prune juice" });
+      renderTaskChecklistTitle(title, task);
       const [suffix] = title.children;
-      const marks = suffix.children.filter((node) =>
-        node.attributes?.["data-test-skedpal"] === "task-checklist-title-failed-mark"
-      );
-      assert.strictEqual(marks.length, 1);
-      assert.strictEqual(marks[0].textContent, "×\u00a0");
-      assert.strictEqual(marks[0].attributes["aria-label"], "Failed");
-      const phrase = suffix.children[suffix.children.indexOf(marks[0]) + 1];
-      assert.strictEqual(phrase.className, "task-checklist-title-item--failed");
-      assert.strictEqual(phrase.textContent, "Prune juice");
+      assert.strictEqual(suffix.textContent, " (1/3)");
+      assert.deepStrictEqual(suffix.children.map((part) => part.textContent), [" ", "×\u00a0", "Water", ", ", "×\u00a0", "Food"]);
+      const marks = suffix.children.filter((part) => part.attributes?.["data-test-skedpal"] === "task-checklist-title-failed-mark");
+      assert.deepStrictEqual(marks.map((mark) => mark.attributes["aria-label"]), ["Failed", "Failed"]);
+      assert.strictEqual(getTaskChecklistTitleText(task), "Prep (1/3) × Water, × Food");
     } finally {
       global.document = priorDocument;
     }

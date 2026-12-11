@@ -107,7 +107,7 @@ describe("calendar helper branches", () => {
     assert.strictEqual(noLinks.notes, "");
   });
 
-  it("uses Notes checklist items by default in a scheduled event title", () => {
+  it("uses Notes checklist progress by default in a scheduled event title", () => {
     const task = {
       id: "task-checklist-title",
       title: "Prep",
@@ -118,7 +118,7 @@ describe("calendar helper branches", () => {
       end: "2026-01-07T18:15:00Z"
     }, 0, new Set());
 
-    assert.strictEqual(event.title, "Prep: Milk, Prune juice");
+    assert.strictEqual(event.title, "Prep (1/2)");
     assert.strictEqual(event.checklistTitleEnabled, true);
   });
 
@@ -134,7 +134,7 @@ describe("calendar helper branches", () => {
     const event = buildScheduledEvent(task, {
       start: "2026-01-07T18:00:00", end: "2026-01-07T18:15:00", timeMapId: "evening"
     }, 0, new Set());
-    assert.strictEqual(event.title, "Prep: × Evening item");
+    assert.strictEqual(event.title, "Prep (0/1) × Evening item");
     assert.strictEqual(event.notes, "[-] Evening item");
     assert.strictEqual(event.checklistNotes, event.notes);
     task.timeMapOverrides.evening.rules[0].notesOverride = "";
@@ -166,7 +166,7 @@ describe("calendar helper branches", () => {
       end: "2026-01-07T18:15:00Z"
     }, 0, new Set());
 
-    assert.strictEqual(event.title, "Prep: Milk");
+    assert.strictEqual(event.title, "Prep (0/1)");
     assert.match(event.notes, /"checked":false/u);
   });
 

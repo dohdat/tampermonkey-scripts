@@ -27,6 +27,26 @@ describe("repeat task checklists", () => {
     assert.strictEqual(getTaskNotesForRepeatOccurrence(result, occurrence), "[ ] Updated template");
   });
 
+  it("starts new weekday occurrences with a clean TimeMap checklist and keeps saved results", () => {
+    const template = "<ul><li>[-] Fast until 11am</li><li>[x] Take a walk</li><li>[ ] Use [x] in a Notes example</li></ul>";
+    const clean = "<ul><li>[ ] Fast until 11am</li><li>[ ] Take a walk</li><li>[ ] Use [x] in a Notes example</li></ul>";
+    const task = {
+      notes: "[-] Fast until 11am\n[ ] Base task note",
+      repeat: { type: "custom", unit: "week", weeklyMode: "all", weeklyDays: [1, 2, 3, 4, 5] },
+      timeMapOverrides: {
+        morning: { rules: [4, 5].map((day) => ({ day, startTime: "08:00", endTime: "10:00", notesOverride: template })) }
+      }
+    };
+    const thursday = { timeMapId: "morning", start: new Date(2026, 11, 10, 8), occurrenceId: "task-2026-12-10" };
+    const friday = { ...thursday, start: new Date(2026, 11, 11, 8), occurrenceId: "task-2026-12-11" };
+
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(task, friday), clean);
+    const edited = setTaskNotesForRepeatOccurrence(task, template, thursday);
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(edited, thursday), template);
+    assert.strictEqual(getTaskNotesForRepeatOccurrence(edited, friday), clean);
+    assert.strictEqual(edited.timeMapOverrides.morning.rules[0].notesOverride, template);
+  });
+
   it("keeps completed checklist items on their occurrence and resets the next one", () => {
     const today = new Date(2026, 10, 19, 20, 0, 0);
     const tomorrow = new Date(2026, 10, 20, 20, 0, 0);
@@ -120,11 +140,11 @@ describe("repeat task checklists", () => {
     assert.deepStrictEqual(nextItem.items[0].meta, { checked: false });
   });
 
-  it("resets failed legacy markers without altering a dash in note text", () => {
-    const task = { notes: "<ul><li>[-] Milk</li><li>[x] Use [-] in label</li></ul>" };
+  it("resets legacy checklist markers and keeps literal markers in item labels", () => {
+    const task = { notes: "<ul><li>[-] Milk</li><li>[x] Use [-] and [x] in label</li></ul>" };
     assert.strictEqual(
       resetRepeatChecklistForNextOccurrence(task).notes,
-      "<ul><li>[ ] Milk</li><li>[ ] Use [-] in label</li></ul>"
+      "<ul><li>[ ] Milk</li><li>[ ] Use [-] and [x] in label</li></ul>"
     );
   });
 

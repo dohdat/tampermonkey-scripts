@@ -1592,7 +1592,9 @@ describe("app shell layout", () => {
   it("aligns checklist glyphs and counts and confines the task link underline to its text", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     assert.match(css, /\.calendar-event-checklist svg\{[^}]*translate:0 var\(--size-1px\)\}/u);
-    assert.ok(css.includes('.calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]{white-space:nowrap;translate:0 calc(var(--size-1px) / 2)}'));
+    const count = '.calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]';
+    assert.ok(css.includes(`${count}{white-space:nowrap}`));
+    assert.ok(css.includes(`.calendar-event--inline-task ${count}{translate:0 calc(var(--size-1px) / 2)}`));
     assert.match(css, /\.calendar-event-checklist \[data-test-skedpal="calendar-event-checklist-total"\]\{opacity:\.82\}/u);
     assert.ok(css.includes(".calendar-event-title-link-text:has(>.calendar-event-checklist){text-decoration-line:none}"));
     assert.match(css, /\.calendar-event-title-link-text>\[data-test-skedpal="calendar-event-checklist-title-text"\]\{text-decoration-line:underline;/u);

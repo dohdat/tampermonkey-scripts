@@ -3132,7 +3132,8 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .calendar-event-task-row [data-test-skedpal="calendar-event-checklist-title-text"]{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .calendar-event-checklist{display:inline-flex;align-items:center;flex:none;gap:var(--space-0-25);margin-inline-start:var(--space-0-35);color:var(--color-slate-300);font-size:var(--font-size-xxs);font-weight:normal;line-height:1;vertical-align:-0.125em}
 .calendar-event-checklist svg{display:block;width:var(--size-12px);height:var(--size-12px);translate:0 var(--size-1px)}
-.calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]{white-space:nowrap;translate:0 calc(var(--size-1px) / 2)}
+.calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]{white-space:nowrap}
+.calendar-event--inline-task .calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]{translate:0 calc(var(--size-1px) / 2)}
 .calendar-event-checklist [data-test-skedpal="calendar-event-checklist-total"]{opacity:.82}
 .calendar-event-checklist[data-checklist-status="done"] svg{color:var(--color-green-300)}
 .calendar-event-checklist[data-checklist-status="failed"] svg{color:var(--color-red-400)}

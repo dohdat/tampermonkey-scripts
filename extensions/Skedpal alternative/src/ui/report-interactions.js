@@ -4,7 +4,6 @@ import {
   REPORT_REPEAT_DROP_TARGET_OUTLINE,
   REPORT_REPEAT_DROP_TARGET_OUTLINE_OFFSET
 } from "./constants.js";
-import { navigateToZoomFilter } from "./navigation.js";
 import { state } from "./state/page-state.js";
 import { updateTaskDetailField } from "./tasks/task-detail-updates.js";
 import { resolveReportRepeatDropUpdate } from "./report-repeat-drop.js";
@@ -63,34 +62,6 @@ function findTaskById(taskId) {
   return state.tasksCache.find((entry) => entry.id === taskId) || null;
 }
 
-function focusTaskFromReport(taskId) {
-  if (!taskId) {return true;}
-  const task = state.tasksCache.find((entry) => entry.id === taskId);
-  if (!task) {return true;}
-  navigateToZoomFilter({
-    type: "task",
-    taskId,
-    sectionId: task.section || "",
-    subsectionId: task.subsection || ""
-  });
-  return true;
-}
-
-export function handleReportTimeMapTaskClick(event) {
-  const btn = event.target.closest?.(
-    "[data-report-timemap-task],[data-report-task-batch-task],[data-report-zone-task]"
-  );
-  if (!btn) {return false;}
-  return focusTaskFromReport(
-    btn.dataset.reportTimemapTask ||
-      btn.dataset.taskBatchTaskId ||
-      btn.dataset.zoneTaskId ||
-      btn.getAttribute("data-report-task-batch-task") ||
-      btn.getAttribute("data-report-zone-task") ||
-      ""
-  );
-}
-
 export function handleReportTimeMapMoreToggleClick(event) {
   const btn = event.target.closest?.(
     "[data-report-timemap-more-toggle],[data-report-zone-more-toggle]"
@@ -115,22 +86,6 @@ export function handleReportTimeMapMoreToggleClick(event) {
   btn.textContent = nextExpanded ? "Show less" : `+${hiddenCount} more`;
   setReportOverflowExpanded(moreList, nextExpanded);
   return true;
-}
-
-export function handleReportRepeatTaskClick(event) {
-  const btn = event.target.closest?.("[data-report-repeat-task]");
-  if (!btn) {return false;}
-  return focusTaskFromReport(
-    btn.dataset.repeatTaskId || btn.getAttribute("data-report-repeat-task") || ""
-  );
-}
-
-export function handleReportReminderTaskClick(event) {
-  const btn = event.target.closest?.("[data-report-reminder-task]");
-  if (!btn) {return false;}
-  return focusTaskFromReport(
-    btn.dataset.reminderTaskId || btn.getAttribute("data-report-reminder-task") || ""
-  );
 }
 
 export function handleReportRepeatMoreToggleClick(event) {

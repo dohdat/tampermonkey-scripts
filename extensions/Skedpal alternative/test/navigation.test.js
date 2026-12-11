@@ -856,6 +856,26 @@ describe("navigation", () => {
     );
   });
 
+  it("opens a task from the Organization streak list", async () => {
+    const { handleReportTaskClick } = await import("../src/ui/report-task-navigation.js");
+    const refs = setupNavDom("report");
+    state.tasksCache = [{ id: "task-1", title: "Draft plan", section: "section-1", subsection: "sub-1" }];
+    const row = { dataset: { reportStreakTask: "task-1" } };
+    const target = {
+      closest: (selector) => selector.includes("[data-report-streak-task]") ? row : null
+    };
+
+    assert.strictEqual(handleReportTaskClick({ target }), true);
+    assert.strictEqual(refs.tasksView.classList.contains("hidden"), false);
+    assert.strictEqual(refs.reportView.classList.contains("hidden"), true);
+    assert.deepStrictEqual(state.zoomFilter, {
+      type: "task",
+      taskId: "task-1",
+      sectionId: "section-1",
+      subsectionId: "sub-1"
+    });
+  });
+
   it("clears task selection highlights when zooming into a task", () => {
     setupNavDom("tasks");
     const selectedCard = new FakeElement("div");

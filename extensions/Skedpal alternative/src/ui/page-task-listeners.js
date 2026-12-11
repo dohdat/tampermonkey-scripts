@@ -82,17 +82,15 @@ import { setupReportZoneListeners } from "./report-zones-listeners.js";
 import {
   clearReportRepeatDragState,
   handleReportReminderMoreToggleClick,
-  handleReportReminderTaskClick,
   handleReportRepeatTaskDragEnd,
   handleReportRepeatTaskDragLeave,
   handleReportRepeatTaskDragOver,
   handleReportRepeatTaskDragStart,
   handleReportRepeatTaskDrop,
   handleReportRepeatMoreToggleClick,
-  handleReportRepeatTaskClick,
-  handleReportTimeMapMoreToggleClick,
-  handleReportTimeMapTaskClick
+  handleReportTimeMapMoreToggleClick
 } from "./report-interactions.js";
+import { handleReportTaskClick } from "./report-task-navigation.js";
 
 const {
   taskToggle,
@@ -246,11 +244,9 @@ async function handleReportListClickEvent(event) {
   if (handleReportSectionClick(event)) {return;}
   if (handleReportDelayClick(event)) {return;}
   if (handleReportTimeMapMoreToggleClick(event)) {return;}
-  if (handleReportTimeMapTaskClick(event)) {return;}
   if (handleReportReminderMoreToggleClick(event)) {return;}
-  if (handleReportReminderTaskClick(event)) {return;}
   if (handleReportRepeatMoreToggleClick(event)) {return;}
-  if (handleReportRepeatTaskClick(event)) {return;}
+  if (handleReportTaskClick(event)) {return;}
   if (handleTaskTitleClick(event)) {return;}
   await handleTaskListActionClick(event, { switchView: false });
 }

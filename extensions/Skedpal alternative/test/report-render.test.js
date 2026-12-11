@@ -138,6 +138,7 @@ installDomStubs(elements);
 
 const { buildRepeatScheduleCard } = await import("../src/ui/report-repeat-card.js");
 const { buildReminderScheduleCard } = await import("../src/ui/report-reminder-card.js");
+const { buildStreaksReportCard } = await import("../src/ui/report-streaks-card.js");
 const {
   formatReminderDaysLabel,
   getReminderScheduleRows
@@ -222,7 +223,7 @@ describe("report render", () => {
     assert.ok(nav);
     assert.ok(card);
     assert.strictEqual(repeatCard, null);
-    assert.strictEqual(sectionButtons.length, 5);
+    assert.strictEqual(sectionButtons.length, 6);
     assert.strictEqual(sectionButtons[0].dataset.reportSection, "timemaps");
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "true");
     assert.ok(findByTestAttr(sectionButtons[0], "report-section-nav-icon")?.innerHTML.includes("<svg"));
@@ -230,11 +231,13 @@ describe("report render", () => {
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[2].dataset.reportSection, "repeats");
     assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[3].dataset.reportSection, "reminders");
+    assert.strictEqual(sectionButtons[3].dataset.reportSection, "streaks");
     assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[4].dataset.reportSection, "task-batches");
+    assert.strictEqual(sectionButtons[4].dataset.reportSection, "reminders");
     assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "false");
-    assert.strictEqual(findAllByTestAttr(domRefs.reportList, "report-section-nav-icon").length, 5);
+    assert.strictEqual(sectionButtons[5].dataset.reportSection, "task-batches");
+    assert.strictEqual(sectionButtons[5].attributes["aria-pressed"], "false");
+    assert.strictEqual(findAllByTestAttr(domRefs.reportList, "report-section-nav-icon").length, 6);
     assert.strictEqual(domRefs.reportBadge.textContent, "");
     assert.strictEqual(domRefs.reportBadge.classList.contains("hidden"), true);
   });
@@ -259,6 +262,41 @@ describe("report render", () => {
     assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "true");
     assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[5].attributes["aria-pressed"], "false");
+  });
+
+  it("opens Streaks through the Organization section layout and shows an empty state", () => {
+    assert.strictEqual(setActiveReportSection("streaks"), true);
+    renderReport([]);
+    const selected = findAllByTestAttr(domRefs.reportList, "report-section-button")
+      .filter((button) => button.attributes["aria-pressed"] === "true");
+    assert.deepStrictEqual(selected.map((button) => button.dataset.reportSection), ["streaks"]);
+    assert.ok(findByTestAttr(domRefs.reportList, "report-streaks-card"));
+    assert.ok(findByTestAttr(domRefs.reportList, "report-streaks-empty"));
+    assert.strictEqual(findByTestAttr(domRefs.reportList, "report-repeat-card"), null);
+  });
+
+  it("shows streak counts and sorts urgent tracked tasks first", () => {
+    const repeat = { type: "custom", unit: "day", interval: 1, dayMode: "completion" };
+    const tracked = { repeat, streakEnabled: true };
+    const tasks = [
+      { ...tracked, id: "idle", title: "New routine" },
+      { ...tracked, id: "active", title: "Read", completedOccurrences: ["2026-12-08", "2026-12-09", "2026-12-10"] },
+      { ...tracked, id: "reset", title: "Stretch", completedOccurrences: ["2026-12-07", "2026-12-08"] },
+      { ...tracked, id: "urgent", title: "Walk", completedOccurrences: ["2026-12-09"] },
+      { ...tracked, id: "disabled", title: "Disabled", streakEnabled: false },
+      { ...tracked, id: "one-off", title: "One-off", repeat: { type: "none" } },
+      { ...tracked, id: "completed", title: "Completed", completed: true },
+      { ...tracked, id: "deleted", title: "Deleted", deleted: true }
+    ];
+    const card = buildStreaksReportCard(tasks, new Date(2026, 11, 10, 23));
+    const rows = findAllByTestAttr(card, "report-streak-task");
+    assert.deepStrictEqual(rows.map((row) => row.dataset.reportStreakTask), ["urgent", "active", "reset", "idle"]);
+    const summaries = rows.map((row) => findByTestAttr(row, "report-streak-task-stats").textContent);
+    assert.strictEqual(summaries[0], "Current 1 | Best 1 | Last chance");
+    assert.match(summaries[1], /^Current 3 \| Best 3 \| Due /);
+    assert.strictEqual(summaries[2], "Current 0 | Best 2 | Reset");
+    assert.strictEqual(summaries[3], "Current 0 | Best 0");
   });
 
   it("renders zone report rows and draggable task chips", () => {
@@ -445,7 +483,8 @@ describe("report render", () => {
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[5].attributes["aria-pressed"], "true");
   });
 
   it("builds task batch rows with fallback labels and empty states", () => {
@@ -557,8 +596,9 @@ describe("report render", () => {
     assert.strictEqual(sectionButtons[0].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[1].attributes["aria-pressed"], "false");
     assert.strictEqual(sectionButtons[2].attributes["aria-pressed"], "false");
-    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "true");
-    assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[3].attributes["aria-pressed"], "false");
+    assert.strictEqual(sectionButtons[4].attributes["aria-pressed"], "true");
+    assert.strictEqual(sectionButtons[5].attributes["aria-pressed"], "false");
   });
 
   it("renders only when the report view is active", () => {

@@ -2,7 +2,7 @@ import { TASK_REPEAT_NONE } from "../constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { resolveScheduledTaskContent } from "./calendar-helpers.js";
 import { resolveCalendarEventRootParentTask } from "./calendar-event-modal-models.js";
-import { buildRepeatSummary } from "./repeat-summary.js";
+import { buildRepeatSummary, formatRepeatStreak } from "./repeat-summary.js";
 import { state } from "./state/page-state.js";
 import {
   CALENDAR_EVENT_DETAIL_ACTION_TASK_BATCH,
@@ -76,18 +76,7 @@ function getTaskRepeatScheduleLabel(task) {
 
 function getTaskStreakLabel(task) {
   const streak = getRepeatStreak(task);
-  if (!streak?.shouldDisplay) {return "";}
-  const segments = [`Current ${streak.current}`, `Best ${Math.max(streak.best, streak.current)}`];
-  if (streak.isLastChance) {
-    segments.push("Last chance");
-  } else if (streak.isAtRisk) {
-    segments.push("At risk");
-  } else if (streak.hasOpenCycle && streak.dueAt) {
-    segments.push(`Due ${new Date(streak.dueAt).toLocaleDateString()}`);
-  } else if (streak.best > 0 && streak.current === 0) {
-    segments.push("Reset");
-  }
-  return segments.join(" | ");
+  return streak.shouldDisplay ? formatRepeatStreak(streak) : "";
 }
 
 function getTaskBatchLabel(task, eventMeta) {

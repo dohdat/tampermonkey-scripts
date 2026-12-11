@@ -6,6 +6,7 @@ import {
   REPORT_SECTION_REMINDERS,
   REPORT_SECTION_OPTIONS,
   REPORT_SECTION_REPEATS,
+  REPORT_SECTION_STREAKS,
   REPORT_SECTION_TASK_BATCHES,
   REPORT_SECTION_TIMEMAPS,
   REPORT_SECTION_ZONES,
@@ -45,6 +46,7 @@ import {
 } from "./report-timemap-helpers.js";
 import { buildSequentialSingleNextChildMap, isSequentialSingleBlocked } from "./report-sequential.js";
 import { buildRepeatScheduleCard } from "./report-repeat-card.js";
+import { buildStreaksReportCard } from "./report-streaks-card.js";
 import { buildReminderScheduleCard } from "./report-reminder-card.js";
 import { getReminderScheduleRows } from "./report-reminder-helpers.js";
 import { buildReportSectionLayout } from "./report-section-layout.js";
@@ -438,14 +440,15 @@ function buildTimeMapUsageCard(rows, options = {}) {
   return card;
 }
 
-function buildStaticReportSectionCard(activeSectionId, tasks, repeatScheduleRows, reminderScheduleRows) {
+function buildStaticReportSectionCard(activeSectionId, tasks) {
   const builders = {
-    [REPORT_SECTION_REPEATS]: () => buildRepeatScheduleCard(repeatScheduleRows, {
+    [REPORT_SECTION_REPEATS]: () => buildRepeatScheduleCard(getRepeatScheduleRows(tasks), {
       expandedSchedules: state.reportExpandedRepeatSchedules
     }),
+    [REPORT_SECTION_STREAKS]: () => buildStreaksReportCard(tasks),
     [REPORT_SECTION_TASK_BATCHES]: () => buildTaskBatchesCard(getTaskBatchRows(tasks)),
     [REPORT_SECTION_ZONES]: () => buildZonesReportCard(getZoneReportRows(tasks, state.settingsCache)),
-    [REPORT_SECTION_REMINDERS]: () => buildReminderScheduleCard(reminderScheduleRows, {
+    [REPORT_SECTION_REMINDERS]: () => buildReminderScheduleCard(getReminderScheduleRows(tasks), {
       expandedSchedules: state.reportExpandedReminderSchedules
     })
   };
@@ -465,10 +468,8 @@ export function renderReport(tasks = state.tasksCache) {
       renderReportIfVisible(state.tasksCache);
     }
   });
-  const repeatScheduleRows = getRepeatScheduleRows(tasks);
-  const reminderScheduleRows = getReminderScheduleRows(tasks);
   const activeSectionId = getActiveReportSection();
-  let sectionCard = buildStaticReportSectionCard(activeSectionId, tasks, repeatScheduleRows, reminderScheduleRows);
+  let sectionCard = buildStaticReportSectionCard(activeSectionId, tasks);
   if (!sectionCard) {
     if (
       shouldWaitForInitialReportExternalEvents(

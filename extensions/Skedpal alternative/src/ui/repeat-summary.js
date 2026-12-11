@@ -114,3 +114,17 @@ function buildCalendarRepeatSummary(repeat) {
   const end = buildRepeatEndPart(repeat.end || {});
   return [`${timing} before ${title}`, end].filter(Boolean).join(", ");
 }
+
+export function formatRepeatStreak(streak) {
+  const segments = [`Current ${streak.current}`, `Best ${Math.max(streak.best, streak.current)}`];
+  if (streak.isLastChance) {
+    segments.push("Last chance");
+  } else if (streak.isAtRisk) {
+    segments.push("At risk");
+  } else if (streak.hasOpenCycle && streak.dueAt) {
+    segments.push(`Due ${new Date(streak.dueAt).toLocaleDateString()}`);
+  } else if (streak.best > 0 && streak.current === 0) {
+    segments.push("Reset");
+  }
+  return segments.join(" | ");
+}

@@ -13,6 +13,7 @@ const {
   getTaskChecklistTitleItems,
   getTaskChecklistTitleText,
   hasIncompleteTaskChecklistItems,
+  hasTaskNonChecklistNotes,
   isTaskChecklistCompletionBlocked,
   renderTaskChecklistTitle,
   shouldShowTaskChecklistTitle,
@@ -38,6 +39,20 @@ class FakeTitleNode {
     node.parentNode = this;
     this.children.push(node);
     return node;
+  }
+
+  replaceChildren(...nodes) {
+    this.textContent = "";
+    nodes.forEach((node) => this.appendChild(node));
+  }
+
+  set textContent(value) {
+    this._textContent = value;
+    this.children = [];
+  }
+
+  get textContent() {
+    return this._textContent;
   }
 
   setAttribute(name, value) {
@@ -74,6 +89,15 @@ describe("task checklist title", () => {
       { checked: false, text: "Milk" },
       { checked: true, text: "Prune juice" }
     ]);
+  });
+
+  it("distinguishes additional notes from checklist items in legacy and editor content", () => {
+    assert.strictEqual(hasTaskNonChecklistNotes("[ ] Milk\n[x] Food\n[-] Water\n[ ]"), false);
+    assert.strictEqual(hasTaskNonChecklistNotes("<ul><li>[ ] Milk</li></ul><p>Bring a bag.</p>"), true);
+    const checklist = { type: "list", data: { style: "checklist", items: ["Milk"] } };
+    const notes = { type: "paragraph", data: { text: "Bring a bag." } };
+    assert.strictEqual(hasTaskNonChecklistNotes(JSON.stringify({ blocks: [checklist] })), false);
+    assert.strictEqual(hasTaskNonChecklistNotes(JSON.stringify({ blocks: [checklist, notes] })), true);
   });
 
   it("shows checked and total counts by default and respects an off setting", () => {
@@ -164,9 +188,10 @@ describe("task checklist title", () => {
       dataset: {
         eventTaskId: "task-preview",
         eventStart: "2026-11-22T20:00:00.000Z",
+        eventEnd: "2026-11-22T20:15:00.000Z",
         eventTitleOverride: ""
       },
-      querySelector: () => title,
+      querySelector: (selector) => selector.includes('"calendar-event-title"') ? null : title,
       setAttribute(name, value) {
         this.attributes[name] = String(value);
       }
@@ -181,7 +206,13 @@ describe("task checklist title", () => {
     };
 
     assert.strictEqual(syncCalendarEventChecklistTitle(block, task), true);
-    assert.strictEqual(block.attributes["data-skedpal-tooltip"], "Prep (1/1)");
+    assert.strictEqual(block.attributes["data-skedpal-tooltip"], "Prep · Checklist complete: 1 of 1 checked");
+    assert.match(block.attributes["aria-label"], /Prep · Checklist complete: 1 of 1 checked\./u);
+    const indicator = title.children[1];
+    assert.strictEqual(indicator.attributes["data-checklist-status"], "done");
+    assert.strictEqual(indicator.attributes["aria-label"], "Checklist complete: 1 of 1 checked");
+    assert.strictEqual(indicator.children[0].textContent, "1");
+    assert.strictEqual(indicator.children[0].children[0].textContent, "/1");
     global.document = priorDocument;
   });
 
@@ -211,22 +242,50 @@ describe("task checklist title", () => {
       task.notes = "[x] Milk\n[ ] Bottles\n[-] Sleep sack\n[ ] Food";
       deferCalendarEventChecklistTitle(task);
       const rebuilt = buildEventTitle({ event: { ...task, taskId: task.id, start } });
-      const checklistSuffix = '[data-test-skedpal="task-checklist-title-suffix"]';
-      assert.strictEqual(rebuilt.children[0].children[0].querySelector(checklistSuffix).textContent, " (0/4)");
+      const checklistSelector = '[data-test-skedpal="calendar-event-checklist"]';
+      const getCount = (node) => {
+        const count = node.querySelector(checklistSelector).children[0];
+        return count.textContent + count.children[0].textContent;
+      };
+      assert.strictEqual(getCount(rebuilt.children[0].children[0]), "0/4");
       syncCalendarEventChecklistTitle(block, task);
-      assert.strictEqual(title.children.at(-1).textContent, " (0/4)");
-      assert.deepStrictEqual(title.children.at(-1).children, []);
+      assert.strictEqual(getCount(title), "0/4");
+      assert.strictEqual(title.children.at(-1).attributes["data-checklist-status"], "open");
       clearActiveCalendarEventModalState();
       syncCalendarEventChecklistTitle(block, task);
-      assert.strictEqual(title.children.at(-1).textContent, " (1/4)");
-      const [, mark, failed] = title.children.at(-1).children;
-      assert.strictEqual(mark.attributes["aria-label"], "Failed");
-      assert.strictEqual(failed.textContent, "Sleep sack");
+      assert.strictEqual(getCount(title), "1/4");
+      const indicator = title.children.at(-1);
+      assert.strictEqual(indicator.attributes["data-checklist-status"], "failed");
+      assert.strictEqual(indicator.attributes["aria-label"], "Checklist: 1 of 4 checked. Failed: Sleep sack");
+      assert.strictEqual(indicator.children.length, 1);
       assert.strictEqual(getTaskChecklistTitleText(task), "Prep (1/4) × Sleep sack");
       assert.deepStrictEqual(getTaskChecklistTitleItems(task.notes).map((item) => item.text),
         ["Milk", "Bottles", "Sleep sack", "Food"]);
     } finally {
       clearActiveCalendarEventModalState();
+      global.document = priorDocument;
+    }
+  });
+
+  it("keeps the failed icon and total after every item has a result and respects title overrides and opt-outs", () => {
+    const priorDocument = global.document;
+    global.document = { createElement: () => new FakeTitleNode() };
+    try {
+      const event = { title: "Prep (1/2)", originalTaskTitle: "Prep", notes: "[x] Milk\n[-] Water" };
+      const icon = buildEventTitle({ event }).children[0].children[0].children[1];
+      assert.strictEqual(icon.attributes["data-checklist-status"], "failed");
+      assert.strictEqual(icon.attributes["aria-label"], "Checklist: 1 of 2 checked. Failed: Water");
+      assert.strictEqual(icon.children[0].textContent, "1");
+      assert.strictEqual(icon.children[0].children[0].textContent, "/2");
+      assert.match(icon.innerHTML, /M2 1\.5l3 3m0-3-3 3/u);
+
+      const optedOut = buildEventTitle({ event: { ...event, checklistTitleEnabled: false, title: "Prep" } });
+      assert.strictEqual(optedOut.textContent, "Prep");
+      assert.strictEqual(optedOut.children.length, 0);
+      const overridden = buildEventTitle({ event: { ...event, titleOverride: "Custom title", title: "Custom title" } });
+      assert.strictEqual(overridden.children[0].children[0].textContent, "Custom title");
+      assert.strictEqual(overridden.children[0].children[0].children.length, 0);
+    } finally {
       global.document = priorDocument;
     }
   });

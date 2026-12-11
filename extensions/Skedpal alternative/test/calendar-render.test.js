@@ -863,13 +863,23 @@ describe("calendar render", () => {
     await renderCalendar(tasks);
 
     const complete = findByTestId(domRefs.calendarGrid, "calendar-event-complete")[0];
-    assert.strictEqual(findByTestId(domRefs.calendarGrid, "task-checklist-title-suffix")[0].textContent, " (0/1)");
+    const indicator = findByTestId(domRefs.calendarGrid, "calendar-event-checklist")[0];
+    assert.strictEqual(indicator.attributes["data-checklist-status"], "open");
+    assert.strictEqual(findByTestId(indicator, "calendar-event-checklist-count")[0].textContent, "0");
+    assert.strictEqual(findByTestId(indicator, "calendar-event-checklist-total")[0].textContent, "/1");
+    assert.match(findByTestId(domRefs.calendarGrid, "calendar-event")[0].attributes["aria-label"], /Checklist: 0 of 1 checked/u);
+    assert.strictEqual(findByTestId(domRefs.calendarGrid, "task-checklist-title-suffix").length, 0);
+    assert.strictEqual(findByTestId(domRefs.calendarGrid, "calendar-event-notes-icon").length, 0);
     assert.strictEqual(complete.disabled, true);
     assert.strictEqual(complete.attributes["aria-disabled"], "true");
     assert.strictEqual(complete.attributes["data-skedpal-tooltip"], "Complete every checklist item first");
     const hoverIcon = findByTestId(complete, "calendar-event-complete-icon-hover")[0];
     assert.match(hoverIcon.innerHTML, /data-test-skedpal="checkbox-blocked-icon"/);
     assert.match(hoverIcon.innerHTML, /<circle\b[^>]*><\/circle><path d="M5 15L15 5"/);
+
+    await renderCalendar([{ ...tasks[0], notes: "[ ] Gather data\n\nBring the draft." }]);
+    assert.strictEqual(findByTestId(domRefs.calendarGrid, "calendar-event-checklist").length, 1);
+    assert.strictEqual(findByTestId(domRefs.calendarGrid, "calendar-event-notes-icon").length, 1);
   });
 
   it("links same-day schedule group events with card-edge connectors", async () => {

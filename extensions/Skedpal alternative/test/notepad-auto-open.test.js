@@ -84,11 +84,20 @@ describe("Notepad auto-open", () => {
     }]);
   });
 
-  it("contains settings and open failures", async () => {
+  it("logs a settings failure and skips opening Notepad", async () => {
+    const settingsError = new Error("settings unavailable");
     const handler = createNotepadAutoOpenTabUpdatedHandler({
-      getSettingsFn: async () => { throw new Error("settings unavailable"); }
+      getSettingsFn: async () => { throw settingsError; }
     });
-    assert.strictEqual(await handler(1, { url: "https://example.com" }, { id: 1 }), false);
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => { warnings.push(args); };
+    try {
+      assert.strictEqual(await handler(1, { url: "https://example.com" }, { id: 1 }), false);
+    } finally {
+      console.warn = originalWarn;
+    }
+    assert.deepStrictEqual(warnings, [["Failed to auto-open Online Notepad.", settingsError]]);
   });
 
   it("registers a removable tab update listener", () => {

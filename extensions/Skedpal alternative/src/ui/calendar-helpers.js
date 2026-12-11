@@ -8,7 +8,7 @@ import {
 } from "./constants.js";
 import { getLocalDateKey, parseLocalDateInput } from "./utils.js";
 import { resolveTimeMapContentOverrides } from "../core/scheduler/availability-utils.js";
-import { getTaskChecklistTitleText } from "./tasks/task-checklist-title.js";
+import { getCalendarTaskChecklistTitleText } from "./tasks/task-checklist-title.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
 import { isTaskOpenAllLinksEnabled } from "./tasks/task-links.js";
 import { normalizeTaskCalendarPattern } from "../core/task-calendar-pattern.js";
@@ -153,7 +153,7 @@ export function buildScheduledEvent(
   }, content);
   return {
     taskId: task.id,
-    title: titleOverride || getTaskChecklistTitleText({ ...task, notes: occurrenceNotes }),
+    title: titleOverride || getCalendarTaskChecklistTitleText({ ...task, notes: occurrenceNotes }),
     titleOverride,
     originalTaskTitle: String(task.title || "").trim() || "Untitled task",
     link,

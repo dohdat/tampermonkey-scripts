@@ -613,11 +613,20 @@ describe("task add row ui helpers", () => {
     input.dataset.addTaskSection = "sec-1";
     input.value = "Retry this task";
 
-    const result = await handleAddTaskInputSubmit(input, {
-      saveQuickAddTaskFn: async () => { throw new Error("storage unavailable"); }
-    });
+    const storageError = new Error("storage unavailable");
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => { errors.push(args); };
+    try {
+      const result = await handleAddTaskInputSubmit(input, {
+        saveQuickAddTaskFn: async () => { throw storageError; }
+      });
+      assert.strictEqual(result, false);
+    } finally {
+      console.error = originalError;
+    }
 
-    assert.strictEqual(result, false);
+    assert.deepStrictEqual(errors, [["Failed to add task.", storageError]]);
     assert.strictEqual(row.dataset.addTaskSaving, undefined);
     assert.strictEqual(row.classList.contains("task-add-row--saving"), false);
     assert.strictEqual(input.readOnly, false);

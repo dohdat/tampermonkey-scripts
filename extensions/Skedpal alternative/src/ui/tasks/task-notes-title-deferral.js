@@ -1,7 +1,8 @@
 import { state } from "../state/page-state.js";
 import { refreshCalendarViewFromCache, syncCalendarChecklistTitles, syncTaskChecklistTitle, syncTaskNotesSummaryButtons } from "./task-detail-updates.js";
-import { deferTaskNotesTitle, getTaskChecklistTitleText, isTaskChecklistTitleEnabled, releaseTaskNotesTitle } from "./task-checklist-title.js";
-import { hasTaskNotesContent } from "./task-notes.js";
+import {
+  deferTaskNotesTitle, getTaskChecklistTitleText, hasTaskNonChecklistNotes, isTaskChecklistTitleEnabled, releaseTaskNotesTitle
+} from "./task-checklist-title.js";
 
 export function setupTaskNotesTitleDeferral(task, taskCard) {
   let editing = Boolean(taskCard);
@@ -17,7 +18,7 @@ export function setupTaskNotesTitleDeferral(task, taskCard) {
     syncTaskNotesSummaryButtons(currentTask);
     const titleChanged = getTaskChecklistTitleText({ ...currentTask, notes: previousNotes }) !== getTaskChecklistTitleText(currentTask);
     if (titleChanged) {syncTaskChecklistTitle(currentTask);}
-    if (hasTaskNotesContent(previousNotes) !== hasTaskNotesContent(currentTask.notes)) {
+    if (hasTaskNonChecklistNotes(previousNotes) !== hasTaskNonChecklistNotes(currentTask.notes)) {
       void refreshCalendarViewFromCache().catch((error) => console.warn("Failed to refresh calendar Notes indicator.", error));
     } else if (titleChanged) {
       syncCalendarChecklistTitles(currentTask);

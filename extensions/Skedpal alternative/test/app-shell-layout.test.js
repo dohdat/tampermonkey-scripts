@@ -1581,11 +1581,21 @@ describe("app shell layout", () => {
   it("limits stacked checklist titles and reserves space for the time range", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const card = ".calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)";
-    const checklist = '[data-test-skedpal="task-checklist-title-suffix"]';
+    const checklist = ".calendar-event-checklist";
 
     assert.ok(css.includes(`${card}:has(>.calendar-event-title ${checklist}){display:flex;flex-direction:column}`));
     assert.ok(css.includes(`${card}>.calendar-event-title:has(${checklist}){display:-webkit-box;min-height:0;-webkit-line-clamp:2}`));
     assert.ok(css.includes(`${card}>.calendar-event-time{flex-shrink:0}`));
+    assert.match(css, /\.calendar-event-checklist\{[^}]*align-items:center;[^}]*font-weight:normal;[^}]*vertical-align:-0\.125em\}/u);
+  });
+
+  it("aligns checklist glyphs and counts and confines the task link underline to its text", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /\.calendar-event-checklist svg\{[^}]*translate:0 var\(--size-1px\)\}/u);
+    assert.ok(css.includes('.calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]{white-space:nowrap;translate:0 calc(var(--size-1px) / 2)}'));
+    assert.match(css, /\.calendar-event-checklist \[data-test-skedpal="calendar-event-checklist-total"\]\{opacity:\.82\}/u);
+    assert.ok(css.includes(".calendar-event-title-link-text:has(>.calendar-event-checklist){text-decoration-line:none}"));
+    assert.match(css, /\.calendar-event-title-link-text>\[data-test-skedpal="calendar-event-checklist-title-text"\]\{text-decoration-line:underline;/u);
   });
 
   it("adds zones settings for scheduler caps", () => {

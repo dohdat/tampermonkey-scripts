@@ -85,6 +85,10 @@ describe("task action menu submenus", () => {
     assert.ok(normalOption);
     assert.strictEqual(urgentLabel?.textContent, "P1");
     assert.strictEqual(normalLabel?.textContent, "P3");
+    assert.strictEqual(urgentOption.attributes["aria-keyshortcuts"], "1");
+    const urgentShortcut = findByTestAttr(wrap, "task-menu-priority-option-5-shortcut");
+    assert.strictEqual(urgentShortcut?.textContent, "1");
+    assert.strictEqual(urgentShortcut?.attributes["aria-hidden"], "true");
     assert.strictEqual(urgentOption.style.color, UI_PRIORITY_COLOR_VAR_BY_VALUE[5]);
     assert.strictEqual(normalOption.style.color, UI_PRIORITY_COLOR_VAR_BY_VALUE[3]);
     assert.ok(normalIcon?.innerHTML.includes('width="16"'));

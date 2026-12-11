@@ -10,6 +10,7 @@ import {
 } from "../src/ui/tasks/task-list-menu.js";
 import { domRefs, TASK_DEADLINE_NOTIFICATION_SOURCE } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
+import { buildPriorityTaskMenuItem } from "../src/ui/tasks/task-action-menu-submenus.js";
 
 class FakeElement {
   constructor(tagName = "div") {
@@ -862,6 +863,45 @@ describe("task list menu", () => {
     keydown(event);
     assert.strictEqual(action.clickCount, 1);
     assert.strictEqual(prevented, 1);
+  });
+
+  it("uses 1 through 5 for the matching option only while the Priority submenu is open", () => {
+    const { root, menu } = buildTaskMenuDom();
+    const listeners = installDomStub(root);
+    const [priorityMenu] = buildPriorityTaskMenuItem({ id: "task-1", priority: 4 });
+    menu.appendChild(priorityMenu);
+    const toggle = priorityMenu.querySelector('[data-task-menu-panel-toggle="priority"]');
+    const panel = priorityMenu.querySelector('[data-task-menu-panel="priority"]');
+    const selected = [];
+    for (const option of panel.children) {
+      option.listeners.click = () => selected.push(option.dataset.priorityValue);
+    }
+    assert.strictEqual(handleTaskMenuToggle({ taskMenuToggleId: "task-1" }), true);
+    const keydown = listeners.get("keydown");
+    const press = (key, options = {}) => {
+      let prevented = false;
+      keydown({ key, target: toggle, preventDefault() { prevented = true; }, ...options });
+      return prevented;
+    };
+
+    assert.strictEqual(press("1"), false);
+    assert.strictEqual(handleTaskMenuPanelToggle({}, toggle), true);
+    assert.strictEqual(press("1", { target: new FakeElement("input") }), false);
+    assert.strictEqual(press("1", { ctrlKey: true }), false);
+    assert.strictEqual(press("2", { repeat: true }), false);
+    assert.strictEqual(press("6"), false);
+    assert.deepStrictEqual(selected, []);
+
+    for (const key of ["1", "2", "3", "4", "5"]) {
+      assert.strictEqual(press(key), true);
+    }
+    assert.deepStrictEqual(selected, ["5", "4", "3", "2", "1"]);
+
+    panel.children[0].disabled = true;
+    assert.strictEqual(press("1"), false);
+    assert.strictEqual(press("Escape"), true);
+    assert.strictEqual(press("2"), false);
+    assert.strictEqual(selected.length, 5);
   });
 
   it("opens the More branch for the reminder shortcut and closes one level at a time", () => {

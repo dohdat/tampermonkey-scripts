@@ -269,6 +269,13 @@ function getTaskMenuToggle(options) {
   return options.getToggle?.() || options.toggleBtn;
 }
 
+function getPriorityTaskMenuShortcut(menu, key) {
+  const panel = menu.querySelector?.('[data-task-menu-panel="priority"]');
+  if (!panel || panel.classList.contains("hidden")) {return null;}
+  const button = panel.querySelector?.(`[aria-keyshortcuts="${key}"]`);
+  return button?.disabled ? null : button;
+}
+
 function createTaskMenuHandlers(taskId, options = {}) {
   const scopedMenu = options.menu || null;
   function isEditableTarget(target) {
@@ -281,6 +288,9 @@ function createTaskMenuHandlers(taskId, options = {}) {
 
   function getMenuActionButton(menu, key, event) {
     if (event.ctrlKey || event.metaKey || event.altKey) {return null;}
+    if (/^[1-5]$/u.test(key)) {
+      return event.repeat ? null : getPriorityTaskMenuShortcut(menu, key);
+    }
     const testAttr = TASK_ACTION_MENU_SHORTCUT_TEST_ATTRS[key];
     if (!testAttr) {return null;}
     return menu.querySelector?.(`[data-test-skedpal="${testAttr}"]`) || null;

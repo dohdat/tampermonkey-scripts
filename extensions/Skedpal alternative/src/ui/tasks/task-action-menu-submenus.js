@@ -234,7 +234,7 @@ function buildMoveTaskMenuOptionContent(label, testAttr, active = false) {
   return content;
 }
 
-function buildPriorityTaskMenuOptionContent(priority, active = false) {
+function buildPriorityTaskMenuOptionContent(priority, priorityLabel, shortcut, active) {
   const content = document.createElement("span");
   content.className = "flex w-full items-center justify-between gap-2";
   content.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-content`);
@@ -251,7 +251,7 @@ function buildPriorityTaskMenuOptionContent(priority, active = false) {
   const label = document.createElement("span");
   label.className = "min-w-0 flex-1";
   label.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-label`);
-  label.textContent = getPriorityShortLabel(priority);
+  label.textContent = priorityLabel;
 
   leading.appendChild(icon);
   leading.appendChild(label);
@@ -267,6 +267,13 @@ function buildPriorityTaskMenuOptionContent(priority, active = false) {
     content.appendChild(check);
   }
 
+  const hint = document.createElement("kbd");
+  hint.className = "task-action-menu-shortcut";
+  hint.setAttribute("aria-hidden", "true");
+  hint.setAttribute("data-test-skedpal", `task-menu-priority-option-${priority}-shortcut`);
+  hint.textContent = shortcut;
+  content.appendChild(hint);
+
   return content;
 }
 
@@ -279,19 +286,24 @@ export function buildPriorityTaskMenuItem(task) {
     testAttr: "task-menu-priority",
     summary: getPriorityShortLabel(currentPriority)
   });
-  const options = [FIVE, FOUR, THREE, TWO, ONE].map((priority) =>
-    buildTaskActionSubmenuOptionButton({
-      label: getPriorityShortLabel(priority),
+  const options = [FIVE, FOUR, THREE, TWO, ONE].map((priority) => {
+    const label = getPriorityShortLabel(priority);
+    const shortcut = label.slice(ONE);
+    const active = priority === currentPriority;
+    const option = buildTaskActionSubmenuOptionButton({
+      label,
       dataset: {
         setTaskPriority: task.id,
         priorityValue: String(priority)
       },
       testAttr: `task-menu-priority-option-${priority}`,
-      active: priority === currentPriority,
+      active,
       color: UI_PRIORITY_COLOR_VAR_BY_VALUE[priority] || "",
-      contentNode: buildPriorityTaskMenuOptionContent(priority, priority === currentPriority)
-    })
-  );
+      contentNode: buildPriorityTaskMenuOptionContent(priority, label, shortcut, active)
+    });
+    option.setAttribute("aria-keyshortcuts", shortcut);
+    return option;
+  });
   const panel = buildTaskActionSubmenuPanel("priority", "task-menu-priority-panel", options);
   return buildTaskActionSubmenuItem(toggle, panel, "priority");
 }

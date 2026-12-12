@@ -219,6 +219,21 @@
     fill: currentColor;
 }
 
+.jwplayer:not(.jw-flag-ads) .jw-button-container > .jw-icon-cc.jw-off {
+    border-color: var(--rido-player-muted);
+}
+
+.jwplayer:not(.jw-flag-ads).rido-tv-toolbar-focus .jw-button-container > .jw-icon-cc.jw-off:focus {
+    background: rgb(225 255 249 / 9%) !important;
+    color: var(--rido-player-text) !important;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-button-container > .jw-icon-cc:not(.jw-off),
+.jwplayer:not(.jw-flag-ads).rido-tv-toolbar-focus .jw-button-container > .jw-icon-cc:not(.jw-off):focus {
+    background: var(--rido-player-accent) !important;
+    color: var(--rido-player-ink) !important;
+}
+
 .jwplayer .jw-display-icon-display .jw-icon {
     width: clamp(54px, 9vw, 92px);
     height: clamp(54px, 9vw, 92px);

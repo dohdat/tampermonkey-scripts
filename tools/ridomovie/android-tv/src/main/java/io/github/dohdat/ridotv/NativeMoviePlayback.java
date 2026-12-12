@@ -22,6 +22,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.annotation.OptIn;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
@@ -40,10 +41,13 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 
 @OptIn(markerClass = UnstableApi.class)
@@ -57,6 +61,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private static final long PROGRESS_MS = 8_000;
     private static final long PREPARE_TIMEOUT_MS = 14_000;
     private static final int MAX_MESSAGE = 64 * 1024;
+    private static final String ENGLISH = "en";
     private final Activity activity;
     private final FrameLayout root;
     private final String capability;
@@ -78,12 +83,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             .followSslRedirects(false)
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
-            .addInterceptor(chain -> {
-                if (!WebPolicy.allowsNativeVideoResource(chain.request().url().toString())) {
-                    throw new IOException("Unsupported video resource");
-                }
-                return chain.proceed(chain.request());
-            }).build();
+            .build();
     private PlayerView view;
     private ExoPlayer player;
     private JavaScriptReplyProxy reply;
@@ -143,24 +143,40 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             JSONObject track = tracks.optJSONObject(index);
             if (track == null) continue;
             String url = track.optString("url");
-            if (!WebPolicy.allowsNativeVideoResource(url)) continue;
+            if (!WebPolicy.allowsNativeVideoResource(url) && !WebPolicy.allowsNativePlayerCaption(url)) continue;
             Uri uri = Uri.parse(url);
             String path = uri.getPath();
             String mime = path != null && path.toLowerCase(java.util.Locale.ROOT).endsWith(".srt")
                     ? MimeTypes.APPLICATION_SUBRIP : MimeTypes.TEXT_VTT;
             String label = track.optString("label");
             if (label.length() > 60) label = label.substring(0, 60);
-            subtitles.add(new MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(mime).setLabel(label).build());
+            String language = ENGLISH.equals(track.optString("language")) ? ENGLISH : null;
+            subtitles.add(new MediaItem.SubtitleConfiguration.Builder(uri)
+                    .setMimeType(mime).setLabel(label).setLanguage(language).build());
         }
         return subtitles;
     }
 
     private void start(String url, String origin, String userAgent, long position,
                        ArrayList<MediaItem.SubtitleConfiguration> subtitles, String title) {
-        OkHttpDataSource.Factory source = new OkHttpDataSource.Factory(http).setUserAgent(userAgent)
+        Set<HttpUrl> captionUrls = new HashSet<>();
+        for (MediaItem.SubtitleConfiguration subtitle : subtitles) {
+            HttpUrl caption = HttpUrl.parse(subtitle.uri.toString());
+            if (caption != null) captionUrls.add(caption);
+        }
+        OkHttpClient playbackHttp = http.newBuilder().addInterceptor(chain -> {
+            HttpUrl address = chain.request().url();
+            if (!captionUrls.contains(address) && !WebPolicy.allowsNativeVideoResource(address.toString())) {
+                throw new IOException("Unsupported playback resource");
+            }
+            return chain.proceed(chain.request());
+        }).build();
+        OkHttpDataSource.Factory source = new OkHttpDataSource.Factory(playbackHttp).setUserAgent(userAgent)
                 .setDefaultRequestProperties(Map.of("Origin", origin, "Referer", origin + "/"));
         player = new ExoPlayer.Builder(activity).setMediaSourceFactory(new DefaultMediaSourceFactory(source))
                 .setSeekBackIncrementMs(SEEK_MS).setSeekForwardIncrementMs(SEEK_MS).build();
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setPreferredTextLanguage(ENGLISH).build());
         player.setAudioAttributes(AudioAttributes.DEFAULT, true);
         view = (PlayerView) activity.getLayoutInflater().inflate(R.layout.native_movie_player, root, false);
         view.setBackgroundColor(Color.BLACK);
@@ -208,6 +224,13 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
 
             @Override public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) stop("closed");
+            }
+
+            @Override public void onTracksChanged(Tracks tracks) {
+                if (view == null) return;
+                view.setShowSubtitleButton(tracks.isTypeSupported(C.TRACK_TYPE_TEXT));
+                view.findViewById(androidx.media3.ui.R.id.exo_subtitle)
+                        .setActivated(tracks.isTypeSelected(C.TRACK_TYPE_TEXT));
             }
 
             @Override public void onPlayerError(PlaybackException error) {

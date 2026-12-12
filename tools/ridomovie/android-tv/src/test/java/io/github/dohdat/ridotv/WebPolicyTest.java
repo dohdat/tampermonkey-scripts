@@ -23,6 +23,9 @@ public class WebPolicyTest {
     public void catalogTransitionCoversHomeAndTheCatalogTabs() {
         assertEquals(WebPolicy.CatalogTab.MOVIES, WebPolicy.catalogTab("https://ridomovie.to/movies-rd5?sort=new"));
         assertEquals(WebPolicy.CatalogTab.SERIES, WebPolicy.catalogTab("https://www.ridomovie.to/tv-series/"));
+        assertEquals(WebPolicy.CatalogTab.CHANNELS, WebPolicy.catalogTab("https://ridomovie.to/channels"));
+        assertEquals(WebPolicy.CatalogTab.CHANNELS, WebPolicy.catalogTab("https://ridomovie.to/channels/netflix/page-2"));
+        assertNull(WebPolicy.catalogTab("https://other.example/channels/netflix"));
         assertEquals(WebPolicy.CatalogTab.HOME, WebPolicy.catalogTab(WebPolicy.HOME));
         assertEquals(WebPolicy.CatalogTab.HOME, WebPolicy.catalogTab("https://ridomovie.to"));
         assertEquals(WebPolicy.CatalogTab.HOME, WebPolicy.catalogTab("https://www.ridomovie.to/home-rd3/"));
@@ -78,5 +81,19 @@ public class WebPolicyTest {
         assertFalse(WebPolicy.allowsNativeVideoResource("http://srv9.cdnimages1740.shop/"));
         assertFalse(WebPolicy.allowsNativeVideoResource("https://srv9.cdnimages1740.shop:8443/"));
         assertFalse(WebPolicy.allowsNativeVideoResource("https://127.0.0.1/local"));
+    }
+
+    @Test
+    public void nativeCaptionsCanLoadFromTheApprovedPlayerSubtitlePath() {
+        String caption = "https://closeload.top/vtt/k/english.VTT";
+        assertTrue(WebPolicy.allowsNativePlayerCaption(caption));
+        assertTrue(WebPolicy.allowsNativePlayerCaption("https://ridorapid.closeload.top/vtt/k/english.srt?sig=abc"));
+        assertTrue(WebPolicy.allowsNativePlayerCaption("https://ridorapid.closeload.top/srt/00037/english.vtt"));
+        assertFalse(WebPolicy.allowsNativeVideoResource(caption));
+        assertFalse(WebPolicy.allowsNativePlayerCaption("https://ridomovie.to/vtt/k/english.vtt"));
+        assertFalse(WebPolicy.allowsNativePlayerCaption("https://closeload.top.example.com/vtt/k/english.vtt"));
+        assertFalse(WebPolicy.allowsNativePlayerCaption("https://closeload.top/not-vtt/english.vtt"));
+        assertFalse(WebPolicy.allowsNativePlayerCaption("https://closeload.top/vtt/k/%2e%2e/english.vtt"));
+        assertFalse(WebPolicy.allowsNativePlayerCaption("https://closeload.top/vtt/k/stream.m3u8"));
     }
 }

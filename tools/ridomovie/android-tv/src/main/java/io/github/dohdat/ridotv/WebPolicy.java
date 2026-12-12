@@ -25,9 +25,13 @@ final class WebPolicy {
     private static final Pattern HOME_TAB = Pattern.compile("/(?:rd[0-9]+|home(?:-rd[0-9]+)?)?/?", Pattern.CASE_INSENSITIVE);
     private static final Pattern MOVIES_TAB = Pattern.compile("/movies(?:-rd[0-9]+)?/?", Pattern.CASE_INSENSITIVE);
     private static final Pattern SERIES_TAB = Pattern.compile("/tv-series(?:-rd[0-9]+)?/?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CHANNELS_TAB = Pattern.compile(
+            "/channels(?:/[a-z0-9-]+(?:/page-[0-9]+)?)?/?", Pattern.CASE_INSENSITIVE);
     private static final Pattern VIDEO_CDN = Pattern.compile("srv[0-9]{1,3}\\.cdnimages[0-9]{1,6}\\.(?:shop|cyou)");
+    private static final Pattern PLAYER_CAPTION = Pattern.compile("/(?:vtt|srt)/(?:[a-z0-9_-]+/)*[a-z0-9._-]+\\.(?:vtt|srt)",
+            Pattern.CASE_INSENSITIVE);
 
-    enum CatalogTab { HOME, MOVIES, SERIES }
+    enum CatalogTab { HOME, MOVIES, SERIES, CHANNELS }
 
     private WebPolicy() {}
 
@@ -48,6 +52,7 @@ final class WebPolicy {
         if (HOME_TAB.matcher(path.isEmpty() ? "/" : path).matches() && address.getRawFragment() == null) return CatalogTab.HOME;
         if (MOVIES_TAB.matcher(path).matches()) return CatalogTab.MOVIES;
         if (SERIES_TAB.matcher(path).matches()) return CatalogTab.SERIES;
+        if (CHANNELS_TAB.matcher(path).matches()) return CatalogTab.CHANNELS;
         return null;
     }
 
@@ -71,6 +76,12 @@ final class WebPolicy {
         if (url == null || url.length() > 8192) return false;
         String host = httpsHost(url);
         return host != null && VIDEO_CDN.matcher(host).matches();
+    }
+
+    static boolean allowsNativePlayerCaption(String url) {
+        if (url == null || url.length() > 8192 || !allowsPage(url, false) || allowsPage(url, true)) return false;
+        URI address = URI.create(url);
+        return address.getRawFragment() == null && PLAYER_CAPTION.matcher(address.getRawPath()).matches();
     }
 
     static String introQuery(String imdb, boolean movie, String season, String episode) {

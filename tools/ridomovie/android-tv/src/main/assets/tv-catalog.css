@@ -1,6 +1,6 @@
 :root[data-rido-tv-loading] { background: #111216 !important; }
 :root[data-rido-tv-loading] > body { opacity: 0 !important; pointer-events: none !important; }
-.rido-tv-layout [data-rido-tv-hide-cam] { display: none !important; }
+.rido-tv-layout :is([data-rido-tv-hide-cam], [data-rido-tv-hide-rating]) { display: none !important; }
 
 :root:has(> .rido-tv-layout) {
     scrollbar-width: none;
@@ -145,6 +145,7 @@
 .rido-tv-rail-icon[data-icon="movies"]::after { inset: 6px 6px auto 7px; border: solid transparent; border-width: 3px 0 3px 5px; border-left-color: currentColor; }
 .rido-tv-rail-icon[data-icon="series"]::before { inset: 2px 0 4px; border: 1.5px solid; border-radius: 3px; }
 .rido-tv-rail-icon[data-icon="series"]::after { inset: auto 5px 1px; border-bottom: 1.5px solid; }
+.rido-tv-rail-icon[data-icon="channels"]::before { inset: 2px 10px 10px 2px; border-radius: 1px; background: currentColor; box-shadow: 8px 0, 0 8px, 8px 8px; }
 .rido-tv-rail-icon[data-icon="list"]::before { inset: 1px 4px 2px; border: 1.5px solid; border-radius: 2px; }
 .rido-tv-rail-icon[data-icon="list"]::after { inset: auto 6px 1px; height: 5px; border: solid; border-width: 1.5px 0 0 1.5px; background: var(--tv-rail-bg); transform: rotate(45deg); }
 .rido-tv-rail-item:focus [data-icon="list"]::after { background: var(--tv-text); }
@@ -197,14 +198,26 @@
 .rido-tv-main > #tm-history { order: -4; }
 .rido-tv-main > #tm-favorites { order: -3; }
 .rido-tv-main > .rido-tv-featured { order: -2; }
+.rido-tv-main > .rido-tv-featured:not(:has(.rido-tv-feature-card:not([data-rido-tv-hide-rating], [data-rido-tv-hide-cam]))) { display: none; }
 .rido-tv-main > .load-more-section { order: 4; }
-.rido-tv-main > .tm-section:not(#tm-history, :target):not(:has(.tm-item:not([data-rido-tv-hide-cam]) .tm-card)) { display: none; }
-.rido-tv-main > .tm-section:target { scroll-margin-top: 22px; }
-.rido-tv-main[data-rido-tv-page="home"]:has(> #tm-favorites:target) { padding-top: 28px !important; }
-.rido-tv-main[data-rido-tv-page="home"]:has(> #tm-favorites:target) > :not(#tm-favorites, script, style, link) {
+.rido-tv-main[data-rido-tv-page="home"] > :not(#tm-history, #tm-favorites, script, style, link) {
     display: none !important;
 }
-.rido-tv-main > #tm-favorites:target .tm-grid {
+.rido-tv-main[data-rido-tv-rating-blocked] > :not(.rido-tv-rating-notice, script, style, link) { display: none !important; }
+.rido-tv-rating-notice {
+    margin: 0;
+    padding: 28px;
+    border-radius: 12px;
+    background: var(--tv-panel);
+    color: var(--tv-text);
+    font-size: clamp(16px, 2vw, 24px);
+}
+.rido-tv-main > .tm-section:target { scroll-margin-top: 22px; }
+.rido-tv-main[data-rido-tv-favorites-open] { padding-top: 28px !important; }
+.rido-tv-main[data-rido-tv-favorites-open] > :not(#tm-favorites, script, style, link) {
+    display: none !important;
+}
+.rido-tv-main[data-rido-tv-favorites-open] > #tm-favorites .tm-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)) !important;
     grid-auto-flow: row;
     overflow: visible;
@@ -239,6 +252,20 @@
 
 .rido-tv-main [data-rido-tv-row] > * { width: auto !important; min-width: 0; max-width: none; }
 .rido-tv-main :is([data-rido-tv-row], .tm-grid) a { display: block; text-decoration: none; }
+.rido-tv-main[data-rido-tv-page="channels"] .channel-card {
+    display: flex;
+    min-height: clamp(112px, 17vw, 210px);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 11px;
+    background: var(--tv-panel);
+    color: var(--tv-text);
+    text-align: center;
+}
+.rido-tv-main[data-rido-tv-page="channels"] .channel-card img { width: 74%; height: 62px; object-fit: contain; }
 .rido-tv-main :is([data-rido-tv-row], .tm-grid, #seasons-section-container) a:focus {
     position: relative;
     z-index: 1;
@@ -297,7 +324,7 @@
 }
 
 .rido-tv-main :is(.movie-poster, .movie-poster img, .episode-card img) { border-radius: 11px; }
-.rido-tv-main [data-rido-tv-row="landscape"] .episode-card {
+.rido-tv-main [data-rido-tv-row="landscape"] .episode-card:not([data-rido-tv-hide-cam], [data-rido-tv-hide-rating]) {
     display: flex !important;
     flex-direction: column;
     height: auto;
@@ -358,12 +385,12 @@
 .rido-tv-main .tm-item .tm-remove { opacity: 0; }
 .rido-tv-main .tm-item:focus-within .tm-remove { opacity: 1; }
 .rido-tv-main .tm-item :is(.tm-rename, .tm-remove) { z-index: 1; }
-.rido-tv-main #tm-history .tm-remove {
+.rido-tv-main :is(#tm-history, #tm-favorites) .tm-remove {
     width: 30px;
     height: 30px;
     color: var(--tv-text);
 }
-.rido-tv-main #tm-history .tm-clear {
+.rido-tv-main :is(#tm-history, #tm-favorites) .tm-clear {
     min-height: 34px;
     padding: 0 11px;
     border-radius: 999px;
@@ -371,7 +398,7 @@
     color: var(--tv-muted);
     font-size: 14px;
 }
-.rido-tv-main #tm-history :is(.tm-remove, .tm-clear):focus {
+.rido-tv-main :is(#tm-history, #tm-favorites) :is(.tm-remove, .tm-clear):focus {
     background: var(--tv-text);
     color: var(--tv-bg);
 }

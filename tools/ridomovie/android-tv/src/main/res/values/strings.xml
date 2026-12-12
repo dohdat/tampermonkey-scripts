@@ -9,6 +9,7 @@
     <string name="catalog_home">Home</string>
     <string name="catalog_movies">Movies</string>
     <string name="catalog_tv_shows">TV Shows</string>
+    <string name="catalog_channels">Channels</string>
     <string name="catalog_loading">Loading titles…</string>
     <string name="website_error">RidoMovie couldn’t load the page.</string>
     <string name="website_http_error">RidoMovie returned HTTP %1$d.</string>

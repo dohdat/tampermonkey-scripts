@@ -36,7 +36,7 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
     };
     const { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie } = vm.runInNewContext(
         `${source}\n({ request: GM_xmlhttpRequest, tvActivatedClick, tvPlaybackTransition, tvNativeMovie })`, context);
-    return { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, nativeBridge, sent, bridge, handlers, document, timers, frames };
+    return { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, nativeBridge, sent, bridge, handlers, document, window, timers, frames };
 }
 
 test('native movie bridge routes playback updates to their session and drops updates after cancellation', () => {
@@ -252,6 +252,64 @@ test('Center activates the embedded player buttons even when the WebView skips t
     document.activeElement = next;
     handlers.get('keydown')({ key: 'Enter', isTrusted: true, preventDefault() {}, stopImmediatePropagation() {} });
     assert.equal(clicked, true);
+});
+
+test('remote focus uses the player dialog while search remains open underneath it', () => {
+    const { document, handlers } = setup();
+    const visited = [];
+    function modal(label) {
+        const button = {
+            tagName: 'BUTTON', matches: selector => selector.startsWith('a[href]'), closest: () => null,
+            getBoundingClientRect: () => ({ width: 100, height: 40 }),
+            focus: () => visited.push(label), scrollIntoView() {}
+        };
+        return { querySelectorAll: () => [button] };
+    }
+    const search = modal('search');
+    const player = modal('player');
+    document.querySelector = selector => {
+        if (selector === 'dialog[open]') return search;
+        if (selector === '.rido-tv-player-dialog[open]') return player;
+        return null;
+    };
+    assert.ok(remotePress(handlers, 'ArrowDown'));
+    assert.deepEqual(visited, ['player']);
+});
+
+test('Center sets the focused caption track through the active JW player', () => {
+    const { handlers, document, window } = setup('https://closeload.top');
+    const player = { ...element(), id: 'active-player' };
+    const selected = [];
+    const tracks = [{ label: 'Off' }, { label: 'English' }, { label: 'Spanish' }];
+    window.jwplayer = id => {
+        assert.equal(id, player.id);
+        return { getCaptionsList: () => tracks, setCurrentCaptions: index => selected.push(index) };
+    };
+    const submenu = {
+        closest: selector => selector === '.jwplayer' ? player : null,
+        querySelectorAll: () => [off, english, spanish]
+    };
+    const entry = label => ({
+        tagName: 'BUTTON',
+        getAttribute: name => name === 'aria-label' ? label : null,
+        matches: selector => selector === '[role="menuitemradio"]',
+        closest(selector) {
+            if (selector === '.jw-settings-submenu-captions') return submenu;
+            return selector.startsWith('a[href]') ? this : null;
+        },
+        dispatchEvent: () => assert.fail('Caption selection relied on a synthetic click')
+    });
+    const off = entry('Off');
+    const english = entry('English');
+    const spanish = entry('Spanish');
+    const menu = { matches: () => false, closest: () => null, contains: () => true,
+        getBoundingClientRect: () => ({ width: 320, height: 240 }) };
+    document.querySelector = selector => selector === '.jw-settings-menu' ? menu : selector === '.jwplayer' ? player : null;
+    document.activeElement = english;
+    assert.ok(remotePress(handlers, 'Enter'));
+    document.activeElement = off;
+    assert.ok(remotePress(handlers, 'Enter'));
+    assert.deepEqual(selected, [1, 0]);
 });
 
 test('a remote arrow reveals inactive player controls and lets them hide again', () => {
@@ -544,17 +602,21 @@ test('Down uses the closest visible row and scrolls instantly with reduced motio
     assert.equal(cards[2].scrollBehavior, 'instant');
 });
 
-test('Continue Watching remote focus reaches Remove and Clear All and activates them with Center', () => {
+function checkSavedShelfActions(id) {
     const { handlers, document } = setup();
     const pressed = [];
-    const heading = { querySelector: () => clear, querySelectorAll: selector => selector === '.tm-card' ? [card] : [remove] };
+    const heading = {
+        matches: selector => selector === '[data-rido-tv-favorites-open] #tm-favorites' && id === 'tm-favorites',
+        querySelector: selector => selector.startsWith('.tm-clear:not(') ? clear : null,
+        querySelectorAll: selector => selector === '.tm-card' ? [card] : [remove]
+    };
     const tile = { querySelector: selector => selector === '.tm-card' ? card : remove };
     function target(css) {
         return {
-            matches: selector => selector === css || (css !== '.tm-card' && selector.includes('#tm-history :is(')) ||
+            matches: selector => selector === css || (css !== '.tm-card' && selector.includes('#' + id)) ||
                 selector.startsWith('a[href], button'),
             closest(selector) {
-                if (selector === '#tm-history') return heading;
+                if (selector === ':is(#tm-history, #tm-favorites)') return heading;
                 if (selector === '.tm-item') return css === '.tm-clear' ? null : tile;
                 return selector.startsWith('a[href], button') ? this : null;
             },
@@ -577,4 +639,12 @@ test('Continue Watching remote focus reaches Remove and Clear All and activates 
     assert.deepEqual(pressed, ['.tm-remove', '.tm-clear']);
     assert.equal(remotePress(handlers, 'ArrowDown'), true);
     assert.equal(document.activeElement, card);
+}
+
+test('Continue Watching remote focus reaches and activates Remove and Clear All', () => {
+    checkSavedShelfActions('tm-history');
+});
+
+test('My Favorites remote focus reaches and activates Remove and Clear All', () => {
+    checkSavedShelfActions('tm-favorites');
 });

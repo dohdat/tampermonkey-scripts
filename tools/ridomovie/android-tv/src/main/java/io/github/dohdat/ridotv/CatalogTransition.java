@@ -57,6 +57,7 @@ final class CatalogTransition {
                 case HOME -> R.string.catalog_home;
                 case MOVIES -> R.string.catalog_movies;
                 case SERIES -> R.string.catalog_tv_shows;
+                case CHANNELS -> R.string.catalog_channels;
             });
         }
         progress.setProgress(0, false);

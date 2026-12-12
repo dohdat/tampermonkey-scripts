@@ -99,8 +99,10 @@
                     android:id="@id/exo_subtitle"
                     style="@style/RidoPlayerButton"
                     android:layout_marginEnd="12dp"
+                    android:background="@drawable/player_subtitle_button"
                     android:contentDescription="@string/rido_player_subtitles"
-                    android:src="@drawable/exo_styled_controls_subtitle_off" />
+                    android:src="@drawable/exo_styled_controls_subtitle_off"
+                    android:tint="@color/player_subtitle_foreground" />
 
                 <ImageButton
                     android:id="@id/exo_settings"

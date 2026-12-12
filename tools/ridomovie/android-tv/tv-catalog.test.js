@@ -3,9 +3,10 @@ const { readFileSync } = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = readFileSync(require.resolve('./src/main/assets/tv-catalog.js'), 'utf8');
+const source = ['tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog.js']
+    .map(name => readFileSync(require.resolve('./src/main/assets/' + name), 'utf8')).join('\n');
 
-function catalogHelpers(pathname = '/home-rd1') {
+function catalogHelpers(pathname = '/home-rd1', storage = new Map()) {
     const window = { addEventListener() {} };
     window.top = window;
     const attributes = new Set();
@@ -19,22 +20,41 @@ function catalogHelpers(pathname = '/home-rd1') {
         prepend: element => inserted.push(element)
     };
     let helpers;
-    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ featuredTitle, markCatalogRow, pageRoute, filterCatalog, searchEntries, searchKeyValue, mountCatalog, setPageFocus });\n})();'), {
-        window, document: { documentElement, createElement: tag => ({
-            tag, dataset: {}, classList: { add() {} }, append() {}
-        }),
+    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings });\n})();'), {
+        window, document: { documentElement, hidden: true, createElement: fakeElement,
             addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, URL,
         location: { origin: 'https://ridomovie.to', href: 'https://ridomovie.to' + pathname, pathname, hash: '' },
+        sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
         MutationObserver: class { observe() {} },
         performance: { getEntriesByType: () => [] },
         ridoTvCatalogStyles: '.rido-tv-layout { color: white; }',
         publish: module => { helpers = module; }
     });
-    return { ...helpers, documentElement, handlers, inserted };
+    return { ...helpers, documentElement, handlers, inserted, window };
 }
 
-test('Home hides the large featured banner and gives Continue Watching initial focus', () => {
-    const { mountCatalog, setPageFocus } = catalogHelpers();
+function fakeElement(tag) {
+    const attributes = new Map();
+    if (tag === 'img') attributes.set('src', '');
+    return {
+        tag, dataset: {}, children: [], classList: { add() {} },
+        get src() { return attributes.get('src'); },
+        set src(value) { attributes.set('src', value); },
+        getAttribute(name) { return attributes.get(name); },
+        hasAttribute(name) { return attributes.has(name); },
+        setAttribute(name, value) { attributes.set(name, value); },
+        toggleAttribute(name, force) { force ? attributes.set(name, '') : attributes.delete(name); },
+        matches(selector) { return selector === 'a[href]' && this.tag === 'a' && !!this.href; },
+        closest() { return null; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        append(...nodes) { this.children.push(...nodes); }
+    };
+}
+
+test('Home gives Continue Watching initial focus and passes the Featured titles to Movies', () => {
+    const storage = new Map();
+    const { mountCatalog, setPageFocus } = catalogHelpers('/home-rd1', storage);
     const highlights = { dataset: {}, querySelectorAll: () => [
         featuredCard('/movie/clayface', '/uploads/movies/clayface.webp', 'Clayface'),
         featuredCard('/movie/another', '/uploads/movies/another.webp', 'Another')
@@ -44,15 +64,34 @@ test('Home hides the large featured banner and gives Continue Watching initial f
     const appended = [];
     const main = {
         querySelector: () => highlights,
-        querySelectorAll: selector => selector === '#tm-history .tm-card' ? [historyCard] : [],
+        querySelectorAll: selector => selector === '#tm-history .tm-card, #tm-favorites .tm-card' ? [historyCard] : [],
         prepend: () => assert.fail('Home created a featured banner'),
         append: section => appended.push(section.className)
     };
     mountCatalog(main);
     setPageFocus(main);
     assert.equal(highlights.hidden, true);
-    assert.deepEqual(appended, ['rido-tv-featured']);
+    assert.deepEqual(appended, []);
     assert.deepEqual(focused, ['history']);
+
+    const grid = { className: 'catalog-grid' };
+    const movies = [grid];
+    const moviesCatalog = catalogHelpers('/movies-rd1', storage);
+    const moviesMain = {
+        querySelector: () => null,
+        querySelectorAll: selector => selector === '.rido-tv-feature-card' ? [movies[0].children[1].children[0]] : [],
+        prepend: section => movies.unshift(section)
+    };
+    moviesCatalog.mountCatalog(moviesMain);
+    assert.equal(movies[0].className, 'rido-tv-featured');
+    assert.equal(movies[1], grid);
+    const feature = movies[0].children[1].children[0];
+    assert.equal(feature.href, 'https://ridomovie.to/movie/another');
+    feature.getClientRects = () => [{}];
+    feature.focus = () => focused.push('featured');
+    feature.scrollIntoView = () => {};
+    assert.equal(moviesCatalog.setPageFocus(moviesMain), feature);
+    assert.deepEqual(focused, ['history', 'featured']);
 });
 
 test('TV Shows keeps featured titles in a shelf with no separate banner', () => {
@@ -95,6 +134,35 @@ test('featured titles reject off-site links and artwork outside the site uploads
     assert.equal(featuredTitle(featuredCard('/movie/x', '/api/player', 'X')), null);
 });
 
+test('catalog artwork upgrades only trusted thumbnails and restores the original if needed', () => {
+    const { handlers, higherArtwork, upgradeArtwork } = catalogHelpers();
+    const original = 'https://ridomovie.to/uploads/tv/series-backdrop-episode.webp';
+    const image = fakeElement('img');
+    image.src = original;
+    upgradeArtwork(image);
+    assert.equal(image.src, 'https://ridomovie.to/uploads/tv/series-backdrop-player-mobile.webp');
+    assert.equal(image.loading, 'lazy');
+    let suppressed = 0;
+    handlers.get('error')({ target: image, stopImmediatePropagation() { suppressed++; } });
+    assert.equal(image.src, original);
+    upgradeArtwork(image);
+    assert.equal(image.src, original);
+    handlers.get('error')({ target: image, stopImmediatePropagation() { suppressed++; } });
+    assert.equal(suppressed, 1);
+    assert.equal(higherArtwork('/uploads/movies/example-poster-list.webp').improved,
+        'https://ridomovie.to/uploads/movies/example-poster-detail.webp');
+    const saved = fakeElement('img');
+    saved.src = 'https://ridomovie.to/uploads/movies/example-poster-list.webp';
+    upgradeArtwork(saved, true);
+    assert.match(saved.src, /backdrop-player-mobile\.webp$/);
+    handlers.get('error')({ target: saved, stopImmediatePropagation() {} });
+    assert.match(saved.src, /poster-detail\.webp$/);
+    handlers.get('error')({ target: saved, stopImmediatePropagation() {} });
+    assert.match(saved.src, /poster-list\.webp$/);
+    assert.equal(higherArtwork('https://other.example/uploads/tv/series-backdrop-episode.webp'), null);
+    assert.equal(higherArtwork(original + '?signed=1'), null);
+});
+
 test('a catalog row marks the shared tile container while preserving native cards', () => {
     const { markCatalogRow } = catalogHelpers();
     const anchor = { matches: () => true };
@@ -109,24 +177,12 @@ test('a catalog row marks the shared tile container while preserving native card
 
 test('CAM quality hides native cards and duplicate saved entries while preserving other qualities', () => {
     const { filterCatalog } = catalogHelpers();
-    function card(path, quality, anchor = false) {
-        const attributes = new Set();
-        const link = { getAttribute: () => path };
-        return {
-            ...link,
-            dataset: {},
-            matches: () => anchor,
-            querySelector: selector => selector === '.badge-quality' ? { textContent: quality } : link,
-            hasAttribute: name => attributes.has(name),
-            toggleAttribute: (name, force) => force ? attributes.add(name) : attributes.delete(name)
-        };
-    }
-    const movie = card('/movie/first', 'CAM');
-    const show = card('/tv/series', ' cam ');
-    const episode = card('/tv/series/season-1/episode-2');
-    const featured = card('https://ridomovie.to/movie/first', undefined, true);
-    const hd = card('/movie/camera', 'HD');
-    const similar = card('/movie/second', 'HDCAM');
+    const movie = titleCard('/movie/first', { quality: 'CAM' });
+    const show = titleCard('/tv/series', { quality: ' cam ' });
+    const episode = titleCard('/tv/series/season-1/episode-2');
+    const featured = titleCard('https://ridomovie.to/movie/first', { kind: 'feature' });
+    const hd = titleCard('/movie/camera', { quality: 'HD' });
+    const similar = titleCard('/movie/second', { quality: 'HDCAM' });
     const main = { querySelectorAll: () => [episode, movie, show, featured, hd, similar] };
     const hidden = node => node.hasAttribute('data-rido-tv-hide-cam');
     filterCatalog(main);
@@ -138,16 +194,95 @@ test('CAM quality hides native cards and duplicate saved entries while preservin
     assert.equal(hidden(featured), false);
 });
 
-test('Search filters CAM movies and shows and retains HD titles, people, and titles with no tag', () => {
+function titleCard(path, { quality, rating, kind } = {}) {
+    const card = fakeElement(kind === 'episode' || kind === 'feature' ? 'a' : 'article');
+    const link = { getAttribute: () => path };
+    card.setAttribute('href', path);
+    card.matches = selector => selector === 'a[href]' ? card.tag === 'a'
+        : (selector === '.tm-item' && kind === 'saved') || (selector === '.episode-card' && kind === 'episode');
+    card.querySelector = selector => {
+        if (selector === '.badge-quality') return { textContent: quality };
+        if (selector === '.badge-rating, .highlight-rating') return { textContent: rating };
+        if (selector === 'img') return null;
+        return link;
+    };
+    return card;
+}
+
+test('the IMDb threshold covers catalog pages, featured titles, episodes and saved titles', () => {
+    const storage = new Map();
+    const { filterCatalog, ratings } = catalogHelpers('/channels/netflix', storage);
+    const cards = [
+        titleCard('/movie/weak', { rating: '★ 5.9' }),
+        titleCard('/tv/show/season-1/episode-2', { kind: 'episode' }),
+        titleCard('/movie/unrated'),
+        titleCard('https://ridomovie.to/movie/weak', { kind: 'saved' }),
+        titleCard('/movie/featured', { kind: 'feature', rating: 'IMDb 7.5' }),
+        titleCard('/tv/show', { rating: '★ 6.0' }),
+        titleCard('/tv/other-show/season-1/episode-2', { kind: 'episode' })
+    ];
+    const render = () => {
+        filterCatalog({ querySelectorAll: () => cards });
+        return cards.map(card => card.hasAttribute('data-rido-tv-hide-rating'));
+    };
+    assert.deepEqual(render(), [true, false, true, true, false, false, true]);
+    ratings.remember('/tv/other-show', 6.1);
+    assert.deepEqual(render(), [true, false, true, true, false, false, false]);
+    assert.equal(catalogHelpers('/home-rd1', storage).ratings.passes('/tv/show'), true);
+});
+
+test('TV season links use the series IMDb rating in structured title metadata', () => {
+    const { ratings } = catalogHelpers();
+    const page = {
+        querySelector: () => null,
+        querySelectorAll: () => [
+            { textContent: 'malformed JSON' },
+            { textContent: '{"@type":"TVEpisode","aggregateRating":{"ratingValue":9.8}}' },
+            { textContent: '{"@type":"TVSeries","aggregateRating":{"ratingValue":5.3}}' }
+        ]
+    };
+    assert.equal(ratings.detailRating(page, '/tv/show'), 5.3);
+    assert.equal(ratings.detailRating(page, '/movie/title'), undefined);
+});
+
+test('Load More records the existing response scores before rating-less cards are inserted', async () => {
+    const { ratings, window } = catalogHelpers('/channels/netflix');
+    const list = { movies: [
+        { type: 'tv', slug: 'sandman', vote_average: '7.6' },
+        { type: 'movie', slug: 'flood', vote_average: '5.4' },
+        { type: 'tv', slug: 'unsafe', url: 'https://other.example/tv/unsafe', vote_average: 9 }
+    ] };
+    window.LoadMoreModule = {
+        getConfig: () => ({ baseUrl: '/channels/netflix', pageSlug: 'page', contentType: 'movie' }),
+        getCurrentPage: () => 1
+    };
+    let requests = 0;
+    window.fetch = async () => { requests++; return { ok: true, json: async () => list }; };
+    ratings.observeLoadMore();
+    const options = { headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+    const unrelated = await window.fetch('/api/search', options);
+    await unrelated.json();
+    assert.equal(ratings.passes('/tv/sandman'), false);
+    const response = await window.fetch('/channels/netflix/page-2', options);
+    assert.equal(await response.json(), list);
+    assert.equal(requests, 2);
+    assert.equal(ratings.passes('/tv/sandman'), true);
+    assert.equal(ratings.passes('/movie/flood'), false);
+    assert.equal(ratings.passes('/tv/unsafe'), false);
+});
+
+test('Search filters CAM, unrated and low-rated titles and retains eligible titles and people', () => {
     const { searchEntries } = catalogHelpers();
     const camTitles = new Set(['/movie/known-cam']);
     const data = {
         data: [
-            { type: 'movie', slug: 'cam-film', title: 'Film', quality: 'CAM' },
-            { type: 'tv', slug: 'cam-show', title: 'Series', quality: ' cam ' },
-            { type: 'movie', slug: 'camera', title: 'Camera', quality: 'HD', release_date: '2025-01-01' },
-            { type: 'tv', slug: 'series', title: 'A show' },
-            { type: 'movie', slug: 'known-cam', title: 'A saved result' },
+            { type: 'movie', slug: 'cam-film', title: 'Film', quality: 'CAM', vote_average: 8 },
+            { type: 'tv', slug: 'cam-show', title: 'Series', quality: ' cam ', vote_average: 8 },
+            { type: 'movie', slug: 'camera', title: 'Camera', quality: 'HD', release_date: '2025-01-01', vote_average: '7.2' },
+            { type: 'tv', slug: 'series', title: 'A show', vote_average: '6.0' },
+            { type: 'movie', slug: 'known-cam', title: 'A saved result', vote_average: 8 },
+            { type: 'tv', slug: 'low-rating', title: 'Another show', vote_average: 5.9 },
+            { type: 'movie', slug: 'unrated', title: 'Unknown' },
             { type: 'movie', slug: '../unexpected', title: 'Invalid' },
             null
         ],
@@ -169,6 +304,15 @@ test('the remote search keyboard types, deletes, clears, and caps a query', () =
     assert.equal(searchKeyValue('a'.repeat(120), 'z').length, 120);
 });
 
+test('search results mark movies and series for direct playback and leave people as browse links', () => {
+    const { buildSearchResult } = catalogHelpers();
+    const link = href => buildSearchResult({ href, label: 'Result' });
+    assert.equal(link('/movie/example').dataset.ridoTvPlay, '');
+    assert.equal(link('/tv/example').dataset.ridoTvPlay, '');
+    assert.equal(link('/cast/example').dataset.ridoTvPlay, undefined);
+    assert.equal(link('https://other.example/movie/example').dataset.ridoTvPlay, undefined);
+});
+
 test('the TV stylesheet covers the document before DOMContentLoaded and releases an empty page', () => {
     const { documentElement, handlers, inserted } = catalogHelpers();
     assert.equal(documentElement.hasAttribute('data-rido-tv-loading'), true);
@@ -185,4 +329,18 @@ test('genre and year routes retain their Movies or TV Shows navigation context',
     assert.equal(pageRoute('/year/2026/movies'), 'movies');
     assert.equal(pageRoute('/tv/show/season-1/episode-2'), 'detail');
     assert.equal(pageRoute('/discover'), 'browse');
+});
+
+test('the Channels route marks streaming service tiles for directional navigation', () => {
+    const { markCatalogRow, pageRoute } = catalogHelpers('/channels');
+    let wanted;
+    const anchor = { matches: selector => selector.includes('a.channel-card') };
+    const second = { matches: anchor.matches };
+    const grid = { dataset: {}, children: [anchor, second], querySelector: selector => { wanted = selector; return anchor; } };
+    anchor.parentElement = grid;
+    assert.equal(pageRoute('/channels'), 'channels');
+    assert.equal(pageRoute('/channels/netflix/page-2'), 'channels');
+    markCatalogRow(grid, 'grid');
+    assert.match(wanted, /a\.channel-card/);
+    assert.equal(grid.dataset.ridoTvRow, 'grid');
 });

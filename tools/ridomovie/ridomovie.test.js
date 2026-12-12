@@ -52,7 +52,7 @@ class Frame {
 
 function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
-    watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false
+    watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -86,6 +86,8 @@ function fixture({
     const context = {
         URL, AbortController, Event, console: { debug() {} }, setTimeout, clearTimeout,
         AbortSignal: { any: AbortSignal.any, timeout: () => handoff.signal },
+        fetch: fetchSeason,
+        DOMParser: class { parseFromString(html) { return parseSeasonHtml(html); } },
         HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
         document: {
             createElement, querySelectorAll: () => [],
@@ -162,6 +164,7 @@ function fixture({
         openMobilePlayer = (url, trigger, source) => launches.push({ url, trigger, source });
         return { playerWrapper, activePlayerFrame, switchEpisode, onEpisodeHistory, onEmbeddedEpisodeNavigation,
             waitForPlaybackSeek, setupNextEpisodePrompt, onPagePlayerClick, tvPlaybackDetails, tvSeriesPlaybackUrl,
+            watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere,
             mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList,
             async sync() {
                 syncWatchHistory(true);
@@ -173,10 +176,54 @@ function fixture({
         api.onEmbeddedEpisodeNavigation({ source: frame.contentWindow, origin: from, data: { type: message, ...data } });
     }
     return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors,
-        Element: context.Element, requests: () => requests,
+        Element: context.Element, window: context.window, requests: () => requests,
         favorites: () => JSON.parse(storage.get('tm_rido_favorites_v1')),
         watchHistory: () => JSON.parse(storage.get('tm_rido_continue_watching_v1')) };
 }
+
+test('TV defaults to English when captions arrive and resets the default for each playlist item', () => {
+    const { watchEnglishCaptions, window } = fixture({ tv: true });
+    const lifecycle = new AbortController();
+    const events = new Map();
+    const changes = [];
+    let active = 0;
+    let tracks = [{ label: 'Off' }, { label: 'French', language: 'fr' }];
+    window.jwplayer = () => api;
+    const api = {
+        getCaptionsList: () => tracks,
+        getCurrentCaptions: () => active,
+        setCurrentCaptions(index) { active = index; changes.push(index); },
+        on: (name, handler) => events.set(name, handler),
+        off: (name, handler) => { assert.equal(events.get(name), handler); events.delete(name); }
+    };
+    const apply = watchEnglishCaptions(lifecycle.signal);
+    apply();
+    assert.deepEqual(changes, []);
+    tracks.push({ label: 'English (forced)' }, { label: 'English [SDH]' }, { label: 'US', language: 'en-US' });
+    events.get('captionsList')({ tracks });
+    assert.deepEqual(changes, [4]);
+    active = 0;
+    apply();
+    events.get('captionsList')({ tracks });
+    assert.deepEqual(changes, [4]);
+    events.get('playlistItem')();
+    tracks = [{ label: 'Off' }, { label: 'English (SDH)' }];
+    events.get('captionsList')({ tracks });
+    assert.deepEqual(changes, [4, 1]);
+    lifecycle.abort();
+    assert.equal(events.size, 0);
+});
+
+test('the native movie handoff keeps English tracks even beyond the subtitle limit', () => {
+    const { nativeCaptionTracks } = fixture({ tv: true });
+    const tracks = Array.from({ length: 15 }, (_, index) => ({ kind: 'captions', file: '/fr-' + index, label: 'French' }));
+    tracks.push({ kind: 'captions', file: '/forced', label: 'English (Forced)' },
+        { kind: 'captions', file: '/standard', label: 'ENG' });
+    const stored = nativeCaptionTracks(tracks);
+    assert.equal(stored.length, 12);
+    assert.deepEqual(Array.from(stored.slice(0, 3), track => [track.url, track.language]),
+        [['/standard', 'en'], ['/forced', 'en'], ['/fr-0', '']]);
+});
 
 test('playback checkpoints are accepted only from the active supported frame', () => {
     const player = fixture({ watchHistory: [{
@@ -505,6 +552,54 @@ test('requests preload once when playback reaches the minute before trailing cre
     player.mediaListeners.get('timeupdate')({ target: video, type: 'timeupdate' });
     player.mediaListeners.get('timeupdate')({ target: video, type: 'timeupdate' });
     assert.equal(preloads, 1);
+});
+
+test('recognizes a film-to-PAL stream and aligns intro and credits with its runtime', () => {
+    const { playbackSegments } = fixture();
+    const community = { intro: { start: 126, end: 228 }, outro: { start: 3232, end: 3285 } };
+    const video = { duration: 3144.44, textTracks: [] };
+    const timings = playbackSegments(video, community);
+    assert.equal(Math.round(timings.intro.start), 121);
+    assert.equal(Math.round(timings.intro.end), 219);
+    assert.equal(Math.round(timings.outro.start), 3100);
+    assert.equal(timings.outro.end, video.duration);
+    assert.equal(playbackSegments({ ...video, duration: 2830 }, community).intro, undefined);
+    assert.equal(playbackSegments({ ...video, duration: 3285 }, community).intro.end, 228);
+});
+
+test('autoplay advances once when the video has ended even if the ended event was missed', () => {
+    const video = Object.assign(new EventTarget(), {
+        duration: 120, currentTime: 10, playbackRate: 1,
+        closest: () => ({ matches: () => false, querySelector: () => video })
+    });
+    const { setupNextEpisodePrompt, mediaListeners } = fixture({ video });
+    const advances = [];
+    setupNextEpisodePrompt(automatic => advances.push(automatic), () => {}, { signal: new AbortController().signal })
+        .setPlayback('Episode 2');
+    video.ended = true;
+    mediaListeners.get('timeupdate')({ type: 'timeupdate', target: video });
+    mediaListeners.get('ended')({ type: 'ended', target: video });
+    assert.deepEqual(advances, [true]);
+});
+
+test('the season endpoint resolves the canonical premiere without navigating or clicking season tabs', async () => {
+    const path = '/tv/show/season-2/episode-1-rd3';
+    const { fetchSeasonPremiere } = fixture({
+        fetchSeason: async (url, options) => {
+            assert.equal(url.href, 'https://ridomovie.to/tv/show/season-2');
+            assert.equal(options.headers['X-Content-Mode'], 'episodes_only');
+            assert.equal(options.redirect, 'error');
+            return { ok: true, json: async () => ({ success: true, episodesHtml: 'season markup' }) };
+        },
+        parseSeasonHtml: html => {
+            assert.equal(html, 'season markup');
+            return { querySelectorAll: () => ['https://other.example' + path, '/tv/other/season-2/episode-1', path]
+                .map(href => ({ getAttribute: () => href, querySelector: () => null })) };
+        }
+    });
+    const premiere = await fetchSeasonPremiere(start, { showUrl: '/tv/show', slug: 'show', season: 2, episode: 1 },
+        new AbortController().signal);
+    assert.equal(premiere.url.pathname, path);
 });
 
 test('seek markers show the skip ranges and end the Outro before any post-credits scene', () => {

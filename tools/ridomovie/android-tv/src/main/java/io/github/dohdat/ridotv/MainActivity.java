@@ -136,6 +136,7 @@ public final class MainActivity extends Activity {
                 + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset("tv-player.css"))
                 + ";\nconst tvWatchCapability = " + JSONObject.quote(watchSyncBridge.capability())
                 + ";\n" + readAsset("tv-controls.js") + "\n" + readAsset("ridomovie.user.js")
+                + "\n" + readAsset("tv-catalog-art.js") + "\n" + readAsset("tv-catalog-ratings.js")
                 + "\n" + readAsset("tv-catalog.js") + "\n})();";
         documentScript = WebViewCompat.addDocumentStartJavaScript(browser, script, WebPolicy.SCRIPT_ORIGINS);
 
@@ -380,7 +381,8 @@ public final class MainActivity extends Activity {
             backFromPlayback();
         } else if (browser != null) {
             browser.evaluateJavascript("(() => { const dialog = document.querySelector("
-                    + "'.rido-tv-search-dialog[open], .rido-tv-player-dialog[open], .rido-tv-history-dialog[open]');"
+                    + "'.rido-tv-player-dialog[open]') || document.querySelector("
+                    + "'.rido-tv-search-dialog[open], .rido-tv-history-dialog[open]');"
                     + " if (!dialog) return false;"
                     + " if (dialog.matches('.rido-tv-player-dialog') && "
                     + " !window.dispatchEvent(new Event('rido-tv-playback-back', {cancelable: true}))) return true;"

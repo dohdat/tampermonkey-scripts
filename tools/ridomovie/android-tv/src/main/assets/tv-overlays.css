@@ -246,7 +246,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .rido-tv-main > #tm-favorites:target,
+    .rido-tv-main[data-rido-tv-favorites-open],
     :is(.rido-tv-search-dialog, .rido-tv-history-dialog)[open] {
         animation: rido-tv-fade-in 280ms ease-out;
     }

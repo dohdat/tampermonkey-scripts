@@ -240,7 +240,10 @@ function installTvIntroBridge(bridge) {
     const seekCommitMs = 220;
     const controlsVisibleMs = 5000;
     const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid';
-    const historyActions = '#tm-history :is(.tm-remove, .tm-clear), .rido-tv-history-dialog button';
+    const fullFavoritesShelf = '[data-rido-tv-favorites-open] #tm-favorites';
+    const savedShelves = ':is(#tm-history, #tm-favorites)';
+    const savedShelfActions = savedShelves + ' :is(.tm-remove, .tm-clear), .rido-tv-history-dialog button';
+    const clearShelfButton = '.tm-clear:not([data-test-skedpal="rido-watch-sync"])';
     const gridRowTolerance = 8;
     const reducedMotion = !embedded && matchMedia('(prefers-reduced-motion: reduce)');
     let catalogFocus;
@@ -328,7 +331,8 @@ function installTvIntroBridge(bridge) {
     }
 
     function controlScope() {
-        return document.fullscreenElement || document.querySelector('dialog[open]') || document;
+        return document.fullscreenElement || document.querySelector('.rido-tv-player-dialog[open]') ||
+            document.querySelector('dialog[open]') || document;
     }
 
     function controls(scope) {
@@ -350,6 +354,26 @@ function installTvIntroBridge(bridge) {
         const click = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window });
         tvActivatedEvents.add(click);
         try { element.dispatchEvent(click); } finally { tvActivatedEvents.delete(click); }
+    }
+
+    function selectCaptionTrack(target) {
+        const submenu = target.closest('.jw-settings-submenu-captions');
+        if (!submenu || !target.matches('[role="menuitemradio"]')) return false;
+        const player = submenu.closest('.jwplayer');
+        if (!player?.id || typeof window.jwplayer !== 'function') return false;
+        try {
+            const api = window.jwplayer(player.id);
+            const tracks = api?.getCaptionsList?.();
+            if (!Array.isArray(tracks) || typeof api.setCurrentCaptions !== 'function') return false;
+            const label = (target.getAttribute('aria-label') || target.textContent).trim();
+            const position = [...submenu.querySelectorAll('[role="menuitemradio"]')].indexOf(target);
+            const track = tracks[position]?.label === label ? position : tracks.findIndex(item => item?.label === label);
+            if (!label || track < 0) return false;
+            api.setCurrentCaptions(track);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     function reportControls(open) {
@@ -444,7 +468,7 @@ function installTvIntroBridge(bridge) {
         if (embedded && !menu && browsingPlayerControls && moveWithinPlayerToolbar(active, direction)) return true;
         if (!embedded && active && scope === document) {
             if (active.matches('a[href]') && active.closest('.rido-tv-main')) catalogFocus = active;
-            const neighbor = historyNeighbor(active, direction) || catalogNeighbor(active, direction);
+            const neighbor = savedShelfNeighbor(active, direction) || catalogNeighbor(active, direction);
             if (neighbor) {
                 if (neighbor !== active) focusControl(neighbor);
                 return true;
@@ -459,18 +483,23 @@ function installTvIntroBridge(bridge) {
         return true;
     }
 
-    function historyNeighbor(active, [horizontal, vertical]) {
-        const history = active.closest('#tm-history');
-        if (!history) return null;
+    function savedShelfNeighbor(active, [horizontal, vertical]) {
+        const shelf = active.closest(savedShelves);
+        if (!shelf) return null;
         if (active.matches('.tm-clear') && vertical > 0) {
-            return [...history.querySelectorAll('.tm-card')].find(visibleBounds);
+            return [...shelf.querySelectorAll('.tm-card')].find(visibleBounds);
         }
         const tile = active.closest('.tm-item');
         if (!tile) return null;
         if (active.matches('.tm-card') && vertical < 0) return tile.querySelector('.tm-remove');
         if (!active.matches('.tm-remove')) return null;
-        if (vertical) return vertical < 0 ? history.querySelector('.tm-clear') : tile.querySelector('.tm-card');
-        const actions = [...history.querySelectorAll('.tm-remove')].filter(visibleBounds);
+        const card = tile.querySelector('.tm-card');
+        if (vertical > 0) return card;
+        if (vertical < 0) {
+            const above = card && shelf.matches(fullFavoritesShelf) && catalogNeighbor(card, [0, -1]);
+            return above || shelf.querySelector(clearShelfButton);
+        }
+        const actions = [...shelf.querySelectorAll('.tm-remove')].filter(visibleBounds);
         return actions[actions.indexOf(active) + horizontal] || active;
     }
 
@@ -495,7 +524,7 @@ function installTvIntroBridge(bridge) {
         const cards = [...row.querySelectorAll('a[href]')];
         const index = cards.indexOf(active);
         if (index < 0) return null;
-        const grid = row.dataset.ridoTvRow === 'grid' || Boolean(row.closest('#tm-favorites:target'));
+        const grid = row.dataset.ridoTvRow === 'grid' || Boolean(row.closest(fullFavoritesShelf));
         const bounds = visibleBounds(active);
         if (!bounds) return null;
         if (vertical) {
@@ -597,7 +626,7 @@ function installTvIntroBridge(bridge) {
         }
         if (event.key !== 'Enter' || editing || event.repeat) return;
         if (!embedded && active?.matches('a[href], button, input, textarea, select') &&
-            !active.matches(historyActions)) return;
+            !active.matches(savedShelfActions)) return;
         if (embedded) {
             const video = document.querySelector('video');
             if (!browsingPlayerControls && !menu && !active?.closest('.tm-rido-next-up') &&
@@ -618,7 +647,7 @@ function installTvIntroBridge(bridge) {
         if (!target) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        activate(target);
+        if (!menu || !selectCaptionTrack(target)) activate(target);
         if (menu && target.matches('.jw-settings-close') && !visiblePlayerMenu()) openPlayerControls();
     }
 

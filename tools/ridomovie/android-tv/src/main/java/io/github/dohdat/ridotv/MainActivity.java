@@ -1,0 +1,462 @@
+package io.github.dohdat.ridotv;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.pm.ApplicationInfo;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+
+public final class MainActivity extends Activity {
+    private static final int FULLSCREEN_FADE_TO_DARK_MS = 150;
+    private static final int FULLSCREEN_FADE_TO_PAGE_MS = 260;
+    private static final ServiceWorkerClient AD_FILTER = new ServiceWorkerClient() {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+            return filterResource(request);
+        }
+    };
+
+    private FrameLayout root;
+    private WebView browser;
+    private LinearLayout errorPanel;
+    private TextView errorText;
+    private Button retry;
+    private String retryUrl = WebPolicy.HOME;
+    private View fullscreenView;
+    private View fullscreenExitCover;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private IntroBridge introBridge;
+    private WatchSyncBridge watchSyncBridge;
+    private NativeMoviePlayback nativeMovie;
+    private ScriptHandler documentScript;
+    private CatalogTransition catalogTransition;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(16, 22, 27));
+        setContentView(root);
+        hideSystemBars();
+
+        try {
+            browser = new WebView(this);
+        } catch (RuntimeException unavailable) {
+            showError(getString(R.string.update_webview), false);
+            return;
+        }
+        browser.setBackgroundColor(Color.TRANSPARENT);
+        browser.setVerticalScrollBarEnabled(false);
+        browser.setHorizontalScrollBarEnabled(false);
+        browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        root.addView(browser, fillParent());
+        View catalogCover = getLayoutInflater().inflate(R.layout.catalog_loading, root, false);
+        root.addView(catalogCover);
+        catalogTransition = new CatalogTransition(catalogCover);
+        try {
+            if (!configureBrowser()) {
+                showError(getString(R.string.update_webview), false);
+                return;
+            }
+        } catch (IOException missingAssets) {
+            throw new IllegalStateException("The RidoMovie scripts were not bundled", missingAssets);
+        }
+        if (state == null || browser.restoreState(state) == null) browser.loadUrl(WebPolicy.HOME);
+        browser.requestFocus();
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private boolean configureBrowser() throws IOException {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+                || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return false;
+
+        WebSettings settings = browser.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportMultipleWindows(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+
+        introBridge = new IntroBridge();
+        watchSyncBridge = new WatchSyncBridge(this);
+        nativeMovie = new NativeMoviePlayback(this, root, watchSyncBridge.capability());
+        WebViewCompat.addWebMessageListener(browser, IntroBridge.NAME, WebPolicy.SITE_ORIGINS, introBridge);
+        WebViewCompat.addWebMessageListener(browser, WatchSyncBridge.NAME, WebPolicy.SITE_ORIGINS, watchSyncBridge);
+        WebViewCompat.addWebMessageListener(browser, NativeMoviePlayback.NAME, WebPolicy.SITE_ORIGINS, nativeMovie);
+        WebViewCompat.addWebMessageListener(browser, CatalogTransition.READY_BRIDGE, WebPolicy.SITE_ORIGINS,
+                (view, message, sourceOrigin, isMainFrame, reply) -> {
+                    if (message.getType() == WebMessageCompat.TYPE_STRING) {
+                        String url = message.getData();
+                        if (WebPolicy.acceptsCatalogReady(url, view.getUrl(), sourceOrigin.toString(), isMainFrame)) {
+                            catalogTransition.revealWhenDrawn(view, url);
+                        }
+                    }
+                });
+        String script = "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(readAsset("tv-catalog.css"))
+                + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset("tv-player.css"))
+                + ";\nconst tvWatchCapability = " + JSONObject.quote(watchSyncBridge.capability())
+                + ";\n" + readAsset("tv-controls.js") + "\n" + readAsset("ridomovie.user.js")
+                + "\n" + readAsset("tv-catalog.js") + "\n})();";
+        documentScript = WebViewCompat.addDocumentStartJavaScript(browser, script, WebPolicy.SCRIPT_ORIGINS);
+
+        ServiceWorkerController workers = ServiceWorkerController.getInstance();
+        workers.getServiceWorkerWebSettings().setAllowFileAccess(false);
+        workers.getServiceWorkerWebSettings().setAllowContentAccess(false);
+        workers.setServiceWorkerClient(AD_FILTER);
+        browser.setWebViewClient(new SiteClient());
+        browser.setWebChromeClient(new VideoClient());
+        return true;
+    }
+
+    private String readAsset(String name) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                getAssets().open(name), StandardCharsets.UTF_8))) {
+            StringBuilder text = new StringBuilder();
+            for (String line; (line = reader.readLine()) != null; ) text.append(line).append('\n');
+            return text.toString();
+        }
+    }
+
+    private static WebResourceResponse filterResource(WebResourceRequest request) {
+        if (!WebPolicy.blocksResource(request.getUrl().toString())) return null;
+        return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked by RidoTV",
+                Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    private final class SiteClient extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            String url = request.getUrl().toString();
+            if (!WebPolicy.allowsPage(url, request.isForMainFrame())) return true;
+            if (request.isForMainFrame() && WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME
+                    && WebPolicy.catalogTab(view.getUrl()) != WebPolicy.CatalogTab.HOME) {
+                catalogTransition.begin(url);
+            }
+            return false;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            if (request.isForMainFrame() && !WebPolicy.allowsPage(request.getUrl().toString(), true)) {
+                return new WebResourceResponse("text/plain", "UTF-8", 403, "Navigation blocked",
+                        Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+            }
+            return filterResource(request);
+        }
+
+        @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            if (WebPolicy.allowsPage(url, true)) retryUrl = url;
+            clearError();
+            catalogTransition.begin(url);
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView view, String url) {
+            catalogTransition.documentCommitted(url);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            catalogTransition.revealWhenDrawn(view, url);
+        }
+
+        @Override
+        public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+            if (request.isForMainFrame()) showError(getString(R.string.website_http_error, response.getStatusCode()), true);
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (request.isForMainFrame()) showError(getString(R.string.website_error), true);
+        }
+    }
+
+    private final class VideoClient extends WebChromeClient {
+        @Override
+        public void onProgressChanged(WebView view, int newProgress) {
+            catalogTransition.updateProgress(newProgress);
+        }
+
+        @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture,
+                                      android.os.Message resultMsg) {
+            return false;
+        }
+
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (fullscreenView != null) {
+                callback.onCustomViewHidden();
+                return;
+            }
+            clearFullscreenExitCover();
+            fullscreenView = view;
+            fullscreenCallback = callback;
+            browser.setVisibility(View.INVISIBLE);
+            root.addView(view, fillParent());
+            view.requestFocus();
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            hideSystemBars();
+        }
+
+        @Override
+        public void onHideCustomView() {
+            closeFullscreen();
+        }
+    }
+
+    private void showError(String message, boolean canRetry) {
+        if (nativeMovie != null) nativeMovie.stop("closed");
+        closeFullscreen();
+        clearFullscreenExitCover();
+        if (catalogTransition != null) catalogTransition.cancel();
+        if (errorPanel == null) {
+            errorPanel = new LinearLayout(this);
+            errorPanel.setOrientation(LinearLayout.VERTICAL);
+            errorPanel.setGravity(Gravity.CENTER);
+            errorPanel.setBackgroundColor(Color.rgb(16, 22, 27));
+            errorText = new TextView(this);
+            errorText.setTextSize(22);
+            errorText.setGravity(Gravity.CENTER);
+            errorPanel.addView(errorText);
+            retry = new Button(this);
+            retry.setText(R.string.retry);
+            retry.setOnClickListener(view -> {
+                clearError();
+                browser.loadUrl(retryUrl);
+            });
+            errorPanel.addView(retry);
+        }
+        errorText.setText(message);
+        retry.setVisibility(canRetry ? View.VISIBLE : View.GONE);
+        if (errorPanel.getParent() == null) root.addView(errorPanel, fillParent());
+        if (canRetry) retry.requestFocus();
+    }
+
+    private void clearError() {
+        if (errorPanel != null && errorPanel.getParent() == root) {
+            root.removeView(errorPanel);
+            browser.requestFocus();
+        }
+    }
+
+    private void closeFullscreen() {
+        if (fullscreenView == null) return;
+        root.removeView(fullscreenView);
+        fullscreenView = null;
+        WebChromeClient.CustomViewCallback callback = fullscreenCallback;
+        fullscreenCallback = null;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        browser.setVisibility(View.VISIBLE);
+        browser.requestFocus();
+        callback.onCustomViewHidden();
+        hideSystemBars();
+    }
+
+    private void fadeOutFullscreen() {
+        View cover = new View(this);
+        cover.setBackgroundColor(Color.rgb(8, 13, 16));
+        cover.setAlpha(0f);
+        cover.setClickable(true);
+        fullscreenExitCover = cover;
+        root.addView(cover, fillParent());
+        cover.animate().alpha(1f).setDuration(FULLSCREEN_FADE_TO_DARK_MS).withEndAction(() -> {
+            if (fullscreenExitCover != cover || browser == null) return;
+            if (nativeMovie != null) nativeMovie.stop("closed");
+            closeFullscreen();
+            sendMediaCommand("pause");
+            browser.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long requestId) {
+                    if (fullscreenExitCover != cover) return;
+                    cover.animate().alpha(0f).setDuration(FULLSCREEN_FADE_TO_PAGE_MS)
+                            .withEndAction(MainActivity.this::clearFullscreenExitCover).start();
+                }
+            });
+        }).start();
+    }
+
+    private void clearFullscreenExitCover() {
+        View cover = fullscreenExitCover;
+        if (cover == null) return;
+        fullscreenExitCover = null;
+        cover.animate().cancel();
+        root.removeView(cover);
+    }
+
+    private FrameLayout.LayoutParams fillParent() {
+        return new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideSystemBars() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        boolean nativePlayback = nativeMovie != null && nativeMovie.active();
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK &&
+                (nativePlayback || fullscreenView != null || fullscreenExitCover != null)) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled() && fullscreenExitCover == null) {
+                backFromPlayback();
+            }
+            return true;
+        }
+        if (nativePlayback && nativeMovie.handleKey(event)) return true;
+        if (browser != null && (errorPanel == null || errorPanel.getParent() == null)) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) {
+                KeyEvent enter = new KeyEvent(event.getDownTime(), event.getEventTime(), event.getAction(),
+                        KeyEvent.KEYCODE_ENTER, event.getRepeatCount(), event.getMetaState(), event.getDeviceId(),
+                        event.getScanCode(), event.getFlags(), event.getSource());
+                return super.dispatchKeyEvent(enter);
+            }
+            String command = switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "toggle";
+                case KeyEvent.KEYCODE_MEDIA_PLAY -> "play";
+                case KeyEvent.KEYCODE_MEDIA_PAUSE -> "pause";
+                case KeyEvent.KEYCODE_MEDIA_REWIND -> "rewind";
+                case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "forward";
+                default -> null;
+            };
+            if (command != null) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN) sendMediaCommand(command);
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void sendMediaCommand(String command) {
+        browser.evaluateJavascript("window.dispatchEvent(new Event('rido-tv-" + command + "'))", null);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (fullscreenExitCover != null) return;
+        if (fullscreenView != null || (nativeMovie != null && nativeMovie.active())) {
+            backFromPlayback();
+        } else if (browser != null) {
+            browser.evaluateJavascript("(() => { const dialog = document.querySelector("
+                    + "'.rido-tv-search-dialog[open], .rido-tv-player-dialog[open], .rido-tv-history-dialog[open]');"
+                    + " if (!dialog) return false;"
+                    + " if (dialog.matches('.rido-tv-player-dialog') && "
+                    + " !window.dispatchEvent(new Event('rido-tv-playback-back', {cancelable: true}))) return true;"
+                    + " if (dialog.dispatchEvent(new Event('cancel', {cancelable: true}))) dialog.close();"
+                    + " return true; })()", closed -> {
+                if (!"true".equals(closed) && !isFinishing() && !isDestroyed()) backFromPage();
+            });
+        } else {
+            backFromPage();
+        }
+    }
+
+    private void backFromPlayback() {
+        if (nativeMovie != null && nativeMovie.active()) {
+            if (!nativeMovie.dismissControls()) fadeOutFullscreen();
+            return;
+        }
+        browser.evaluateJavascript("window.dispatchEvent(new Event('rido-tv-playback-back', {cancelable: true}))", result -> {
+            if (fullscreenView != null && fullscreenExitCover == null && !"false".equals(result)) fadeOutFullscreen();
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private void backFromPage() {
+        if (browser != null && browser.canGoBack()) browser.goBack();
+        else super.onBackPressed();
+    }
+
+    @Override
+    protected void onPause() {
+        if (browser != null) {
+            if (nativeMovie != null && nativeMovie.active()) nativeMovie.pause();
+            else sendMediaCommand("pause");
+            browser.onPause();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (browser != null) browser.onResume();
+        hideSystemBars();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (browser != null) browser.saveState(state);
+    }
+
+    @Override
+    protected void onDestroy() {
+        closeFullscreen();
+        clearFullscreenExitCover();
+        if (catalogTransition != null) catalogTransition.cancel();
+        if (retry != null) retry.setOnClickListener(null);
+        if (documentScript != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            documentScript.remove();
+        }
+        if (introBridge != null) {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                WebViewCompat.removeWebMessageListener(browser, IntroBridge.NAME);
+                WebViewCompat.removeWebMessageListener(browser, WatchSyncBridge.NAME);
+                WebViewCompat.removeWebMessageListener(browser, NativeMoviePlayback.NAME);
+                WebViewCompat.removeWebMessageListener(browser, CatalogTransition.READY_BRIDGE);
+            }
+            introBridge.close();
+            watchSyncBridge.close();
+            nativeMovie.close();
+        }
+        if (browser != null) {
+            root.removeView(browser);
+            browser.destroy();
+            browser = null;
+        }
+        super.onDestroy();
+    }
+}

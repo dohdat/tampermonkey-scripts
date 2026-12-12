@@ -1,0 +1,801 @@
+const tvActivatedEvents = new WeakSet();
+const tvActivatedClick = event => tvActivatedEvents.has(event);
+const GM_xmlhttpRequest = installTvIntroBridge(window.ridoTvIntro);
+const tvWatchSync = installTvWatchSync(window.ridoTvWatchSync,
+    typeof tvWatchCapability === 'string' ? tvWatchCapability : '');
+const tvNativeMovie = installTvNativeMovie(window.ridoTvNativeMovie,
+    typeof tvWatchCapability === 'string' ? tvWatchCapability : '');
+
+function installTvNativeMovie(bridge, capability) {
+    if (!bridge || !capability) return null;
+    const send = bridge.postMessage.bind(bridge);
+    const encode = JSON.stringify.bind(JSON);
+    const decode = JSON.parse.bind(JSON);
+    let nextId = 0;
+    const pending = new Map();
+    bridge.onmessage = function receiveNativeVideo(event) {
+        let update;
+        try { update = decode(event.data); } catch { return; }
+        const listener = pending.get(update?.id);
+        if (!listener) return;
+        if (update.state === 'closed' || update.state === 'failed') pending.delete(update.id);
+        listener(update);
+    };
+
+    return (source, listener) => {
+        const id = ++nextId;
+        try {
+            pending.set(id, listener);
+            send(encode({ ...source, id, capability }));
+        } catch {
+            pending.delete(id);
+            return null;
+        }
+        return () => {
+            pending.delete(id);
+            send(encode({ id, capability, stop: true }));
+        };
+    };
+}
+
+function installTvWatchSync(bridge, capability) {
+    if (!bridge || !capability) return async () => ({ status: 204 });
+    const send = bridge.postMessage.bind(bridge);
+    const encode = JSON.stringify.bind(JSON);
+    const decode = JSON.parse.bind(JSON);
+    const pending = new Map();
+    let nextId = 0;
+    bridge.onmessage = function receiveWatchSync(event) {
+        let result;
+        try { result = decode(event.data); } catch { return; }
+        pending.get(result?.id)?.(result);
+    };
+
+    return (action, changes) => new Promise(resolve => {
+        const id = ++nextId;
+        const timer = action === 'sync' ? setTimeout(() => finish({ status: 0 }), 9000) : undefined;
+        pending.set(id, finish);
+        try { send(encode({ id, action, changes, capability })); }
+        catch { finish({ status: 0 }); }
+
+        function finish(result) {
+            clearTimeout(timer);
+            pending.delete(id);
+            resolve(result);
+        }
+    });
+}
+const tvPlaybackTransition = (() => {
+    const maxCoverMs = 14000;
+    const cleanupMs = 850;
+    const exitFallbackMs = 480;
+    const closingClass = 'rido-tv-player-dialog--closing';
+    let cover;
+
+    function cancel(wrapper) {
+        if (!cover || (wrapper && wrapper !== cover.wrapper)) return;
+        clearTimeout(cover.timer);
+        cover.element.remove();
+        cover = undefined;
+    }
+
+    function reveal(wrapper) {
+        if (!cover || wrapper !== cover.wrapper || cover.revealing) return;
+        cover.revealing = true;
+        clearTimeout(cover.timer);
+        cover.element.classList.add('rido-tv-playback-cover--revealing');
+        cover.timer = setTimeout(() => cancel(wrapper), cleanupMs);
+    }
+
+    function setTitle(wrapper, { title = '', detail = '' } = {}) {
+        if (cover?.wrapper !== wrapper) return;
+        cover.title.textContent = title;
+        cover.detail.textContent = detail;
+    }
+
+    function start(wrapper, metadata) {
+        cancel();
+        function part(tag, name) {
+            const node = document.createElement(tag);
+            node.className = 'rido-tv-playback-' + name;
+            node.dataset.testSkedpal = node.className;
+            return node;
+        }
+        const element = part('div', 'cover');
+        const info = part('div', 'info');
+        const title = part('div', 'title');
+        const detail = part('div', 'detail');
+        const status = part('div', 'status');
+        status.setAttribute('role', 'status');
+        status.textContent = 'Loading video…';
+        info.append(title, detail, status);
+        element.append(info);
+        wrapper.append(element);
+        cover = { wrapper, element, title, detail, timer: setTimeout(() => reveal(wrapper), maxCoverMs) };
+        setTitle(wrapper, metadata);
+    }
+
+    function afterFirstFrame(video, signal, report) {
+        if (signal.aborted) return;
+        if (!video.requestVideoFrameCallback) {
+            report();
+            return;
+        }
+        const frame = video.requestVideoFrameCallback(finish);
+        const timeout = setTimeout(finish, 500);
+        signal.addEventListener('abort', cleanup, { once: true });
+
+        function cleanup() {
+            clearTimeout(timeout);
+            video.cancelVideoFrameCallback(frame);
+            signal.removeEventListener('abort', cleanup);
+        }
+
+        function finish() {
+            cleanup();
+            report();
+        }
+    }
+
+    function dismiss(dialog) {
+        if (!dialog.open || dialog.classList.contains(closingClass)) return;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            dialog.close();
+            return;
+        }
+
+        const exit = new AbortController();
+        const timer = setTimeout(finish, exitFallbackMs);
+        dialog.addEventListener('animationend', onAnimationEnd, { signal: exit.signal });
+        dialog.addEventListener('close', cleanup, { signal: exit.signal, once: true });
+        dialog.style.setProperty('--rido-tv-player-exit-opacity', getComputedStyle(dialog).opacity);
+        dialog.classList.add(closingClass);
+
+        function onAnimationEnd(event) {
+            if (event.target === dialog && !event.pseudoElement && event.animationName === 'rido-tv-player-out') finish();
+        }
+
+        function cleanup() {
+            clearTimeout(timer);
+            exit.abort();
+        }
+
+        function finish() {
+            cleanup();
+            if (dialog.open) dialog.close();
+        }
+    }
+
+    return { start, setTitle, reveal, cancel, afterFirstFrame, dismiss };
+})();
+
+function installTvIntroBridge(bridge) {
+    if (!bridge) return undefined;
+    const pending = new Map();
+    let nextId = 0;
+    bridge.onmessage = function onIntroReply(event) {
+        let response;
+        try { response = JSON.parse(event.data); } catch { return; }
+        const callbacks = pending.get(response?.id);
+        if (!callbacks) return;
+        pending.delete(response.id);
+        if (response.status === 0) callbacks.onerror?.();
+        else callbacks.onload?.(response);
+    };
+    return function requestIntro(options) {
+        const url = new URL(options.url);
+        if (options.method !== 'GET' || url.origin !== 'https://api.introdb.app' || url.pathname !== '/segments') {
+            throw new TypeError('Unsupported IntroDB request');
+        }
+        const id = ++nextId;
+        const query = url.searchParams;
+        pending.set(id, options);
+        try {
+            bridge.postMessage(JSON.stringify({
+                id,
+                imdb: query.get('imdb_id'),
+                movie: query.get('is_movie') === 'true',
+                season: query.get('season') || '',
+                episode: query.get('episode') || ''
+            }));
+        } catch (error) {
+            pending.delete(id);
+            throw error;
+        }
+        return { abort() { if (pending.delete(id)) options.onabort?.(); } };
+    };
+}
+
+(() => {
+    const PLAYERS = new Set(['https://closeload.top', 'https://ridorapid.closeload.top']);
+    const SITES = new Set(['https://ridomovie.to', 'https://www.ridomovie.to']);
+    const embedded = PLAYERS.has(location.origin);
+    if (!embedded && window.parent !== window) return;
+    const lifetime = new AbortController();
+    const listener = { signal: lifetime.signal };
+    const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const buttons = '[role="button"], [data-action], #player-cover, .jw-display-icon-display';
+    const focusable = 'a[href], button, input:not([type="hidden"]), select, textarea, ' + buttons +
+        ', [tabindex]:not([tabindex="-1"]), #player-container iframe, .tm-rido-mobile-player-container iframe';
+    const messageType = 'rido-tv-controls';
+    const mediaCommands = ['toggle', 'play', 'pause', 'rewind', 'forward'];
+    const seekSeconds = 10;
+    const seekFeedbackMs = 1250;
+    const seekCommitMs = 220;
+    const controlsVisibleMs = 5000;
+    const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid, .rido-tv-hero';
+    const historyActions = '#tm-history :is(.tm-remove, .tm-clear), .rido-tv-history-dialog button';
+    const reducedMotion = !embedded && matchMedia('(prefers-reduced-motion: reduce)');
+    const gridRowTolerance = 8;
+    let catalogFocus;
+    let fullscreenObserver;
+    let fullscreenFrame;
+    let controlsTimer;
+    let browsingPlayerControls = false;
+    let playerControlsOpen = false;
+    let reportedControlsOpen = false;
+    let controlsFrame;
+    let controlsParentOrigin;
+    let playerTitle = '';
+    let seekFeedback;
+    let seekTimer;
+    let seekCommitTimer;
+    let pendingSeek;
+
+    function visibleBounds(element) {
+        if (element.matches(':disabled, [aria-disabled="true"], .tm-rido-preloaded-frame') ||
+            element.closest('[hidden], [inert], [aria-hidden="true"]')) return null;
+        const bounds = element.getBoundingClientRect();
+        if (!bounds.width || !bounds.height || getComputedStyle(element).visibility !== 'visible') return null;
+        return bounds;
+    }
+
+    function focusControl(element, reveal = true) {
+        if (!element.matches('a[href], button, input, select, textarea, iframe, [tabindex]')) {
+            element.tabIndex = -1;
+            element.dataset.testSkedpal ||= 'rido-tv-remote-control';
+        }
+        element.focus({ preventScroll: true });
+        const inCatalog = !embedded && element.closest('.rido-tv-main');
+        if (inCatalog) catalogFocus = element;
+        if (reveal) {
+            const behavior = inCatalog && !reducedMotion.matches ? 'smooth' : 'instant';
+            element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
+        }
+        if (element.tagName === 'IFRAME') {
+            sendFrameCommand(element, 'focus');
+        }
+    }
+
+    function initialControl(scope, candidates) {
+        const preferred = scope.querySelectorAll(embedded
+            ? '.jw-display-icon-display, .jw-icon-playback'
+            : '[data-rido-tv-entry], #player-cover[data-action], .tm-card[href]');
+        return [...preferred].find(element => candidates.some(candidate => candidate.element === element)) ||
+            candidates.find(({ bounds }) => bounds.bottom > 0 && bounds.top < innerHeight)?.element;
+    }
+
+    function chooseControl(candidates, origin, dx, dy) {
+        const x = origin.left + origin.width / 2;
+        const y = origin.top + origin.height / 2;
+        let best;
+        let bestScore = Infinity;
+        for (const { element, bounds } of candidates) {
+            const moveX = bounds.left + bounds.width / 2 - x;
+            const moveY = bounds.top + bounds.height / 2 - y;
+            const forward = dx * moveX + dy * moveY;
+            if (forward < 2) continue;
+            const sideways = Math.abs(dy * moveX + dx * moveY);
+            const gap = dx ? Math.max(0, origin.top - bounds.bottom, bounds.top - origin.bottom)
+                : Math.max(0, origin.left - bounds.right, bounds.left - origin.right);
+            const score = forward + sideways * 1.5 + gap * 3;
+            if (score < bestScore) {
+                best = element;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    function controlScope() {
+        return document.fullscreenElement || document.querySelector('dialog[open]') || document;
+    }
+
+    function controls(scope) {
+        const result = [];
+        for (const element of scope.querySelectorAll(focusable)) {
+            if (element.matches('[data-action]') && element.closest('a[href], button') !== null &&
+                !element.matches('a[href], button')) continue;
+            const bounds = visibleBounds(element);
+            if (bounds) result.push({ element, bounds });
+        }
+        return result;
+    }
+
+    function activate(element) {
+        if (element.tagName === 'IFRAME') {
+            sendFrameCommand(element, 'focus');
+            return;
+        }
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window });
+        tvActivatedEvents.add(click);
+        try { element.dispatchEvent(click); } finally { tvActivatedEvents.delete(click); }
+    }
+
+    function reportControls(open) {
+        if (reportedControlsOpen === open) return;
+        const origin = controlsParentOrigin || (document.referrer && new URL(document.referrer).origin);
+        if (!SITES.has(origin)) return;
+        reportedControlsOpen = open;
+        window.parent.postMessage({ type: messageType, controlsOpen: open }, origin);
+    }
+
+    function revealPlayerControls() {
+        const player = document.querySelector('.jwplayer');
+        if (!player) return;
+        player.dataset.testSkedpal ||= 'rido-tv-player';
+        player.classList.add('rido-tv-player-managed', 'rido-tv-remote');
+        const toolbar = player.querySelector?.('.jw-controlbar');
+        if (toolbar && playerTitle) {
+            let label = toolbar.querySelector('.rido-tv-player-title');
+            if (!label) {
+                label = document.createElement('div');
+                label.className = 'rido-tv-player-title';
+                label.dataset.testSkedpal = 'rido-tv-player-title';
+                toolbar.prepend(label);
+            }
+            if (label.textContent !== playerTitle) label.textContent = playerTitle;
+        }
+        playerControlsOpen = true;
+        reportControls(true);
+        clearTimeout(controlsTimer);
+        controlsTimer = setTimeout(function hidePlayerControls() {
+            if (!visiblePlayerMenu()) hidePlaybackOverlay(player);
+        }, controlsVisibleMs);
+    }
+
+    function hidePlaybackOverlay(player = document.querySelector('.jwplayer')) {
+        playerControlsOpen = false;
+        player?.classList.remove('rido-tv-remote');
+        clearTimeout(controlsTimer);
+        clearTimeout(seekTimer);
+        clearSeekFeedback();
+        leavePlayerControls(player);
+        reportControls(false);
+    }
+
+    function visiblePlayerMenu() {
+        const menu = document.querySelector('.jw-settings-menu');
+        return menu && visibleBounds(menu) ? menu : null;
+    }
+
+    function leavePlayerControls(player = document.querySelector('.jwplayer')) {
+        browsingPlayerControls = false;
+        player?.classList.remove('rido-tv-toolbar-focus');
+        const active = document.activeElement;
+        if (active?.closest('.jw-controlbar, .jw-settings-menu, .tm-rido-next-up, .jw-slider-time')) active.blur();
+    }
+
+    function openTimeline() {
+        if (browsingPlayerControls) leavePlayerControls();
+        revealPlayerControls();
+        const timeline = document.querySelector('.jw-controlbar .jw-slider-time');
+        if (timeline && timeline !== document.activeElement && visibleBounds(timeline)) focusControl(timeline, false);
+    }
+
+    function moveWithinPlayerToolbar(active, [horizontal, vertical]) {
+        const row = active?.closest('.jw-controlbar .jw-button-container');
+        if (!row) return false;
+        if (vertical < 0) {
+            const prompt = [...document.querySelectorAll('.tm-rido-next-up button')].find(visibleBounds);
+            if (prompt) focusControl(prompt, false);
+            else openTimeline();
+        } else if (horizontal) {
+            const buttons = [...row.querySelectorAll(':scope > :is([role="button"], button)')]
+                .map(element => ({ element, bounds: visibleBounds(element) })).filter(item => item.bounds)
+                .sort((a, b) => a.bounds.left - b.bounds.left).map(item => item.element);
+            const next = buttons[buttons.indexOf(active) + horizontal];
+            if (next) focusControl(next, false);
+        }
+        return true;
+    }
+
+    function moveFocus(active, direction) {
+        const menu = embedded && visiblePlayerMenu();
+        const scope = menu || controlScope();
+        if (embedded) revealPlayerControls();
+        if (embedded && !menu && browsingPlayerControls && moveWithinPlayerToolbar(active, direction)) return true;
+        if (!embedded && active && scope === document) {
+            const neighbor = historyNeighbor(active, direction) || catalogNeighbor(active, direction);
+            if (neighbor) {
+                if (neighbor !== active) focusControl(neighbor);
+                return true;
+            }
+        }
+        const candidates = controls(scope);
+        const bounds = active && scope.contains(active) && visibleBounds(active);
+        const next = bounds ? chooseControl(candidates.filter(({ element }) => element !== active), bounds, ...direction)
+            : menu ? candidates[0]?.element : initialControl(scope, candidates);
+        if (!next) return Boolean(menu);
+        focusControl(next);
+        return true;
+    }
+
+    function historyNeighbor(active, [horizontal, vertical]) {
+        const history = active.closest('#tm-history');
+        if (!history) return null;
+        if (active.matches('.tm-clear') && vertical > 0) {
+            return [...history.querySelectorAll('.tm-card')].find(visibleBounds);
+        }
+        const tile = active.closest('.tm-item');
+        if (!tile) return null;
+        if (active.matches('.tm-card') && vertical < 0) return tile.querySelector('.tm-remove');
+        if (!active.matches('.tm-remove')) return null;
+        if (vertical) return vertical < 0 ? history.querySelector('.tm-clear') : tile.querySelector('.tm-card');
+        const actions = [...history.querySelectorAll('.tm-remove')].filter(visibleBounds);
+        return actions[actions.indexOf(active) + horizontal] || active;
+    }
+
+    function catalogNeighbor(active, [step, vertical]) {
+        const rail = document.querySelector('.rido-tv-rail');
+        if (!rail) return null;
+        if (rail.contains(active)) {
+            if (vertical) {
+                const items = [...rail.querySelectorAll('[data-rido-tv-nav]')];
+                return items[items.indexOf(active) + vertical] || active;
+            }
+            if (step < 0) return active;
+            const main = document.querySelector('.rido-tv-main');
+            if (catalogFocus?.isConnected && visibleBounds(catalogFocus)) return catalogFocus;
+            const targets = [...main.querySelectorAll(focusable)].filter(visibleBounds);
+            return targets.find(target => target.matches('[data-rido-tv-entry], #player-cover[data-action]')) || targets[0];
+        }
+        const row = active.closest(browseGroups);
+        if (!row || !active.matches('a[href]')) return null;
+        const cards = [...row.querySelectorAll('a[href]')];
+        const index = cards.indexOf(active);
+        if (index < 0) return null;
+        const grid = row.dataset.ridoTvRow === 'grid' || Boolean(row.closest('#tm-favorites:target'));
+        const bounds = visibleBounds(active);
+        if (!bounds) return null;
+        if (vertical) {
+            if (grid) {
+                const nextInGrid = gridNeighbor(cards, bounds, vertical);
+                if (nextInGrid) return nextInGrid;
+            }
+            return adjacentBrowseGroup(row, bounds, vertical);
+        }
+        for (let neighbor = index + step; cards[neighbor]; neighbor += step) {
+            const next = cards[neighbor];
+            const nextBounds = visibleBounds(next);
+            if (!nextBounds) continue;
+            if (!grid || Math.abs(nextBounds.top - bounds.top) < gridRowTolerance) return next;
+            break;
+        }
+        if (step < 0) return rail.querySelector('[aria-current="page"]') || rail.querySelector('a[href]');
+        return active;
+    }
+
+    function gridNeighbor(cards, origin, direction) {
+        let nearestRow = Infinity;
+        let bestColumn = Infinity;
+        let best;
+        const center = origin.left + origin.width / 2;
+        for (const card of cards) {
+            const bounds = visibleBounds(card);
+            if (!bounds) continue;
+            const gap = direction * (bounds.top - origin.top);
+            if (gap < gridRowTolerance || gap > nearestRow + gridRowTolerance) continue;
+            const column = Math.abs(bounds.left + bounds.width / 2 - center);
+            if (gap < nearestRow - gridRowTolerance || column < bestColumn) {
+                best = card;
+                bestColumn = column;
+            }
+            nearestRow = Math.min(nearestRow, gap);
+        }
+        return best;
+    }
+
+    function adjacentBrowseGroup(row, origin, direction) {
+        const top = row.getBoundingClientRect().top;
+        let nearest;
+        let distance = Infinity;
+        for (const group of row.closest('.rido-tv-main').querySelectorAll(browseGroups)) {
+            const bounds = visibleBounds(group);
+            const gap = bounds && (bounds.top - top) * direction;
+            if (!gap || gap <= 0 || gap >= distance) continue;
+            const candidates = [...group.querySelectorAll('a[href]')].map(element => ({ element, bounds: visibleBounds(element) }))
+                .filter(card => card.bounds && card.bounds.right > bounds.left && card.bounds.left < bounds.right);
+            const next = chooseControl(candidates, origin, 0, direction);
+            if (!next) continue;
+            nearest = next;
+            distance = gap;
+        }
+        return nearest;
+    }
+
+    function onRemoteKey(event) {
+        if (!event.isTrusted || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+        if (document.documentElement?.hasAttribute('data-rido-tv-loading')) return;
+        const active = document.activeElement?.closest(focusable);
+        const editing = active?.matches('input:not([type="button"]), textarea, select, [contenteditable="true"]');
+        const direction = directions[event.key];
+        const menu = embedded && visiblePlayerMenu();
+        if (embedded && !editing && !menu && !browsingPlayerControls && event.key === 'ArrowUp' &&
+            document.querySelector('.jwplayer')) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            openTimeline();
+            return;
+        }
+        const searchDialog = editing && event.key === 'ArrowDown' && active.closest('.rido-tv-search-dialog');
+        const searchResult = searchDialog && [...searchDialog.querySelectorAll('#menuSearchDropdown a[href]')].find(visibleBounds);
+        if (searchResult) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            focusControl(searchResult);
+            return;
+        }
+        if (!editing && direction?.[0] && !menu && !browsingPlayerControls && seekFromRemote(direction[0], active)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        if (embedded && !editing && !menu && event.key === 'ArrowDown' &&
+            (!browsingPlayerControls || active?.closest('.tm-rido-next-up')) && openPlayerControls()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        if (direction && !editing && moveFocus(active, direction)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        if (event.key !== 'Enter' || editing || event.repeat) return;
+        if (!embedded && active?.matches('a[href], button, input, textarea, select') &&
+            !active.matches(historyActions)) return;
+        if (embedded) {
+            const video = document.querySelector('video');
+            if (!browsingPlayerControls && !menu && !active?.closest('.tm-rido-next-up') &&
+                video?.readyState >= 1 && !video.closest('.jw-flag-ads, .jw-state-error')) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (playerControlsOpen) {
+                    commitSeek();
+                    revealPlayerControls();
+                    handleMedia('toggle', true);
+                } else openTimeline();
+                return;
+            }
+            revealPlayerControls();
+        }
+        const scope = menu || controlScope();
+        const target = active && scope.contains(active) ? active : initialControl(scope, controls(scope));
+        if (!target) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        activate(target);
+        if (menu && target.matches('.jw-settings-close') && !visiblePlayerMenu()) openPlayerControls();
+    }
+
+    function sendFrameCommand(frame, command) {
+        if (!frame?.contentWindow || frame.classList.contains('tm-rido-preloaded-frame')) return false;
+        try {
+            const origin = new URL(frame.src, location.href).origin;
+            if (!PLAYERS.has(origin)) return false;
+            frame.contentWindow.postMessage({ type: messageType, command }, origin);
+            return true;
+        } catch { /* The page provided an invalid frame URL. */ }
+        return false;
+    }
+
+    function seekFromRemote(direction, active) {
+        const command = direction < 0 ? 'rewind' : 'forward';
+        if (embedded) return handleMedia(command);
+        const frame = fullscreenSurface()?.querySelector(activePlayerFrameSelector) ||
+            (active?.matches(activePlayerFrameSelector) ? active : null);
+        return sendFrameCommand(frame, command);
+    }
+
+    function openPlayerControls() {
+        const playback = document.querySelector('.jw-controlbar .jw-icon-playback');
+        if (!playback) return false;
+        revealPlayerControls();
+        if (!visibleBounds(playback)) return false;
+        browsingPlayerControls = true;
+        document.querySelector('.jwplayer')?.classList.add('rido-tv-toolbar-focus');
+        focusControl(playback, false);
+        return true;
+    }
+
+    function clearSeekFeedback() {
+        seekFeedback?.remove();
+        seekFeedback = undefined;
+    }
+
+    function formatSeekTime(seconds) {
+        const total = Math.floor(seconds);
+        const minutes = Math.floor(total / 60);
+        const clock = String(minutes % 60).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+        return minutes >= 60 ? Math.floor(minutes / 60) + ':' + clock : clock;
+    }
+
+    function showSeekFeedback(player, target, duration, offset) {
+        if (!player) return;
+        const surface = player.querySelector?.('.jw-controlbar') || player;
+        if (seekFeedback?.parentElement !== surface) {
+            clearSeekFeedback();
+            seekFeedback = document.createElement('div');
+            seekFeedback.className = 'rido-tv-seek-feedback';
+            seekFeedback.dataset.testSkedpal = 'rido-tv-seek-feedback';
+            seekFeedback.setAttribute('role', 'status');
+            surface.append(seekFeedback);
+        }
+        seekFeedback.style.setProperty('--rido-seek-position', (target / duration * 100) + '%');
+        seekFeedback.textContent = formatSeekTime(target) + ' · ' + (offset < 0 ? '−' : '+') + Math.round(Math.abs(offset)) + ' s';
+        clearTimeout(seekTimer);
+        seekTimer = setTimeout(clearSeekFeedback, seekFeedbackMs);
+    }
+
+    function commitSeek() {
+        clearTimeout(seekCommitTimer);
+        if (!pendingSeek) return;
+        const { video, target } = pendingSeek;
+        pendingSeek = undefined;
+        if (document.querySelector('video') === video) video.currentTime = target;
+    }
+
+    function handleMedia(command, contentOnly = false) {
+        const video = document.querySelector('video');
+        if (!video || (contentOnly && (video.readyState < 1 || video.closest('.jw-flag-ads, .jw-state-error')))) return false;
+        if (command === 'toggle') command = video.paused ? 'play' : 'pause';
+        if (command === 'play') video.play().catch(() => {});
+        if (command === 'pause') video.pause();
+        if (command === 'rewind' || command === 'forward') {
+            const player = video.closest('.jwplayer');
+            if (player?.classList.contains('jw-flag-ads') || video.readyState < 1 ||
+                !Number.isFinite(video.duration) || video.duration <= 0) return false;
+            const step = command === 'rewind' ? -seekSeconds : seekSeconds;
+            const current = pendingSeek?.video === video ? pendingSeek.target : video.currentTime;
+            const target = Math.min(video.duration, Math.max(0, current + step));
+            if (target !== current) {
+                const start = pendingSeek?.video === video ? pendingSeek.start : current;
+                pendingSeek = { video, start, target };
+                clearTimeout(seekCommitTimer);
+                seekCommitTimer = setTimeout(commitSeek, seekCommitMs);
+                if (browsingPlayerControls) revealPlayerControls();
+                else openTimeline();
+                showSeekFeedback(player, target, video.duration, target - start);
+            }
+        }
+        return true;
+    }
+
+    function onParentCommand(event) {
+        if (window.parent === window || event.source !== window.parent || !SITES.has(event.origin)) return;
+        controlsParentOrigin = event.origin;
+        if (event.data?.type === 'tm-rido-episode-navigation') {
+            const title = event.data.watch?.title;
+            if (typeof title === 'string') playerTitle = title.slice(0, 160);
+            return;
+        }
+        if (event.data?.type !== messageType) return;
+        if (event.data.command === 'focus') {
+            document.querySelector('.jwplayer')?.classList.add('rido-tv-player-managed');
+        } else if (event.data.command === 'back') {
+            const menu = visiblePlayerMenu();
+            if (menu) {
+                const close = menu.querySelector('.jw-settings-close');
+                if (close) activate(close);
+                openPlayerControls();
+            } else {
+                commitSeek();
+                hidePlaybackOverlay();
+            }
+        } else if (mediaCommands.includes(event.data.command)) {
+            handleMedia(event.data.command);
+        }
+    }
+
+    const activePlayerFrameSelector =
+        ':is(#player-container, .tm-rido-mobile-player-container) iframe[src]:not(.tm-rido-preloaded-frame)';
+
+    function onMediaCommand(event) {
+        const command = event.type.slice('rido-tv-'.length);
+        const frame = controlScope().querySelector(activePlayerFrameSelector);
+        if (frame) sendFrameCommand(frame, command);
+        else handleMedia(command);
+    }
+
+    function fullscreenSurface() {
+        return document.fullscreenElement || document.querySelector('dialog.rido-tv-player-dialog[open]');
+    }
+
+    function onPlaybackControlsState(event) {
+        if (event.data?.type !== messageType || typeof event.data.controlsOpen !== 'boolean') return;
+        const frame = fullscreenSurface()?.querySelector(activePlayerFrameSelector);
+        if (!frame || frame.contentWindow !== event.source || !PLAYERS.has(event.origin) ||
+            new URL(frame.src).origin !== event.origin) return;
+        controlsFrame = event.data.controlsOpen ? frame : undefined;
+    }
+
+    function onPlaybackBack(event) {
+        const frame = fullscreenSurface()?.querySelector(activePlayerFrameSelector);
+        if (frame && frame === controlsFrame && sendFrameCommand(frame, 'back')) event.preventDefault();
+    }
+
+    function focusFullscreenFrame() {
+        const frame = fullscreenSurface()?.querySelector('iframe[src]:not(.tm-rido-preloaded-frame)');
+        if (frame === fullscreenFrame) return;
+        fullscreenFrame = frame;
+        if (frame) focusControl(frame, false);
+    }
+
+    function onPlayerFrameLoad(event) {
+        if (event.target === fullscreenFrame) sendFrameCommand(fullscreenFrame, 'focus');
+        else if (event.target.tagName === 'IFRAME' && fullscreenSurface()?.contains(event.target)) onFullscreenChange();
+    }
+
+    function onFullscreenChange() {
+        fullscreenObserver?.disconnect();
+        focusFullscreenFrame();
+        const surface = fullscreenSurface();
+        if (surface) {
+            fullscreenObserver ??= new MutationObserver(focusFullscreenFrame);
+            fullscreenObserver.observe(surface,
+                { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        }
+    }
+
+    function onDialogClose(event) {
+        if (event.target.matches?.('.rido-tv-player-dialog')) onFullscreenChange();
+    }
+
+    function onPlaybackStarted(event) {
+        if (event.target.tagName === 'VIDEO') event.target.closest('.jwplayer')?.classList.add('rido-tv-player-managed');
+    }
+
+    function setupRemoteStyles() {
+        const style = document.createElement('style');
+        style.dataset.testSkedpal = 'rido-tv-focus-style';
+        style.textContent = `
+            :focus-visible, [data-test-skedpal="rido-tv-remote-control"]:focus {
+                outline: 3px solid #72dbc9 !important;
+                outline-offset: 3px !important;
+            }
+            ins.adsbygoogle, [id^="google_ads_iframe_"] { display: none !important; }
+        `;
+        if (embedded) style.textContent += ridoTvPlayerStyles;
+        (document.head || document.documentElement).append(style);
+    }
+
+    function onPageHide(event) {
+        if (!event.persisted) {
+            fullscreenObserver?.disconnect();
+            clearTimeout(controlsTimer);
+            clearTimeout(seekTimer);
+            clearTimeout(seekCommitTimer);
+            pendingSeek = undefined;
+            clearSeekFeedback();
+            tvPlaybackTransition.cancel();
+            lifetime.abort();
+        }
+    }
+
+    document.addEventListener('keydown', onRemoteKey, { ...listener, capture: true });
+    if (embedded) {
+        window.addEventListener('message', onParentCommand, listener);
+        document.addEventListener('playing', onPlaybackStarted, { ...listener, capture: true });
+    }
+    else {
+        window.addEventListener('message', onPlaybackControlsState, listener);
+        window.addEventListener('rido-tv-playback-back', onPlaybackBack, listener);
+        document.addEventListener('load', onPlayerFrameLoad, { ...listener, capture: true });
+        document.addEventListener('fullscreenchange', onFullscreenChange, listener);
+        document.addEventListener('close', onDialogClose, { ...listener, capture: true });
+    }
+    for (const command of mediaCommands) window.addEventListener('rido-tv-' + command, onMediaCommand, listener);
+    document.addEventListener('DOMContentLoaded', setupRemoteStyles, { ...listener, once: true });
+    window.addEventListener('pagehide', onPageHide, listener);
+})();

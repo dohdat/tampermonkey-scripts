@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+}
+
+def userscript = layout.projectDirectory.file('../ridomovie.user.js')
+def bundleUserscript = tasks.register('bundleUserscript', Sync) {
+    from(userscript)
+    into(layout.buildDirectory.dir('generated/userscript'))
+}
+
+android {
+    namespace 'io.github.dohdat.ridotv'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.dohdat.ridotv'
+        minSdk 26
+        targetSdk 35
+        versionCode 20
+        versionName '1.4.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/userscript'))
+}
+
+tasks.named('preBuild') {
+    dependsOn(bundleUserscript)
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.media3:media3-exoplayer:1.7.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.7.1'
+    implementation 'androidx.media3:media3-datasource-okhttp:1.7.1'
+    implementation 'androidx.media3:media3-ui:1.7.1'
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -1,0 +1,476 @@
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const source = readFileSync(require.resolve('./src/main/assets/tv-controls.js'), 'utf8');
+
+function setup(origin = 'https://ridomovie.to', options = {}) {
+    const handlers = new Map();
+    const sent = [];
+    const timers = new Map();
+    const bridge = { postMessage: data => sent.push(JSON.parse(data)) };
+    const nativeBridge = { postMessage: data => sent.push(JSON.parse(data)) };
+    const window = { ridoTvIntro: bridge, ridoTvNativeMovie: nativeBridge,
+        addEventListener(type, callback) { handlers.set('window:' + type, callback); } };
+    window.parent = window;
+    const document = {
+        activeElement: null,
+        fullscreenElement: null,
+        contains(element) { return element === this.activeElement; },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: (type, callback) => handlers.set(type, callback)
+    };
+    const context = {
+        window, document, location: { origin, href: origin + '/' }, URL, AbortController, MouseEvent: class {},
+        tvWatchCapability: 'mock-native-capability',
+        getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }),
+        matchMedia: () => ({ matches: options.reducedMotion ?? false }),
+        setTimeout(callback, delay) { timers.set(callback, delay); return callback; },
+        clearTimeout(callback) { timers.delete(callback); }
+    };
+    const { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie } = vm.runInNewContext(
+        `${source}\n({ request: GM_xmlhttpRequest, tvActivatedClick, tvPlaybackTransition, tvNativeMovie })`, context);
+    return { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, nativeBridge, sent, bridge, handlers, document, timers };
+}
+
+test('native movie bridge routes playback updates to their session and drops updates after cancellation', () => {
+    const { tvNativeMovie, nativeBridge, sent } = setup();
+    const updates = [];
+    const cancel = tvNativeMovie({ url: 'https://srv9.cdnimages1740.shop/manifest', seconds: 17 }, data => updates.push(data.state));
+    const [start] = sent;
+    assert.equal(start.seconds, 17);
+    assert.equal(start.capability, 'mock-native-capability');
+    const receive = (id, state) => nativeBridge.onmessage({ data: JSON.stringify({ id, state }) });
+    receive(start.id + 1, 'started');
+    receive(start.id, 'started');
+    receive(start.id, 'position');
+    cancel();
+    receive(start.id, 'closed');
+    assert.deepEqual(updates, ['started', 'position']);
+    assert.equal(sent[1].id, start.id);
+    assert.equal(sent[1].stop, true);
+});
+
+function element() {
+    const classes = new Set();
+    return {
+        dataset: {}, attributes: {}, children: [], classes, style: { setProperty() {} },
+        classList: { add: (...names) => names.forEach(name => classes.add(name)), contains: name => classes.has(name), remove: name => classes.delete(name) },
+        setAttribute(name, value) { this.attributes[name] = value; },
+        append(...nodes) {
+            for (const node of nodes) node.parentElement = this;
+            this.children.push(...nodes);
+        },
+        remove() { this.removed = true; }
+    };
+}
+
+function remotePress(handlers, key) {
+    let handled = false;
+    handlers.get('keydown')({ key, isTrusted: true, preventDefault() { handled = true; }, stopImmediatePropagation() {} });
+    return handled;
+}
+
+test('player cover waits for its own frame, then fades and clears its timer on close', () => {
+    const { tvPlaybackTransition, timers, document } = setup();
+    document.createElement = element;
+    const wrapper = element();
+    tvPlaybackTransition.start(wrapper, { title: 'A show', detail: 'Season 1 · Episode 2' });
+    const [cover] = wrapper.children;
+    const [title, detail, status] = cover.children[0].children;
+    assert.equal(title.textContent, 'A show');
+    assert.equal(detail.textContent, 'Season 1 · Episode 2');
+    assert.equal(status.attributes.role, 'status');
+    assert.match(status.textContent, /^Loading video/);
+    tvPlaybackTransition.setTitle({}, { title: 'Stale response' });
+    assert.equal(title.textContent, 'A show');
+    tvPlaybackTransition.setTitle(wrapper, { title: 'The show' });
+    assert.equal(title.textContent, 'The show');
+    assert.equal(detail.textContent, '');
+    const [coverWait] = timers.values();
+    assert.equal(coverWait, 14000);
+    tvPlaybackTransition.reveal({});
+    assert.equal(cover.classes.size, 0);
+    tvPlaybackTransition.reveal(wrapper);
+    assert.ok(cover.classes.has('rido-tv-playback-cover--revealing'));
+    assert.deepEqual([...timers.values()], [850]);
+    tvPlaybackTransition.cancel(wrapper);
+    assert.equal(cover.removed, true);
+    assert.equal(timers.size, 0);
+});
+
+test('Back is handed to the active player only when its controls are open', () => {
+    const { handlers, document } = setup();
+    const commands = [];
+    const frame = { src: 'https://closeload.top/embed', classList: element().classList,
+        contentWindow: { postMessage: data => commands.push(data.command) } };
+    document.querySelector = selector => selector.includes('dialog.rido-tv-player-dialog') ? { querySelector: () => frame } : null;
+    const onMessage = handlers.get('window:message');
+    const back = () => {
+        const event = new Event('rido-tv-playback-back', { cancelable: true });
+        handlers.get('window:rido-tv-playback-back')(event);
+        return event.defaultPrevented;
+    };
+    const state = (source, controlsOpen) => onMessage({ source, origin: 'https://closeload.top',
+        data: { type: 'rido-tv-controls', controlsOpen } });
+    state({}, true);
+    assert.equal(back(), false);
+    state(frame.contentWindow, true);
+    assert.equal(back(), true);
+    assert.deepEqual(commands, ['back']);
+    state(frame.contentWindow, false);
+    assert.equal(back(), false);
+});
+
+function playerDialog() {
+    return Object.assign(new EventTarget(), element(), {
+        open: true,
+        style: { setProperty() {} },
+        close() {
+            this.open = false;
+            this.dispatchEvent(new Event('close'));
+        }
+    });
+}
+
+test('Back keeps the player open until its exit animation ends and ignores repeat presses', () => {
+    const { tvPlaybackTransition, timers } = setup();
+    const dialog = playerDialog();
+    tvPlaybackTransition.dismiss(dialog);
+    tvPlaybackTransition.dismiss(dialog);
+    assert.equal(dialog.open, true);
+    assert.ok(dialog.classes.has('rido-tv-player-dialog--closing'));
+    assert.equal(timers.size, 1);
+    dialog.dispatchEvent(Object.assign(new Event('animationend'), {
+        animationName: 'rido-tv-player-out', pseudoElement: '::backdrop'
+    }));
+    assert.equal(dialog.open, true);
+    dialog.dispatchEvent(Object.assign(new Event('animationend'), { animationName: 'rido-tv-player-out' }));
+    assert.equal(dialog.open, false);
+    assert.equal(timers.size, 0);
+});
+
+test('Back closes immediately with reduced motion and has a fallback for a missing animation event', () => {
+    const reduced = setup(undefined, { reducedMotion: true });
+    const instant = playerDialog();
+    reduced.tvPlaybackTransition.dismiss(instant);
+    assert.equal(instant.open, false);
+    assert.equal(reduced.timers.size, 0);
+
+    const normal = setup();
+    const pending = playerDialog();
+    normal.tvPlaybackTransition.dismiss(pending);
+    const [finish] = normal.timers.keys();
+    finish();
+    assert.equal(pending.open, false);
+    assert.equal(normal.timers.size, 0);
+});
+
+test('the IntroDB shim sends identifiers and matches replies to the requesting episode', () => {
+    const { request, sent, bridge } = setup();
+    const results = [];
+    request({ method: 'GET', url: 'https://api.introdb.app/segments?imdb_id=tt0944947&season=2&episode=3',
+        onload: response => results.push(response.responseText) });
+    request({ method: 'GET', url: 'https://api.introdb.app/segments?imdb_id=tt0133093&is_movie=true',
+        onload: response => results.push(response.responseText) });
+    assert.deepEqual(sent, [
+        { id: 1, imdb: 'tt0944947', movie: false, season: '2', episode: '3' },
+        { id: 2, imdb: 'tt0133093', movie: true, season: '', episode: '' }
+    ]);
+    bridge.onmessage({ data: JSON.stringify({ id: 2, status: 200, responseText: 'movie' }) });
+    bridge.onmessage({ data: JSON.stringify({ id: 1, status: 200, responseText: 'episode' }) });
+    assert.deepEqual(results, ['movie', 'episode']);
+});
+
+test('aborting suppresses a late reply and the shim rejects other destinations', () => {
+    const { request, bridge } = setup();
+    let aborted = 0;
+    const handle = request({ method: 'GET', url: 'https://api.introdb.app/segments?imdb_id=tt0133093&is_movie=true',
+        onabort: () => aborted++, onload: () => assert.fail('Aborted request was delivered') });
+    handle.abort();
+    bridge.onmessage({ data: JSON.stringify({ id: 1, status: 200 }) });
+    assert.equal(aborted, 1);
+    assert.throws(() => request({ method: 'GET', url: 'https://other.example/segments' }), /Unsupported/);
+});
+
+test('only a real remote key makes a custom play-control click eligible for userscript handling', () => {
+    const { handlers, document, tvActivatedClick } = setup();
+    let dispatched;
+    const cover = {
+        tagName: 'DIV',
+        closest: () => cover,
+        matches: () => false,
+        dispatchEvent(event) {
+            dispatched = event;
+            assert.equal(tvActivatedClick(event), true);
+        }
+    };
+    document.activeElement = cover;
+    const key = { key: 'Enter', preventDefault() {}, stopImmediatePropagation() {} };
+    handlers.get('keydown')({ ...key, isTrusted: false });
+    assert.equal(dispatched, undefined);
+    handlers.get('keydown')({ ...key, isTrusted: true });
+    assert.ok(dispatched);
+    assert.equal(tvActivatedClick(dispatched), false);
+});
+
+test('Center activates the embedded player buttons even when the WebView skips their default click', () => {
+    const { handlers, document } = setup('https://closeload.top');
+    let clicked = false;
+    const next = {
+        tagName: 'BUTTON',
+        closest: () => next,
+        matches: selector => selector.includes('button') && !selector.includes(':not'),
+        dispatchEvent: () => { clicked = true; }
+    };
+    document.activeElement = next;
+    handlers.get('keydown')({ key: 'Enter', isTrusted: true, preventDefault() {}, stopImmediatePropagation() {} });
+    assert.equal(clicked, true);
+});
+
+test('a remote arrow reveals inactive player controls and lets them hide again', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const classes = new Set();
+    document.querySelector = selector => selector === '.jwplayer' ? {
+        dataset: {}, classList: { add: (...names) => names.forEach(name => classes.add(name)), remove: name => classes.delete(name) }
+    } : null;
+    const key = { key: 'ArrowDown', isTrusted: true };
+    handlers.get('keydown')(key);
+    handlers.get('keydown')(key);
+    assert.ok(classes.has('rido-tv-remote'));
+    assert.equal(timers.size, 1);
+    const [hide] = timers.keys();
+    hide();
+    assert.equal(classes.has('rido-tv-remote'), false);
+});
+
+test('Center opens the timeline before it pauses or resumes playback', () => {
+    const { handlers, document } = setup('https://closeload.top');
+    document.activeElement = {
+        closest(selector) { return selector.startsWith('a[href]') ? this : null; },
+        matches: () => false,
+        dispatchEvent: () => assert.fail('A stale toolbar button should not activate')
+    };
+    const video = {
+        readyState: 4, paused: false, closest: () => null,
+        pause() { this.paused = true; },
+        play() { this.paused = false; return Promise.resolve(); }
+    };
+    const player = element();
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.ok(player.classes.has('rido-tv-remote'));
+    assert.equal(video.paused, false);
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(video.paused, true);
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(video.paused, false);
+});
+
+test('repeated arrows show one accumulated seek before playback jumps and clamp at the media boundaries', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const player = element();
+    const video = { readyState: 4, duration: 70, currentTime: 42, paused: true, closest: () => player };
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
+    document.createElement = element;
+    const settle = () => [...timers].find(([, delay]) => delay === 220)[0]();
+
+    assert.equal(remotePress(handlers, 'ArrowRight'), true);
+    assert.equal(video.currentTime, 42);
+    assert.equal(player.children[0].textContent, '00:52 · +10 s');
+    assert.equal(remotePress(handlers, 'ArrowRight'), true);
+    assert.equal(player.children[0].textContent, '01:02 · +20 s');
+    settle();
+    assert.equal(video.currentTime, 62);
+    assert.equal(remotePress(handlers, 'ArrowLeft'), true);
+    settle();
+    assert.equal(video.currentTime, 52);
+    assert.equal(player.children[0].textContent, '00:52 · −10 s');
+    assert.equal(player.children.length, 1);
+    assert.equal(timers.size, 2);
+
+    video.currentTime = 2;
+    remotePress(handlers, 'ArrowLeft');
+    settle();
+    assert.equal(video.currentTime, 0);
+    video.currentTime = 68;
+    remotePress(handlers, 'ArrowRight');
+    settle();
+    assert.equal(video.currentTime, 70);
+    assert.equal(video.paused, true);
+    player.classList.add('jw-flag-ads');
+    assert.equal(remotePress(handlers, 'ArrowLeft'), false);
+    assert.equal(video.currentTime, 70);
+});
+
+test('Down focuses playback, the toolbar follows button order, and Up returns to the timeline', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const video = { readyState: 4, duration: 90, currentTime: 45, closest: () => null };
+    const row = { querySelectorAll: () => [previous, playback, unavailable, next, settings] };
+    const button = {
+        focus() { document.activeElement = this; }, scrollIntoView() {},
+        blur() { document.activeElement = null; },
+        getBoundingClientRect: () => ({ width: 32, height: 32 }),
+        closest(selector) {
+            if (selector.startsWith('a[href], button')) return this;
+            return selector.startsWith('.jw-controlbar') ? row : null;
+        },
+        matches: selector => selector.startsWith('a[href], button')
+    };
+    const previous = { ...button };
+    const playback = { ...button };
+    const unavailable = { ...button, matches: selector => selector.startsWith(':disabled') };
+    const next = { ...button };
+    const settings = { ...button };
+    const timeline = { ...button, closest: () => null };
+    document.querySelector = selector => selector === 'video' ? video :
+        selector === '.jw-controlbar .jw-icon-playback' ? playback :
+        selector === '.jw-controlbar .jw-slider-time' ? timeline : null;
+
+    remotePress(handlers, 'ArrowDown');
+    assert.equal(document.activeElement, playback);
+    remotePress(handlers, 'ArrowLeft');
+    assert.equal(document.activeElement, previous);
+    remotePress(handlers, 'ArrowRight');
+    assert.equal(document.activeElement, playback);
+    remotePress(handlers, 'ArrowRight');
+    assert.equal(document.activeElement, next);
+    remotePress(handlers, 'ArrowRight');
+    assert.equal(document.activeElement, settings);
+    remotePress(handlers, 'ArrowRight');
+    assert.equal(document.activeElement, settings);
+    assert.equal(video.currentTime, 45);
+    remotePress(handlers, 'ArrowUp');
+    assert.equal(document.activeElement, timeline);
+    remotePress(handlers, 'ArrowLeft');
+    [...timers].find(([, delay]) => delay === 220)[0]();
+    assert.equal(video.currentTime, 35);
+});
+
+test('closing Settings with Center returns focus to the playback toolbar', () => {
+    const { handlers, document } = setup('https://closeload.top');
+    let menuOpen = true;
+    const bounds = { width: 32, height: 32 };
+    const playback = {
+        matches: selector => selector.startsWith('a[href], button'),
+        closest: () => null,
+        getBoundingClientRect: () => bounds,
+        focus() { document.activeElement = this; }
+    };
+    const close = {
+        matches: selector => selector === '.jw-settings-close',
+        closest() { return this; },
+        dispatchEvent() { menuOpen = false; document.activeElement = null; }
+    };
+    const menu = {
+        matches: () => false, closest: () => null, getBoundingClientRect: () => bounds,
+        contains: item => item === close
+    };
+    document.activeElement = close;
+    document.querySelector = selector => selector === '.jw-controlbar .jw-icon-playback' ? playback :
+        selector === '.jw-settings-menu' && menuOpen ? menu : null;
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(menuOpen, false);
+    assert.equal(document.activeElement, playback);
+});
+
+test('fullscreen fallback routes a seek only to the active supported iframe', () => {
+    const { handlers, document } = setup();
+    const sent = [];
+    const frame = {
+        src: 'https://closeload.top/example',
+        classList: element().classList,
+        contentWindow: { postMessage: (message, origin) => sent.push([message.command, origin]) }
+    };
+    document.fullscreenElement = { querySelector: () => frame, querySelectorAll: () => [] };
+    assert.equal(remotePress(handlers, 'ArrowLeft'), true);
+    assert.deepEqual(sent, [['rewind', 'https://closeload.top']]);
+    frame.classList.add('tm-rido-preloaded-frame');
+    assert.equal(remotePress(handlers, 'ArrowRight'), false);
+    frame.classList.remove('tm-rido-preloaded-frame');
+    frame.src = 'https://other.example/';
+    assert.equal(remotePress(handlers, 'ArrowRight'), false);
+    assert.equal(sent.length, 1);
+});
+
+function catalogGrid(positions, { reducedMotion = false } = {}) {
+    const { handlers, document } = setup(undefined, { reducedMotion });
+    const rail = { contains: () => false };
+    const main = {};
+    const grid = { dataset: { ridoTvRow: 'grid' }, closest: () => null, querySelectorAll: () => cards };
+    const cards = positions.map(([left, top, hidden]) => {
+        const card = {
+            tagName: 'A',
+            matches: selector => selector.startsWith('a[href]'),
+            closest: selector => {
+                if (selector.startsWith('a[href], button')) return card;
+                if (selector.startsWith('[data-rido-tv-row]')) return grid;
+                if (selector === '.rido-tv-main') return main;
+                if (hidden && selector.startsWith('[hidden]')) return card;
+                return null;
+            },
+            getBoundingClientRect: () => ({ left, top, right: left + 100, bottom: top + 120, width: 100, height: 120 }),
+            focus: () => { document.activeElement = card; },
+            scrollIntoView(options) { card.scrollBehavior = options.behavior; }
+        };
+        return card;
+    });
+    document.querySelector = selector => selector === '.rido-tv-rail' ? rail : null;
+    return { cards, document, press: key => remotePress(handlers, key) };
+}
+
+test('catalog grid navigation stays in its row horizontally and in its column vertically', () => {
+    const { cards, document, press } = catalogGrid([[0, 0], [110, 0], [0, 130], [110, 130]]);
+    document.activeElement = cards[1];
+    press('ArrowRight');
+    assert.equal(document.activeElement, cards[1]);
+    press('ArrowDown');
+    assert.equal(document.activeElement, cards[3]);
+    assert.equal(cards[3].scrollBehavior, 'smooth');
+});
+
+test('Down uses the closest visible row and respects reduced motion', () => {
+    const { cards, document, press } = catalogGrid(
+        [[0, 0], [220, 0], [0, 130], [220, 130, true], [220, 260]], { reducedMotion: true });
+    document.activeElement = cards[1];
+    press('ArrowDown');
+    assert.equal(document.activeElement, cards[2]);
+    assert.equal(cards[2].scrollBehavior, 'instant');
+});
+
+test('Continue Watching remote focus reaches Remove and Clear All and activates them with Center', () => {
+    const { handlers, document } = setup();
+    const pressed = [];
+    const heading = { querySelector: () => clear, querySelectorAll: selector => selector === '.tm-card' ? [card] : [remove] };
+    const tile = { querySelector: selector => selector === '.tm-card' ? card : remove };
+    function target(css) {
+        return {
+            matches: selector => selector === css || (css !== '.tm-card' && selector.includes('#tm-history :is(')) ||
+                selector.startsWith('a[href], button'),
+            closest(selector) {
+                if (selector === '#tm-history') return heading;
+                if (selector === '.tm-item') return css === '.tm-clear' ? null : tile;
+                return selector.startsWith('a[href], button') ? this : null;
+            },
+            getBoundingClientRect: () => ({ width: 100, height: 32 }),
+            focus() { document.activeElement = this; },
+            scrollIntoView() {},
+            dispatchEvent() { pressed.push(css); }
+        };
+    }
+    const card = target('.tm-card');
+    const remove = target('.tm-remove');
+    const clear = target('.tm-clear');
+    document.activeElement = card;
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
+    assert.equal(document.activeElement, remove);
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
+    assert.equal(document.activeElement, clear);
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.deepEqual(pressed, ['.tm-remove', '.tm-clear']);
+    assert.equal(remotePress(handlers, 'ArrowDown'), true);
+    assert.equal(document.activeElement, card);
+});

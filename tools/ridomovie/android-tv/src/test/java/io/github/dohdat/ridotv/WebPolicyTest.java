@@ -1,0 +1,77 @@
+package io.github.dohdat.ridotv;
+
+import static org.junit.Assert.*;
+
+import org.junit.Test;
+
+public class WebPolicyTest {
+    @Test
+    public void siteAndPlayerHaveSeparateNavigationScopes() {
+        assertTrue(WebPolicy.allowsPage("https://ridomovie.to/tv/test", true));
+        assertTrue(WebPolicy.allowsPage("https://WWW.RIDOMOVIE.TO:443/", true));
+        assertTrue(WebPolicy.allowsPage("https://ridorapid.closeload.top/embed/1", false));
+        assertFalse(WebPolicy.allowsPage("https://closeload.top/embed/1", true));
+        assertFalse(WebPolicy.allowsPage("https://ridomovie.to.example.com/", true));
+        assertFalse(WebPolicy.allowsPage("https://ridomovie.to@example.com/", true));
+        assertFalse(WebPolicy.allowsPage("https://example.com@ridomovie.to/", true));
+        assertFalse(WebPolicy.allowsPage("https://ridomovie.to:444/", true));
+        assertFalse(WebPolicy.allowsPage("http://ridomovie.to/", true));
+        assertFalse(WebPolicy.allowsPage("intent://ridomovie.to/", true));
+    }
+
+    @Test
+    public void catalogTransitionCoversHomeAndTheCatalogTabs() {
+        assertEquals(WebPolicy.CatalogTab.MOVIES, WebPolicy.catalogTab("https://ridomovie.to/movies-rd5?sort=new"));
+        assertEquals(WebPolicy.CatalogTab.SERIES, WebPolicy.catalogTab("https://www.ridomovie.to/tv-series/"));
+        assertEquals(WebPolicy.CatalogTab.HOME, WebPolicy.catalogTab(WebPolicy.HOME));
+        assertEquals(WebPolicy.CatalogTab.HOME, WebPolicy.catalogTab("https://ridomovie.to"));
+        assertEquals(WebPolicy.CatalogTab.HOME, WebPolicy.catalogTab("https://www.ridomovie.to/home-rd3/"));
+        assertNull(WebPolicy.catalogTab(WebPolicy.HOME + "#tm-favorites"));
+        assertNull(WebPolicy.catalogTab("https://ridomovie.to/tv/example"));
+        assertNull(WebPolicy.catalogTab("https://closeload.top/movies-rd1"));
+        assertNull(WebPolicy.catalogTab("https://ridomovie.to.example.com/tv-series-rd1"));
+    }
+
+    @Test
+    public void catalogReadyMustComeFromTheCurrentTopLevelCatalog() {
+        String movies = "https://ridomovie.to/movies-rd1";
+        String series = "https://ridomovie.to/tv-series-rd1";
+        String origin = "https://ridomovie.to";
+        assertTrue(WebPolicy.acceptsCatalogReady(movies, movies, origin, true));
+        assertFalse(WebPolicy.acceptsCatalogReady(movies, series, origin, true));
+        assertFalse(WebPolicy.acceptsCatalogReady(movies, movies, origin, false));
+        assertFalse(WebPolicy.acceptsCatalogReady(movies, movies, "https://www.ridomovie.to", true));
+        assertTrue(WebPolicy.acceptsCatalogReady(WebPolicy.HOME, WebPolicy.HOME, origin, true));
+        assertFalse(WebPolicy.acceptsCatalogReady(WebPolicy.HOME, movies, origin, true));
+        assertFalse(WebPolicy.acceptsCatalogReady(WebPolicy.HOME, WebPolicy.HOME, origin, false));
+    }
+
+    @Test
+    public void adFilterKeepsMediaResourcesReachable() {
+        assertTrue(WebPolicy.blocksResource("https://pubads.g.doubleclick.net/gampad/ads"));
+        assertTrue(WebPolicy.blocksResource("https://googleads.g.doubleclick.net./pagead"));
+        assertFalse(WebPolicy.blocksResource("https://example.com/doubleclick.net/playlist.m3u8"));
+        assertFalse(WebPolicy.blocksResource("https://notdoubleclick.net/playlist.m3u8"));
+        assertFalse(WebPolicy.blocksResource("https://media.example.com/episode.m3u8"));
+    }
+
+    @Test
+    public void introDbQueriesOnlyContainValidatedMediaIdentifiers() {
+        assertEquals("imdb_id=tt0133093&is_movie=true", WebPolicy.introQuery("tt0133093", true, "", ""));
+        assertEquals("imdb_id=tt0944947&season=0&episode=3", WebPolicy.introQuery("tt0944947", false, "0", "3"));
+        assertNull(WebPolicy.introQuery("tt0944947&url=evil", true, "", ""));
+        assertNull(WebPolicy.introQuery("tt0944947", false, "1", "3&x=1"));
+        assertNull(WebPolicy.introQuery("tt0944947", false, "", "1"));
+    }
+
+    @Test
+    public void nativeVideoRequestsRequireAnApprovedHttpsCdn() {
+        assertTrue(WebPolicy.allowsNativeVideoResource("https://srv9.cdnimages1740.shop/signed/playlist"));
+        assertTrue(WebPolicy.allowsNativeVideoResource("https://srv4.cdnimages379.cyou:443/part.jpg"));
+        assertFalse(WebPolicy.allowsNativeVideoResource("https://srv9.cdnimages1740.shop.example.com/"));
+        assertFalse(WebPolicy.allowsNativeVideoResource("https://other.test@srv9.cdnimages1740.shop/"));
+        assertFalse(WebPolicy.allowsNativeVideoResource("http://srv9.cdnimages1740.shop/"));
+        assertFalse(WebPolicy.allowsNativeVideoResource("https://srv9.cdnimages1740.shop:8443/"));
+        assertFalse(WebPolicy.allowsNativeVideoResource("https://127.0.0.1/local"));
+    }
+}

@@ -1,0 +1,94 @@
+package io.github.dohdat.ridotv;
+
+import java.net.URI;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+final class WebPolicy {
+    static final String HOME = "https://ridomovie.to/home-rd1";
+    static final Set<String> SITE_ORIGINS = hosts("https://ridomovie.to", "https://www.ridomovie.to");
+    static final Set<String> SCRIPT_ORIGINS = hosts(
+            "https://ridomovie.to", "https://www.ridomovie.to",
+            "https://closeload.top", "https://ridorapid.closeload.top");
+    private static final Set<String> AD_DOMAINS = hosts(
+            "adnxs.com", "adsco.re", "adsterra.com", "adtrafficquality.google",
+            "doubleclick.net", "exoclick.com", "googleadservices.com", "googlesyndication.com",
+            "googletagservices.com", "hilltopads.net", "juicyads.com", "onclickads.net",
+            "popads.net", "popcash.net", "propellerads.com", "trafficjunky.net");
+    private static final Pattern IMDB_ID = Pattern.compile("tt[0-9]{7,12}");
+    private static final Pattern SEASON = Pattern.compile("[0-9]{1,4}");
+    private static final Pattern EPISODE = Pattern.compile("[1-9][0-9]{0,4}");
+    private static final Pattern HOME_TAB = Pattern.compile("/(?:rd[0-9]+|home(?:-rd[0-9]+)?)?/?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MOVIES_TAB = Pattern.compile("/movies(?:-rd[0-9]+)?/?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SERIES_TAB = Pattern.compile("/tv-series(?:-rd[0-9]+)?/?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern VIDEO_CDN = Pattern.compile("srv[0-9]{1,3}\\.cdnimages[0-9]{1,6}\\.(?:shop|cyou)");
+
+    enum CatalogTab { HOME, MOVIES, SERIES }
+
+    private WebPolicy() {}
+
+    private static Set<String> hosts(String... values) {
+        return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(values)));
+    }
+
+    static boolean allowsPage(String url, boolean mainFrame) {
+        String host = httpsHost(url);
+        Set<String> origins = mainFrame ? SITE_ORIGINS : SCRIPT_ORIGINS;
+        return host != null && origins.contains("https://" + host);
+    }
+
+    static CatalogTab catalogTab(String url) {
+        if (url == null || !allowsPage(url, true)) return null;
+        URI address = URI.create(url);
+        String path = address.getRawPath();
+        if (HOME_TAB.matcher(path.isEmpty() ? "/" : path).matches() && address.getRawFragment() == null) return CatalogTab.HOME;
+        if (MOVIES_TAB.matcher(path).matches()) return CatalogTab.MOVIES;
+        if (SERIES_TAB.matcher(path).matches()) return CatalogTab.SERIES;
+        return null;
+    }
+
+    static boolean acceptsCatalogReady(String url, String currentUrl, String sourceOrigin, boolean mainFrame) {
+        return mainFrame && url != null && url.length() <= 2048 && url.equals(currentUrl)
+                && catalogTab(url) != null && httpsHost(url).equals(httpsHost(sourceOrigin));
+    }
+
+    static boolean blocksResource(String url) {
+        String host = httpsHost(url);
+        if (host == null) return url.regionMatches(true, 0, "http:", 0, 5);
+        for (String domain : AD_DOMAINS) {
+            if (host.equals(domain) || host.endsWith("." + domain)) return true;
+        }
+        return false;
+    }
+
+    static boolean allowsNativeVideoResource(String url) {
+        if (url == null || url.length() > 8192) return false;
+        String host = httpsHost(url);
+        return host != null && VIDEO_CDN.matcher(host).matches();
+    }
+
+    static String introQuery(String imdb, boolean movie, String season, String episode) {
+        if (!IMDB_ID.matcher(imdb).matches()) return null;
+        if (movie) return "imdb_id=" + imdb + "&is_movie=true";
+        if (!SEASON.matcher(season).matches() || !EPISODE.matcher(episode).matches()) return null;
+        return "imdb_id=" + imdb + "&season=" + season + "&episode=" + episode;
+    }
+
+    private static String httpsHost(String url) {
+        try {
+            URI parsed = URI.create(url);
+            String host = parsed.getHost();
+            if (!"https".equalsIgnoreCase(parsed.getScheme()) || host == null || parsed.getUserInfo() != null) {
+                return null;
+            }
+            if (parsed.getPort() != -1 && parsed.getPort() != 443) return null;
+            return host.toLowerCase(Locale.ROOT).replaceFirst("\\.$", "");
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+}

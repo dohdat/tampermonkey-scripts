@@ -8,6 +8,7 @@
     android:visibility="gone">
 
     <LinearLayout
+        android:id="@+id/catalog_loading_content"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
@@ -47,4 +48,17 @@
             android:progressTint="#80DFC9"
             android:minHeight="6dp" />
     </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/catalog_tab_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="top"
+        android:importantForAccessibility="no"
+        android:indeterminate="false"
+        android:minHeight="3dp"
+        android:progressBackgroundTint="#36514E"
+        android:progressTint="#80DFC9"
+        android:visibility="gone" />
 </FrameLayout>

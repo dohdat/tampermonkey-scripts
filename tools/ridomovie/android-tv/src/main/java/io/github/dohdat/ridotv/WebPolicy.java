@@ -17,8 +17,8 @@ final class WebPolicy {
     private static final Set<String> AD_DOMAINS = hosts(
             "adnxs.com", "adsco.re", "adsterra.com", "adtrafficquality.google",
             "doubleclick.net", "exoclick.com", "googleadservices.com", "googlesyndication.com",
-            "googletagservices.com", "hilltopads.net", "juicyads.com", "onclickads.net",
-            "popads.net", "popcash.net", "propellerads.com", "trafficjunky.net");
+            "googletagmanager.com", "googletagservices.com", "hilltopads.net", "interlinecustomroofingllc.com",
+            "juicyads.com", "onclickads.net", "popads.net", "popcash.net", "propellerads.com", "tagivi.com", "trafficjunky.net");
     private static final Pattern IMDB_ID = Pattern.compile("tt[0-9]{7,12}");
     private static final Pattern SEASON = Pattern.compile("[0-9]{1,4}");
     private static final Pattern EPISODE = Pattern.compile("[1-9][0-9]{0,4}");
@@ -59,10 +59,12 @@ final class WebPolicy {
     static boolean blocksResource(String url) {
         String host = httpsHost(url);
         if (host == null) return url.regionMatches(true, 0, "http:", 0, 5);
-        for (String domain : AD_DOMAINS) {
-            if (host.equals(domain) || host.endsWith("." + domain)) return true;
+        for (String domain = host; ; ) {
+            if (AD_DOMAINS.contains(domain)) return true;
+            int dot = domain.indexOf('.');
+            if (dot < 0) return false;
+            domain = domain.substring(dot + 1);
         }
-        return false;
     }
 
     static boolean allowsNativeVideoResource(String url) {
@@ -86,7 +88,8 @@ final class WebPolicy {
                 return null;
             }
             if (parsed.getPort() != -1 && parsed.getPort() != 443) return null;
-            return host.toLowerCase(Locale.ROOT).replaceFirst("\\.$", "");
+            if (host.endsWith(".")) host = host.substring(0, host.length() - 1);
+            return host.toLowerCase(Locale.ROOT);
         } catch (IllegalArgumentException invalid) {
             return null;
         }

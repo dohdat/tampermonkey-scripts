@@ -19,7 +19,7 @@ Existing Windows installations use hidden junctions at the old root paths. A jun
 - [Jira Tools](tools/jira-tools/jira-tools.user.js) adds Jira shortcuts, Salesforce case links and URL markers, and troubleshooting and RCA prompts. [Raw userscript](https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/refs/heads/main/tools/jira-tools/jira-tools.user.js)
 - [RidoMovie Continue Watching + Favorites](tools/ridomovie/ridomovie.user.js) is a Tampermonkey userscript for watch history and favorites. [Raw userscript](https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/ridomovie/ridomovie.user.js)
 - [RidoMovie for Android TV](tools/ridomovie/android-tv/) bundles the userscript with TV remote navigation, fullscreen playback, and ad blocking.
-- [Rido Continue Watching sync](tools/ridomovie/watch-sync/) shares playback positions between Android TV and the userscript.
+- [Rido sync](tools/ridomovie/watch-sync/) shares Favorites and playback positions between Android TV and the userscript.
 - [Tubi Player Controls](tools/tubi-player/tubi-player.user.js) adds 10-second remote seeking and a redesigned loading screen to Tubi.
 - [Cisco Webex Auto Join](tools/webex/cisco-webex-auto-join.user.js) joins Webex in the browser after confirming the microphone is muted and the camera is off.
 - [TypeClipboard](tools/typeclipboard/) contains the launcher, controller helper, and machine-local settings and Python dependencies. Start [TypeClipboard.ahk](tools/typeclipboard/TypeClipboard.ahk) with AutoHotkey v1.

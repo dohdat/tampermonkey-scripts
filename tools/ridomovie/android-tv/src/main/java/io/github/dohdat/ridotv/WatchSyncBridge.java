@@ -51,7 +51,7 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
     private static final String CODE_PREF = "encrypted-code";
     private static final Pattern CODE = Pattern.compile("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.[a-zA-Z0-9_-]{43}");
     private static final int MAX_REQUEST = 32 * 1024;
-    private static final int MAX_RESPONSE = 192 * 1024;
+    private static final int MAX_RESPONSE = 512 * 1024;
     private static final String CIPHER = "AES/GCM/NoPadding";
     private final Activity activity;
     private final String capability;

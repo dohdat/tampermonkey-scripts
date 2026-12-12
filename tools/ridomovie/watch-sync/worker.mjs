@@ -5,6 +5,8 @@ const MAX_CLOCK_SKEW_MS = 120_000;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const TITLE_KEY = /^(movie|tv):([a-z\d][a-z\d-]{0,159})$/;
 const EPISODE_PATH = /^\/tv\/([a-z\d-]+)\/season-\d+(?:-rd\d+)?\/episode-\d+(?:-rd\d+)?\/?$/;
+const FAVORITE_OPERATIONS = new Set(['favorite', 'unfavorite', 'clear-favorites']);
+const FAVORITE_PAGE_SIZE = 100;
 
 function json(body, status = 200) {
     return Response.json(body, {
@@ -46,29 +48,40 @@ async function readChanges(request) {
     }
 }
 
-function normalize(change, now) {
+function artwork(poster) {
+    if (typeof poster !== 'string' || poster.length > 500) return '';
+    try {
+        const url = new URL(poster);
+        if (url.protocol === 'https:' && !url.username && !url.password &&
+            ['ridomovie.to', 'www.ridomovie.to'].includes(url.hostname) && url.pathname.startsWith('/uploads/')) {
+            const image = url.origin + url.pathname;
+            if (image.length <= 500) return image;
+        }
+    } catch { /* A title can display without artwork. */ }
+    return '';
+}
+
+function normalize(change, now, includeFavorites) {
     const { at, op, id, path, seconds, show, title, poster } = change || {};
-    if (!Number.isSafeInteger(at) || at < now - RETENTION_MS || at > now + MAX_CLOCK_SKEW_MS) return null;
+    if (!Number.isSafeInteger(at) || at <= 0 || at > now + MAX_CLOCK_SKEW_MS) return null;
+    const favorite = FAVORITE_OPERATIONS.has(op);
+    if (favorite ? !includeFavorites : at < now - RETENTION_MS) return null;
+    if (op === 'clear-favorites') return { at, op };
     if (op === 'clear') return { at, op };
     const key = typeof id === 'string' && TITLE_KEY.exec(id);
     if (!key) return null;
-    if (op === 'remove') return { at, op, id };
+    if (op === 'remove' || op === 'unfavorite') return { at, op, id };
+    if (op === 'favorite') {
+        const titlePath = '/' + key[1] + '/' + key[2];
+        if (path !== titlePath && path !== titlePath + '/') return null;
+        return { at, op, id, path: titlePath, title: typeof title === 'string' ? title.slice(0, 150) : '', poster: artwork(poster) };
+    }
     if (op !== 'watch' || typeof path !== 'string' || path.length > 240 ||
         (key[1] === 'movie' ? path.replace(/\/$/, '') !== '/movie/' + key[2] : EPISODE_PATH.exec(path)?.[1] !== key[2]) ||
         !Number.isFinite(seconds) || seconds < 1 || seconds > 86400) return null;
-    let image = '';
-    if (typeof poster === 'string' && poster.length <= 500) {
-        try {
-            const url = new URL(poster);
-            if (url.protocol === 'https:' && !url.username && !url.password &&
-                ['ridomovie.to', 'www.ridomovie.to'].includes(url.hostname) && url.pathname.startsWith('/uploads/')) {
-                image = url.origin + url.pathname;
-            }
-        } catch { /* The watch entry can display without artwork. */ }
-    }
     return { at, op, id, path, seconds,
         show: typeof show === 'string' ? show.slice(0, 150) : '',
-        title: typeof title === 'string' ? title.slice(0, 150) : '', poster: image };
+        title: typeof title === 'string' ? title.slice(0, 150) : '', poster: artwork(poster) };
 }
 
 export default {
@@ -79,10 +92,13 @@ export default {
         const raw = await readChanges(request);
         if (!raw) return json({}, 400);
         const now = Date.now();
+        const favoriteRequest = raw.find(change => change?.op === 'favorites-sync');
+        const includeFavorites = Boolean(favoriteRequest);
+        const after = typeof favoriteRequest?.after === 'string' && TITLE_KEY.test(favoriteRequest.after) ? favoriteRequest.after : '';
         // An expired offline entry cannot turn a whole batch into a permanent retry.
-        const changes = raw.map(change => normalize(change, now)).filter(Boolean);
+        const changes = raw.map(change => normalize(change, now, includeFavorites)).filter(Boolean);
         return env.HISTORY.get(env.HISTORY.idFromName('personal')).fetch('https://history.internal/', {
-            method: 'POST', body: JSON.stringify(changes)
+            method: 'POST', body: JSON.stringify({ changes, includeFavorites, after })
         });
     }
 };
@@ -93,33 +109,67 @@ export class WatchHistory {
     }
 
     async fetch(request) {
-        const changes = await request.json();
+        const payload = await request.json();
+        const { changes, includeFavorites, after } = Array.isArray(payload) ? { changes: payload } : payload;
         const state = this.storage.transactionSync(() => {
             const store = this.storage.kv;
-            const previous = store.get('watch') || { clearedAt: 0, entries: [] };
-            if (!changes.length) return previous;
-            let { clearedAt } = previous;
-            const entries = new Map(previous.entries.map(row => [row.id, row]));
-            for (const change of changes) {
-                if (change.op === 'clear') {
-                    clearedAt = Math.max(clearedAt, change.at);
-                    continue;
-                }
-                const old = entries.get(change.id);
-                if (change.at > clearedAt &&
-                    (!old || change.at > old.at || (change.at === old.at && change.op === 'remove'))) {
-                    entries.set(change.id, change);
-                }
-            }
-            const recent = [...entries.values()].filter(row => row.at > clearedAt).sort((a, b) => b.at - a.at);
-            const saved = {
-                clearedAt,
-                entries: [...recent.filter(row => row.op === 'watch').slice(0, 50),
-                    ...recent.filter(row => row.op === 'remove').slice(0, 250)]
-            };
-            store.put('watch', saved);
-            return saved;
+            const watch = updateWatchHistory(store, changes.filter(change => !FAVORITE_OPERATIONS.has(change.op)));
+            if (!includeFavorites) return watch;
+            const favorites = updateFavorites(this.storage.sql, store,
+                changes.filter(change => FAVORITE_OPERATIONS.has(change.op)), after);
+            return { ...watch, favorites };
         });
         return json(state);
     }
+}
+
+function updateWatchHistory(store, changes) {
+    const previous = store.get('watch') || { clearedAt: 0, entries: [] };
+    if (!changes.length) return previous;
+    let { clearedAt } = previous;
+    const entries = new Map(previous.entries.map(row => [row.id, row]));
+    for (const change of changes) {
+        if (change.op === 'clear') {
+            clearedAt = Math.max(clearedAt, change.at);
+            continue;
+        }
+        const old = entries.get(change.id);
+        if (change.at > clearedAt && (!old || change.at > old.at || (change.at === old.at && change.op === 'remove'))) {
+            entries.set(change.id, change);
+        }
+    }
+    const recent = [...entries.values()].filter(row => row.at > clearedAt).sort((a, b) => b.at - a.at);
+    const saved = {
+        clearedAt,
+        entries: [...recent.filter(row => row.op === 'watch').slice(0, 50),
+            ...recent.filter(row => row.op === 'remove').slice(0, 250)]
+    };
+    store.put('watch', saved);
+    return saved;
+}
+
+function updateFavorites(sql, store, changes, after) {
+    sql.exec(`CREATE TABLE IF NOT EXISTS favorite_entries (
+        id TEXT PRIMARY KEY, changed_at INTEGER NOT NULL, change_json TEXT NOT NULL
+    )`);
+    let clearedAt = store.get('favorites-cleared-at') || 0;
+    for (const change of changes) {
+        if (change.op === 'clear-favorites') {
+            if (change.at <= clearedAt) continue;
+            clearedAt = change.at;
+            store.put('favorites-cleared-at', clearedAt);
+            sql.exec('DELETE FROM favorite_entries WHERE changed_at <= ?', clearedAt);
+        } else if (change.at > clearedAt) {
+            sql.exec(`INSERT INTO favorite_entries (id, changed_at, change_json) VALUES (?, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET changed_at = excluded.changed_at, change_json = excluded.change_json
+                WHERE excluded.changed_at > favorite_entries.changed_at
+                    OR (excluded.changed_at = favorite_entries.changed_at AND ?)`,
+                change.id, change.at, JSON.stringify(change), change.op === 'unfavorite' ? 1 : 0);
+        }
+    }
+    const rows = sql.exec('SELECT id, change_json FROM favorite_entries WHERE id > ? ORDER BY id LIMIT ?',
+        after, FAVORITE_PAGE_SIZE + 1).toArray();
+    const entries = rows.slice(0, FAVORITE_PAGE_SIZE).map(row => JSON.parse(row.change_json));
+    const next = rows.length > FAVORITE_PAGE_SIZE ? entries.at(-1).id : '';
+    return { clearedAt, entries, next };
 }

@@ -75,12 +75,13 @@ const tvPlaybackTransition = (() => {
     function cancel(wrapper) {
         if (!cover || (wrapper && wrapper !== cover.wrapper)) return;
         clearTimeout(cover.timer);
+        if (cover.retry) cover.retry.onclick = null;
         cover.element.remove();
         cover = undefined;
     }
 
     function reveal(wrapper) {
-        if (!cover || wrapper !== cover.wrapper || cover.revealing) return;
+        if (!cover || wrapper !== cover.wrapper || cover.revealing || cover.retry) return;
         cover.revealing = true;
         clearTimeout(cover.timer);
         cover.element.classList.add('rido-tv-playback-cover--revealing');
@@ -93,14 +94,15 @@ const tvPlaybackTransition = (() => {
         cover.detail.textContent = detail;
     }
 
+    function part(tag, name) {
+        const node = document.createElement(tag);
+        node.className = 'rido-tv-playback-' + name;
+        node.dataset.testSkedpal = node.className;
+        return node;
+    }
+
     function start(wrapper, metadata) {
         cancel();
-        function part(tag, name) {
-            const node = document.createElement(tag);
-            node.className = 'rido-tv-playback-' + name;
-            node.dataset.testSkedpal = node.className;
-            return node;
-        }
         const element = part('div', 'cover');
         const info = part('div', 'info');
         const title = part('div', 'title');
@@ -111,8 +113,22 @@ const tvPlaybackTransition = (() => {
         info.append(title, detail, status);
         element.append(info);
         wrapper.append(element);
-        cover = { wrapper, element, title, detail, timer: setTimeout(() => reveal(wrapper), maxCoverMs) };
+        cover = { wrapper, element, title, detail, status, timer: setTimeout(() => reveal(wrapper), maxCoverMs) };
         setTitle(wrapper, metadata);
+    }
+
+    function fail(wrapper, metadata, retry) {
+        start(wrapper, metadata);
+        clearTimeout(cover.timer);
+        cover.element.classList.add('rido-tv-playback-cover--failed');
+        cover.status.textContent = 'Could not load the video';
+        const button = part('button', 'retry');
+        button.type = 'button';
+        button.textContent = 'Try again';
+        button.onclick = retry;
+        cover.retry = button;
+        cover.status.append(button);
+        button.focus({ preventScroll: true });
     }
 
     function afterFirstFrame(video, signal, report) {
@@ -166,7 +182,7 @@ const tvPlaybackTransition = (() => {
         }
     }
 
-    return { start, setTitle, reveal, cancel, afterFirstFrame, dismiss };
+    return { start, setTitle, reveal, cancel, afterFirstFrame, dismiss, fail };
 })();
 
 function installTvIntroBridge(bridge) {
@@ -223,11 +239,13 @@ function installTvIntroBridge(bridge) {
     const seekFeedbackMs = 1250;
     const seekCommitMs = 220;
     const controlsVisibleMs = 5000;
-    const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid, .rido-tv-hero';
+    const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid';
     const historyActions = '#tm-history :is(.tm-remove, .tm-clear), .rido-tv-history-dialog button';
-    const reducedMotion = !embedded && matchMedia('(prefers-reduced-motion: reduce)');
     const gridRowTolerance = 8;
+    const reducedMotion = !embedded && matchMedia('(prefers-reduced-motion: reduce)');
     let catalogFocus;
+    let catalogScrollFrame;
+    let catalogScrollTarget;
     let fullscreenObserver;
     let fullscreenFrame;
     let controlsTimer;
@@ -258,12 +276,24 @@ function installTvIntroBridge(bridge) {
         element.focus({ preventScroll: true });
         const inCatalog = !embedded && element.closest('.rido-tv-main');
         if (inCatalog) catalogFocus = element;
-        if (reveal) {
-            const behavior = inCatalog && !reducedMotion.matches ? 'smooth' : 'instant';
-            element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
+        if (reveal && inCatalog && !reducedMotion.matches) {
+            catalogScrollTarget = element;
+            catalogScrollFrame ??= requestAnimationFrame(revealCatalogFocus);
+        } else if (reveal) {
+            element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
         }
         if (element.tagName === 'IFRAME') {
             sendFrameCommand(element, 'focus');
+        }
+    }
+
+    function revealCatalogFocus() {
+        const target = catalogScrollTarget;
+        catalogScrollFrame = undefined;
+        catalogScrollTarget = undefined;
+        if (target?.isConnected && target === document.activeElement) {
+            const behavior = reducedMotion.matches ? 'instant' : 'smooth';
+            target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior });
         }
     }
 
@@ -364,6 +394,11 @@ function installTvIntroBridge(bridge) {
         reportControls(false);
     }
 
+    function dismissPlaybackControls() {
+        commitSeek();
+        hidePlaybackOverlay();
+    }
+
     function visiblePlayerMenu() {
         const menu = document.querySelector('.jw-settings-menu');
         return menu && visibleBounds(menu) ? menu : null;
@@ -388,8 +423,10 @@ function installTvIntroBridge(bridge) {
         if (!row) return false;
         if (vertical < 0) {
             const prompt = [...document.querySelectorAll('.tm-rido-next-up button')].find(visibleBounds);
-            if (prompt) focusControl(prompt, false);
-            else openTimeline();
+            if (prompt) {
+                revealPlayerControls();
+                focusControl(prompt, false);
+            } else openTimeline();
         } else if (horizontal) {
             const buttons = [...row.querySelectorAll(':scope > :is([role="button"], button)')]
                 .map(element => ({ element, bounds: visibleBounds(element) })).filter(item => item.bounds)
@@ -406,6 +443,7 @@ function installTvIntroBridge(bridge) {
         if (embedded) revealPlayerControls();
         if (embedded && !menu && browsingPlayerControls && moveWithinPlayerToolbar(active, direction)) return true;
         if (!embedded && active && scope === document) {
+            if (active.matches('a[href]') && active.closest('.rido-tv-main')) catalogFocus = active;
             const neighbor = historyNeighbor(active, direction) || catalogNeighbor(active, direction);
             if (neighbor) {
                 if (neighbor !== active) focusControl(neighbor);
@@ -447,8 +485,10 @@ function installTvIntroBridge(bridge) {
             if (step < 0) return active;
             const main = document.querySelector('.rido-tv-main');
             if (catalogFocus?.isConnected && visibleBounds(catalogFocus)) return catalogFocus;
-            const targets = [...main.querySelectorAll(focusable)].filter(visibleBounds);
-            return targets.find(target => target.matches('[data-rido-tv-entry], #player-cover[data-action]')) || targets[0];
+            if (!main) return null;
+            return [...main.querySelectorAll('#tm-history .tm-card')].find(visibleBounds) ||
+                [...main.querySelectorAll('#player-cover[data-action], [data-rido-tv-row] a[href], .tm-card[href]')].find(visibleBounds) ||
+                [...main.querySelectorAll(focusable)].find(visibleBounds);
         }
         const row = active.closest(browseGroups);
         if (!row || !active.matches('a[href]')) return null;
@@ -460,7 +500,7 @@ function installTvIntroBridge(bridge) {
         if (!bounds) return null;
         if (vertical) {
             if (grid) {
-                const nextInGrid = gridNeighbor(cards, bounds, vertical);
+                const nextInGrid = gridNeighbor(cards, index, bounds, vertical);
                 if (nextInGrid) return nextInGrid;
             }
             return adjacentBrowseGroup(row, bounds, vertical);
@@ -476,19 +516,20 @@ function installTvIntroBridge(bridge) {
         return active;
     }
 
-    function gridNeighbor(cards, origin, direction) {
+    function gridNeighbor(cards, index, origin, direction) {
         let nearestRow = Infinity;
         let bestColumn = Infinity;
         let best;
         const center = origin.left + origin.width / 2;
-        for (const card of cards) {
-            const bounds = visibleBounds(card);
+        for (let i = index + direction; cards[i]; i += direction) {
+            const bounds = visibleBounds(cards[i]);
             if (!bounds) continue;
             const gap = direction * (bounds.top - origin.top);
-            if (gap < gridRowTolerance || gap > nearestRow + gridRowTolerance) continue;
+            if (gap < gridRowTolerance) continue;
+            if (gap > nearestRow + gridRowTolerance) break;
             const column = Math.abs(bounds.left + bounds.width / 2 - center);
             if (gap < nearestRow - gridRowTolerance || column < bestColumn) {
-                best = card;
+                best = cards[i];
                 bestColumn = column;
             }
             nearestRow = Math.min(nearestRow, gap);
@@ -521,11 +562,13 @@ function installTvIntroBridge(bridge) {
         const editing = active?.matches('input:not([type="button"]), textarea, select, [contenteditable="true"]');
         const direction = directions[event.key];
         const menu = embedded && visiblePlayerMenu();
-        if (embedded && !editing && !menu && !browsingPlayerControls && event.key === 'ArrowUp' &&
-            document.querySelector('.jwplayer')) {
+        if (embedded && !editing && !menu && event.key === 'ArrowUp' && document.querySelector('.jwplayer')) {
             event.preventDefault();
             event.stopImmediatePropagation();
-            openTimeline();
+            if (event.repeat) return;
+            if (browsingPlayerControls && moveWithinPlayerToolbar(active, direction)) return;
+            if (playerControlsOpen && document.activeElement?.closest('.jw-slider-time')) dismissPlaybackControls();
+            else openTimeline();
             return;
         }
         const searchDialog = editing && event.key === 'ArrowDown' && active.closest('.rido-tv-search-dialog');
@@ -690,8 +733,7 @@ function installTvIntroBridge(bridge) {
                 if (close) activate(close);
                 openPlayerControls();
             } else {
-                commitSeek();
-                hidePlaybackOverlay();
+                dismissPlaybackControls();
             }
         } else if (mediaCommands.includes(event.data.command)) {
             handleMedia(event.data.command);
@@ -771,6 +813,11 @@ function installTvIntroBridge(bridge) {
     }
 
     function onPageHide(event) {
+        if (catalogScrollFrame !== undefined) {
+            cancelAnimationFrame(catalogScrollFrame);
+            catalogScrollFrame = undefined;
+            catalogScrollTarget = undefined;
+        }
         if (!event.persisted) {
             fullscreenObserver?.disconnect();
             clearTimeout(controlsTimer);
@@ -786,6 +833,7 @@ function installTvIntroBridge(bridge) {
     document.addEventListener('keydown', onRemoteKey, { ...listener, capture: true });
     if (embedded) {
         window.addEventListener('message', onParentCommand, listener);
+        window.addEventListener('rido-tv-hide-player-controls', dismissPlaybackControls, listener);
         document.addEventListener('playing', onPlaybackStarted, { ...listener, capture: true });
     }
     else {

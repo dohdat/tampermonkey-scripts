@@ -1,0 +1,266 @@
+
+.rido-tv-history-dialog {
+    box-sizing: border-box;
+    width: min(570px, 75vw);
+    max-height: min(78vh, 400px);
+    padding: 18px 22px;
+    overflow: auto;
+    border: 1px solid rgb(255 255 255 / .14);
+    border-radius: 16px;
+    background: var(--tv-rail-bg);
+    color: var(--tv-text);
+}
+
+.rido-tv-search-dialog {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: clamp(18px, 4vh, 36px) clamp(25px, 5vw, 84px);
+    gap: clamp(17px, 4vh, 32px);
+    overflow: hidden;
+    border: 0;
+    background: var(--tv-bg);
+    color: var(--tv-text);
+}
+
+.rido-tv-search-dialog[open] { display: flex; flex-direction: column; }
+.rido-tv-search-header { display: flex; justify-content: space-between; align-items: center; }
+.rido-tv-history-dialog { width: min(480px, 85vw); }
+.rido-tv-history-dialog h2 { margin: 0 0 18px; font-size: 24px; }
+.rido-tv-history-dialog form { display: flex; justify-content: end; gap: 10px; }
+:is(.rido-tv-search-dialog, .rido-tv-history-dialog)::backdrop { background: rgb(6 11 14 / .8); }
+.rido-tv-search-title { margin: 0; font-size: clamp(24px, 3.2vw, 44px); }
+.rido-tv-search-body {
+    display: grid;
+    grid-template-columns: minmax(220px, 330px) minmax(0, 1fr);
+    gap: clamp(22px, 5vw, 76px);
+    flex: 1;
+    min-height: 0;
+}
+.rido-tv-search-entry { min-width: 0; overflow: auto; }
+.rido-tv-search-dialog .menu-search { display: block !important; width: 100%; margin: 0 0 17px; }
+.rido-tv-search-dialog .search-icon-toggle { display: none !important; }
+.rido-tv-search-dialog .menu-search-box {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    border-radius: 12px;
+    background: var(--tv-panel);
+}
+.rido-tv-search-dialog .menu-search-box input {
+    flex: 1;
+    min-width: 0;
+    min-height: 45px;
+    padding: 0 11px;
+    background: transparent;
+    color: var(--tv-text);
+    font-size: 17px;
+}
+.rido-tv-search-keyboard {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 7px;
+    padding: 2px 3px;
+}
+.rido-tv-search-key {
+    min-height: clamp(31px, 7vh, 46px);
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--tv-panel);
+    color: var(--tv-text);
+    font: 650 clamp(13px, 1.7vw, 19px)/1 system-ui, sans-serif;
+}
+.rido-tv-search-key:is([data-rido-tv-search-key=" "], [data-rido-tv-search-key="delete"], [data-rido-tv-search-key="clear"]) {
+    grid-column: span 2;
+    font-size: 14px;
+}
+.rido-tv-search-results { min-width: 0; min-height: 0; overflow: auto; }
+.rido-tv-search-dialog #menuSearchDropdown {
+    position: static;
+    max-height: none;
+    width: 100%;
+    margin: 0;
+    padding: 3px 4px;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.rido-tv-search-dialog #menuSearchDropdown.active {
+    display: grid !important;
+    gap: 12px;
+}
+.rido-tv-search-dialog .rido-tv-search-result {
+    display: flex;
+    align-items: center;
+    min-height: 76px;
+    gap: 14px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--tv-panel);
+    color: var(--tv-text);
+    text-decoration: none;
+}
+.rido-tv-search-dialog .rido-tv-search-image {
+    flex: 0 0 48px;
+    width: 48px;
+    height: 64px;
+    border-radius: 6px;
+    object-fit: cover;
+}
+.rido-tv-search-dialog .rido-tv-search-result-title { margin: 0 0 5px; color: inherit; font-size: 16px; }
+.rido-tv-search-dialog .rido-tv-search-result-meta { color: var(--tv-muted); font-size: 13px; }
+.rido-tv-search-dialog .rido-tv-search-result:focus { outline-offset: -3px !important; }
+.rido-tv-search-dialog :is(.rido-tv-search-close, .menu-search-box button),
+.rido-tv-history-dialog button,
+.rido-tv-playback-retry {
+    min-height: 38px;
+    padding: 0 13px;
+    border: 1px solid rgb(255 255 255 / .15);
+    border-radius: 999px;
+    background: var(--tv-panel);
+    color: var(--tv-text);
+    font: inherit;
+}
+.rido-tv-search-dialog :is(.rido-tv-search-close, .rido-tv-search-key):focus,
+.rido-tv-history-dialog button:focus,
+.rido-tv-playback-retry:focus {
+    background: var(--tv-text);
+    color: var(--tv-bg);
+    outline: none !important;
+}
+
+@keyframes rido-tv-fade-in {
+    from { opacity: .4; }
+    to { opacity: 1; }
+}
+
+.rido-tv-layout .tm-rido-mobile-player.rido-tv-player-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: #080d10;
+}
+
+.rido-tv-layout .rido-tv-player-dialog .player-frame-wrapper {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+}
+
+.rido-tv-player-dialog::backdrop { background: #080d10; }
+.rido-tv-player-dialog--closing,
+.rido-tv-player-dialog--closing iframe { pointer-events: none; }
+.rido-tv-player-dialog--closing form { visibility: hidden; }
+.rido-tv-player-dialog form {
+    position: absolute;
+    inset: 14px 14px auto auto;
+    opacity: 0;
+}
+.rido-tv-player-dialog form:focus-within { opacity: 1; }
+.rido-tv-player-dialog:has(.rido-tv-playback-cover:not(.rido-tv-playback-cover--revealing)) form { opacity: 0; }
+
+.rido-tv-playback-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    display: grid;
+    align-items: end;
+    padding: clamp(32px, 6vw, 112px);
+    background: linear-gradient(0deg, #080d10 3%, transparent 75%),
+        radial-gradient(ellipse at 74% 12%, #18443e, var(--tv-bg) 68%);
+    color: var(--tv-text);
+    pointer-events: none;
+}
+
+.rido-tv-playback-info { max-width: min(76vw, 52rem); }
+.rido-tv-playback-title {
+    font-size: clamp(32px, 5vw, 78px);
+    font-weight: 750;
+    line-height: 1.08;
+    letter-spacing: -.035em;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+.rido-tv-playback-detail {
+    margin-top: .55em;
+    color: var(--tv-muted);
+    font-size: clamp(16px, 2.15vw, 30px);
+}
+.rido-tv-playback-detail:empty { display: none; }
+.rido-tv-playback-cover > .rido-tv-playback-info .rido-tv-playback-status {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .7em;
+    width: max-content;
+    margin-top: clamp(18px, 3vw, 44px);
+    padding: 0;
+    color: var(--tv-muted);
+    font-size: clamp(14px, 1.55vw, 23px);
+    font-weight: 600;
+}
+.rido-tv-playback-status::after {
+    content: "";
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--tv-accent);
+    transform-origin: left;
+}
+
+.rido-tv-playback-cover--revealing { opacity: 0; }
+.rido-tv-playback-cover--failed .rido-tv-playback-status::after { display: none; }
+.rido-tv-playback-retry { pointer-events: auto; }
+
+@keyframes rido-tv-player-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes rido-tv-player-out {
+    from { opacity: var(--rido-tv-player-exit-opacity, 1); }
+    to { opacity: 0; }
+}
+
+@keyframes rido-tv-loading-pulse {
+    from { opacity: .45; transform: scaleX(.45); }
+    to { opacity: 1; transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .rido-tv-main > #tm-favorites:target,
+    :is(.rido-tv-search-dialog, .rido-tv-history-dialog)[open] {
+        animation: rido-tv-fade-in 280ms ease-out;
+    }
+    .rido-tv-player-dialog[open], .rido-tv-player-dialog[open]::backdrop {
+        animation: rido-tv-player-in 520ms ease-out;
+    }
+    .rido-tv-player-dialog--closing[open] {
+        animation: rido-tv-player-out 360ms ease-in-out forwards;
+    }
+    .rido-tv-player-dialog--closing[open]::backdrop {
+        animation: rido-tv-player-out 240ms ease-out forwards;
+    }
+    .rido-tv-playback-cover { transition: opacity 760ms ease-in-out; }
+    .rido-tv-playback-cover:not(.rido-tv-playback-cover--revealing) .rido-tv-playback-status::after {
+        animation: rido-tv-loading-pulse 900ms ease-in-out infinite alternate;
+    }
+}

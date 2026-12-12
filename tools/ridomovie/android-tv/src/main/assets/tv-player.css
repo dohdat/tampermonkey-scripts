@@ -33,11 +33,6 @@
 }
 
 .jwplayer:not(.jw-flag-ads) .jw-controls-backdrop { background: none !important; }
-.jwplayer.rido-tv-player-managed:not(.rido-tv-remote, .jw-settings-open, .jw-state-idle, .jw-state-error) .jw-controlbar {
-    visibility: hidden !important;
-    opacity: 0 !important;
-}
-
 .jwplayer .rido-tv-player-title {
     align-self: flex-start;
     width: 100%;
@@ -61,6 +56,11 @@
 .jwplayer:is(.jw-state-paused, .jw-state-complete, .jw-settings-open):not(.jw-flag-ads) .jw-controlbar {
     visibility: visible !important;
     opacity: 1 !important;
+}
+
+.jwplayer.rido-tv-player-managed:not(.rido-tv-remote, .jw-settings-open, .jw-state-idle, .jw-state-error, .jw-state-complete) .jw-controlbar {
+    visibility: hidden !important;
+    opacity: 0 !important;
 }
 
 .jwplayer:is(.rido-tv-remote, .jw-state-paused, .jw-state-complete, .jw-settings-open, :not(.jw-flag-user-inactive))
@@ -91,7 +91,7 @@
 .jwplayer:not(.jw-flag-ads) .jw-slider-time .jw-knob {
     width: 11px;
     height: 11px;
-    margin: -5.5px 0 0 -5.5px;
+    margin: 0;
     border-radius: 50%;
     background: var(--rido-player-accent);
 }
@@ -229,7 +229,7 @@
 }
 
 .jwplayer .jw-display-icon-display .jw-svg-icon { width: 48%; height: 48%; }
-.jwplayer.rido-tv-remote.jw-state-paused:not(.jw-flag-ads) .jw-display-icon-container { visibility: hidden !important; }
+.jwplayer.rido-tv-player-managed.jw-state-paused:not(.jw-flag-ads) .jw-display-icon-container { visibility: hidden !important; }
 
 .jwplayer .rido-tv-seek-feedback {
     position: absolute;

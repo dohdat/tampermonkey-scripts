@@ -233,16 +233,20 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         boolean visible = view.isControllerFullyVisible();
         boolean buttonsFocused = visible && focus != null && focus != view && focus != timeline;
         boolean horizontal = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
+        boolean up = key == KeyEvent.KEYCODE_DPAD_UP;
         boolean center = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
         if (buttonsFocused && center) return false;
-        boolean handled = horizontal || center || key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN ||
+        boolean handled = horizontal || center || up || key == KeyEvent.KEYCODE_DPAD_DOWN ||
                 key == KeyEvent.KEYCODE_MEDIA_REWIND || key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ||
                 key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || key == KeyEvent.KEYCODE_MEDIA_PLAY ||
                 key == KeyEvent.KEYCODE_MEDIA_PAUSE;
         if (!handled) return false;
-        if (event.getAction() != KeyEvent.ACTION_DOWN || (center && event.getRepeatCount() > 0)) return true;
+        if (event.getAction() != KeyEvent.ACTION_DOWN || ((center || up) && event.getRepeatCount() > 0)) return true;
         switch (key) {
-            case KeyEvent.KEYCODE_DPAD_UP -> showTimeline();
+            case KeyEvent.KEYCODE_DPAD_UP -> {
+                if (visible && focus == timeline) dismissControls();
+                else showTimeline();
+            }
             case KeyEvent.KEYCODE_DPAD_DOWN -> {
                 view.showController();
                 if (!buttonsFocused) view.findViewById(androidx.media3.ui.R.id.exo_play_pause).requestFocus();

@@ -50,8 +50,13 @@ public class WebPolicyTest {
     public void adFilterKeepsMediaResourcesReachable() {
         assertTrue(WebPolicy.blocksResource("https://pubads.g.doubleclick.net/gampad/ads"));
         assertTrue(WebPolicy.blocksResource("https://googleads.g.doubleclick.net./pagead"));
+        assertTrue(WebPolicy.blocksResource("https://www.googletagmanager.com/gtm.js"));
+        assertTrue(WebPolicy.blocksResource("https://tagivi.com/loader"));
+        assertTrue(WebPolicy.blocksResource("https://interlinecustomroofingllc.com/25"));
         assertFalse(WebPolicy.blocksResource("https://example.com/doubleclick.net/playlist.m3u8"));
         assertFalse(WebPolicy.blocksResource("https://notdoubleclick.net/playlist.m3u8"));
+        assertFalse(WebPolicy.blocksResource("https://tagivi.com.example.com/poster.jpg"));
+        assertFalse(WebPolicy.blocksResource("https://srv9.cdnimages1740.shop/video/playlist.m3u8"));
         assertFalse(WebPolicy.blocksResource("https://media.example.com/episode.m3u8"));
     }
 

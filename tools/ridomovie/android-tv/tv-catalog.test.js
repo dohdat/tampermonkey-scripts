@@ -19,7 +19,7 @@ function catalogHelpers(pathname = '/home-rd1') {
         prepend: element => inserted.push(element)
     };
     let helpers;
-    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ featuredTitle, markCatalogRow, pageRoute, filterCatalog, searchEntries, mountCatalog, setPageFocus });\n})();'), {
+    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ featuredTitle, markCatalogRow, pageRoute, filterCatalog, searchEntries, searchKeyValue, mountCatalog, setPageFocus });\n})();'), {
         window, document: { documentElement, createElement: tag => ({
             tag, dataset: {}, classList: { add() {} }, append() {}
         }),
@@ -55,15 +55,17 @@ test('Home hides the large featured banner and gives Continue Watching initial f
     assert.deepEqual(focused, ['history']);
 });
 
-test('TV Shows keeps its existing featured banner', () => {
+test('TV Shows keeps featured titles in a shelf with no separate banner', () => {
     const { mountCatalog } = catalogHelpers('/tv-series-rd1');
     const highlights = { dataset: {}, querySelectorAll: () => [
         featuredCard('/tv/featured', '/uploads/tv/featured.webp', 'Featured')
     ] };
-    const prepended = [];
+    const appended = [];
     mountCatalog({ querySelector: () => highlights, querySelectorAll: () => [],
-        prepend: section => prepended.push(section.className) });
-    assert.deepEqual(prepended, ['rido-tv-hero']);
+        prepend: () => assert.fail('TV Shows created a separate banner'),
+        append: section => appended.push(section.className) });
+    assert.equal(highlights.hidden, true);
+    assert.deepEqual(appended, ['rido-tv-featured']);
 });
 
 function featuredCard(href, src, title) {
@@ -76,7 +78,7 @@ function featuredCard(href, src, title) {
     return { querySelector: selector => nodes[selector] };
 }
 
-test('the hero reuses featured artwork and ratings from valid RidoMovie title cards', () => {
+test('the featured shelf reuses artwork and ratings from valid RidoMovie title cards', () => {
     const { featuredTitle } = catalogHelpers();
     const title = featuredTitle(featuredCard('/movie/example', '/uploads/movies/example.webp', 'Example'));
     assert.equal(title.title, 'Example');
@@ -85,7 +87,7 @@ test('the hero reuses featured artwork and ratings from valid RidoMovie title ca
     assert.equal(title.rating, '7.5');
 });
 
-test('the hero rejects off-site links and artwork outside the site uploads path', () => {
+test('featured titles reject off-site links and artwork outside the site uploads path', () => {
     const { featuredTitle } = catalogHelpers();
     assert.equal(featuredTitle(featuredCard('https://example.com/movie/x', '/uploads/x.webp', 'X')), null);
     assert.equal(featuredTitle(featuredCard('/movie/x', 'https://ridomovie.to.example.com/uploads/x.webp', 'X')), null);
@@ -131,7 +133,7 @@ test('CAM quality hides native cards and duplicate saved entries while preservin
     assert.deepEqual(main.querySelectorAll().map(hidden), [true, true, true, true, false, false]);
     movie.querySelector = selector => selector === '.badge-quality' ?
         { textContent: 'HD' } : { getAttribute: () => '/movie/first' };
-    filterCatalog(main);
+    filterCatalog(main, [movie]);
     assert.equal(hidden(movie), false);
     assert.equal(hidden(featured), false);
 });
@@ -156,6 +158,15 @@ test('Search filters CAM movies and shows and retains HD titles, people, and tit
     assert.deepEqual(Array.from(result.entries, entry => entry.href), ['/movie/camera', '/tv/series', '/cast/cam-person']);
     assert.equal(result.entries[0].meta, 'Movie · 2025');
     assert.deepEqual([...camTitles], ['/movie/known-cam', '/movie/cam-film', '/tv/cam-show']);
+});
+
+test('the remote search keyboard types, deletes, clears, and caps a query', () => {
+    const { searchKeyValue } = catalogHelpers();
+    assert.equal(searchKeyValue('star', ' '), 'star ');
+    assert.equal(searchKeyValue('star ', 'w'), 'star w');
+    assert.equal(searchKeyValue('star w', 'delete'), 'star ');
+    assert.equal(searchKeyValue('star wars', 'clear'), '');
+    assert.equal(searchKeyValue('a'.repeat(120), 'z').length, 120);
 });
 
 test('the TV stylesheet covers the document before DOMContentLoaded and releases an empty page', () => {

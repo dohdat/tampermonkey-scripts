@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.38
+ // @version      5.43
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -819,6 +819,9 @@
      const EPISODE_MESSAGE = 'tm-rido-episode-navigation';
      const WATCH_SYNC_CODE = 'rido-watch-sync-code';
      const WATCH_SYNC_QUEUE = 'tm-rido-watch-sync-pending-v1:';
+     const FAVORITE_SYNC_QUEUE = 'tm-rido-favorite-sync-pending-v1:';
+     const FAVORITE_SYNC_ID = /^(movie|tv):[a-z\d][a-z\d-]{0,159}$/;
+     const SYNC_BUTTON_LABEL = '. Configure Continue Watching and Favorites sync';
      const WATCH_SYNC_INTERVAL_MS = 20_000;
      const WATCH_SYNC_RETRY_MS = 60_000;
      const WATCH_CHECKPOINT_SECONDS = 8;
@@ -831,11 +834,12 @@
      const SEASON_EPISODE_LINK = SEASON_SECTION + ' a.episode-link[href]';
      const SEASON_TAB = SEASON_SECTION + ' [data-action="load-season-episodes"][data-season-number]';
      const MOBILE_PLAY_LINK = '#tm-favorites .tm-card[href], #tm-history .tm-card[href], ' + SEASON_EPISODE_LINK;
-     const TV_CATALOG_PLAY_LINK = 'a[data-rido-tv-play][href], ' +
-         '.rido-tv-main:is([data-rido-tv-page="movies"], [data-rido-tv-page="series"]) ' +
+     const TV_CATALOG_PLAY_LINK = 'a[data-rido-tv-play][href], #tm-favorites .tm-card[href], ' +
+         '.rido-tv-main:is([data-rido-tv-page="home"], [data-rido-tv-page="movies"], [data-rido-tv-page="series"]) ' +
          ':is(.catalog-grid .movie-card a[href], .movies-section .movie-card a[href], ' +
          '.episodes-section a.episode-card[href], a.rido-tv-feature-card[href])';
      const PLAYER_COVER = '#player-cover[data-action="activate-player"]';
+     const TV_PLAYER_COVER = '#player-cover';
      const PLAYER_API_PATH = '/api/player';
      const PLAYER_API_TIMEOUT_MS = 10000;
      const API_SERVER_OPTION = '[data-test-skedpal="rido-api-server"]';
@@ -926,6 +930,8 @@
      let watchSyncFollowUp = false;
      let watchSyncFailed = false;
      let watchSyncConfigured = Boolean(isTvApp || watchSyncCode());
+     let favoriteSyncSeeded = false;
+     let favoriteSyncCursor = '';
 
      function title(info, root = document) {
          const selectors = ['.detail-title', '.heading-name', '.film-name', '.movie-title', '.detail_page h1', '.detail-info h1', 'h1'];
@@ -938,7 +944,7 @@
 
      function tvPlaybackDetails(info, root) {
          if (!info) return {};
-         let label = root ? title(info, root) : read(HK).find(item => item && key(item) === key(info))?.show;
+         let label = root ? title(info, root) : info.show || read(HK).find(item => item && key(item) === key(info))?.show;
          if (info.episode && typeof label === 'string') {
              label = label.replace(/^(?:Watch\s+)?(.+?)\s+(?:[-·:]\s*)?Season\s+\d+\s*[,·-]?\s*Episode\s+\d+$/i, '$1');
          }
@@ -1026,7 +1032,7 @@
          const button = $('[data-test-skedpal="rido-watch-sync"]');
          if (button) {
              button.textContent = status || 'Sync devices';
-             button.setAttribute('aria-label', (status || 'Sync devices') + '. Configure Continue Watching sync');
+             button.setAttribute('aria-label', (status || 'Sync devices') + SYNC_BUTTON_LABEL);
          }
      }
 
@@ -1062,6 +1068,8 @@
              GM_setValue(WATCH_SYNC_CODE, code.host + '.' + code.token);
          }
          watchSyncConfigured = true;
+         favoriteSyncSeeded = false;
+         favoriteSyncCursor = '';
          for (const item of read(HK)) {
              if (item.positionAt > Date.now() - 30 * 86400_000 && Number.isFinite(item.position)) {
                  queueWatchChange(watchChange(item));
@@ -1092,22 +1100,42 @@
      }
 
      function queueWatchChange(change, flush = false) {
+         queueSyncChange(WATCH_SYNC_QUEUE, change, flush);
+     }
+
+     function queueSyncChange(prefix, change, flush = false) {
          if (!watchSyncConfigured) return;
-         const storageKey = WATCH_SYNC_QUEUE + (change.id || 'clear');
+         const storageKey = prefix + (change.id || 'clear');
          try { save(storageKey, change); } catch { /* The local history still works with a full storage quota. */ }
          if (flush) syncWatchHistory(true);
      }
 
      function pendingWatchChanges() {
-         const changes = [];
+         const watch = [], favorites = [];
          for (let i = 0; i < localStorage.length; i++) {
              const storageKey = localStorage.key(i);
-             if (!storageKey?.startsWith(WATCH_SYNC_QUEUE)) continue;
+             const target = storageKey?.startsWith(FAVORITE_SYNC_QUEUE) ? favorites :
+                 storageKey?.startsWith(WATCH_SYNC_QUEUE) ? watch : null;
+             if (!target) continue;
              const raw = localStorage.getItem(storageKey);
-             try { changes.push({ storageKey, raw, change: JSON.parse(raw) }); } catch { /* Ignore damaged entries. */ }
+             try {
+                 const change = JSON.parse(raw);
+                 if (Number.isSafeInteger(change?.at)) target.push({ storageKey, raw, change });
+             } catch { /* Ignore damaged entries. */ }
          }
-         return changes.filter(({ change }) => Number.isSafeInteger(change?.at))
-             .sort((a, b) => a.change.at - b.change.at).slice(0, 8);
+         const byTime = (a, b) => a.change.at - b.change.at;
+         const watchBatch = watch.sort(byTime).slice(0, favorites.length ? 4 : 8);
+         const favoriteBatch = favorites.sort(byTime).slice(0, 8 - watchBatch.length);
+         return { pending: [...watchBatch, ...favoriteBatch], favoriteBacklog: favorites.length > favoriteBatch.length };
+     }
+
+     function syncedArtwork(value) {
+         try {
+             const image = new URL(value);
+             if (RIDO_ORIGINS.includes(image.origin) && !image.username && !image.password &&
+                 image.pathname.startsWith('/uploads/')) return image.origin + image.pathname;
+         } catch { /* An entry can display without artwork. */ }
+         return '';
      }
 
      function mergeWatchHistory(state) {
@@ -1124,14 +1152,8 @@
              }
              const info = typeof entry.path === 'string' && parse(entry.path);
              if (!info || key(info) !== entry.id || !Number.isFinite(entry.seconds) || entry.seconds < 1) continue;
-             let poster = '';
-             try {
-                 const image = new URL(entry.poster);
-                 if (RIDO_ORIGINS.includes(image.origin) && !image.username && !image.password &&
-                     image.pathname.startsWith('/uploads/')) poster = image.origin + image.pathname;
-             } catch { /* An entry can display without artwork. */ }
              merged.set(entry.id, { ...info, show: typeof entry.show === 'string' && entry.show || slugTitle(info.slug),
-                 title: typeof entry.title === 'string' ? entry.title : '', poster,
+                 title: typeof entry.title === 'string' ? entry.title : '', poster: syncedArtwork(entry.poster),
                  watchedAt: entry.at, position: entry.seconds, positionAt: entry.at, synced: true });
          }
          const next = [...merged.values()].sort((a, b) => b.watchedAt - a.watchedAt).slice(0, 50);
@@ -1141,22 +1163,77 @@
          }
      }
 
+     function favoriteChange(item) {
+         return { op: 'favorite', id: key(item), at: item.addedAt || 1, path: item.url,
+             title: typeof item.title === 'string' ? item.title.slice(0, 150) : '', poster: syncedArtwork(item.poster) };
+     }
+
+     function seedFavorites() {
+         if (favoriteSyncSeeded) return;
+         favoriteSyncSeeded = true;
+         for (const row of read(FK)) {
+             if (row && !row.synced && FAVORITE_SYNC_ID.test(key(row)) && !localStorage.getItem(FAVORITE_SYNC_QUEUE + key(row))) {
+                 queueSyncChange(FAVORITE_SYNC_QUEUE, favoriteChange(row));
+                 watchSyncFollowUp = true;
+             }
+         }
+     }
+
+     function mergeFavorites(state) {
+         if (localStorage.getItem(FAVORITE_SYNC_QUEUE + 'clear')) return;
+         const rows = read(FK);
+         const hasPending = id => Boolean(localStorage.getItem(FAVORITE_SYNC_QUEUE + id));
+         const merged = new Map(rows.filter(row => row && ((row.addedAt || 1) > state.clearedAt ||
+             hasPending(key(row)))).map(row => [key(row), row]));
+         for (const entry of state.entries) {
+             if (!Number.isSafeInteger(entry?.at) || entry.at <= state.clearedAt || !FAVORITE_SYNC_ID.test(entry.id) || hasPending(entry.id)) continue;
+             const old = merged.get(entry.id);
+             if ((old?.addedAt || 0) > entry.at) continue;
+             if (entry.op === 'unfavorite') {
+                 merged.delete(entry.id);
+                 continue;
+             }
+             if (entry.op !== 'favorite' || typeof entry.path !== 'string') continue;
+             const info = parse(entry.path);
+             if (!info || info.episode || key(info) !== entry.id || entry.path !== '/' + info.type + '/' + info.slug) continue;
+             merged.set(entry.id, { type: info.type, slug: info.slug, url: info.url,
+                 title: typeof entry.title === 'string' && entry.title || old?.title || slugTitle(info.slug),
+                 poster: syncedArtwork(entry.poster) || old?.poster || '', addedAt: entry.at, synced: true });
+         }
+         const next = [...merged.values()].sort((a, b) => b.addedAt - a.addedAt);
+         if (JSON.stringify(rows) !== JSON.stringify(next)) {
+             save(FK, next);
+             updateButton();
+             render();
+         }
+     }
+
      function syncWatchHistory(flush = false) {
          if (!watchSyncConfigured || (Date.now() < watchSyncDue && (!flush || watchSyncFailed))) return;
          if (watchSyncRequest) {
              watchSyncFollowUp ||= flush;
              return;
          }
-         const pending = pendingWatchChanges();
-         const changes = pending.map(item => item.change);
+         const { pending, favoriteBacklog } = pendingWatchChanges();
+         const changes = [{ op: 'favorites-sync', after: favoriteSyncCursor }, ...pending.map(item => item.change)];
          const request = isTvApp ? tvWatchSync('sync', changes) : browserWatchSync(watchSyncCode(), changes);
          watchSyncDue = Date.now() + WATCH_SYNC_INTERVAL_MS;
          watchSyncRequest = request.then(({ status, data }) => {
              if (status === 200 && Number.isSafeInteger(data?.clearedAt) && Array.isArray(data.entries)) {
+                 const favorites = data.favorites;
+                 const supportsFavorites = Number.isSafeInteger(favorites?.clearedAt) && Array.isArray(favorites.entries);
                  for (const { storageKey, raw } of pending) {
+                     if (!supportsFavorites && storageKey.startsWith(FAVORITE_SYNC_QUEUE)) continue;
                      if (localStorage.getItem(storageKey) === raw) localStorage.removeItem(storageKey);
                  }
                  if (!watchSyncFollowUp) mergeWatchHistory(data);
+                 if (supportsFavorites) {
+                     mergeFavorites(favorites);
+                     const next = favorites.next;
+                     favoriteSyncCursor = typeof next === 'string' && next > favoriteSyncCursor && FAVORITE_SYNC_ID.test(next) ? next : '';
+                     if (!favoriteSyncCursor) seedFavorites();
+                     watchSyncFollowUp ||= Boolean(favoriteSyncCursor) || favoriteBacklog;
+                 }
                  watchSyncFailed = false;
                  setWatchSyncStatus('Synced');
                  return;
@@ -1195,10 +1272,13 @@
          const info = parse();
          if (!info) return;
          const list = read(FK), exists = list.some(x => key(x) === key(info));
-         save(FK, exists ? list.filter(x => key(x) !== key(info)) : [{
+         const addedAt = Date.now();
+         const item = {
              type: info.type, slug: info.slug, url: info.showUrl,
-             title: title(info), poster: image(), addedAt: Date.now()
-         }, ...list]);
+             title: title(info), poster: image(), addedAt
+         };
+         save(FK, exists ? list.filter(x => key(x) !== key(info)) : [item, ...list]);
+         queueSyncChange(FAVORITE_SYNC_QUEUE, exists ? { op: 'unfavorite', id: key(info), at: addedAt } : favoriteChange(item), true);
          signature = '';
          updateButton();
          render();
@@ -1246,6 +1326,7 @@
          const k = type === 'favorite' ? FK : HK;
          save(k, read(k).filter(x => key(x) !== key(item)));
          if (type === 'history') queueWatchChange({ op: 'remove', id: key(item), at: Date.now() }, true);
+         else queueSyncChange(FAVORITE_SYNC_QUEUE, { op: 'unfavorite', id: key(item), at: Date.now() }, true);
          signature = '';
          render();
      }
@@ -1258,7 +1339,7 @@
          requestAnimationFrame(function restoreFocus() {
              const cards = visibleHistoryCards();
              const target = cards[Math.min(Math.max(index, 0), cards.length - 1)] ||
-                 $('.rido-tv-hero [data-rido-tv-entry]') || $('.rido-tv-rail [data-rido-tv-nav="home"]');
+                 $('.rido-tv-main .rido-tv-feature-card') || $('.rido-tv-rail [data-rido-tv-nav="home"]');
              target?.focus({ preventScroll: true });
              target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
          });
@@ -2074,9 +2155,9 @@
                      active: fullscreen.classList.contains('jw-off')
                  });
              }
-             const label = parentFullscreen ? 'Exit fullscreen' : previous.label;
+             const label = parentFullscreen ? (isTvApp ? 'Fullscreen' : 'Exit fullscreen') : previous.label;
              const tooltipText = parentFullscreen ? label : previous.tooltip ?? label;
-             fullscreen.classList.toggle('jw-off', parentFullscreen || previous.active);
+             fullscreen.classList.toggle('jw-off', parentFullscreen ? !isTvApp : previous.active);
              fullscreen.dataset.testSkedpal = 'rido-player-fullscreen';
              if (label === null) fullscreen.removeAttribute('aria-label');
              else if (fullscreen.getAttribute('aria-label') !== label) fullscreen.setAttribute('aria-label', label);
@@ -2092,10 +2173,12 @@
              const player = event.target.closest('.jwplayer');
              if (!player || event.target.closest('.tm-rido-next-up')) return;
              if (event.target.closest('.jw-icon-fullscreen')) {
-                 if ((parentFullscreen || parentManagesLandscape) && !document.fullscreenElement) {
+                 const tvFullscreen = isTvApp && parentFullscreen;
+                 if (tvFullscreen || ((parentFullscreen || parentManagesLandscape) && !document.fullscreenElement)) {
                      event.stopImmediatePropagation();
                      event.preventDefault();
-                     send({ fullscreen: !parentFullscreen });
+                     if (tvFullscreen) window.dispatchEvent(new Event('rido-tv-hide-player-controls'));
+                     else send({ fullscreen: !parentFullscreen });
                  }
                  return;
              }
@@ -2209,7 +2292,7 @@
      }
 
      function enterPlayerFullscreen(wrapper = playerWrapper()) {
-         if (isTvApp && wrapper === mobilePlayer?.wrapper) return;
+         if (isTvApp) return;
          if (!wrapper?.requestFullscreen || document.fullscreenElement === wrapper ||
              navigator.userActivation?.isActive === false) return;
          return wrapper.requestFullscreen().catch(error => console.debug('RidoMovie fullscreen unavailable', error));
@@ -2384,7 +2467,7 @@
      }
 
      function episodeFrames(page, pageUrl) {
-         const cover = $(PLAYER_COVER, page);
+         const cover = $(isTvApp ? TV_PLAYER_COVER : PLAYER_COVER, page);
          const frames = [
              $(PLAYER_FRAME, page),
              frameFromEmbed(cover?.dataset.embed),
@@ -2400,7 +2483,7 @@
 
      async function loadEpisodeFrames(page, pageUrl, signal) {
          const legacyFrames = episodeFrames(page, pageUrl);
-         const query = $(PLAYER_COVER, page)?.dataset.oynatici;
+         const query = $(isTvApp ? TV_PLAYER_COVER : PLAYER_COVER, page)?.dataset.oynatici;
          if (!query) return legacyFrames;
          try {
              const endpoint = new URL(PLAYER_API_PATH, location.origin);
@@ -2544,7 +2627,7 @@
          return nextFrame;
      }
 
-     function openMobilePlayer(url, trigger) {
+     function openMobilePlayer(url, trigger, source) {
          if (episodeRequest || mobilePlayer) return;
          const dialog = document.createElement('dialog');
          dialog.className = 'tm-rido-mobile-player';
@@ -2597,7 +2680,16 @@
          }, { once: true });
          dialog.showModal();
          if (isTvApp) tvPlaybackTransition.start(wrapper, tvPlaybackDetails(fromLink(url)));
-         switchEpisode(url.href, false, enterPlayerFullscreen(wrapper));
+         switchEpisode(url.href, false, enterPlayerFullscreen(wrapper), source);
+     }
+
+     function openTvPagePlayer(trigger, serverIndex) {
+         const pageUrl = siteUrl(location.href);
+         const actual = pageUrl && parse(pageUrl.pathname);
+         if (!actual) return false;
+         const source = actual.type === 'movie' || actual.episode ? { page: document, pageUrl, actual, serverIndex } : undefined;
+         openMobilePlayer(pageUrl, trigger, source);
+         return true;
      }
 
      function dismissTvPlayer() {
@@ -2655,11 +2747,13 @@
          throw new Error('No playable episode listed');
      }
 
-     async function prepareEpisode(url, currentFrame, mobile, signal) {
-         const { page, pageUrl, actual } = await fetchEpisodePage(url, signal);
+     async function prepareEpisode(url, currentFrame, mobile, signal, source) {
+         const { page, pageUrl, actual } = source || await fetchEpisodePage(url, signal);
          const frames = await loadEpisodeFrames(page, pageUrl, signal);
          const currentOrigin = currentFrame && new URL(currentFrame.src).origin;
-         const selected = frames.find(({ url }) => url.origin === currentOrigin) || frames[0];
+         const selected = source?.serverIndex === undefined ?
+             frames.find(({ url }) => url.origin === currentOrigin) || frames[0] :
+             frames.find(frame => frame.serverIndex === source.serverIndex);
          if (!selected || (!mobile && !$('#video-ui-container .player-nav', page))) throw new Error('Episode player markup missing');
          return { page, pageUrl, actual, frames, selected };
      }
@@ -2680,7 +2774,8 @@
          episodePreload = pending;
          const { signal } = pending.request;
          pending.result = prepareEpisode(url, sourceFrame, mobile, signal).then(episode => {
-             if (!signal.aborted && wrapper === playerWrapper() && activePlayerFrame(wrapper) === sourceFrame) {
+             // On TV, prepare the episode without starting a second WebView media pipeline.
+             if (!isTvApp && !signal.aborted && wrapper === playerWrapper() && activePlayerFrame(wrapper) === sourceFrame) {
                  const frame = createPlayerFrame(episode.selected, true);
                  frame.classList.add(PRELOADED_FRAME_CLASS);
                  frame.setAttribute('aria-hidden', 'true');
@@ -2718,8 +2813,8 @@
          });
      }
 
-     async function switchEpisode(url, fromHistory = false, fullscreen) {
-         if (episodeRequest && !fromHistory) return;
+     async function switchEpisode(url, fromHistory = false, fullscreen, source) {
+         if ((isTvApp && !mobilePlayer) || (episodeRequest && !fromHistory)) return;
          episodeRequest?.abort();
          const request = new AbortController();
          episodeRequest = request;
@@ -2749,7 +2844,7 @@
                      if (!alreadyPreloading || !canSwitch()) throw error;
                  }
              }
-             episode ??= await prepareEpisode(playbackUrl, currentFrame, mobile, request.signal);
+             episode ??= await prepareEpisode(playbackUrl, currentFrame, mobile, request.signal, source);
              const { page, pageUrl, actual, frames, selected } = episode;
              await fullscreen;
              if (!canSwitch()) return;
@@ -2762,7 +2857,11 @@
                  if (pending) clearEpisodePreload(pending);
              }
              if (launch) {
-                 if (isTvApp && !currentFrame) tvPlaybackTransition.setTitle(wrapper, tvPlaybackDetails(actual, page));
+                 if (isTvApp) {
+                     const metadata = tvPlaybackDetails(actual, page);
+                     if (currentFrame) tvPlaybackTransition.start(wrapper, metadata);
+                     else tvPlaybackTransition.setTitle(wrapper, metadata);
+                 }
                  launch.links = collectEpisodeLinks(page, pageUrl, true);
                  record(actual, null, page, pageUrl);
                  showEpisodePlayer();
@@ -2783,6 +2882,15 @@
              if (request.signal.aborted || location.href !== start) return;
              console.debug('RidoMovie episode switch unavailable', error);
              const fallback = fromLink(playbackUrl);
+             if (isTvApp && launch) {
+                 if (currentFrame) window.dispatchEvent(new Event('rido-tv-pause'));
+                 const details = tvPlaybackDetails(fallback);
+                 tvPlaybackTransition.fail(wrapper, details, function retryTvPlayback() {
+                     tvPlaybackTransition.start(wrapper, details);
+                     switchEpisode(playbackUrl);
+                 });
+                 return;
+             }
              if (fallback?.type === 'movie' || fallback?.episode) requestResumePlayback(fallback.url);
              if (fromHistory) location.reload();
              else location.assign(playbackUrl);
@@ -2795,6 +2903,10 @@
      function navigateEpisode(direction, automatic = false) {
          const link = episodeLinks()[direction];
          if (!link || episodeRequest || mobilePlayer?.closing) return;
+         if (isTvApp && !mobilePlayer) {
+             openMobilePlayer(link.url, document.activeElement);
+             return;
+         }
          switchEpisode(link.url.href, false, automatic ? undefined : enterPlayerFullscreen());
      }
 
@@ -2841,6 +2953,7 @@
 
      function onEmbeddedEpisodeNavigation(event) {
          if (!EMBED_ORIGINS.includes(event.origin) || event.data?.type !== EPISODE_MESSAGE) return;
+         if (isTvApp && !mobilePlayer) return;
          const pending = episodePreload;
          const staged = pending?.frame;
          if (!mobilePlayer?.closing && staged?.isConnected && event.source === staged.contentWindow &&
@@ -2877,7 +2990,6 @@
              if (next) preloadNextEpisode(wrapper, iframe, next.url.href);
          } else if (Object.hasOwn(EPISODE_BUTTONS, direction)) navigateEpisode(direction, automatic === true);
          else if (fullscreen === true) enterPlayerFullscreen(wrapper);
-         else if (fullscreen === false && isTvApp && wrapper === mobilePlayer?.wrapper) dismissTvPlayer();
          else if (fullscreen === false && document.fullscreenElement === wrapper) {
              document.exitFullscreen().catch(error => console.debug('RidoMovie could not exit fullscreen', error));
          }
@@ -2890,7 +3002,7 @@
          const coverPlay = $('#player-cover.play-overlay .play-button', wrapper);
          setEpisodeButtons(coverPlay, 'cover', links, navigateEpisode);
 
-         const iframe = activePlayerFrame(wrapper);
+         const iframe = isTvApp && !mobilePlayer ? null : activePlayerFrame(wrapper);
          if (episodePreload && (episodePreload.wrapper !== wrapper || episodePreload.sourceFrame !== iframe ||
              episodePreload.url !== links.next?.url.href)) clearEpisodePreload();
          if (!iframe) return;
@@ -2924,13 +3036,20 @@
          if (event.target.closest('.tm-rido-episode-button')) return;
          const wrapper = playerWrapper();
          const server = event.target.closest(API_SERVER_OPTION);
+         if (isTvApp) {
+             const play = server || event.target.closest(TV_PLAYER_COVER);
+             if (play && openTvPagePlayer(play, server ? Number(server.dataset.serverIndex) : undefined)) {
+                 event.preventDefault();
+                 event.stopImmediatePropagation();
+                 return;
+             }
+         }
          const cover = server ? $(PLAYER_COVER, wrapper) : event.target.closest(PLAYER_COVER);
-         if (cover && wrapper?.contains(cover)) {
+         if (!isTvApp && cover && wrapper?.contains(cover)) {
              if (cover.dataset.oynatici && playerContainer(wrapper)) {
                  event.preventDefault();
                  event.stopImmediatePropagation();
                  if (!server) {
-                     if (isTvApp) tvPlaybackTransition.start(wrapper, tvPlaybackDetails(parse(), document));
                      enterPlayerFullscreen(wrapper);
                  }
                  else if (server.classList.contains('active')) return;
@@ -2938,9 +3057,8 @@
                  return;
              }
              const embed = embeddedResumeSource(cover);
-             if (isTvApp && embed) tvPlaybackTransition.start(wrapper, tvPlaybackDetails(parse(), document));
              enterPlayerFullscreen(wrapper);
-             if ((isTvApp || useMobilePlayback()) && embed && playerContainer(wrapper)) {
+             if (useMobilePlayback() && embed && playerContainer(wrapper)) {
                  event.preventDefault();
                  event.stopImmediatePropagation();
                  loadPlayerFrame(wrapper, embed);
@@ -2951,8 +3069,8 @@
          }
          if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
          const navLink = event.target.closest('#video-ui-container .player-nav a.episode-link[href]');
-         const links = episodeLinks();
-         const direction = navLink && Object.keys(EPISODE_BUTTONS).find(key => links[key]?.url.href === navLink.href);
+         const links = !isTvApp && navLink ? episodeLinks() : null;
+         const direction = links && Object.keys(EPISODE_BUTTONS).find(key => links[key]?.url.href === navLink.href);
          if (direction) {
              event.preventDefault();
              event.stopImmediatePropagation();
@@ -2961,7 +3079,7 @@
          }
          if ((!isTvApp && !useMobilePlayback()) || !window.HTMLDialogElement?.prototype.showModal) return;
          const catalogLink = isTvApp && event.target.closest(TV_CATALOG_PLAY_LINK);
-         const playLink = catalogLink || event.target.closest(MOBILE_PLAY_LINK);
+         const playLink = catalogLink || (isTvApp && navLink) || event.target.closest(MOBILE_PLAY_LINK);
          if (!playLink) return;
          const url = siteUrl(playLink.href);
          const info = url && parse(url.pathname);
@@ -2985,7 +3103,7 @@
      function onEpisodeHistory(event) {
          episodeRequest?.abort();
          clearEpisodePreload();
-         if (event.state?.[EPISODE_HISTORY] && parse()?.episode && loadedEpisodeUrl !== location.href) {
+         if (!isTvApp && event.state?.[EPISODE_HISTORY] && parse()?.episode && loadedEpisodeUrl !== location.href) {
              switchEpisode(location.href, true);
          } else {
              refresh();
@@ -3032,7 +3150,7 @@
 
      function playControl() {
          // RidoMovie delegates the page-level Play action from this exact overlay.
-         const ridoOverlay = $('#player-cover.play-overlay[data-action="activate-player"]');
+         const ridoOverlay = $(isTvApp ? TV_PLAYER_COVER : '#player-cover.play-overlay[data-action="activate-player"]');
          if (isVisible(ridoOverlay)) return ridoOverlay;
          const selector = [
              '[data-testid*="play" i]', '[data-test*="play" i]',
@@ -3051,6 +3169,11 @@
          if (!resume || location.pathname !== resume.path) return false;
          const control = playControl();
          if (!control) return false;
+         if (isTvApp) {
+             if (!openTvPagePlayer(control)) return false;
+             stopResumePlayback(true);
+             return true;
+         }
          const wrapper = playerWrapper();
          const isCover = control.matches(PLAYER_COVER) && wrapper?.contains(control) && playerContainer(wrapper);
          stopResumePlayback(true);
@@ -3213,7 +3336,8 @@
 
      function card(item, type) {
          const movie = (item.type || 'tv') === 'movie';
-         const name = (type === 'favorite' ? item.title : item.show) || slugTitle(item.slug);
+         const name = isTvApp && type === 'history' && !movie ? tvPlaybackDetails(item).title
+             : (type === 'favorite' ? item.title : item.show) || slugTitle(item.slug);
          const wrapper = document.createElement('div');
          wrapper.className = 'tm-item';
 
@@ -3235,6 +3359,14 @@
          img.height = 72;
          img.onerror = () => { img.style.display = 'none'; };
          thumb.append(img);
+         if (isTvApp && type === 'history' && Number.isFinite(item.position) && item.position >= 1) {
+             const elapsed = Math.floor(item.position);
+             const caption = document.createElement('span');
+             caption.className = 'rido-tv-resume-caption';
+             caption.dataset.testSkedpal = 'rido-tv-resume-caption';
+             caption.textContent = 'Resume ' + Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
+             thumb.append(caption);
+         }
 
          const info = document.createElement('div');
          info.className = 'episode-info tm-info';
@@ -3280,6 +3412,7 @@
      function clearList(type) {
          save(type === 'favorite' ? FK : HK, []);
          if (type === 'history') queueWatchChange({ op: 'clear', at: Date.now() }, true);
+         else queueSyncChange(FAVORITE_SYNC_QUEUE, { op: 'clear-favorites', at: Date.now() }, true);
          signature = '';
          render();
      }
@@ -3349,7 +3482,7 @@
              sync.className = 'tm-clear';
              sync.dataset.testSkedpal = 'rido-watch-sync';
              sync.textContent = watchSyncStatus || 'Sync devices';
-             sync.setAttribute('aria-label', sync.textContent + '. Configure Continue Watching sync');
+             sync.setAttribute('aria-label', sync.textContent + SYNC_BUTTON_LABEL);
              sync.onclick = function onSyncClick(event) {
                  if (isPlayerActivation(event)) configureWatchSync();
              };
@@ -3361,9 +3494,13 @@
          if (!items.length) {
              const empty = document.createElement('div');
              empty.className = 'tm-empty';
-             empty.textContent = type === 'favorite'
-                 ? 'No favorites yet. Open a movie or TV show and click Favorite.'
-                 : 'No watch history yet. Open a movie or TV episode.';
+             empty.dataset.testSkedpal = 'rido-empty-' + type;
+             if (type === 'favorite') {
+                 empty.textContent = isTvApp ? 'Choose Favorite on a title to add it to My List.'
+                     : 'No favorites yet. Open a movie or TV show and click Favorite.';
+             } else {
+                 empty.textContent = 'No watch history yet. Open a movie or TV episode.';
+             }
              root.append(empty);
          } else {
              const grid = document.createElement('div');
@@ -3397,7 +3534,7 @@
 
          const elements = [
              section('tm-history', 'Continue Watching', historyItems.slice(0, 12), 'history'),
-             section('tm-favorites', '♥ My Favorites', favoriteItems, 'favorite')
+             section('tm-favorites', isTvApp ? 'My List' : '♥ My Favorites', favoriteItems, 'favorite')
          ];
          const latest = latestSection();
          if (latest) latest.before(...elements);

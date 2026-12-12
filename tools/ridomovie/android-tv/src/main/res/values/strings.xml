@@ -15,7 +15,7 @@
     <string name="update_webview">Update Android System WebView on this TV, then reopen RidoMovie.</string>
     <string name="watch_sync_title">Sync devices</string>
     <string name="watch_sync_code">Sync code</string>
-    <string name="watch_sync_help">Enter the same code on each device to share Continue Watching.</string>
+    <string name="watch_sync_help">Enter the same code on each device to share Continue Watching and Favorites.</string>
     <string name="watch_sync_connect">Connect</string>
     <string name="watch_sync_disconnect">Disconnect</string>
     <string name="watch_sync_invalid">Check the sync code and try again.</string>

@@ -131,7 +131,8 @@ public final class MainActivity extends Activity {
                         }
                     }
                 });
-        String script = "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(readAsset("tv-catalog.css"))
+        String catalogStyles = readAsset("tv-catalog.css") + readAsset("tv-overlays.css");
+        String script = "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(catalogStyles)
                 + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset("tv-player.css"))
                 + ";\nconst tvWatchCapability = " + JSONObject.quote(watchSyncBridge.capability())
                 + ";\n" + readAsset("tv-controls.js") + "\n" + readAsset("ridomovie.user.js")
@@ -167,8 +168,7 @@ public final class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             String url = request.getUrl().toString();
             if (!WebPolicy.allowsPage(url, request.isForMainFrame())) return true;
-            if (request.isForMainFrame() && WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME
-                    && WebPolicy.catalogTab(view.getUrl()) != WebPolicy.CatalogTab.HOME) {
+            if (request.isForMainFrame() && !url.equals(view.getUrl()) && WebPolicy.catalogTab(url) != null) {
                 catalogTransition.begin(url);
             }
             return false;

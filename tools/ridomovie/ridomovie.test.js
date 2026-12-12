@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
+const { DatabaseSync } = require('node:sqlite');
 const { setImmediate: flush } = require('node:timers/promises');
 const test = require('node:test');
 const { runInNewContext } = require('node:vm');
@@ -51,7 +52,7 @@ class Frame {
 
 function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
-    watchHistory = [], seriesPage
+    watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -76,10 +77,14 @@ function fixture({
     const handoff = new AbortController();
     const mediaListeners = new Map();
     const launches = [];
-    const storage = new Map([['tm_rido_continue_watching_v1', JSON.stringify(watchHistory)]]);
+    const errors = [];
+    const storage = new Map([
+        ['tm_rido_continue_watching_v1', JSON.stringify(watchHistory)],
+        ['tm_rido_favorites_v1', JSON.stringify(favorites)]
+    ]);
     let requests = 0;
     const context = {
-        URL, AbortController, console: { debug() {} }, setTimeout, clearTimeout,
+        URL, AbortController, Event, console: { debug() {} }, setTimeout, clearTimeout,
         AbortSignal: { any: AbortSignal.any, timeout: () => handoff.signal },
         HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
         document: {
@@ -96,18 +101,22 @@ function fixture({
             get length() { return storage.size; },
             key: index => [...storage.keys()][index],
             getItem: name => storage.get(name) || null,
-            setItem: (name, value) => storage.set(name, value)
+            setItem: (name, value) => storage.set(name, value),
+            removeItem: name => storage.delete(name)
         },
         Element: class {},
-        window: { HTMLDialogElement: class { showModal() {} } },
+        window: { HTMLDialogElement: class { showModal() {} }, dispatchEvent() {} },
         history: { replaceState() {}, pushState: (_state, _title, url) => { location.href = url.href; } },
-        wrapper, next, launches,
+        wrapper, next, launches, tvDialog,
         useTestWrapper: !playerSelector,
         fetchEpisode: async url => {
             requests++;
             if (failedFetch && requests === 1) throw new Error('Temporary failure');
-            if (seriesPage) return { page: seriesPage, pageUrl: new URL(url) };
-            return { page: { querySelector: () => ({}) }, pageUrl: next, actual: {} };
+                if (seriesPage) return { page: seriesPage, pageUrl: new URL(url) };
+                const page = { querySelector: selector => selector.endsWith('.player-nav') ? {} : null,
+                    querySelectorAll: () => [] };
+                return { page, pageUrl: next,
+                    actual: { type: 'tv', slug: 'show', season: 1, episode: 2, url: next.pathname } };
         },
         getFrames: async () => {
             const frame = new Frame();
@@ -115,7 +124,27 @@ function fixture({
             return [{ frame, url }];
         }
     };
-    if (tv) context.tvActivatedClick = event => event.fromRemote === true;
+    if (tv) {
+        context.tvActivatedClick = event => event.fromRemote === true;
+        context.tvPlaybackTransition = { start() {}, setTitle() {}, fail: (wrapper, details, retry) => errors.push(retry) };
+    }
+    if (relay) {
+        context.GM_getValue = () => 'example.' + 'a'.repeat(43);
+        context.GM_xmlhttpRequest = async request => {
+            const response = await relay(new Request(request.url, {
+                method: request.method, headers: request.headers, body: request.data
+            }));
+            request.onload({ status: response.status, responseText: await response.text(), finalUrl: request.url });
+        };
+        context.tvWatchSync = async (action, changes) => {
+            assert.equal(action, 'sync');
+            const response = await relay(new Request('https://rido-watch-sync.example.workers.dev/v1/watch', {
+                method: 'POST', headers: { Authorization: 'Bearer ' + 'a'.repeat(43), 'Content-Type': 'application/json' },
+                body: JSON.stringify(changes)
+            }));
+            return { status: response.status, data: await response.json() };
+        };
+    }
     context.window.parent = context.window;
     const entryPoint = source.indexOf('function startRidoMovie(');
     const bootstrap = source.indexOf("     document.addEventListener('click', e => {\n         const a = e.target.closest", entryPoint);
@@ -123,23 +152,29 @@ function fixture({
     const entry = source.slice(entryPoint, bootstrap);
     const script = `(${entry}
         if (useTestWrapper) playerWrapper = () => wrapper;
-        episodeLinks = () => ({ next: { url: next } });
+        if (tvDialog) mobilePlayer = { wrapper, links: {} };
+        episodeLinks = () => ({ next: { url: next, target: { season: 1, episode: 2 } } });
         fetchEpisodePage = fetchEpisode;
         loadEpisodeFrames = getFrames;
         mediaIdentity = () => null;
         updateEpisodeDetails = () => {};
         refresh = () => {};
-        openMobilePlayer = (url, trigger) => launches.push({ url, trigger });
+        openMobilePlayer = (url, trigger, source) => launches.push({ url, trigger, source });
         return { playerWrapper, activePlayerFrame, switchEpisode, onEpisodeHistory, onEmbeddedEpisodeNavigation,
             waitForPlaybackSeek, setupNextEpisodePrompt, onPagePlayerClick, tvPlaybackDetails, tvSeriesPlaybackUrl,
-            mergeWatchHistory, parseWatchSyncCode };
+            mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList,
+            async sync() {
+                syncWatchHistory(true);
+                while (watchSyncRequest) await watchSyncRequest;
+            } };
     })(() => {}, 'tm_rido_preload')`;
     const api = runInNewContext(script, context);
     function send(frame, data, from = origin) {
         api.onEmbeddedEpisodeNavigation({ source: frame.contentWindow, origin: from, data: { type: message, ...data } });
     }
-    return { ...api, send, original, container, location, handoff, mediaListeners, launches,
+    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors,
         Element: context.Element, requests: () => requests,
+        favorites: () => JSON.parse(storage.get('tm_rido_favorites_v1')),
         watchHistory: () => JSON.parse(storage.get('tm_rido_continue_watching_v1')) };
 }
 
@@ -152,6 +187,14 @@ test('playback checkpoints are accepted only from the active supported frame', (
     assert.equal(player.watchHistory()[0].position, undefined);
     player.send(player.original, { watch: { seconds: 257.5, urgent: true } });
     assert.equal(player.watchHistory()[0].position, 257.5);
+});
+
+test('the TV playback dialog stays open when the embedded player exits browser fullscreen', () => {
+    const player = fixture({ tv: true, tvDialog: true });
+    player.send(player.original, { fullscreen: false });
+    assert.equal(player.original.isConnected, true);
+    assert.equal(player.original.messages.length, 0);
+    assert.equal(player.location.href, start);
 });
 
 test('remote Continue Watching restores the exact episode and position and respects deletion', () => {
@@ -174,6 +217,77 @@ test('sync codes only identify a worker subdomain and a random token', () => {
     assert.equal(player.parseWatchSyncCode('private.' + token).host, 'private');
     assert.equal(player.parseWatchSyncCode('evil.test.' + token), null);
     assert.equal(player.parseWatchSyncCode('evil/path.' + token), null);
+});
+
+test('TV and browser import existing favorites across pages and exchange adds, removals and Clear All', async t => {
+    const { default: worker, WatchHistory } = await import('./watch-sync/worker.mjs');
+    const data = new Map();
+    const db = new DatabaseSync(':memory:');
+    t.after(() => db.close());
+    const history = new WatchHistory({ storage: {
+        transactionSync: action => action(),
+        kv: { get: key => data.get(key), put: (key, row) => data.set(key, row) },
+        sql: { exec(query, ...params) {
+            const rows = db.prepare(query).all(...params);
+            return { toArray: () => rows };
+        } }
+    } });
+    const relay = request => worker.fetch(request, {
+        SYNC_TOKEN: 'a'.repeat(43),
+        HISTORY: { idFromName: name => name, get: () => ({ fetch: (url, init) => history.fetch(new Request(url, init)) }) }
+    });
+    const browser = fixture({ relay, favorites: [
+        { type: 'movie', slug: 'old-film', url: '/movie/old-film', title: 'Old Film', addedAt: 10 },
+        ...Array.from({ length: 109 }, (_, index) => ({
+            type: 'movie', slug: 'film-' + index, url: '/movie/film-' + index, title: 'Film ' + index, addedAt: 11 + index
+        }))
+    ] });
+    const tv = fixture({ tv: true, relay, favorites: [{ slug: 'old-show', url: '/tv/old-show', title: 'Old Show', addedAt: 150 }] });
+
+    await browser.sync();
+    await tv.sync();
+    assert.equal(tv.favorites().length, 111);
+    assert.equal(tv.favorites().find(row => row.slug === 'old-film').addedAt, 10);
+    await browser.sync();
+    assert.equal(browser.favorites()[0].slug, 'old-show');
+
+    browser.location.pathname = '/movie/new-film';
+    browser.favorite();
+    await browser.sync();
+    await tv.sync();
+    assert.equal(tv.favorites()[0].slug, 'new-film');
+
+    tv.remove(tv.favorites().find(row => row.slug === 'old-film'), 'favorite');
+    await tv.sync();
+    await browser.sync();
+    assert.equal(browser.favorites().some(row => row.slug === 'old-film'), false);
+
+    tv.clearList('favorite');
+    await tv.sync();
+    await browser.sync();
+    assert.deepEqual(browser.favorites(), []);
+});
+
+test('an older relay does not acknowledge pending favorite changes', async () => {
+    let supported = false;
+    const writes = [];
+    const relay = async request => {
+        const changes = await request.json();
+        const favorite = changes.find(change => change.op === 'favorite');
+        if (favorite) writes.push(favorite.id);
+        return Response.json({ clearedAt: 0, entries: [],
+            ...(supported && { favorites: { clearedAt: 0, entries: favorite ? [favorite] : [] } }) });
+    };
+    const browser = fixture({ relay });
+    browser.location.pathname = '/movie/new-film';
+    browser.favorite();
+    await browser.sync();
+    assert.equal(browser.favorites()[0].synced, undefined);
+    supported = true;
+    await browser.sync();
+    assert.equal(browser.favorites()[0].synced, true);
+    assert.ok(writes.length >= 2);
+    assert.ok(writes.every(id => id === 'movie:new-film'));
 });
 
 test('Continue Watching launches the TV overlay with a fine pointer and rejects off-site titles', () => {
@@ -210,6 +324,50 @@ test('catalog movies, shows, and episode tiles open the TV player from one remot
     trigger.href = new URL('/tv/show/cast', start).href;
     player.onPagePlayerClick(event);
     assert.deepEqual(player.launches.map(launch => launch.url.pathname), paths);
+});
+
+test('the Play cover on a TV detail page opens the dialog with the current page as its source', () => {
+    const player = fixture({ tv: true });
+    const cover = new player.Element();
+    cover.closest = selector => selector === '#player-cover' ? cover : null;
+    const intercepted = [];
+    const press = { button: 0, target: cover, fromRemote: true,
+        preventDefault() { intercepted.push('prevented'); }, stopImmediatePropagation() { intercepted.push('stopped'); } };
+
+    for (const path of ['/movie/example', '/tv/show/season-1/episode-1-rd2', '/tv/show']) {
+        player.location.href = new URL(path, start).href;
+        player.location.pathname = path;
+        player.onPagePlayerClick(press);
+        const launch = player.launches.at(-1);
+        assert.equal(launch.url.pathname, path);
+        assert.equal(launch.trigger, cover);
+        assert.equal(launch.source?.actual.url, path === '/tv/show' ? undefined : path);
+    }
+    assert.equal(intercepted.length, 6);
+});
+
+test('episode navigation links on a TV detail page open the full screen player', () => {
+    const player = fixture({ tv: true });
+    const link = new player.Element();
+    link.href = next.href;
+    link.closest = selector => selector === '#video-ui-container .player-nav a.episode-link[href]' ? link : null;
+    player.onPagePlayerClick({ button: 0, target: link, fromRemote: true, preventDefault() {}, stopImmediatePropagation() {} });
+    assert.equal(player.launches[0].url.href, next.href);
+});
+
+test('a failed TV playback request keeps the dialog open and retries the same episode', async () => {
+    const player = fixture({ tv: true, tvDialog: true, failedFetch: true });
+    await player.switchEpisode(next.href, true);
+    assert.equal(player.requests(), 1);
+    assert.equal(player.location.href, start);
+    assert.deepEqual(player.container.childNodes, [player.original]);
+    assert.equal(player.errors.length, 1);
+    player.errors[0]();
+    await flush();
+    assert.equal(player.requests(), 2);
+    assert.equal(player.location.href, start);
+    assert.equal(player.watchHistory()[0].url, next.pathname);
+    assert.notEqual(player.container.childNodes[0], player.original);
 });
 
 test('a TV series tile uses the saved episode URL including its provider suffix', async () => {
@@ -274,6 +432,25 @@ test('preloads once, keeps the old frame visible until playback starts, then reu
     assert.deepEqual(player.container.childNodes, [staged]);
     assert.equal(staged.classes.has(hidden), false);
     assert.equal(staged.hasAttribute('aria-hidden'), false);
+});
+
+test('TV prepares the next episode once and creates its player only when switching', async () => {
+    const player = fixture({ tv: true, tvDialog: true });
+    player.send(player.original, { preloadNext: true });
+    player.send(player.original, { preloadNext: true });
+    await flush();
+
+    assert.equal(player.requests(), 1);
+    assert.deepEqual(player.container.childNodes, [player.original]);
+    assert.equal(player.location.href, start);
+
+    await player.switchEpisode(next.href);
+    assert.equal(player.requests(), 1);
+    assert.equal(player.location.href, start);
+    assert.equal(player.watchHistory()[0].url, next.pathname);
+    assert.equal(player.container.childNodes.length, 1);
+    assert.notEqual(player.container.childNodes[0], player.original);
+    assert.equal(new URL(player.container.childNodes[0].src).search, '?tm_rido_resume=1');
 });
 
 test('finds the active player frame on both movie and episode pages', () => {

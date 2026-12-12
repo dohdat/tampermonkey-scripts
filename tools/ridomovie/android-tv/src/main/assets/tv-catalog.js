@@ -10,10 +10,12 @@
     const lifecycle = new AbortController();
     const events = { signal: lifecycle.signal };
     const titleLinks = 'a[href^="/movie/"], a[href^="/tv/"]';
-    const titleCards = '.movie-card, .episode-card, .highlight-card, .rido-tv-hero, .rido-tv-feature-card, .tm-item';
+    const titleCards = '.movie-card, .episode-card, .highlight-card, .rido-tv-feature-card, .tm-item';
     const camAttribute = 'data-rido-tv-hide-cam';
     const camStorageKey = 'rido_tv_cam_titles';
-    const searchDelayMs = 300;
+    const searchDelayMs = 220;
+    const searchCharacters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const searchActions = [[' ', 'Space'], ['delete', 'Delete'], ['clear', 'Clear']];
     const navigation = [
         ['home', 'Home', '/home-rd1'],
         ['movies', 'Movies', '/movies-rd1'],
@@ -27,6 +29,9 @@
     let searchDialog;
     let searchSource;
     let searchTrigger;
+    let searchInput;
+    let searchResults;
+    let searchQuery = '';
     let searchTimer;
     let searchRequest;
     let lastBrowseFocus;
@@ -93,20 +98,16 @@
         catch { /* The current page still has the quality data. */ }
     }
 
-    function filterCatalog(main) {
+    function filterCatalog(main, changedCards = main.querySelectorAll(titleCards)) {
         const titles = knownCamTitles();
-        const cards = [...main.querySelectorAll(titleCards)].map(card => ({
-            card,
-            key: titleKey((card.matches('a[href]') ? card :
-                card.querySelector(titleLinks + ', a.rido-tv-hero-link[href], a.tm-card[href]'))?.getAttribute('href')),
-            quality: card.querySelector('.badge-quality')?.textContent
-        }));
+        const cards = [...changedCards].map(describeCatalogCard);
         let changed = false;
         for (const { key, quality } of cards) {
             if (rememberQuality(titles, key, quality)) changed = true;
         }
         if (changed) saveCamTitles(titles);
-        for (const { card, key, quality } of cards) {
+        const affected = changed ? [...main.querySelectorAll(titleCards)].map(describeCatalogCard) : cards;
+        for (const { card, key, quality } of affected) {
             const hide = isCam(quality) || (!quality?.trim() && titles.has(key));
             if (hide === card.hasAttribute(camAttribute)) continue;
             card.dataset.testSkedpal ||= 'rido-tv-catalog-card';
@@ -114,11 +115,22 @@
         }
     }
 
+    function describeCatalogCard(card) {
+        const link = card.matches('a[href]') ? card : card.querySelector(titleLinks + ', a.tm-card[href]');
+        return { card, key: titleKey(link?.getAttribute('href')), quality: card.querySelector('.badge-quality')?.textContent };
+    }
+
     function onCatalogUpdate(records) {
-        if (records.some(record => record.target.closest?.(titleCards) ||
-            [...record.addedNodes].some(node => node.matches?.(titleCards) || node.querySelector?.(titleCards)))) {
-            filterCatalog(catalog);
+        const changes = new Set();
+        for (const record of records) {
+            const parent = record.target.closest?.(titleCards);
+            if (parent) changes.add(parent);
+            for (const node of record.addedNodes) {
+                if (node.matches?.(titleCards)) changes.add(node);
+                for (const card of node.querySelectorAll?.(titleCards) || []) changes.add(card);
+            }
         }
+        if (changes.size) filterCatalog(catalog, changes);
     }
 
     function featuredTitle(card) {
@@ -131,46 +143,19 @@
             !art.pathname.startsWith('/uploads/')) return null;
         return {
             url, art, title,
-            description: card.querySelector('.highlight-desc')?.textContent.trim(),
-            genres: card.querySelector('.highlight-genres span')?.textContent.trim(),
             rating: card.querySelector('.highlight-rating')?.textContent.replace(/IMDb/i, '').trim()
         };
     }
 
-    function picture(item, priority = false) {
+    function picture(item) {
         const image = create('img', 'art');
         image.alt = '';
-        image.width = priority ? 1280 : 320;
-        image.height = priority ? 720 : 180;
-        image.loading = priority ? 'eager' : 'lazy';
+        image.width = 320;
+        image.height = 180;
+        image.loading = 'lazy';
         image.decoding = 'async';
-        if (priority) image.fetchPriority = 'high';
         image.src = item.art.href;
         return image;
-    }
-
-    function buildHero(item) {
-        const hero = create('section', 'hero');
-        const content = create('div', 'hero-content');
-        const type = item.url.pathname.startsWith('/movie/') ? 'Movie' : 'TV Series';
-        const title = create('h1', 'hero-title', item.title);
-        const meta = [type, item.genres, item.rating ? `IMDb ${item.rating}` : ''].filter(Boolean).join('  ·  ');
-        const actions = create('div', 'hero-actions');
-        const canPlay = type === 'Movie' || route === 'series';
-        const link = bindLink(create('a', 'hero-link', canPlay ? 'Play' : 'View details'), item.url.href);
-        link.dataset.ridoTvEntry = '';
-        actions.append(link);
-        if (canPlay) {
-            link.dataset.ridoTvPlay = '';
-            const details = bindLink(create('a', 'hero-link', 'Details'), item.url.href);
-            details.classList.add('rido-tv-hero-link--secondary');
-            actions.append(details);
-        }
-        content.append(create('div', 'hero-meta', meta), title);
-        if (item.description) content.append(create('p', 'hero-description', item.description));
-        content.append(actions);
-        hero.append(picture(item, true), content);
-        return hero;
     }
 
     function buildFeaturedRow(items) {
@@ -179,7 +164,9 @@
         row.dataset.ridoTvRow = '';
         for (const item of items) {
             const link = bindLink(create('a', 'feature-card'), item.url.href);
-            link.append(picture(item), create('span', 'feature-title', item.title));
+            const type = item.url.pathname.startsWith('/movie/') ? 'Movie' : 'TV show';
+            const detail = [type, item.rating ? 'IMDb ' + item.rating : ''].filter(Boolean).join(' · ');
+            link.append(picture(item), create('span', 'feature-title', item.title), create('span', 'feature-meta', detail));
             row.append(link);
         }
         section.append(create('h2', 'section-title', 'Featured'), row);
@@ -192,6 +179,7 @@
         symbol.dataset.icon = icon;
         symbol.setAttribute('aria-hidden', 'true');
         item.dataset.ridoTvNav = icon;
+        item.setAttribute('aria-label', label);
         item.append(symbol, create('span', 'rail-label', label));
         return item;
     }
@@ -265,11 +253,6 @@
         const nav = create('nav', 'rail');
         nav.setAttribute('aria-label', 'Browse RidoMovie');
         nav.append(create('span', 'brand', 'RIDO'));
-        for (const [key, label, path] of navigation) {
-            const samePage = key === 'list' && home;
-            const link = bindLink(makeRailItem('a', key, label), samePage ? '#tm-favorites' : path);
-            nav.append(link);
-        }
         searchSource = main.querySelector('.menu-search:has(#menuSearchInput)');
         if (searchSource) {
             searchTrigger = makeRailItem('button', 'search', 'Search');
@@ -278,26 +261,74 @@
             searchTrigger.addEventListener('click', openSearch, events);
             nav.append(searchTrigger);
         }
+        for (const [key, label, path] of navigation) {
+            const samePage = key === 'list' && home;
+            const link = bindLink(makeRailItem('a', key, label), samePage ? '#tm-favorites' : path);
+            nav.append(link);
+        }
         return nav;
     }
 
     function openSearch() {
         if (!searchDialog) {
+            searchInput = searchSource.querySelector('#menuSearchInput');
+            searchResults = searchSource.querySelector('#menuSearchDropdown');
+            if (!searchInput || !searchResults) return;
             searchDialog = create('dialog', 'search-dialog');
-            searchDialog.setAttribute('aria-label', 'Search RidoMovie');
             const title = create('h2', 'search-title', 'Search');
+            title.id = 'rido-tv-search-title';
+            searchDialog.setAttribute('aria-labelledby', title.id);
             const close = create('button', 'search-close', 'Close');
             close.type = 'button';
             close.addEventListener('click', closeSearch, events);
             searchDialog.addEventListener('close', restoreSearchFocus, events);
+            const header = create('header', 'search-header');
+            header.append(title, close);
+            const body = create('div', 'search-body');
+            const entry = create('div', 'search-entry');
+            const results = create('div', 'search-results');
+            searchInput.setAttribute('inputmode', 'none');
+            searchInput.setAttribute('aria-label', 'Search movies and TV shows');
+            searchInput.placeholder = 'Movies and TV shows';
             searchSource.dataset.testSkedpal = 'rido-tv-site-search';
             searchSource.addEventListener('input', onSearchInput, { ...events, capture: true });
             searchSource.addEventListener('click', onSearchClick, { ...events, capture: true });
-            searchDialog.append(title, searchSource, close);
+            results.append(searchResults);
+            entry.append(searchSource, buildSearchKeyboard());
+            body.append(entry, results);
+            searchDialog.append(header, body);
             document.body.append(searchDialog);
         }
         if (!searchDialog.open) searchDialog.showModal();
-        searchDialog.querySelector('#menuSearchInput')?.focus();
+        searchDialog.querySelector('[data-rido-tv-search-key]')?.focus({ preventScroll: true });
+        onSearchInput();
+    }
+
+    function buildSearchKeyboard() {
+        const keyboard = create('div', 'search-keyboard');
+        keyboard.setAttribute('role', 'group');
+        keyboard.setAttribute('aria-label', 'Search keyboard');
+        for (const [value, label] of [...searchCharacters].map(letter => [letter.toLowerCase(), letter]).concat(searchActions)) {
+            const key = create('button', 'search-key', label);
+            key.type = 'button';
+            key.dataset.ridoTvSearchKey = value;
+            keyboard.append(key);
+        }
+        keyboard.addEventListener('click', onSearchKey, events);
+        return keyboard;
+    }
+
+    function searchKeyValue(current, key) {
+        if (key === 'delete') return current.slice(0, -1);
+        if (key === 'clear') return '';
+        return (current + key).slice(0, 120);
+    }
+
+    function onSearchKey(event) {
+        const key = event.target.closest('[data-rido-tv-search-key]');
+        if (!key) return;
+        searchInput.value = searchKeyValue(searchInput.value, key.dataset.ridoTvSearchKey);
+        onSearchInput();
     }
 
     function closeSearch() {
@@ -306,6 +337,7 @@
 
     function restoreSearchFocus() {
         stopSearch();
+        searchQuery = '';
         searchTrigger.focus({ preventScroll: true });
     }
 
@@ -315,13 +347,14 @@
     }
 
     function onSearchInput(event) {
-        if (event.target.id !== 'menuSearchInput') return;
-        event.stopImmediatePropagation();
+        if (event && event.target !== searchInput) return;
+        event?.stopImmediatePropagation();
+        const query = searchInput.value.trim();
+        if (searchQuery === query) return;
+        searchQuery = query;
         stopSearch();
-        const query = event.target.value.trim();
-        const dropdown = searchSource.querySelector('#menuSearchDropdown');
-        dropdown.classList.remove('active');
-        dropdown.replaceChildren();
+        searchResults.classList.remove('active');
+        searchResults.replaceChildren();
         if (query.length >= 2) searchTimer = setTimeout(() => searchTitles(query), searchDelayMs);
     }
 
@@ -330,7 +363,7 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         stopSearch();
-        const query = searchSource.querySelector('#menuSearchInput').value.trim();
+        const query = searchInput.value.trim();
         if (query.length >= 2) searchTitles(query);
     }
 
@@ -363,8 +396,9 @@
         picture.src = art?.href || (href.startsWith('/cast/') ? '/images/placeholder-avatar.jpg' : '/images/placeholder-poster.jpg');
         picture.alt = '';
         picture.loading = 'lazy';
-        picture.width = 40;
-        picture.height = 60;
+        picture.decoding = 'async';
+        picture.width = 72;
+        picture.height = 96;
         const info = create('div', 'search-result-info');
         info.classList.add('search-item-info');
         info.append(create('h4', 'search-result-title', label), create('span', 'search-result-meta', meta));
@@ -382,7 +416,7 @@
     async function searchTitles(query) {
         const request = new AbortController();
         searchRequest = request;
-        const dropdown = searchSource.querySelector('#menuSearchDropdown');
+        const dropdown = searchResults;
         dropdown.dataset.testSkedpal ||= 'rido-tv-search-results';
         dropdown.classList.add('active');
         dropdown.replaceChildren(searchStatus('Searching…', 'search-loading'));
@@ -434,8 +468,8 @@
             if (home || items.length) {
                 highlights.dataset.testSkedpal = 'rido-tv-source-highlights';
                 highlights.hidden = true;
-                if (!home) main.prepend(buildHero(items[0]));
-                if (items.length > 1) main.append(buildFeaturedRow(items.slice(1)));
+                const featured = home ? items.slice(1) : items;
+                if (featured.length) main.append(buildFeaturedRow(featured));
             }
         }
         for (const section of main.querySelectorAll('.movies-section, .episodes-section, .catalog-grid')) {

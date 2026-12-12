@@ -19,6 +19,18 @@
     const searchDelayMs = 220;
     const searchCharacters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     const searchActions = [[' ', 'Space'], ['delete', 'Delete'], ['clear', 'Clear']];
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const railIconPaths = {
+        search: 'M16 16l4.5 4.5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
+        home: 'M3 10.5 12 3l9 7.5M5 9v10a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9M9.5 20.5V15a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v5.5',
+        movies: 'M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9Zm0 0-.7-3a1.5 1.5 0 0 1 1.1-1.8l15-3.5a1.5 1.5 0 0 1 1.8 1.1l.7 3Zm4.5-5.8 2 4.1m4.5-5.6 2 4.1M10 13.5l4.5 2-4.5 2Z',
+        series: 'M5 4.5h14a2 2 0 0 1 2 2V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2ZM12 18v3m-3.5 0h7',
+        channels: 'M5 3.5h3.5A1.5 1.5 0 0 1 10 5v3.5A1.5 1.5 0 0 1 8.5 10H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5Z' +
+            'M15.5 3.5H19A1.5 1.5 0 0 1 20.5 5v3.5A1.5 1.5 0 0 1 19 10h-3.5A1.5 1.5 0 0 1 14 8.5V5a1.5 1.5 0 0 1 1.5-1.5Z' +
+            'M5 14h3.5a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19v-3.5A1.5 1.5 0 0 1 5 14Z' +
+            'M15.5 14H19a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5h-3.5A1.5 1.5 0 0 1 14 19v-3.5a1.5 1.5 0 0 1 1.5-1.5Z',
+        list: 'M12 20.5 4.8 13.4a5 5 0 1 1 7.2-6.9 5 5 0 1 1 7.2 6.9Z'
+    };
     const navigation = [
         ['home', 'Home', '/home-rd1'],
         ['movies', 'Movies', '/movies-rd1'],
@@ -172,9 +184,15 @@
 
     function makeRailItem(tag, icon, label) {
         const item = create(tag, 'rail-item');
-        const symbol = create('span', 'rail-icon');
-        symbol.dataset.icon = icon;
+        const symbol = document.createElementNS(svgNamespace, 'svg');
+        symbol.setAttribute('class', 'rido-tv-rail-icon');
+        symbol.setAttribute('viewBox', '0 0 24 24');
         symbol.setAttribute('aria-hidden', 'true');
+        symbol.dataset.testSkedpal = 'rido-tv-rail-icon';
+        const path = document.createElementNS(svgNamespace, 'path');
+        path.setAttribute('d', railIconPaths[icon]);
+        path.dataset.testSkedpal = 'rido-tv-rail-icon-path';
+        symbol.append(path);
         item.dataset.ridoTvNav = icon;
         item.setAttribute('aria-label', label);
         item.append(symbol, create('span', 'rail-label', label));

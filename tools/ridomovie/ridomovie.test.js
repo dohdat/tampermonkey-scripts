@@ -93,7 +93,8 @@ function fixture({
             createElement, querySelectorAll: () => [],
             querySelector: selector => {
                 if (selector === playerSelector) return wrapper;
-                return selector === '.jwplayer .jw-media video' ? video : null;
+                return selector === '.jwplayer .jw-media video' ||
+                    selector === '.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video' ? video : null;
             },
             addEventListener: (name, listener) => mediaListeners.set(name, listener)
         },
@@ -164,7 +165,7 @@ function fixture({
         openMobilePlayer = (url, trigger, source) => launches.push({ url, trigger, source });
         return { playerWrapper, activePlayerFrame, switchEpisode, onEpisodeHistory, onEmbeddedEpisodeNavigation,
             waitForPlaybackSeek, setupNextEpisodePrompt, onPagePlayerClick, tvPlaybackDetails, tvSeriesPlaybackUrl,
-            watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere,
+            watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere, secondaryEpisodeTimings,
             mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList,
             async sync() {
                 syncWatchHistory(true);
@@ -580,6 +581,43 @@ test('autoplay advances once when the video has ended even if the ended event wa
     mediaListeners.get('timeupdate')({ type: 'timeupdate', target: video });
     mediaListeners.get('ended')({ type: 'ended', target: video });
     assert.deepEqual(advances, [true]);
+});
+
+test('a provider completion advances without chapter data or a video ended event', () => {
+    const video = Object.assign(new EventTarget(), {
+        duration: 120, currentTime: 10, playbackRate: 1, ended: false,
+        closest: () => ({ matches: () => false, querySelector: () => video })
+    });
+    const { setupNextEpisodePrompt, window, mediaListeners } = fixture({ video });
+    const events = new Map();
+    const api = { on: (type, handler) => events.set(type, handler), off: type => events.delete(type) };
+    window.jwplayer = () => api;
+    const advances = [];
+    const prompt = setupNextEpisodePrompt(automatic => advances.push(automatic), () => {},
+        { signal: new AbortController().signal });
+    prompt.setPlayback('Episode 4');
+    events.get('complete')();
+    video.ended = true;
+    mediaListeners.get('ended')({ type: 'ended', target: video });
+    assert.deepEqual(advances, [true]);
+    prompt.remove();
+    assert.equal(events.size, 0);
+});
+
+test('alternate episode markers use matching release runtimes and fill gaps in the main dataset', () => {
+    const { secondaryEpisodeTimings, playbackSegments } = fixture();
+    const media = { season: 1, episode: 3 };
+    const data = { type: 'tv', tvdb_id: 75760, season: 1, episode: 3, group_duration_ms: 1281000,
+        intro: [{ start_ms: null, end_ms: 13921 }], credits: [{ start_ms: 1255956, end_ms: null }] };
+    const duration = 1281.657;
+    const fallback = secondaryEpisodeTimings(data, media, 1281657);
+    assert.deepEqual([fallback.intro.start, fallback.intro.end], [0, 13.921]);
+    assert.equal(fallback.outro.end, duration);
+    const video = { duration, textTracks: [] };
+    assert.equal(playbackSegments(video, { fallback }).intro.end, 13.921);
+    assert.equal(playbackSegments(video, { intro: { start: 0, end: 12 }, fallback }).intro.end, 12);
+    assert.equal(secondaryEpisodeTimings(data, media, 1400000), undefined);
+    assert.equal(secondaryEpisodeTimings(data, { ...media, episode: 4 }, 1281657), undefined);
 });
 
 test('the season endpoint resolves the canonical premiere without navigating or clicking season tabs', async () => {

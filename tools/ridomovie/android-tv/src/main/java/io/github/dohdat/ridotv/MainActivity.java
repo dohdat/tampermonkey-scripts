@@ -2,6 +2,7 @@ package io.github.dohdat.ridotv;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -36,6 +37,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.Objects;
 
 public final class MainActivity extends Activity {
     private static final int FULLSCREEN_FADE_TO_DARK_MS = 150;
@@ -52,7 +54,11 @@ public final class MainActivity extends Activity {
     private LinearLayout errorPanel;
     private TextView errorText;
     private Button retry;
-    private String retryUrl = WebPolicy.HOME;
+    private String activePageUrl = WebPolicy.HOME;
+    private boolean pageLoading;
+    private boolean returningHome;
+    private boolean checkingBack;
+    private AlertDialog exitPrompt;
     private View fullscreenView;
     private View fullscreenExitCover;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
@@ -169,8 +175,10 @@ public final class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             String url = request.getUrl().toString();
             if (!WebPolicy.allowsPage(url, request.isForMainFrame())) return true;
-            if (request.isForMainFrame() && !url.equals(view.getUrl()) && WebPolicy.catalogTab(url) != null) {
-                catalogTransition.begin(url);
+            if (request.isForMainFrame()) {
+                if (!acceptsPageStart(url)) return true;
+                if (request.isRedirect() && pageLoading) activePageUrl = url;
+                if (!url.equals(view.getUrl()) && WebPolicy.catalogTab(url) != null) catalogTransition.begin(url);
             }
             return false;
         }
@@ -186,30 +194,52 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-            if (WebPolicy.allowsPage(url, true)) retryUrl = url;
+            if (!WebPolicy.allowsPage(url, true) || !acceptsPageStart(url)) return;
+            activePageUrl = url;
+            pageLoading = true;
             clearError();
             catalogTransition.begin(url);
         }
 
         @Override
         public void onPageCommitVisible(WebView view, String url) {
+            if (!WebPolicy.sameDocument(url, activePageUrl)) return;
+            pageLoading = false;
+            returningHome = false;
             catalogTransition.documentCommitted(url);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            if (!WebPolicy.sameDocument(url, activePageUrl)) return;
+            pageLoading = false;
+            returningHome = false;
             catalogTransition.revealWhenDrawn(view, url);
         }
 
         @Override
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-            if (request.isForMainFrame()) showError(getString(R.string.website_http_error, response.getStatusCode()), true);
+            if (isActivePageError(request)) showPageError(getString(R.string.website_http_error, response.getStatusCode()));
         }
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-            if (request.isForMainFrame()) showError(getString(R.string.website_error), true);
+            if (isActivePageError(request)) showPageError(getString(R.string.website_error));
         }
+    }
+
+    private boolean acceptsPageStart(String url) {
+        return !returningHome || WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME;
+    }
+
+    private boolean isActivePageError(WebResourceRequest request) {
+        return WebPolicy.acceptsPageError(request.getUrl().toString(), activePageUrl, request.isForMainFrame());
+    }
+
+    private void showPageError(String message) {
+        pageLoading = false;
+        returningHome = false;
+        showError(message, true);
     }
 
     private final class VideoClient extends WebChromeClient {
@@ -264,7 +294,8 @@ public final class MainActivity extends Activity {
             retry.setText(R.string.retry);
             retry.setOnClickListener(view -> {
                 clearError();
-                browser.loadUrl(retryUrl);
+                pageLoading = true;
+                browser.loadUrl(activePageUrl);
             });
             errorPanel.addView(retry);
         }
@@ -376,23 +407,35 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (fullscreenExitCover != null) return;
+        if (fullscreenExitCover != null || returningHome || checkingBack) return;
         if (fullscreenView != null || (nativeMovie != null && nativeMovie.active())) {
             backFromPlayback();
-        } else if (browser != null) {
-            browser.evaluateJavascript("(() => { const dialog = document.querySelector("
-                    + "'.rido-tv-player-dialog[open]') || document.querySelector("
-                    + "'.rido-tv-search-dialog[open], .rido-tv-history-dialog[open]');"
-                    + " if (!dialog) return false;"
-                    + " if (dialog.matches('.rido-tv-player-dialog') && "
-                    + " !window.dispatchEvent(new Event('rido-tv-playback-back', {cancelable: true}))) return true;"
-                    + " if (dialog.dispatchEvent(new Event('cancel', {cancelable: true}))) dialog.close();"
-                    + " return true; })()", closed -> {
-                if (!"true".equals(closed) && !isFinishing() && !isDestroyed()) backFromPage();
-            });
-        } else {
-            backFromPage();
+            return;
         }
+        boolean pageFailed = errorPanel != null && errorPanel.getParent() == root;
+        if (browser == null || (pageFailed && retry.getVisibility() != View.VISIBLE)) {
+            super.onBackPressed();
+            return;
+        }
+        if (pageFailed) {
+            backFromPage(activePageUrl);
+            return;
+        }
+        String page = pageLoading ? activePageUrl : browser.getUrl();
+        checkingBack = true;
+        browser.evaluateJavascript("(() => { const dialog = document.querySelector("
+                + "'.rido-tv-player-dialog[open]') || document.querySelector("
+                + "'.rido-tv-search-dialog[open], .rido-tv-history-dialog[open]');"
+                + " if (!dialog) return false;"
+                + " if (dialog.matches('.rido-tv-player-dialog') && "
+                + " !window.dispatchEvent(new Event('rido-tv-playback-back', {cancelable: true}))) return true;"
+                + " if (dialog.dispatchEvent(new Event('cancel', {cancelable: true}))) dialog.close();"
+                + " return true; })()", closed -> {
+            checkingBack = false;
+            String currentPage = pageLoading ? activePageUrl : browser.getUrl();
+            if (!"true".equals(closed) && !isFinishing() && !isDestroyed()
+                    && Objects.equals(page, currentPage)) backFromPage(page);
+        });
     }
 
     private void backFromPlayback() {
@@ -405,10 +448,31 @@ public final class MainActivity extends Activity {
         });
     }
 
-    @SuppressWarnings("deprecation")
-    private void backFromPage() {
-        if (browser != null && browser.canGoBack()) browser.goBack();
-        else super.onBackPressed();
+    private void backFromPage(String url) {
+        if (WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME) {
+            confirmExit();
+            return;
+        }
+        returningHome = pageLoading || !WebPolicy.sameDocument(browser.getUrl(), WebPolicy.HOME);
+        pageLoading = returningHome;
+        activePageUrl = WebPolicy.HOME;
+        clearError();
+        browser.loadUrl(WebPolicy.HOME);
+    }
+
+    private void confirmExit() {
+        if (exitPrompt != null) return;
+        exitPrompt = new AlertDialog.Builder(this)
+                .setTitle(R.string.exit_confirmation)
+                .setNegativeButton(R.string.exit_stay, null)
+                .setPositiveButton(R.string.exit_confirm, (dialog, which) -> finish())
+                .create();
+        exitPrompt.setOnDismissListener(dialog -> {
+            exitPrompt = null;
+            hideSystemBars();
+        });
+        exitPrompt.show();
+        exitPrompt.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
 
     @Override
@@ -436,6 +500,11 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (exitPrompt != null) {
+            exitPrompt.setOnDismissListener(null);
+            exitPrompt.dismiss();
+            exitPrompt = null;
+        }
         closeFullscreen();
         clearFullscreenExitCover();
         if (catalogTransition != null) catalogTransition.cancel();

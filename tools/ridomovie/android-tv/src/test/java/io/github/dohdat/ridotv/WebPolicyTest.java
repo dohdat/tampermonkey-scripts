@@ -50,6 +50,19 @@ public class WebPolicyTest {
     }
 
     @Test
+    public void onlyTheActiveTopLevelPageCanShowRetry() {
+        String oldPage = "https://ridomovie.to/tv/last-show";
+        String nextPage = WebPolicy.HOME + "?sort=new";
+        assertTrue(WebPolicy.acceptsPageError(nextPage, nextPage, true));
+        assertTrue(WebPolicy.acceptsPageError(WebPolicy.HOME, WebPolicy.HOME + "#tm-favorites", true));
+        assertFalse(WebPolicy.acceptsPageError(oldPage, nextPage, true));
+        assertFalse(WebPolicy.acceptsPageError(nextPage, nextPage, false));
+        assertFalse(WebPolicy.acceptsPageError(WebPolicy.HOME, nextPage, true));
+        String outside = "https://other.example/home-rd1";
+        assertFalse(WebPolicy.acceptsPageError(outside, outside, true));
+    }
+
+    @Test
     public void adFilterKeepsMediaResourcesReachable() {
         assertTrue(WebPolicy.blocksResource("https://pubads.g.doubleclick.net/gampad/ads"));
         assertTrue(WebPolicy.blocksResource("https://googleads.g.doubleclick.net./pagead"));
@@ -70,6 +83,15 @@ public class WebPolicyTest {
         assertNull(WebPolicy.introQuery("tt0944947&url=evil", true, "", ""));
         assertNull(WebPolicy.introQuery("tt0944947", false, "1", "3&x=1"));
         assertNull(WebPolicy.introQuery("tt0944947", false, "", "1"));
+    }
+
+    @Test
+    public void alternateTimingsOnlyAcceptValidTvEpisodeAndRuntime() {
+        assertEquals("imdb_id=tt0460649&season=1&episode=3&duration_ms=1281657&details=true",
+                WebPolicy.alternateIntroQuery("tt0460649", false, "1", "3", "1281657"));
+        assertNull(WebPolicy.alternateIntroQuery("tt0460649", false, "1", "3", "1281657&x=1"));
+        assertNull(WebPolicy.alternateIntroQuery("tt0460649", false, "1", "3", "21600001"));
+        assertNull(WebPolicy.alternateIntroQuery("tt0460649", true, "1", "3", "1281657"));
     }
 
     @Test

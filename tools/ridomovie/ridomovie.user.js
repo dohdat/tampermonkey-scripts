@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.47
+ // @version      5.48
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -14,6 +14,7 @@
  // @grant        GM_setValue
  // @grant        GM_registerMenuCommand
  // @connect      api.introdb.app
+ // @connect      api.theintrodb.org
  // @connect      workers.dev
  // @updateURL    https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/ridomovie/ridomovie.user.js
  // @downloadURL  https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/ridomovie/ridomovie.user.js
@@ -866,7 +867,9 @@
      const SEEK_FADE_TIMEOUT_MS = 1800;
      const INTRO_SEEK_TEST_ID = 'rido-intro-seek';
      const INTRODB_SEGMENTS_URL = 'https://api.introdb.app/segments';
+     const THEINTRODB_MEDIA_URL = 'https://api.theintrodb.org/v4/media';
      const INTRODB_TIMEOUT_MS = 6000;
+     const MAX_EPISODE_DURATION_MS = 21600000;
      const CREDIT_RUNTIME_TOLERANCE = 12;
      const FILM_PAL_TIMESCALES = [24 / 25, 24000 / 25025, 25 / 24, 25025 / 24000];
      const TRAILING_CREDITS_TOLERANCE = 3;
@@ -917,6 +920,7 @@
      let playerOrientation;
      let episodePreload;
      const frameMedia = new WeakMap();
+     const frameRuntime = new WeakMap();
      const frameWatch = new WeakMap();
      const resumeFrames = new WeakSet();
      const introDbCache = new Map();
@@ -1838,13 +1842,11 @@
          return result;
      }
 
-     function playbackSegments(video, community) {
-         const chapters = playerChapterSegments(video);
-         const duration = video.duration;
-         const expectedEnd = Math.max(community?.outro?.end || 0, community?.post_credits?.end || 0);
+     function segmentTimeScale(duration, expectedEnd) {
+         if (!expectedEnd) return 1;
          let scale = 1;
          let difference = Math.abs(duration - expectedEnd);
-         if (expectedEnd && difference > CREDIT_RUNTIME_TOLERANCE) {
+         if (difference > CREDIT_RUNTIME_TOLERANCE) {
              // Match standard frame-rate conversions without guessing timestamps for a different edit.
              for (const candidate of FILM_PAL_TIMESCALES) {
                  const remaining = Math.abs(duration - expectedEnd * candidate);
@@ -1853,7 +1855,17 @@
                  scale = candidate;
              }
          }
-         const useCommunity = !expectedEnd || difference <= CREDIT_RUNTIME_TOLERANCE;
+         return difference <= CREDIT_RUNTIME_TOLERANCE ? scale : undefined;
+     }
+
+     function communityTimeScale(duration, community) {
+         return segmentTimeScale(duration, Math.max(community?.outro?.end || 0, community?.post_credits?.end || 0));
+     }
+
+     function playbackSegments(video, community) {
+         const chapters = playerChapterSegments(video);
+         const duration = video.duration;
+         const scale = communityTimeScale(duration, community);
          const result = {};
          for (const type of SKIP_SEGMENT_TYPES) {
              const chapter = chapters[type];
@@ -1861,10 +1873,12 @@
                  if (type !== 'intro' || chapter.end < duration) result[type] = chapter;
                  continue;
              }
-             const range = useCommunity && community?.[type];
+             const primary = scale !== undefined && community?.[type];
+             const range = primary || community?.fallback?.[type];
              if (!range) continue;
-             const end = range.end * scale;
-             if (type !== 'intro' || end < duration) result[type] = segmentBounds(range.start * scale, end, duration);
+             const multiplier = primary ? scale : 1;
+             const end = range.end * multiplier;
+             if (type !== 'intro' || end < duration) result[type] = segmentBounds(range.start * multiplier, end, duration);
          }
          const post = result.post_credits;
          const outro = result.outro;
@@ -1934,6 +1948,7 @@
          let skipPanel, skipTitle, skipButton, keepButton, skipTarget, skipClock;
          let skipInProgress = false, skipAnimation;
          let dismissed = false, advanced = false, creditAdvanceAt, preloadRequested = false;
+         let completePlayer, providerFinished = false, watchingCredits = false, creditsPrompt = false;
          let seekSegments, seekSegmentSignature;
          const watchedSegments = new Set();
          const skippedSegments = new Set();
@@ -2004,7 +2019,8 @@
              };
              cancel.onclick = function onCancelNext(event) {
                  event.stopPropagation();
-                 dismissed = true;
+                 if (creditsPrompt) watchingCredits = true;
+                 else dismissed = true;
                  hide();
              };
              player.append(panel);
@@ -2112,6 +2128,7 @@
          }
 
          function renderNext(player, remaining, credits) {
+             creditsPrompt = credits;
              if (skipPanel) skipPanel.hidden = true;
              skipTarget = null;
              if (panel?.parentElement !== player) {
@@ -2155,7 +2172,7 @@
                  hide();
                  return;
              }
-             if (current.ended) {
+             if (current.ended || providerFinished) {
                  goNext(true);
                  hide();
                  return;
@@ -2171,7 +2188,7 @@
                  preloadRequested = true;
                  preload();
              }
-             if (label && !dismissed && trailingCredits && inside(outro)) {
+             if (label && !dismissed && !watchingCredits && trailingCredits && inside(outro)) {
                  skipClock = undefined;
                  if (creditAdvanceAt === undefined || eventType === 'seeked') {
                      creditAdvanceAt = Math.min(duration, position + CREDITS_NEXT_EPISODE_SECONDS);
@@ -2183,7 +2200,7 @@
              creditAdvanceAt = undefined;
              if (inside(intro) && !watchedSegments.has('intro')) {
                  offerSegment(player, current, 'intro', intro, eventType);
-             } else if (!dismissed && inside(outro) && !watchedSegments.has('outro')) {
+             } else if (!dismissed && !watchingCredits && inside(outro) && !watchedSegments.has('outro')) {
                  offerSegment(player, current, 'outro', outro, eventType);
              } else {
                  skipClock = undefined;
@@ -2196,7 +2213,28 @@
          }
 
          function onMediaEvent(event) {
+             if (event.type === 'loadedmetadata' || event.type === 'playing') watchProviderCompletion();
              update(event.target, event.type);
+         }
+
+         function onProviderComplete() {
+             const video = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video');
+             if (!video || video.loop) return;
+             providerFinished = true;
+             goNext(true);
+         }
+
+         function watchProviderCompletion() {
+             const api = jwPlayer();
+             if (api === completePlayer || typeof api?.on !== 'function' || typeof api.off !== 'function') return;
+             detachProviderCompletion();
+             completePlayer = api;
+             completePlayer.on('complete', onProviderComplete);
+         }
+
+         function detachProviderCompletion() {
+             completePlayer?.off('complete', onProviderComplete);
+             completePlayer = undefined;
          }
 
          for (const type of NEXT_EPISODE_EVENTS) {
@@ -2211,6 +2249,7 @@
                  if (changedEpisode) {
                      label = nextLabel;
                      dismissed = false;
+                     watchingCredits = false;
                      advanced = false;
                      preloadRequested = false;
                  }
@@ -2219,9 +2258,12 @@
                  skipClock = undefined;
                  hide();
                  const video = $('.jwplayer .jw-media video') || $('.jwplayer video');
-                 update(video, nextBecameAvailable && video?.ended ? 'ended' : undefined);
+                 watchProviderCompletion();
+                 if (providerFinished) goNext(true);
+                 else update(video, nextBecameAvailable && video?.ended ? 'ended' : undefined);
              },
              remove() {
+                 detachProviderCompletion();
                  skipAnimation?.cancel();
                  panel?.remove();
                  skipPanel?.remove();
@@ -2316,6 +2358,7 @@
 
          let playbackWatch;
          let nativeMovieOffered = false;
+         let runtimeReported = false;
          let watchedVideo;
          let lastCheckpoint = -Infinity;
          let lastPosition;
@@ -2358,10 +2401,19 @@
              if (event.target === video) {
                  reportWatch(video, event.type);
                  if (event.type === 'loadedmetadata' || event.type === 'playing') {
+                     reportRuntime(video);
                      applyEnglishCaptions?.();
                      offerNativeMovie(video);
                  }
              }
+         }
+
+         function reportRuntime(video) {
+             if (!parentOrigin || runtimeReported || !video || video.readyState < 1) return;
+             const durationMs = Math.round(video.duration * 1000);
+             if (!Number.isInteger(durationMs) || durationMs <= 0 || durationMs > MAX_EPISODE_DURATION_MS) return;
+             runtimeReported = true;
+             send({ durationMs });
          }
 
          const observer = new MutationObserver(placeButtons);
@@ -2381,6 +2433,7 @@
              if (!playbackWatch && watch && typeof watch === 'object') {
                  playbackWatch = watch;
                  const video = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video');
+                 reportRuntime(video);
                  reportWatch(video, 'playing');
                  offerNativeMovie(video);
              }
@@ -2526,17 +2579,7 @@
          return imdb ? { imdb: imdb.toLowerCase(), movie: info.type === 'movie', season: info.season, episode: info.episode } : null;
      }
 
-     // Contains data from IntroDB (introdb.app), available under the ODbL.
-     function communitySegments(media) {
-         if (!media || typeof GM_xmlhttpRequest !== 'function') return undefined;
-         const url = new URL(INTRODB_SEGMENTS_URL);
-         url.searchParams.set('imdb_id', media.imdb);
-         if (media.movie) {
-             url.searchParams.set('is_movie', 'true');
-         } else {
-             url.searchParams.set('season', media.season);
-             url.searchParams.set('episode', media.episode);
-         }
+     function requestEpisodeTimings(url, parseTimings) {
          const key = url.href;
          if (introDbCache.has(key)) return introDbCache.get(key);
          introDbCache.set(key, undefined);
@@ -2546,40 +2589,93 @@
              clearTimeout(timeout);
              introDbRequests.delete(handle);
          }
-         function onLoad(response) {
+         function finish(data) {
              clearRequest();
-             if (response.status !== 200) return;
+             introDbCache.set(key, data || {});
+             refreshEpisodeNavigation();
+         }
+         function onLoad(response) {
+             let timings;
              try {
-                 const data = JSON.parse(response.responseText);
-                 if (data.imdb_id !== media.imdb || data.is_movie !== media.movie ||
-                     (!media.movie && (data.season !== media.season || data.episode !== media.episode))) return;
-                 const segments = {};
-                 for (const type of SKIP_SEGMENT_TYPES) {
-                     const entry = data[type];
-                     const timing = segmentBounds(entry?.start_sec, entry?.end_sec);
-                     if (timing) segments[type] = timing;
+                 if (response.status === 200 && (!response.finalUrl || response.finalUrl === key)) {
+                     timings = parseTimings(JSON.parse(response.responseText));
                  }
-                 introDbCache.set(key, segments);
-                 refreshEpisodeNavigation();
-             } catch (error) {
-                 console.debug('RidoMovie could not read IntroDB timings', error);
-             }
+             } catch { /* Invalid data is equivalent to missing timings. */ }
+             finish(timings);
+         }
+         function onError() {
+             finish();
          }
 
          try {
              handle = GM_xmlhttpRequest({
-                 method: 'GET', url: key, anonymous: true,
-                 onload: onLoad, onerror: clearRequest, onabort: clearRequest, ontimeout: clearRequest
+                 method: 'GET', url: key, anonymous: true, redirect: 'error',
+                 onload: onLoad, onerror: onError, onabort: clearRequest, ontimeout: onError
              });
              introDbRequests.add(handle);
              timeout = setTimeout(() => {
-                 clearRequest();
+                 onError();
                  handle.abort();
              }, INTRODB_TIMEOUT_MS);
          } catch (error) {
-             console.debug('RidoMovie could not request IntroDB timings', error);
+             introDbCache.set(key, {});
+             console.debug('RidoMovie could not request episode timings', error);
          }
-         return undefined;
+         return introDbCache.get(key);
+     }
+
+     function secondaryEpisodeTimings(data, media, durationMs) {
+         if (data?.type !== 'tv' || data.season !== media.season || data.episode !== media.episode ||
+             !Number.isInteger(data.tvdb_id) || data.tvdb_id <= 0 ||
+             !Number.isFinite(data.group_duration_ms) || data.group_duration_ms <= 0) return;
+         const duration = durationMs / 1000;
+         const scale = segmentTimeScale(duration, data.group_duration_ms / 1000);
+         if (scale === undefined) return;
+         const result = {};
+         for (const [type, name] of [['intro', 'intro'], ['outro', 'credits']]) {
+             if (!Array.isArray(data[name])) continue;
+             for (const entry of data[name]) {
+                 const startMs = type === 'intro' && entry?.start_ms === null ? 0 : entry?.start_ms;
+                 const endMs = type === 'outro' && entry?.end_ms === null ? durationMs / scale : entry?.end_ms;
+                 if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || (type === 'outro' && startMs <= 0)) continue;
+                 const time = segmentBounds(startMs * scale / 1000, endMs * scale / 1000, duration);
+                 if (time && (type !== 'intro' || time.end < duration) && (!result[type] || time.start < result[type].start)) {
+                     result[type] = time;
+                 }
+             }
+         }
+         return result;
+     }
+
+     function communitySegments(media, durationMs) {
+         if (!media || typeof GM_xmlhttpRequest !== 'function') return;
+         const query = { imdb_id: media.imdb };
+         if (media.movie) query.is_movie = 'true';
+         else Object.assign(query, { season: media.season, episode: media.episode });
+         const url = new URL(INTRODB_SEGMENTS_URL);
+         url.search = new URLSearchParams(query);
+         // Contains data from IntroDB (introdb.app), available under the ODbL.
+         const primary = requestEpisodeTimings(url, data => {
+             if (data?.imdb_id !== media.imdb || data.is_movie !== media.movie ||
+                 (!media.movie && (data.season !== media.season || data.episode !== media.episode))) return;
+             const segments = {};
+             for (const type of SKIP_SEGMENT_TYPES) {
+                 const range = data[type];
+                 const timing = segmentBounds(range?.start_sec, range?.end_sec);
+                 if (timing) segments[type] = timing;
+             }
+             return { segments, noIntro: data.no_intro === true };
+         });
+         const segments = primary?.segments;
+         if (!primary || media.movie || !durationMs) return segments;
+         if (communityTimeScale(durationMs / 1000, segments) !== undefined &&
+             (segments?.intro || primary.noIntro) && segments?.outro) return segments;
+
+         const alternativeUrl = new URL(THEINTRODB_MEDIA_URL);
+         alternativeUrl.search = new URLSearchParams({ ...query, duration_ms: durationMs, details: 'true' });
+         const fallback = requestEpisodeTimings(alternativeUrl, data => secondaryEpisodeTimings(data, media, durationMs));
+         if (!fallback) return segments;
+         return { ...segments, fallback: { intro: primary.noIntro ? undefined : fallback.intro, outro: fallback.outro } };
      }
 
      function episodeFrames(page, pageUrl) {
@@ -3094,6 +3190,12 @@
              return;
          }
          if (mobilePlayer?.closing) return;
+         const durationMs = event.data.durationMs;
+         if (Number.isInteger(durationMs) && durationMs > 0 && durationMs <= MAX_EPISODE_DURATION_MS && !frameRuntime.has(iframe)) {
+             frameRuntime.set(iframe, durationMs);
+             refreshEpisodeNavigation();
+             return;
+         }
          if (event.data.nativeMovie && typeof event.data.nativeMovie === 'object') {
              startNativeMovie(iframe, wrapper, frameWatch.get(iframe) || (!mobilePlayer && parse()), event.origin, event.data.nativeMovie);
              return;
@@ -3138,7 +3240,7 @@
              type: EPISODE_MESSAGE,
              previous: !!links.previous,
              next: !!next,
-             segments: communitySegments(media),
+             segments: communitySegments(media, frameRuntime.get(iframe)),
              watch: watchInfo && {
                  position: previousWatch?.position, movie: watchInfo.type === 'movie',
                  title: tvPlaybackDetails(watchInfo).title

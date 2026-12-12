@@ -27,6 +27,7 @@ import javax.net.ssl.HttpsURLConnection;
 final class IntroBridge implements WebViewCompat.WebMessageListener, AutoCloseable {
     static final String NAME = "ridoTvIntro";
     private static final String ENDPOINT = "https://api.introdb.app/segments?";
+    private static final String ALTERNATE_ENDPOINT = "https://api.theintrodb.org/v4/media?";
     private static final int MAX_RESPONSE_BYTES = 64 * 1024;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(
@@ -49,15 +50,20 @@ final class IntroBridge implements WebViewCompat.WebMessageListener, AutoCloseab
             JSONObject request = new JSONObject(raw);
             int id = request.getInt("id");
             if (id <= 0) return;
-            String query = WebPolicy.introQuery(request.getString("imdb"), request.getBoolean("movie"),
-                    request.optString("season"), request.optString("episode"));
+            String imdb = request.getString("imdb");
+            boolean movie = request.getBoolean("movie");
+            boolean alternate = request.optBoolean("alternate");
+            String season = request.optString("season");
+            String episode = request.optString("episode");
+            String query = alternate ? WebPolicy.alternateIntroQuery(imdb, movie, season, episode, request.optString("duration"))
+                    : WebPolicy.introQuery(imdb, movie, season, episode);
             if (query == null) {
                 sendReply(reply, response(id, 400, ""));
                 return;
             }
             try {
                 worker.execute(() -> {
-                    String result = fetch(id, query);
+                    String result = fetch(id, (alternate ? ALTERNATE_ENDPOINT : ENDPOINT) + query);
                     main.post(() -> sendReply(reply, result));
                 });
             } catch (RejectedExecutionException busy) {
@@ -74,10 +80,10 @@ final class IntroBridge implements WebViewCompat.WebMessageListener, AutoCloseab
         }
     }
 
-    private String fetch(int id, String query) {
+    private String fetch(int id, String url) {
         HttpsURLConnection connection = null;
         try {
-            connection = (HttpsURLConnection) new URL(ENDPOINT + query).openConnection();
+            connection = (HttpsURLConnection) new URL(url).openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(2500);
             connection.setReadTimeout(3000);

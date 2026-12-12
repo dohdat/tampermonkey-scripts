@@ -61,6 +61,19 @@ final class WebPolicy {
                 && catalogTab(url) != null && httpsHost(url).equals(httpsHost(sourceOrigin));
     }
 
+    static boolean sameDocument(String first, String second) {
+        return first != null && second != null && withoutFragment(first).equals(withoutFragment(second));
+    }
+
+    private static String withoutFragment(String url) {
+        int fragment = url.indexOf('#');
+        return fragment < 0 ? url : url.substring(0, fragment);
+    }
+
+    static boolean acceptsPageError(String failedUrl, String activeUrl, boolean mainFrame) {
+        return mainFrame && sameDocument(failedUrl, activeUrl) && allowsPage(failedUrl, true);
+    }
+
     static boolean blocksResource(String url) {
         String host = httpsHost(url);
         if (host == null) return url.regionMatches(true, 0, "http:", 0, 5);
@@ -89,6 +102,12 @@ final class WebPolicy {
         if (movie) return "imdb_id=" + imdb + "&is_movie=true";
         if (!SEASON.matcher(season).matches() || !EPISODE.matcher(episode).matches()) return null;
         return "imdb_id=" + imdb + "&season=" + season + "&episode=" + episode;
+    }
+
+    static String alternateIntroQuery(String imdb, boolean movie, String season, String episode, String duration) {
+        if (movie || !duration.matches("[1-9][0-9]{0,7}") || Integer.parseInt(duration) > 21600000) return null;
+        String episodeQuery = introQuery(imdb, false, season, episode);
+        return episodeQuery == null ? null : episodeQuery + "&duration_ms=" + duration + "&details=true";
     }
 
     private static String httpsHost(String url) {

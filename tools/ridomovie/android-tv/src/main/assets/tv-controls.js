@@ -200,7 +200,9 @@ function installTvIntroBridge(bridge) {
     };
     return function requestIntro(options) {
         const url = new URL(options.url);
-        if (options.method !== 'GET' || url.origin !== 'https://api.introdb.app' || url.pathname !== '/segments') {
+        const alternate = url.origin === 'https://api.theintrodb.org' && url.pathname === '/v4/media';
+        const primary = url.origin === 'https://api.introdb.app' && url.pathname === '/segments';
+        if (options.method !== 'GET' || !(primary || alternate) || url.username || url.password) {
             throw new TypeError('Unsupported IntroDB request');
         }
         const id = ++nextId;
@@ -212,7 +214,8 @@ function installTvIntroBridge(bridge) {
                 imdb: query.get('imdb_id'),
                 movie: query.get('is_movie') === 'true',
                 season: query.get('season') || '',
-                episode: query.get('episode') || ''
+                episode: query.get('episode') || '',
+                ...(alternate ? { alternate: true, duration: query.get('duration_ms') || '' } : {})
             }));
         } catch (error) {
             pending.delete(id);

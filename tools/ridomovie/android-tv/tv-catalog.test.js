@@ -20,8 +20,8 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map()) {
         prepend: element => inserted.push(element)
     };
     let helpers;
-    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings });\n})();'), {
-        window, document: { documentElement, hidden: true, createElement: fakeElement,
+    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRailItem });\n})();'), {
+        window, document: { documentElement, hidden: true, createElement: fakeElement, createElementNS: (_, tag) => fakeElement(tag),
             addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, URL,
         location: { origin: 'https://ridomovie.to', href: 'https://ridomovie.to' + pathname, pathname, hash: '' },
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
@@ -32,6 +32,27 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map()) {
     });
     return { ...helpers, documentElement, handlers, inserted, window };
 }
+
+test('the rail uses distinct decorative icons and keeps each destination label on its control', () => {
+    const { makeRailItem } = catalogHelpers();
+    const entries = [['search', 'Search'], ['home', 'Home'], ['movies', 'Movies'], ['series', 'TV Shows'],
+        ['channels', 'Channels'], ['list', 'My Favorites']];
+    const paths = new Set();
+    for (const [id, label] of entries) {
+        const item = makeRailItem(id === 'search' ? 'button' : 'a', id, label);
+        const [icon, title] = item.children;
+        assert.equal(item.dataset.ridoTvNav, id);
+        assert.equal(item.getAttribute('aria-label'), label);
+        assert.equal(title.textContent, label);
+        assert.equal(icon.tag, 'svg');
+        assert.equal(icon.getAttribute('aria-hidden'), 'true');
+        assert.equal(icon.getAttribute('viewBox'), '0 0 24 24');
+        const drawing = icon.children[0].getAttribute('d');
+        assert.match(drawing, /^M/);
+        paths.add(drawing);
+    }
+    assert.equal(paths.size, entries.length);
+});
 
 function fakeElement(tag) {
     const attributes = new Map();

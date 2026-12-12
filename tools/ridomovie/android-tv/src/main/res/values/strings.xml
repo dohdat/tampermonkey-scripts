@@ -1,6 +1,9 @@
 <resources>
     <string name="app_name">RidoMovie</string>
     <string name="retry">Retry</string>
+    <string name="exit_confirmation">Exit RidoMovie?</string>
+    <string name="exit_stay">Stay</string>
+    <string name="exit_confirm">Exit</string>
     <string name="player_time_separator">/</string>
     <string name="rido_player_play">Play</string>
     <string name="rido_player_subtitles">Subtitles</string>

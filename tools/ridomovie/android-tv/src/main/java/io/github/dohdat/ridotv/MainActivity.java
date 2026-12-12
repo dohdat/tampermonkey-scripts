@@ -141,7 +141,7 @@ public final class MainActivity extends Activity {
         String script = "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(catalogStyles)
                 + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset("tv-player.css"))
                 + ";\nconst tvWatchCapability = " + JSONObject.quote(watchSyncBridge.capability())
-                + ";\n" + readAsset("tv-controls.js") + "\n" + readAsset("ridomovie.user.js")
+                + ";\n" + readAsset("tv-controls.js") + "\n" + readAsset("tv-episodes.js") + "\n" + readAsset("ridomovie.user.js")
                 + "\n" + readAsset("tv-catalog-art.js") + "\n" + readAsset("tv-catalog-ratings.js")
                 + "\n" + readAsset("tv-catalog.js") + "\n})();";
         documentScript = WebViewCompat.addDocumentStartJavaScript(browser, script, WebPolicy.SCRIPT_ORIGINS);
@@ -424,6 +424,7 @@ public final class MainActivity extends Activity {
         String page = pageLoading ? activePageUrl : browser.getUrl();
         checkingBack = true;
         browser.evaluateJavascript("(() => { const dialog = document.querySelector("
+                + "'.rido-tv-episodes-dialog[open]') || document.querySelector("
                 + "'.rido-tv-player-dialog[open]') || document.querySelector("
                 + "'.rido-tv-search-dialog[open], .rido-tv-history-dialog[open]');"
                 + " if (!dialog) return false;"

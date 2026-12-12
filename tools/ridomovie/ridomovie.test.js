@@ -31,9 +31,11 @@ class Frame {
     hasAttribute(name) { return this.attributes.has(name); }
     removeAttribute(name) { this.attributes.delete(name); }
 
-    append(child) {
-        child.parentElement = this;
-        this.childNodes.push(child);
+    append(...children) {
+        for (const child of children) {
+            child.parentElement = this;
+            this.childNodes.push(child);
+        }
     }
 
     insertBefore(child, reference) {
@@ -78,6 +80,8 @@ function fixture({
     const mediaListeners = new Map();
     const launches = [];
     const errors = [];
+    const reveals = [];
+    const startupTimeouts = [];
     const storage = new Map([
         ['tm_rido_continue_watching_v1', JSON.stringify(watchHistory)],
         ['tm_rido_favorites_v1', JSON.stringify(favorites)]
@@ -129,7 +133,9 @@ function fixture({
     };
     if (tv) {
         context.tvActivatedClick = event => event.fromRemote === true;
-        context.tvPlaybackTransition = { start() {}, setTitle() {}, fail: (wrapper, details, retry) => errors.push(retry) };
+        context.tvPlaybackTransition = { start() {}, setTitle() {}, reveal: wrapper => reveals.push(wrapper),
+            waitForFrame: (_wrapper, timeout) => startupTimeouts.push(timeout),
+            fail: (_wrapper, _details, retry) => errors.push(retry) };
     }
     if (relay) {
         context.GM_getValue = () => 'example.' + 'a'.repeat(43);
@@ -163,10 +169,11 @@ function fixture({
         updateEpisodeDetails = () => {};
         refresh = () => {};
         openMobilePlayer = (url, trigger, source) => launches.push({ url, trigger, source });
-        return { playerWrapper, activePlayerFrame, switchEpisode, onEpisodeHistory, onEmbeddedEpisodeNavigation,
+        return { playerWrapper, activePlayerFrame, frameWatch, switchEpisode, onEpisodeHistory, onEmbeddedEpisodeNavigation,
             waitForPlaybackSeek, setupNextEpisodePrompt, onPagePlayerClick, tvPlaybackDetails, tvSeriesPlaybackUrl,
             watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere, secondaryEpisodeTimings,
-            mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList,
+            episodePickerEntries, updateEpisodePickerCatalog,
+            card, record, mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList,
             async sync() {
                 syncWatchHistory(true);
                 while (watchSyncRequest) await watchSyncRequest;
@@ -176,7 +183,7 @@ function fixture({
     function send(frame, data, from = origin) {
         api.onEmbeddedEpisodeNavigation({ source: frame.contentWindow, origin: from, data: { type: message, ...data } });
     }
-    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors,
+    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors, reveals, startupTimeouts,
         Element: context.Element, window: context.window, requests: () => requests,
         favorites: () => JSON.parse(storage.get('tm_rido_favorites_v1')),
         watchHistory: () => JSON.parse(storage.get('tm_rido_continue_watching_v1')) };
@@ -257,6 +264,43 @@ test('remote Continue Watching restores the exact episode and position and respe
     assert.equal(item.poster, '');
     player.mergeWatchHistory({ clearedAt: 0, entries: [{ id: 'tv:show', op: 'remove', at: 11 }] });
     assert.deepEqual(player.watchHistory(), []);
+});
+
+test('Continue Watching renders a progress line and minutes left from a valid playback checkpoint', () => {
+    const player = fixture({ tv: true, tvDialog: true });
+    player.frameWatch.set(player.original, { type: 'tv', slug: 'show', season: 1, episode: 1, url: new URL(start).pathname });
+    const watch = { seconds: 300, duration: 1250 };
+    player.send(player.original, { watch }, 'https://other.example');
+    assert.deepEqual(player.watchHistory(), []);
+    player.send(player.original, { watch: { ...watch, duration: Infinity } });
+    const [legacy] = player.watchHistory();
+    assert.equal(legacy.duration, undefined);
+    assert.equal(player.card(legacy, 'history').childNodes[0].childNodes[0].childNodes.length, 1);
+
+    player.send(player.original, { watch });
+    player.record(legacy);
+    player.send(player.original, { watch: { seconds: 300 } });
+    const [item] = player.watchHistory();
+    const [thumb, info] = player.card(item, 'history').childNodes[0].childNodes;
+    const progress = thumb.childNodes[1];
+    assert.equal(progress.max, 1250);
+    assert.equal(progress.value, 300);
+    assert.equal(progress.getAttribute('aria-valuetext'), '16 min left');
+    assert.match(info.childNodes[1].textContent, /16 min left$/);
+    assert.equal(player.card(item, 'favorite').childNodes[0].childNodes[0].childNodes.length, 1);
+});
+
+test('synced checkpoints keep the known runtime only when they refer to the same episode', () => {
+    const player = fixture({ watchHistory: [{ type: 'tv', slug: 'show', season: 1, episode: 1,
+        url: new URL(start).pathname, position: 100, duration: 1200, positionAt: 1, watchedAt: 1 }] });
+    const entry = { id: 'tv:show', op: 'watch', path: new URL(start).pathname, seconds: 320, at: 2 };
+    player.mergeWatchHistory({ clearedAt: 0, entries: [entry] });
+    assert.equal(player.watchHistory()[0].duration, 1200);
+    assert.equal(player.watchHistory()[0].position, 320);
+
+    player.mergeWatchHistory({ clearedAt: 0, entries: [{ ...entry, at: 3, path: next.pathname }] });
+    assert.equal(player.watchHistory()[0].episode, 2);
+    assert.equal(player.watchHistory()[0].duration, undefined);
 });
 
 test('sync codes only identify a worker subdomain and a random token', () => {
@@ -416,6 +460,29 @@ test('a failed TV playback request keeps the dialog open and retries the same ep
     assert.equal(player.location.href, start);
     assert.equal(player.watchHistory()[0].url, next.pathname);
     assert.notEqual(player.container.childNodes[0], player.original);
+});
+
+test('only the incoming TV frame can reveal the player and a stalled frame can be retried', async () => {
+    const player = fixture({ tv: true, tvDialog: true });
+    const switching = player.switchEpisode(next.href);
+    player.send(player.original, { frameReady: true });
+    await switching;
+    const [firstAttempt] = player.container.childNodes;
+    player.send(firstAttempt, { frameReady: true }, 'https://ridorapid.closeload.top');
+    assert.deepEqual(player.reveals, []);
+    player.startupTimeouts[0]();
+    assert.deepEqual(player.container.childNodes, []);
+    assert.equal(player.location.href, start);
+    player.errors[0]();
+    await flush();
+    const [retry] = player.container.childNodes;
+    assert.ok(retry);
+    player.send(firstAttempt, { frameReady: true });
+    assert.deepEqual(player.reveals, []);
+    player.send(retry, { frameReady: true });
+    assert.deepEqual(player.reveals, [player.playerWrapper()]);
+    player.startupTimeouts[1]();
+    assert.deepEqual(player.container.childNodes, [retry]);
 });
 
 test('a TV series tile uses the saved episode URL including its provider suffix', async () => {
@@ -638,6 +705,29 @@ test('the season endpoint resolves the canonical premiere without navigating or 
     const premiere = await fetchSeasonPremiere(start, { showUrl: '/tv/show', slug: 'show', season: 2, episode: 1 },
         new AbortController().signal);
     assert.equal(premiere.url.pathname, path);
+});
+
+test('the picker keeps canonical episodes from the current series and season in episode order', () => {
+    const { episodePickerEntries, updateEpisodePickerCatalog } = fixture();
+    const cards = [
+        ['/tv/show/season-2/episode-3-rd2', ' Third '], ['/tv/other/season-2/episode-1', 'Other show'],
+        ['https://other.example/tv/show/season-2/episode-2', 'External'], ['/tv/show/season-1/episode-2', 'Other season'],
+        ['/tv/show/season-2/episode-1', 'First'], ['/tv/show/season-2/episode-1-rd2', 'Duplicate']
+    ].map(([href, title]) => ({ getAttribute: () => href, querySelector: () => ({ textContent: title }) }));
+    const page = {
+        querySelectorAll(selector) {
+            return selector.includes('[data-season-number]') ? [3, 1, 3].map(seasonNumber => ({ dataset: { seasonNumber } })) : cards;
+        }
+    };
+    const active = { type: 'tv', slug: 'show', showUrl: '/tv/show', season: 2, episode: 3 };
+    const listing = episodePickerEntries(page, start, active);
+    assert.deepEqual(Array.from(listing, item => [item.number, item.name, item.url.pathname]), [
+        [1, 'First', '/tv/show/season-2/episode-1'], [3, 'Third', '/tv/show/season-2/episode-3-rd2']
+    ]);
+    const launch = {};
+    updateEpisodePickerCatalog(launch, page, start, active);
+    assert.deepEqual(Array.from(launch.episodeCatalog.seasons), [1, 2, 3]);
+    assert.equal(launch.episodeCatalog.episodes.get(2).length, 2);
 });
 
 test('seek markers show the skip ranges and end the Outro before any post-credits scene', () => {

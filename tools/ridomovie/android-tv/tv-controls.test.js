@@ -26,6 +26,7 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
     };
     const context = {
         window, document, location: { origin, href: origin + '/' }, URL, AbortController, MouseEvent: class {},
+        MutationObserver: options.MutationObserver,
         tvWatchCapability: 'mock-native-capability',
         getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }),
         matchMedia: () => ({ matches: options.reducedMotion ?? false }),
@@ -113,8 +114,10 @@ test('player cover waits for its own frame, then fades and clears its timer on c
     tvPlaybackTransition.setTitle(wrapper, { title: 'The show' });
     assert.equal(title.textContent, 'The show');
     assert.equal(detail.textContent, '');
+    assert.equal(timers.size, 0);
+    tvPlaybackTransition.waitForFrame(wrapper, () => assert.fail('Playback started before the timeout'));
     const [coverWait] = timers.values();
-    assert.equal(coverWait, 14000);
+    assert.equal(coverWait, 18000);
     tvPlaybackTransition.reveal({});
     assert.equal(cover.classes.size, 0);
     tvPlaybackTransition.reveal(wrapper);
@@ -125,12 +128,60 @@ test('player cover waits for its own frame, then fades and clears its timer on c
     assert.equal(timers.size, 0);
 });
 
+test('the playback loading bar grows once and holds while waiting for video', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-overlays.css'), 'utf8');
+    const animation = styles.match(/\.rido-tv-playback-status::after\s*\{\s*animation:\s*([^;]+);/)[1];
+    assert.doesNotMatch(animation, /\b(?:reverse|alternate(?:-reverse)?|infinite)\b/);
+    assert.match(animation, /\b(?:both|forwards)\b/);
+    const animationName = animation.split(/\s+/)[0];
+    const keyframes = styles.slice(styles.indexOf('@keyframes ' + animationName)).split('@media')[0];
+    const scales = [...keyframes.matchAll(/scaleX\(([\d.]+)\)/g)].map(([, scale]) => Number(scale));
+    assert.equal(scales.length, 2);
+    assert.ok(scales[0] > 0 && scales[0] < scales[1] && scales[1] < 1);
+});
+
+test('timeline focus enlarges the centered playhead and suppresses the outline in both players', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
+    assert.match(styles, /\.jw-slider-time:focus\s*\{\s*outline:\s*none\s*!important/);
+    const focusedKnob = styles.match(/\.jw-slider-time:focus \.jw-knob\s*\{([^}]+)\}/);
+    assert.ok(focusedKnob);
+    assert.match(focusedKnob[1], /width: 18px;\s*height: 18px;/);
+    assert.match(focusedKnob[1], /translate\(-50%, -50%\)/);
+
+    const controls = readFileSync(require.resolve('./src/main/res/layout/native_movie_controls.xml'), 'utf8');
+    const timeBar = controls.match(/<io\.github\.dohdat\.ridotv\.SeekPreviewTimeBar\b[^>]*>/);
+    assert.ok(timeBar);
+    assert.match(timeBar[0], /android:defaultFocusHighlightEnabled="false"/);
+    const rest = Number(timeBar[0].match(/app:scrubber_enabled_size="(\d+)dp"/)[1]);
+    const focused = Number(timeBar[0].match(/app:scrubber_dragged_size="(\d+)dp"/)[1]);
+    assert.ok(focused > rest);
+});
+
+test('a stalled frame triggers the app retry without revealing the embedded player', () => {
+    const { tvPlaybackTransition, timers, document } = setup();
+    document.createElement = () => Object.assign(element(), { focus() {} });
+    const wrapper = element();
+    const metadata = { title: 'Next episode' };
+    tvPlaybackTransition.start(wrapper, metadata);
+    const [cover] = wrapper.children;
+    tvPlaybackTransition.waitForFrame(wrapper, () => tvPlaybackTransition.fail(wrapper, metadata, () => {}));
+    const [timeout] = timers.keys();
+    timeout();
+    const retry = wrapper.children.at(-1);
+    assert.ok(cover.removed);
+    assert.ok(retry.classes.has('rido-tv-playback-cover--failed'));
+    tvPlaybackTransition.reveal(wrapper);
+    assert.equal(retry.classes.has('rido-tv-playback-cover--revealing'), false);
+});
+
 test('Back is handed to the active player only when its controls are open', () => {
     const { handlers, document } = setup();
     const commands = [];
     const frame = { src: 'https://closeload.top/embed', classList: element().classList,
         contentWindow: { postMessage: data => commands.push(data.command) } };
-    document.querySelector = selector => selector.includes('dialog.rido-tv-player-dialog') ? { querySelector: () => frame } : null;
+    let loading = false;
+    const surface = { querySelector: selector => selector.includes('playback-cover') ? loading : frame };
+    document.querySelector = selector => selector.includes('dialog.rido-tv-player-dialog') ? surface : null;
     const onMessage = handlers.get('window:message');
     const back = () => {
         const event = new Event('rido-tv-playback-back', { cancelable: true });
@@ -142,6 +193,9 @@ test('Back is handed to the active player only when its controls are open', () =
     state({}, true);
     assert.equal(back(), false);
     state(frame.contentWindow, true);
+    loading = true;
+    assert.equal(back(), false);
+    loading = false;
     assert.equal(back(), true);
     assert.deepEqual(commands, ['back']);
     state(frame.contentWindow, false);
@@ -276,6 +330,31 @@ test('remote focus uses the player dialog while search remains open underneath i
     assert.deepEqual(visited, ['player']);
 });
 
+test('Left moves from an episode to the season list without seeking the background video', () => {
+    const { document, handlers } = setup();
+    function button(left) {
+        return {
+            tagName: 'BUTTON', matches: selector => selector.startsWith('a[href]'),
+            closest(selector) { return selector.startsWith('a[href]') ? this : null; },
+            getBoundingClientRect: () => ({ left, right: left + 100, top: 100, bottom: 140, width: 100, height: 40 }),
+            focus() { document.activeElement = this; }, scrollIntoView() {}
+        };
+    }
+    const season = button(40);
+    const episode = button(220);
+    const picker = { contains: () => true, querySelectorAll: () => [season, episode] };
+    const frame = { src: 'https://closeload.top/player', classList: { contains: () => false },
+        contentWindow: { postMessage: () => assert.fail('Picker arrow was sent to the underlying video') } };
+    document.querySelector = selector => {
+        if (selector === '.rido-tv-episodes-dialog[open]') return picker;
+        if (selector === 'dialog.rido-tv-player-dialog[open]') return { querySelector: () => frame };
+        return null;
+    };
+    document.activeElement = episode;
+    assert.ok(remotePress(handlers, 'ArrowLeft'));
+    assert.equal(document.activeElement, season);
+});
+
 test('Center sets the focused caption track through the active JW player', () => {
     const { handlers, document, window } = setup('https://closeload.top');
     const player = { ...element(), id: 'active-player' };
@@ -351,6 +430,41 @@ test('Center opens the timeline before it pauses or resumes playback', () => {
     assert.equal(video.paused, false);
 });
 
+test('Center activates Skip Intro without opening the toolbar and dismisses a temporary toolbar', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const player = element();
+    const video = { readyState: 4, paused: false, closest: () => null };
+    let skips = 0;
+    const skip = {
+        tagName: 'BUTTON',
+        closest(selector) { return selector.startsWith('a[href]') || selector.includes('.tm-rido-next-up') ? this : null; },
+        matches: selector => selector === '.tm-rido-skip-panel [data-test-skedpal="rido-skip-segment"]',
+        blur() { document.activeElement = null; },
+        dispatchEvent() { skips++; }
+    };
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
+    document.activeElement = skip;
+    assert.ok(remotePress(handlers, 'Enter'));
+    assert.equal(skips, 1);
+    assert.equal(player.classes.has('rido-tv-remote'), false);
+    assert.equal(timers.size, 0);
+
+    document.activeElement = null;
+    remotePress(handlers, 'ArrowDown');
+    assert.ok(player.classes.has('rido-tv-remote'));
+    document.activeElement = skip;
+    assert.ok(remotePress(handlers, 'Enter'));
+    assert.equal(skips, 2);
+    assert.equal(player.classes.has('rido-tv-remote'), false);
+    assert.equal(timers.size, 0);
+
+    remotePress(handlers, 'ArrowUp');
+    document.activeElement = skip;
+    assert.ok(remotePress(handlers, 'Enter'));
+    assert.equal(skips, 3);
+    assert.ok(player.classes.has('rido-tv-remote'));
+});
+
 test('activating Fullscreen in an already fullscreen player hides the overlay and keeps playback running', () => {
     const { handlers, document, timers } = setup('https://closeload.top');
     const player = element();
@@ -371,7 +485,7 @@ test('repeated arrows show one accumulated seek before playback jumps and clamp 
     const video = { readyState: 4, duration: 70, currentTime: 42, paused: true, closest: () => player };
     document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
     document.createElement = element;
-    const settle = () => [...timers].find(([, delay]) => delay === 220)[0]();
+    const settle = () => [...timers].find(([, delay]) => delay === 300)[0]();
 
     assert.equal(remotePress(handlers, 'ArrowRight'), true);
     assert.equal(video.currentTime, 42);
@@ -399,6 +513,57 @@ test('repeated arrows show one accumulated seek before playback jumps and clamp 
     player.classList.add('jw-flag-ads');
     assert.equal(remotePress(handlers, 'ArrowLeft'), false);
     assert.equal(video.currentTime, 70);
+});
+
+test('the playhead previews each step and waits for the real rail to catch up after one seek', () => {
+    let updateKnob;
+    const { handlers, document, timers } = setup('https://closeload.top', {
+        MutationObserver: class {
+            constructor(callback) { updateKnob = callback; }
+            observe() {}
+            disconnect() { updateKnob = undefined; }
+        }
+    });
+    const player = element();
+    const knob = { style: { left: '50%' } };
+    const timeline = { ...element(), querySelector: selector => selector === '.jw-knob' ? knob : null };
+    const properties = new Map();
+    timeline.style = { setProperty: (name, value) => properties.set(name, value),
+        removeProperty: name => properties.delete(name) };
+    player.querySelector = selector => selector === '.jw-slider-time' ? timeline : null;
+    let position = 50;
+    let seeks = 0;
+    const video = { readyState: 4, duration: 100, seeking: false, closest: () => player,
+        get currentTime() { return position; },
+        set currentTime(value) { position = value; seeks++; this.seeking = true; } };
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
+    document.createElement = element;
+    const settle = () => [...timers].find(([, delay]) => delay === 300)[0]();
+
+    assert.ok(remotePress(handlers, 'ArrowRight'));
+    assert.equal(properties.get('--rido-seek-preview-position'), '60%');
+    assert.equal(video.currentTime, 50);
+    assert.ok(remotePress(handlers, 'ArrowLeft'));
+    assert.equal(properties.get('--rido-seek-preview-position'), '50%');
+    settle();
+    assert.equal(seeks, 0);
+    assert.equal(timeline.classes.has('rido-tv-seek-preview'), false);
+
+    video.seeking = true;
+    assert.ok(remotePress(handlers, 'ArrowRight'));
+    settle();
+    assert.equal(seeks, 0);
+    video.seeking = false;
+    handlers.get('seeked')({ target: video });
+    assert.equal(video.currentTime, 60);
+    assert.equal(seeks, 1);
+    video.seeking = false;
+    handlers.get('seeked')({ target: video });
+    assert.equal(properties.get('--rido-seek-preview-position'), '60%');
+    knob.style.left = '60%';
+    updateKnob();
+    assert.equal(timeline.classes.has('rido-tv-seek-preview'), false);
+    assert.equal(properties.size, 0);
 });
 
 test('Up opens the timeline, moves there from the toolbar, and hides it on the next press', () => {
@@ -444,7 +609,9 @@ test('Up opens the timeline, moves there from the toolbar, and hides it on the n
     assert.equal(remotePress(handlers, 'ArrowUp'), true);
     assert.equal(document.activeElement, timeline);
     assert.equal(player.classes.has('rido-tv-remote'), true);
+    assert.equal(timers.size, 0);
     remotePress(handlers, 'ArrowLeft');
+    assert.equal([...timers.values()].includes(5000), false);
     assert.equal(video.currentTime, 45);
     assert.equal(remotePress(handlers, 'ArrowUp'), true);
     assert.equal(video.currentTime, 35);
@@ -466,6 +633,37 @@ test('Up opens the timeline, moves there from the toolbar, and hides it on the n
     assert.equal(remotePress(handlers, 'ArrowDown'), true);
     assert.equal(document.activeElement, playback);
     assert.equal(player.classes.has('rido-tv-remote'), true);
+    assert.equal(timers.size, 0);
+});
+
+test('Up keeps the temporary seek timeline open, and a later seek can still fade out', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const player = element();
+    const video = { readyState: 4, duration: 90, currentTime: 45, paused: false, closest: () => player };
+    const timeline = {
+        focus() { document.activeElement = this; }, blur() { document.activeElement = null; },
+        matches: selector => selector.startsWith('a[href], button'),
+        closest: selector => selector.includes('.jw-slider-time') ? timeline : null,
+        getBoundingClientRect: () => ({ width: 600, height: 24 })
+    };
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player :
+        selector === '.jw-controlbar .jw-slider-time' ? timeline : null;
+    document.createElement = element;
+
+    assert.ok(remotePress(handlers, 'ArrowRight'));
+    assert.equal(document.activeElement, timeline);
+    assert.ok([...timers.values()].includes(5000));
+    assert.ok(remotePress(handlers, 'ArrowUp'));
+    assert.equal(document.activeElement, timeline);
+    assert.equal([...timers.values()].includes(5000), false);
+    assert.ok(remotePress(handlers, 'ArrowUp'));
+    assert.equal(document.activeElement, null);
+    assert.equal(player.classes.has('rido-tv-remote'), false);
+
+    assert.ok(remotePress(handlers, 'ArrowLeft'));
+    const [hide] = [...timers].find(([, delay]) => delay === 5000);
+    hide();
+    assert.equal(player.classes.has('rido-tv-remote'), false);
 });
 
 test('closing Settings with Center returns focus to the playback toolbar', () => {

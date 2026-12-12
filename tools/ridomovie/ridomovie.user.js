@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.48
+ // @version      5.52
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -826,6 +826,7 @@
      const WATCH_SYNC_INTERVAL_MS = 20_000;
      const WATCH_SYNC_RETRY_MS = 60_000;
      const WATCH_CHECKPOINT_SECONDS = 8;
+     const MAX_WATCH_SECONDS = 86400;
      const PLAYER_WRAPPER = '#video-ui-container .player-frame-wrapper';
      const MOVIE_PLAYER_WRAPPER = '#backdrop-player';
      const FULLSCREEN_PLAYER = `:is(${PLAYER_WRAPPER}, ${MOVIE_PLAYER_WRAPPER}, .tm-rido-mobile-player .player-frame-wrapper):fullscreen`;
@@ -991,7 +992,7 @@
              title: info.type === 'tv' ? episodeName(info, link, root, pageUrl) || old?.title || '' : '',
              poster: (here ? image(root, pageUrl) : '') || old?.poster || '',
              ...(sameWatch(old, info) && Number.isFinite(old.position) ?
-                 { position: old.position, positionAt: old.positionAt, synced: old.synced } : {}),
+                 { position: old.position, positionAt: old.positionAt, duration: old.duration, synced: old.synced } : {}),
              watchedAt: Date.now()
          };
          save(HK, [item, ...list.filter(x => key(x) !== key(info))].slice(0, 50));
@@ -1090,7 +1091,11 @@
              path: item.url, seconds: item.position, show: item.show, title: item.title, poster: item.poster };
      }
 
-     function saveWatchPosition(info, position, urgent) {
+     function validWatchDuration(duration) {
+         return Number.isFinite(duration) && duration > 0 && duration <= MAX_WATCH_SECONDS;
+     }
+
+     function saveWatchPosition(info, position, urgent, duration) {
          let list = read(HK);
          let item = list.find(row => sameWatch(row, info));
          if (!item) {
@@ -1101,6 +1106,7 @@
          if (!item) return;
          const at = Date.now();
          const updated = { ...item, position, positionAt: at, watchedAt: at };
+         if (validWatchDuration(duration)) updated.duration = duration;
          save(HK, [updated, ...list.filter(row => key(row) !== key(info))].slice(0, 50));
          queueWatchChange(watchChange(updated), urgent);
      }
@@ -1160,7 +1166,8 @@
              if (!info || key(info) !== entry.id || !Number.isFinite(entry.seconds) || entry.seconds < 1) continue;
              merged.set(entry.id, { ...info, show: typeof entry.show === 'string' && entry.show || slugTitle(info.slug),
                  title: typeof entry.title === 'string' ? entry.title : '', poster: syncedArtwork(entry.poster),
-                 watchedAt: entry.at, position: entry.seconds, positionAt: entry.at, synced: true });
+                 watchedAt: entry.at, position: entry.seconds, positionAt: entry.at, synced: true,
+                 ...(sameWatch(old, info) && validWatchDuration(old.duration) ? { duration: old.duration } : {}) });
          }
          const next = [...merged.values()].sort((a, b) => b.watchedAt - a.watchedAt).slice(0, 50);
          if (JSON.stringify(rows) !== JSON.stringify(next)) {
@@ -1447,7 +1454,7 @@
          return url ? { url, target: parse(url.pathname), name: clean($('.ep-name-row', card)?.textContent) } : null;
      }
 
-     async function fetchSeasonPremiere(source, target, signal) {
+     async function fetchSeasonMarkup(source, target, signal) {
          const url = siteUrl(target.showUrl + '/season-' + target.season, source);
          if (!url || signal.aborted) return null;
          try {
@@ -1460,10 +1467,39 @@
              const data = await response.json();
              if (data?.success !== true || typeof data.episodesHtml !== 'string' || data.episodesHtml.length > 512_000) return null;
              const page = new DOMParser().parseFromString(data.episodesHtml, 'text/html');
-             return listedEpisode(page, url.href, target, 'a.episode-link[href]');
+             return { page, url };
          } catch {
              return null;
          }
+     }
+
+     async function fetchSeasonPremiere(source, target, signal) {
+         const season = await fetchSeasonMarkup(source, target, signal);
+         return season ? listedEpisode(season.page, season.url.href, target, 'a.episode-link[href]') : null;
+     }
+
+     function episodePickerEntries(page, pageUrl, info, selector = SEASON_EPISODE_LINK) {
+         const entries = new Map();
+         for (const card of $$(selector, page)) {
+             const url = siteUrl(card.getAttribute('href'), pageUrl);
+             const target = url && parse(url.pathname);
+             if (!target?.episode || target.slug !== info.slug || target.season !== info.season || entries.has(target.episode)) continue;
+             entries.set(target.episode, { url, number: target.episode,
+                 name: clean($('.ep-name-row', card)?.textContent).slice(0, 160) });
+         }
+         return [...entries.values()].sort((a, b) => a.number - b.number);
+     }
+
+     function updateEpisodePickerCatalog(launch, page, pageUrl, info) {
+         if (!info.episode) return;
+         const catalog = launch.episodeCatalog?.slug === info.slug ? launch.episodeCatalog
+             : { slug: info.slug, seasons: [], episodes: new Map() };
+         const numbers = $$(SEASON_TAB, page).map(button => Number(button.dataset.seasonNumber));
+         catalog.seasons = [...new Set([...catalog.seasons, info.season, ...numbers])]
+             .filter(number => Number.isInteger(number) && number >= 0 && number <= 9999).sort((a, b) => a - b);
+         const episodes = episodePickerEntries(page, pageUrl, info);
+         if (episodes.length) catalog.episodes.set(info.season, episodes);
+         launch.episodeCatalog = catalog;
      }
 
      function loadSeasonTab(page, source, target, signal) {
@@ -1651,8 +1687,9 @@
              }
              .jwplayer .jw-display-controls:has(> .tm-rido-center-button) > .jw-display-icon-next { display:none !important; }
              .jwplayer:has(video[data-test-skedpal="${INTRO_SEEK_TEST_ID}"])
-                 :is(.jw-svg-icon-buffer, .tm-rido-episode-button, .jw-display-icon-next) {
+                 :is(.jw-display-icon-display, .jw-svg-icon-buffer, .tm-rido-episode-button, .jw-display-icon-next) {
                  visibility:hidden !important;
+                 opacity:0 !important;
              }
              .jwplayer button.tm-rido-center-button {
                  width:3rem; height:3rem; min-width:44px; min-height:44px;
@@ -2278,6 +2315,10 @@
          let parentOrigin = RIDO_ORIGINS.includes(referrerOrigin) ? referrerOrigin : undefined;
          let parentFullscreen = false;
          let parentManagesLandscape = false;
+         let canPickEpisodes = false;
+         let episodesButton;
+         let pickerVideo;
+         let reportedPlaybackStart = false;
          const nativeFullscreenLabels = new WeakMap();
          const mobileControls = matchMedia(MOBILE_EPISODE_CONTROLS);
 
@@ -2286,6 +2327,34 @@
          }
          function navigate(direction, automatic = false) {
              if (links[direction]) send({ direction, automatic });
+         }
+         function requestEpisodes(event) {
+             event.stopPropagation();
+             const video = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video');
+             if (video && !video.paused) {
+                 pickerVideo = video;
+                 video.pause();
+             }
+             send({ openEpisodes: true });
+         }
+
+         function placeEpisodesButton(play) {
+             const toolbar = canPickEpisodes && play?.parentElement;
+             if (episodesButton && episodesButton.parentElement !== toolbar) {
+                 episodesButton.onclick = null;
+                 episodesButton.remove();
+                 episodesButton = undefined;
+             }
+             if (!toolbar || episodesButton) return;
+             episodesButton = document.createElement('button');
+             episodesButton.type = 'button';
+             episodesButton.className = 'jw-icon jw-icon-inline jw-button-color jw-reset rido-tv-episodes-trigger';
+             episodesButton.dataset.testSkedpal = 'rido-tv-episodes-trigger';
+             episodesButton.setAttribute('aria-label', 'Episodes');
+             episodesButton.setAttribute('aria-haspopup', 'dialog');
+             episodesButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-test-skedpal="rido-tv-episodes-icon"><path d="M4 7h16M4 12h16M4 17h16" data-test-skedpal="rido-tv-episodes-icon-path"/></svg>';
+             episodesButton.onclick = requestEpisodes;
+             ($("button[data-direction='next']", toolbar) || play).after(episodesButton);
          }
          function placeButtons() {
              const centerPlay = !isTvApp && mobileControls.matches && $('.jw-display-controls > .jw-display-icon-display');
@@ -2297,6 +2366,7 @@
                  }
              }
              setEpisodeButtons(play, layout, links, navigate);
+             placeEpisodesButton(play);
              const fullscreen = $('.jw-controlbar .jw-icon-fullscreen');
              if (!fullscreen || document.fullscreenElement) return;
              const previous = nativeFullscreenLabels.get(fullscreen);
@@ -2348,12 +2418,25 @@
          }
 
          function onPlayerPlaying(event) {
-             if (!parentOrigin || !(event.target instanceof HTMLVideoElement) ||
-                 event.target !== ($('.jwplayer:not(.jw-flag-ads) .jw-media video') ||
+             reportPlaybackStart(event.target);
+         }
+
+         function reportPlaybackStart(video) {
+             if (!parentOrigin || reportedPlaybackStart || !(video instanceof HTMLVideoElement) ||
+                 video !== ($('.jwplayer:not(.jw-flag-ads) .jw-media video') ||
                      $('.jwplayer:not(.jw-flag-ads) video'))) return;
+             reportedPlaybackStart = true;
              send({ playbackStarted: true });
-             if (isTvApp) tvPlaybackTransition.afterFirstFrame(event.target, options.signal, () => send({ frameReady: true }));
+             if (isTvApp) tvPlaybackTransition.afterFirstFrame(video, options.signal, () => send({ frameReady: true }));
              document.removeEventListener('playing', onPlayerPlaying, true);
+         }
+
+         function reportAlreadyPlaying() {
+             if (!isTvApp || reportedPlaybackStart) return;
+             const video = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video');
+             if (video?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA && !video.paused && !video.ended) {
+                 reportPlaybackStart(video);
+             }
          }
 
          let playbackWatch;
@@ -2393,7 +2476,7 @@
                  video.currentTime === lastPosition) return;
              lastPosition = video.currentTime;
              lastCheckpoint = now;
-             send({ watch: { seconds: Math.round(video.currentTime * 100) / 100, urgent } });
+             send({ watch: { seconds: Math.round(video.currentTime * 100) / 100, duration: video.duration, urgent } });
          }
 
          function onWatchMedia(event) {
@@ -2419,6 +2502,11 @@
          const observer = new MutationObserver(placeButtons);
          const options = listenForEpisodeMessages(function onEpisodeLinks(event) {
              if (event.source !== window.parent || !RIDO_ORIGINS.includes(event.origin) || event.data?.type !== EPISODE_MESSAGE) return;
+             if (isTvApp && event.data.episodePickerDismissed === true) {
+                 if (pickerVideo?.isConnected) pickerVideo.play().catch(() => {});
+                 pickerVideo = undefined;
+                 return;
+             }
              if (event.data.checkpoint === true) {
                  reportWatch($('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video'), 'checkpoint');
                  return;
@@ -2426,8 +2514,12 @@
              const { previous, next, nextLabel, fullscreen, managesLandscape, segments, resume, watch } = event.data;
              if (typeof previous !== 'boolean' || typeof next !== 'boolean') return;
              parentOrigin = event.origin;
+             reportAlreadyPlaying();
              parentManagesLandscape = managesLandscape === true;
-             const navigationChanged = previous !== links.previous || next !== links.next || fullscreen !== parentFullscreen;
+             const picking = isTvApp && event.data.episodePicker === true;
+             const navigationChanged = previous !== links.previous || next !== links.next || fullscreen !== parentFullscreen ||
+                 picking !== canPickEpisodes;
+             canPickEpisodes = picking;
              parentFullscreen = fullscreen === true;
              links = { previous, next };
              if (!playbackWatch && watch && typeof watch === 'object') {
@@ -2445,6 +2537,7 @@
              else observer.disconnect();
          }, () => {
              observer.disconnect();
+             if (episodesButton) episodesButton.onclick = null;
              nextEpisode.remove();
          });
          const nextEpisode = setupNextEpisodePrompt(automatic => navigate('next', automatic),
@@ -2458,6 +2551,7 @@
              document.addEventListener(type, onWatchMedia, { ...options, capture: true });
          }
          send({ ready: true });
+         reportAlreadyPlaying();
      }
 
      function enterPlayerFullscreen(wrapper = playerWrapper()) {
@@ -2879,7 +2973,9 @@
              episodeRequest?.abort();
              episodeRequest = null;
              clearEpisodePreload();
+             const picker = mobilePlayer?.closeEpisodes;
              mobilePlayer = null;
+             picker?.();
              if (playerOrientation?.wrapper === wrapper) releasePlayerOrientation();
              clearSeasonAdvance();
              dialog.remove();
@@ -2891,10 +2987,7 @@
              }
          }, { once: true });
          dialog.showModal();
-         if (isTvApp) {
-             window.dispatchEvent(new Event('rido-tv-playback-opening'));
-             tvPlaybackTransition.start(wrapper, tvPlaybackDetails(fromLink(url)));
-         }
+         if (isTvApp) window.dispatchEvent(new Event('rido-tv-playback-opening'));
          switchEpisode(url.href, false, enterPlayerFullscreen(wrapper), source);
      }
 
@@ -3029,7 +3122,7 @@
      }
 
      async function switchEpisode(url, fromHistory = false, fullscreen, source) {
-         if ((isTvApp && !mobilePlayer) || (episodeRequest && !fromHistory)) return;
+         if ((isTvApp && (!mobilePlayer || mobilePlayer.closing)) || (episodeRequest && !fromHistory)) return;
          episodeRequest?.abort();
          const request = new AbortController();
          episodeRequest = request;
@@ -3045,7 +3138,14 @@
          const canSwitch = () => !request.signal.aborted && location.href === start &&
              playerWrapper() === wrapper && activePlayerFrame(wrapper) === currentFrame;
          let playbackUrl = url;
+         function retryTvPlayback() {
+             switchEpisode(playbackUrl);
+         }
          try {
+             if (isTvApp) {
+                 launch.waitingFrame = undefined;
+                 tvPlaybackTransition.start(wrapper, tvPlaybackDetails(fromLink(url)));
+             }
              if (!playerContainer(wrapper)) throw new Error('Episode player missing');
              if (isTvApp && launch && !currentFrame) {
                  const info = fromLink(url);
@@ -3067,19 +3167,21 @@
              if (!canSwitch()) return;
              const media = mediaIdentity(page, actual, selected.url);
              function showEpisodePlayer() {
-                 loadPlayerFrame(wrapper, selected, media, pending?.frame, actual);
+                 const frame = loadPlayerFrame(wrapper, selected, media, pending?.frame, actual);
                  showApiServerOptions(frames, selected);
                  if (pending) clearEpisodePreload(pending);
+                 return frame;
              }
              if (launch) {
+                 const metadata = isTvApp ? tvPlaybackDetails(actual, page) : null;
                  if (isTvApp) {
-                     const metadata = tvPlaybackDetails(actual, page);
-                     if (currentFrame) tvPlaybackTransition.start(wrapper, metadata);
-                     else tvPlaybackTransition.setTitle(wrapper, metadata);
+                     updateEpisodePickerCatalog(launch, page, pageUrl, actual);
+                     tvPlaybackTransition.setTitle(wrapper, metadata);
                  }
                  launch.links = collectEpisodeLinks(page, pageUrl, true);
                  record(actual, null, page, pageUrl);
-                 showEpisodePlayer();
+                 const frame = showEpisodePlayer();
+                 if (isTvApp) waitForTvPlayback(launch, frame, metadata, retryTvPlayback);
                  refreshEpisodeNavigation();
                  return;
              }
@@ -3099,11 +3201,7 @@
              const fallback = fromLink(playbackUrl);
              if (isTvApp && launch) {
                  if (currentFrame) window.dispatchEvent(new Event('rido-tv-pause'));
-                 const details = tvPlaybackDetails(fallback);
-                 tvPlaybackTransition.fail(wrapper, details, function retryTvPlayback() {
-                     tvPlaybackTransition.start(wrapper, details);
-                     switchEpisode(playbackUrl);
-                 });
+                 tvPlaybackTransition.fail(wrapper, tvPlaybackDetails(fallback), retryTvPlayback);
                  return;
              }
              if (fallback?.type === 'movie' || fallback?.episode) requestResumePlayback(fallback.url);
@@ -3113,6 +3211,22 @@
              if (pending) clearEpisodePreload(pending);
              if (episodeRequest === request) episodeRequest = null;
          }
+     }
+
+     function waitForTvPlayback(launch, frame, metadata, retry) {
+         launch.waitingFrame = frame;
+         tvPlaybackTransition.waitForFrame(launch.wrapper, function onPlaybackTimeout() {
+             if (mobilePlayer !== launch || launch.closing || launch.waitingFrame !== frame) return;
+             launch.waitingFrame = undefined;
+             frame.remove();
+             tvPlaybackTransition.fail(launch.wrapper, metadata, retry);
+         });
+     }
+
+     function revealTvPlayback(frame) {
+         if (mobilePlayer?.closing || mobilePlayer?.waitingFrame !== frame) return;
+         mobilePlayer.waitingFrame = undefined;
+         tvPlaybackTransition.reveal(mobilePlayer.wrapper);
      }
 
      function navigateEpisode(direction, automatic = false) {
@@ -3149,15 +3263,21 @@
                      nativeMovie = null;
                      return;
                  }
+                 revealTvPlayback(frame);
                  frame.remove();
              } else if (event.state === 'position') {
-                 if (Number.isFinite(event.seconds) && event.seconds >= 1 && event.seconds <= 86400) {
-                     saveWatchPosition(info, event.seconds, event.urgent === true);
+                 if (Number.isFinite(event.seconds) && event.seconds >= 1 && event.seconds <= MAX_WATCH_SECONDS) {
+                     saveWatchPosition(info, event.seconds, event.urgent === true, event.duration);
                  }
              } else if (event.state === 'failed') {
                  nativeMovie = null;
-                 if (container.isConnected && !frame.isConnected && !activePlayerFrame(wrapper)) {
+                 const launch = mobilePlayer;
+                 if (launch?.wrapper === wrapper && !launch.closing && container.isConnected &&
+                     !frame.isConnected && !activePlayerFrame(wrapper)) {
+                     const metadata = tvPlaybackDetails(info);
+                     tvPlaybackTransition.start(wrapper, metadata);
                      container.append(frame);
+                     waitForTvPlayback(launch, frame, metadata, () => switchEpisode(new URL(info.url, location.origin).href));
                  }
              } else if (event.state === 'closed') {
                  nativeMovie = null;
@@ -3183,13 +3303,17 @@
          if (!iframe || event.source !== iframe.contentWindow || new URL(iframe.src).origin !== event.origin) return;
          if (event.data.watch) {
              const info = frameWatch.get(iframe) || (!mobilePlayer && parse());
-             const { seconds, urgent } = event.data.watch;
-             if (info && Number.isFinite(seconds) && seconds >= 1 && seconds <= 86400) {
-                 saveWatchPosition(info, seconds, urgent === true);
+             const { seconds, urgent, duration } = event.data.watch;
+             if (info && Number.isFinite(seconds) && seconds >= 1 && seconds <= MAX_WATCH_SECONDS) {
+                 saveWatchPosition(info, seconds, urgent === true, duration);
              }
              return;
          }
          if (mobilePlayer?.closing) return;
+         if (isTvApp && event.data.openEpisodes === true) {
+             showTvEpisodes(iframe, event.origin);
+             return;
+         }
          const durationMs = event.data.durationMs;
          if (Number.isInteger(durationMs) && durationMs > 0 && durationMs <= MAX_EPISODE_DURATION_MS && !frameRuntime.has(iframe)) {
              frameRuntime.set(iframe, durationMs);
@@ -3206,7 +3330,7 @@
          } else if (playbackStarted === true) {
              if (firefoxAndroid) restorePlayerLandscape();
          } else if (isTvApp && frameReady === true) {
-             tvPlaybackTransition.reveal(wrapper);
+             revealTvPlayback(iframe);
          } else if (preloadNext === true && !episodeRequest) {
              const next = episodeLinks().next;
              if (next) preloadNextEpisode(wrapper, iframe, next.url.href);
@@ -3215,6 +3339,40 @@
          else if (fullscreen === false && document.fullscreenElement === wrapper) {
              document.exitFullscreen().catch(error => console.debug('RidoMovie could not exit fullscreen', error));
          }
+     }
+
+     function showTvEpisodes(frame, origin) {
+         const launch = mobilePlayer;
+         if (launch.closeEpisodes) return;
+         const info = frameWatch.get(frame);
+         const catalog = launch.episodeCatalog;
+         function resume() {
+             frame.contentWindow?.postMessage({ type: EPISODE_MESSAGE, episodePickerDismissed: true }, origin);
+         }
+         if (episodeRequest || !info?.episode || info.slug !== catalog?.slug || typeof openTvEpisodePicker !== 'function') {
+             resume();
+             return;
+         }
+         launch.closeEpisodes = openTvEpisodePicker({
+             catalog, current: info,
+             async loadSeason(number, signal) {
+                 if (!catalog.seasons.includes(number)) return [];
+                 const target = { ...info, season: number };
+                 const season = await fetchSeasonMarkup(location.href, target, signal);
+                 return season ? episodePickerEntries(season.page, season.url.href, target, 'a.episode-link[href]') : [];
+             },
+             select(entry) {
+                 if (mobilePlayer !== launch || launch.closing || episodeRequest || activePlayerFrame(launch.wrapper) !== frame) return false;
+                 switchEpisode(entry.url.href);
+                 return true;
+             },
+             dismiss(picked) {
+                 launch.closeEpisodes = undefined;
+                 if (picked || mobilePlayer !== launch || launch.closing || activePlayerFrame(launch.wrapper) !== frame) return;
+                 frame.focus({ preventScroll: true });
+                 resume();
+             }
+         });
      }
 
      function refreshEpisodeNavigation() {
@@ -3240,6 +3398,7 @@
              type: EPISODE_MESSAGE,
              previous: !!links.previous,
              next: !!next,
+             episodePicker: isTvApp && !!watchInfo?.episode && watchInfo.slug === mobilePlayer?.episodeCatalog?.slug,
              segments: communitySegments(media, frameRuntime.get(iframe)),
              watch: watchInfo && {
                  position: previousWatch?.position, movie: watchInfo.type === 'movie',
@@ -3581,14 +3740,6 @@
          img.height = 72;
          img.onerror = () => { img.style.display = 'none'; };
          thumb.append(img);
-         if (isTvApp && type === 'history' && Number.isFinite(item.position) && item.position >= 1) {
-             const elapsed = Math.floor(item.position);
-             const caption = document.createElement('span');
-             caption.className = 'rido-tv-resume-caption';
-             caption.dataset.testSkedpal = 'rido-tv-resume-caption';
-             caption.textContent = 'Resume ' + Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
-             thumb.append(caption);
-         }
 
          const info = document.createElement('div');
          info.className = 'episode-info tm-info';
@@ -3601,6 +3752,21 @@
          meta.textContent = type === 'favorite'
              ? `♥ Favorite ${movie ? 'Movie' : 'TV Series'}`
              : movie ? 'Movie' : `Episode ${item.episode}, Season ${item.season}`;
+         if (isTvApp && type === 'history' && validWatchDuration(item.duration) &&
+             Number.isFinite(item.position) && item.position >= 1) {
+             const elapsed = Math.min(item.position, item.duration);
+             const remaining = Math.ceil((item.duration - elapsed) / 60);
+             const progress = document.createElement('progress');
+             progress.className = 'rido-tv-resume-progress';
+             progress.dataset.testSkedpal = 'rido-tv-resume-progress';
+             progress.max = item.duration;
+             progress.value = elapsed;
+             progress.setAttribute('aria-label', 'Playback progress');
+             progress.setAttribute('aria-valuetext', remaining + ' min left');
+             thumb.append(progress);
+             meta.dataset.testSkedpal = 'rido-tv-resume-metadata';
+             meta.textContent += ' · ' + remaining + ' min left';
+         }
          info.append(heading, meta);
 
          if (type === 'history' && !movie && item.title) {

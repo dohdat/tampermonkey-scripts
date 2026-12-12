@@ -54,7 +54,7 @@ import okhttp3.OkHttpClient;
 final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, AutoCloseable {
     static final String NAME = "ridoTvNativeMovie";
     private static final long SEEK_MS = 10_000;
-    private static final long SEEK_SETTLE_MS = 220;
+    private static final long SEEK_SETTLE_MS = 300;
     private static final long SEEK_LABEL_MS = 1250;
     private static final int CONTROLS_TIMEOUT_MS = 5000;
     private static final float CONTROLS_SUBTITLE_INSET = 0.27f;
@@ -92,7 +92,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private boolean closed;
     private long seekFrom = C.TIME_UNSET;
     private long seekTarget = C.TIME_UNSET;
-    private View timeline;
+    private SeekPreviewTimeBar timeline;
     private TextView seekPreview;
 
     NativeMoviePlayback(Activity activity, FrameLayout root, String capability) {
@@ -122,7 +122,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             double seconds = request.optDouble("seconds", 0);
             if (active() || !WebPolicy.allowsNativeVideoResource(url) || !WebPolicy.SCRIPT_ORIGINS.contains(origin) ||
                     WebPolicy.SITE_ORIGINS.contains(origin) || !Double.isFinite(seconds) || seconds < 0 || seconds > 86400) {
-                send(proxy, id, "failed", 0, false);
+                send(proxy, id, "failed", 0, 0, false);
                 return;
             }
             reply = proxy;
@@ -200,7 +200,10 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             SubtitleView subtitlesView = view.getSubtitleView();
             if (subtitlesView != null) subtitlesView.setBottomPaddingFraction(visibility == View.VISIBLE
                     ? CONTROLS_SUBTITLE_INSET : SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION);
-            if (visibility != View.VISIBLE) view.requestFocus();
+            if (visibility != View.VISIBLE) {
+                view.setControllerShowTimeoutMs(CONTROLS_TIMEOUT_MS);
+                view.requestFocus();
+            }
         });
         view.hideController();
         root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -242,7 +245,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         player.prepare();
         player.play();
         main.postDelayed(timeout, PREPARE_TIMEOUT_MS);
-        send(reply, requestId, "started", 0, false);
+        send(reply, requestId, "started", 0, 0, false);
     }
 
     boolean active() {
@@ -267,11 +270,11 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         if (event.getAction() != KeyEvent.ACTION_DOWN || ((center || up) && event.getRepeatCount() > 0)) return true;
         switch (key) {
             case KeyEvent.KEYCODE_DPAD_UP -> {
-                if (visible && focus == timeline) dismissControls();
-                else showTimeline();
+                if (visible && focus == timeline && view.getControllerShowTimeoutMs() == 0) dismissControls();
+                else showTimeline(true);
             }
             case KeyEvent.KEYCODE_DPAD_DOWN -> {
-                view.showController();
+                pinControls();
                 if (!buttonsFocused) view.findViewById(androidx.media3.ui.R.id.exo_play_pause).requestFocus();
             }
             case KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
@@ -285,7 +288,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             case KeyEvent.KEYCODE_MEDIA_PAUSE -> player.pause();
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> toggle();
             default -> {
-                showTimeline();
+                showTimeline(true);
                 if (visible) toggle();
             }
         }
@@ -298,8 +301,14 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         else player.play();
     }
 
-    private void showTimeline() {
-        view.showController();
+    private void pinControls() {
+        if (view.getControllerShowTimeoutMs() != 0) view.setControllerShowTimeoutMs(0);
+        if (!view.isControllerFullyVisible()) view.showController();
+    }
+
+    private void showTimeline(boolean pin) {
+        if (pin) pinControls();
+        else view.showController();
         timeline.requestFocus();
     }
 
@@ -326,7 +335,8 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             seekTarget = seekFrom;
         }
         seekTarget = Math.max(0, Math.min(duration, seekTarget + direction * SEEK_MS));
-        showTimeline();
+        showTimeline(false);
+        timeline.previewPosition(seekTarget);
         long seconds = seekTarget / 1000;
         String clock = seconds >= 3600
                 ? String.format(Locale.getDefault(), "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
@@ -341,9 +351,13 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
 
     private void commitSeek() {
         main.removeCallbacks(finishSeek);
-        if (active() && seekTarget != C.TIME_UNSET) player.seekTo(seekTarget);
+        if (!active() || seekTarget == C.TIME_UNSET) return;
+        long target = seekTarget;
+        long start = seekFrom;
         seekFrom = C.TIME_UNSET;
         seekTarget = C.TIME_UNSET;
+        if (target != start) player.seekTo(target);
+        timeline.finishPreview(player.getCurrentPosition());
     }
 
     boolean dismissControls() {
@@ -361,7 +375,8 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
 
     private void reportPosition(boolean urgent) {
         if (!rendered || !active()) return;
-        send(reply, requestId, "position", player.getCurrentPosition() / 1000.0, urgent);
+        send(reply, requestId, "position", player.getCurrentPosition() / 1000.0,
+                Math.max(0, player.getDuration()) / 1000.0, urgent);
         if (!urgent && (activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             DecoderCounters counters = player.getVideoDecoderCounters();
             if (counters != null) {
@@ -395,15 +410,15 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         }
         rendered = false;
         activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        send(reply, requestId, reason, 0, false);
+        send(reply, requestId, reason, 0, 0, false);
         reply = null;
         requestId = 0;
     }
 
-    private void send(JavaScriptReplyProxy target, int id, String state, double seconds, boolean urgent) {
+    private void send(JavaScriptReplyProxy target, int id, String state, double seconds, double duration, boolean urgent) {
         if (!closed && target != null) {
             target.postMessage("{\"id\":" + id + ",\"state\":" + JSONObject.quote(state) +
-                    ",\"seconds\":" + seconds + ",\"urgent\":" + urgent + "}");
+                    ",\"seconds\":" + seconds + ",\"duration\":" + duration + ",\"urgent\":" + urgent + "}");
         }
     }
 

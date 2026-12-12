@@ -77,11 +77,7 @@
     padding: 0;
 }
 
-.jwplayer .jw-slider-time:focus {
-    outline: 2px solid var(--rido-player-accent) !important;
-    outline-offset: 2px !important;
-    border-radius: 8px;
-}
+.jwplayer:not(.jw-flag-ads) .jw-slider-time:focus { outline: none !important; }
 
 .jwplayer:not(.jw-flag-ads) .jw-slider-time > .jw-slider-container { margin: 0; }
 .jwplayer:not(.jw-flag-ads) .jw-slider-time .jw-rail { background-color: #465354 !important; }
@@ -94,6 +90,14 @@
     margin: 0;
     border-radius: 50%;
     background: var(--rido-player-accent);
+}
+.jwplayer:not(.jw-flag-ads) .jw-slider-time:focus .jw-knob {
+    width: 18px;
+    height: 18px;
+    transform: translate(-50%, -50%) !important;
+}
+.jwplayer .jw-slider-time.rido-tv-seek-preview .jw-knob {
+    left: var(--rido-seek-preview-position) !important;
 }
 
 .jwplayer:not(.jw-flag-ads) .jw-controlbar > .jw-button-container {
@@ -133,6 +137,14 @@
 
 .jwplayer:not(.jw-flag-ads) .jw-button-container > [data-direction="next"] {
     --rido-transport-position: calc(50% + var(--rido-player-button) + 8px);
+}
+
+@media (min-width: 720px) {
+    .jwplayer:not(.jw-flag-ads) .jw-controlbar .jw-button-container > button.rido-tv-episodes-trigger {
+        position: absolute;
+        left: calc(50% + 2 * var(--rido-player-button) + 16px);
+        transform: translateX(-50%);
+    }
 }
 
 .jwplayer:not(.jw-flag-ads) :is(.jw-button-container, .jw-settings-topbar) .jw-svg-icon {
@@ -271,6 +283,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+    .jwplayer .jw-slider-time.rido-tv-seek-preview .jw-knob { transition: left 110ms ease-out; }
     .jwplayer:not(.jw-flag-ads) .jw-controlbar {
         transition: opacity 280ms ease, transform 280ms ease, visibility 280ms !important;
     }
@@ -278,4 +291,11 @@
 
 @media (prefers-reduced-motion: reduce) {
     .jwplayer:not(.jw-flag-ads) .jw-controlbar { transition: none !important; }
+}
+.jwplayer .jw-controlbar .rido-tv-episodes-trigger svg {
+    display: block;
+    width: 1.25em;
+    height: 1.25em;
+    color: inherit;
+    pointer-events: none;
 }

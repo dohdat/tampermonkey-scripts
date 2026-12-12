@@ -66,7 +66,7 @@ function installTvWatchSync(bridge, capability) {
     });
 }
 const tvPlaybackTransition = (() => {
-    const maxCoverMs = 14000;
+    const firstFrameTimeoutMs = 18000;
     const cleanupMs = 850;
     const exitFallbackMs = 480;
     const closingClass = 'rido-tv-player-dialog--closing';
@@ -113,13 +113,18 @@ const tvPlaybackTransition = (() => {
         info.append(title, detail, status);
         element.append(info);
         wrapper.append(element);
-        cover = { wrapper, element, title, detail, status, timer: setTimeout(() => reveal(wrapper), maxCoverMs) };
+        cover = { wrapper, element, title, detail, status };
         setTitle(wrapper, metadata);
+    }
+
+    function waitForFrame(wrapper, onTimeout) {
+        if (cover?.wrapper !== wrapper || cover.revealing || cover.retry) return;
+        clearTimeout(cover.timer);
+        cover.timer = setTimeout(onTimeout, firstFrameTimeoutMs);
     }
 
     function fail(wrapper, metadata, retry) {
         start(wrapper, metadata);
-        clearTimeout(cover.timer);
         cover.element.classList.add('rido-tv-playback-cover--failed');
         cover.status.textContent = 'Could not load the video';
         const button = part('button', 'retry');
@@ -182,7 +187,7 @@ const tvPlaybackTransition = (() => {
         }
     }
 
-    return { start, setTitle, reveal, cancel, afterFirstFrame, dismiss, fail };
+    return { start, setTitle, waitForFrame, reveal, cancel, afterFirstFrame, dismiss, fail };
 })();
 
 function installTvIntroBridge(bridge) {
@@ -240,13 +245,14 @@ function installTvIntroBridge(bridge) {
     const mediaCommands = ['toggle', 'play', 'pause', 'rewind', 'forward'];
     const seekSeconds = 10;
     const seekFeedbackMs = 1250;
-    const seekCommitMs = 220;
+    const seekCommitMs = 300;
     const controlsVisibleMs = 5000;
     const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid';
     const fullFavoritesShelf = '[data-rido-tv-favorites-open] #tm-favorites';
     const savedShelves = ':is(#tm-history, #tm-favorites)';
     const savedShelfActions = savedShelves + ' :is(.tm-remove, .tm-clear), .rido-tv-history-dialog button';
     const clearShelfButton = '.tm-clear:not([data-test-skedpal="rido-watch-sync"])';
+    const episodePickerDialog = '.rido-tv-episodes-dialog[open]';
     const gridRowTolerance = 8;
     const reducedMotion = !embedded && matchMedia('(prefers-reduced-motion: reduce)');
     let catalogFocus;
@@ -257,6 +263,7 @@ function installTvIntroBridge(bridge) {
     let controlsTimer;
     let browsingPlayerControls = false;
     let playerControlsOpen = false;
+    let playerControlsPinned = false;
     let reportedControlsOpen = false;
     let controlsFrame;
     let controlsParentOrigin;
@@ -265,6 +272,7 @@ function installTvIntroBridge(bridge) {
     let seekTimer;
     let seekCommitTimer;
     let pendingSeek;
+    let seekPlayhead;
 
     function visibleBounds(element) {
         if (element.matches(':disabled, [aria-disabled="true"], .tm-rido-preloaded-frame') ||
@@ -334,7 +342,8 @@ function installTvIntroBridge(bridge) {
     }
 
     function controlScope() {
-        return document.fullscreenElement || document.querySelector('.rido-tv-player-dialog[open]') ||
+        return document.fullscreenElement || document.querySelector(episodePickerDialog) ||
+            document.querySelector('.rido-tv-player-dialog[open]') ||
             document.querySelector('dialog[open]') || document;
     }
 
@@ -387,7 +396,7 @@ function installTvIntroBridge(bridge) {
         window.parent.postMessage({ type: messageType, controlsOpen: open }, origin);
     }
 
-    function revealPlayerControls() {
+    function revealPlayerControls(pin = false) {
         const player = document.querySelector('.jwplayer');
         if (!player) return;
         player.dataset.testSkedpal ||= 'rido-tv-player';
@@ -404,19 +413,24 @@ function installTvIntroBridge(bridge) {
             if (label.textContent !== playerTitle) label.textContent = playerTitle;
         }
         playerControlsOpen = true;
+        playerControlsPinned ||= pin;
         reportControls(true);
         clearTimeout(controlsTimer);
-        controlsTimer = setTimeout(function hidePlayerControls() {
-            if (!visiblePlayerMenu()) hidePlaybackOverlay(player);
-        }, controlsVisibleMs);
+        if (!playerControlsPinned) {
+            controlsTimer = setTimeout(function hidePlayerControls() {
+                if (!visiblePlayerMenu()) hidePlaybackOverlay(player);
+            }, controlsVisibleMs);
+        }
     }
 
     function hidePlaybackOverlay(player = document.querySelector('.jwplayer')) {
         playerControlsOpen = false;
+        playerControlsPinned = false;
         player?.classList.remove('rido-tv-remote');
         clearTimeout(controlsTimer);
         clearTimeout(seekTimer);
         clearSeekFeedback();
+        clearSeekPlayhead();
         leavePlayerControls(player);
         reportControls(false);
     }
@@ -438,9 +452,9 @@ function installTvIntroBridge(bridge) {
         if (active?.closest('.jw-controlbar, .jw-settings-menu, .tm-rido-next-up, .jw-slider-time')) active.blur();
     }
 
-    function openTimeline() {
+    function openTimeline(pin = true) {
         if (browsingPlayerControls) leavePlayerControls();
-        revealPlayerControls();
+        revealPlayerControls(pin);
         const timeline = document.querySelector('.jw-controlbar .jw-slider-time');
         if (timeline && timeline !== document.activeElement && visibleBounds(timeline)) focusControl(timeline, false);
     }
@@ -599,7 +613,7 @@ function installTvIntroBridge(bridge) {
             event.stopImmediatePropagation();
             if (event.repeat) return;
             if (browsingPlayerControls && moveWithinPlayerToolbar(active, direction)) return;
-            if (playerControlsOpen && document.activeElement?.closest('.jw-slider-time')) dismissPlaybackControls();
+            if (playerControlsPinned && document.activeElement?.closest('.jw-slider-time')) dismissPlaybackControls();
             else openTimeline();
             return;
         }
@@ -630,7 +644,8 @@ function installTvIntroBridge(bridge) {
         if (event.key !== 'Enter' || editing || event.repeat) return;
         if (!embedded && active?.matches('a[href], button, input, textarea, select') &&
             !active.matches(savedShelfActions)) return;
-        if (embedded) {
+        const skipAction = embedded && active?.matches('.tm-rido-skip-panel [data-test-skedpal="rido-skip-segment"]');
+        if (embedded && !skipAction) {
             const video = document.querySelector('video');
             if (!browsingPlayerControls && !menu && !active?.closest('.tm-rido-next-up') &&
                 video?.readyState >= 1 && !video.closest('.jw-flag-ads, .jw-state-error')) {
@@ -638,7 +653,7 @@ function installTvIntroBridge(bridge) {
                 event.stopImmediatePropagation();
                 if (playerControlsOpen) {
                     commitSeek();
-                    revealPlayerControls();
+                    revealPlayerControls(true);
                     handleMedia('toggle', true);
                 } else openTimeline();
                 return;
@@ -651,6 +666,7 @@ function installTvIntroBridge(bridge) {
         event.preventDefault();
         event.stopImmediatePropagation();
         if (!menu || !selectCaptionTrack(target)) activate(target);
+        if (skipAction && target === active && playerControlsOpen && !playerControlsPinned) hidePlaybackOverlay();
         if (menu && target.matches('.jw-settings-close') && !visiblePlayerMenu()) openPlayerControls();
     }
 
@@ -668,6 +684,7 @@ function installTvIntroBridge(bridge) {
     function seekFromRemote(direction, active) {
         const command = direction < 0 ? 'rewind' : 'forward';
         if (embedded) return handleMedia(command);
+        if (document.querySelector(episodePickerDialog)) return false;
         const frame = fullscreenSurface()?.querySelector(activePlayerFrameSelector) ||
             (active?.matches(activePlayerFrameSelector) ? active : null);
         return sendFrameCommand(frame, command);
@@ -676,7 +693,7 @@ function installTvIntroBridge(bridge) {
     function openPlayerControls() {
         const playback = document.querySelector('.jw-controlbar .jw-icon-playback');
         if (!playback) return false;
-        revealPlayerControls();
+        revealPlayerControls(true);
         if (!visibleBounds(playback)) return false;
         browsingPlayerControls = true;
         document.querySelector('.jwplayer')?.classList.add('rido-tv-toolbar-focus');
@@ -687,6 +704,43 @@ function installTvIntroBridge(bridge) {
     function clearSeekFeedback() {
         seekFeedback?.remove();
         seekFeedback = undefined;
+    }
+
+    function clearSeekPlayhead() {
+        if (!seekPlayhead) return;
+        seekPlayhead.observer?.disconnect();
+        clearTimeout(seekPlayhead.timer);
+        seekPlayhead.timeline.classList.remove('rido-tv-seek-preview');
+        seekPlayhead.timeline.style.removeProperty('--rido-seek-preview-position');
+        seekPlayhead = undefined;
+    }
+
+    function previewSeekPlayhead(player, video, target) {
+        const timeline = player?.querySelector?.('.jw-slider-time');
+        const knob = timeline?.querySelector('.jw-knob');
+        if (!knob) return;
+        if (seekPlayhead?.knob !== knob || seekPlayhead.video !== video) {
+            clearSeekPlayhead();
+            seekPlayhead = { timeline, knob, video };
+        } else {
+            seekPlayhead.observer?.disconnect();
+            seekPlayhead.observer = undefined;
+            clearTimeout(seekPlayhead.timer);
+        }
+        timeline.dataset.testSkedpal ||= 'rido-tv-seek-timeline';
+        timeline.style.setProperty('--rido-seek-preview-position', (target / video.duration * 100) + '%');
+        timeline.classList.add('rido-tv-seek-preview');
+    }
+
+    function syncSeekPlayhead() {
+        if (!seekPlayhead?.observer || pendingSeek || seekPlayhead.video.seeking) return;
+        const { knob, video } = seekPlayhead;
+        const left = knob.style.left;
+        if (left.endsWith('%') && Math.abs(parseFloat(left) - video.currentTime / video.duration * 100) < .08) {
+            clearSeekPlayhead();
+        } else {
+            seekPlayhead.timer ??= setTimeout(clearSeekPlayhead, seekFeedbackMs);
+        }
     }
 
     function formatSeekTime(seconds) {
@@ -715,10 +769,36 @@ function installTvIntroBridge(bridge) {
 
     function commitSeek() {
         clearTimeout(seekCommitTimer);
+        seekCommitTimer = undefined;
         if (!pendingSeek) return;
-        const { video, target } = pendingSeek;
+        const { video, start, target } = pendingSeek;
+        const active = document.querySelector('video') === video;
+        if (active && video.seeking) return;
         pendingSeek = undefined;
-        if (document.querySelector('video') === video) video.currentTime = target;
+        if (!active || target === start || Math.abs(video.currentTime - target) < .05) {
+            clearSeekPlayhead();
+            return;
+        }
+        video.currentTime = target;
+        if (seekPlayhead?.video === video) {
+            seekPlayhead.observer = new MutationObserver(syncSeekPlayhead);
+            seekPlayhead.observer.observe(seekPlayhead.knob, { attributes: true, attributeFilter: ['style'] });
+            syncSeekPlayhead();
+        }
+    }
+
+    function onSeekSettled(event) {
+        if (pendingSeek?.video === event.target && seekCommitTimer === undefined) commitSeek();
+        if (seekPlayhead?.video === event.target) syncSeekPlayhead();
+    }
+
+    function onSeekSourceChanged(event) {
+        if (pendingSeek?.video === event.target) {
+            clearTimeout(seekCommitTimer);
+            seekCommitTimer = undefined;
+            pendingSeek = undefined;
+        }
+        if (seekPlayhead?.video === event.target) clearSeekPlayhead();
     }
 
     function handleMedia(command, contentOnly = false) {
@@ -740,7 +820,8 @@ function installTvIntroBridge(bridge) {
                 clearTimeout(seekCommitTimer);
                 seekCommitTimer = setTimeout(commitSeek, seekCommitMs);
                 if (browsingPlayerControls) revealPlayerControls();
-                else openTimeline();
+                else openTimeline(false);
+                previewSeekPlayhead(player, video, target);
                 showSeekFeedback(player, target, video.duration, target - start);
             }
         }
@@ -777,7 +858,7 @@ function installTvIntroBridge(bridge) {
 
     function onMediaCommand(event) {
         const command = event.type.slice('rido-tv-'.length);
-        const frame = controlScope().querySelector(activePlayerFrameSelector);
+        const frame = (fullscreenSurface() || controlScope()).querySelector(activePlayerFrameSelector);
         if (frame) sendFrameCommand(frame, command);
         else handleMedia(command);
     }
@@ -795,7 +876,9 @@ function installTvIntroBridge(bridge) {
     }
 
     function onPlaybackBack(event) {
-        const frame = fullscreenSurface()?.querySelector(activePlayerFrameSelector);
+        const surface = fullscreenSurface();
+        if (surface?.querySelector('.rido-tv-playback-cover:not(.rido-tv-playback-cover--revealing)')) return;
+        const frame = surface?.querySelector(activePlayerFrameSelector);
         if (frame && frame === controlsFrame && sendFrameCommand(frame, 'back')) event.preventDefault();
     }
 
@@ -857,6 +940,7 @@ function installTvIntroBridge(bridge) {
             clearTimeout(seekCommitTimer);
             pendingSeek = undefined;
             clearSeekFeedback();
+            clearSeekPlayhead();
             tvPlaybackTransition.cancel();
             lifetime.abort();
         }
@@ -867,6 +951,9 @@ function installTvIntroBridge(bridge) {
         window.addEventListener('message', onParentCommand, listener);
         window.addEventListener('rido-tv-hide-player-controls', dismissPlaybackControls, listener);
         document.addEventListener('playing', onPlaybackStarted, { ...listener, capture: true });
+        document.addEventListener('seeked', onSeekSettled, { ...listener, capture: true });
+        document.addEventListener('emptied', onSeekSourceChanged, { ...listener, capture: true });
+        document.addEventListener('error', onSeekSourceChanged, { ...listener, capture: true });
     }
     else {
         window.addEventListener('message', onPlaybackControlsState, listener);

@@ -140,6 +140,39 @@ test('the playback loading bar grows once and holds while waiting for video', ()
     assert.ok(scales[0] > 0 && scales[0] < scales[1] && scales[1] < 1);
 });
 
+test('playback artwork appears only after a wide, high-resolution backdrop loads', () => {
+    const { tvPlaybackTransition, document } = setup();
+    document.createElement = () => Object.assign(new EventTarget(), element());
+    const wrapper = element();
+    const remoteArtwork = 'https://ridomovie.to/uploads/tv/show-backdrop-player.webp';
+    tvPlaybackTransition.start(wrapper, { title: 'Show', artwork: remoteArtwork });
+    const [cover] = wrapper.children;
+    const artwork = cover.children[1];
+    const ready = 'rido-tv-playback-artwork--ready';
+    assert.equal(artwork.src, remoteArtwork);
+    assert.equal(artwork.alt, '');
+    assert.equal(artwork.classes.has(ready), false);
+    Object.assign(artwork, { naturalWidth: 1300, naturalHeight: 731 });
+    artwork.dispatchEvent(new Event('load'));
+    assert.equal(artwork.classes.has(ready), true);
+    tvPlaybackTransition.setTitle(wrapper, { title: 'Show', artwork: remoteArtwork });
+    assert.equal(cover.children.length, 2);
+
+    tvPlaybackTransition.setTitle(wrapper, { artwork: remoteArtwork.replace('show', 'another') });
+    const small = cover.children.at(-1);
+    Object.assign(small, { naturalWidth: 768, naturalHeight: 432 });
+    small.dispatchEvent(new Event('load'));
+    assert.equal(small.removed, true);
+    assert.equal(small.classes.has(ready), false);
+
+    tvPlaybackTransition.setTitle(wrapper, { artwork: remoteArtwork });
+    const dismissed = cover.children.at(-1);
+    tvPlaybackTransition.cancel(wrapper);
+    Object.assign(dismissed, { naturalWidth: 1300, naturalHeight: 731 });
+    dismissed.dispatchEvent(new Event('load'));
+    assert.equal(dismissed.classes.has(ready), false);
+});
+
 test('timeline focus enlarges the centered playhead and suppresses the outline in both players', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
     assert.match(styles, /\.jw-slider-time:focus\s*\{\s*outline:\s*none\s*!important/);
@@ -155,6 +188,22 @@ test('timeline focus enlarges the centered playhead and suppresses the outline i
     const rest = Number(timeBar[0].match(/app:scrubber_enabled_size="(\d+)dp"/)[1]);
     const focused = Number(timeBar[0].match(/app:scrubber_dragged_size="(\d+)dp"/)[1]);
     assert.ok(focused > rest);
+});
+
+test('enabled captions keep their fill while both players reserve the focus treatment for the remote', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
+    const enabled = styles.match(/\.jw-icon-cc:not\(\.jw-off\)\s*\{([^}]+)\}/);
+    const focus = styles.match(/\.rido-tv-toolbar-focus :is\([^\n]+\):focus\s*\{([^}]+)\}/);
+    assert.match(enabled?.[1] ?? '', /background: var\(--rido-player-caption-active\)/);
+    assert.doesNotMatch(enabled[1], /outline:/);
+    assert.match(focus?.[1] ?? '', /outline: 2px solid var\(--rido-player-accent\)/);
+    assert.ok(focus.index > enabled.index);
+    assert.doesNotMatch(styles, /\.jw-icon-cc[^\n{]*:focus/);
+
+    const nativeButton = readFileSync(require.resolve('./src/main/res/drawable/player_subtitle_button.xml'), 'utf8');
+    const nativeTint = readFileSync(require.resolve('./src/main/res/color/player_subtitle_foreground.xml'), 'utf8');
+    assert.match(nativeButton, /<selector[^>]*>\s*<item android:state_focused="true" android:drawable="@drawable\/player_control_focus" \/>\s*<item android:state_activated="true">/);
+    assert.match(nativeTint, /<selector[^>]*>\s*<item android:state_focused="true"[^>]*>\s*<item android:state_activated="true"/);
 });
 
 test('a stalled frame triggers the app retry without revealing the embedded player', () => {
@@ -803,6 +852,7 @@ test('Down uses the closest visible row and scrolls instantly with reduced motio
 function checkSavedShelfActions(id) {
     const { handlers, document } = setup();
     const pressed = [];
+    let scrollCalls = 0;
     const heading = {
         matches: selector => selector === '[data-rido-tv-favorites-open] #tm-favorites' && id === 'tm-favorites',
         querySelector: selector => selector.startsWith('.tm-clear:not(') ? clear : null,
@@ -811,8 +861,11 @@ function checkSavedShelfActions(id) {
     const tile = { querySelector: selector => selector === '.tm-card' ? card : remove };
     function target(css) {
         return {
-            matches: selector => selector === css || (css !== '.tm-card' && selector.includes('#' + id)) ||
-                selector.startsWith('a[href], button'),
+            matches(selector) {
+                if (selector.startsWith('.rido-tv-main[data-rido-tv-page="home"]')) return css === '.tm-clear';
+                return selector === css || (css !== '.tm-card' && selector.includes('#' + id)) ||
+                    selector.startsWith('a[href], button');
+            },
             closest(selector) {
                 if (selector === ':is(#tm-history, #tm-favorites)') return heading;
                 if (selector === '.tm-item') return css === '.tm-clear' ? null : tile;
@@ -820,7 +873,7 @@ function checkSavedShelfActions(id) {
             },
             getBoundingClientRect: () => ({ width: 100, height: 32 }),
             focus() { document.activeElement = this; },
-            scrollIntoView() {},
+            scrollIntoView() { scrollCalls++; },
             dispatchEvent() { pressed.push(css); }
         };
     }
@@ -833,6 +886,11 @@ function checkSavedShelfActions(id) {
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.equal(remotePress(handlers, 'ArrowUp'), true);
     assert.equal(document.activeElement, clear);
+    const beforeEdge = scrollCalls;
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
+    assert.equal(remotePress(handlers, 'ArrowUp', true), true);
+    assert.equal(document.activeElement, clear);
+    assert.equal(scrollCalls, beforeEdge);
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.deepEqual(pressed, ['.tm-remove', '.tm-clear']);
     assert.equal(remotePress(handlers, 'ArrowDown'), true);

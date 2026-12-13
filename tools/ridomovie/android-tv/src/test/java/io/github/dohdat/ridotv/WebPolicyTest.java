@@ -2,9 +2,19 @@ package io.github.dohdat.ridotv;
 
 import static org.junit.Assert.*;
 
+import java.util.Map;
+
 import org.junit.Test;
 
 public class WebPolicyTest {
+    @Test
+    public void onlyAnExplicitVerificationResponseCanUseTheSitePage() {
+        assertTrue(WebPolicy.isSiteVerification(Map.of("CF-Mitigated", "challenge")));
+        assertFalse(WebPolicy.isSiteVerification(Map.of("cf-mitigated", "blocked")));
+        assertFalse(WebPolicy.isSiteVerification(Map.of("server", "cloudflare")));
+        assertFalse(WebPolicy.isSiteVerification(null));
+    }
+
     @Test
     public void siteAndPlayerHaveSeparateNavigationScopes() {
         assertTrue(WebPolicy.allowsPage("https://ridomovie.to/tv/test", true));

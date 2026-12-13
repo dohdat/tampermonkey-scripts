@@ -1,6 +1,7 @@
 package io.github.dohdat.ridotv;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
@@ -13,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.WebView;
+import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
@@ -23,11 +25,16 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.Tracks;
+import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.annotation.OptIn;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DecoderCounters;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.SubtitleView;
@@ -60,11 +67,16 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private static final float CONTROLS_SUBTITLE_INSET = 0.27f;
     private static final long PROGRESS_MS = 8_000;
     private static final long PREPARE_TIMEOUT_MS = 14_000;
+    private static final int FORWARD_BUFFER_MS = 120_000;
+    private static final int TARGET_BUFFER_BYTES = 96 * 1024 * 1024;
     private static final int MAX_MESSAGE = 64 * 1024;
     private static final String ENGLISH = "en";
+    private static final int[] PLAYER_ACTIONS = {R.id.rido_stable_volume, androidx.media3.ui.R.id.exo_play_pause,
+            androidx.media3.ui.R.id.exo_subtitle, androidx.media3.ui.R.id.exo_settings};
     private final Activity activity;
     private final FrameLayout root;
     private final String capability;
+    private final PlayerAudioPreferences audioPreferences;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable timeout = () -> stop("failed");
     private final Runnable finishSeek = this::commitSeek;
@@ -94,11 +106,14 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private long seekTarget = C.TIME_UNSET;
     private SeekPreviewTimeBar timeline;
     private TextView seekPreview;
+    private StableVolumeProcessor stableVolume;
+    private CompoundButton stableVolumeToggle;
 
-    NativeMoviePlayback(Activity activity, FrameLayout root, String capability) {
+    NativeMoviePlayback(Activity activity, FrameLayout root, String capability, PlayerAudioPreferences audioPreferences) {
         this.activity = activity;
         this.root = root;
         this.capability = capability;
+        this.audioPreferences = audioPreferences;
     }
 
     @Override
@@ -173,7 +188,27 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         }).build();
         OkHttpDataSource.Factory source = new OkHttpDataSource.Factory(playbackHttp).setUserAgent(userAgent)
                 .setDefaultRequestProperties(Map.of("Origin", origin, "Referer", origin + "/"));
-        player = new ExoPlayer.Builder(activity).setMediaSourceFactory(new DefaultMediaSourceFactory(source))
+        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+                .setBufferDurationsMs(FORWARD_BUFFER_MS, FORWARD_BUFFER_MS,
+                        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
+                .setTargetBufferBytes(TARGET_BUFFER_BYTES)
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .build();
+        StableVolumeProcessor processor = new StableVolumeProcessor();
+        stableVolume = processor;
+        processor.setEnabled(audioPreferences.stableVolume());
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(activity) {
+            @Override protected AudioSink buildAudioSink(Context context, boolean enableFloatOutput,
+                                                        boolean enableAudioTrackPlaybackParams) {
+                return new DefaultAudioSink.Builder(context)
+                        .setAudioProcessors(new AudioProcessor[] {processor})
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .build();
+            }
+        };
+        player = new ExoPlayer.Builder(activity, renderers).setMediaSourceFactory(new DefaultMediaSourceFactory(source))
+                .setLoadControl(loadControl)
                 .setSeekBackIncrementMs(SEEK_MS).setSeekForwardIncrementMs(SEEK_MS).build();
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                 .setPreferredTextLanguage(ENGLISH).build());
@@ -192,6 +227,9 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         view.setControllerShowTimeoutMs(CONTROLS_TIMEOUT_MS);
         timeline = view.findViewById(androidx.media3.ui.R.id.exo_progress);
         seekPreview = view.findViewById(R.id.rido_seek_preview);
+        stableVolumeToggle = view.findViewById(R.id.rido_stable_volume);
+        stableVolumeToggle.setChecked(audioPreferences.stableVolume());
+        stableVolumeToggle.setOnCheckedChangeListener(this::onStableVolumeChanged);
         TextView heading = view.findViewById(R.id.rido_player_title);
         heading.setText(title.substring(0, Math.min(160, title.length())));
         heading.setVisibility(TextUtils.isEmpty(title) ? View.GONE : View.VISIBLE);
@@ -250,6 +288,11 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
 
     boolean active() {
         return player != null;
+    }
+
+    private void onStableVolumeChanged(CompoundButton button, boolean enabled) {
+        stableVolume.setEnabled(enabled);
+        audioPreferences.setStableVolume(enabled);
     }
 
     boolean handleKey(KeyEvent event) {
@@ -314,11 +357,9 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
 
     private void moveActionFocus(View focus, int direction) {
         view.showController();
-        int[] actions = {androidx.media3.ui.R.id.exo_play_pause, androidx.media3.ui.R.id.exo_subtitle,
-                androidx.media3.ui.R.id.exo_settings};
         boolean pastCurrent = false;
-        for (int i = direction > 0 ? 0 : actions.length - 1; i >= 0 && i < actions.length; i += direction) {
-            View action = view.findViewById(actions[i]);
+        for (int i = direction > 0 ? 0 : PLAYER_ACTIONS.length - 1; i >= 0 && i < PLAYER_ACTIONS.length; i += direction) {
+            View action = view.findViewById(PLAYER_ACTIONS[i]);
             if (action == focus) pastCurrent = true;
             else if (pastCurrent && action != null && action.isShown() && action.isEnabled()) {
                 action.requestFocus();
@@ -397,6 +438,9 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         seekTarget = C.TIME_UNSET;
         seekPreview = null;
         timeline = null;
+        if (stableVolumeToggle != null) stableVolumeToggle.setOnCheckedChangeListener(null);
+        stableVolumeToggle = null;
+        stableVolume = null;
         if (view != null) {
             view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) null);
             view.setPlayer(null);

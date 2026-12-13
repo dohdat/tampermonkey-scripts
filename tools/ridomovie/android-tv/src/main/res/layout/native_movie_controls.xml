@@ -84,6 +84,14 @@
             android:layout_width="match_parent"
             android:layout_height="48dp">
 
+            <CheckBox
+                android:id="@+id/rido_stable_volume"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_gravity="start|center_vertical"
+                android:focusable="true"
+                android:text="@string/rido_player_stable_volume" />
+
             <ImageButton
                 android:id="@id/exo_play_pause"
                 style="@style/RidoPlayerButton"

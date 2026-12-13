@@ -6,6 +6,7 @@
     --rido-player-ink: #10221f;
     --rido-player-text: #f4f7f5;
     --rido-player-muted: #b6c5c4;
+    --rido-player-caption-active: #294742;
 }
 
 .jwplayer:not(.jw-flag-ads) .jw-controlbar {
@@ -220,6 +221,30 @@
 
 .jwplayer:not(.jw-flag-ads) .jw-settings-item-active { color: var(--rido-player-accent); }
 
+.jwplayer .jw-settings-menu .rido-tv-stable-volume {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 4px;
+    border: 1px solid rgb(225 255 249 / 18%);
+    background: rgb(225 255 249 / 6%);
+}
+
+.jwplayer .rido-tv-stable-volume[aria-checked="true"]:not(:focus) span {
+    color: var(--rido-player-accent);
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-button-container > .jw-icon-cc.jw-off {
+    border-color: var(--rido-player-muted);
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-button-container > .jw-icon-cc:not(.jw-off) {
+    background: var(--rido-player-caption-active) !important;
+    color: var(--rido-player-accent) !important;
+}
+
 .jwplayer.rido-tv-toolbar-focus :is(.jw-button-container > .jw-icon, .jw-settings-menu button):focus {
     outline: 2px solid var(--rido-player-accent) !important;
     outline-offset: 1px !important;
@@ -229,21 +254,6 @@
 
 .jwplayer.rido-tv-toolbar-focus :is(.jw-button-container > .jw-icon, .jw-settings-menu button):focus .jw-svg-icon {
     fill: currentColor;
-}
-
-.jwplayer:not(.jw-flag-ads) .jw-button-container > .jw-icon-cc.jw-off {
-    border-color: var(--rido-player-muted);
-}
-
-.jwplayer:not(.jw-flag-ads).rido-tv-toolbar-focus .jw-button-container > .jw-icon-cc.jw-off:focus {
-    background: rgb(225 255 249 / 9%) !important;
-    color: var(--rido-player-text) !important;
-}
-
-.jwplayer:not(.jw-flag-ads) .jw-button-container > .jw-icon-cc:not(.jw-off),
-.jwplayer:not(.jw-flag-ads).rido-tv-toolbar-focus .jw-button-container > .jw-icon-cc:not(.jw-off):focus {
-    background: var(--rido-player-accent) !important;
-    color: var(--rido-player-ink) !important;
 }
 
 .jwplayer .jw-display-icon-display .jw-icon {

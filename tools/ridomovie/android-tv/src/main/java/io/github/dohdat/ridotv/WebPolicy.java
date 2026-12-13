@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -72,6 +73,11 @@ final class WebPolicy {
 
     static boolean acceptsPageError(String failedUrl, String activeUrl, boolean mainFrame) {
         return mainFrame && sameDocument(failedUrl, activeUrl) && allowsPage(failedUrl, true);
+    }
+
+    static boolean isSiteVerification(Map<String, String> headers) {
+        return headers != null && headers.entrySet().stream().anyMatch(header ->
+                "cf-mitigated".equalsIgnoreCase(header.getKey()) && "challenge".equals(header.getValue()));
     }
 
     static boolean blocksResource(String url) {

@@ -124,10 +124,12 @@ public final class MainActivity extends Activity {
 
         introBridge = new IntroBridge();
         watchSyncBridge = new WatchSyncBridge(this);
-        nativeMovie = new NativeMoviePlayback(this, root, watchSyncBridge.capability());
+        PlayerAudioPreferences audioPreferences = new PlayerAudioPreferences(this, watchSyncBridge.capability());
+        nativeMovie = new NativeMoviePlayback(this, root, watchSyncBridge.capability(), audioPreferences);
         WebViewCompat.addWebMessageListener(browser, IntroBridge.NAME, WebPolicy.SITE_ORIGINS, introBridge);
         WebViewCompat.addWebMessageListener(browser, WatchSyncBridge.NAME, WebPolicy.SITE_ORIGINS, watchSyncBridge);
         WebViewCompat.addWebMessageListener(browser, NativeMoviePlayback.NAME, WebPolicy.SITE_ORIGINS, nativeMovie);
+        WebViewCompat.addWebMessageListener(browser, PlayerAudioPreferences.NAME, WebPolicy.SCRIPT_ORIGINS, audioPreferences);
         WebViewCompat.addWebMessageListener(browser, CatalogTransition.READY_BRIDGE, WebPolicy.SITE_ORIGINS,
                 (view, message, sourceOrigin, isMainFrame, reply) -> {
                     if (message.getType() == WebMessageCompat.TYPE_STRING) {
@@ -141,7 +143,8 @@ public final class MainActivity extends Activity {
         String script = "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(catalogStyles)
                 + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset("tv-player.css"))
                 + ";\nconst tvWatchCapability = " + JSONObject.quote(watchSyncBridge.capability())
-                + ";\n" + readAsset("tv-controls.js") + "\n" + readAsset("tv-episodes.js") + "\n" + readAsset("ridomovie.user.js")
+                + ";\n" + readAsset("tv-stable-volume.js") + "\n" + readAsset("tv-controls.js")
+                + "\n" + readAsset("tv-episodes.js") + "\n" + readAsset("ridomovie.user.js")
                 + "\n" + readAsset("tv-catalog-art.js") + "\n" + readAsset("tv-catalog-ratings.js")
                 + "\n" + readAsset("tv-catalog.js") + "\n})();";
         documentScript = WebViewCompat.addDocumentStartJavaScript(browser, script, WebPolicy.SCRIPT_ORIGINS);
@@ -219,7 +222,9 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-            if (isActivePageError(request)) showPageError(getString(R.string.website_http_error, response.getStatusCode()));
+            if (isActivePageError(request) && !WebPolicy.isSiteVerification(response.getResponseHeaders())) {
+                showPageError(getString(R.string.website_http_error, response.getStatusCode()));
+            }
         }
 
         @Override

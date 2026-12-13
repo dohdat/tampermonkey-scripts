@@ -69,12 +69,14 @@ const tvPlaybackTransition = (() => {
     const firstFrameTimeoutMs = 18000;
     const cleanupMs = 850;
     const exitFallbackMs = 480;
+    const minimumArtworkWidth = 960;
     const closingClass = 'rido-tv-player-dialog--closing';
     let cover;
 
     function cancel(wrapper) {
         if (!cover || (wrapper && wrapper !== cover.wrapper)) return;
         clearTimeout(cover.timer);
+        cover.artworkEvents?.abort();
         if (cover.retry) cover.retry.onclick = null;
         cover.element.remove();
         cover = undefined;
@@ -88,10 +90,39 @@ const tvPlaybackTransition = (() => {
         cover.timer = setTimeout(() => cancel(wrapper), cleanupMs);
     }
 
-    function setTitle(wrapper, { title = '', detail = '' } = {}) {
+    function setTitle(wrapper, { title = '', detail = '', artwork = '' } = {}) {
         if (cover?.wrapper !== wrapper) return;
         cover.title.textContent = title;
         cover.detail.textContent = detail;
+        if (artwork && cover.artwork?.src !== artwork) setArtwork(cover, artwork);
+    }
+
+    function setArtwork(current, url) {
+        current.artworkEvents?.abort();
+        current.artwork?.remove();
+        const artwork = part('img', 'artwork');
+        const events = new AbortController();
+        current.artwork = artwork;
+        current.artworkEvents = events;
+        artwork.alt = '';
+        artwork.decoding = 'async';
+        artwork.addEventListener('load', onArtworkLoad, { signal: events.signal });
+        artwork.addEventListener('error', onArtworkError, { signal: events.signal });
+        current.element.append(artwork);
+        artwork.src = url;
+
+        function onArtworkLoad() {
+            events.abort();
+            if (!current.revealing && artwork.naturalWidth >= minimumArtworkWidth &&
+                artwork.naturalWidth >= artwork.naturalHeight * 1.4) {
+                artwork.classList.add('rido-tv-playback-artwork--ready');
+            } else artwork.remove();
+        }
+
+        function onArtworkError() {
+            events.abort();
+            artwork.remove();
+        }
     }
 
     function part(tag, name) {
@@ -123,10 +154,10 @@ const tvPlaybackTransition = (() => {
         cover.timer = setTimeout(onTimeout, firstFrameTimeoutMs);
     }
 
-    function fail(wrapper, metadata, retry) {
+    function fail(wrapper, metadata, retry, message = 'Could not load the video') {
         start(wrapper, metadata);
         cover.element.classList.add('rido-tv-playback-cover--failed');
-        cover.status.textContent = 'Could not load the video';
+        cover.status.textContent = message;
         const button = part('button', 'retry');
         button.type = 'button';
         button.textContent = 'Try again';
@@ -237,6 +268,9 @@ function installTvIntroBridge(bridge) {
     if (!embedded && window.parent !== window) return;
     const lifetime = new AbortController();
     const listener = { signal: lifetime.signal };
+    const stableVolume = embedded && typeof installTvStableVolume === 'function' ? installTvStableVolume(
+        window.ridoTvPlayerAudio, typeof tvWatchCapability === 'string' ? tvWatchCapability : '',
+        tvActivatedClick, lifetime.signal) : null;
     const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const buttons = '[role="button"], [data-action], #player-cover, .jw-display-icon-display';
     const focusable = 'a[href], button, input:not([type="hidden"]), select, textarea, ' + buttons +
@@ -252,6 +286,7 @@ function installTvIntroBridge(bridge) {
     const savedShelves = ':is(#tm-history, #tm-favorites)';
     const savedShelfActions = savedShelves + ' :is(.tm-remove, .tm-clear), .rido-tv-history-dialog button';
     const clearShelfButton = '.tm-clear:not([data-test-skedpal="rido-watch-sync"])';
+    const homeClearShelfButton = '.rido-tv-main[data-rido-tv-page="home"] ' + savedShelves + ' ' + clearShelfButton;
     const episodePickerDialog = '.rido-tv-episodes-dialog[open]';
     const gridRowTolerance = 8;
     const reducedMotion = !embedded && matchMedia('(prefers-reduced-motion: reduce)');
@@ -399,6 +434,7 @@ function installTvIntroBridge(bridge) {
     function revealPlayerControls(pin = false) {
         const player = document.querySelector('.jwplayer');
         if (!player) return;
+        stableVolume?.mount(player.querySelector?.('.jw-settings-menu'));
         player.dataset.testSkedpal ||= 'rido-tv-player';
         player.classList.add('rido-tv-player-managed', 'rido-tv-remote');
         const toolbar = player.querySelector?.('.jw-controlbar');
@@ -442,7 +478,9 @@ function installTvIntroBridge(bridge) {
 
     function visiblePlayerMenu() {
         const menu = document.querySelector('.jw-settings-menu');
-        return menu && visibleBounds(menu) ? menu : null;
+        if (!menu || !visibleBounds(menu)) return null;
+        stableVolume?.mount(menu);
+        return menu;
     }
 
     function leavePlayerControls(player = document.querySelector('.jwplayer')) {
@@ -495,7 +533,7 @@ function installTvIntroBridge(bridge) {
         const bounds = active && scope.contains(active) && visibleBounds(active);
         const next = bounds ? chooseControl(candidates.filter(({ element }) => element !== active), bounds, ...direction)
             : menu ? candidates[0]?.element : initialControl(scope, candidates);
-        if (!next) return Boolean(menu);
+        if (!next) return Boolean(menu || (scope === document && direction[1] < 0 && active?.matches(homeClearShelfButton)));
         focusControl(next);
         return true;
     }
@@ -666,6 +704,7 @@ function installTvIntroBridge(bridge) {
         event.preventDefault();
         event.stopImmediatePropagation();
         if (!menu || !selectCaptionTrack(target)) activate(target);
+        if (stableVolume && target.matches('.jw-icon-settings')) visiblePlayerMenu();
         if (skipAction && target === active && playerControlsOpen && !playerControlsPinned) hidePlaybackOverlay();
         if (menu && target.matches('.jw-settings-close') && !visiblePlayerMenu()) openPlayerControls();
     }
@@ -910,7 +949,9 @@ function installTvIntroBridge(bridge) {
     }
 
     function onPlaybackStarted(event) {
-        if (event.target.tagName === 'VIDEO') event.target.closest('.jwplayer')?.classList.add('rido-tv-player-managed');
+        if (event.target.tagName !== 'VIDEO') return;
+        event.target.closest('.jwplayer')?.classList.add('rido-tv-player-managed');
+        stableVolume?.attach(event.target);
     }
 
     function setupRemoteStyles() {

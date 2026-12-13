@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.52
+ // @version      5.55
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -37,6 +37,12 @@
      const CACHE_INTERVAL_MS = 150;
      const CACHE_RETRY_MS = 3000;
      const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+     const TV_BUFFER_SECONDS = 120;
+     const TV_CACHE_SECONDS = 240;
+     const TV_CACHE_BYTES = 96 * 1024 * 1024;
+     const TV_CACHE_RESERVE_SECONDS = 80;
+     const TV_CACHE_INTERVAL_MS = 1200;
+     const TV_CACHE_TTL_MS = 30 * 60 * 1000;
      const CACHE_DB = 'tm-rido-video-segments-v1';
      const CACHE_STORE = 'segments';
 
@@ -55,6 +61,7 @@
              if (!uri || uri.includes('{$')) throw new Error('Unresolved segment URI');
              const url = new URL(uri, base);
              if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Unsupported segment URL');
+             const secureOrigin = url.protocol === 'https:' && !url.username && !url.password ? url.origin : null;
              let from = 0, to = 0;
              if (bytes) {
                  const match = /^(\d+)(?:@(\d+))?$/.exec(bytes);
@@ -63,7 +70,7 @@
                  to = from + Number(match[1]);
                  if (!Number.isSafeInteger(to) || to <= from) throw new Error('Invalid segment byte offsets');
              }
-             return { url: url.href, from, to, key: segmentKey(url.href, from, to), sn, start: begin, end: begin + length };
+             return { url: url.href, secureOrigin, from, to, key: segmentKey(url.href, from, to), sn, start: begin, end: begin + length };
          }
 
          try {
@@ -131,7 +138,7 @@
          });
      }
 
-     function createVodDiskCache(page, share, setPlayerBuffer, canPrefetch) {
+     function createVodDiskCache(page, share, setPlayerBuffer, canPrefetch, tv) {
          let dbPromise;
          let active;
          let cacheTrack;
@@ -249,18 +256,21 @@
              if (active) retire(active);
              return active = {
                  config, url, id: crypto.randomUUID(), playlists: new Map(), tracks: new Map(),
-                 saved: new Map(), writes: new Map(), failures: new Map(), foreground: 0
+                 saved: new Map(), writes: new Map(), failures: new Map(), foreground: 0,
+                 storedBytes: 0, minimumFreeBytes: 0
              };
          }
 
          function configureDiskBuffer(session) {
-             if (session.db && session.tracks.has('main') && !session.bufferConfigured) {
+             if (!tv && session.db && session.tracks.has('main') && !session.bufferConfigured) {
                  session.bufferConfigured = true;
                  setPlayerBuffer(session.config, PLAYER_CACHE_BUFFER_SECONDS);
              }
          }
 
          function storageFor(session) {
+             if (session.opening || (tv && !canPrefetch())) return;
+             session.opening = true;
              dbPromise ??= openVideoCache().catch(error => {
                  console.debug('[RidoMovie] Video disk cache unavailable', error);
                  return null;
@@ -284,10 +294,7 @@
              if (!playlist) return;
              const type = context.type === 'audioTrack' ? 'audio' : 'main';
              active.playlists.set(context.url, { ...playlist, type });
-             if (!active.db && !active.opening) {
-                 active.opening = true;
-                 storageFor(active);
-             }
+             storageFor(active);
          }
 
          function manifestRequested(config, context) {
@@ -296,10 +303,17 @@
 
          function removeRows(session, keys) {
              if (!session.db || !keys.length) return;
-             for (const key of keys) session.saved.delete(key);
+             let bytes = 0;
+             for (const key of keys) {
+                 bytes += session.saved.get(key)?.bytes || 0;
+                 session.saved.delete(key);
+             }
              cacheOperation(session.db, 'readwrite', store => {
                  for (const key of keys) store.delete([session.id, key]);
-             }).catch(() => {});
+             }).then(() => {
+                 session.storedBytes -= bytes;
+                 if (tv) schedule();
+             }, () => {});
          }
 
          function retire(session) {
@@ -313,18 +327,29 @@
          function save(session, part, data, stats) {
              if (session !== active || session.disabled || !session.db || !data?.byteLength) return;
              if (session.saved.has(part.key) || session.writes.has(part.key)) return;
-             if (part.to && data.byteLength !== part.to - part.from) return;
+             const bytes = data.byteLength;
+             if (part.to && bytes !== part.to - part.from) return;
+             if (tv && bytes > TV_CACHE_BYTES) {
+                 session.failures.set(part.key, { at: Infinity });
+                 return;
+             }
+             if (tv && session.storedBytes + bytes > TV_CACHE_BYTES) {
+                 session.minimumFreeBytes = bytes;
+                 return;
+             }
+             session.storedBytes += bytes;
              const id = [session.id, part.key];
              const timing = stats?.loading || { start: 0, first: 0, end: 1 };
              const row = {
-                 id, expires: Date.now() + CACHE_TTL_MS, data,
+                 id, expires: Date.now() + (tv ? TV_CACHE_TTL_MS : CACHE_TTL_MS), data,
                  transfer: Math.max(1, timing.end - timing.first), latency: Math.max(0, timing.first - timing.start)
              };
              const pending = cacheOperation(session.db, 'readwrite', store => store.put(row));
              session.writes.set(part.key, pending);
              pending.then(() => {
-                 if (!session.disabled && session === active) session.saved.set(part.key, part);
+                 if (!session.disabled && session === active) session.saved.set(part.key, { ...part, bytes });
              }, error => {
+                 session.storedBytes -= bytes;
                  if (!session.disabled && session === active) {
                      console.debug('[RidoMovie] Video disk cache stopped', error);
                      setPlayerBuffer(session.config);
@@ -339,8 +364,8 @@
          function desiredParts(session, position) {
              const main = session.tracks.get('main');
              if (!main) return [];
-             const short = main.playlist.duration <= CACHE_SECONDS;
-             const target = position + CACHE_SECONDS;
+             const short = !tv && main.playlist.duration <= CACHE_SECONDS;
+             const target = position + (tv ? TV_CACHE_SECONDS : CACHE_SECONDS);
              const ordered = [];
              for (const track of session.tracks.values()) {
                  for (const part of track.playlist.fragments) {
@@ -352,13 +377,15 @@
              return ordered;
          }
 
-         function nextRequest(session, video) {
+         function nextRequest(session, video, bufferEnd) {
              const desired = desiredParts(session, video.currentTime);
              const keep = new Set();
              let next, retryAt = Infinity;
              for (const { part, track } of desired) {
                  for (const segment of part.init ? [part.init, part] : [part]) {
                      keep.add(segment.key);
+                     // The TV keeps disk writes for video the player has yet to buffer.
+                     if (tv && (part.end <= bufferEnd || !segment.secureOrigin || segment.secureOrigin !== track.secureOrigin)) continue;
                      if (next || session.saved.has(segment.key) || session.writes.has(segment.key)) continue;
                      const retry = session.failures.get(segment.key)?.at ?? 0;
                      if (retry <= Date.now()) next = { part: segment, track };
@@ -369,10 +396,14 @@
              for (const key of session.failures.keys()) {
                  if (!keep.has(key)) session.failures.delete(key);
              }
+             if (tv && session.storedBytes + Math.max(1, session.minimumFreeBytes) > TV_CACHE_BYTES) {
+                 return { next: undefined, retryAt: Infinity };
+             }
+             session.minimumFreeBytes = 0;
              return { next, retryAt };
          }
 
-         function schedule(delay = CACHE_INTERVAL_MS) {
+         function schedule(delay = tv ? TV_CACHE_INTERVAL_MS : CACHE_INTERVAL_MS) {
              const session = active;
              if (!canPrefetch() || !session?.db || session.disabled || !session.tracks.has('main') || session.timer) return;
              session.timer = setTimeout(() => {
@@ -380,17 +411,19 @@
                  const video = videoElement();
                  if (!video || active !== session || session.disabled) return;
                  render(session, video);
-                 if (session.foreground || session.job || video.seeking ||
-                     (!video.paused && bufferedAhead(video) < PLAYER_CACHE_RESERVE_SECONDS &&
-                         video.duration - video.currentTime > PLAYER_CACHE_RESERVE_SECONDS)) return;
+                 const ahead = bufferedAhead(video);
+                 const lowBuffer = tv ? ahead < TV_CACHE_RESERVE_SECONDS : !video.paused &&
+                     ahead < PLAYER_CACHE_RESERVE_SECONDS && video.duration - video.currentTime > PLAYER_CACHE_RESERVE_SECONDS;
+                 if (session.foreground || session.job || video.seeking || (tv && session.writes.size) ||
+                     lowBuffer) return;
                  const throttle = session.throttleUntil - Date.now();
                  if (throttle > 0) {
                      schedule(throttle);
                      return;
                  }
-                 const { next, retryAt } = nextRequest(session, video);
+                 const { next, retryAt } = nextRequest(session, video, video.currentTime + ahead);
                  if (next) prefetch(session, next);
-                 else if (Number.isFinite(retryAt)) schedule(Math.max(CACHE_INTERVAL_MS, retryAt - Date.now()));
+                 else if (Number.isFinite(retryAt)) schedule(Math.max(tv ? TV_CACHE_INTERVAL_MS : CACHE_INTERVAL_MS, retryAt - Date.now()));
              }, delay);
          }
 
@@ -460,12 +493,13 @@
              const current = session.tracks.get(type);
              const playlist = current?.playlist.byKey.has(key) ? current.playlist :
                  [...session.playlists.values()].reverse().find(item => item.type === type && item.byKey.has(key));
-             if (!playlist) return null;
+             const part = playlist?.byKey.get(key);
+             if (!part) return null;
              if (context.frag.sn !== 'initSegment') {
-                 session.tracks.set(type, { playlist, Loader, context, policy });
+                 session.tracks.set(type, { playlist, Loader, context, policy, secureOrigin: part.secureOrigin });
                  configureDiskBuffer(session);
              }
-             return playlist.byKey.get(key);
+             return part;
          }
 
          function wrapFragmentLoader(loader, Loader, config) {
@@ -498,7 +532,7 @@
                  };
                  const wrapped = page.Object.assign(new page.Object(), callbacks);
                  wrapped.onSuccess = share(function onFragmentSuccess(response, stats, ...args) {
-                     save(session, part, response.data, stats);
+                     if (!tv) save(session, part, response.data, stats);
                      finishRequest?.();
                      return callbacks.onSuccess(response, stats, ...args);
                  });
@@ -566,6 +600,7 @@
 
          function onPlaybackProgress(event) {
              if (event.target !== videoElement()) return;
+             if (tv && event.type === 'playing' && active?.playlists.size && !active.disabled) storageFor(active);
              if (event.type === 'seeking' && active) {
                  clearTimeout(active.timer);
                  active.timer = undefined;
@@ -590,9 +625,9 @@
 
      function preparePlayerBuffer() {
          const page = typeof unsafeWindow === 'undefined' ? window : unsafeWindow;
-         const useDiskCache = typeof tvActivatedClick !== 'function';
-         const bufferSeconds = useDiskCache ? 10 * 60 : PLAYER_CACHE_BUFFER_SECONDS;
-         const backBufferSeconds = 30;
+         const tv = typeof tvActivatedClick === 'function';
+         const bufferSeconds = tv ? TV_BUFFER_SECONDS : 10 * 60;
+         const backBufferSeconds = tv ? 15 : 30;
          const vodLimits = new WeakMap();
          const setupHooks = new WeakMap();
          const share = fn => typeof exportFunction === 'function' ? exportFunction(fn, page) : fn;
@@ -629,7 +664,7 @@
          function configureLoaders(options) {
              const PlaylistLoader = options.pLoader;
              const FragmentLoader = options.fLoader;
-             if (useDiskCache) disk ??= createVodDiskCache(page, share, setPlayerBuffer, () => !waitingForPlayback);
+             disk ??= createVodDiskCache(page, share, setPlayerBuffer, () => !waitingForPlayback, tv);
 
              // JW's HLS provider forwards custom loaders to hls.js.
              options.pLoader = share(function BufferingPlaylistLoader(config) {
@@ -801,6 +836,8 @@
      const HK = 'tm_rido_continue_watching_v1';
      const FK = 'tm_rido_favorites_v1';
      const RK = 'tm_rido_resume_playback_v1';
+     const TV_SITE_VERIFICATION = 'tm_rido_site_verification_v1';
+     const RESUME_WINDOW_MS = 30000;
      const HOME = /^\/(?:home-rd1|home|rd1)?\/?$/i;
      // Some RidoMovie episodes include a routing suffix, e.g. episode-2-rd3.
      const EP = /^\/tv\/([^/]+)\/season-(\d+)(?:-rd\d+)?\/episode-(\d+)(?:-rd\d+)?\/?$/i;
@@ -843,6 +880,7 @@
          '.episodes-section a.episode-card[href], a.rido-tv-feature-card[href])';
      const PLAYER_COVER = '#player-cover[data-action="activate-player"]';
      const TV_PLAYER_COVER = '#player-cover';
+     const TV_BACKDROP_VARIANT = /-(?:backdrop-player(?:-mobile)?|backdrop-episode|poster-list|poster-detail)\.webp$/;
      const PLAYER_API_PATH = '/api/player';
      const PLAYER_API_TIMEOUT_MS = 10000;
      const API_SERVER_OPTION = '[data-test-skedpal="rido-api-server"]';
@@ -882,6 +920,8 @@
          previous: { label: 'Previous episode', icon: 'M2 4h3v16H2z M22 4 8 12l14 8z' },
          next: { label: 'Next episode', icon: 'M19 4h3v16h-3z M2 4l14 8-14 8z' }
      };
+
+     class SiteVerificationRequired extends Error {}
 
      if (!isEmbeddedPlayer && window.parent !== window && window.name === SEASON_LOOKUP_FRAME) return;
      let embeddedResumeStarted = false;
@@ -959,6 +999,29 @@
              title: typeof label === 'string' && label || slugTitle(info.slug),
              detail: info.episode ? `Season ${info.season} · Episode ${info.episode}` : ''
          };
+     }
+
+     function tvPlaybackArtwork(source, pageUrl) {
+         if (!source) return '';
+         const url = siteUrl(source, pageUrl);
+         if (!url || url.search || url.hash || !/^\/uploads\/(?:movies|tv)\//.test(url.pathname) ||
+             !TV_BACKDROP_VARIANT.test(url.pathname)) return '';
+         url.pathname = url.pathname.replace(TV_BACKDROP_VARIANT, '-backdrop-player.webp');
+         return url.href;
+     }
+
+     function tvPlaybackMetadata(info, page, pageUrl = location.href, hint) {
+         const metadata = tvPlaybackDetails(info, page);
+         if (!info) return metadata;
+         const wide = page && $('link[rel="preload"][as="image"][href$="-backdrop-player.webp"]', page)?.getAttribute('href');
+         const artwork = tvPlaybackArtwork(wide, pageUrl) || tvPlaybackArtwork(page && image(page, pageUrl), pageUrl) ||
+             tvPlaybackArtwork(hint, pageUrl) || tvPlaybackArtwork(info.poster, pageUrl);
+         if (artwork) return { ...metadata, artwork };
+         const watched = read(HK).find(item => item && key(item) === key(info));
+         const savedArtwork = tvPlaybackArtwork(watched?.poster, pageUrl);
+         if (savedArtwork) return { ...metadata, artwork: savedArtwork };
+         const favorite = read(FK).find(item => item && key(item) === key(info));
+         return { ...metadata, artwork: tvPlaybackArtwork(favorite?.poster, pageUrl) };
      }
 
      function image(root = document, pageUrl = location.href) {
@@ -2514,6 +2577,10 @@
              const { previous, next, nextLabel, fullscreen, managesLandscape, segments, resume, watch } = event.data;
              if (typeof previous !== 'boolean' || typeof next !== 'boolean') return;
              parentOrigin = event.origin;
+             if (isTvApp && /^\/notfound-404(?:\/|$)/.test(location.pathname)) {
+                 send({ videoUnavailable: true });
+                 return;
+             }
              reportAlreadyPlaying();
              parentManagesLandscape = managesLandscape === true;
              const picking = isTvApp && event.data.episodePicker === true;
@@ -2798,6 +2865,7 @@
                  signal: AbortSignal.any([signal, AbortSignal.timeout(PLAYER_API_TIMEOUT_MS)]),
                  headers: { Accept: 'application/json' }
              });
+             checkSiteVerification(response);
              if (!response.ok) throw new Error('Player request returned ' + response.status);
              const { ok, servers, default: preferred } = await response.json();
              const entries = ok === true && Array.isArray(servers) ? servers : [];
@@ -2814,7 +2882,7 @@
              if (!frames.length) throw new Error('Player response had no supported servers');
              return frames.sort((first, second) => Number(second.serverIndex === preferred) - Number(first.serverIndex === preferred));
          } catch (error) {
-             if (signal.aborted || !legacyFrames.length) throw error;
+             if (error instanceof SiteVerificationRequired || signal.aborted || !legacyFrames.length) throw error;
              return legacyFrames;
          }
      }
@@ -2959,6 +3027,10 @@
          dialog.append(closeForm);
          document.body.append(dialog);
          mobilePlayer = { dialog, wrapper, links: {} };
+         if (isTvApp) {
+             const artwork = $('img', trigger || null);
+             mobilePlayer.artworkHint = artwork?.getAttribute('data-src') || artwork?.getAttribute('src');
+         }
          const dialogLifecycle = new AbortController();
          if (isTvApp) {
              dialog.addEventListener('cancel', onCancel, { signal: dialogLifecycle.signal });
@@ -3017,6 +3089,7 @@
              signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
              headers: { Accept: 'text/html' }
          });
+         checkSiteVerification(response);
          if (!response.ok) throw new Error('Episode page returned ' + response.status);
          const pageUrl = new URL(response.url || url);
          const expected = fromLink(url);
@@ -3027,6 +3100,26 @@
          }
          const page = new DOMParser().parseFromString(await response.text(), 'text/html');
          return { page, pageUrl, actual };
+     }
+
+     function checkSiteVerification(response) {
+         if (isTvApp && response.headers?.get('cf-mitigated') === 'challenge') {
+             throw new SiteVerificationRequired('RidoMovie requested browser verification');
+         }
+     }
+
+     function openSiteVerification(url) {
+         const target = siteUrl(url);
+         if (!target || !parse(target.pathname)) return false;
+         try {
+             const now = Date.now();
+             if (now - Number(sessionStorage.getItem(TV_SITE_VERIFICATION)) < RESUME_WINDOW_MS) return false;
+             sessionStorage.setItem(TV_SITE_VERIFICATION, String(now));
+             sessionStorage.setItem(RK, JSON.stringify({ path: target.pathname, requestedAt: now, siteVerification: true }));
+         } catch { return false; }
+         // The website's verification page needs a top-level document to complete its check.
+         location.assign(target.href);
+         return true;
      }
 
      async function tvSeriesPlaybackUrl(url, info, signal) {
@@ -3131,6 +3224,7 @@
          const launch = mobilePlayer;
          const mobile = Boolean(launch) || useMobilePlayback();
          const currentFrame = activePlayerFrame(wrapper);
+         const artworkHint = !currentFrame ? launch?.artworkHint : undefined;
          const warming = !fromHistory && currentFrame && episodeLinks().next?.url.href === url;
          const alreadyPreloading = warming && episodePreload?.url === url && episodePreload.sourceFrame === currentFrame;
          const pending = warming ? preloadNextEpisode(wrapper, currentFrame, url, mobile) : undefined;
@@ -3143,8 +3237,8 @@
          }
          try {
              if (isTvApp) {
-                 launch.waitingFrame = undefined;
-                 tvPlaybackTransition.start(wrapper, tvPlaybackDetails(fromLink(url)));
+                 launch.waitingVideo = undefined;
+                 tvPlaybackTransition.start(wrapper, tvPlaybackMetadata(fromLink(url), source?.page, source?.pageUrl, artworkHint));
              }
              if (!playerContainer(wrapper)) throw new Error('Episode player missing');
              if (isTvApp && launch && !currentFrame) {
@@ -3156,7 +3250,7 @@
                  try {
                      episode = await pending.result;
                  } catch (error) {
-                     if (!alreadyPreloading || !canSwitch()) throw error;
+                     if (error instanceof SiteVerificationRequired || !alreadyPreloading || !canSwitch()) throw error;
                  }
              }
              episode ??= await prepareEpisode(playbackUrl, currentFrame, mobile, request.signal, source);
@@ -3173,7 +3267,7 @@
                  return frame;
              }
              if (launch) {
-                 const metadata = isTvApp ? tvPlaybackDetails(actual, page) : null;
+                 const metadata = isTvApp ? tvPlaybackMetadata(actual, page, pageUrl, artworkHint) : null;
                  if (isTvApp) {
                      updateEpisodePickerCatalog(launch, page, pageUrl, actual);
                      tvPlaybackTransition.setTitle(wrapper, metadata);
@@ -3201,7 +3295,10 @@
              const fallback = fromLink(playbackUrl);
              if (isTvApp && launch) {
                  if (currentFrame) window.dispatchEvent(new Event('rido-tv-pause'));
-                 tvPlaybackTransition.fail(wrapper, tvPlaybackDetails(fallback), retryTvPlayback);
+                 const verification = error instanceof SiteVerificationRequired;
+                 if (verification && openSiteVerification(playbackUrl)) return;
+                 tvPlaybackTransition.fail(wrapper, tvPlaybackMetadata(fallback, source?.page, source?.pageUrl, artworkHint), retryTvPlayback,
+                     verification ? 'RidoMovie is still checking access' : undefined);
                  return;
              }
              if (fallback?.type === 'movie' || fallback?.episode) requestResumePlayback(fallback.url);
@@ -3214,18 +3311,20 @@
      }
 
      function waitForTvPlayback(launch, frame, metadata, retry) {
-         launch.waitingFrame = frame;
-         tvPlaybackTransition.waitForFrame(launch.wrapper, function onPlaybackTimeout() {
-             if (mobilePlayer !== launch || launch.closing || launch.waitingFrame !== frame) return;
-             launch.waitingFrame = undefined;
+         launch.waitingVideo = { frame, fail };
+         tvPlaybackTransition.waitForFrame(launch.wrapper, fail);
+
+         function fail(message) {
+             if (mobilePlayer !== launch || launch.closing || launch.waitingVideo?.frame !== frame) return;
+             launch.waitingVideo = undefined;
              frame.remove();
-             tvPlaybackTransition.fail(launch.wrapper, metadata, retry);
-         });
+             tvPlaybackTransition.fail(launch.wrapper, metadata, retry, message);
+         }
      }
 
      function revealTvPlayback(frame) {
-         if (mobilePlayer?.closing || mobilePlayer?.waitingFrame !== frame) return;
-         mobilePlayer.waitingFrame = undefined;
+         if (mobilePlayer?.closing || mobilePlayer?.waitingVideo?.frame !== frame) return;
+         mobilePlayer.waitingVideo = undefined;
          tvPlaybackTransition.reveal(mobilePlayer.wrapper);
      }
 
@@ -3274,7 +3373,7 @@
                  const launch = mobilePlayer;
                  if (launch?.wrapper === wrapper && !launch.closing && container.isConnected &&
                      !frame.isConnected && !activePlayerFrame(wrapper)) {
-                     const metadata = tvPlaybackDetails(info);
+                     const metadata = tvPlaybackMetadata(info);
                      tvPlaybackTransition.start(wrapper, metadata);
                      container.append(frame);
                      waitForTvPlayback(launch, frame, metadata, () => switchEpisode(new URL(info.url, location.origin).href));
@@ -3310,6 +3409,10 @@
              return;
          }
          if (mobilePlayer?.closing) return;
+         if (isTvApp && event.data.videoUnavailable === true && mobilePlayer.waitingVideo?.frame === iframe) {
+             mobilePlayer.waitingVideo.fail('The video server returned Not Found');
+             return;
+         }
          if (isTvApp && event.data.openEpisodes === true) {
              showTvEpisodes(iframe, event.origin);
              return;
@@ -3494,7 +3597,7 @@
      function pendingResume() {
          try {
              const item = JSON.parse(sessionStorage.getItem(RK) || 'null');
-             return item?.path && Date.now() - item.requestedAt < 30000 ? item : null;
+             return item?.path && Date.now() - item.requestedAt < RESUME_WINDOW_MS ? item : null;
          } catch { return null; }
      }
 
@@ -3549,12 +3652,15 @@
          const resume = pendingResume();
          if (!resume || location.pathname !== resume.path) return false;
          const control = playControl();
-         if (!control) return false;
          if (isTvApp) {
-             if (!openTvPagePlayer(control)) return false;
+             const info = parse();
+             if (resume.siteVerification && info?.type === 'tv' && !info.episode && $(SEASON_SECTION)) {
+                 openMobilePlayer(new URL(location.href), null);
+             } else if (!control || !openTvPagePlayer(control)) return false;
              stopResumePlayback(true);
              return true;
          }
+         if (!control) return false;
          const wrapper = playerWrapper();
          const isCover = control.matches(PLAYER_COVER) && wrapper?.contains(control) && playerContainer(wrapper);
          stopResumePlayback(true);
@@ -3701,7 +3807,7 @@
          if (tryResumePlayback()) return;
          resumeObserver = new MutationObserver(tryResumePlayback);
          resumeObserver.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'aria-label', 'title'] });
-         resumeTimeout = setTimeout(() => stopResumePlayback(true), 30000);
+         resumeTimeout = setTimeout(() => stopResumePlayback(true), RESUME_WINDOW_MS);
      }
 
      function requestResumePlayback(pathname) {

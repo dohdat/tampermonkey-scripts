@@ -181,13 +181,31 @@
     display: grid;
     align-items: end;
     padding: clamp(32px, 6vw, 112px);
-    background: linear-gradient(0deg, #080d10 3%, transparent 75%),
-        radial-gradient(ellipse at 74% 12%, #18443e, var(--tv-bg) 68%);
+    overflow: hidden;
+    background: var(--tv-bg);
     color: var(--tv-text);
     pointer-events: none;
 }
 
-.rido-tv-playback-info { max-width: min(76vw, 52rem); }
+.rido-tv-playback-artwork {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 40%;
+    opacity: 0;
+}
+.rido-tv-playback-artwork--ready { opacity: 1; }
+.rido-tv-playback-cover::before {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(0deg, rgb(8 13 16 / 98%) 4%, rgb(8 13 16 / 82%) 32%, transparent 82%),
+        linear-gradient(90deg, rgb(8 13 16 / 42%), transparent 70%);
+    content: '';
+}
+.rido-tv-playback-info { position: relative; z-index: 2; max-width: min(76vw, 52rem); }
 .rido-tv-playback-title {
     font-size: clamp(32px, 5vw, 78px);
     font-weight: 750;
@@ -260,6 +278,7 @@
         animation: rido-tv-player-out 240ms ease-out forwards;
     }
     .rido-tv-playback-cover { transition: opacity 760ms ease-in-out; }
+    .rido-tv-playback-artwork { transition: opacity 240ms ease-out; }
     .rido-tv-playback-cover:not(.rido-tv-playback-cover--revealing) .rido-tv-playback-status::after {
         animation: rido-tv-loading-progress 9s cubic-bezier(.2, .5, .5, 1) both;
     }

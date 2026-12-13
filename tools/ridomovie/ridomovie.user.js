@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.59
+ // @version      5.60
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -983,7 +983,11 @@
      }
      const slugTitle = s => s.replace(/-\d{4}(?:-rd\d+)?$/i, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
      const read = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
-     const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+     const catalogFavorites = isTvApp && typeof tvCatalogFavorites !== 'undefined' ? tvCatalogFavorites : null;
+     function save(k, v) {
+         localStorage.setItem(k, JSON.stringify(v));
+         if (k === FK) catalogFavorites?.dispatchEvent(new Event('change'));
+     }
      const key = x => `${x.type || 'tv'}:${x.slug}`;
      const parse = (path = location.pathname) => {
          let m = path.match(EP);
@@ -1397,19 +1401,37 @@
 
      function favorite() {
          const info = parse();
-         if (!info) return;
+         if (info) toggleFavorite(info, title(info), image());
+     }
+
+     function toggleFavorite(info, name, poster) {
          const list = read(FK), exists = list.some(x => key(x) === key(info));
          const addedAt = Date.now();
-         const item = {
-             type: info.type, slug: info.slug, url: info.showUrl,
-             title: title(info), poster: image(), addedAt
-         };
+         const item = { type: info.type, slug: info.slug, url: info.showUrl, title: name, poster, addedAt };
          save(FK, exists ? list.filter(x => key(x) !== key(info)) : [item, ...list]);
          queueSyncChange(FAVORITE_SYNC_QUEUE, exists ? { op: 'unfavorite', id: key(info), at: addedAt } : favoriteChange(item), true);
          signature = '';
          updateButton();
          render();
      }
+
+     function favoriteInfoForCard(href) {
+         const info = fromLink(href);
+         if (!info || !FAVORITE_SYNC_ID.test(key(info))) return null;
+         return { ...info, showUrl: '/' + info.type + '/' + info.slug };
+     }
+
+     if (catalogFavorites) catalogFavorites.store = {
+         has(href) {
+             const info = favoriteInfoForCard(href);
+             return info ? read(FK).some(item => key(item) === key(info)) : null;
+         },
+         toggle(href, name, artwork) {
+             const info = favoriteInfoForCard(href);
+             if (info) toggleFavorite(info, clean(name).slice(0, 150) || slugTitle(info.slug),
+                 syncedArtwork(siteUrl(artwork, location.href)?.href));
+         }
+     };
 
      function updateButton() {
          const info = parse(), btn = $('#tm-fav-btn');
@@ -4333,6 +4355,7 @@
      window.addEventListener('popstate', onEpisodeHistory, playerLifecycle);
      window.addEventListener('storage', e => {
          if ([HK, FK].includes(e.key)) { signature = ''; render(); updateButton(); }
+         if (e.key === FK) catalogFavorites?.dispatchEvent(new Event('change'));
      });
 
      for (const method of ['pushState', 'replaceState']) {

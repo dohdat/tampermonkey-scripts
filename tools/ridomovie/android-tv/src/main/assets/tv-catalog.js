@@ -29,7 +29,7 @@
             'M15.5 3.5H19A1.5 1.5 0 0 1 20.5 5v3.5A1.5 1.5 0 0 1 19 10h-3.5A1.5 1.5 0 0 1 14 8.5V5a1.5 1.5 0 0 1 1.5-1.5Z' +
             'M5 14h3.5a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19v-3.5A1.5 1.5 0 0 1 5 14Z' +
             'M15.5 14H19a1.5 1.5 0 0 1 1.5 1.5V19a1.5 1.5 0 0 1-1.5 1.5h-3.5A1.5 1.5 0 0 1 14 19v-3.5a1.5 1.5 0 0 1 1.5-1.5Z',
-        list: 'M12 20.5 4.8 13.4a5 5 0 1 1 7.2-6.9 5 5 0 1 1 7.2 6.9Z'
+        list: tvFavoriteIconPath
     };
     const navigation = [
         ['home', 'Home', '/home-rd1'],
@@ -41,6 +41,7 @@
     let rail;
     let catalog;
     let catalogObserver;
+    let catalogPaging;
     let camTitles;
     let searchDialog;
     let searchSource;
@@ -159,6 +160,7 @@
     function onRatingUpdate() {
         if (!catalog) return;
         filterCatalog(catalog);
+        catalogPaging?.onTitlesChanged();
         if (detail && catalog.hasAttribute('data-rido-tv-rating-blocked') && ratings.passes(titleKey(location.href))) {
             catalog.removeAttribute('data-rido-tv-rating-blocked');
             catalog.querySelector('.rido-tv-rating-notice')?.remove();
@@ -180,6 +182,7 @@
             }
         }
         if (changes.size) filterCatalog(catalog, changes);
+        catalogPaging?.onTitlesChanged();
     }
 
     function makeRailItem(tag, icon, label) {
@@ -283,11 +286,15 @@
             searchTrigger.addEventListener('click', openSearch, events);
             nav.append(searchTrigger);
         }
+        const tabLinks = new Map();
         for (const [key, label, path] of navigation) {
             const samePage = key === 'list' && home;
-            const link = bindLink(makeRailItem('a', key, label), samePage ? '#tm-favorites' : path);
+            const href = samePage ? new URL('#tm-favorites', location.href).href : new URL(path, location.origin).href;
+            const link = bindLink(makeRailItem('a', key, label), href);
+            tabLinks.set(link, href);
             nav.append(link);
         }
+        installTvSidebarNavigation(nav, tabLinks, events);
         return nav;
     }
 
@@ -502,7 +509,10 @@
         }
         catalogObserver = new MutationObserver(onCatalogUpdate);
         catalogObserver.observe(main, { childList: true, subtree: true });
-        if (main.querySelector('#loadMoreBtn')) ratings.observeLoadMore();
+        if (main.querySelector('#loadMoreBtn')) {
+            ratings.observeLoadMore();
+            catalogPaging = installTvCatalogPaging(main, titleLinks, events);
+        }
     }
 
     function mountWatchPage(main) {
@@ -561,10 +571,11 @@
             main.dataset.testSkedpal ||= 'rido-tv-main';
             mountCatalog(main);
             if (detail) mountWatchPage(main);
+            if (route === 'movies' || route === 'series' || route === 'channels') installTvCatalogFavorites(main, events);
             updateRail(main);
             document.addEventListener('focusin', onBrowseFocus, events);
             window.addEventListener('hashchange', onHashChange, events);
-            initialPageFocus = setPageFocus(main);
+            if (!restoreTvSidebarFocus(rail, events)) initialPageFocus = setPageFocus(main);
         } finally {
             document.documentElement?.removeAttribute('data-rido-tv-loading');
         }
@@ -578,7 +589,7 @@
         if (!main) return;
         updateRail(main);
         if (home && (location.hash === '#tm-favorites' || event.oldURL.endsWith('#tm-favorites'))) {
-            setPageFocus(main);
+            initialPageFocus = restoreTvSidebarFocus(rail, events) ? undefined : setPageFocus(main);
         }
     }
 

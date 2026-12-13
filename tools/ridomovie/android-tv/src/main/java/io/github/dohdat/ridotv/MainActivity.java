@@ -143,9 +143,11 @@ public final class MainActivity extends Activity {
         String script = "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(catalogStyles)
                 + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset("tv-player.css"))
                 + ";\nconst tvWatchCapability = " + JSONObject.quote(watchSyncBridge.capability())
-                + ";\n" + readAsset("tv-stable-volume.js") + "\n" + readAsset("tv-controls.js")
+                + ";\n" + readAsset("tv-stable-volume.js") + "\n" + readAsset("tv-catalog-favorites.js")
+                + "\n" + readAsset("tv-controls.js")
                 + "\n" + readAsset("tv-episodes.js") + "\n" + readAsset("ridomovie.user.js")
                 + "\n" + readAsset("tv-catalog-art.js") + "\n" + readAsset("tv-catalog-ratings.js")
+                + "\n" + readAsset("tv-catalog-sidebar.js") + "\n" + readAsset("tv-catalog-paging.js")
                 + "\n" + readAsset("tv-catalog.js") + "\n})();";
         documentScript = WebViewCompat.addDocumentStartJavaScript(browser, script, WebPolicy.SCRIPT_ORIGINS);
 

@@ -3,10 +3,12 @@ const { readFileSync } = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const source = ['tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog.js']
+const favoritesSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-favorites.js'), 'utf8');
+const sidebarSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-sidebar.js'), 'utf8');
+const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-catalog.js']
     .map(name => readFileSync(require.resolve('./src/main/assets/' + name), 'utf8')).join('\n');
 
-function catalogHelpers(pathname = '/home-rd1', storage = new Map()) {
+function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver) {
     const window = { addEventListener() {} };
     window.top = window;
     const attributes = new Set();
@@ -20,12 +22,13 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map()) {
         prepend: element => inserted.push(element)
     };
     let helpers;
-    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRailItem });\n})();'), {
+    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRailItem, lifecycle });\n})();'), {
         window, document: { documentElement, hidden: true, createElement: fakeElement, createElementNS: (_, tag) => fakeElement(tag),
-            addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, URL,
+            addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, EventTarget, URL,
         location: { origin: 'https://ridomovie.to', href: 'https://ridomovie.to' + pathname, pathname, hash: '' },
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
         MutationObserver: class { observe() {} },
+        IntersectionObserver: intersectionObserver,
         performance: { getEntriesByType: () => [] },
         ridoTvCatalogStyles: '.rido-tv-layout { color: white; }',
         publish: module => { helpers = module; }
@@ -54,6 +57,175 @@ test('the rail uses distinct decorative icons and keeps each destination label o
     assert.equal(paths.size, entries.length);
 });
 
+function sidebarNavigation({ supportsPrefetch = true } = {}) {
+    const origin = 'https://ridomovie.to';
+    const rail = new EventTarget();
+    const window = new EventTarget();
+    const lifecycle = new AbortController();
+    const rules = new Set();
+    const timers = new Map();
+    const storage = new Map();
+    const opened = [];
+    let now = 0;
+    const document = Object.assign(new EventTarget(), {
+        hidden: false,
+        readyState: 'complete',
+        body: {},
+        getElementById: () => null,
+        head: { append: script => rules.add(script) },
+        createElement: tag => {
+            assert.equal(tag, 'script');
+            const script = { dataset: {}, remove: () => rules.delete(script) };
+            return script;
+        }
+    });
+    const links = new Map();
+    function link(path, current = false) {
+        const href = origin + path;
+        const item = {
+            href, isConnected: true, closest: () => item, getAttribute: () => current ? 'page' : null,
+            click() { opened.push(href); emit('click', item); }
+        };
+        links.set(item, href);
+        return item;
+    }
+    const movies = link('/movies-rd1');
+    const shows = link('/tv-series-rd1');
+    const home = link('/home-rd1', true);
+    const favorites = link('/home-rd1#tm-favorites');
+    const location = new URL(home.href);
+    const events = { signal: lifecycle.signal };
+    const restore = vm.runInNewContext(sidebarSource + '\ninstallTvSidebarNavigation(rail, links, events); restoreTvSidebarFocus;', {
+        rail, links, document, window, events,
+        location, HTMLScriptElement: { supports: () => supportsPrefetch },
+        sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
+            removeItem: key => storage.delete(key) },
+        Date: { now: () => now },
+        requestAnimationFrame: run => run(),
+        setTimeout(run, delay) { timers.set(run, now + delay); return run; },
+        clearTimeout: run => timers.delete(run)
+    });
+    function emit(type, target, relatedTarget) {
+        const event = new Event(type);
+        Object.defineProperties(event, { target: { value: target }, relatedTarget: { value: relatedTarget } });
+        rail.dispatchEvent(event);
+    }
+    function advance(elapsed) {
+        const end = now + elapsed;
+        for (const [run, time] of [...timers].sort((a, b) => a[1] - b[1])) {
+            if (time > end || !timers.has(run)) continue;
+            now = time;
+            timers.delete(run);
+            run();
+        }
+        now = end;
+        return [...rules].flatMap(script => {
+            assert.equal(script.type, 'speculationrules');
+            return JSON.parse(script.textContent).prefetch.flatMap(entry => entry.urls);
+        });
+    }
+    const focused = [];
+    rail.querySelector = selector => selector === '[aria-current="page"]' ? {
+        isConnected: true, focus: () => focused.push(location.href)
+    } : null;
+    function restoreAt(href) {
+        location.href = href;
+        return restore(rail, events);
+    }
+    return { document, window, lifecycle, movies, shows, home, favorites, emit, advance, rules, timers, opened, focused, restoreAt };
+}
+
+test('the sidebar only prefetches settled focus and opens the tab after a longer dwell', () => {
+    const { movies, shows, emit, advance, rules, opened, focused, restoreAt } = sidebarNavigation();
+    emit('focusin', movies);
+    advance(100);
+    emit('focusout', movies, shows);
+    emit('focusin', shows);
+    assert.equal(rules.size, 0);
+    assert.deepEqual(advance(220), [shows.href]);
+    assert.deepEqual(opened, []);
+
+    emit('pointerover', movies);
+    assert.equal(rules.size, 0);
+    assert.deepEqual(advance(220), [movies.href]);
+    emit('pointerover', movies);
+    advance(379);
+    assert.deepEqual(opened, []);
+    advance(1);
+    assert.deepEqual(opened, [movies.href]);
+    assert.equal(restoreAt(movies.href), true);
+    assert.deepEqual(focused, [movies.href]);
+    assert.equal(restoreAt(movies.href), false);
+});
+
+test('leaving focus or pressing OK cancels automatic opening and keeps a ready page for OK', () => {
+    const { movies, shows, emit, advance, opened } = sidebarNavigation();
+    emit('focusin', movies);
+    assert.deepEqual(advance(220), [movies.href]);
+    emit('focusout', movies);
+    assert.deepEqual(advance(600), []);
+    emit('focusin', shows);
+    assert.deepEqual(advance(220), [shows.href]);
+    shows.click();
+    assert.deepEqual(advance(600), [shows.href]);
+    assert.deepEqual(opened, [shows.href]);
+});
+
+test('same-page Favorites opens without a fetch and speculation support is optional', () => {
+    const { favorites, emit, advance, opened, restoreAt } = sidebarNavigation();
+    emit('focusin', favorites);
+    assert.deepEqual(advance(600), []);
+    assert.deepEqual(opened, [favorites.href]);
+    assert.equal(restoreAt(favorites.href), true);
+
+    const fallback = sidebarNavigation({ supportsPrefetch: false });
+    fallback.emit('focusin', fallback.movies);
+    assert.deepEqual(fallback.advance(600), []);
+    assert.deepEqual(fallback.opened, [fallback.movies.href]);
+});
+
+test('Favorites restores sidebar focus after the fragment loads if the browser cleared focus', () => {
+    const { document, window, favorites, emit, advance, focused, restoreAt } = sidebarNavigation();
+    emit('focusin', favorites);
+    advance(600);
+    document.readyState = 'interactive';
+    assert.equal(restoreAt(favorites.href), true);
+    document.activeElement = document.body;
+    window.dispatchEvent(new Event('load'));
+    assert.deepEqual(focused, [favorites.href, favorites.href]);
+
+    const moved = sidebarNavigation();
+    moved.emit('focusin', moved.favorites);
+    moved.advance(600);
+    moved.document.readyState = 'interactive';
+    assert.equal(moved.restoreAt(moved.favorites.href), true);
+    moved.document.activeElement = {};
+    moved.window.dispatchEvent(new Event('load'));
+    assert.deepEqual(moved.focused, [moved.favorites.href]);
+});
+
+test('the sidebar skips current or changed links and clears work when leaving the page', () => {
+    const { document, window, lifecycle, movies, shows, home, emit, advance, opened, timers } = sidebarNavigation();
+    emit('focusin', home);
+    shows.href = 'https://example.test/tv-series-rd1';
+    emit('pointerover', shows);
+    assert.equal(timers.size, 0);
+
+    emit('focusin', movies);
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(timers.size, 0);
+    document.hidden = false;
+    emit('focusin', movies);
+    assert.deepEqual(advance(220), [movies.href]);
+    window.dispatchEvent(new Event('pagehide'));
+    assert.deepEqual(advance(600), []);
+    assert.deepEqual(opened, []);
+    lifecycle.abort();
+    emit('focusin', movies);
+    assert.equal(timers.size, 0);
+});
+
 function fakeElement(tag) {
     const attributes = new Map();
     if (tag === 'img') attributes.set('src', '');
@@ -73,6 +245,55 @@ function fakeElement(tag) {
     };
 }
 
+test('pointer hover reveals one favorite action and leaving the card hides it', () => {
+    const lifecycle = new AbortController();
+    const frames = new Map();
+    let nextFrame = 0;
+    function target(tag) {
+        const handlers = new Map();
+        return Object.assign(fakeElement(tag), {
+            handlers, style: {}, isConnected: true,
+            addEventListener(name, handler) { handlers.set(name, handler); },
+            contains: node => Boolean(node && handlers === node.handlers),
+            remove() { this.removed = true; }
+        });
+    }
+    const card = target('a');
+    card.href = 'https://ridomovie.to/movie/example';
+    card.closest = selector => selector.includes('a[href]') ? card : null;
+    card.getBoundingClientRect = () => ({ top: 150, right: 300, left: 170, bottom: 350 });
+    card.querySelector = selector => selector.includes('.movie-title') ? { textContent: 'Example' } : null;
+    const body = target('body');
+    const main = Object.assign(target('main'), { contains: node => node === card });
+    const document = Object.assign(target('document'), { body, createElement: target, createElementNS: (_, tag) => target(tag) });
+    const additions = [];
+    const store = { has: () => false, toggle: (...args) => additions.push(args) };
+    vm.runInNewContext(favoritesSource + '\ntvCatalogFavorites.store = store; installTvCatalogFavorites(main, events);', {
+        main, document, store, EventTarget, events: { signal: lifecycle.signal },
+        window: target('window'), innerWidth: 960, innerHeight: 540,
+        requestAnimationFrame(run) { frames.set(++nextFrame, run); return nextFrame; },
+        cancelAnimationFrame(frame) { frames.delete(frame); }
+    });
+    const [heart] = body.children;
+    assert.equal(heart.hidden, true);
+    main.handlers.get('pointerover')({ target: card });
+    const [frame, position] = frames.entries().next().value;
+    frames.delete(frame);
+    position();
+    assert.equal(heart.hidden, false);
+    assert.equal(heart.getAttribute('aria-pressed'), 'false');
+    heart.handlers.get('click')({ isTrusted: false });
+    assert.deepEqual(additions, []);
+    heart.handlers.get('click')({ isTrusted: true });
+    assert.deepEqual(additions, [[card.href, 'Example', undefined]]);
+    main.handlers.get('pointerout')({ relatedTarget: heart });
+    assert.equal(heart.hidden, false);
+    heart.handlers.get('pointerout')({ relatedTarget: null });
+    assert.equal(heart.hidden, true);
+    lifecycle.abort();
+    assert.equal(heart.removed, true);
+});
+
 test('Home gives Continue Watching initial focus and passes the Featured titles to Movies', () => {
     const storage = new Map();
     const { mountCatalog, setPageFocus } = catalogHelpers('/home-rd1', storage);
@@ -84,7 +305,7 @@ test('Home gives Continue Watching initial focus and passes the Featured titles 
     const historyCard = { getClientRects: () => [{}], focus: () => focused.push('history'), scrollIntoView() {} };
     const appended = [];
     const main = {
-        querySelector: () => highlights,
+        querySelector: selector => selector === '.highlights-section' ? highlights : null,
         querySelectorAll: selector => selector === '#tm-history .tm-card, #tm-favorites .tm-card' ? [historyCard] : [],
         prepend: () => assert.fail('Home created a featured banner'),
         append: section => appended.push(section.className)
@@ -121,7 +342,7 @@ test('TV Shows keeps featured titles in a shelf with no separate banner', () => 
         featuredCard('/tv/featured', '/uploads/tv/featured.webp', 'Featured')
     ] };
     const appended = [];
-    mountCatalog({ querySelector: () => highlights, querySelectorAll: () => [],
+    mountCatalog({ querySelector: selector => selector === '.highlights-section' ? highlights : null, querySelectorAll: () => [],
         prepend: () => assert.fail('TV Shows created a separate banner'),
         append: section => appended.push(section.className) });
     assert.equal(highlights.hidden, true);
@@ -182,6 +403,41 @@ test('catalog artwork upgrades only trusted thumbnails and restores the original
     assert.match(saved.src, /poster-list\.webp$/);
     assert.equal(higherArtwork('https://other.example/uploads/tv/series-backdrop-episode.webp'), null);
     assert.equal(higherArtwork(original + '?signed=1'), null);
+});
+
+test('high-resolution artwork waits until a card is near the viewport and releases removed cards', () => {
+    const observed = new Set();
+    let notify;
+    class ArtworkObserver {
+        constructor(callback) { notify = entries => callback(entries, this); }
+        observe(image) { observed.add(image); }
+        unobserve(image) { observed.delete(image); }
+        disconnect() { observed.clear(); }
+    }
+    const { upgradeArtwork, lifecycle } = catalogHelpers('/tv-series-rd1', new Map(), ArtworkObserver);
+    const original = 'https://ridomovie.to/uploads/tv/series-backdrop-episode.webp';
+    const image = Object.assign(fakeElement('img'), { src: original, isConnected: true });
+    upgradeArtwork(image);
+    assert.ok(observed.has(image));
+    notify([{ target: image, isIntersecting: false }]);
+    assert.equal(image.src, original);
+    notify([{ target: image, isIntersecting: true }]);
+    assert.equal(image.src, 'https://ridomovie.to/uploads/tv/series-backdrop-player-mobile.webp');
+    assert.equal(observed.size, 0);
+
+    const removed = Object.assign(fakeElement('img'), { src: original, isConnected: true });
+    upgradeArtwork(removed);
+    removed.isConnected = false;
+    notify([{ target: removed, isIntersecting: false }]);
+    assert.equal(removed.src, original);
+    assert.equal(observed.size, 0);
+    removed.isConnected = true;
+    upgradeArtwork(removed);
+    assert.ok(observed.has(removed));
+    lifecycle.abort();
+    assert.equal(observed.size, 0);
+    notify([{ target: removed, isIntersecting: true }]);
+    assert.equal(removed.src, original);
 });
 
 test('a catalog row marks the shared tile container while preserving native cards', () => {

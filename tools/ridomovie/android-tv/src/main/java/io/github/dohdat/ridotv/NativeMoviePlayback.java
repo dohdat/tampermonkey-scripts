@@ -63,7 +63,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private static final long SEEK_MS = 10_000;
     private static final long SEEK_SETTLE_MS = 300;
     private static final long SEEK_LABEL_MS = 1250;
-    private static final int CONTROLS_TIMEOUT_MS = 5000;
+    private static final int CONTROLS_TIMEOUT_MS = 3000;
     private static final float CONTROLS_SUBTITLE_INSET = 0.27f;
     private static final long PROGRESS_MS = 8_000;
     private static final long PREPARE_TIMEOUT_MS = 14_000;
@@ -102,6 +102,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private int requestId;
     private boolean rendered;
     private boolean closed;
+    private boolean timelineRequested;
     private long seekFrom = C.TIME_UNSET;
     private long seekTarget = C.TIME_UNSET;
     private SeekPreviewTimeBar timeline;
@@ -239,7 +240,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             if (subtitlesView != null) subtitlesView.setBottomPaddingFraction(visibility == View.VISIBLE
                     ? CONTROLS_SUBTITLE_INSET : SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION);
             if (visibility != View.VISIBLE) {
-                view.setControllerShowTimeoutMs(CONTROLS_TIMEOUT_MS);
+                timelineRequested = false;
                 view.requestFocus();
             }
         });
@@ -304,7 +305,10 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         boolean horizontal = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
         boolean up = key == KeyEvent.KEYCODE_DPAD_UP;
         boolean center = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
-        if (buttonsFocused && center) return false;
+        if (buttonsFocused && center) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) view.showController();
+            return false;
+        }
         boolean handled = horizontal || center || up || key == KeyEvent.KEYCODE_DPAD_DOWN ||
                 key == KeyEvent.KEYCODE_MEDIA_REWIND || key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ||
                 key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || key == KeyEvent.KEYCODE_MEDIA_PLAY ||
@@ -313,12 +317,16 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         if (event.getAction() != KeyEvent.ACTION_DOWN || ((center || up) && event.getRepeatCount() > 0)) return true;
         switch (key) {
             case KeyEvent.KEYCODE_DPAD_UP -> {
-                if (visible && focus == timeline && view.getControllerShowTimeoutMs() == 0) dismissControls();
-                else showTimeline(true);
+                if (!visible) showPlaybackControls();
+                else if (focus == timeline && timelineRequested) dismissControls();
+                else {
+                    timelineRequested = true;
+                    showTimeline();
+                }
             }
             case KeyEvent.KEYCODE_DPAD_DOWN -> {
-                pinControls();
-                if (!buttonsFocused) view.findViewById(androidx.media3.ui.R.id.exo_play_pause).requestFocus();
+                if (buttonsFocused) view.showController();
+                else showPlaybackControls();
             }
             case KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 int direction = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
@@ -331,8 +339,10 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             case KeyEvent.KEYCODE_MEDIA_PAUSE -> player.pause();
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> toggle();
             default -> {
-                showTimeline(true);
-                if (visible) toggle();
+                if (visible) {
+                    view.showController();
+                    toggle();
+                } else showPlaybackControls();
             }
         }
         return true;
@@ -344,14 +354,13 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         else player.play();
     }
 
-    private void pinControls() {
-        if (view.getControllerShowTimeoutMs() != 0) view.setControllerShowTimeoutMs(0);
-        if (!view.isControllerFullyVisible()) view.showController();
+    private void showPlaybackControls() {
+        view.showController();
+        view.findViewById(androidx.media3.ui.R.id.exo_play_pause).requestFocus();
     }
 
-    private void showTimeline(boolean pin) {
-        if (pin) pinControls();
-        else view.showController();
+    private void showTimeline() {
+        view.showController();
         timeline.requestFocus();
     }
 
@@ -376,7 +385,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             seekTarget = seekFrom;
         }
         seekTarget = Math.max(0, Math.min(duration, seekTarget + direction * SEEK_MS));
-        showTimeline(false);
+        showTimeline();
         timeline.previewPosition(seekTarget);
         long seconds = seekTarget / 1000;
         String clock = seconds >= 3600
@@ -438,6 +447,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         seekTarget = C.TIME_UNSET;
         seekPreview = null;
         timeline = null;
+        timelineRequested = false;
         if (stableVolumeToggle != null) stableVolumeToggle.setOnCheckedChangeListener(null);
         stableVolumeToggle = null;
         stableVolume = null;

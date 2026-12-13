@@ -54,7 +54,8 @@ class Frame {
 
 function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
-    watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false
+    watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
+    tvCatalogFavorites
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -94,7 +95,7 @@ function fixture({
     let requests = 0;
     const sessionStorage = new Map();
     const context = {
-        URL, AbortController, Event, console: { debug() {} },
+        URL, AbortController, Event, tvCatalogFavorites, console: { debug() {} },
         setTimeout: testWarmup ? (run, delay) => { warmTimers.set(run, delay); return run; } : setTimeout,
         clearTimeout: testWarmup ? run => warmTimers.delete(run) : clearTimeout,
         AbortSignal: { any: AbortSignal.any, timeout: () => handoff.signal },
@@ -357,7 +358,9 @@ test('TV and browser import existing favorites across pages and exchange adds, r
             type: 'movie', slug: 'film-' + index, url: '/movie/film-' + index, title: 'Film ' + index, addedAt: 11 + index
         }))
     ] });
-    const tv = fixture({ tv: true, relay, favorites: [{ slug: 'old-show', url: '/tv/old-show', title: 'Old Show', addedAt: 150 }] });
+    const tvCatalogFavorites = new EventTarget();
+    const tv = fixture({ tv: true, relay, tvCatalogFavorites,
+        favorites: [{ slug: 'old-show', url: '/tv/old-show', title: 'Old Show', addedAt: 150 }] });
 
     await browser.sync();
     await tv.sync();
@@ -371,6 +374,26 @@ test('TV and browser import existing favorites across pages and exchange adds, r
     await browser.sync();
     await tv.sync();
     assert.equal(tv.favorites()[0].slug, 'new-film');
+    assert.equal(tvCatalogFavorites.store.has('/movie/new-film'), true);
+
+    const episode = '/tv/another-show/season-1/episode-2';
+    const poster = '/uploads/tv/another-show-poster-list.webp';
+    assert.equal(tvCatalogFavorites.store.has(episode), false);
+    const before = tv.favorites().length;
+    tvCatalogFavorites.store.toggle('https://elsewhere.example/movie/offsite', 'Offsite', poster);
+    assert.equal(tv.favorites().length, before);
+    tvCatalogFavorites.store.toggle(episode, 'Another Show', poster);
+    assert.equal(tvCatalogFavorites.store.has('/tv/another-show'), true);
+    await tv.sync();
+    await browser.sync();
+    const added = browser.favorites().find(row => row.slug === 'another-show');
+    assert.equal(added?.url, '/tv/another-show');
+    assert.equal(added?.title, 'Another Show');
+    assert.equal(added?.poster, 'https://ridomovie.to' + poster);
+    tvCatalogFavorites.store.toggle('/tv/another-show', 'Another Show', poster);
+    await tv.sync();
+    await browser.sync();
+    assert.equal(browser.favorites().some(row => row.slug === 'another-show'), false);
 
     tv.remove(tv.favorites().find(row => row.slug === 'old-film'), 'favorite');
     await tv.sync();

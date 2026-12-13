@@ -242,6 +242,25 @@
 
 .rido-tv-main [data-rido-tv-row] > * { width: auto !important; min-width: 0; max-width: none; }
 .rido-tv-main :is([data-rido-tv-row], .tm-grid) a { display: block; text-decoration: none; }
+.rido-tv-catalog-favorite {
+    position: fixed;
+    z-index: 20;
+    transform: translateX(-100%);
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 30%);
+    border-radius: 9px;
+    background: var(--tv-rail-bg);
+    color: var(--tv-text);
+    cursor: pointer;
+}
+.rido-tv-catalog-favorite[hidden] { display: none; }
+.rido-tv-catalog-favorite svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.rido-tv-catalog-favorite[aria-pressed="true"] svg { fill: var(--tv-brand-red); stroke: var(--tv-brand-red); }
+.rido-tv-catalog-favorite:focus-visible { outline: 2px solid var(--tv-text) !important; outline-offset: 1px !important; }
 .rido-tv-main[data-rido-tv-page="channels"] .channel-card {
     display: flex;
     min-height: clamp(112px, 17vw, 210px);

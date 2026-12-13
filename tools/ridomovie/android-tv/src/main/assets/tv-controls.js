@@ -308,7 +308,7 @@ function installTvIntroBridge(bridge) {
     const seekSeconds = 10;
     const seekFeedbackMs = 1250;
     const seekCommitMs = 300;
-    const controlsVisibleMs = 5000;
+    const controlsVisibleMs = 3000;
     const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid';
     const fullFavoritesShelf = '[data-rido-tv-favorites-open] #tm-favorites';
     const savedShelves = ':is(#tm-history, #tm-favorites)';
@@ -326,7 +326,7 @@ function installTvIntroBridge(bridge) {
     let controlsTimer;
     let browsingPlayerControls = false;
     let playerControlsOpen = false;
-    let playerControlsPinned = false;
+    let playerControlsRequested = false;
     let reportedControlsOpen = false;
     let controlsFrame;
     let controlsParentOrigin;
@@ -413,6 +413,7 @@ function installTvIntroBridge(bridge) {
     function controls(scope) {
         const result = [];
         for (const element of scope.querySelectorAll(focusable)) {
+            if (typeof tvFavoriteButtonSelector === 'string' && element.matches(tvFavoriteButtonSelector)) continue;
             if (element.matches('[data-action]') && element.closest('a[href], button') !== null &&
                 !element.matches('a[href], button')) continue;
             const bounds = visibleBounds(element);
@@ -459,7 +460,7 @@ function installTvIntroBridge(bridge) {
         window.parent.postMessage({ type: messageType, controlsOpen: open }, origin);
     }
 
-    function revealPlayerControls(pin = false) {
+    function revealPlayerControls(requested = false) {
         const player = document.querySelector('.jwplayer');
         if (!player) return;
         stableVolume?.mount(player.querySelector?.('.jw-settings-menu'));
@@ -477,19 +478,17 @@ function installTvIntroBridge(bridge) {
             if (label.textContent !== playerTitle) label.textContent = playerTitle;
         }
         playerControlsOpen = true;
-        playerControlsPinned ||= pin;
+        playerControlsRequested ||= requested;
         reportControls(true);
         clearTimeout(controlsTimer);
-        if (!playerControlsPinned) {
-            controlsTimer = setTimeout(function hidePlayerControls() {
-                if (!visiblePlayerMenu()) hidePlaybackOverlay(player);
-            }, controlsVisibleMs);
-        }
+        controlsTimer = setTimeout(function hidePlayerControls() {
+            if (!visiblePlayerMenu()) hidePlaybackOverlay(player);
+        }, controlsVisibleMs);
     }
 
     function hidePlaybackOverlay(player = document.querySelector('.jwplayer')) {
         playerControlsOpen = false;
-        playerControlsPinned = false;
+        playerControlsRequested = false;
         player?.classList.remove('rido-tv-remote');
         clearTimeout(controlsTimer);
         clearTimeout(seekTimer);
@@ -518,9 +517,9 @@ function installTvIntroBridge(bridge) {
         if (active?.closest('.jw-controlbar, .jw-settings-menu, .tm-rido-next-up, .jw-slider-time')) active.blur();
     }
 
-    function openTimeline(pin = true) {
+    function openTimeline(requested = true) {
         if (browsingPlayerControls) leavePlayerControls();
-        revealPlayerControls(pin);
+        revealPlayerControls(requested);
         const timeline = document.querySelector('.jw-controlbar .jw-slider-time');
         if (timeline && timeline !== document.activeElement && visibleBounds(timeline)) focusControl(timeline, false);
     }
@@ -544,16 +543,31 @@ function installTvIntroBridge(bridge) {
         return true;
     }
 
-    function moveFocus(active, direction) {
+    function moveFocus(active, direction, repeat) {
         const menu = embedded && visiblePlayerMenu();
         const scope = menu || controlScope();
         if (embedded) revealPlayerControls();
         if (embedded && !menu && browsingPlayerControls && moveWithinPlayerToolbar(active, direction)) return true;
         if (!embedded && active && scope === document) {
+            const favoriteCard = typeof tvFavoriteCardFor === 'function' && tvFavoriteCardFor(active);
+            if (favoriteCard && direction[1] > 0) {
+                focusControl(favoriteCard);
+                return true;
+            }
+            const favoriteButton = !repeat && direction[1] < 0 && typeof tvFavoriteButtonFor === 'function' && tvFavoriteButtonFor(active);
+            if (favoriteButton) {
+                focusControl(favoriteButton, false);
+                return true;
+            }
+            if (favoriteCard) active = favoriteCard;
             if (active.matches('a[href]') && active.closest('.rido-tv-main')) catalogFocus = active;
             const neighbor = savedShelfNeighbor(active, direction) || catalogNeighbor(active, direction);
             if (neighbor) {
-                if (neighbor !== active) focusControl(neighbor);
+                if (neighbor !== active || favoriteCard) focusControl(neighbor);
+                return true;
+            }
+            if (favoriteCard) {
+                focusControl(favoriteCard);
                 return true;
             }
         }
@@ -678,8 +692,9 @@ function installTvIntroBridge(bridge) {
             event.preventDefault();
             event.stopImmediatePropagation();
             if (event.repeat) return;
+            if (!playerControlsOpen && openPlayerControls()) return;
             if (browsingPlayerControls && moveWithinPlayerToolbar(active, direction)) return;
-            if (playerControlsPinned && document.activeElement?.closest('.jw-slider-time')) dismissPlaybackControls();
+            if (playerControlsRequested && document.activeElement?.closest('.jw-slider-time')) dismissPlaybackControls();
             else openTimeline();
             return;
         }
@@ -702,7 +717,7 @@ function installTvIntroBridge(bridge) {
             event.stopImmediatePropagation();
             return;
         }
-        if (direction && !editing && moveFocus(active, direction)) {
+        if (direction && !editing && moveFocus(active, direction, event.repeat)) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return;
@@ -721,7 +736,7 @@ function installTvIntroBridge(bridge) {
                     commitSeek();
                     revealPlayerControls(true);
                     handleMedia('toggle', true);
-                } else openTimeline();
+                } else if (!openPlayerControls()) openTimeline();
                 return;
             }
             revealPlayerControls();
@@ -733,7 +748,7 @@ function installTvIntroBridge(bridge) {
         event.stopImmediatePropagation();
         if (!menu || !selectCaptionTrack(target)) activate(target);
         if (stableVolume && target.matches('.jw-icon-settings')) visiblePlayerMenu();
-        if (skipAction && target === active && playerControlsOpen && !playerControlsPinned) hidePlaybackOverlay();
+        if (skipAction && target === active && playerControlsOpen && !playerControlsRequested) hidePlaybackOverlay();
         if (menu && target.matches('.jw-settings-close') && !visiblePlayerMenu()) openPlayerControls();
     }
 

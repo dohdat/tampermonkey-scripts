@@ -8,6 +8,9 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         'backdrop-episode': 'backdrop-player-mobile'
     };
     const upgrades = new WeakMap();
+    const nearbyArtwork = typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(onArtworkNearViewport, { rootMargin: '220px 160px' })
+        : null;
 
     function higherArtwork(source, landscape) {
         const url = safeSiteUrl(source);
@@ -34,11 +37,30 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         const variant = higherArtwork(source, landscape);
         if (!variant) return;
         upgrades.set(image, variant);
-        image.dataset.testSkedpal ||= 'rido-tv-catalog-artwork';
         image.loading = 'lazy';
         image.decoding = 'async';
+        image.dataset.testSkedpal ||= 'rido-tv-catalog-artwork';
+        if (nearbyArtwork) nearbyArtwork.observe(image);
+        else applyArtwork(image, variant);
+    }
+
+    function applyArtwork(image, variant) {
         if (image.hasAttribute('data-src')) image.setAttribute('data-src', variant.improved);
         image.src = variant.improved;
+    }
+
+    function onArtworkNearViewport(entries, observer) {
+        if (events.signal.aborted) return;
+        for (const { target, isIntersecting } of entries) {
+            if (!target.isConnected) {
+                observer.unobserve(target);
+                upgrades.delete(target);
+            } else if (isIntersecting) {
+                observer.unobserve(target);
+                const variant = upgrades.get(target);
+                if (variant) applyArtwork(target, variant);
+            }
+        }
     }
 
     function onArtworkError(event) {
@@ -152,5 +174,8 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
     }
 
     document.addEventListener('error', onArtworkError, { ...events, capture: true });
+    events.signal.addEventListener('abort', function stopArtworkObservation() {
+        nearbyArtwork?.disconnect();
+    }, { once: true });
     return { featuredTitle, higherArtwork, mountFeatured, upgradeArtwork };
 }

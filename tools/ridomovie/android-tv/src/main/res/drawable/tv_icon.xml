@@ -1,8 +1,7 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#0D0D10" android:pathData="M0,0H108V108H0Z" />
-    <path android:fillColor="#F0384A"
-        android:pathData="M30,22H54C69,22 78,31 78,46C78,56 73,64 63,67L81,86H62L46,68H45V86H30Z" />
-    <path android:fillColor="#0D0D10" android:pathData="M45,34L65,46L45,58Z" />
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="108dp" android:height="108dp" android:gravity="fill"
+        android:drawable="@android:color/black" />
+    <item android:width="108dp" android:height="108dp" android:gravity="fill">
+        <bitmap android:src="@drawable/tv_launcher_mark" android:gravity="fill" android:filter="true" />
+    </item>
+</layer-list>

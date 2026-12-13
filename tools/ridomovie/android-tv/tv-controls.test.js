@@ -28,6 +28,8 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
         window, document, location: { origin, href: origin + '/' }, URL, AbortController, MouseEvent: class {},
         MutationObserver: options.MutationObserver,
         tvWatchCapability: 'mock-native-capability',
+        tvFavoriteButtonFor: options.tvFavoriteButtonFor,
+        tvFavoriteCardFor: options.tvFavoriteCardFor,
         getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }),
         matchMedia: () => ({ matches: options.reducedMotion ?? false }),
         requestAnimationFrame(callback) { frames.set(++nextFrame, callback); return nextFrame; },
@@ -511,24 +513,42 @@ test('a remote arrow reveals inactive player controls and lets them hide again',
     assert.equal(classes.has('rido-tv-remote'), false);
 });
 
-test('Center opens the timeline before it pauses or resumes playback', () => {
-    const { handlers, document } = setup('https://closeload.top');
+test('Center opens on Play/Pause and the idle timeout hides the controls while paused', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
     document.activeElement = {
         closest(selector) { return selector.startsWith('a[href]') ? this : null; },
         matches: () => false,
         dispatchEvent: () => assert.fail('A stale toolbar button should not activate')
     };
-    const video = {
-        readyState: 4, paused: false, closest: () => null,
-        pause() { this.paused = true; },
-        play() { this.paused = false; return Promise.resolve(); }
+    const video = { readyState: 4, paused: false, closest: () => null };
+    const playback = {
+        matches: selector => selector.startsWith('a[href], button'),
+        closest: selector => selector.startsWith('.jw-controlbar') || selector.startsWith('a[href], button') ? playback : null,
+        getBoundingClientRect: () => ({ width: 32, height: 32 }),
+        focus() { document.activeElement = this; },
+        blur() { document.activeElement = null; },
+        dispatchEvent() { video.paused = !video.paused; }
     };
     const player = element();
-    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player :
+        selector === '.jw-controlbar .jw-icon-playback' ? playback : null;
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.ok(player.classes.has('rido-tv-remote'));
+    assert.equal(document.activeElement, playback);
     assert.equal(video.paused, false);
+    const [initialTimeout] = timers.keys();
+    assert.equal(timers.get(initialTimeout), 3000);
     assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(video.paused, true);
+    assert.equal(timers.has(initialTimeout), false);
+    const [idleTimeout] = timers.keys();
+    assert.equal(timers.get(idleTimeout), 3000);
+    idleTimeout();
+    assert.equal(player.classes.has('rido-tv-remote'), false);
+    assert.equal(document.activeElement, null);
+    assert.equal(video.paused, true);
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(document.activeElement, playback);
     assert.equal(video.paused, true);
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.equal(video.paused, false);
@@ -670,7 +690,7 @@ test('the playhead previews each step and waits for the real rail to catch up af
     assert.equal(properties.size, 0);
 });
 
-test('Up opens the timeline, moves there from the toolbar, and hides it on the next press', () => {
+test('Up opens on Play/Pause, moves to the timeline, and then hides the controls', () => {
     const { handlers, document, timers } = setup('https://closeload.top');
     const player = element();
     const video = { readyState: 4, duration: 90, currentTime: 45, paused: false, closest: () => player };
@@ -713,9 +733,9 @@ test('Up opens the timeline, moves there from the toolbar, and hides it on the n
     assert.equal(remotePress(handlers, 'ArrowUp'), true);
     assert.equal(document.activeElement, timeline);
     assert.equal(player.classes.has('rido-tv-remote'), true);
-    assert.equal(timers.size, 0);
+    assert.deepEqual([...timers.values()], [3000]);
     remotePress(handlers, 'ArrowLeft');
-    assert.equal([...timers.values()].includes(5000), false);
+    assert.ok([...timers.values()].includes(3000));
     assert.equal(video.currentTime, 45);
     assert.equal(remotePress(handlers, 'ArrowUp'), true);
     assert.equal(video.currentTime, 35);
@@ -727,9 +747,11 @@ test('Up opens the timeline, moves there from the toolbar, and hides it on the n
     assert.equal(remotePress(handlers, 'ArrowUp', true), true);
     assert.equal(player.classes.has('rido-tv-remote'), false);
     assert.equal(remotePress(handlers, 'ArrowUp'), true);
-    assert.equal(document.activeElement, timeline);
+    assert.equal(document.activeElement, playback);
     assert.equal(player.classes.has('rido-tv-remote'), true);
     assert.equal(remotePress(handlers, 'ArrowUp', true), true);
+    assert.equal(document.activeElement, playback);
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
     assert.equal(document.activeElement, timeline);
     assert.equal(remotePress(handlers, 'ArrowUp'), true);
     assert.equal(document.activeElement, null);
@@ -737,7 +759,7 @@ test('Up opens the timeline, moves there from the toolbar, and hides it on the n
     assert.equal(remotePress(handlers, 'ArrowDown'), true);
     assert.equal(document.activeElement, playback);
     assert.equal(player.classes.has('rido-tv-remote'), true);
-    assert.equal(timers.size, 0);
+    assert.deepEqual([...timers.values()], [3000]);
 });
 
 test('Up keeps the temporary seek timeline open, and a later seek can still fade out', () => {
@@ -756,16 +778,17 @@ test('Up keeps the temporary seek timeline open, and a later seek can still fade
 
     assert.ok(remotePress(handlers, 'ArrowRight'));
     assert.equal(document.activeElement, timeline);
-    assert.ok([...timers.values()].includes(5000));
+    const [seekTimeout] = [...timers].find(([, delay]) => delay === 3000);
     assert.ok(remotePress(handlers, 'ArrowUp'));
     assert.equal(document.activeElement, timeline);
-    assert.equal([...timers.values()].includes(5000), false);
+    assert.equal(timers.has(seekTimeout), false);
+    assert.ok([...timers.values()].includes(3000));
     assert.ok(remotePress(handlers, 'ArrowUp'));
     assert.equal(document.activeElement, null);
     assert.equal(player.classes.has('rido-tv-remote'), false);
 
     assert.ok(remotePress(handlers, 'ArrowLeft'));
-    const [hide] = [...timers].find(([, delay]) => delay === 5000);
+    const [hide] = [...timers].find(([, delay]) => delay === 3000);
     hide();
     assert.equal(player.classes.has('rido-tv-remote'), false);
 });
@@ -816,8 +839,8 @@ test('fullscreen fallback routes a seek only to the active supported iframe', ()
     assert.equal(sent.length, 1);
 });
 
-function catalogGrid(positions, { reducedMotion = false } = {}) {
-    const { handlers, document, frames } = setup(undefined, { reducedMotion });
+function catalogGrid(positions, options) {
+    const { handlers, document, frames } = setup(undefined, options);
     const rail = { contains: () => false };
     const main = {};
     const grid = { dataset: { ridoTvRow: 'grid' }, closest: () => null, querySelectorAll: () => cards };
@@ -840,7 +863,8 @@ function catalogGrid(positions, { reducedMotion = false } = {}) {
         return card;
     });
     document.querySelector = selector => selector === '.rido-tv-rail' ? rail : null;
-    return { cards, document, rail, press: key => remotePress(handlers, key), frames, pageHide: handlers.get('window:pagehide') };
+    return { cards, document, rail, press: (key, repeat) => remotePress(handlers, key, repeat), frames,
+        pageHide: handlers.get('window:pagehide') };
 }
 
 test('Right from the rail restores the card that was focused at page load', () => {
@@ -871,6 +895,29 @@ test('catalog grid navigation stays in its row horizontally and in its column ve
     assert.equal(cards[3].scrollBehavior, undefined);
     frames.values().next().value();
     assert.equal(cards[3].scrollBehavior, 'smooth');
+});
+
+test('Up reaches the title favorite action and held Up still skips to the previous row', () => {
+    const button = {
+        matches: selector => selector.startsWith('a[href], button'),
+        closest: selector => selector.startsWith('a[href], button') ? button : null,
+        focus: () => { document.activeElement = button; }
+    };
+    const { cards, document, press } = catalogGrid([[100, 0], [100, 130]], {
+        tvFavoriteButtonFor: active => active === cards[1] ? button : undefined,
+        tvFavoriteCardFor: active => active === button ? cards[1] : undefined
+    });
+    document.activeElement = cards[1];
+    press('ArrowUp');
+    assert.equal(document.activeElement, button);
+    press('ArrowDown');
+    assert.equal(document.activeElement, cards[1]);
+    press('ArrowUp');
+    press('ArrowUp');
+    assert.equal(document.activeElement, cards[0]);
+    document.activeElement = cards[1];
+    press('ArrowUp', true);
+    assert.equal(document.activeElement, cards[0]);
 });
 
 test('rapid catalog navigation scrolls once to the most recent focus', () => {

@@ -128,6 +128,55 @@ test('player cover waits for its own frame, then fades and clears its timer on c
     assert.equal(timers.size, 0);
 });
 
+test('a fast episode handoff cancels its deferred cover before the artwork can flash', () => {
+    const { tvPlaybackTransition, document, timers } = setup();
+    document.createElement = () => Object.assign(new EventTarget(), element());
+    const wrapper = element();
+    const artwork = 'https://ridomovie.to/uploads/tv/show-backdrop-player.webp';
+    tvPlaybackTransition.start(wrapper, { title: 'Next episode', artwork }, 300);
+    const [cover] = wrapper.children;
+    assert.equal(cover.hidden, true);
+    assert.equal(cover.children.length, 1);
+    assert.deepEqual([...timers.values()], [300]);
+    tvPlaybackTransition.reveal(wrapper);
+    assert.equal(cover.removed, true);
+    assert.equal(timers.size, 0);
+
+    tvPlaybackTransition.start(wrapper, { title: 'Slow connection', artwork }, 300);
+    const current = wrapper.children.at(-1);
+    [...timers.keys()][0]();
+    assert.equal(current.hidden, false);
+    assert.equal(current.children[1].src, artwork);
+    assert.equal(timers.size, 0);
+});
+
+test('a TV frame fallback waits for decoded video and ignores a pending seek', () => {
+    const { tvPlaybackTransition, timers } = setup();
+    const lifetime = new AbortController();
+    let reported = 0;
+    let quality = { totalVideoFrames: 0, droppedVideoFrames: 0 };
+    const video = {
+        isConnected: true, readyState: 3, seeking: false, currentTime: 0,
+        getVideoPlaybackQuality: () => quality
+    };
+    tvPlaybackTransition.afterFirstFrame(video, lifetime.signal, () => reported++);
+    const tick = () => {
+        const [timer] = timers.keys();
+        timers.delete(timer);
+        timer();
+    };
+    tick();
+    assert.equal(reported, 0);
+    quality = { totalVideoFrames: 3, droppedVideoFrames: 1 };
+    video.seeking = true;
+    tick();
+    assert.equal(reported, 0);
+    video.seeking = false;
+    tick();
+    assert.equal(reported, 1);
+    assert.equal(timers.size, 0);
+});
+
 test('the playback loading bar grows once and holds while waiting for video', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-overlays.css'), 'utf8');
     const animation = styles.match(/\.rido-tv-playback-status::after\s*\{\s*animation:\s*([^;]+);/)[1];
@@ -188,6 +237,12 @@ test('timeline focus enlarges the centered playhead and suppresses the outline i
     const rest = Number(timeBar[0].match(/app:scrubber_enabled_size="(\d+)dp"/)[1]);
     const focused = Number(timeBar[0].match(/app:scrubber_dragged_size="(\d+)dp"/)[1]);
     assert.ok(focused > rest);
+});
+
+test('the TV playback overlay hides center controls and keeps buffering feedback', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
+    assert.match(styles, /\.jwplayer:not\(\.jw-state-buffering\) \.jw-display-icon-display,\s*\.jwplayer \.jw-display-icon-display \.jw-svg-icon:not\(\.jw-svg-icon-buffer\)\s*\{ display: none !important; \}/);
+    assert.match(styles, /\.jwplayer \.jw-display-icon-display\s*\{ pointer-events: none !important; \}/);
 });
 
 test('enabled captions keep their fill while both players reserve the focus treatment for the remote', () => {

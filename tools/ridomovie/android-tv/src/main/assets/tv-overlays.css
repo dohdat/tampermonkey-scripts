@@ -162,6 +162,12 @@
     aspect-ratio: auto;
 }
 
+.rido-tv-layout .rido-tv-player-dialog--staging:not([open]) {
+    display: block;
+    opacity: 0;
+    pointer-events: none;
+}
+
 .rido-tv-player-dialog::backdrop { background: #080d10; }
 .rido-tv-player-dialog--closing,
 .rido-tv-player-dialog--closing iframe { pointer-events: none; }
@@ -186,6 +192,8 @@
     color: var(--tv-text);
     pointer-events: none;
 }
+
+.rido-tv-playback-cover[hidden] { display: none; }
 
 .rido-tv-playback-artwork {
     position: absolute;

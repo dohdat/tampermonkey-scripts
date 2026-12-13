@@ -54,7 +54,7 @@ class Frame {
 
 function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
-    watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback
+    watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -83,7 +83,10 @@ function fixture({
     const errors = [];
     const errorMessages = [];
     const reveals = [];
+    const covers = [];
     const startupTimeouts = [];
+    const warmTimers = new Map();
+    const warmShell = testWarmup ? { wrapper, dialog: new Frame() } : null;
     const storage = new Map([
         ['tm_rido_continue_watching_v1', JSON.stringify(watchHistory)],
         ['tm_rido_favorites_v1', JSON.stringify(favorites)]
@@ -91,7 +94,9 @@ function fixture({
     let requests = 0;
     const sessionStorage = new Map();
     const context = {
-        URL, AbortController, Event, console: { debug() {} }, setTimeout, clearTimeout,
+        URL, AbortController, Event, console: { debug() {} },
+        setTimeout: testWarmup ? (run, delay) => { warmTimers.set(run, delay); return run; } : setTimeout,
+        clearTimeout: testWarmup ? run => warmTimers.delete(run) : clearTimeout,
         AbortSignal: { any: AbortSignal.any, timeout: () => handoff.signal },
         fetch: fetchPlayback || fetchSeason,
         fetchPlaybackFixture: Boolean(fetchPlayback),
@@ -102,6 +107,7 @@ function fixture({
         DOMParser: class { parseFromString(html) { return parseSeasonHtml(html); } },
         HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
         document: {
+            body: new Frame(),
             createElement, querySelectorAll: () => [],
             querySelector: selector => {
                 if (selector === playerSelector) return wrapper;
@@ -122,7 +128,7 @@ function fixture({
         Element: class {},
         window: { HTMLDialogElement: class { showModal() {} }, dispatchEvent() {} },
         history: { replaceState() {}, pushState: (_state, _title, url) => { location.href = url.href; } },
-        wrapper, next, launches, tvDialog,
+        wrapper, next, launches, tvDialog, warmShell,
         useTestWrapper: !playerSelector,
         fetchEpisode: async url => {
             requests++;
@@ -141,7 +147,8 @@ function fixture({
     };
     if (tv) {
         context.tvActivatedClick = event => event.fromRemote === true;
-        context.tvPlaybackTransition = { start() {}, setTitle() {}, reveal: wrapper => reveals.push(wrapper),
+        context.tvPlaybackTransition = { start: (_wrapper, _details, delay) => covers.push(delay), show() {}, setTitle() {},
+            reveal: wrapper => reveals.push(wrapper),
             waitForFrame: (_wrapper, timeout) => startupTimeouts.push(timeout),
             fail: (_wrapper, _details, retry, message) => { errors.push(retry); errorMessages.push(message); } };
     }
@@ -178,23 +185,28 @@ function fixture({
         mediaIdentity = () => null;
         updateEpisodeDetails = () => {};
         refresh = () => {};
+        if (warmShell) makeMobilePlayerDialog = () => warmShell;
         openMobilePlayer = (url, trigger, source) => launches.push({ url, trigger, source });
         return { playerWrapper, activePlayerFrame, frameWatch, switchEpisode, onEpisodeHistory, onEmbeddedEpisodeNavigation,
             waitForPlaybackSeek, setupNextEpisodePrompt, onPagePlayerClick, tvPlaybackDetails, tvPlaybackMetadata, tvSeriesPlaybackUrl,
             watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere, secondaryEpisodeTimings,
             episodePickerEntries, updateEpisodePickerCatalog,
-            card, record, mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList,
+            card, record, mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList, onTvPlayerFocus,
+            activateWarmup(url) {
+                mobilePlayer = { wrapper, links: {}, warm: takeTvPlayerWarmup(url) };
+                return switchEpisode(url);
+            },
             async sync() {
                 syncWatchHistory(true);
                 while (watchSyncRequest) await watchSyncRequest;
             } };
-    })(() => {}, 'tm_rido_preload')`;
+    })(() => {}, 'tm_rido_preload', 'rido-tv-start-')`;
     const api = runInNewContext(script, context);
     function send(frame, data, from = origin) {
         api.onEmbeddedEpisodeNavigation({ source: frame.contentWindow, origin: from, data: { type: message, ...data } });
     }
-    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors, errorMessages, reveals,
-        startupTimeouts, navigations, sessionStorage,
+    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors, errorMessages, reveals, covers,
+        startupTimeouts, navigations, sessionStorage, warmTimers, warmShell,
         Element: context.Element, window: context.window, requests: () => requests,
         favorites: () => JSON.parse(storage.get('tm_rido_favorites_v1')),
         watchHistory: () => JSON.parse(storage.get('tm_rido_continue_watching_v1')) };
@@ -473,9 +485,60 @@ test('a failed TV playback request keeps the dialog open and retries the same ep
     assert.notEqual(player.container.childNodes[0], player.original);
 });
 
+test('TV focus warms one paused player at the saved position and reuses it on Play', async () => {
+    const saved = { type: 'tv', slug: 'show', season: 1, episode: 2, url: next.pathname, position: 720 };
+    const player = fixture({ tv: true, testWarmup: true, watchHistory: [saved] });
+    player.original.remove();
+    const focusTitle = () => player.onTvPlayerFocus({ target: { closest: selector => selector === '#player-cover' ? null : { href: next.href } } });
+    focusTitle();
+    assert.equal(player.requests(), 0);
+    const [warm] = [...player.warmTimers].find(([, delay]) => delay === 400);
+    player.warmTimers.delete(warm);
+    warm();
+    await flush();
+    focusTitle();
+    const [stage] = player.container.childNodes;
+    assert.equal(stage.classes.has(hidden), true);
+    assert.equal(player.warmShell.dialog.inert, true);
+    assert.equal(player.watchHistory()[0].position, 720);
+    player.send(stage, { ready: true }, 'https://ridorapid.closeload.top');
+    assert.deepEqual(stage.messages, []);
+    player.send(stage, { ready: true });
+    assert.equal(stage.messages[0].data.stagedPosition, 720);
+    await player.activateWarmup(next.href);
+    assert.equal(player.requests(), 1);
+    assert.deepEqual(player.container.childNodes, [stage]);
+    assert.equal(stage.classes.has(hidden), false);
+    assert.ok(stage.messages.some(({ data }) => data.resume === true));
+    assert.deepEqual(player.covers, [650]);
+});
+
+test('TV cold playback passes only a verified resume position into the new frame', async () => {
+    const saved = { type: 'tv', slug: 'show', season: 1, episode: 2, url: next.pathname, position: 720 };
+    for (const [duration, expected] of [[1200, 'rido-tv-start-720'], [722, undefined], [undefined, undefined]]) {
+        const player = fixture({ tv: true, tvDialog: true, watchHistory: [{ ...saved, duration }] });
+        player.original.remove();
+        await player.switchEpisode(next.href);
+        const [frame] = player.container.childNodes;
+        assert.equal(frame.name, expected);
+        assert.equal(new URL(frame.src).search, '?tm_rido_resume=1');
+    }
+});
+
+test('changing TV focus cancels a pending warmup before it fetches the title', async () => {
+    const player = fixture({ tv: true, testWarmup: true });
+    player.onTvPlayerFocus({ target: { closest: selector => selector === '#player-cover' ? null : { href: next.href } } });
+    assert.equal(player.warmTimers.size, 2);
+    player.onTvPlayerFocus({ target: { closest: () => null } });
+    await flush();
+    assert.equal(player.warmTimers.size, 0);
+    assert.equal(player.requests(), 0);
+});
+
 test('a challenged episode page opens the exact title for verification once and keeps its resume intent', async () => {
     const player = fixture({ tv: true, tvDialog: true,
         fetchPlayback: async () => new Response('', { status: 403, headers: { 'CF-Mitigated': 'challenge' } }) });
+    player.original.remove();
     await player.switchEpisode(next.href);
     assert.deepEqual(player.navigations, [next.href]);
     const resume = JSON.parse(player.sessionStorage.get('tm_rido_resume_playback_v1'));
@@ -486,6 +549,18 @@ test('a challenged episode page opens the exact title for verification once and 
     await player.switchEpisode(next.href);
     assert.deepEqual(player.navigations, [next.href]);
     assert.deepEqual(player.errorMessages, ['RidoMovie is still checking access']);
+});
+
+test('an autoplay verification challenge keeps the TV dialog open until the user retries', async () => {
+    const player = fixture({ tv: true, tvDialog: true,
+        fetchPlayback: async () => new Response('', { status: 403, headers: { 'CF-Mitigated': 'challenge' } }) });
+    player.send(player.original, { direction: 'next', automatic: true });
+    await flush();
+    assert.deepEqual(player.navigations, []);
+    assert.deepEqual(player.container.childNodes, [player.original]);
+    assert.equal(player.errors.length, 1);
+    player.errors[0]();
+    assert.deepEqual(player.navigations, [next.href]);
 });
 
 test('a challenge from the server API reloads the validated episode but a plain 403 stays a playback error', async () => {
@@ -499,6 +574,7 @@ test('a challenge from the server API reloads the validated episode but a plain 
                 return requests.length === 1 ? new Response('Episode document') :
                     new Response('', { status: 403, headers: challenged ? { 'cf-mitigated': 'challenge' } : {} });
             } });
+        player.original.remove();
         await player.switchEpisode(next.href);
         assert.deepEqual(requests, [next.pathname, '/api/player']);
         assert.deepEqual(player.navigations, challenged ? [next.href] : []);
@@ -625,23 +701,55 @@ test('preloads once, keeps the old frame visible until playback starts, then reu
     assert.equal(staged.hasAttribute('aria-hidden'), false);
 });
 
-test('TV prepares the next episode once and creates its player only when switching', async () => {
+test('TV autoplays the staged player in place after its first decoded frame', async () => {
     const player = fixture({ tv: true, tvDialog: true });
     player.send(player.original, { preloadNext: true });
     player.send(player.original, { preloadNext: true });
     await flush();
 
     assert.equal(player.requests(), 1);
-    assert.deepEqual(player.container.childNodes, [player.original]);
+    const staged = player.container.childNodes[1];
+    assert.equal(staged.classes.has(hidden), true);
+    assert.equal(new URL(staged.src).search, '?tm_rido_preload=1');
+    assert.deepEqual(staged.messages, []);
     assert.equal(player.location.href, start);
 
-    await player.switchEpisode(next.href);
+    const switching = player.switchEpisode(next.href);
+    await flush();
+    assert.equal(player.original.messages.at(-1).data.handoff, true);
+    assert.equal(staged.messages[0].data.resume, true);
+    assert.deepEqual(player.covers, [650]);
+    player.send(staged, { playbackStarted: true });
+    player.send(staged, { frameReady: true }, 'https://ridorapid.closeload.top');
+    await flush();
+    assert.deepEqual(player.container.childNodes, [player.original, staged]);
+    assert.deepEqual(player.reveals, []);
+    player.send(staged, { frameReady: true });
+    await switching;
     assert.equal(player.requests(), 1);
     assert.equal(player.location.href, start);
     assert.equal(player.watchHistory()[0].url, next.pathname);
-    assert.equal(player.container.childNodes.length, 1);
-    assert.notEqual(player.container.childNodes[0], player.original);
-    assert.equal(new URL(player.container.childNodes[0].src).search, '?tm_rido_resume=1');
+    assert.deepEqual(player.container.childNodes, [staged]);
+    assert.equal(staged.classes.has(hidden), false);
+    assert.deepEqual(player.reveals, [player.playerWrapper()]);
+    assert.deepEqual(player.startupTimeouts, []);
+});
+
+test('TV discards an unavailable staged player and keeps the cover until cold playback has a frame', async () => {
+    const player = fixture({ tv: true, tvDialog: true });
+    player.send(player.original, { preloadNext: true });
+    await flush();
+    const staged = player.container.childNodes[1];
+    const switching = player.switchEpisode(next.href);
+    await flush();
+    player.send(staged, { videoUnavailable: true });
+    await switching;
+    const [replacement] = player.container.childNodes;
+    assert.notEqual(replacement, staged);
+    assert.equal(new URL(replacement.src).search, '?tm_rido_resume=1');
+    assert.deepEqual(player.reveals, []);
+    player.send(replacement, { frameReady: true });
+    assert.equal(player.reveals.length, 1);
 });
 
 test('finds the active player frame on both movie and episode pages', () => {
@@ -834,14 +942,14 @@ test('seek markers show the skip ranges and end the Outro before any post-credit
     assert.deepEqual(slider.childNodes, [knob]);
 });
 
-function embeddedPlayback({ staged = false, tv = false, indexedDB, video, timers = {} } = {}) {
+function embeddedPlayback({ staged = false, resumed = false, frameName = '', tv = false, indexedDB, video, timers = {} } = {}) {
     const bootstrap = source.indexOf("     if (['https://ridomovie.to', 'https://www.ridomovie.to'].includes(location.origin)) {");
     assert.ok(bootstrap > 0, 'Expected provider bootstrap');
     const player = { setup: config => config };
-    const window = Object.assign(new EventTarget(), { jwplayer: () => player, Object, Reflect, Proxy, ArrayBuffer });
+    const window = Object.assign(new EventTarget(), { jwplayer: () => player, Object, Reflect, Proxy, ArrayBuffer, name: frameName });
     const document = Object.assign(new EventTarget(), { querySelector: () => video });
     const script = source.slice(0, bootstrap) + '     preparePlayerBuffer();\n })();';
-    const location = new URL('/second' + (staged ? '?tm_rido_preload=1' : ''), origin);
+    const location = new URL('/second' + (staged ? '?tm_rido_preload=1' : resumed ? '?tm_rido_resume=1' : ''), origin);
     const context = { window, location, document, URL, Symbol, AbortController, performance, indexedDB, ...timers,
         crypto: { randomUUID: () => 'cache-test' } };
     if (tv) context.tvActivatedClick = () => false;
@@ -858,7 +966,23 @@ test('the embed preloads media without autostarting', () => {
     }
 });
 
-test('TV VOD buffers two minutes and defers the larger target for staged episodes', () => {
+test('the TV embed starts an activated video at the saved time with its original media sources and tracks', () => {
+    const options = { autostart: false, sources: [{ file: '/video.m3u8' }], tracks: [{ kind: 'captions', file: '/captions.vtt' }] };
+    const frameName = 'rido-tv-start-720.01';
+    const tv = embeddedPlayback({ tv: true, resumed: true, frameName });
+    const { playlist, autostart } = tv.setup(options);
+    assert.equal(autostart, true);
+    assert.equal(playlist[0].starttime, 720.01);
+    assert.equal(playlist[0].sources, options.sources);
+    assert.equal(playlist[0].tracks, options.tracks);
+    assert.equal(tv.window.name, '');
+    assert.equal(options.playlist, undefined);
+    assert.equal(embeddedPlayback({ tv: true, staged: true, frameName }).setup(options).autostart, false);
+    assert.equal(embeddedPlayback({ tv: true, resumed: true, frameName: 'rido-tv-start-Infinity' }).setup(options).playlist, undefined);
+    assert.equal(embeddedPlayback({ resumed: true, frameName }).setup(options).autostart, false);
+});
+
+test('TV VOD buffers two minutes without opening disk storage during startup', () => {
     const url = origin + '/test-video.m3u8';
     const playlist = '#EXTM3U\n#EXTINF:5,\nsegment.ts\n#EXT-X-ENDLIST';
     class Loader {
@@ -875,21 +999,23 @@ test('TV VOD buffers two minutes and defers the larger target for staged episode
         new config.pLoader(config).load({ type: 'manifest', url }, {}, { onSuccess: response => { returned = response.data; } });
         assert.equal(returned, playlist);
         if (staged) {
-            assert.equal(config.maxMaxBufferLength, 90);
+            assert.equal(config.maxBufferLength, 8);
+            assert.equal(config.maxMaxBufferLength, 8);
+            new config.fLoader(config);
             document.matches = selector => selector.includes('.jwplayer');
             document.dispatchEvent(new Event('playing'));
         }
         assert.equal(config.maxBufferLength, 120);
         assert.equal(config.maxMaxBufferLength, 120);
         assert.equal(config.backBufferLength, 15);
-        config.maxMaxBufferLength = 90;
+        config.maxMaxBufferLength = staged ? 8 : 90;
         new config.fLoader(config);
         assert.equal(config.maxMaxBufferLength, 120);
-        assert.equal(diskOpens, staged ? 0 : 1);
+        assert.equal(diskOpens, 0);
     }
 });
 
-test('TV disk caching yields to playback and stops at the byte cap', async () => {
+test('TV fills the disk cache only while paused and stops at the byte cap', async () => {
     const rows = new Map();
     const db = {
         close() {},
@@ -911,7 +1037,7 @@ test('TV disk caching yields to playback and stops at the byte cap', async () =>
     } };
     const timers = new Map();
     const video = {
-        currentTime: 0, duration: 350, paused: false, seeking: false, closest: () => null,
+        currentTime: 0, duration: 350, paused: false, seeking: false, readyState: 4, closest: () => null,
         buffered: { length: 1, start: () => 0, end: () => 60 }
     };
     const player = embeddedPlayback({ tv: true, indexedDB, video, timers: {
@@ -926,17 +1052,20 @@ test('TV disk caching yields to playback and stops at the byte cap', async () =>
         '#EXT-X-ENDLIST'].join('\n');
     const requests = [];
     const payload = new ArrayBuffer(48 * 1024 * 1024);
+    let completePrefetch;
     class Loader {
         stats = { loading: { start: 0, first: 1, end: 2 } };
         load(context, _policy, callbacks) {
             if (context.url !== playlistUrl) requests.push(context.url);
-            callbacks.onSuccess({ data: context.url === playlistUrl ? playlist : payload, url: context.url }, this.stats);
+            const respond = () => callbacks.onSuccess({ data: context.url === playlistUrl ? playlist : payload, url: context.url }, this.stats);
+            if (context.url === segmentUrl(12) && !completePrefetch) completePrefetch = respond;
+            else respond();
         }
         destroy() {}
     }
     const config = player.setup({ hlsjsConfig: { loader: Loader, backBufferLength: 30 } }).hlsjsConfig;
     new config.pLoader(config).load({ type: 'manifest', url: playlistUrl }, {}, { onSuccess() {} });
-    const progress = () => player.document.dispatchEvent(Object.defineProperty(new Event('timeupdate'), 'target', { value: video }));
+    const emit = type => player.document.dispatchEvent(Object.defineProperty(new Event(type), 'target', { value: video }));
     const loadFragment = index => new Promise(resolve => {
         new config.fLoader(config).load({ url: segmentUrl(index), responseType: 'arraybuffer', frag: { type: 'main', sn: index } },
             {}, { onSuccess: resolve });
@@ -950,19 +1079,37 @@ test('TV disk caching yields to playback and stops at the byte cap', async () =>
     };
     await loadFragment(0);
     await flush();
-    await tick();
+    assert.equal(timers.size, 0);
     assert.deepEqual(requests, [segmentUrl(0)]);
     assert.equal(rows.size, 0);
 
+    video.paused = true;
+    emit('pause');
+    await flush();
+    await tick();
+    assert.deepEqual(requests, [segmentUrl(0)]);
+
     video.buffered.end = () => 100;
-    progress();
+    emit('timeupdate');
     await tick();
     await tick();
+    assert.equal(rows.size, 1);
+
+    video.paused = false;
+    emit('play');
+    completePrefetch();
     await tick();
     assert.deepEqual(requests, [segmentUrl(0), segmentUrl(11), segmentUrl(12)]);
-    assert.equal(rows.size, 2);
+    assert.equal(rows.size, 1);
     assert.equal((await loadFragment(11)).data, payload);
     assert.equal(requests.length, 3);
+
+    video.paused = true;
+    emit('pause');
+    await tick();
+    await tick();
+    assert.deepEqual(requests, [segmentUrl(0), segmentUrl(11), segmentUrl(12), segmentUrl(12)]);
+    assert.equal(rows.size, 2);
 
     player.window.dispatchEvent(new Event('pagehide'));
     await flush();

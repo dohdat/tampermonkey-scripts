@@ -70,12 +70,14 @@ const tvPlaybackTransition = (() => {
     const cleanupMs = 850;
     const exitFallbackMs = 480;
     const minimumArtworkWidth = 960;
+    const decodedFrameCheckMs = 150;
     const closingClass = 'rido-tv-player-dialog--closing';
     let cover;
 
     function cancel(wrapper) {
         if (!cover || (wrapper && wrapper !== cover.wrapper)) return;
         clearTimeout(cover.timer);
+        clearTimeout(cover.delay);
         cover.artworkEvents?.abort();
         if (cover.retry) cover.retry.onclick = null;
         cover.element.remove();
@@ -84,6 +86,10 @@ const tvPlaybackTransition = (() => {
 
     function reveal(wrapper) {
         if (!cover || wrapper !== cover.wrapper || cover.revealing || cover.retry) return;
+        if (cover.element.hidden) {
+            cancel(wrapper);
+            return;
+        }
         cover.revealing = true;
         clearTimeout(cover.timer);
         cover.element.classList.add('rido-tv-playback-cover--revealing');
@@ -94,7 +100,10 @@ const tvPlaybackTransition = (() => {
         if (cover?.wrapper !== wrapper) return;
         cover.title.textContent = title;
         cover.detail.textContent = detail;
-        if (artwork && cover.artwork?.src !== artwork) setArtwork(cover, artwork);
+        if (artwork && cover.artwork?.src !== artwork) {
+            if (cover.element.hidden) cover.artworkUrl = artwork;
+            else setArtwork(cover, artwork);
+        }
     }
 
     function setArtwork(current, url) {
@@ -132,7 +141,7 @@ const tvPlaybackTransition = (() => {
         return node;
     }
 
-    function start(wrapper, metadata) {
+    function start(wrapper, metadata, delay = 0) {
         cancel();
         const element = part('div', 'cover');
         const info = part('div', 'info');
@@ -143,9 +152,22 @@ const tvPlaybackTransition = (() => {
         status.textContent = 'Loading video…';
         info.append(title, detail, status);
         element.append(info);
+        if (delay > 0) element.hidden = true;
         wrapper.append(element);
         cover = { wrapper, element, title, detail, status };
+        if (delay > 0) cover.delay = setTimeout(() => show(wrapper), delay);
         setTitle(wrapper, metadata);
+    }
+
+    function show(wrapper) {
+        if (cover?.wrapper !== wrapper || !cover.element.hidden) return;
+        clearTimeout(cover.delay);
+        cover.delay = undefined;
+        cover.element.hidden = false;
+        if (cover.artworkUrl) {
+            setArtwork(cover, cover.artworkUrl);
+            cover.artworkUrl = undefined;
+        }
     }
 
     function waitForFrame(wrapper, onTimeout) {
@@ -169,21 +191,27 @@ const tvPlaybackTransition = (() => {
 
     function afterFirstFrame(video, signal, report) {
         if (signal.aborted) return;
-        if (!video.requestVideoFrameCallback) {
-            report();
-            return;
-        }
-        const frame = video.requestVideoFrameCallback(finish);
-        const timeout = setTimeout(finish, 500);
+        const frame = video.requestVideoFrameCallback?.(finish);
+        let timeout = setTimeout(checkDecodedFrame, decodedFrameCheckMs);
         signal.addEventListener('abort', cleanup, { once: true });
+
+        function checkDecodedFrame() {
+            if (!video.isConnected || signal.aborted) return cleanup();
+            const quality = video.getVideoPlaybackQuality?.();
+            const decoded = quality ? quality.totalVideoFrames > quality.droppedVideoFrames : video.currentTime > 0;
+            if (decoded && !video.seeking && video.readyState >= 2) finish();
+            else timeout = setTimeout(checkDecodedFrame, decodedFrameCheckMs);
+        }
 
         function cleanup() {
             clearTimeout(timeout);
-            video.cancelVideoFrameCallback(frame);
+            if (frame !== undefined) video.cancelVideoFrameCallback(frame);
             signal.removeEventListener('abort', cleanup);
         }
 
         function finish() {
+            if (!video.isConnected || signal.aborted) return cleanup();
+            if (video.seeking || video.readyState < 2) return;
             cleanup();
             report();
         }
@@ -218,7 +246,7 @@ const tvPlaybackTransition = (() => {
         }
     }
 
-    return { start, setTitle, waitForFrame, reveal, cancel, afterFirstFrame, dismiss, fail };
+    return { start, show, setTitle, waitForFrame, reveal, cancel, afterFirstFrame, dismiss, fail };
 })();
 
 function installTvIntroBridge(bridge) {
@@ -272,7 +300,7 @@ function installTvIntroBridge(bridge) {
         window.ridoTvPlayerAudio, typeof tvWatchCapability === 'string' ? tvWatchCapability : '',
         tvActivatedClick, lifetime.signal) : null;
     const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    const buttons = '[role="button"], [data-action], #player-cover, .jw-display-icon-display';
+    const buttons = '[role="button"], [data-action], #player-cover';
     const focusable = 'a[href], button, input:not([type="hidden"]), select, textarea, ' + buttons +
         ', [tabindex]:not([tabindex="-1"]), #player-container iframe, .tm-rido-mobile-player-container iframe';
     const messageType = 'rido-tv-controls';
@@ -311,7 +339,7 @@ function installTvIntroBridge(bridge) {
 
     function visibleBounds(element) {
         if (element.matches(':disabled, [aria-disabled="true"], .tm-rido-preloaded-frame') ||
-            element.closest('[hidden], [inert], [aria-hidden="true"]')) return null;
+            element.closest('[hidden], [inert], [aria-hidden="true"], .jw-display-icon-container')) return null;
         const bounds = element.getBoundingClientRect();
         if (!bounds.width || !bounds.height || getComputedStyle(element).visibility !== 'visible') return null;
         return bounds;
@@ -348,7 +376,7 @@ function installTvIntroBridge(bridge) {
 
     function initialControl(scope, candidates) {
         const preferred = scope.querySelectorAll(embedded
-            ? '.jw-display-icon-display, .jw-icon-playback'
+            ? '.jw-icon-playback'
             : '[data-rido-tv-entry], #player-cover[data-action], .tm-card[href]');
         return [...preferred].find(element => candidates.some(candidate => candidate.element === element)) ||
             candidates.find(({ bounds }) => bounds.bottom > 0 && bounds.top < innerHeight)?.element;

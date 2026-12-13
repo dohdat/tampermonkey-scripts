@@ -266,7 +266,14 @@
 }
 
 .jwplayer .jw-display-icon-display .jw-svg-icon { width: 48%; height: 48%; }
-.jwplayer.rido-tv-player-managed.jw-state-paused:not(.jw-flag-ads) .jw-display-icon-container { visibility: hidden !important; }
+.jwplayer:not(.rido-tv-remote) .jw-display-icon-container { visibility: hidden !important; }
+.jwplayer:not(.jw-state-buffering) .jw-display-icon-display,
+.jwplayer .jw-display-icon-display .jw-svg-icon:not(.jw-svg-icon-buffer) { display: none !important; }
+.jwplayer .jw-display-icon-display { pointer-events: none !important; }
+
+.jwplayer.rido-tv-handoff :is(.jw-preview, .jw-controls, .tm-rido-next-up) {
+    visibility: hidden !important;
+}
 
 .jwplayer .rido-tv-seek-feedback {
     position: absolute;

@@ -16,8 +16,8 @@ android {
         applicationId 'io.github.dohdat.ridotv'
         minSdk 26
         targetSdk 35
-        versionCode 67
-        versionName '1.5.45'
+        versionCode 72
+        versionName '1.5.50'
     }
 
     compileOptions {

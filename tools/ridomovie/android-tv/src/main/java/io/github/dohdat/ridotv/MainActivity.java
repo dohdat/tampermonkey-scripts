@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
     private IntroBridge introBridge;
     private WatchSyncBridge watchSyncBridge;
     private NativeMoviePlayback nativeMovie;
+    private SiteVerificationBridge siteVerification;
     private ScriptHandler documentScript;
     private CatalogTransition catalogTransition;
 
@@ -126,9 +127,11 @@ public final class MainActivity extends Activity {
         watchSyncBridge = new WatchSyncBridge(this);
         PlayerAudioPreferences audioPreferences = new PlayerAudioPreferences(this, watchSyncBridge.capability());
         nativeMovie = new NativeMoviePlayback(this, root, watchSyncBridge.capability(), audioPreferences);
+        siteVerification = new SiteVerificationBridge(root, watchSyncBridge.capability());
         WebViewCompat.addWebMessageListener(browser, IntroBridge.NAME, WebPolicy.SITE_ORIGINS, introBridge);
         WebViewCompat.addWebMessageListener(browser, WatchSyncBridge.NAME, WebPolicy.SITE_ORIGINS, watchSyncBridge);
         WebViewCompat.addWebMessageListener(browser, NativeMoviePlayback.NAME, WebPolicy.SITE_ORIGINS, nativeMovie);
+        WebViewCompat.addWebMessageListener(browser, SiteVerificationBridge.NAME, WebPolicy.SITE_ORIGINS, siteVerification);
         WebViewCompat.addWebMessageListener(browser, PlayerAudioPreferences.NAME, WebPolicy.SCRIPT_ORIGINS, audioPreferences);
         WebViewCompat.addWebMessageListener(browser, CatalogTransition.READY_BRIDGE, WebPolicy.SITE_ORIGINS,
                 (view, message, sourceOrigin, isMainFrame, reply) -> {
@@ -200,6 +203,7 @@ public final class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
             if (!WebPolicy.allowsPage(url, true) || !acceptsPageStart(url)) return;
+            siteVerification.cancel();
             activePageUrl = url;
             pageLoading = true;
             clearError();
@@ -288,6 +292,7 @@ public final class MainActivity extends Activity {
         closeFullscreen();
         clearFullscreenExitCover();
         if (catalogTransition != null) catalogTransition.cancel();
+        if (siteVerification != null) siteVerification.cancel();
         if (errorPanel == null) {
             errorPanel = new LinearLayout(this);
             errorPanel.setOrientation(LinearLayout.VERTICAL);
@@ -517,6 +522,7 @@ public final class MainActivity extends Activity {
         clearFullscreenExitCover();
         if (catalogTransition != null) catalogTransition.cancel();
         if (retry != null) retry.setOnClickListener(null);
+        if (siteVerification != null) siteVerification.cancel();
         if (documentScript != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             documentScript.remove();
         }
@@ -525,6 +531,7 @@ public final class MainActivity extends Activity {
                 WebViewCompat.removeWebMessageListener(browser, IntroBridge.NAME);
                 WebViewCompat.removeWebMessageListener(browser, WatchSyncBridge.NAME);
                 WebViewCompat.removeWebMessageListener(browser, NativeMoviePlayback.NAME);
+                WebViewCompat.removeWebMessageListener(browser, SiteVerificationBridge.NAME);
                 WebViewCompat.removeWebMessageListener(browser, CatalogTransition.READY_BRIDGE);
             }
             introBridge.close();

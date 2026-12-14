@@ -10,7 +10,7 @@ final class CatalogTransition {
     static final String READY_BRIDGE = "ridoTvCatalogReady";
     private static final int SHOW_DELAY_MS = 180;
     private static final int DRAW_CALLBACK_FALLBACK_MS = 160;
-    private static final int FADE_OUT_MS = 120;
+    private static final int FADE_OUT_MS = 180;
     private static final int MAX_PROGRESS_BEFORE_DRAW = 94;
 
     private final View cover;
@@ -41,8 +41,6 @@ final class CatalogTransition {
     void begin(String url) {
         if (url != null && url.equals(pendingUrl)) return;
         WebPolicy.CatalogTab tab = WebPolicy.catalogTab(url);
-        boolean keepSkeleton = isLoading() && cover.getVisibility() == View.VISIBLE
-                && tabSkeleton.getVisibility() == View.VISIBLE;
         cancel();
         if (tab == null) return;
         pendingUrl = url;
@@ -53,19 +51,14 @@ final class CatalogTransition {
         splashContent.setVisibility(startup ? View.VISIBLE : View.GONE);
         tabSkeleton.setVisibility(startup ? View.GONE : View.VISIBLE);
         if (startup) {
-            title.setText(switch (tab) {
-                case HOME -> R.string.catalog_home;
-                case MOVIES -> R.string.catalog_movies;
-                case SERIES -> R.string.catalog_tv_shows;
-                case CHANNELS -> R.string.catalog_channels;
-            });
+            title.setText(CatalogSkeletonView.titleFor(tab));
             splashProgress.setProgress(0, false);
         } else {
             tabSkeleton.showTab(tab);
         }
         cover.setAlpha(1f);
-        if (keepSkeleton) showCover.run();
-        else cover.postDelayed(showCover, SHOW_DELAY_MS);
+        if (startup) cover.postDelayed(showCover, SHOW_DELAY_MS);
+        else showCover.run();
     }
 
     boolean isLoading() {

@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.61
+ // @version      5.62
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -882,9 +882,15 @@
      const HK = 'tm_rido_continue_watching_v1';
      const FK = 'tm_rido_favorites_v1';
      const RK = 'tm_rido_resume_playback_v1';
-     const TV_SITE_VERIFICATION = 'tm_rido_site_verification_v1';
-     const TV_VERIFICATION_RETRY_DELAYS_MS = [1200, 2500];
-     const TV_VERIFICATION_STATUS = 'Checking verification…';
+     const TV_PLAYBACK_STATUS = {
+         episode: 'Finding your episode…',
+         server: 'Finding a video server…',
+         verification: 'Checking verification…',
+         retry: 'Retrying your title…',
+         connecting: 'Connecting to the video server…',
+         preparing: 'Preparing the stream…',
+         starting: 'Waiting for the first frame…'
+     };
      const RESUME_WINDOW_MS = 30000;
      const HOME = /^\/(?:home-rd1|home|rd1)?\/?$/i;
      // Some RidoMovie episodes include a routing suffix, e.g. episode-2-rd3.
@@ -973,7 +979,12 @@
          next: { label: 'Next episode', icon: 'M19 4h3v16h-3z M2 4l14 8-14 8z' }
      };
 
-     class SiteVerificationRequired extends Error {}
+     class SiteVerificationRequired extends Error {
+         constructor(url) {
+             super('RidoMovie requested browser verification');
+             this.url = url;
+         }
+     }
 
      if (!isEmbeddedPlayer && window.parent !== window && window.name === SEASON_LOOKUP_FRAME) return;
      let embeddedResumeStarted = false;
@@ -2969,7 +2980,7 @@
                  signal: AbortSignal.any([signal, AbortSignal.timeout(PLAYER_API_TIMEOUT_MS)]),
                  headers: { Accept: 'application/json' }
              });
-             checkSiteVerification(response);
+             checkSiteVerification(response, endpoint.href);
              if (!response.ok) throw new Error('Player request returned ' + response.status);
              const { ok, servers, default: preferred } = await response.json();
              const entries = ok === true && Array.isArray(servers) ? servers : [];
@@ -3209,7 +3220,7 @@
              signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
              headers: { Accept: 'text/html' }
          });
-         checkSiteVerification(response);
+         checkSiteVerification(response, url);
          if (!response.ok) throw new Error('Episode page returned ' + response.status);
          const pageUrl = new URL(response.url || url);
          const expected = fromLink(url);
@@ -3222,47 +3233,23 @@
          return { page, pageUrl, actual };
      }
 
-     function checkSiteVerification(response) {
+     function checkSiteVerification(response, url) {
          if (isTvApp && response.headers?.get('cf-mitigated') === 'challenge') {
-             throw new SiteVerificationRequired('RidoMovie requested browser verification');
+             throw new SiteVerificationRequired(url);
          }
      }
 
-     async function retrySiteVerification(prepare, signal, onRetry) {
-         for (const delay of TV_VERIFICATION_RETRY_DELAYS_MS) {
-             try {
-                 return await prepare();
-             } catch (error) {
-                 if (!(error instanceof SiteVerificationRequired) || signal.aborted) throw error;
-             }
-             onRetry();
-             await new Promise(resolve => {
-                 const timer = setTimeout(finish, delay);
-                 signal.addEventListener('abort', finish, { once: true });
-
-                 function finish() {
-                     clearTimeout(timer);
-                     signal.removeEventListener('abort', finish);
-                     resolve();
-                 }
-             });
+     async function retrySiteVerification(prepare, signal, onCheck, onRetry) {
+         try {
+             return await prepare();
+         } catch (error) {
+             if (!(error instanceof SiteVerificationRequired) || signal.aborted) throw error;
+             onCheck();
+             if (typeof tvVerifySite === 'function') await tvVerifySite(error.url, signal);
              signal.throwIfAborted();
          }
+         onRetry();
          return prepare();
-     }
-
-     function openSiteVerification(url) {
-         const target = siteUrl(url);
-         if (!target || !parse(target.pathname)) return false;
-         try {
-             const now = Date.now();
-             if (now - Number(sessionStorage.getItem(TV_SITE_VERIFICATION)) < RESUME_WINDOW_MS) return false;
-             sessionStorage.setItem(TV_SITE_VERIFICATION, String(now));
-             sessionStorage.setItem(RK, JSON.stringify({ path: target.pathname, requestedAt: now, siteVerification: true }));
-         } catch { return false; }
-         // The website's verification page needs a top-level document to complete its check.
-         location.assign(target.href);
-         return true;
      }
 
      async function tvSeriesPlaybackUrl(url, info, signal) {
@@ -3291,8 +3278,9 @@
          throw new Error('No playable episode listed');
      }
 
-     async function prepareEpisode(url, currentFrame, mobile, signal, source) {
+     async function prepareEpisode(url, currentFrame, mobile, signal, source, onPageReady) {
          const { page, pageUrl, actual } = source || await fetchEpisodePage(url, signal);
+         onPageReady?.();
          const frames = await loadEpisodeFrames(page, pageUrl, signal);
          const currentOrigin = currentFrame && new URL(currentFrame.src).origin;
          const selected = source?.serverIndex === undefined ?
@@ -3443,6 +3431,12 @@
          function retryTvPlayback() {
              switchEpisode(playbackUrl);
          }
+         function showServerStatus() {
+             tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.server);
+         }
+         function showRetryStatus() {
+             tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.retry);
+         }
          async function preparePlayback() {
              if (warm && !verificationPending) {
                  try {
@@ -3460,14 +3454,18 @@
                      if (error instanceof SiteVerificationRequired || !alreadyPreloading || !canSwitch()) throw error;
                  }
              }
-             if (isTvApp && launch && !currentFrame) playbackUrl = await tvStartupUrl(playbackUrl, request.signal);
-             return prepareEpisode(playbackUrl, currentFrame, mobile, request.signal, source);
+             if (isTvApp && launch && !currentFrame) {
+                 const info = fromLink(playbackUrl);
+                 if (info?.type === 'tv' && !info.episode) tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.episode);
+                 playbackUrl = await tvStartupUrl(playbackUrl, request.signal);
+             }
+             return prepareEpisode(playbackUrl, currentFrame, mobile, request.signal, source, isTvApp ? showServerStatus : undefined);
          }
          let verificationPending = false;
          function showVerificationStatus() {
              if (verificationPending) return;
              verificationPending = true;
-             tvPlaybackTransition.setStatus(wrapper, TV_VERIFICATION_STATUS);
+             tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.verification, true);
          }
          try {
              if (isTvApp) {
@@ -3479,7 +3477,7 @@
                      warmStartup || pending?.frame?.isConnected ? TV_WARM_COVER_DELAY_MS : 0);
              }
              if (!playerContainer(wrapper)) throw new Error('Episode player missing');
-             const episode = isTvApp ? await retrySiteVerification(preparePlayback, request.signal, showVerificationStatus) :
+             const episode = isTvApp ? await retrySiteVerification(preparePlayback, request.signal, showVerificationStatus, showRetryStatus) :
                  await preparePlayback();
              const { page, pageUrl, actual, frames } = episode;
              await fullscreen;
@@ -3489,7 +3487,6 @@
              const selected = pending?.unavailable || warm?.unavailable ?
                  frames.find(frame => frame !== episode.selected) || episode.selected : episode.selected;
              const warmFrameReady = isTvApp && pending?.frameReady === true && pending.frame?.isConnected;
-             if (verificationPending) tvPlaybackTransition.setStatus(wrapper);
              if (isTvApp && !warmFrameReady && !warmStartup) tvPlaybackTransition.show(wrapper);
              const media = mediaIdentity(page, actual, selected.url);
              function showEpisodePlayer() {
@@ -3529,9 +3526,8 @@
              if (isTvApp && launch) {
                  if (currentFrame) window.dispatchEvent(new Event('rido-tv-pause'));
                  const verification = error instanceof SiteVerificationRequired;
-                 if (verification && openSiteVerification(playbackUrl)) return;
                  tvPlaybackTransition.fail(wrapper, tvPlaybackMetadata(fallback, source?.page, source?.pageUrl, artworkHint),
-                     retryTvPlayback, verification ? 'Verification is taking longer than expected' : undefined);
+                     retryTvPlayback, verification ? 'Site verification didn’t finish' : undefined);
                  return;
              }
              if (fallback?.type === 'movie' || fallback?.episode) requestResumePlayback(fallback.url);
@@ -3545,6 +3541,7 @@
 
      function waitForTvPlayback(launch, frame, metadata, retry) {
          launch.waitingVideo = { frame, fail };
+         tvPlaybackTransition.setStatus(launch.wrapper, TV_PLAYBACK_STATUS.connecting);
          tvPlaybackTransition.waitForFrame(launch.wrapper, fail);
 
          function fail(message) {
@@ -3681,8 +3678,14 @@
          }
          const { direction, fullscreen, ready, automatic, playbackStarted, frameReady, preloadNext } = event.data;
          if (ready === true) {
+             if (isTvApp && mobilePlayer.waitingVideo?.frame === iframe) {
+                 tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.preparing);
+             }
              refreshEpisodeNavigation();
          } else if (playbackStarted === true) {
+             if (isTvApp && mobilePlayer.waitingVideo?.frame === iframe) {
+                 tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.starting);
+             }
              if (firefoxAndroid) restorePlayerLandscape();
          } else if (isTvApp && frameReady === true) {
              revealTvPlayback(iframe);
@@ -3903,24 +3906,10 @@
 
      function tryResumePlayback() {
          const resume = pendingResume();
-         if (!resume) return false;
-         if (isTvApp && resume.siteVerification && HOME.test(location.pathname) && !mobilePlayer && !episodeRequest &&
-             document.referrer && siteUrl(document.referrer) &&
-             $('.menu-search #menuSearchInput, .movies-section, .episodes-section, .highlights-section')) {
-             const target = siteUrl(resume.path);
-             if (target && parse(target.pathname)) {
-                 stopResumePlayback(true);
-                 openMobilePlayer(target, null);
-                 return true;
-             }
-         }
-         if (location.pathname !== resume.path) return false;
+         if (!resume || location.pathname !== resume.path) return false;
          const control = playControl();
          if (isTvApp) {
-             const info = parse();
-             if (resume.siteVerification && info?.type === 'tv' && !info.episode && $(SEASON_SECTION)) {
-                 openMobilePlayer(new URL(location.href), null);
-             } else if (!control || !openTvPagePlayer(control)) return false;
+             if (!control || !openTvPagePlayer(control)) return false;
              stopResumePlayback(true);
              return true;
          }
@@ -4353,10 +4342,7 @@
          }
          styles();
          refreshEpisodeNavigation();
-         if (HOME.test(path)) {
-             render();
-             if (isTvApp) armResumePlayback();
-         }
+         if (HOME.test(path)) render();
          else { track(); setupButton(); armResumePlayback(); }
      }
 

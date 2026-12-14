@@ -3,6 +3,7 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
     const featuredLimit = 9;
     const homeUrl = '/home-rd1';
     const featuredPageLimit = 512_000;
+    const artworkPending = 'data-rido-tv-artwork-pending';
     const artworkVariant = {
         'poster-list': 'poster-detail',
         'backdrop-episode': 'backdrop-player-mobile'
@@ -40,13 +41,27 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         image.loading = 'lazy';
         image.decoding = 'async';
         image.dataset.testSkedpal ||= 'rido-tv-catalog-artwork';
+        image.setAttribute(artworkPending, '');
         if (nearbyArtwork) nearbyArtwork.observe(image);
-        else applyArtwork(image, variant);
+        else applyArtwork(image, variant, variant.improved);
     }
 
-    function applyArtwork(image, variant) {
-        if (image.hasAttribute('data-src')) image.setAttribute('data-src', variant.improved);
-        image.src = variant.improved;
+    function applyArtwork(image, variant, source) {
+        variant.requested = source;
+        if (image.hasAttribute('data-src')) image.setAttribute('data-src', source);
+        image.src = source;
+        showLoadedArtwork(image, variant);
+    }
+
+    function showLoadedArtwork(image, variant) {
+        if (image.complete && image.naturalWidth && image.currentSrc === variant.requested) {
+            image.removeAttribute(artworkPending);
+        }
+    }
+
+    function onArtworkLoad({ target: image }) {
+        const variant = upgrades.get(image);
+        if (variant) showLoadedArtwork(image, variant);
     }
 
     function onArtworkNearViewport(entries, observer) {
@@ -55,10 +70,11 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
             if (!target.isConnected) {
                 observer.unobserve(target);
                 upgrades.delete(target);
+                target.removeAttribute(artworkPending);
             } else if (isIntersecting) {
                 observer.unobserve(target);
                 const variant = upgrades.get(target);
-                if (variant) applyArtwork(target, variant);
+                if (variant) applyArtwork(target, variant, variant.improved);
             }
         }
     }
@@ -66,14 +82,15 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
     function onArtworkError(event) {
         const image = event.target;
         const variant = upgrades.get(image);
-        if (!variant || image.src !== variant.improved) return;
+        if (!variant || image.src !== variant.requested) return;
+        if (variant.requested === variant.original) {
+            image.removeAttribute(artworkPending);
+            return;
+        }
         event.stopImmediatePropagation();
-        const fallback = variant.fallback;
-        const source = fallback || variant.original;
-        variant.improved = fallback;
+        const source = variant.fallback || variant.original;
         variant.fallback = undefined;
-        if (image.hasAttribute('data-src')) image.setAttribute('data-src', source);
-        image.src = source;
+        applyArtwork(image, variant, source);
     }
 
     function featuredItem(href, source, title, rating) {
@@ -172,6 +189,7 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         if (route === 'movies' && /^\/movies(?:-rd\d+)?\/?$/i.test(location.pathname)) loadFeatured(attach);
     }
 
+    document.addEventListener('load', onArtworkLoad, { ...events, capture: true });
     document.addEventListener('error', onArtworkError, { ...events, capture: true });
     events.signal.addEventListener('abort', function stopArtworkObservation() {
         nearbyArtwork?.disconnect();

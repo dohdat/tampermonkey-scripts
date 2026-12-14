@@ -1,25 +1,27 @@
 const tvSidebarFocusKey = 'rido_tv_sidebar_focus';
 const tvSidebarFocusMaxAgeMs = 15_000;
+const tvSidebarOpeningAttribute = 'data-rido-tv-tab-opening';
 
-function openTvSidebarTab(link) {
+function rememberTvSidebarFocus(link) {
     try {
         sessionStorage.setItem(tvSidebarFocusKey, JSON.stringify({ href: link.href, time: Date.now() }));
     } catch { /* The tab can still open when storage is unavailable. */ }
-    link.click();
 }
 
-function restoreTvSidebarFocus(rail, events) {
-    let stored;
+function hasTvSidebarFocusIntent() {
     try {
-        stored = sessionStorage.getItem(tvSidebarFocusKey);
-        if (!stored) return false;
-        sessionStorage.removeItem(tvSidebarFocusKey);
-        const selected = JSON.parse(stored);
-        if (selected?.href !== location.href || !Number.isFinite(selected.time) ||
-            Date.now() - selected.time > tvSidebarFocusMaxAgeMs) return false;
+        const selected = JSON.parse(sessionStorage.getItem(tvSidebarFocusKey) || 'null');
+        return selected?.href === location.href && Number.isFinite(selected.time) &&
+            Date.now() - selected.time <= tvSidebarFocusMaxAgeMs;
     } catch {
         return false;
     }
+}
+
+function restoreTvSidebarFocus(rail, events) {
+    const intended = hasTvSidebarFocusIntent();
+    try { sessionStorage.removeItem(tvSidebarFocusKey); } catch { /* Storage is optional. */ }
+    if (!intended) return false;
     const link = rail.querySelector('[aria-current="page"]');
     if (!link) return false;
     link.focus({ preventScroll: true });
@@ -46,6 +48,7 @@ function installTvSidebarNavigation(rail, links, events) {
     let prefetchTimer;
     let openTimer;
     let rules;
+    let openingLink;
 
     function cancelTimers() {
         clearTimeout(prefetchTimer);
@@ -86,7 +89,7 @@ function installTvSidebarNavigation(rail, links, events) {
         }
         openTimer = setTimeout(function openSelectedTab() {
             openTimer = undefined;
-            if (link.isConnected && !document.hidden && selectableLink(link)) openTvSidebarTab(link);
+            if (link.isConnected && !document.hidden && selectableLink(link)) link.click();
         }, openDelayMs);
     }
 
@@ -103,12 +106,34 @@ function installTvSidebarNavigation(rail, links, events) {
         if (document.hidden) clearSelection();
     }
 
+    function onTabClick(event) {
+        cancelTimers();
+        if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const link = selectableLink(event.target);
+        if (!link) return;
+        rememberTvSidebarFocus(link);
+        if (!link.href.includes('#') && link.href !== location.href.split('#')[0]) {
+            document.documentElement.setAttribute(tvSidebarOpeningAttribute, '');
+            openingLink?.removeAttribute(tvSidebarOpeningAttribute);
+            openingLink = link;
+            link.setAttribute(tvSidebarOpeningAttribute, '');
+        }
+    }
+
+    function onPageShow(event) {
+        if (!event.persisted) return;
+        document.documentElement.removeAttribute(tvSidebarOpeningAttribute);
+        openingLink?.removeAttribute(tvSidebarOpeningAttribute);
+        openingLink = undefined;
+    }
+
     rail.addEventListener('focusin', onLinkEnter, events);
     rail.addEventListener('focusout', onLinkLeave, events);
     rail.addEventListener('pointerover', onLinkEnter, events);
     rail.addEventListener('pointerout', onLinkLeave, events);
-    rail.addEventListener('click', cancelTimers, { ...events, capture: true });
+    rail.addEventListener('click', onTabClick, { ...events, capture: true });
     document.addEventListener('visibilitychange', onVisibilityChange, events);
     window.addEventListener('pagehide', clearSelection, events);
+    window.addEventListener('pageshow', onPageShow, events);
     events.signal.addEventListener('abort', clearSelection, { once: true });
 }

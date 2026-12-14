@@ -16,6 +16,24 @@ public class WebPolicyTest {
     }
 
     @Test
+    public void backgroundVerificationChecksSameOriginPlaybackRequests() {
+        String site = "https://ridomovie.to";
+        assertTrue(WebPolicy.acceptsVerificationTarget(site + "/movie/example-2026", site));
+        assertTrue(WebPolicy.acceptsVerificationTarget(site + "/tv/example/season-2/episode-3-rd3", site));
+        assertTrue(WebPolicy.acceptsVerificationTarget(site + "/api/player?episode=2", site));
+        assertFalse(WebPolicy.acceptsVerificationTarget(site + "/api/search", site));
+        assertFalse(WebPolicy.acceptsVerificationTarget(site + "/movie/example%2Fother", site));
+        assertFalse(WebPolicy.acceptsVerificationTarget(site + "/movie/example#id", site));
+        assertFalse(WebPolicy.acceptsVerificationTarget("https://www.ridomovie.to/movie/example", site));
+        assertFalse(WebPolicy.acceptsVerificationTarget("https://ridomovie.to.example.com/movie/example", site));
+        assertFalse(WebPolicy.acceptsVerificationTarget(site + "/movie/example", null));
+        assertTrue(WebPolicy.allowsVerificationResource(WebPolicy.HOME, true));
+        assertTrue(WebPolicy.allowsVerificationResource("https://challenges.cloudflare.com/script.js", false));
+        assertFalse(WebPolicy.allowsVerificationResource("https://challenges.cloudflare.com/script.js", true));
+        assertFalse(WebPolicy.allowsVerificationResource("http://challenges.cloudflare.com/script.js", false));
+    }
+
+    @Test
     public void siteAndPlayerHaveSeparateNavigationScopes() {
         assertTrue(WebPolicy.allowsPage("https://ridomovie.to/tv/test", true));
         assertTrue(WebPolicy.allowsPage("https://WWW.RIDOMOVIE.TO:443/", true));

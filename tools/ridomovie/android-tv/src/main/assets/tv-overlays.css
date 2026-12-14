@@ -205,6 +205,7 @@
     opacity: 0;
 }
 .rido-tv-playback-artwork--ready { opacity: 1; }
+.rido-tv-playback-artwork.rido-tv-playback-artwork--replace { transition: none; }
 .rido-tv-playback-cover::before {
     position: absolute;
     inset: 0;

@@ -1,6 +1,13 @@
 :root { --tv-header-height: clamp(58px, 11vh, 78px); }
 :root[data-rido-tv-loading] { background: #101115 !important; }
 :root[data-rido-tv-loading] > body { opacity: 0 !important; pointer-events: none !important; }
+:root[data-rido-tv-tab-opening] > .rido-tv-layout > :is(.rido-tv-main, .rido-tv-top-bar),
+:root[data-rido-tv-tab-opening] > .rido-tv-layout.rido-tv-main > :not(.rido-tv-rail) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+.rido-tv-loading-rail { pointer-events: none; }
 .rido-tv-layout :is([data-rido-tv-hide-cam], [data-rido-tv-hide-rating]) { display: none !important; }
 
 :root:has(> .rido-tv-layout) {
@@ -90,16 +97,19 @@
     text-decoration: none;
 }
 
-.rido-tv-rail .rido-tv-rail-item[aria-current="page"] {
+:where(:root:not([data-rido-tv-tab-opening])) .rido-tv-rail .rido-tv-rail-item[aria-current="page"],
+.rido-tv-rail .rido-tv-rail-item[data-rido-tv-tab-opening] {
     background: var(--tv-panel);
     color: var(--tv-text);
 }
 
-.rido-tv-rail .rido-tv-rail-item[aria-current="page"] .rido-tv-rail-icon {
+:where(:root:not([data-rido-tv-tab-opening])) .rido-tv-rail .rido-tv-rail-item[aria-current="page"] .rido-tv-rail-icon,
+.rido-tv-rail .rido-tv-rail-item[data-rido-tv-tab-opening] .rido-tv-rail-icon {
     color: var(--tv-brand-red);
 }
 
-.rido-tv-rail .rido-tv-rail-item:focus {
+.rido-tv-rail .rido-tv-rail-item:focus,
+.rido-tv-loading-rail[data-rido-tv-show-focus] .rido-tv-rail-item[aria-current="page"] {
     border-color: var(--tv-text);
     background: #2c303a;
     color: var(--tv-text);
@@ -385,6 +395,10 @@
 }
 
 .rido-tv-main :is(.movie-poster, .movie-poster img, .episode-card img) { border-radius: 8px; }
+.rido-tv-layout img[data-rido-tv-artwork-pending] { opacity: 0 !important; }
+.rido-tv-layout :is(.movie-poster, .episode-thumb, .rido-tv-feature-card):has(> img[data-rido-tv-artwork-pending]) {
+    background-color: var(--tv-panel);
+}
 .rido-tv-main [data-rido-tv-row="landscape"] .episode-card:not([data-rido-tv-hide-cam], [data-rido-tv-hide-rating]) {
     display: flex !important;
     flex-direction: column;

@@ -39,6 +39,7 @@
         ['list', 'My Favorites', '/home-rd1#tm-favorites']
     ];
     let rail;
+    let loadingRail;
     let catalogHeading;
     let catalog;
     let catalogObserver;
@@ -205,7 +206,11 @@
         main.toggleAttribute('data-rido-tv-favorites-open', favoritesOpen);
         const active = favoritesOpen ? 'list' : route;
         if (catalogHeading) catalogHeading.textContent = navigation.find(([tab]) => tab === active)?.[1] || '';
-        for (const item of rail.querySelectorAll('a[data-rido-tv-nav]')) {
+        markCurrentRailLink(rail, active);
+    }
+
+    function markCurrentRailLink(nav, active) {
+        for (const item of nav.children) {
             if (item.dataset.ridoTvNav === active) item.setAttribute('aria-current', 'page');
             else item.removeAttribute('aria-current');
         }
@@ -282,26 +287,29 @@
         return target;
     }
 
-    function buildRail(main) {
+    function makeRail(showSearch) {
         const nav = create('nav', 'rail');
         nav.setAttribute('aria-label', 'Browse RidoMovie');
         nav.append(create('span', 'brand', 'RIDO'));
-        searchSource = main.querySelector('.menu-search:has(#menuSearchInput)');
-        if (searchSource) {
-            searchTrigger = makeRailItem('button', 'search', 'Search');
-            searchTrigger.type = 'button';
-            searchTrigger.setAttribute('aria-haspopup', 'dialog');
-            searchTrigger.addEventListener('click', openSearch, events);
-            nav.append(searchTrigger);
-        }
-        const tabLinks = new Map();
+        if (showSearch) nav.append(makeRailItem('button', 'search', 'Search'));
         for (const [key, label, path] of navigation) {
             const samePage = key === 'list' && home;
             const href = samePage ? new URL('#tm-favorites', location.href).href : new URL(path, location.origin).href;
-            const link = bindLink(makeRailItem('a', key, label), href);
-            tabLinks.set(link, href);
-            nav.append(link);
+            nav.append(bindLink(makeRailItem('a', key, label), href));
         }
+        return nav;
+    }
+
+    function buildRail(main) {
+        searchSource = main.querySelector('.menu-search:has(#menuSearchInput)');
+        const nav = makeRail(Boolean(searchSource));
+        searchTrigger = nav.querySelector('[data-rido-tv-nav="search"]');
+        if (searchTrigger) {
+            searchTrigger.type = 'button';
+            searchTrigger.setAttribute('aria-haspopup', 'dialog');
+            searchTrigger.addEventListener('click', openSearch, events);
+        }
+        const tabLinks = new Map([...nav.querySelectorAll('a[data-rido-tv-nav]')].map(link => [link, link.href]));
         installTvSidebarNavigation(nav, tabLinks, events);
         return nav;
     }
@@ -561,6 +569,16 @@
         root.setAttribute('data-rido-tv-loading', '');
         root.dataset.testSkedpal ||= 'rido-tv-document';
         root.prepend(style);
+        if (!navigation.some(([tab]) => tab === route)) return;
+        loadingRail = create('div', 'loading-rail');
+        loadingRail.classList.add('rido-tv-layout');
+        loadingRail.inert = true;
+        loadingRail.setAttribute('aria-hidden', 'true');
+        if (hasTvSidebarFocusIntent()) loadingRail.dataset.ridoTvShowFocus = '';
+        const nav = makeRail(true);
+        markCurrentRailLink(nav, home && location.hash === '#tm-favorites' ? 'list' : route);
+        loadingRail.append(nav);
+        root.append(loadingRail);
     }
 
     function mount() {
@@ -585,6 +603,8 @@
             window.addEventListener('hashchange', onHashChange, events);
             if (!restoreTvSidebarFocus(rail, events)) initialPageFocus = setPageFocus(main);
         } finally {
+            loadingRail?.remove();
+            loadingRail = undefined;
             document.documentElement?.removeAttribute('data-rido-tv-loading');
         }
         if (route === 'movies' || route === 'series' || route === 'channels' || (home && !location.hash)) {

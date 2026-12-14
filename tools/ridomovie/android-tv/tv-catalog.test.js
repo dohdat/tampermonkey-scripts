@@ -19,7 +19,8 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
         hasAttribute: name => attributes.has(name),
         setAttribute: name => attributes.add(name),
         removeAttribute: name => attributes.delete(name),
-        prepend: element => inserted.push(element)
+        prepend: element => inserted.push(element),
+        append: element => inserted.push(element)
     };
     let helpers;
     vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRailItem, lifecycle });\n})();'), {
@@ -65,12 +66,17 @@ function sidebarNavigation({ supportsPrefetch = true } = {}) {
     const rules = new Set();
     const timers = new Map();
     const storage = new Map();
+    const attributes = new Set();
     const opened = [];
     let now = 0;
     const document = Object.assign(new EventTarget(), {
         hidden: false,
         readyState: 'complete',
         body: {},
+        documentElement: {
+            setAttribute: name => attributes.add(name),
+            removeAttribute: name => attributes.delete(name)
+        },
         getElementById: () => null,
         head: { append: script => rules.add(script) },
         createElement: tag => {
@@ -82,8 +88,11 @@ function sidebarNavigation({ supportsPrefetch = true } = {}) {
     const links = new Map();
     function link(path, current = false) {
         const href = origin + path;
+        const attributes = new Set();
         const item = {
-            href, isConnected: true, closest: () => item, getAttribute: () => current ? 'page' : null,
+            href, isConnected: true, closest: () => item,
+            getAttribute: name => name === 'aria-current' && current ? 'page' : attributes.has(name) ? '' : null,
+            setAttribute: name => attributes.add(name), removeAttribute: name => attributes.delete(name),
             click() { opened.push(href); emit('click', item); }
         };
         links.set(item, href);
@@ -132,7 +141,7 @@ function sidebarNavigation({ supportsPrefetch = true } = {}) {
         location.href = href;
         return restore(rail, events);
     }
-    return { document, window, lifecycle, movies, shows, home, favorites, emit, advance, rules, timers, opened, focused, restoreAt };
+    return { document, window, lifecycle, movies, shows, home, favorites, emit, advance, rules, timers, opened, focused, restoreAt, attributes };
 }
 
 test('the sidebar only prefetches settled focus and opens the tab after a longer dwell', () => {
@@ -169,6 +178,31 @@ test('leaving focus or pressing OK cancels automatic opening and keeps a ready p
     shows.click();
     assert.deepEqual(advance(600), [shows.href]);
     assert.deepEqual(opened, [shows.href]);
+});
+
+test('the outgoing artwork is covered on selection and restored when the browser returns to the page', () => {
+    const { window, movies, favorites, emit, advance, attributes } = sidebarNavigation();
+    const opening = 'data-rido-tv-tab-opening';
+    emit('focusin', movies);
+    advance(220);
+    assert.equal(attributes.has(opening), false);
+    favorites.click();
+    assert.equal(attributes.has(opening), false);
+    movies.click();
+    assert.equal(attributes.has(opening), true);
+    assert.equal(movies.getAttribute(opening), '');
+    window.dispatchEvent(new Event('pageshow'));
+    assert.equal(attributes.has(opening), true);
+    const restored = new Event('pageshow');
+    Object.defineProperty(restored, 'persisted', { value: true });
+    window.dispatchEvent(restored);
+    assert.equal(attributes.has(opening), false);
+    assert.equal(movies.getAttribute(opening), null);
+
+    emit('focusin', favorites);
+    emit('focusin', movies);
+    advance(600);
+    assert.equal(attributes.has(opening), true);
 });
 
 test('same-page Favorites opens without a fetch and speculation support is optional', () => {
@@ -242,7 +276,8 @@ function fakeElement(tag) {
         closest() { return null; },
         querySelector() { return null; },
         querySelectorAll() { return []; },
-        append(...nodes) { this.children.push(...nodes); }
+        append(...nodes) { this.children.push(...nodes); },
+        remove() { this.removed = true; }
     };
 }
 
@@ -424,13 +459,16 @@ test('catalog artwork upgrades only trusted thumbnails and restores the original
     upgradeArtwork(image);
     assert.equal(image.src, 'https://ridomovie.to/uploads/tv/series-backdrop-player-mobile.webp');
     assert.equal(image.loading, 'lazy');
+    assert.ok(image.hasAttribute('data-rido-tv-artwork-pending'));
     let suppressed = 0;
     handlers.get('error')({ target: image, stopImmediatePropagation() { suppressed++; } });
     assert.equal(image.src, original);
+    assert.ok(image.hasAttribute('data-rido-tv-artwork-pending'));
     upgradeArtwork(image);
     assert.equal(image.src, original);
     handlers.get('error')({ target: image, stopImmediatePropagation() { suppressed++; } });
     assert.equal(suppressed, 1);
+    assert.equal(image.hasAttribute('data-rido-tv-artwork-pending'), false);
     assert.equal(higherArtwork('/uploads/movies/example-poster-list.webp').improved,
         'https://ridomovie.to/uploads/movies/example-poster-detail.webp');
     const saved = fakeElement('img');
@@ -441,6 +479,9 @@ test('catalog artwork upgrades only trusted thumbnails and restores the original
     assert.match(saved.src, /poster-detail\.webp$/);
     handlers.get('error')({ target: saved, stopImmediatePropagation() {} });
     assert.match(saved.src, /poster-list\.webp$/);
+    Object.assign(saved, { currentSrc: saved.src, naturalWidth: 235, complete: true });
+    handlers.get('load')({ target: saved });
+    assert.equal(saved.hasAttribute('data-rido-tv-artwork-pending'), false);
     assert.equal(higherArtwork('https://other.example/uploads/tv/series-backdrop-episode.webp'), null);
     assert.equal(higherArtwork(original + '?signed=1'), null);
 });
@@ -454,16 +495,24 @@ test('high-resolution artwork waits until a card is near the viewport and releas
         unobserve(image) { observed.delete(image); }
         disconnect() { observed.clear(); }
     }
-    const { upgradeArtwork, lifecycle } = catalogHelpers('/tv-series-rd1', new Map(), ArtworkObserver);
+    const { handlers, upgradeArtwork, lifecycle } = catalogHelpers('/tv-series-rd1', new Map(), ArtworkObserver);
     const original = 'https://ridomovie.to/uploads/tv/series-backdrop-episode.webp';
     const image = Object.assign(fakeElement('img'), { src: original, isConnected: true });
     upgradeArtwork(image);
     assert.ok(observed.has(image));
+    Object.assign(image, { currentSrc: original, naturalWidth: 320, complete: true });
+    handlers.get('load')({ target: image });
+    assert.ok(image.hasAttribute('data-rido-tv-artwork-pending'));
     notify([{ target: image, isIntersecting: false }]);
     assert.equal(image.src, original);
     notify([{ target: image, isIntersecting: true }]);
     assert.equal(image.src, 'https://ridomovie.to/uploads/tv/series-backdrop-player-mobile.webp');
     assert.equal(observed.size, 0);
+    handlers.get('load')({ target: image });
+    assert.ok(image.hasAttribute('data-rido-tv-artwork-pending'));
+    Object.assign(image, { currentSrc: image.src, naturalWidth: 780 });
+    handlers.get('load')({ target: image });
+    assert.equal(image.hasAttribute('data-rido-tv-artwork-pending'), false);
 
     const removed = Object.assign(fakeElement('img'), { src: original, isConnected: true });
     upgradeArtwork(removed);
@@ -471,6 +520,7 @@ test('high-resolution artwork waits until a card is near the viewport and releas
     notify([{ target: removed, isIntersecting: false }]);
     assert.equal(removed.src, original);
     assert.equal(observed.size, 0);
+    assert.equal(removed.hasAttribute('data-rido-tv-artwork-pending'), false);
     removed.isConnected = true;
     upgradeArtwork(removed);
     assert.ok(observed.has(removed));
@@ -637,6 +687,23 @@ test('the TV stylesheet covers the document before DOMContentLoaded and releases
     assert.equal(inserted[0].dataset.testSkedpal, 'rido-tv-theme');
     handlers.get('DOMContentLoaded')();
     assert.equal(documentElement.hasAttribute('data-rido-tv-loading'), false);
+});
+
+test('the loading document shows the destination sidebar without taking focus from the live rail', () => {
+    const href = 'https://ridomovie.to/tv-series-rd1';
+    const storage = new Map([['rido_tv_sidebar_focus', JSON.stringify({ href, time: Date.now() })]]);
+    const { handlers, inserted } = catalogHelpers('/tv-series-rd1', storage);
+    const shell = inserted.find(element => element.dataset.testSkedpal === 'rido-tv-loading-rail');
+    const [rail] = shell.children;
+    const selected = rail.children.find(link => link.getAttribute('aria-current') === 'page');
+    assert.equal(selected.dataset.ridoTvNav, 'series');
+    assert.equal(shell.getAttribute('aria-hidden'), 'true');
+    assert.equal(shell.inert, true);
+    assert.equal(shell.dataset.ridoTvShowFocus, '');
+    assert.ok(storage.has('rido_tv_sidebar_focus'));
+    handlers.get('DOMContentLoaded')();
+    assert.equal(shell.removed, true);
+    assert.equal(catalogHelpers('/movie/example').inserted.length, 1);
 });
 
 test('genre and year routes retain their Movies or TV Shows navigation context', () => {

@@ -3,25 +3,29 @@ package io.github.dohdat.ridotv;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.View;
 
 public final class CatalogSkeletonView extends View {
     // Match the catalog rail, header, and card spacing at TV viewport sizes.
-    private static final int ROWS = 2;
     private static final float CARD_GAP_DP = 16f;
     private static final float CARD_RADIUS_DP = 8f;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int surfaceColor;
     private final int cardColor;
     private final int detailColor;
+    private final int textColor;
     private final float density;
     private WebPolicy.CatalogTab tab = WebPolicy.CatalogTab.HOME;
+    private String heading;
+    private String firstSection;
+    private String secondSection;
 
     enum CardShape {
         LANDSCAPE(16f / 9f, .27f, 196f, 380f),
         PORTRAIT(2f / 3f, .14f, 121f, 202f),
-        CHANNEL(4f / 3f, .18f, 128f, 210f);
+        CHANNEL(1f, .14f, 121f, 202f);
 
         final float aspectRatio;
         final float widthRatio;
@@ -41,20 +45,49 @@ public final class CatalogSkeletonView extends View {
         surfaceColor = context.getColor(R.color.rido_surface);
         cardColor = context.getColor(R.color.rido_panel);
         detailColor = context.getColor(R.color.rido_control_focus);
+        textColor = context.getColor(R.color.rido_text);
         density = getResources().getDisplayMetrics().density;
+        paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        setLabels();
     }
 
     void showTab(WebPolicy.CatalogTab next) {
         if (tab == next) return;
         tab = next;
+        setLabels();
         invalidate();
+    }
+
+    static int titleFor(WebPolicy.CatalogTab tab) {
+        return switch (tab) {
+            case HOME -> R.string.catalog_home;
+            case MOVIES -> R.string.catalog_movies;
+            case SERIES -> R.string.catalog_tv_shows;
+            case CHANNELS -> R.string.catalog_channels;
+        };
+    }
+
+    private void setLabels() {
+        Context context = getContext();
+        heading = context.getString(titleFor(tab));
+        firstSection = context.getString(switch (tab) {
+            case HOME -> R.string.catalog_continue_watching;
+            case MOVIES -> R.string.catalog_featured;
+            case SERIES -> R.string.catalog_latest_episodes;
+            case CHANNELS -> R.string.catalog_channels;
+        });
+        secondSection = switch (tab) {
+            case HOME -> context.getString(R.string.catalog_favorites);
+            case MOVIES -> context.getString(R.string.catalog_latest_movies);
+            case SERIES -> context.getString(R.string.catalog_latest_series);
+            case CHANNELS -> "";
+        };
     }
 
     static CardShape cardShape(WebPolicy.CatalogTab tab, int row) {
         return switch (tab) {
             case HOME -> CardShape.LANDSCAPE;
-            case MOVIES -> row == 0 ? CardShape.LANDSCAPE : CardShape.PORTRAIT;
-            case SERIES -> CardShape.PORTRAIT;
+            case MOVIES, SERIES -> row == 0 ? CardShape.LANDSCAPE : CardShape.PORTRAIT;
             case CHANNELS -> CardShape.CHANNEL;
         };
     }
@@ -75,20 +108,46 @@ public final class CatalogSkeletonView extends View {
         float header = clamp(height * .11f, dp(58), dp(78));
         paint.setColor(detailColor);
         canvas.drawRect(rail, header, width, header + dp(1), paint);
-        block(canvas, left, header * .35f, Math.min(dp(142), right - left), dp(20), detailColor);
+        paint.setColor(textColor);
+        paint.setTextSize(clamp(width * .0285f, dp(22), dp(38)));
+        canvas.drawText(heading, left, (header - paint.ascent() - paint.descent()) / 2f, paint);
 
-        float rowTop = header + dp(25);
-        for (int row = 0; row < ROWS && rowTop < height; row++) {
-            CardShape shape = cardShape(tab, row);
-            if (row == 0 || tab == WebPolicy.CatalogTab.HOME || tab == WebPolicy.CatalogTab.MOVIES) {
-                block(canvas, left, rowTop, Math.min(dp(108), right - left), dp(14), detailColor);
-                rowTop += dp(25);
-            }
-            rowTop = drawCards(canvas, shape, left, right, rowTop);
+        float sectionTop = header + dp(switch (tab) {
+            case HOME -> 26;
+            case MOVIES, SERIES -> 21;
+            case CHANNELS -> 41;
+        });
+        drawLabel(canvas, firstSection, left, sectionTop);
+        float firstCardTop = sectionTop + dp(switch (tab) {
+            case HOME -> 49;
+            case MOVIES -> 41;
+            case SERIES -> 46;
+            case CHANNELS -> 56;
+        });
+        float bottom = drawCards(canvas, cardShape(tab, 0), left, right, firstCardTop, tab == WebPolicy.CatalogTab.MOVIES);
+        if (tab == WebPolicy.CatalogTab.CHANNELS) {
+            drawCards(canvas, cardShape(tab, 1), left, right, bottom + dp(22), false);
+            return;
         }
+        float nextSectionTop = bottom + dp(switch (tab) {
+            case HOME -> 86;
+            case MOVIES -> 36;
+            case SERIES -> 138;
+            case CHANNELS -> 0;
+        });
+        if (nextSectionTop >= height) return;
+        drawLabel(canvas, secondSection, left, nextSectionTop);
+        drawCards(canvas, cardShape(tab, 1), left, right,
+                nextSectionTop + dp(tab == WebPolicy.CatalogTab.SERIES ? 41 : 49), false);
     }
 
-    private float drawCards(Canvas canvas, CardShape shape, float left, float right, float top) {
+    private void drawLabel(Canvas canvas, String label, float x, float top) {
+        paint.setColor(textColor);
+        paint.setTextSize(clamp(getWidth() * .0218f, dp(18), dp(30)));
+        canvas.drawText(label, x, top - paint.ascent(), paint);
+    }
+
+    private float drawCards(Canvas canvas, CardShape shape, float left, float right, float top, boolean overArtwork) {
         float available = right - left;
         float gap = dp(CARD_GAP_DP);
         float cardWidth = Math.min(available, clamp(getWidth() * shape.widthRatio,
@@ -97,19 +156,25 @@ public final class CatalogSkeletonView extends View {
             int columns = Math.max(1, (int) ((available + gap) / (cardWidth + gap)));
             cardWidth = (available - (columns - 1) * gap) / columns;
         }
-        float bottom = top + cardWidth / shape.aspectRatio;
+        float cardHeight = shape == CardShape.CHANNEL
+                ? clamp(getWidth() * .17f, dp(112), dp(210)) : cardWidth / shape.aspectRatio;
+        float bottom = top + cardHeight;
         int saved = canvas.save();
         canvas.clipRect(left, top, right, getHeight());
         for (float x = left; x < right; x += cardWidth + gap) {
             block(canvas, x, top, cardWidth, bottom - top, cardColor);
             if (shape == CardShape.CHANNEL) {
-                block(canvas, x + cardWidth * .24f, top + (bottom - top) * .42f, cardWidth * .52f, dp(14), detailColor);
+                block(canvas, x + cardWidth * .22f, top + cardHeight * .34f, cardWidth * .56f, dp(28), detailColor);
+                block(canvas, x + cardWidth * .32f, top + cardHeight * .65f, cardWidth * .36f, dp(8), detailColor);
             } else {
-                block(canvas, x, bottom + dp(9), cardWidth * .62f, dp(8), detailColor);
+                float labelX = overArtwork ? x + dp(12) : x;
+                float labelTop = bottom + dp(overArtwork ? -38 : 12);
+                block(canvas, labelX, labelTop, cardWidth * .68f, dp(11), detailColor);
+                block(canvas, labelX, labelTop + dp(18), cardWidth * .42f, dp(7), detailColor);
             }
         }
         canvas.restoreToCount(saved);
-        return bottom + dp(35);
+        return bottom;
     }
 
     private void block(Canvas canvas, float x, float y, float width, float height, int color) {

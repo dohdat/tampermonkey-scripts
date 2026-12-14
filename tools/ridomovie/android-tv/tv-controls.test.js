@@ -13,7 +13,8 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
     let nextFrame = 0;
     const bridge = { postMessage: data => sent.push(JSON.parse(data)) };
     const nativeBridge = { postMessage: data => sent.push(JSON.parse(data)) };
-    const window = { ridoTvIntro: bridge, ridoTvNativeMovie: nativeBridge,
+    const checkBridge = { postMessage: data => sent.push(JSON.parse(data)) };
+    const window = { ridoTvIntro: bridge, ridoTvNativeMovie: nativeBridge, ridoTvSiteVerification: checkBridge,
         addEventListener(type, callback) { handlers.set('window:' + type, callback); } };
     window.parent = window;
     const document = {
@@ -36,9 +37,10 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
         setTimeout(callback, delay) { timers.set(callback, delay); return callback; },
         clearTimeout(callback) { timers.delete(callback); }
     };
-    const { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie } = vm.runInNewContext(
-        `${source}\n({ request: GM_xmlhttpRequest, tvActivatedClick, tvPlaybackTransition, tvNativeMovie })`, context);
-    return { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, nativeBridge, sent, bridge, handlers, document, window, timers, frames };
+    const { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, tvVerifySite } = vm.runInNewContext(
+        `${source}\n({ request: GM_xmlhttpRequest, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, tvVerifySite })`, context);
+    return { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, tvVerifySite, checkBridge,
+        nativeBridge, sent, bridge, handlers, document, window, timers, frames };
 }
 
 test('native movie bridge routes playback updates to their session and drops updates after cancellation', () => {
@@ -57,6 +59,26 @@ test('native movie bridge routes playback updates to their session and drops upd
     assert.deepEqual(updates, ['started', 'position']);
     assert.equal(sent[1].id, start.id);
     assert.equal(sent[1].stop, true);
+});
+
+test('the verification bridge accepts one check, clears it on Back, and ignores stale replies', async () => {
+    const { tvVerifySite, checkBridge, sent, timers } = setup();
+    const exit = new AbortController();
+    const url = 'https://ridomovie.to/tv/show/season-1/episode-2';
+    const first = tvVerifySite(url, exit.signal);
+    assert.equal(sent[0].url, url);
+    assert.equal(sent[0].capability, 'mock-native-capability');
+    assert.equal(await tvVerifySite(url, exit.signal), false);
+    exit.abort();
+    assert.equal(await first, false);
+    assert.equal(sent[1].cancel, true);
+    assert.equal(sent[1].id, sent[0].id);
+    assert.equal(timers.size, 0);
+    const next = tvVerifySite(url, new AbortController().signal);
+    checkBridge.onmessage({ data: JSON.stringify({ id: sent[0].id, ready: false }) });
+    checkBridge.onmessage({ data: JSON.stringify({ id: sent[2].id, ready: true }) });
+    assert.equal(await next, true);
+    assert.equal(timers.size, 0);
 });
 
 function element() {
@@ -108,13 +130,15 @@ test('verification updates and shows the existing loading cover without offering
     const [cover] = wrapper.children;
     const [, , status] = cover.children[0].children;
     assert.equal(cover.hidden, true);
-    tvPlaybackTransition.setStatus(wrapper, 'Checking verification…');
+    tvPlaybackTransition.setStatus(wrapper, 'Finding a video server…');
+    assert.equal(cover.hidden, true);
+    tvPlaybackTransition.setStatus(wrapper, 'Checking verification…', true);
     assert.equal(cover.hidden, false);
     assert.equal(status.textContent, 'Checking verification…');
     assert.equal(status.children.length, 0);
     assert.equal(timers.size, 0);
-    tvPlaybackTransition.setStatus(wrapper);
-    assert.match(status.textContent, /^Loading video/);
+    tvPlaybackTransition.setStatus(wrapper, 'Retrying your title…');
+    assert.equal(status.textContent, 'Retrying your title…');
 });
 
 test('player cover waits for its own frame, then fades and clears its timer on close', () => {
@@ -127,7 +151,7 @@ test('player cover waits for its own frame, then fades and clears its timer on c
     assert.equal(title.textContent, 'A show');
     assert.equal(detail.textContent, 'Season 1 · Episode 2');
     assert.equal(status.attributes.role, 'status');
-    assert.match(status.textContent, /^Loading video/);
+    assert.match(status.textContent, /^Opening title/);
     tvPlaybackTransition.setTitle({}, { title: 'Stale response' });
     assert.equal(title.textContent, 'A show');
     tvPlaybackTransition.setTitle(wrapper, { title: 'The show' });
@@ -241,6 +265,26 @@ test('playback artwork appears only after a wide, high-resolution backdrop loads
     assert.equal(dismissed.classes.has(ready), false);
 });
 
+test('verification retains the displayed artwork while replacement artwork is unavailable', () => {
+    const { tvPlaybackTransition, document } = setup();
+    document.createElement = () => Object.assign(new EventTarget(), element(), { focus() {} });
+    const wrapper = element();
+    const metadata = { title: 'Show', artwork: 'https://ridomovie.to/uploads/tv/show-backdrop-player.webp' };
+    tvPlaybackTransition.start(wrapper, metadata);
+    const [cover] = wrapper.children;
+    const artwork = cover.children[1];
+    Object.assign(artwork, { naturalWidth: 1280, naturalHeight: 720 });
+    artwork.dispatchEvent(new Event('load'));
+    tvPlaybackTransition.setStatus(wrapper, 'Checking verification…', true);
+    const alternative = { ...metadata, artwork: 'https://ridomovie.to/uploads/tv/episode-backdrop-player.webp' };
+    tvPlaybackTransition.setTitle(wrapper, alternative);
+    cover.children[2].dispatchEvent(new Event('error'));
+    assert.ok(!artwork.removed);
+    tvPlaybackTransition.fail(wrapper, metadata, () => {}, 'Site verification didn’t finish');
+    assert.equal(wrapper.children.length, 1);
+    assert.ok(!artwork.removed);
+});
+
 test('timeline focus enlarges the centered playhead and suppresses the outline in both players', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
     assert.match(styles, /\.jw-slider-time:focus\s*\{\s*outline:\s*none\s*!important/);
@@ -291,7 +335,7 @@ test('a stalled frame triggers the app retry without revealing the embedded play
     const [timeout] = timers.keys();
     timeout();
     const retry = wrapper.children.at(-1);
-    assert.ok(cover.removed);
+    assert.equal(retry, cover);
     assert.ok(retry.classes.has('rido-tv-playback-cover--failed'));
     tvPlaybackTransition.reveal(wrapper);
     assert.equal(retry.classes.has('rido-tv-playback-cover--revealing'), false);

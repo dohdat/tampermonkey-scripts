@@ -10,6 +10,42 @@ const tvWatchSync = installTvWatchSync(window.ridoTvWatchSync,
     typeof tvWatchCapability === 'string' ? tvWatchCapability : '');
 const tvNativeMovie = installTvNativeMovie(window.ridoTvNativeMovie,
     typeof tvWatchCapability === 'string' ? tvWatchCapability : '');
+const tvVerifySite = installTvSiteVerification(window.ridoTvSiteVerification,
+    typeof tvWatchCapability === 'string' ? tvWatchCapability : '');
+
+function installTvSiteVerification(bridge, capability) {
+    if (!bridge || !capability) return undefined;
+    const replyTimeoutMs = 16000;
+    let nextId = 0;
+    let pending;
+    bridge.onmessage = function receiveVerification(event) {
+        let result;
+        try { result = JSON.parse(event.data); } catch { return; }
+        if (pending && pending.id === result?.id) pending.finish(result.ready === true);
+    };
+    return (url, signal) => new Promise(resolve => {
+        if (pending || signal.aborted) return resolve(false);
+        const id = ++nextId;
+        const timer = setTimeout(abort, replyTimeoutMs);
+        pending = { id, finish };
+        signal.addEventListener('abort', abort, { once: true });
+        try { bridge.postMessage(JSON.stringify({ id, capability, url })); }
+        catch { finish(false); }
+
+        function abort() {
+            finish(false);
+            try { bridge.postMessage(JSON.stringify({ id, capability, cancel: true })); }
+            catch { /* The caller is already released. */ }
+        }
+
+        function finish(ready) {
+            clearTimeout(timer);
+            signal.removeEventListener('abort', abort);
+            pending = undefined;
+            resolve(ready);
+        }
+    });
+}
 
 function installTvNativeMovie(bridge, capability) {
     if (!bridge || !capability) return null;
@@ -77,6 +113,7 @@ const tvPlaybackTransition = (() => {
     const minimumArtworkWidth = 960;
     const decodedFrameCheckMs = 150;
     const closingClass = 'rido-tv-player-dialog--closing';
+    const openingStatus = 'Opening title…';
     let cover;
 
     function cancel(wrapper) {
@@ -105,18 +142,18 @@ const tvPlaybackTransition = (() => {
         if (cover?.wrapper !== wrapper) return;
         cover.title.textContent = title;
         cover.detail.textContent = detail;
-        if (artwork && cover.artwork?.src !== artwork) {
-            if (cover.element.hidden) cover.artworkUrl = artwork;
+        if (artwork && cover.artwork?.src !== artwork && cover.loadingArtwork?.src !== artwork) {
+            if (cover.element.hidden) cover.queuedArtwork = artwork;
             else setArtwork(cover, artwork);
         }
     }
 
     function setArtwork(current, url) {
         current.artworkEvents?.abort();
-        current.artwork?.remove();
+        current.loadingArtwork?.remove();
         const artwork = part('img', 'artwork');
         const events = new AbortController();
-        current.artwork = artwork;
+        current.loadingArtwork = artwork;
         current.artworkEvents = events;
         artwork.alt = '';
         artwork.decoding = 'async';
@@ -127,14 +164,19 @@ const tvPlaybackTransition = (() => {
 
         function onArtworkLoad() {
             events.abort();
+            current.loadingArtwork = undefined;
             if (!current.revealing && artwork.naturalWidth >= minimumArtworkWidth &&
                 artwork.naturalWidth >= artwork.naturalHeight * 1.4) {
+                if (current.artwork) artwork.classList.add('rido-tv-playback-artwork--replace');
                 artwork.classList.add('rido-tv-playback-artwork--ready');
+                current.artwork?.remove();
+                current.artwork = artwork;
             } else artwork.remove();
         }
 
         function onArtworkError() {
             events.abort();
+            current.loadingArtwork = undefined;
             artwork.remove();
         }
     }
@@ -154,7 +196,7 @@ const tvPlaybackTransition = (() => {
         const detail = part('div', 'detail');
         const status = part('div', 'status');
         status.setAttribute('role', 'status');
-        status.textContent = 'Loading video…';
+        status.textContent = openingStatus;
         info.append(title, detail, status);
         element.append(info);
         if (delay > 0) element.hidden = true;
@@ -169,16 +211,16 @@ const tvPlaybackTransition = (() => {
         clearTimeout(cover.delay);
         cover.delay = undefined;
         cover.element.hidden = false;
-        if (cover.artworkUrl) {
-            setArtwork(cover, cover.artworkUrl);
-            cover.artworkUrl = undefined;
+        if (cover.queuedArtwork) {
+            setArtwork(cover, cover.queuedArtwork);
+            cover.queuedArtwork = undefined;
         }
     }
 
-    function setStatus(wrapper, message = 'Loading video…') {
+    function setStatus(wrapper, message, showNow = false) {
         if (cover?.wrapper !== wrapper || cover.retry) return;
-        cover.status.textContent = message;
-        show(wrapper);
+        if (cover.status.textContent !== message) cover.status.textContent = message;
+        if (showNow) show(wrapper);
     }
 
     function waitForFrame(wrapper, onTimeout) {
@@ -188,7 +230,10 @@ const tvPlaybackTransition = (() => {
     }
 
     function fail(wrapper, metadata, retry, message = 'Could not load the video') {
-        start(wrapper, metadata);
+        if (cover?.wrapper !== wrapper || cover.revealing) start(wrapper, metadata);
+        else setTitle(wrapper, metadata);
+        show(wrapper);
+        clearTimeout(cover.timer);
         cover.element.classList.add('rido-tv-playback-cover--failed');
         cover.status.textContent = message;
         const button = part('button', 'retry');

@@ -29,6 +29,9 @@ final class WebPolicy {
     private static final Pattern CHANNELS_TAB = Pattern.compile(
             "/channels(?:/[a-z0-9-]+(?:/page-[0-9]+)?)?/?", Pattern.CASE_INSENSITIVE);
     private static final Pattern VIDEO_CDN = Pattern.compile("srv[0-9]{1,3}\\.cdnimages[0-9]{1,6}\\.(?:shop|cyou)");
+    private static final Pattern VERIFICATION_TARGET = Pattern.compile(
+            "(?:/movie/[\\p{L}\\p{N}_-]+/?|/tv/[\\p{L}\\p{N}_-]+(?:/season-[0-9]+(?:-rd[0-9]+)?/episode-[0-9]+(?:-rd[0-9]+)?)?/?|/api/player)",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern PLAYER_CAPTION = Pattern.compile("/(?:vtt|srt)/(?:[a-z0-9_-]+/)*[a-z0-9._-]+\\.(?:vtt|srt)",
             Pattern.CASE_INSENSITIVE);
 
@@ -80,6 +83,17 @@ final class WebPolicy {
                 "cf-mitigated".equalsIgnoreCase(header.getKey()) && "challenge".equals(header.getValue()));
     }
 
+    static boolean acceptsVerificationTarget(String url, String sourceOrigin) {
+        if (url == null || url.length() > 4096 || !allowsPage(url, true) ||
+                !httpsHost(url).equals(httpsHost(sourceOrigin))) return false;
+        URI address = URI.create(url);
+        return address.getRawFragment() == null && VERIFICATION_TARGET.matcher(address.getPath()).matches();
+    }
+
+    static boolean allowsVerificationResource(String url, boolean mainFrame) {
+        return allowsPage(url, true) || (!mainFrame && "challenges.cloudflare.com".equals(httpsHost(url)));
+    }
+
     static boolean blocksResource(String url) {
         String host = httpsHost(url);
         if (host == null) return url.regionMatches(true, 0, "http:", 0, 5);
@@ -117,6 +131,7 @@ final class WebPolicy {
     }
 
     private static String httpsHost(String url) {
+        if (url == null) return null;
         try {
             URI parsed = URI.create(url);
             String host = parsed.getHost();

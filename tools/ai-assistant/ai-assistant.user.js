@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Slack & GitLab AI Assistant - Minimal Dark Theme (Composer-anchored) v9.3 (Groq)
-// @version      9.5
-// @description  Groq powered assistant for Slack and GitLab with dark theme, Roboto font, animations, scoped composer targeting, and last-focus insertion
+// @version      9.9
+// @description  Groq-powered writing tools in Slack and GitLab composers
 // @author       Shawon (extended for GitLab by ChatGPT, updated to Groq by ChatGPT)
 // @icon         https://www.slack.com/favicon.ico
 // @match        https://app.slack.com/client/*
@@ -17,16 +17,22 @@
     'use strict';
 
     const DATA_TEST_ATTR = 'data-test-skedpal';
+    const SLACK_EDITOR_SELECTOR = '.ql-editor[contenteditable="true"]';
+    const SLACK_FOOTER_ACTIONS_SELECTOR =
+        '.c-wysiwyg_container__footer [data-qa="wysiwyg-container_toolbar-buttons"] .c-texty_buttons';
+    const GITLAB_EDITOR_SELECTOR = 'textarea.note-textarea';
+    const GITLAB_HEADER_SELECTOR = '[data-testid="md-header-toolbar"]';
 
     // Edit assistant copy and prompts here.
     const MESSAGE_STRINGS = {
         buttons: [
-            { id: 'fixGrammar', icon: '✍️', tooltip: 'Fix Grammar', ariaLabel: 'Fix grammar of current draft' },
-            { id: 'improveWriting', icon: '📝', tooltip: 'Improve Writing', ariaLabel: 'Improve tone and clarity of draft' },
-            { id: 'quickMessage', icon: '🎯', tooltip: 'Quick Messages', dropdown: true, ariaLabel: 'Toggle quick messages' },
-            { id: 'smartReply', icon: '✨', tooltip: 'Smart Reply (AI)', ariaLabel: 'Generate smart reply' },
-            { id: 'polish', icon: '✏️', tooltip: 'Polish Message', ariaLabel: 'Open message polish modal' }
+            { id: 'fixGrammar', tooltip: 'Fix Grammar', ariaLabel: 'Fix grammar of current draft' },
+            { id: 'improveWriting', tooltip: 'Improve Writing', ariaLabel: 'Improve tone and clarity of draft' },
+            { id: 'quickMessage', tooltip: 'Quick Messages', dropdown: true, ariaLabel: 'Toggle quick messages' },
+            { id: 'smartReply', tooltip: 'Smart Reply (AI)', ariaLabel: 'Generate smart reply' },
+            { id: 'polish', tooltip: 'Polish Message', ariaLabel: 'Open message polish modal' }
         ],
+        writingTools: 'Writing tools',
         quickMessages: [
             { text: '/assign_reviewer @itsi-event-analytics-eng', action: 'insert' },
             { text: 'Hi team, can I get a fast track for this MR? Test failures are unrelated. Thank you. :thankyou:', action: 'insert' },
@@ -96,6 +102,7 @@
 
     const teardownFns = [];
     const elementCleanupMap = new WeakMap();
+    let mountedToolbar = null;
 
     function registerCleanup(fn) {
         if (typeof fn === 'function') teardownFns.push(fn);
@@ -145,10 +152,8 @@
                 console.warn(MESSAGE_STRINGS.console.teardownFailed, err);
             }
         }
-        const toolbars = document.querySelectorAll('#slackAssistant');
-        toolbars.forEach((el) => removeElement(el));
-        const dropdown = document.querySelector('#quickMessages');
-        if (dropdown) removeElement(dropdown);
+        removeElement(mountedToolbar);
+        mountedToolbar = null;
     }
 
     if (typeof window.__slackAssistantTeardown === 'function') {
@@ -171,10 +176,7 @@
 
     // === Animation Vars ===
     const animations = {
-        buttonHoverDuration: '0.2s',
         transitionEasing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-        tooltipFadeDuration: '0.25s',
-        modalScaleDuration: '0.4s',
         popupMoveDuration: '0.6s',
         popupFadeDuration: '4s'
     };
@@ -495,47 +497,23 @@
     let composerObserver;
     function observeComposerChanges() {
         if (composerObserver) composerObserver.disconnect();
-        composerObserver = new MutationObserver(() => {
-            const container = getActiveInputContainer();
-            if (!container) return;
-            if (!container.querySelector('#slackAssistant')) mountInContainer(container);
-            setCurrentComposer(container);
-        });
+        composerObserver = new MutationObserver(() => mountInContainer(getActiveInputContainer()));
         composerObserver.observe(document.body, { childList: true, subtree: true });
         registerCleanup(() => composerObserver.disconnect());
     }
 
     // === UI Construction ===
-    function createButton({ id, icon, tooltip, message, dropdown, ariaLabel }) {
+    function createButton({ id, tooltip, dropdown, ariaLabel }) {
         const btn = document.createElement('button');
         btn.id = `btn-${id}`;
-        btn.textContent = icon;
-        btn.title = tooltip;
+        btn.textContent = tooltip;
         btn.type = 'button';
         btn.setAttribute('data-toggled', 'false');
         btn.setAttribute('aria-label', ariaLabel);
         btn.setAttribute('data-action-id', id);
-        if (message) btn.setAttribute('data-message', message);
         if (dropdown) btn.setAttribute('data-dropdown', 'true');
         btn.className = 'skedpal-btn';
         markElement(btn, `skedpal-btn-${id}`);
-        Object.assign(btn.style, {
-            fontSize: '16px',
-            background: 'transparent',
-            border: `1px solid ${colors.border}`,
-            borderRadius: '50%',
-            cursor: 'pointer',
-            padding: '8px',
-            transition: `transform ${animations.buttonHoverDuration} ${animations.transitionEasing}, background ${animations.buttonHoverDuration} ${animations.transitionEasing}, box-shadow ${animations.buttonHoverDuration} ${animations.transitionEasing}`,
-            position: 'relative',
-            color: colors.text,
-            width: '36px',
-            height: '36px',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center'
-        });
-
         return btn;
     }
 
@@ -544,9 +522,10 @@
         if (!button) return;
         e.preventDefault();
         e.stopPropagation();
+        const editorSelector = isSlack ? SLACK_EDITOR_SELECTOR : GITLAB_EDITOR_SELECTOR;
+        rememberEditor(currentComposer?.querySelector(editorSelector));
 
         const actionId = button.getAttribute('data-action-id');
-        const message = button.getAttribute('data-message');
         const isDropdown = button.getAttribute('data-dropdown') === 'true';
 
         if (isDropdown) return toggleQuickMessages(button);
@@ -554,69 +533,97 @@
         if (actionId === 'polish') return showPolishModal();
         if (actionId === 'fixGrammar') return fixCurrentDraftGrammar();
         if (actionId === 'improveWriting') return improveCurrentDraftWriting();
-        if (message) return sendMessage(message);
+    }
+
+    function buildWritingTools(toolbar) {
+        const launcher = document.createElement('button');
+        launcher.type = 'button';
+        launcher.className = 'skedpal-writing-tools';
+        launcher.title = MESSAGE_STRINGS.writingTools;
+        launcher.setAttribute('aria-label', MESSAGE_STRINGS.writingTools);
+        launcher.setAttribute('aria-expanded', 'false');
+        launcher.setAttribute('aria-controls', 'skedpal-writing-actions');
+        markElement(launcher, 'skedpal-writing-tools');
+
+        const actions = document.createElement('div');
+        actions.id = 'skedpal-writing-actions';
+        actions.hidden = true;
+        markElement(actions, 'skedpal-writing-actions');
+        buttons.forEach(button => actions.appendChild(createButton(button)));
+        toolbar.append(launcher, actions);
+
+        function setActionsOpen(open) {
+            actions.hidden = !open;
+            launcher.setAttribute('aria-expanded', String(open));
+        }
+
+        function onWritingToolsClick(event) {
+            if (launcher.contains(event.target)) {
+                event.stopPropagation();
+                if (toolbar.querySelector('#quickMessages')) {
+                    toggleQuickMessages(actions.querySelector('#btn-quickMessage'));
+                } else {
+                    setActionsOpen(actions.hidden);
+                }
+            } else if (actions.contains(event.target)) {
+                setActionsOpen(false);
+                launcher.focus();
+                onToolbarClick(event);
+            }
+        }
+
+        function onOutsideClick(event) {
+            if (!toolbar.contains(event.target)) setActionsOpen(false);
+        }
+
+        function onWritingToolsKeyDown(event) {
+            if (event.key !== 'Escape') return;
+            if (toolbar.querySelector('#quickMessages')) {
+                toggleQuickMessages(actions.querySelector('#btn-quickMessage'));
+            } else if (actions.hidden) {
+                return;
+            }
+            event.stopPropagation();
+            setActionsOpen(false);
+            launcher.focus();
+        }
+
+        addListener(toolbar, 'click', onWritingToolsClick, false, toolbar);
+        addListener(document, 'click', onOutsideClick, false, toolbar);
+        addListener(toolbar, 'keydown', onWritingToolsKeyDown, false, toolbar);
     }
 
     function mountInContainer(container) {
-        if (!container) return;
+        if (!container) {
+            removeElement(mountedToolbar);
+            mountedToolbar = null;
+            setCurrentComposer(null);
+            return;
+        }
         markElement(container, 'skedpal-composer');
+        const gitlabHeader = isGitLab ? container.querySelector(GITLAB_HEADER_SELECTOR) : null;
+        const host = isSlack
+            ? container.closest('.c-basic_container__body')?.querySelector(SLACK_FOOTER_ACTIONS_SELECTOR) || container
+            : gitlabHeader || container.querySelector('.comment-toolbar') || container;
+        if (host !== container) markElement(host, 'skedpal-toolbar-host');
 
-        const stray = document.querySelector('#slackAssistant');
-        if (stray && stray.parentElement !== container) removeElement(stray);
-        if (container.querySelector('#slackAssistant')) {
+        if (mountedToolbar?.parentElement === host) {
             setCurrentComposer(container);
             return;
         }
 
-        const prevPos = getComputedStyle(container).position;
-        if (prevPos === 'static' || !prevPos) container.style.position = 'relative';
-
+        removeElement(mountedToolbar);
         const controlBox = document.createElement('div');
         controlBox.id = 'slackAssistant';
+        controlBox.className = isSlack ? 'skedpal-toolbar--slack' : 'skedpal-toolbar--gitlab';
+        if (gitlabHeader) controlBox.classList.add('skedpal-toolbar--gitlab-header');
         markElement(controlBox, 'skedpal-toolbar');
-        Object.assign(controlBox.style, {
-            position: 'absolute',
-            top: isSlack ? '-38px' : '-45px',
-            right: isGitLab ? '-20px' : 'auto',
-            left: isSlack ? '400px' : 'auto',
-            background: colors.surface,
-            borderRadius: '12px',
-            boxShadow: `0 6px 16px rgba(0,0,0,0.3), 0 0 8px ${colors.glow}`,
-            padding: '8px 10px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            zIndex: '10',
-            border: `1px solid ${colors.border}`,
-            pointerEvents: 'auto'
-        });
-
-        if (!document.querySelector('link[data-slack-assistant-roboto]')) {
-            const fontLink = document.createElement('link');
-            fontLink.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap';
-            fontLink.rel = 'stylesheet';
-            fontLink.setAttribute('data-slack-assistant-roboto', '1');
-            markElement(fontLink, 'skedpal-font-link');
-            document.head.appendChild(fontLink);
-        }
-
-        buttons.forEach(btn => controlBox.appendChild(createButton(btn)));
-        addListener(controlBox, 'click', onToolbarClick, false, controlBox);
-
         controlBox.setAttribute('data-anchor', 'assistant-toolbar');
+        addElementCleanup(controlBox, () => removeElement(controlBox.querySelector('#quickMessages')));
 
-        if (isGitLab) {
-            const header = container.querySelector('.md-header') ||
-                  container.querySelector('.comment-toolbar') ||
-                  container.querySelector('.gl-border-b');
-            if (header && header.parentElement === container) {
-                container.appendChild(controlBox);
-            } else {
-                container.appendChild(controlBox);
-            }
-        } else {
-            container.appendChild(controlBox);
-        }
+        buildWritingTools(controlBox);
+        host.appendChild(controlBox);
+        mountedToolbar = controlBox;
 
         setCurrentComposer(container);
     }
@@ -1020,21 +1027,6 @@
         const dropdown = document.createElement('div');
         dropdown.id = 'quickMessages';
         markElement(dropdown, 'skedpal-quick-messages');
-        Object.assign(dropdown.style, {
-            position: 'absolute',
-            bottom: 'calc(100% + 8px)',
-            right: '0',
-            background: colors.surface,
-            borderRadius: '12px',
-            boxShadow: `0 6px 16px rgba(0,0,0,0.3), 0 0 8px ${colors.glow}`,
-            padding: '12px',
-            zIndex: '20',
-            minWidth: '220px',
-            maxWidth: '320px',
-            maxHeight: '260px',
-            overflowY: 'auto',
-            border: `1px solid ${colors.border}`
-        });
 
         quickMessages.forEach((msg) => {
             const item = document.createElement('button');
@@ -1044,22 +1036,6 @@
             item.setAttribute('data-action', msg.action);
             item.className = 'skedpal-quick-item';
             markElement(item, 'skedpal-quick-item');
-            Object.assign(item.style, {
-                padding: '10px 12px',
-                cursor: 'pointer',
-                borderRadius: '10px',
-                transition: `background ${animations.buttonHoverDuration} ${animations.transitionEasing}, transform ${animations.buttonHoverDuration} ${animations.transitionEasing}`,
-                fontSize: '14px',
-                color: colors.text,
-                background: 'transparent',
-                fontWeight: '500',
-                whiteSpace: 'normal',
-                lineHeight: '1.5',
-                border: 'none',
-                textAlign: 'left',
-                width: '100%'
-            });
-
             dropdown.appendChild(item);
         });
 
@@ -1085,7 +1061,7 @@
         }
 
         addListener(dropdown, 'click', onDropdownClick, false, dropdown);
-        setTimeout(() => addListener(document, 'click', onDocClick, false, dropdown), 0);
+        addListener(document, 'click', onDocClick, false, dropdown);
     }
 
     // === Loader and Toast ===
@@ -1205,58 +1181,98 @@
     const style = document.createElement('style');
     markElement(style, 'skedpal-style');
     style.textContent = `
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     @keyframes fadeInOut { 0% { opacity: 0; transform: translateY(10px); } 15% { opacity: 1; transform: translateY(0); } 85% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(10px); } }
     @keyframes moveUp { 0% { transform: translateY(10px); } 80% { transform: translateY(-5px); } 100% { transform: translateY(0); } }
-    @keyframes scaleIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-
-    #slackAssistant, #quickMessages, [role="button"], textarea {
-      font-family: 'Roboto', sans-serif;
-      transition: all ${animations.buttonHoverDuration} ${animations.transitionEasing};
-    }
-
-    .c-texty_input_unstyled__container { position: relative; }
-    .js-editor.md-area-wrapper { position: relative; }
-
-    #quickMessages::-webkit-scrollbar { width: 8px; }
-    #quickMessages::-webkit-scrollbar-track { background: transparent; border-radius: 4px; }
-    #quickMessages::-webkit-scrollbar-thumb { background: ${colors.border}; border-radius: 4px; }
-    #quickMessages::-webkit-scrollbar-thumb:hover { background: ${colors.muted}; }
-
-    textarea::placeholder { color: ${colors.muted}; opacity: 1; }
-
-    [title]:hover:after {
-      content: attr(title);
-      position: absolute;
-      bottom: calc(100% + 12px);
-      left: 50%;
-      transform: translateX(-50%);
-      background: ${colors.surface};
-      color: ${colors.text};
-      padding: 4px 8px;
-      width: 8rem;
-      border-radius: 12px !important;
-      font-size: 11px !important;
-      font-weight: 500;
-      white-space: nowrap;
-      z-index: 100000002;
-      border: 1px solid ${colors.border};
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-      animation: fadeIn ${animations.tooltipFadeDuration} ${animations.transitionEasing} forwards;
-    }
 
     #slackAssistant {
-      opacity: 0;
-      transition: opacity 1s ease-in-out;
-      pointer-events: none;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      align-self: center;
+      flex: none;
+      margin-inline: 4px;
+      --skedpal-tools-size: 28px;
+      --skedpal-tools-icon-size: 17px;
+      --skedpal-tools-surface: rgb(var(--sk_foreground_min_solid, 34, 37, 41));
+      --skedpal-tools-border: rgba(var(--sk_foreground_high, 232, 232, 232), 0.18);
+      --skedpal-tools-hover: var(--dt_color-base-pry-hover, rgba(128,128,128,0.15));
     }
 
-    .c-texty_input_unstyled__container:hover #slackAssistant,
-    .js-editor.md-area-wrapper:hover #slackAssistant,
-    .md-area-wrapper:hover #slackAssistant {
-      opacity: 1;
-      pointer-events: auto;
-      transition: opacity 0s ease-in-out;
+    #slackAssistant.skedpal-toolbar--gitlab {
+      --skedpal-tools-size: 24px;
+      --skedpal-tools-icon-size: 16px;
+      --skedpal-tools-surface: var(--gl-dropdown-background-color, Canvas);
+      --skedpal-tools-border: var(--gl-dropdown-border-color, GrayText);
+      --skedpal-tools-hover: var(--gl-button-default-tertiary-background-color-hover, rgba(128,128,128,0.15));
+    }
+
+    #slackAssistant.skedpal-toolbar--gitlab-header {
+      margin-inline: 4px 0;
+    }
+
+    .skedpal-writing-tools {
+      display: grid;
+      place-items: center;
+      width: var(--skedpal-tools-size);
+      height: var(--skedpal-tools-size);
+      padding: 0;
+      border: 0;
+      border-radius: 4px;
+      color: inherit;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .skedpal-toolbar--slack .skedpal-writing-tools {
+      color: var(--dt_color-content-sec, inherit);
+    }
+
+    .skedpal-writing-tools::before {
+      content: '';
+      width: var(--skedpal-tools-icon-size);
+      height: var(--skedpal-tools-icon-size);
+      background: currentColor;
+      clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    }
+
+    #slackAssistant :is(#skedpal-writing-actions, #quickMessages) {
+      position: absolute;
+      inset-block-end: calc(100% + 6px);
+      inset-inline-start: 0;
+      z-index: 20;
+      box-sizing: border-box;
+      width: 12rem;
+      max-height: min(16rem, 45vh);
+      overflow-y: auto;
+      padding: 4px;
+      color: inherit;
+      background: var(--skedpal-tools-surface);
+      border: 1px solid var(--skedpal-tools-border);
+      border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    }
+
+    #slackAssistant.skedpal-toolbar--gitlab-header :is(#skedpal-writing-actions, #quickMessages) {
+      inset-block: calc(100% + 6px) auto;
+      inset-inline: auto 0;
+    }
+
+    #slackAssistant :is(.skedpal-btn, .skedpal-quick-item) {
+      display: block;
+      width: 100%;
+      padding: 6px 8px;
+      border: 0;
+      border-radius: 4px;
+      color: inherit;
+      background: transparent;
+      font: inherit;
+      text-align: start;
+      white-space: normal;
+      cursor: pointer;
+    }
+
+    #slackAssistant :is(button:hover, button:focus-visible, [aria-expanded="true"]) {
+      background: var(--skedpal-tools-hover);
     }
 
     .slackAssistantLoader__dots { display: inline-flex; gap: 4px; align-items: center; }
@@ -1264,37 +1280,17 @@
     .slackAssistantLoader__dots i:nth-child(2) { animation-delay: .15s; }
     .slackAssistantLoader__dots i:nth-child(3) { animation-delay: .3s; }
 
-    #slackAssistant .skedpal-btn:hover {
-      background: ${colors.border};
-      transform: scale(1.05);
-      box-shadow: 0 0 6px ${colors.glow};
-    }
-
-    #slackAssistant .skedpal-quick-item:hover {
-      background: ${colors.border};
-      transform: scale(1.02);
-      box-shadow: 0 0 8px ${colors.glow};
-    }
 
     @keyframes loaderBlink {
       0%, 80%, 100% { opacity: .3; transform: translateY(0); }
       40% { opacity: 1; transform: translateY(-3px); }
-    }
-    #slackAssistant {
-      transform: scale(0.8);
-      transform-origin: top left;
     }
   `;
     document.head.appendChild(style);
     registerCleanup(() => removeElement(style));
 
     function ensureToolbarMountedForComposer(container) {
-        if (!container) return;
-        if (!container.querySelector('#slackAssistant')) {
-            mountInContainer(container);
-        } else {
-            setCurrentComposer(container);
-        }
+        mountInContainer(container);
     }
 
     function onPageHide() {

@@ -1101,7 +1101,8 @@ describe("notification center task rows", () => {
     assert.strictEqual(rows[0].firstOccurrenceUnscheduled, true);
     const card = buildNotificationCenterTaskRow(rows[0], buildNotificationTaskRowContext(rows));
     const [title] = findByTestId(card, "task-title");
-    assert.strictEqual(findByTestId(title, "task-checklist-title-suffix")[0].textContent, " (1/3)");
+    assert.strictEqual(findByTestId(title, "task-title-checklist-count")[0].textContent, "1");
+    assert.strictEqual(findByTestId(title, "task-title-checklist-total")[0].textContent, "/3");
     assert.strictEqual(title.attributes["data-skedpal-tooltip"], "Quiet repeat (1/3)");
 
     const optedOutRows = getNotificationTaskRows([{ ...task, checklistTitleEnabled: false, checklistTitleOptOut: true }], {
@@ -1111,7 +1112,7 @@ describe("notification center task rows", () => {
     const optedOutCard = buildNotificationCenterTaskRow(optedOutRows[0], buildNotificationTaskRowContext(optedOutRows));
     const [optedOutTitle] = findByTestId(optedOutCard, "task-title");
     assert.strictEqual(optedOutTitle.attributes["data-skedpal-tooltip"], "Quiet repeat");
-    assert.strictEqual(findByTestId(optedOutTitle, "task-checklist-title-suffix").length, 0);
+    assert.strictEqual(findByTestId(optedOutTitle, "task-title-checklist").length, 0);
   });
 
   it("skips first-occurrence notifications for daily repeats on days outside assigned TimeMaps", () => {

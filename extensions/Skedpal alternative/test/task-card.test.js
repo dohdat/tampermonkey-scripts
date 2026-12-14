@@ -628,6 +628,12 @@ describe("task card", () => {
     assert.ok(timeMapIcon);
     assert.deepStrictEqual(titleWrap.children.slice(-2), [timeMapIcon, notesBtn]);
     assert.strictEqual(titleActions.children[0], hoverActions);
+
+    const checklistOnlyCard = renderTaskCard({ ...task, notes: "[ ] Verify edge cases" }, context);
+    assert.ok(findByTestAttr(checklistOnlyCard, "task-title-checklist"));
+    assert.strictEqual(findByTestAttr(checklistOnlyCard, "task-notes-btn"), null);
+    mountTaskTitleActions(checklistOnlyCard);
+    assert.ok(findByTestAttr(checklistOnlyCard, "task-details-toggle"));
   });
 
   it("keeps the notes button pressed when details are expanded", () => {
@@ -1420,7 +1426,7 @@ describe("task card", () => {
   it("renders link markup, repeat summary, and unknown timemap names", () => {
     const task = {
       id: "t4",
-      title: "Link task",
+      title: "Link task <example>",
       durationMin: 45,
       timeMapIds: ["missing"],
       completed: false,
@@ -1444,6 +1450,7 @@ describe("task card", () => {
     assert.strictEqual(title.attributes["data-skedpal-tooltip"], task.title);
     assert.ok(title.innerHTML.includes('href="https://example.com"'));
     assert.ok(title.innerHTML.includes('class="task-title-link-text"'));
+    assert.ok(title.innerHTML.includes("Link task &lt;example&gt;"));
     assert.ok(title.innerHTML.includes('data-test-skedpal="task-title-link-icon"'));
     const repeat = findByTestAttr(card, "task-detail-repeat-select");
     const timeMaps = findByTestAttr(card, "task-timemaps");

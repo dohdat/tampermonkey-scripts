@@ -106,10 +106,8 @@ describe("task card detail meta", () => {
     assert.strictEqual(valueEl.dataset.testSkedpal, "task-duration-value");
   });
 
-  it("uses flat property controls and places duration sync beside min block", () => {
+  it("uses flat property controls in expanded task details", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.match(css, /\.task-detail-duration-sync-slot\{[^}]*display:inline-flex/);
-    assert.match(css, /\.task-duration-sync-btn--labeled>\.settings-switch__track\{display:inline-flex/);
     assert.doesNotMatch(css, /\.task-details__item\{[^}]*(?:background|border:)/);
     assert.match(css, /\.task-detail-select\{[^}]*padding:0 var\(--size-4px\);[^}]*text-overflow:ellipsis/);
     assert.match(css, /select\.task-detail-select\{[^}]*gap:var\(--space-0-5\)/);
@@ -153,7 +151,7 @@ describe("task card detail meta", () => {
     assert.ok(priorityIndex < durationIndex);
     assert.ok(durationIndex < minBlockIndex);
     const minBlockValue = findByTestAttr(meta.children[minBlockIndex], "task-min-block");
-    assert.strictEqual(minBlockValue.children.at(-1).dataset.testSkedpal, "task-detail-duration-sync");
+    assert.deepStrictEqual(minBlockValue.children.map((child) => child.dataset.testSkedpal), ["task-detail-min-block-select"]);
     assert.strictEqual(findByTestAttr(meta, "task-detail-start-from-label")?.textContent, "Start from");
     assert.strictEqual(findByTestAttr(meta, "task-detail-deadline-label")?.textContent, "Deadline");
     assert.strictEqual(findByTestAttr(meta, "task-detail-timemaps-label")?.textContent, "Allowed TimeMaps");

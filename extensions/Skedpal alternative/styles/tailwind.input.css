@@ -1905,6 +1905,7 @@ select:not([multiple],[size]) option{font-weight:normal}
 .task-title-main{display:flex;align-items:center;gap:var(--space-0-2);flex:0 1 auto;min-width:0;max-width:100%;min-height:var(--size-26px);overflow:hidden}
 .task-title-main>.task-complete-btn{flex-shrink:0}
 .task-title-text{display:flex;align-items:center;flex:1 1 auto;min-width:0;min-height:var(--size-26px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;word-break:normal;line-height:var(--line-height-title);font-size:var(--font-size-sm-plus);font-weight:normal}
+.task-title-text>[data-test-skedpal="task-checklist-title-label"]{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .task-title-main .task-title-text{transform:translateY(calc(var(--size-1px) * -1))}
 :is(.custom-timemap-indicator,.task-title-reminder-indicator){display:inline-flex;align-items:center;justify-content:center;width:var(--size-12px);height:var(--size-12px);color:var(--color-lime-200);flex:none;line-height:1;vertical-align:-0.125em}
 :is(.custom-timemap-indicator,.task-title-reminder-indicator) svg{display:block;width:100%;height:100%}
@@ -2018,7 +2019,6 @@ select:not([multiple],[size]) option{font-weight:normal}
 .task-details__links{display:inline-flex;align-items:center;gap:var(--space-0-25);flex-wrap:wrap}
 .task-details__link{color:var(--color-lime-300);text-decoration:underline;text-decoration-color:var(--color-lime-400)}
 .task-title-link-count{display:inline-flex;align-items:center;justify-content:center;min-width:var(--size-20px);height:var(--size-18px);border-radius:var(--radius-ui-pill);background:rgba(var(--color-lime-400-rgb),.14);color:var(--color-lime-200);font-size:var(--font-size-tw-10px);font-weight:var(--font-weight-bold);line-height:1}
-.task-detail-duration-sync-slot{display:inline-flex;flex:none}
 .task-details__value--date,.task-details__value:has(>.task-detail-select){display:inline-flex;align-items:center;gap:var(--space-0-25)}
 .task-detail-select{max-inline-size:100%;min-height:var(--size-28px);appearance:none;background-color:transparent;border:none;border-radius:var(--radius-ui-sm);padding:0 var(--size-4px);padding-inline-end:var(--size-16px);margin:0;font-size:var(--font-size-sm);font-weight:var(--font-weight-medium);color:var(--color-slate-100);text-overflow:ellipsis;white-space:nowrap}
 select.task-detail-select{background-position:right var(--size-4px) center}
@@ -2151,7 +2151,7 @@ select.task-detail-select.task-timemap-select{field-sizing:content;max-inline-si
 .notification-center__task-row .task-title-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:var(--space-0-2);width:100%;min-height:var(--size-26px);overflow:hidden}
 .notification-center__task-row .task-title-main{flex:1 1 auto;overflow:hidden}
 .notification-center__task-row .task-title-text{display:block;font-weight:var(--font-weight-semibold);line-height:var(--size-26px);transform:none}
-.notification-center__task-row .task-title-text:has(>[data-test-skedpal="task-checklist-title-suffix"]){align-content:center;line-height:var(--line-height-base);white-space:normal;overflow-wrap:anywhere}
+.notification-center__task-row .task-title-text:has(>.task-checklist-indicator){align-content:center;line-height:var(--line-height-base);white-space:normal;overflow-wrap:anywhere}
 .notification-center__task-row .task-title-main>.task-complete-btn{flex:0 0 var(--size-26px)}
 .notification-center__task-row .task-title-actions{flex:none}
 .notification-center__task-row .task-title-hover-actions{opacity:1;pointer-events:auto}
@@ -3128,17 +3128,17 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .calendar-event-task-row .calendar-event-title .calendar-event-title-main{display:flex;align-items:center}
 .calendar-event-task-row .calendar-event-title-main>:is(.calendar-event-title-text,.calendar-event-title-link-text){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:inherit}
 .calendar-event-task-row .calendar-event-title-main>.calendar-event-title-link-text{padding-block:var(--size-2px)}
-.calendar-event-task-row :is(.calendar-event-title,.calendar-event-title-text,.calendar-event-title-link-text):has(>.calendar-event-checklist){display:inline-flex;align-items:center}
+.calendar-event-task-row :is(.calendar-event-title,.calendar-event-title-text,.calendar-event-title-link-text):has(>.task-checklist-indicator){display:inline-flex;align-items:center}
 .calendar-event-task-row [data-test-skedpal="calendar-event-checklist-title-text"]{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.calendar-event-checklist{display:inline-flex;align-items:center;flex:none;gap:var(--space-0-25);margin-inline-start:var(--space-0-35);color:var(--color-slate-300);font-size:var(--font-size-xxs);font-weight:normal;line-height:1;vertical-align:-0.125em}
-.calendar-event-checklist svg{display:block;width:var(--size-12px);height:var(--size-12px);translate:0 var(--size-1px)}
-.calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]{white-space:nowrap}
-.calendar-event--inline-task .calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]{translate:0 calc(var(--size-1px) / 2)}
-.calendar-event-checklist [data-test-skedpal="calendar-event-checklist-total"]{opacity:.82}
-.calendar-event-checklist[data-checklist-status="done"] svg{color:var(--color-green-300)}
-.calendar-event-checklist[data-checklist-status="failed"] svg{color:var(--color-red-400)}
-:where(:root[data-theme-mode="light"]) .calendar-event-checklist[data-checklist-status="done"] svg{color:var(--color-green-800)}
-:where(:root[data-theme-mode="light"]) .calendar-event-checklist[data-checklist-status="failed"] svg{color:var(--color-red-600)}
+.task-checklist-indicator{display:inline-flex;align-items:center;flex:none;gap:var(--space-0-25);margin-inline-start:var(--space-0-35);color:var(--color-slate-300);font-size:var(--font-size-xxs);font-weight:normal;line-height:1;vertical-align:-0.125em}
+.task-checklist-indicator svg{display:block;width:var(--size-12px);height:var(--size-12px);translate:0 var(--size-1px)}
+.task-checklist-indicator>.task-checklist-indicator__count{white-space:nowrap}
+:is(.calendar-event--inline-task,.task-title-row) .task-checklist-indicator>.task-checklist-indicator__count{translate:0 calc(var(--size-1px) / 2)}
+.task-checklist-indicator .task-checklist-indicator__total{opacity:.82}
+.task-checklist-indicator[data-checklist-status="done"] svg{color:var(--color-green-300)}
+.task-checklist-indicator[data-checklist-status="failed"] svg{color:var(--color-red-400)}
+:where(:root[data-theme-mode="light"]) .task-checklist-indicator[data-checklist-status="done"] svg{color:var(--color-green-800)}
+:where(:root[data-theme-mode="light"]) .task-checklist-indicator[data-checklist-status="failed"] svg{color:var(--color-red-600)}
 .calendar-event-task-row .calendar-event-title-actions{flex:0 0 auto}
 .calendar-event-task-row .calendar-event-title-main>:is(.calendar-event-icon,.custom-timemap-indicator),
 .calendar-event-task-row .calendar-event-title-actions .open-in-new-tab-icon{translate:0 var(--calendar-inline-icon-offset)}
@@ -3164,7 +3164,7 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .calendar-event-title-link-text{display:inline;line-height:1.08;text-decoration:none}
 .calendar-event--external .calendar-event-title--with-actions .calendar-event-title-text{line-height:1.08}
 .calendar-event--task .calendar-event-title-link-text{color:var(--color-lime-300);text-decoration:underline;text-decoration-color:var(--color-lime-400);text-decoration-thickness:var(--size-1px);text-underline-offset:var(--size-2px)}
-.calendar-event--task .calendar-event-title-link-text:has(>.calendar-event-checklist){text-decoration-line:none}
+.calendar-event--task .calendar-event-title-link-text:has(>.task-checklist-indicator){text-decoration-line:none}
 .calendar-event--task .calendar-event-title-link-text>[data-test-skedpal="calendar-event-checklist-title-text"]{text-decoration-line:underline;text-decoration-color:inherit;text-decoration-thickness:inherit;text-underline-offset:inherit}
 :where(:root:not([data-theme-mode="light"])) .calendar-event--task .calendar-event-title-link-text:hover{color:var(--color-lime-200)}
 :where(:root[data-theme-mode="light"]) .calendar-event--task .calendar-event-title-link-text{color:var(--color-green-800);text-decoration-color:currentColor}
@@ -3185,8 +3185,8 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .calendar-event-title-actions .calendar-event-title-link:hover .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-title-link:focus-visible .open-in-new-tab-icon,.calendar-event-title-actions .calendar-event-action-link:hover .calendar-event-icon--video,.calendar-event-title-actions .calendar-event-action-link:focus-visible .calendar-event-icon--video{transform:none}
 .calendar-event-title-actions .calendar-event-icon--video{margin-right:0;transition:none}
 .calendar-event-time{display:flex;align-items:center;gap:var(--space-0-45);min-width:0;font-size:var(--font-size-xxs);color:var(--color-sky-200)}
-.calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task):has(>.calendar-event-title .calendar-event-checklist){display:flex;flex-direction:column}
-.calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)>.calendar-event-title:has(.calendar-event-checklist){display:-webkit-box;min-height:0;-webkit-line-clamp:2}
+.calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task):has(>.calendar-event-title .task-checklist-indicator){display:flex;flex-direction:column}
+.calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)>.calendar-event-title:has(.task-checklist-indicator){display:-webkit-box;min-height:0;-webkit-line-clamp:2}
 .calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)>.calendar-event-time{flex-shrink:0}
 .calendar-event--inline-external{
   display:flex;align-items:center;gap:var(--space-0-35);padding-block:0;
@@ -3988,10 +3988,6 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
 .task-duration-sync-btn.task-duration-sync-btn--labeled>[data-test-skedpal="task-duration-sync-icon"]{display:none}
 .task-duration-sync-btn.task-duration-sync-btn--labeled>.task-duration-sync-label{display:inline}
 .task-duration-sync-btn.task-duration-sync-btn--labeled>.settings-switch__track{display:inline-flex;flex:none}
-.task-detail-duration-sync-slot>.task-duration-sync-btn--labeled{gap:var(--space-0-25);padding:0 var(--space-0-25);font-size:var(--font-size-sm);line-height:inherit;color:var(--task-details-label-color,var(--color-slate-400))}
-.task-detail-duration-sync-slot .settings-switch__track{width:var(--size-24px);height:var(--size-14px)}
-.task-detail-duration-sync-slot .settings-switch__thumb{width:var(--size-10px);height:var(--size-10px)}
-.task-detail-duration-sync-slot .task-duration-sync-btn[aria-pressed="true"] .settings-switch__thumb{transform:translateX(var(--size-10px))}
 [data-task-property-layout="true"] .field-stepper:not(:focus-within){opacity:0}
 [data-task-property-layout="true"] .field-input-wrap:is(:hover,:focus-within) .field-stepper{opacity:1}
 [data-task-property-layout="true"] .field-stepper-btn{background:transparent;box-shadow:none}

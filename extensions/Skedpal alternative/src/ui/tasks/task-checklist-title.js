@@ -95,7 +95,7 @@ export function getTaskChecklistTitleProgress(task) {
   };
 }
 
-export function getCalendarChecklistProgressLabel({ checkedCount, totalCount, failedItems }) {
+function getTaskChecklistProgressLabel({ checkedCount, totalCount, failedItems }) {
   const checkedLabel = `${checkedCount} of ${totalCount} checked`;
   if (failedItems.length) {
     return `Checklist: ${checkedLabel}. Failed: ${failedItems.map((item) => item.text).join(", ")}`;
@@ -103,10 +103,44 @@ export function getCalendarChecklistProgressLabel({ checkedCount, totalCount, fa
   return checkedCount === totalCount ? `Checklist complete: ${checkedLabel}` : `Checklist: ${checkedLabel}`;
 }
 
+export function buildTaskChecklistIndicator(progress, { calendar = false } = {}) {
+  if (!progress) {return null;}
+  const testId = calendar ? "calendar-event-checklist" : "task-title-checklist";
+  const { checkedCount, remainingCount, totalCount, failedItems } = progress;
+  const hasFailures = failedItems.length > 0;
+  const status = remainingCount ? "open" : "done";
+  const indicator = document.createElement("span");
+  indicator.className = "task-checklist-indicator";
+  indicator.setAttribute("data-test-skedpal", testId);
+  indicator.setAttribute("data-checklist-status", hasFailures ? "failed" : status);
+  indicator.setAttribute("role", "img");
+  indicator.setAttribute("aria-label", getTaskChecklistProgressLabel(progress));
+
+  const firstMark = hasFailures ? "M2 1.5l3 3m0-3-3 3" : "M1.5 3l1.5 1.5 2.5-3";
+  const otherMarks = remainingCount
+    ? "M2.5 7h2v2h-2zM2.5 12h2v2h-2z"
+    : "M1.5 8l1.5 1.5 2.5-3M1.5 13l1.5 1.5 2.5-3";
+  indicator.innerHTML = `<svg data-test-skedpal="${testId}-icon" aria-hidden="true" focusable="false"
+    viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+    <path data-test-skedpal="${testId}-icon-path" d="M8.5 3h5.5M8.5 8h5.5M8.5 13h5.5 ${firstMark} ${otherMarks}"></path>
+  </svg>`;
+  const count = document.createElement("span");
+  count.className = "task-checklist-indicator__count";
+  count.setAttribute("data-test-skedpal", `${testId}-count`);
+  count.textContent = String(checkedCount);
+  const total = document.createElement("span");
+  total.className = "task-checklist-indicator__total";
+  total.setAttribute("data-test-skedpal", `${testId}-total`);
+  total.textContent = `/${totalCount}`;
+  count.appendChild(total);
+  indicator.appendChild(count);
+  return indicator;
+}
+
 export function getCalendarTaskChecklistTitleText(task = {}) {
   const title = String(task.title || "").trim() || "Untitled task";
   const summary = getTaskChecklistTitleProgress(task);
-  return summary ? `${title} · ${getCalendarChecklistProgressLabel(summary)}` : title;
+  return summary ? `${title} · ${getTaskChecklistProgressLabel(summary)}` : title;
 }
 
 export function getTaskChecklistTitleText(task = {}, fallbackTitle = "Untitled task") {
@@ -146,9 +180,23 @@ export function appendTaskChecklistTitleSuffix(container, task = {}) {
   return true;
 }
 
-export function syncTaskChecklistTitleSuffix(container, task = {}) {
-  container?.querySelector?.('[data-test-skedpal="task-checklist-title-suffix"]')?.remove?.();
-  return appendTaskChecklistTitleSuffix(container, task);
+function wrapTaskChecklistTitleLabel(container) {
+  if (!container.childNodes?.length ||
+    container.querySelector?.('[data-test-skedpal="task-checklist-title-label"]')) {return;}
+  const label = document.createElement("span");
+  label.setAttribute("data-test-skedpal", "task-checklist-title-label");
+  label.append(...container.childNodes);
+  container.appendChild(label);
+}
+
+export function syncTaskChecklistTitleIndicator(container, task) {
+  if (!container || container.dataset?.inlineEditing === "true") {return false;}
+  container.querySelector?.('[data-test-skedpal="task-title-checklist"]')?.remove?.();
+  const indicator = buildTaskChecklistIndicator(getTaskChecklistTitleProgress(task));
+  if (!indicator) {return false;}
+  wrapTaskChecklistTitleLabel(container);
+  container.appendChild(indicator);
+  return true;
 }
 
 export function renderTaskChecklistTitle(container, task = {}, fallbackTitle = "Untitled task") {

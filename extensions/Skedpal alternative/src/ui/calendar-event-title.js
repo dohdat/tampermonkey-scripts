@@ -4,7 +4,6 @@ import {
   parseExternalEventTitle
 } from "./calendar-external-title.js";
 import {
-  buildCalendarChecklistIndicator,
   buildExternalEventIcon,
   buildTaskFutureStartIndicator,
   buildTaskModifiedTimeMapIndicator,
@@ -17,6 +16,7 @@ import { getTaskLinkItems, getTaskLinkLabel, normalizeTaskLinkHref } from "./tas
 import { getEnabledTaskLinkGroup, markTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { hasTaskTimeMapOverride } from "./tasks/task-timemap-overrides-state.js";
 import {
+  buildTaskChecklistIndicator,
   getCalendarTaskChecklistTitleText,
   getTaskChecklistTitleProgress,
   hasTaskNonChecklistNotes
@@ -215,7 +215,7 @@ export function buildEventTitle(item) {
   const { fallbackTitle, links, meetingUrl, source } = titleMeta;
   const { hasNotes, hasModifiedTimeMap, hasTitleOverride, linkGroup } = getTaskTitlePresentation(item?.event, source);
   const checklistTitleTask = getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle);
-  const checklist = buildCalendarChecklistIndicator(getTaskChecklistTitleProgress(checklistTitleTask));
+  const checklist = buildTaskChecklistIndicator(getTaskChecklistTitleProgress(checklistTitleTask), { calendar: true });
   const titleText = checklistTitleTask?.title || fallbackTitle;
   const title = document.createElement("div");
   const hasActionLinks = Boolean(meetingUrl || links.length);
@@ -264,7 +264,7 @@ export function syncCalendarEventChecklistTitle(block, task = {}) {
     occurrenceId: block.dataset.eventOccurrenceId,
     timeMapId: block.dataset.eventTimeMapId
   }) };
-  const checklist = buildCalendarChecklistIndicator(getTaskChecklistTitleProgress(occurrenceTask));
+  const checklist = buildTaskChecklistIndicator(getTaskChecklistTitleProgress(occurrenceTask), { calendar: true });
   renderCalendarTitleText(title, task.title, checklist);
   const description = getCalendarTaskChecklistTitleText(occurrenceTask);
   block.setAttribute("data-skedpal-tooltip", description);

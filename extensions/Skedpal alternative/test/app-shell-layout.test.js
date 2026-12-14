@@ -402,7 +402,6 @@ describe("app shell layout", () => {
     assert.match(detailRule, /(?:^|;)\s*min-width\s*:\s*0\s*(?=;|$)/);
     assert.match(detailRule, /(?:^|;)\s*max-width\s*:\s*100%\s*(?=;|$)/);
     assert.match(detailRule, /(?:^|;)\s*line-height\s*:\s*inherit\s*(?=;|$)/);
-    assert.match(css, /\.task-detail-duration-sync-slot>\.task-duration-sync-btn--labeled\{[^}]*line-height:inherit/);
 
     const selectDeclarations = selectRule.replace(/\s+/g, "").split(";");
     for (const declaration of [
@@ -585,7 +584,7 @@ describe("app shell layout", () => {
     assert.match(css, /\.notification-center__task-controls>\.notification-center__task-zoom\{[^}]*opacity:0;pointer-events:none\}/);
     assert.match(css, /\.notification-center__task-row:hover \.notification-center__task-zoom,\.notification-center__task-controls>\.notification-center__task-zoom:focus-visible\{opacity:1;pointer-events:auto\}/);
     assert.match(css, /\.notification-center__task-row \.task-title-main>\.task-complete-btn\{flex:0 0 var\(--size-26px\)\}/);
-    assert.match(css, /\.notification-center__task-row \.task-title-text:has\(>\[data-test-skedpal="task-checklist-title-suffix"\]\)\{[^}]*white-space:normal;overflow-wrap:anywhere/);
+    assert.match(css, /\.notification-center__task-row \.task-title-text:has\(>\.task-checklist-indicator\)\{[^}]*white-space:normal;overflow-wrap:anywhere/);
     assert.ok(css.includes(".notification-center__task-row .task-title-hover-actions{opacity:1;pointer-events:auto}"));
     assert.ok(css.includes(".notification-center__task-row .task-actions-wrap:empty{display:none}"));
     assert.match(css, /\.notification-center__reminder-message\{[^}]*white-space:pre-wrap;overflow-wrap:anywhere/);
@@ -1581,22 +1580,22 @@ describe("app shell layout", () => {
   it("limits stacked checklist titles and reserves space for the time range", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
     const card = ".calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)";
-    const checklist = ".calendar-event-checklist";
+    const checklist = ".task-checklist-indicator";
 
     assert.ok(css.includes(`${card}:has(>.calendar-event-title ${checklist}){display:flex;flex-direction:column}`));
     assert.ok(css.includes(`${card}>.calendar-event-title:has(${checklist}){display:-webkit-box;min-height:0;-webkit-line-clamp:2}`));
     assert.ok(css.includes(`${card}>.calendar-event-time{flex-shrink:0}`));
-    assert.match(css, /\.calendar-event-checklist\{[^}]*align-items:center;[^}]*font-weight:normal;[^}]*vertical-align:-0\.125em\}/u);
+    assert.match(css, /\.task-checklist-indicator\{[^}]*align-items:center;[^}]*font-weight:normal;[^}]*vertical-align:-0\.125em\}/u);
   });
 
   it("aligns checklist glyphs and counts and confines the task link underline to its text", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.match(css, /\.calendar-event-checklist svg\{[^}]*translate:0 var\(--size-1px\)\}/u);
-    const count = '.calendar-event-checklist>[data-test-skedpal="calendar-event-checklist-count"]';
+    assert.match(css, /\.task-checklist-indicator svg\{[^}]*translate:0 var\(--size-1px\)\}/u);
+    const count = ".task-checklist-indicator>.task-checklist-indicator__count";
     assert.ok(css.includes(`${count}{white-space:nowrap}`));
-    assert.ok(css.includes(`.calendar-event--inline-task ${count}{translate:0 calc(var(--size-1px) / 2)}`));
-    assert.match(css, /\.calendar-event-checklist \[data-test-skedpal="calendar-event-checklist-total"\]\{opacity:\.82\}/u);
-    assert.ok(css.includes(".calendar-event-title-link-text:has(>.calendar-event-checklist){text-decoration-line:none}"));
+    assert.ok(css.includes(`:is(.calendar-event--inline-task,.task-title-row) ${count}{translate:0 calc(var(--size-1px) / 2)}`));
+    assert.match(css, /\.task-checklist-indicator \.task-checklist-indicator__total\{opacity:\.82\}/u);
+    assert.ok(css.includes(".calendar-event-title-link-text:has(>.task-checklist-indicator){text-decoration-line:none}"));
     assert.match(css, /\.calendar-event-title-link-text>\[data-test-skedpal="calendar-event-checklist-title-text"\]\{text-decoration-line:underline;/u);
   });
 

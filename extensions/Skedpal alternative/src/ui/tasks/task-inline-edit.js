@@ -27,7 +27,7 @@ import { getEnabledTaskLinkGroup, markTaskLinkGroup } from "./task-link-opening.
 import {
   getTaskChecklistTitleText,
   getTaskNotesTitleDisplayTask,
-  syncTaskChecklistTitleSuffix
+  syncTaskChecklistTitleIndicator
 } from "./task-checklist-title.js";
 import { isGrammarFixEnabled } from "./task-grammar-feature.js";
 import {
@@ -117,10 +117,10 @@ function restoreInlineTitle(titleEl, task, originalTitle) {
   delete titleEl.dataset.inlineEditingBoxOrient;
   renderInlineTitleDisplay(titleEl, task, originalTitle);
   const displayTask = getTaskNotesTitleDisplayTask({ ...task, title: originalTitle });
-  syncTaskChecklistTitleSuffix(titleEl, displayTask);
   titleEl.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(displayTask));
   delete titleEl.dataset.inlineEditing;
   delete titleEl.dataset.inlineEditingTaskId;
+  syncTaskChecklistTitleIndicator(titleEl, displayTask);
 }
 
 function applyInlineTitleEditingStyles(titleEl) {

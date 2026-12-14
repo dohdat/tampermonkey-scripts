@@ -180,12 +180,12 @@ describe("task detail updates", () => {
       }
     };
 
-    await updateTaskNotesDraft(task, "New inline notes");
+    await updateTaskNotesDraft(task, "[ ] Review\nNew inline notes");
 
     const tasks = await getAllTasks();
-    assert.strictEqual(tasks.find((entry) => entry.id === "notes-draft")?.notes, "New inline notes");
-    assert.strictEqual(state.tasksCache.find((entry) => entry.id === "notes-draft")?.notes, "New inline notes");
-    assert.strictEqual(task.notes, "New inline notes");
+    assert.strictEqual(tasks.find((entry) => entry.id === "notes-draft")?.notes, "[ ] Review\nNew inline notes");
+    assert.strictEqual(state.tasksCache.find((entry) => entry.id === "notes-draft")?.notes, "[ ] Review\nNew inline notes");
+    assert.strictEqual(task.notes, "[ ] Review\nNew inline notes");
     assert.strictEqual(dispatched, TASK_CACHE_UPDATED_EVENT);
     const notesButton = findByDataset(taskCard, "testSkedpal", "task-notes-btn");
     assert.ok(notesButton);
@@ -195,8 +195,8 @@ describe("task detail updates", () => {
     assert.strictEqual(findByDataset(taskCard, "testSkedpal", "task-notes-icon").innerHTML.includes("<svg"), true);
     assert.deepStrictEqual(titleWrap.children, [timeMapIcon, notesButton]);
 
-    await updateTaskNotesDraft(task, "");
-    assert.strictEqual(task.notes, "");
+    await updateTaskNotesDraft(task, "[ ] Review");
+    assert.strictEqual(task.notes, "[ ] Review");
     assert.strictEqual(findByDataset(taskCard, "testSkedpal", "task-notes-btn"), null);
     await updateTaskNotesDraft(null, "noop");
   });

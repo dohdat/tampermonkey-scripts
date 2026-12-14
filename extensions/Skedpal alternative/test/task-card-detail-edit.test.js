@@ -4,7 +4,6 @@ import { describe, it, beforeEach, afterEach } from "mocha";
 import {
   buildPriorityDetailItem,
   buildDurationDetailItem,
-  buildDurationSyncDetailItem,
   buildMinBlockDetailItem,
   buildTimeMapDetailItem,
   buildSubtaskScheduleDetailItem,
@@ -294,56 +293,11 @@ describe("task card detail edit builders", () => {
         assert.deepStrictEqual(payload, { minBlockMin: 30, durationMin: 30 });
       }
     });
-    const select = result.item.valueEl.children[0];
+    const [select] = result.item.valueEl.children;
+    assert.deepStrictEqual(result.item.valueEl.children, [select]);
     select.value = "30";
     const handlers = [...(select._handlers.get("change") || [])];
     await handlers[0]();
-    assert.strictEqual(updateCalls, 1);
-    result.cleanup();
-  });
-
-  it("builds duration sync detail button and links min block to duration", async () => {
-    let updateCalls = 0;
-    const task = { durationMin: 60, minBlockMin: 30 };
-    const result = buildDurationSyncDetailItem({
-      task,
-      onUpdate: async (payload) => {
-        updateCalls += 1;
-        assert.deepStrictEqual(payload, { minBlockMin: 60 });
-      }
-    });
-    const button = result.item.children[0];
-    const [label, track] = button.children;
-    assert.strictEqual(result.item.dataset.testSkedpal, "task-detail-duration-sync");
-    assert.strictEqual(button.dataset.testSkedpal, "task-detail-duration-sync-btn");
-    assert.strictEqual(button.attributes["aria-pressed"], "false");
-    assert.strictEqual(button.attributes["aria-label"], "Sync with duration");
-    assert.strictEqual(label.textContent, "Sync with duration");
-    assert.strictEqual(track.dataset.testSkedpal, "task-detail-duration-sync-track");
-    assert.strictEqual(track.children[0].dataset.testSkedpal, "task-detail-duration-sync-thumb");
-
-    const handlers = [...(button._handlers.get("click") || [])];
-    await handlers[0]({ preventDefault() {} });
-    assert.strictEqual(updateCalls, 1);
-    result.cleanup();
-    assert.strictEqual(button._handlers.get("click")?.size || 0, 0);
-  });
-
-  it("unlinks duration sync by restoring the default bounded min block", async () => {
-    let updateCalls = 0;
-    const task = { durationMin: 60, minBlockMin: 60 };
-    const result = buildDurationSyncDetailItem({
-      task,
-      onUpdate: async (payload) => {
-        updateCalls += 1;
-        assert.deepStrictEqual(payload, { minBlockMin: 15 });
-      }
-    });
-    const button = result.item.children[0];
-    assert.strictEqual(button.attributes["aria-pressed"], "true");
-
-    const handlers = [...(button._handlers.get("click") || [])];
-    await handlers[0]({ preventDefault() {} });
     assert.strictEqual(updateCalls, 1);
     result.cleanup();
   });

@@ -1,11 +1,9 @@
 import {
   DEFAULT_TASK_DURATION_MIN,
-  DEFAULT_TASK_MIN_BLOCK_MIN,
   MINUTES_PER_HOUR,
   TASK_ACTION_MENU_DURATION_PRESET_COUNT,
   TASK_DETAIL_SUBTASK_SCHEDULE_OPTIONS,
   TASK_DURATION_PRESET_MINUTES,
-  TASK_DURATION_SYNC_LABEL,
   TASK_FIELD_LABELS,
   TASK_MIN_BLOCK_LABEL,
   SUBTASK_SCHEDULE_PARALLEL,
@@ -13,13 +11,11 @@ import {
   PRIORITY_MIN
 } from "../constants.js";
 import { getPriorityShortLabel } from "./task-priority-dropdown.js";
-import { setTaskDurationSyncButtonState } from "./task-duration-listeners.js";
 import { buildTaskDetailMenuButton, buildTaskDetailSelect } from "./task-card-detail-controls.js";
 import {
   buildDurationUpdatePayload,
   buildMinBlockUpdatePayload,
-  getCurrentMinBlock,
-  isDurationLinked
+  getCurrentMinBlock
 } from "./task-duration-rules.js";
 
 const TASK_DETAIL_CUSTOM_DURATION_VALUE = "__custom__";
@@ -248,75 +244,6 @@ export function buildDurationDetailItem({
   };
 }
 
-function getUnlinkedMinBlock(task) {
-  const currentDuration = Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
-  return Math.min(DEFAULT_TASK_MIN_BLOCK_MIN, currentDuration);
-}
-
-export function buildDurationSyncDetailItem({
-  task,
-  onUpdate,
-  disableInteractions = false
-}) {
-  const item = document.createElement("span");
-  item.className = "task-detail-duration-sync-slot";
-  item.setAttribute("data-test-skedpal", "task-detail-duration-sync");
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "title-icon-btn task-duration-sync-btn task-duration-sync-btn--labeled";
-  button.setAttribute("data-test-skedpal", "task-detail-duration-sync-btn");
-
-  const label = document.createElement("span");
-  label.className = "task-duration-sync-label";
-  label.setAttribute("data-test-skedpal", "task-detail-duration-sync-label");
-  label.textContent = TASK_DURATION_SYNC_LABEL;
-  button.appendChild(label);
-
-  const track = document.createElement("span");
-  track.className = "settings-switch__track";
-  track.setAttribute("aria-hidden", "true");
-  track.setAttribute("data-test-skedpal", "task-detail-duration-sync-track");
-  const thumb = document.createElement("span");
-  thumb.className = "settings-switch__thumb";
-  thumb.setAttribute("data-test-skedpal", "task-detail-duration-sync-thumb");
-  track.appendChild(thumb);
-  button.appendChild(track);
-
-  setTaskDurationSyncButtonState(button, isDurationLinked(task));
-  button.setAttribute("data-skedpal-tooltip", isDurationLinked(task)
-    ? "Stop syncing with duration"
-    : TASK_DURATION_SYNC_LABEL);
-  item.appendChild(button);
-
-  async function handleDurationSyncClick(event) {
-    event?.preventDefault?.();
-    const nextMinBlock = isDurationLinked(task)
-      ? getUnlinkedMinBlock(task)
-      : Number(task.durationMin) || DEFAULT_TASK_DURATION_MIN;
-    if (nextMinBlock === getCurrentMinBlock(task)) {return;}
-    try {
-      await onUpdate({ minBlockMin: nextMinBlock });
-    } catch (error) {
-      console.error("Failed to update task duration sync", error);
-    }
-  }
-
-  if (!disableInteractions) {
-    button.addEventListener("click", handleDurationSyncClick);
-  } else {
-    button.disabled = true;
-  }
-
-  return {
-    item,
-    cleanup: () => {
-      if (disableInteractions) {return;}
-      button.removeEventListener("click", handleDurationSyncClick);
-    }
-  };
-}
-
 export function buildMinBlockDetailItem({
   task,
   buildDetailItemElement,
@@ -337,8 +264,6 @@ export function buildMinBlockDetailItem({
   select.value = getDurationSelectValue(currentMinBlock);
   valueEl.textContent = "";
   valueEl.appendChild(select);
-  const durationSync = buildDurationSyncDetailItem({ task, onUpdate, disableInteractions });
-  valueEl.appendChild(durationSync.item);
 
   async function handleMinBlockChange() {
     if (select.value === TASK_DETAIL_CUSTOM_DURATION_VALUE) {
@@ -365,7 +290,6 @@ export function buildMinBlockDetailItem({
   return {
     item,
     cleanup: () => {
-      durationSync.cleanup();
       if (disableInteractions) {return;}
       select.removeEventListener("change", handleMinBlockChange);
       select.removeEventListener("input", handleMinBlockChange);

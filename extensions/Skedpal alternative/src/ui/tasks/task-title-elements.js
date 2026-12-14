@@ -3,7 +3,7 @@ import { buildCustomTimeMapIndicator } from "../time-map-override-indicator.js";
 import { hasActiveTaskReminder } from "./task-reminders-helpers.js";
 import { hasAnyTaskTimeMapOverride } from "./task-timemap-overrides-state.js";
 import { getEnabledTaskLinkGroup, markTaskLinkGroup } from "./task-link-opening.js";
-import { getTaskNotesTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleSuffix } from "./task-checklist-title.js";
+import { getTaskNotesTitleDisplayTask, getTaskChecklistTitleText, syncTaskChecklistTitleIndicator } from "./task-checklist-title.js";
 
 export function buildTaskTitleText(task, titleMarkup, isSubtask, linkGroup = getEnabledTaskLinkGroup(task)) {
   const titleTextWrap = document.createElement("div");
@@ -19,7 +19,7 @@ export function buildTaskTitleText(task, titleMarkup, isSubtask, linkGroup = get
   }
   titleTextWrap.innerHTML = titleMarkup;
   markTaskLinkGroup(titleTextWrap, linkGroup);
-  syncTaskChecklistTitleSuffix(titleTextWrap, displayTask);
+  syncTaskChecklistTitleIndicator(titleTextWrap, displayTask);
   if (task.completed) {
     titleTextWrap.classList.add("task-title-text--completed");
   }

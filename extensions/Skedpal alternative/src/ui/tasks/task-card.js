@@ -10,10 +10,13 @@ import {
 import { isStartFromInFuture } from "../utils.js";
 import { formatDurationShort } from "../duration-utils.js";
 import { getRepeatStreak } from "../../core/scheduler/repeat-streaks.js";
-import { hasTaskNotesContent } from "./task-notes.js";
 import { buildTaskNotesButton } from "./task-notes-button.js";
 import { syncTaskAttachmentsButton } from "./task-attachments-button.js";
-import { getTaskNotesTitleDisplayTask } from "./task-checklist-title.js";
+import {
+  getTaskChecklistCompletionState,
+  getTaskNotesTitleDisplayTask,
+  hasTaskNonChecklistNotes
+} from "./task-checklist-title.js";
 import { getOverdueReminders } from "./task-reminders.js";
 import { applyTaskBackgroundStyle } from "./task-card-styles.js";
 import { prependTaskChild } from "./task-card-dom.js";
@@ -38,9 +41,8 @@ import {
 import { state } from "../state/page-state.js";
 import { buildMenuToggleButton, buildTaskActionsMenu } from "./task-card-actions-menu.js";
 import { registerTaskTitleActions } from "./task-title-actions.js";
-import { getTaskChecklistCompletionState } from "./task-checklist-title.js";
 
-function escapeHtmlAttribute(value) {
+function escapeHtml(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
     .replace(/"/g, "&quot;")
@@ -51,20 +53,20 @@ function escapeHtmlAttribute(value) {
 function buildTitleMarkup(task, linkGroup) {
   const [primaryLink, ...extraLinks] = linkGroup.length ? [linkGroup[0]] : getTaskLinks(task);
   if (!primaryLink) {
-    return task.title;
+    return escapeHtml(task.title);
   }
   const extraLinkMarkup = extraLinks.map((link, index) => {
     const linkIndex = index + 1;
     const tooltipText = `Open ${link} in new tab`;
-    const safeLink = escapeHtmlAttribute(link);
-    const safeTooltipText = escapeHtmlAttribute(tooltipText);
+    const safeLink = escapeHtml(link);
+    const safeTooltipText = escapeHtml(tooltipText);
     return `<a href="${safeLink}" target="_blank" rel="noopener noreferrer" data-task-title-open-link="true" data-test-skedpal="task-link-open-${linkIndex}" data-skedpal-tooltip="${safeTooltipText}" aria-label="${safeTooltipText}" class="task-title-extra-link">
             <span data-test-skedpal="task-title-extra-link-icon-${linkIndex}" aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center">${openInNewTabIconSvg}</span>
           </a>`;
   }).join("");
-  const safePrimaryLink = escapeHtmlAttribute(primaryLink);
+  const safePrimaryLink = escapeHtml(primaryLink);
   const primaryTooltipText = extraLinks.length
-    ? escapeHtmlAttribute(`Open ${primaryLink} in new tab`)
+    ? escapeHtml(`Open ${primaryLink} in new tab`)
     : "";
   const primaryTooltipAttrs = primaryTooltipText
     ? ` aria-label="${primaryTooltipText}"`
@@ -74,7 +76,7 @@ function buildTitleMarkup(task, linkGroup) {
     : "";
   return `<span data-test-skedpal="task-title-link-set" class="task-title-link-set">
           <a href="${safePrimaryLink}" target="_blank" rel="noopener noreferrer" data-test-skedpal="task-title-link"${primaryTooltipAttrs} class="task-title-link inline-flex items-center gap-2 text-lime-300 hover:text-lime-200 underline decoration-lime-400">
-            <span data-test-skedpal="task-title-link-text" class="task-title-link-text">${task.title}</span>
+            <span data-test-skedpal="task-title-link-text" class="task-title-link-text">${escapeHtml(task.title)}</span>
             <span data-test-skedpal="task-title-link-icon"${primaryIconTooltipAttrs} aria-hidden="true" class="open-in-new-tab-icon inline-flex shrink-0 items-center">${openInNewTabIconSvg}</span>
           </a>
           ${extraLinkMarkup}
@@ -190,7 +192,7 @@ function buildTitleWrap(task, options) {
   if (reminderIcon) {
     titleWrap.appendChild(reminderIcon);
   }
-  if (hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "")) {
+  if (hasTaskNonChecklistNotes(getTaskNotesTitleDisplayTask(task).notes)) {
     titleWrap.appendChild(buildTaskNotesButton(task.id, detailsOpen));
   }
   return { titleWrap, displayDurationMin, detailsOpen };

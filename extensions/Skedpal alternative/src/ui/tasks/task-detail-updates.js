@@ -8,7 +8,6 @@ import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { computeFutureStartPrioritySortUpdates, computeSubsectionPrioritySortUpdates } from "./task-priority-sort.js";
 import { isTaskStartingInFuture } from "./task-future-start.js";
 import { clampMinBlockToDuration } from "./task-duration-rules.js";
-import { hasTaskNotesContent } from "./task-notes.js";
 import { buildTaskNotesButton, updateTaskNotesButtonState } from "./task-notes-button.js";
 import { syncTaskAttachmentsButton } from "./task-attachments-button.js";
 import { preserveOrClearTaskSchedule } from "./task-schedule-preservation.js";
@@ -18,8 +17,9 @@ import {
   getTaskChecklistCompletionState,
   getTaskChecklistTitleText,
   getTaskNotesTitleDisplayTask,
+  hasTaskNonChecklistNotes,
   isTaskChecklistTitleEnabled,
-  syncTaskChecklistTitleSuffix
+  syncTaskChecklistTitleIndicator
 } from "./task-checklist-title.js";
 
 function emitTaskCacheUpdated(detail) {
@@ -58,7 +58,7 @@ function getRenderedTaskCards(taskId) {
 
 export function syncTaskNotesSummaryButtons(task) {
   const taskId = task.id;
-  const hasNotes = hasTaskNotesContent(getTaskNotesTitleDisplayTask(task).notes || "");
+  const hasNotes = hasTaskNonChecklistNotes(getTaskNotesTitleDisplayTask(task).notes);
   getRenderedTaskCards(taskId).forEach((taskCard) => {
     syncTaskAttachmentsButton(taskCard.querySelector?.('[data-test-skedpal="task-title-actions"]'), task);
     const detailsOpen = taskCard.dataset.globalSearchTaskCard
@@ -82,7 +82,7 @@ export function syncTaskChecklistTitle(task) {
   getRenderedTaskCards(task?.id || "").forEach((taskCard) => {
     const title = taskCard?.querySelector?.('[data-test-skedpal="task-title"]') || null;
     if (!title) {return;}
-    syncTaskChecklistTitleSuffix(title, displayTask);
+    syncTaskChecklistTitleIndicator(title, displayTask);
     title.setAttribute("data-skedpal-tooltip", getTaskChecklistTitleText(displayTask));
   });
 }

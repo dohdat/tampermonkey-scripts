@@ -17,7 +17,7 @@ const {
   isTaskChecklistCompletionBlocked,
   renderTaskChecklistTitle,
   shouldShowTaskChecklistTitle,
-  syncTaskChecklistTitleSuffix
+  syncTaskChecklistTitleIndicator
 } = await import("../src/ui/tasks/task-checklist-title.js");
 const { buildEventTitle, syncCalendarEventChecklistTitle } = await import("../src/ui/calendar-event-title.js");
 const { previewTaskNotesDraft } = await import("../src/ui/tasks/task-detail-updates.js");
@@ -39,6 +39,17 @@ class FakeTitleNode {
     node.parentNode = this;
     this.children.push(node);
     return node;
+  }
+
+  get childNodes() {
+    return this.children;
+  }
+
+  append(...nodes) {
+    nodes.forEach((node) => {
+      node.remove();
+      this.appendChild(node);
+    });
   }
 
   replaceChildren(...nodes) {
@@ -307,7 +318,7 @@ describe("task checklist title", () => {
     ]);
   });
 
-  it("renders and replaces the checklist count without changing the base title", () => {
+  it("renders the checklist suffix in the calendar event modal title", () => {
     const priorDocument = global.document;
     global.document = {
       createElement: () => new FakeTitleNode(),
@@ -324,12 +335,40 @@ describe("task checklist title", () => {
     assert.strictEqual(title.textContent, "Prep");
     assert.strictEqual(title.children[0].attributes["data-test-skedpal"], "task-checklist-title-suffix");
     assert.strictEqual(title.children[0].textContent, " (1/2)");
-    assert.strictEqual(syncTaskChecklistTitleSuffix(title, { ...task, notes: "[x] Milk\n[x] Prune juice" }), true);
-    assert.deepStrictEqual(title.children.map((child) => child.textContent), [" (2/2)"]);
-    assert.strictEqual(syncTaskChecklistTitleSuffix(title, { ...task, checklistTitleEnabled: false }), false);
-    assert.deepStrictEqual(title.children, []);
-    assert.strictEqual(title.textContent, "Prep");
     global.document = priorDocument;
+  });
+
+  it("uses the calendar indicator in task rows and updates it without rebuilding the title link", () => {
+    const priorDocument = global.document;
+    global.document = { createElement: () => new FakeTitleNode() };
+    try {
+      const title = new FakeTitleNode();
+      const link = title.appendChild(new FakeTitleNode());
+      const task = { title: "Prep", notes: "[x] Milk\n[ ] Water" };
+      const calendarTitle = buildEventTitle({ event: task });
+      const calendarIndicator = calendarTitle.children[0].children[0].children.at(-1);
+
+      assert.strictEqual(syncTaskChecklistTitleIndicator(title, task), true);
+      const [label, indicator] = title.children;
+      assert.deepStrictEqual(label.children, [link]);
+      assert.strictEqual(indicator.className, calendarIndicator.className);
+      assert.strictEqual(indicator.innerHTML.replaceAll("task-title-checklist", "calendar-event-checklist"), calendarIndicator.innerHTML);
+      assert.strictEqual(indicator.attributes["aria-label"], "Checklist: 1 of 2 checked");
+      assert.strictEqual(indicator.children[0].children[0].textContent, "/2");
+
+      assert.strictEqual(syncTaskChecklistTitleIndicator(title, { ...task, notes: "[x] Milk\n[-] Water" }), true);
+      assert.deepStrictEqual(title.children[0].children, [link]);
+      assert.strictEqual(title.children.length, 2);
+      assert.strictEqual(title.children[1].attributes["data-checklist-status"], "failed");
+      assert.strictEqual(title.children[1].attributes["aria-label"], "Checklist: 1 of 2 checked. Failed: Water");
+      title.dataset = { inlineEditing: "true" };
+      assert.strictEqual(syncTaskChecklistTitleIndicator(title, task), false);
+      delete title.dataset.inlineEditing;
+      assert.strictEqual(syncTaskChecklistTitleIndicator(title, { ...task, checklistTitleEnabled: false }), false);
+      assert.deepStrictEqual(title.children, [label]);
+    } finally {
+      global.document = priorDocument;
+    }
   });
 
   it("handles missing title containers safely", () => {

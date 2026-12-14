@@ -299,7 +299,8 @@ describe("inline edit parsing guard", () => {
     assert.ok(restoredAnchor);
     const restoredIcon = findByTestAttr(titleEl, "task-title-link-icon");
     assert.ok(restoredIcon);
-    assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-suffix")?.textContent, " (0/1)");
+    assert.strictEqual(findByTestAttr(titleEl, "task-title-checklist-count")?.textContent, "0");
+    assert.strictEqual(findByTestAttr(titleEl, "task-title-checklist-total")?.textContent, "/1");
   });
 
   it("starts inline edit for plain titles without preventing default", async () => {
@@ -1042,7 +1043,8 @@ describe("inline edit parsing guard", () => {
     assert.ok(input);
     input.dispatchEvent({ type: "blur" });
     assert.strictEqual(titleEl.textContent, task.title);
-    assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-suffix")?.textContent, " (0/1)");
+    assert.strictEqual(findByTestAttr(titleEl, "task-title-checklist-count")?.textContent, "0");
+    assert.strictEqual(findByTestAttr(titleEl, "task-title-checklist-total")?.textContent, "/1");
     assert.strictEqual(titleEl.attributes["data-skedpal-tooltip"], "Blur title (0/1)");
   });
 
@@ -1098,7 +1100,8 @@ describe("inline edit parsing guard", () => {
       assert.strictEqual(savedTasks.length, 1);
       assert.strictEqual(savedTasks[0].title, "New title");
       assert.strictEqual(savedTasks[0].notes, task.notes);
-      assert.strictEqual(findByTestAttr(titleEl, "task-checklist-title-suffix")?.textContent, " (1/1)");
+      assert.strictEqual(findByTestAttr(titleEl, "task-title-checklist-count")?.textContent, "1");
+      assert.strictEqual(findByTestAttr(titleEl, "task-title-checklist-total")?.textContent, "/1");
       assert.strictEqual(titleEl.attributes["data-skedpal-tooltip"], "New title (1/1)");
       assert.strictEqual(loadCalled, 1);
     } finally {

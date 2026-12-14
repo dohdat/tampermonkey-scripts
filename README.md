@@ -15,6 +15,7 @@ Existing Windows installations use hidden junctions at the old root paths. A jun
 
 ## Tools
 
+- [Slack & GitLab AI Assistant](tools/ai-assistant/ai-assistant.user.js) adds writing and reply tools to Slack and GitLab composers. Its AI actions send message text to Groq.
 - [Codex Review](tools/codex-review/) contains the Tampermonkey userscript, review launchers, and tests. [Raw userscript](https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/codex-review/code-review.js)
 - [Jira Tools](tools/jira-tools/jira-tools.user.js) adds Jira shortcuts, Salesforce case links and URL markers, and troubleshooting and RCA prompts. [Raw userscript](https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/refs/heads/main/tools/jira-tools/jira-tools.user.js)
 - [RidoMovie Continue Watching + Favorites](tools/ridomovie/ridomovie.user.js) is a Tampermonkey userscript for watch history and favorites. [Raw userscript](https://raw.githubusercontent.com/dohdat/tampermonkey-scripts/main/tools/ridomovie/ridomovie.user.js)

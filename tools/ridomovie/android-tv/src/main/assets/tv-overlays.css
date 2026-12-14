@@ -33,7 +33,7 @@
 .rido-tv-history-dialog { width: min(480px, 85vw); }
 .rido-tv-history-dialog h2 { margin: 0 0 18px; font-size: 24px; }
 .rido-tv-history-dialog form { display: flex; justify-content: end; gap: 10px; }
-:is(.rido-tv-search-dialog, .rido-tv-history-dialog)::backdrop { background: rgb(6 11 14 / .8); }
+:is(.rido-tv-search-dialog, .rido-tv-history-dialog)::backdrop { background: rgb(8 9 12 / .8); }
 .rido-tv-search-title { margin: 0; font-size: clamp(24px, 3.2vw, 44px); }
 .rido-tv-search-body {
     display: grid;
@@ -153,7 +153,7 @@
     padding: 0;
     overflow: hidden;
     border: 0;
-    background: #080d10;
+    background: #08090c;
 }
 
 .rido-tv-layout .rido-tv-player-dialog .player-frame-wrapper {
@@ -168,7 +168,7 @@
     pointer-events: none;
 }
 
-.rido-tv-player-dialog::backdrop { background: #080d10; }
+.rido-tv-player-dialog::backdrop { background: #08090c; }
 .rido-tv-player-dialog--closing,
 .rido-tv-player-dialog--closing iframe { pointer-events: none; }
 .rido-tv-player-dialog--closing form { visibility: hidden; }
@@ -209,8 +209,8 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    background: linear-gradient(0deg, rgb(8 13 16 / 98%) 4%, rgb(8 13 16 / 82%) 32%, transparent 82%),
-        linear-gradient(90deg, rgb(8 13 16 / 42%), transparent 70%);
+    background: linear-gradient(0deg, rgb(8 9 12 / 98%) 4%, rgb(8 9 12 / 82%) 32%, transparent 82%),
+        linear-gradient(90deg, rgb(8 9 12 / 42%), transparent 70%);
     content: '';
 }
 .rido-tv-playback-info { position: relative; z-index: 2; max-width: min(76vw, 52rem); }
@@ -309,7 +309,7 @@
     box-shadow: 0 16px 42px rgb(0 0 0 / 45%);
 }
 .rido-tv-episodes-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 16px; }
-.rido-tv-episodes-dialog::backdrop { background: rgb(6 11 14 / 68%); }
+.rido-tv-episodes-dialog::backdrop { background: rgb(8 9 12 / 68%); }
 .rido-tv-episodes-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .rido-tv-episodes-heading { margin: 0; font-size: 26px; line-height: 1.15; }
 .rido-tv-episodes-columns { display: grid; grid-template-columns: minmax(106px, 24%) minmax(0, 1fr); gap: 18px; min-height: 0; }

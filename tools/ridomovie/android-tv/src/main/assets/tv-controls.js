@@ -1,5 +1,10 @@
 const tvActivatedEvents = new WeakSet();
 const tvActivatedClick = event => tvActivatedEvents.has(event);
+function tvRemoteClick(element) {
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window });
+    tvActivatedEvents.add(click);
+    try { element.dispatchEvent(click); } finally { tvActivatedEvents.delete(click); }
+}
 const GM_xmlhttpRequest = installTvIntroBridge(window.ridoTvIntro);
 const tvWatchSync = installTvWatchSync(window.ridoTvWatchSync,
     typeof tvWatchCapability === 'string' ? tvWatchCapability : '');
@@ -170,6 +175,12 @@ const tvPlaybackTransition = (() => {
         }
     }
 
+    function setStatus(wrapper, message = 'Loading video…') {
+        if (cover?.wrapper !== wrapper || cover.retry) return;
+        cover.status.textContent = message;
+        show(wrapper);
+    }
+
     function waitForFrame(wrapper, onTimeout) {
         if (cover?.wrapper !== wrapper || cover.revealing || cover.retry) return;
         clearTimeout(cover.timer);
@@ -246,7 +257,7 @@ const tvPlaybackTransition = (() => {
         }
     }
 
-    return { start, show, setTitle, waitForFrame, reveal, cancel, afterFirstFrame, dismiss, fail };
+    return { start, show, setTitle, setStatus, waitForFrame, reveal, cancel, afterFirstFrame, dismiss, fail };
 })();
 
 function installTvIntroBridge(bridge) {
@@ -305,7 +316,12 @@ function installTvIntroBridge(bridge) {
         ', [tabindex]:not([tabindex="-1"]), #player-container iframe, .tm-rido-mobile-player-container iframe';
     const messageType = 'rido-tv-controls';
     const mediaCommands = ['toggle', 'play', 'pause', 'rewind', 'forward'];
-    const seekSeconds = 10;
+    const tapSeekSeconds = 10;
+    const heldSeekSteps = [
+        { afterMs: 2400, seconds: 120 },
+        { afterMs: 1400, seconds: 60 },
+        { afterMs: 700, seconds: 30 }
+    ];
     const seekFeedbackMs = 1250;
     const seekCommitMs = 300;
     const controlsVisibleMs = 3000;
@@ -336,6 +352,7 @@ function installTvIntroBridge(bridge) {
     let seekCommitTimer;
     let pendingSeek;
     let seekPlayhead;
+    let seekHold;
 
     function visibleBounds(element) {
         if (element.matches(':disabled, [aria-disabled="true"], .tm-rido-preloaded-frame') ||
@@ -427,9 +444,7 @@ function installTvIntroBridge(bridge) {
             sendFrameCommand(element, 'focus');
             return;
         }
-        const click = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window });
-        tvActivatedEvents.add(click);
-        try { element.dispatchEvent(click); } finally { tvActivatedEvents.delete(click); }
+        tvRemoteClick(element);
     }
 
     function selectCaptionTrack(target) {
@@ -543,7 +558,7 @@ function installTvIntroBridge(bridge) {
         return true;
     }
 
-    function moveFocus(active, direction, repeat) {
+    function moveFocus(active, direction) {
         const menu = embedded && visiblePlayerMenu();
         const scope = menu || controlScope();
         if (embedded) revealPlayerControls();
@@ -552,11 +567,6 @@ function installTvIntroBridge(bridge) {
             const favoriteCard = typeof tvFavoriteCardFor === 'function' && tvFavoriteCardFor(active);
             if (favoriteCard && direction[1] > 0) {
                 focusControl(favoriteCard);
-                return true;
-            }
-            const favoriteButton = !repeat && direction[1] < 0 && typeof tvFavoriteButtonFor === 'function' && tvFavoriteButtonFor(active);
-            if (favoriteButton) {
-                focusControl(favoriteButton, false);
                 return true;
             }
             if (favoriteCard) active = favoriteCard;
@@ -706,7 +716,7 @@ function installTvIntroBridge(bridge) {
             focusControl(searchResult);
             return;
         }
-        if (!editing && direction?.[0] && !menu && !browsingPlayerControls && seekFromRemote(direction[0], active)) {
+        if (!editing && direction?.[0] && !menu && !browsingPlayerControls && seekFromRemote(direction[0], active, event)) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return;
@@ -717,7 +727,7 @@ function installTvIntroBridge(bridge) {
             event.stopImmediatePropagation();
             return;
         }
-        if (direction && !editing && moveFocus(active, direction, event.repeat)) {
+        if (direction && !editing && moveFocus(active, direction)) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return;
@@ -752,24 +762,36 @@ function installTvIntroBridge(bridge) {
         if (menu && target.matches('.jw-settings-close') && !visiblePlayerMenu()) openPlayerControls();
     }
 
-    function sendFrameCommand(frame, command) {
+    function sendFrameCommand(frame, command, heldMs) {
         if (!frame?.contentWindow || frame.classList.contains('tm-rido-preloaded-frame')) return false;
         try {
             const origin = new URL(frame.src, location.href).origin;
             if (!PLAYERS.has(origin)) return false;
-            frame.contentWindow.postMessage({ type: messageType, command }, origin);
+            frame.contentWindow.postMessage({ type: messageType, command, heldMs }, origin);
             return true;
         } catch { /* The page provided an invalid frame URL. */ }
         return false;
     }
 
-    function seekFromRemote(direction, active) {
+    function seekFromRemote(direction, active, event) {
         const command = direction < 0 ? 'rewind' : 'forward';
-        if (embedded) return handleMedia(command);
-        if (document.querySelector(episodePickerDialog)) return false;
-        const frame = fullscreenSurface()?.querySelector(activePlayerFrameSelector) ||
-            (active?.matches(activePlayerFrameSelector) ? active : null);
-        return sendFrameCommand(frame, command);
+        if (!embedded && document.querySelector(episodePickerDialog)) return false;
+        const frame = !embedded && (fullscreenSurface()?.querySelector(activePlayerFrameSelector) ||
+            (active?.matches(activePlayerFrameSelector) ? active : null));
+        if (!embedded && !frame) return false;
+        if (!event.repeat || seekHold?.key !== event.key || seekHold.frame !== frame) {
+            seekHold = { key: event.key, frame, start: event.timeStamp };
+        }
+        const heldMs = event.timeStamp - seekHold.start;
+        return embedded ? handleMedia(command, false, heldMs) : sendFrameCommand(frame, command, heldMs);
+    }
+
+    function resetSeekHold() {
+        seekHold = undefined;
+    }
+
+    function onSeekKeyUp(event) {
+        if (event.isTrusted && event.key === seekHold?.key) resetSeekHold();
     }
 
     function openPlayerControls() {
@@ -880,10 +902,11 @@ function installTvIntroBridge(bridge) {
             seekCommitTimer = undefined;
             pendingSeek = undefined;
         }
+        if (event.target === document.querySelector('video')) resetSeekHold();
         if (seekPlayhead?.video === event.target) clearSeekPlayhead();
     }
 
-    function handleMedia(command, contentOnly = false) {
+    function handleMedia(command, contentOnly = false, heldMs = 0) {
         const video = document.querySelector('video');
         if (!video || (contentOnly && (video.readyState < 1 || video.closest('.jw-flag-ads, .jw-state-error')))) return false;
         if (command === 'toggle') command = video.paused ? 'play' : 'pause';
@@ -893,7 +916,9 @@ function installTvIntroBridge(bridge) {
             const player = video.closest('.jwplayer');
             if (player?.classList.contains('jw-flag-ads') || video.readyState < 1 ||
                 !Number.isFinite(video.duration) || video.duration <= 0) return false;
-            const step = command === 'rewind' ? -seekSeconds : seekSeconds;
+            const heldStep = Number.isFinite(heldMs) ? heldSeekSteps.find(step => heldMs >= step.afterMs) : undefined;
+            const seconds = heldStep?.seconds ?? tapSeekSeconds;
+            const step = command === 'rewind' ? -seconds : seconds;
             const current = pendingSeek?.video === video ? pendingSeek.target : video.currentTime;
             const target = Math.min(video.duration, Math.max(0, current + step));
             if (target !== current) {
@@ -931,7 +956,7 @@ function installTvIntroBridge(bridge) {
                 dismissPlaybackControls();
             }
         } else if (mediaCommands.includes(event.data.command)) {
-            handleMedia(event.data.command);
+            handleMedia(event.data.command, false, event.data.heldMs);
         }
     }
 
@@ -1002,7 +1027,7 @@ function installTvIntroBridge(bridge) {
         style.dataset.testSkedpal = 'rido-tv-focus-style';
         style.textContent = `
             :focus-visible, [data-test-skedpal="rido-tv-remote-control"]:focus {
-                outline: 3px solid #72dbc9 !important;
+                outline: 2px solid #f6f5f3 !important;
                 outline-offset: 3px !important;
             }
             ins.adsbygoogle, [id^="google_ads_iframe_"] { display: none !important; }
@@ -1012,6 +1037,7 @@ function installTvIntroBridge(bridge) {
     }
 
     function onPageHide(event) {
+        resetSeekHold();
         if (catalogScrollFrame !== undefined) {
             cancelAnimationFrame(catalogScrollFrame);
             catalogScrollFrame = undefined;
@@ -1031,6 +1057,8 @@ function installTvIntroBridge(bridge) {
     }
 
     document.addEventListener('keydown', onRemoteKey, { ...listener, capture: true });
+    document.addEventListener('keyup', onSeekKeyUp, { ...listener, capture: true });
+    window.addEventListener('blur', resetSeekHold, listener);
     if (embedded) {
         window.addEventListener('message', onParentCommand, listener);
         window.addEventListener('rido-tv-hide-player-controls', dismissPlaybackControls, listener);

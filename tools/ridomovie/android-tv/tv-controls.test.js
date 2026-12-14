@@ -28,7 +28,6 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
         window, document, location: { origin, href: origin + '/' }, URL, AbortController, MouseEvent: class {},
         MutationObserver: options.MutationObserver,
         tvWatchCapability: 'mock-native-capability',
-        tvFavoriteButtonFor: options.tvFavoriteButtonFor,
         tvFavoriteCardFor: options.tvFavoriteCardFor,
         getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }),
         matchMedia: () => ({ matches: options.reducedMotion ?? false }),
@@ -74,9 +73,10 @@ function element() {
     };
 }
 
-function remotePress(handlers, key, repeat = false) {
+function remotePress(handlers, key, repeat = false, timeStamp = 0) {
     let handled = false;
-    handlers.get('keydown')({ key, repeat, isTrusted: true, preventDefault() { handled = true; }, stopImmediatePropagation() {} });
+    handlers.get('keydown')({ key, repeat, timeStamp, isTrusted: true,
+        preventDefault() { handled = true; }, stopImmediatePropagation() {} });
     return handled;
 }
 
@@ -98,6 +98,23 @@ test('a playback error stays on screen, focuses Retry, and cleans up the action 
     tvPlaybackTransition.cancel(wrapper);
     assert.equal(retry.onclick, null);
     assert.equal(cover.removed, true);
+});
+
+test('verification updates and shows the existing loading cover without offering Retry', () => {
+    const { tvPlaybackTransition, document, timers } = setup();
+    document.createElement = element;
+    const wrapper = element();
+    tvPlaybackTransition.start(wrapper, { title: 'Example' }, 300);
+    const [cover] = wrapper.children;
+    const [, , status] = cover.children[0].children;
+    assert.equal(cover.hidden, true);
+    tvPlaybackTransition.setStatus(wrapper, 'Checking verification…');
+    assert.equal(cover.hidden, false);
+    assert.equal(status.textContent, 'Checking verification…');
+    assert.equal(status.children.length, 0);
+    assert.equal(timers.size, 0);
+    tvPlaybackTransition.setStatus(wrapper);
+    assert.match(status.textContent, /^Loading video/);
 });
 
 test('player cover waits for its own frame, then fades and clears its timer on close', () => {
@@ -253,7 +270,7 @@ test('enabled captions keep their fill while both players reserve the focus trea
     const focus = styles.match(/\.rido-tv-toolbar-focus :is\([^\n]+\):focus\s*\{([^}]+)\}/);
     assert.match(enabled?.[1] ?? '', /background: var\(--rido-player-caption-active\)/);
     assert.doesNotMatch(enabled[1], /outline:/);
-    assert.match(focus?.[1] ?? '', /outline: 2px solid var\(--rido-player-accent\)/);
+    assert.match(focus?.[1] ?? '', /outline: 2px solid var\(--rido-player-text\)/);
     assert.ok(focus.index > enabled.index);
     assert.doesNotMatch(styles, /\.jw-icon-cc[^\n{]*:focus/);
 
@@ -639,6 +656,37 @@ test('repeated arrows show one accumulated seek before playback jumps and clamp 
     assert.equal(video.currentTime, 70);
 });
 
+test('holding an arrow accelerates the preview and releasing or reversing starts at ten seconds', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const player = element();
+    const positions = [];
+    const video = {
+        readyState: 4, duration: 500, closest: () => player,
+        get currentTime() { return positions.at(-1) ?? 200; },
+        set currentTime(value) { positions.push(value); }
+    };
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
+    document.createElement = element;
+    const preview = () => player.children[0].textContent;
+    const settle = () => [...timers].find(([, delay]) => delay === 300)[0]();
+
+    for (const [elapsed, total] of [[0, 10], [650, 20], [700, 50], [1400, 110], [2400, 230], [2500, 300]]) {
+        assert.equal(remotePress(handlers, 'ArrowRight', elapsed > 0, 100 + elapsed), true);
+        assert.ok(preview().endsWith('+' + total + ' s'));
+    }
+    assert.deepEqual(positions, []);
+    settle();
+    assert.deepEqual(positions, [500]);
+
+    assert.equal(remotePress(handlers, 'ArrowLeft', true, 2650), true);
+    assert.ok(preview().endsWith('−10 s'));
+    handlers.get('keyup')({ key: 'ArrowLeft', isTrusted: true });
+    assert.equal(remotePress(handlers, 'ArrowLeft', false, 5100), true);
+    assert.ok(preview().endsWith('−20 s'));
+    settle();
+    assert.deepEqual(positions, [500, 480]);
+});
+
 test('the playhead previews each step and waits for the real rail to catch up after one seek', () => {
     let updateKnob;
     const { handlers, document, timers } = setup('https://closeload.top', {
@@ -826,17 +874,18 @@ test('fullscreen fallback routes a seek only to the active supported iframe', ()
     const frame = {
         src: 'https://closeload.top/example',
         classList: element().classList,
-        contentWindow: { postMessage: (message, origin) => sent.push([message.command, origin]) }
+        contentWindow: { postMessage: (message, origin) => sent.push([message.command, message.heldMs, origin]) }
     };
     document.fullscreenElement = { querySelector: () => frame, querySelectorAll: () => [] };
-    assert.equal(remotePress(handlers, 'ArrowLeft'), true);
-    assert.deepEqual(sent, [['rewind', 'https://closeload.top']]);
+    assert.equal(remotePress(handlers, 'ArrowLeft', false, 100), true);
+    assert.equal(remotePress(handlers, 'ArrowLeft', true, 1600), true);
+    assert.deepEqual(sent, [['rewind', 0, 'https://closeload.top'], ['rewind', 1500, 'https://closeload.top']]);
     frame.classList.add('tm-rido-preloaded-frame');
     assert.equal(remotePress(handlers, 'ArrowRight'), false);
     frame.classList.remove('tm-rido-preloaded-frame');
     frame.src = 'https://other.example/';
     assert.equal(remotePress(handlers, 'ArrowRight'), false);
-    assert.equal(sent.length, 1);
+    assert.equal(sent.length, 2);
 });
 
 function catalogGrid(positions, options) {
@@ -897,25 +946,21 @@ test('catalog grid navigation stays in its row horizontally and in its column ve
     assert.equal(cards[3].scrollBehavior, 'smooth');
 });
 
-test('Up reaches the title favorite action and held Up still skips to the previous row', () => {
+test('Up moves to the previous row when the catalog has a Favorite button', () => {
     const button = {
         matches: selector => selector.startsWith('a[href], button'),
         closest: selector => selector.startsWith('a[href], button') ? button : null,
         focus: () => { document.activeElement = button; }
     };
     const { cards, document, press } = catalogGrid([[100, 0], [100, 130]], {
-        tvFavoriteButtonFor: active => active === cards[1] ? button : undefined,
         tvFavoriteCardFor: active => active === button ? cards[1] : undefined
     });
     document.activeElement = cards[1];
     press('ArrowUp');
-    assert.equal(document.activeElement, button);
+    assert.equal(document.activeElement, cards[0]);
+    document.activeElement = button;
     press('ArrowDown');
     assert.equal(document.activeElement, cards[1]);
-    press('ArrowUp');
-    press('ArrowUp');
-    assert.equal(document.activeElement, cards[0]);
-    document.activeElement = cards[1];
     press('ArrowUp', true);
     assert.equal(document.activeElement, cards[0]);
 });

@@ -236,6 +236,7 @@ function fakeElement(tag) {
         getAttribute(name) { return attributes.get(name); },
         hasAttribute(name) { return attributes.has(name); },
         setAttribute(name, value) { attributes.set(name, value); },
+        removeAttribute(name) { attributes.delete(name); },
         toggleAttribute(name, force) { force ? attributes.set(name, '') : attributes.delete(name); },
         matches(selector) { return selector === 'a[href]' && this.tag === 'a' && !!this.href; },
         closest() { return null; },
@@ -245,10 +246,8 @@ function fakeElement(tag) {
     };
 }
 
-test('pointer hover reveals one favorite action and leaving the card hides it', () => {
+test('the header keeps one Favorite action in place while its title changes', () => {
     const lifecycle = new AbortController();
-    const frames = new Map();
-    let nextFrame = 0;
     function target(tag) {
         const handlers = new Map();
         return Object.assign(fakeElement(tag), {
@@ -258,40 +257,81 @@ test('pointer hover reveals one favorite action and leaving the card hides it', 
             remove() { this.removed = true; }
         });
     }
-    const card = target('a');
-    card.href = 'https://ridomovie.to/movie/example';
-    card.closest = selector => selector.includes('a[href]') ? card : null;
-    card.getBoundingClientRect = () => ({ top: 150, right: 300, left: 170, bottom: 350 });
-    card.querySelector = selector => selector.includes('.movie-title') ? { textContent: 'Example' } : null;
-    const body = target('body');
-    const main = Object.assign(target('main'), { contains: node => node === card });
-    const document = Object.assign(target('document'), { body, createElement: target, createElementNS: (_, tag) => target(tag) });
+    function makeTitle(slug, title) {
+        const card = target('a');
+        card.href = 'https://ridomovie.to/movie/' + slug;
+        card.closest = selector => selector.includes('a[href]') ? card : null;
+        card.querySelector = selector => selector.includes('.movie-title') ? { textContent: title } : null;
+        return card;
+    }
+    const card = makeTitle('example', 'Example');
+    const next = makeTitle('next', 'Next title');
+    const header = target('header');
+    const main = Object.assign(target('main'), { contains: node => node === card || node === next });
+    const document = Object.assign(target('document'), { createElement: target, createElementNS: (_, tag) => target(tag) });
+    const window = target('window');
     const additions = [];
+    const plays = [];
     const store = { has: () => false, toggle: (...args) => additions.push(args) };
-    vm.runInNewContext(favoritesSource + '\ntvCatalogFavorites.store = store; installTvCatalogFavorites(main, events);', {
-        main, document, store, EventTarget, events: { signal: lifecycle.signal },
-        window: target('window'), innerWidth: 960, innerHeight: 540,
-        requestAnimationFrame(run) { frames.set(++nextFrame, run); return nextFrame; },
-        cancelAnimationFrame(frame) { frames.delete(frame); }
+    vm.runInNewContext(favoritesSource + '\ntvCatalogFavorites.store = store; installTvCatalogFavorites(main, header, events);', {
+        main, header, document, window, store, EventTarget, events: { signal: lifecycle.signal },
+        tvRemoteClick: card => plays.push(card.href)
     });
-    const [heart] = body.children;
+    const [actions] = header.children;
+    const [selection, heart] = actions.children;
     assert.equal(heart.hidden, true);
     main.handlers.get('pointerover')({ target: card });
-    const [frame, position] = frames.entries().next().value;
-    frames.delete(frame);
-    position();
     assert.equal(heart.hidden, false);
+    assert.equal(selection.textContent, 'Example');
     assert.equal(heart.getAttribute('aria-pressed'), 'false');
+    main.handlers.get('pointerover')({ target: next });
+    assert.equal(actions.children[1], heart);
+    assert.equal(selection.textContent, 'Next title');
+    document.activeElement = heart;
+    document.handlers.get('focusin')({ target: heart });
+    assert.ok(next.hasAttribute('data-rido-tv-favorite-target'));
     heart.handlers.get('click')({ isTrusted: false });
     assert.deepEqual(additions, []);
     heart.handlers.get('click')({ isTrusted: true });
-    assert.deepEqual(additions, [[card.href, 'Example', undefined]]);
-    main.handlers.get('pointerout')({ relatedTarget: heart });
-    assert.equal(heart.hidden, false);
-    heart.handlers.get('pointerout')({ relatedTarget: null });
+    assert.deepEqual(additions, [[next.href, 'Next title', undefined]]);
+    card.focus = () => { document.activeElement = card; };
+    main.handlers.get('pointerover')({ target: card });
+    assert.equal(document.activeElement, card);
+    assert.equal(selection.textContent, 'Example');
+    assert.equal(next.hasAttribute('data-rido-tv-favorite-target'), false);
+
+    function key(type, timeStamp, key = 'Enter', repeat = false) {
+        let consumed = false;
+        window.handlers.get(type)({ key, timeStamp, repeat, isTrusted: true,
+            preventDefault() { consumed = true; }, stopImmediatePropagation() {} });
+        return consumed;
+    }
+    assert.equal(key('keydown', 10), true);
+    assert.deepEqual(plays, []);
+    assert.equal(key('keyup', 80), true);
+    assert.deepEqual(plays, [card.href]);
+    assert.equal(key('keydown', 100), true);
+    assert.equal(key('keydown', 110, 'Enter', true), true);
+    assert.equal(key('keyup', 125), true);
+    assert.deepEqual(plays, [card.href]);
+    assert.deepEqual(additions.at(-1), [card.href, 'Example', undefined]);
+    assert.equal(additions.length, 2);
+    assert.equal(key('keydown', 800), true);
+    assert.equal(key('keydown', 850, 'ArrowUp'), false);
+    assert.equal(key('keyup', 900), true);
+    assert.deepEqual(plays, [card.href]);
+    assert.equal(additions.length, 2);
+    assert.equal(key('keydown', 1000), true);
+    assert.equal(key('keyup', 1530), true);
+    assert.equal(additions.length, 3);
+    assert.deepEqual(plays, [card.href]);
+
+    document.handlers.get('focusin')({ target: target('aside') });
     assert.equal(heart.hidden, true);
+    assert.equal(next.hasAttribute('data-rido-tv-favorite-target'), false);
+    assert.equal(document.handlers.has('scroll'), false);
     lifecycle.abort();
-    assert.equal(heart.removed, true);
+    assert.equal(actions.removed, true);
 });
 
 test('Home gives Continue Watching initial focus and passes the Featured titles to Movies', () => {

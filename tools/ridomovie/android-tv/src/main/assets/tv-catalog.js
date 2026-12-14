@@ -39,6 +39,7 @@
         ['list', 'My Favorites', '/home-rd1#tm-favorites']
     ];
     let rail;
+    let catalogHeading;
     let catalog;
     let catalogObserver;
     let catalogPaging;
@@ -206,10 +207,20 @@
         const favoritesOpen = home && location.hash === '#tm-favorites';
         main.toggleAttribute('data-rido-tv-favorites-open', favoritesOpen);
         const active = favoritesOpen ? 'list' : route;
+        if (catalogHeading) catalogHeading.textContent = navigation.find(([tab]) => tab === active)?.[1] || '';
         for (const item of rail.querySelectorAll('a[data-rido-tv-nav]')) {
             if (item.dataset.ridoTvNav === active) item.setAttribute('aria-current', 'page');
             else item.removeAttribute('aria-current');
         }
+    }
+
+    function buildCatalogBar(main) {
+        if (!navigation.some(([tab]) => tab === route)) return;
+        const bar = create('header', 'top-bar');
+        catalogHeading = create('h1', 'page-heading');
+        bar.append(catalogHeading);
+        document.body.prepend(bar);
+        if (route !== 'home') installTvCatalogFavorites(main, bar, events);
     }
 
     const focusKey = 'rido_tv_browse_focus';
@@ -571,7 +582,7 @@
             main.dataset.testSkedpal ||= 'rido-tv-main';
             mountCatalog(main);
             if (detail) mountWatchPage(main);
-            if (route === 'movies' || route === 'series' || route === 'channels') installTvCatalogFavorites(main, events);
+            buildCatalogBar(main);
             updateRail(main);
             document.addEventListener('focusin', onBrowseFocus, events);
             window.addEventListener('hashchange', onHashChange, events);

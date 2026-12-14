@@ -1,0 +1,11 @@
+<resources>
+    <color name="rido_surface">#101115</color>
+    <color name="rido_panel">#20232B</color>
+    <color name="rido_control_focus">#2C303A</color>
+    <color name="rido_text">#F6F5F3</color>
+    <color name="rido_muted">#B2B5BF</color>
+    <color name="rido_accent">#FF5263</color>
+    <color name="rido_active_surface">#39232B</color>
+    <color name="rido_track">#41454E</color>
+    <color name="rido_buffered">#747984</color>
+</resources>

@@ -132,8 +132,7 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
             image.decoding = 'async';
             image.src = item.art.href;
             upgradeArtwork(image);
-            const type = item.url.pathname.startsWith('/movie/') ? 'Movie' : 'TV show';
-            const detail = [type, item.rating ? 'IMDb ' + item.rating : ''].filter(Boolean).join(' · ');
+            const detail = item.rating ? 'IMDb ' + item.rating : '';
             link.append(image, create('span', 'feature-title', item.title), create('span', 'feature-meta', detail));
             row.append(link);
         }

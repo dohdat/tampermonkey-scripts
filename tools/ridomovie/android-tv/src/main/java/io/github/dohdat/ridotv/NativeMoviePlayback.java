@@ -61,6 +61,12 @@ import okhttp3.OkHttpClient;
 final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, AutoCloseable {
     static final String NAME = "ridoTvNativeMovie";
     private static final long SEEK_MS = 10_000;
+    private static final long SEEK_MEDIUM_HOLD_MS = 700;
+    private static final long SEEK_LONG_HOLD_MS = 1400;
+    private static final long SEEK_EXTENDED_HOLD_MS = 2400;
+    private static final long SEEK_MEDIUM_STEP_MS = 30_000;
+    private static final long SEEK_LONG_STEP_MS = 60_000;
+    private static final long SEEK_EXTENDED_STEP_MS = 120_000;
     private static final long SEEK_SETTLE_MS = 300;
     private static final long SEEK_LABEL_MS = 1250;
     private static final int CONTROLS_TIMEOUT_MS = 3000;
@@ -331,10 +337,13 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             case KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 int direction = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
                 if (buttonsFocused) moveActionFocus(focus, direction);
-                else previewSeek(direction);
+                else {
+                    long heldMs = event.getRepeatCount() > 0 ? event.getEventTime() - event.getDownTime() : 0;
+                    previewSeek(direction * seekStepMs(heldMs));
+                }
             }
-            case KeyEvent.KEYCODE_MEDIA_REWIND -> previewSeek(-1);
-            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> previewSeek(1);
+            case KeyEvent.KEYCODE_MEDIA_REWIND -> previewSeek(-SEEK_MS);
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> previewSeek(SEEK_MS);
             case KeyEvent.KEYCODE_MEDIA_PLAY -> player.play();
             case KeyEvent.KEYCODE_MEDIA_PAUSE -> player.pause();
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> toggle();
@@ -377,14 +386,23 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         }
     }
 
-    private void previewSeek(int direction) {
+    static long seekStepMs(long heldMs) {
+        if (heldMs >= SEEK_EXTENDED_HOLD_MS) return SEEK_EXTENDED_STEP_MS;
+        if (heldMs >= SEEK_LONG_HOLD_MS) return SEEK_LONG_STEP_MS;
+        if (heldMs >= SEEK_MEDIUM_HOLD_MS) return SEEK_MEDIUM_STEP_MS;
+        return SEEK_MS;
+    }
+
+    private void previewSeek(long offsetMs) {
         long duration = player.getDuration();
         if (duration <= 0 || !player.isCurrentMediaItemSeekable()) return;
+        long current = seekTarget == C.TIME_UNSET ? player.getCurrentPosition() : seekTarget;
+        long target = Math.max(0, Math.min(duration, current + offsetMs));
+        if (target == current) return;
         if (seekTarget == C.TIME_UNSET) {
-            seekFrom = player.getCurrentPosition();
-            seekTarget = seekFrom;
+            seekFrom = current;
         }
-        seekTarget = Math.max(0, Math.min(duration, seekTarget + direction * SEEK_MS));
+        seekTarget = target;
         showTimeline();
         timeline.previewPosition(seekTarget);
         long seconds = seekTarget / 1000;

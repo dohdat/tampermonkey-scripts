@@ -29,7 +29,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:textColor="#F4F7F5"
+                android:textColor="@color/rido_text"
                 android:textSize="25sp" />
 
             <TextView
@@ -38,7 +38,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
                 android:fontFamily="sans-serif-medium"
-                android:textColor="#80DFC9"
+                android:textColor="@color/rido_accent"
                 android:textSize="13sp"
                 android:visibility="gone" />
 
@@ -47,7 +47,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
-                android:textColor="#F4F7F5"
+                android:textColor="@color/rido_text"
                 android:textSize="13sp" />
 
             <TextView
@@ -55,14 +55,14 @@
                 android:layout_height="wrap_content"
                 android:paddingHorizontal="6dp"
                 android:text="@string/player_time_separator"
-                android:textColor="#BBCBC9"
+                android:textColor="@color/rido_muted"
                 android:textSize="13sp" />
 
             <TextView
                 android:id="@id/exo_duration"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#BBCBC9"
+                android:textColor="@color/rido_muted"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -73,12 +73,12 @@
             android:defaultFocusHighlightEnabled="false"
             android:focusable="true"
             app:bar_height="4dp"
-            app:buffered_color="#768583"
-            app:played_color="#80DFC9"
-            app:scrubber_color="#80DFC9"
+            app:buffered_color="@color/rido_buffered"
+            app:played_color="@color/rido_accent"
+            app:scrubber_color="@color/rido_accent"
             app:scrubber_enabled_size="9dp"
             app:scrubber_dragged_size="18dp"
-            app:unplayed_color="#465354" />
+            app:unplayed_color="@color/rido_track" />
 
         <FrameLayout
             android:layout_width="match_parent"

@@ -24,7 +24,7 @@
             android:accessibilityHeading="true"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
-            android:textColor="#F4F7F5"
+            android:textColor="@color/rido_text"
             android:textSize="42sp" />
 
         <TextView
@@ -33,7 +33,7 @@
             android:layout_marginTop="10dp"
             android:fontFamily="sans-serif-medium"
             android:text="@string/catalog_loading"
-            android:textColor="#B6C5C4"
+            android:textColor="@color/rido_muted"
             android:textSize="16sp" />
 
         <ProgressBar
@@ -44,8 +44,8 @@
             android:layout_marginTop="8dp"
             android:importantForAccessibility="no"
             android:indeterminate="false"
-            android:progressBackgroundTint="#36514E"
-            android:progressTint="#80DFC9"
+            android:progressBackgroundTint="@color/rido_track"
+            android:progressTint="@color/rido_accent"
             android:minHeight="6dp" />
     </LinearLayout>
 
@@ -58,7 +58,7 @@
         android:importantForAccessibility="no"
         android:indeterminate="false"
         android:minHeight="3dp"
-        android:progressBackgroundTint="#36514E"
-        android:progressTint="#80DFC9"
+        android:progressBackgroundTint="@color/rido_track"
+        android:progressTint="@color/rido_accent"
         android:visibility="gone" />
 </FrameLayout>

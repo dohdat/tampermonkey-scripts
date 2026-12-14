@@ -4,21 +4,26 @@ const tvFavoriteButtonSelector = '.rido-tv-catalog-favorite';
 let tvFavoriteButton;
 let tvFavoriteCard;
 
-function tvFavoriteButtonFor(card) {
-    if (card === tvFavoriteCard && card?.isConnected && !tvFavoriteButton?.hidden) return tvFavoriteButton;
-}
-
 function tvFavoriteCardFor(button) {
     if (button === tvFavoriteButton && tvFavoriteCard?.isConnected) return tvFavoriteCard;
 }
 
-function installTvCatalogFavorites(main, events) {
+function installTvCatalogFavorites(main, header, events) {
     const store = tvCatalogFavorites.store;
     if (!store) return;
 
     const cards = '.catalog-grid .movie-card a[href], .movies-section .movie-card a[href], ' +
         '.episodes-section a.episode-card[href], a.rido-tv-feature-card[href], a.movie-card[href]';
+    const holdFavoriteMs = 500;
     const svgNamespace = 'http://www.w3.org/2000/svg';
+    let enterPress;
+    const actions = document.createElement('div');
+    actions.className = 'rido-tv-title-actions';
+    actions.dataset.testSkedpal = 'rido-tv-title-actions';
+    actions.hidden = true;
+    const selection = document.createElement('span');
+    selection.className = 'rido-tv-action-title';
+    selection.dataset.testSkedpal = 'rido-tv-action-title';
     const button = document.createElement('button');
     button.className = 'rido-tv-catalog-favorite';
     button.dataset.testSkedpal = 'rido-tv-catalog-favorite';
@@ -33,10 +38,13 @@ function installTvCatalogFavorites(main, events) {
     path.dataset.testSkedpal = 'rido-tv-favorite-icon-path';
     path.setAttribute('d', tvFavoriteIconPath);
     icon.append(path);
-    button.append(icon);
-    document.body.append(button);
+    const label = document.createElement('span');
+    label.dataset.testSkedpal = 'rido-tv-favorite-label';
+    label.textContent = 'Favorite';
+    button.append(icon, label);
+    actions.append(selection, button);
+    header.append(actions);
     tvFavoriteButton = button;
-    let positionFrame;
 
     function cardFor(node) {
         const card = node?.closest?.(cards);
@@ -49,82 +57,99 @@ function installTvCatalogFavorites(main, events) {
     }
 
     function refreshFavorite() {
-        const favorite = tvFavoriteCard ? store.has(tvFavoriteCard.href) : null;
+        const favorite = tvFavoriteCard?.isConnected ? store.has(tvFavoriteCard.href) : null;
+        actions.hidden = button.hidden = favorite === null;
         if (favorite === null) {
+            tvFavoriteCard?.removeAttribute('data-rido-tv-favorite-target');
             tvFavoriteCard = undefined;
-            if (positionFrame !== undefined) cancelAnimationFrame(positionFrame);
-            positionFrame = undefined;
-            button.hidden = true;
             return;
         }
+        selection.textContent = titleFor(tvFavoriteCard);
         button.setAttribute('aria-pressed', String(favorite));
-        button.title = favorite ? 'Remove from My Favorites' : 'Add to My Favorites';
-        schedulePosition();
-    }
-
-    function positionButton() {
-        positionFrame = undefined;
-        const card = tvFavoriteCard;
-        if (!card?.isConnected) {
-            button.hidden = true;
-            return;
-        }
-        const bounds = (card.querySelector('img') || card).getBoundingClientRect();
-        const row = card.closest('[data-rido-tv-row]')?.getBoundingClientRect();
-        const left = Math.max(bounds.left, row?.left ?? 0, 0);
-        const right = Math.min(bounds.right, row?.right ?? innerWidth, innerWidth);
-        const top = Math.max(bounds.top, 0);
-        button.hidden = right - left < 48 || bounds.bottom - top < 48 || top + 48 > innerHeight;
-        if (button.hidden) return;
-        button.style.left = (right - 7) + 'px';
-        button.style.top = (top + 7) + 'px';
-    }
-
-    function schedulePosition() {
-        if (tvFavoriteCard) positionFrame ??= requestAnimationFrame(positionButton);
+        button.title = favorite ? 'Hold OK to remove from My Favorites' : 'Hold OK to add to My Favorites';
     }
 
     function selectCard(card) {
         if (card === tvFavoriteCard) return;
+        tvFavoriteCard?.removeAttribute('data-rido-tv-favorite-target');
         tvFavoriteCard = card;
-        button.hidden = true;
         refreshFavorite();
     }
 
     function onFocus(event) {
-        if (event.target !== button) selectCard(cardFor(event.target));
+        if (enterPress && event.target !== enterPress.card) enterPress.card = undefined;
+        if (event.target === button && tvFavoriteCard) {
+            tvFavoriteCard.dataset.testSkedpal ||= 'rido-tv-favorite-target';
+            tvFavoriteCard.setAttribute('data-rido-tv-favorite-target', '');
+            return;
+        }
+        tvFavoriteCard?.removeAttribute('data-rido-tv-favorite-target');
+        selectCard(cardFor(event.target));
     }
 
     function onPointerOver(event) {
-        selectCard(cardFor(event.target) || cardFor(document.activeElement));
-    }
-
-    function onPointerOut(event) {
-        if (button.contains(event.relatedTarget)) return;
-        selectCard(cardFor(event.relatedTarget) || cardFor(document.activeElement));
+        const card = cardFor(event.target);
+        if (!card || card === tvFavoriteCard) return;
+        if (document.activeElement === button) card.focus({ preventScroll: true });
+        selectCard(card);
     }
 
     function onToggle(event) {
-        if (!event.isTrusted || button.hidden || !tvFavoriteCard?.isConnected) return;
-        const card = tvFavoriteCard;
+        if (event.isTrusted && !button.hidden && tvFavoriteCard?.isConnected) toggleCardFavorite(tvFavoriteCard);
+    }
+
+    function toggleCardFavorite(card) {
         const artwork = card.querySelector('img');
         store.toggle(card.href, titleFor(card), artwork?.getAttribute('data-src') || artwork?.getAttribute('src'));
     }
 
+    function onTitleKeyDown(event) {
+        if (!event.isTrusted) return;
+        if (event.key !== 'Enter') {
+            if (enterPress) enterPress.card = undefined;
+            return;
+        }
+        if (!enterPress) {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || document.hidden) return;
+            const card = cardFor(document.activeElement);
+            if (!card || store.has(card.href) === null) return;
+            if (!event.repeat) enterPress = { card, started: event.timeStamp };
+        } else if (event.repeat) enterPress.held = true;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }
+
+    function onTitleKeyUp(event) {
+        if (!enterPress || !event.isTrusted || event.key !== 'Enter') return;
+        const { card, started, held } = enterPress;
+        enterPress = undefined;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!card?.isConnected || card !== document.activeElement || document.hidden) return;
+        if (held || event.timeStamp - started >= holdFavoriteMs) {
+            selectCard(card);
+            toggleCardFavorite(card);
+        } else tvRemoteClick(card);
+    }
+
+    function cancelTitlePress() {
+        enterPress = undefined;
+    }
+
     function dispose() {
-        if (positionFrame !== undefined) cancelAnimationFrame(positionFrame);
-        button.remove();
+        tvFavoriteCard?.removeAttribute('data-rido-tv-favorite-target');
+        actions.remove();
         tvFavoriteButton = undefined;
         tvFavoriteCard = undefined;
     }
 
     document.addEventListener('focusin', onFocus, events);
+    window.addEventListener('keydown', onTitleKeyDown, { ...events, capture: true });
+    window.addEventListener('keyup', onTitleKeyUp, { ...events, capture: true });
+    window.addEventListener('blur', cancelTitlePress, events);
+    window.addEventListener('pagehide', cancelTitlePress, events);
     main.addEventListener('pointerover', onPointerOver, events);
-    main.addEventListener('pointerout', onPointerOut, events);
-    button.addEventListener('pointerout', onPointerOut, events);
     button.addEventListener('click', onToggle, events);
-    document.addEventListener('scroll', schedulePosition, { ...events, capture: true, passive: true });
-    window.addEventListener('resize', schedulePosition, events);
     tvCatalogFavorites.addEventListener('change', refreshFavorite, events);
     events.signal.addEventListener('abort', dispose, { once: true });
 }

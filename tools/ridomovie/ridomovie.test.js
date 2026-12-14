@@ -55,7 +55,7 @@ class Frame {
 function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
     watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
-    tvCatalogFavorites
+    tvCatalogFavorites, verificationTimers, catalogReady
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -85,6 +85,7 @@ function fixture({
     const errorMessages = [];
     const reveals = [];
     const covers = [];
+    const statuses = [];
     const startupTimeouts = [];
     const warmTimers = new Map();
     const warmShell = testWarmup ? { wrapper, dialog: new Frame() } : null;
@@ -96,21 +97,26 @@ function fixture({
     const sessionStorage = new Map();
     const context = {
         URL, AbortController, Event, tvCatalogFavorites, console: { debug() {} },
-        setTimeout: testWarmup ? (run, delay) => { warmTimers.set(run, delay); return run; } : setTimeout,
-        clearTimeout: testWarmup ? run => warmTimers.delete(run) : clearTimeout,
+        setTimeout: verificationTimers ? (run, delay) => { verificationTimers.set(run, delay); return run; } :
+            testWarmup ? (run, delay) => { warmTimers.set(run, delay); return run; } : setTimeout,
+        clearTimeout: verificationTimers ? run => verificationTimers.delete(run) :
+            testWarmup ? run => warmTimers.delete(run) : clearTimeout,
         AbortSignal: { any: AbortSignal.any, timeout: () => handoff.signal },
         fetch: fetchPlayback || fetchSeason,
         fetchPlaybackFixture: Boolean(fetchPlayback),
         sessionStorage: {
             getItem: name => sessionStorage.get(name) || null,
-            setItem: (name, value) => sessionStorage.set(name, value)
+            setItem: (name, value) => sessionStorage.set(name, value),
+            removeItem: name => sessionStorage.delete(name)
         },
         DOMParser: class { parseFromString(html) { return parseSeasonHtml(html); } },
         HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
         document: {
             body: new Frame(),
+            referrer: catalogReady ? start : '',
             createElement, querySelectorAll: () => [],
             querySelector: selector => {
+                if (catalogReady && selector.startsWith('.menu-search #menuSearchInput,')) return {};
                 if (selector === playerSelector) return wrapper;
                 return selector === '.jwplayer .jw-media video' ||
                     selector === '.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video' ? video : null;
@@ -149,6 +155,7 @@ function fixture({
     if (tv) {
         context.tvActivatedClick = event => event.fromRemote === true;
         context.tvPlaybackTransition = { start: (_wrapper, _details, delay) => covers.push(delay), show() {}, setTitle() {},
+            setStatus: (_wrapper, status) => statuses.push(status),
             reveal: wrapper => reveals.push(wrapper),
             waitForFrame: (_wrapper, timeout) => startupTimeouts.push(timeout),
             fail: (_wrapper, _details, retry, message) => { errors.push(retry); errorMessages.push(message); } };
@@ -193,6 +200,7 @@ function fixture({
             watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere, secondaryEpisodeTimings,
             episodePickerEntries, updateEpisodePickerCatalog,
             card, record, mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList, onTvPlayerFocus,
+            tryResumePlayback, cancelPlayback: () => episodeRequest?.abort(),
             activateWarmup(url) {
                 mobilePlayer = { wrapper, links: {}, warm: takeTvPlayerWarmup(url) };
                 return switchEpisode(url);
@@ -206,7 +214,7 @@ function fixture({
     function send(frame, data, from = origin) {
         api.onEmbeddedEpisodeNavigation({ source: frame.contentWindow, origin: from, data: { type: message, ...data } });
     }
-    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors, errorMessages, reveals, covers,
+    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors, errorMessages, reveals, covers, statuses,
         startupTimeouts, navigations, sessionStorage, warmTimers, warmShell,
         Element: context.Element, window: context.window, requests: () => requests,
         favorites: () => JSON.parse(storage.get('tm_rido_favorites_v1')),
@@ -558,48 +566,127 @@ test('changing TV focus cancels a pending warmup before it fetches the title', a
     assert.equal(player.requests(), 0);
 });
 
-test('a challenged episode page opens the exact title for verification once and keeps its resume intent', async () => {
-    const player = fixture({ tv: true, tvDialog: true,
-        fetchPlayback: async () => new Response('', { status: 403, headers: { 'CF-Mitigated': 'challenge' } }) });
-    player.original.remove();
-    await player.switchEpisode(next.href);
-    assert.deepEqual(player.navigations, [next.href]);
-    const resume = JSON.parse(player.sessionStorage.get('tm_rido_resume_playback_v1'));
-    assert.equal(resume.path, next.pathname);
-    assert.equal(resume.siteVerification, true);
-    assert.deepEqual(player.watchHistory(), []);
+const verificationResponse = () => new Response('', { status: 403, headers: { 'CF-Mitigated': 'challenge' } });
 
-    await player.switchEpisode(next.href);
-    assert.deepEqual(player.navigations, [next.href]);
-    assert.deepEqual(player.errorMessages, ['RidoMovie is still checking access']);
+async function advanceVerification(timers, delay) {
+    await flush();
+    assert.deepEqual([...timers.values()], [delay]);
+    const [resume] = timers.keys();
+    resume();
+}
+
+test('a temporary verification challenge retries the same episode behind the loading cover', async () => {
+    const verificationTimers = new Map();
+    const requests = [];
+    const player = fixture({ tv: true, tvDialog: true, verificationTimers,
+        parseSeasonHtml: () => ({
+            querySelector: selector => selector === '#player-cover' ? { dataset: { oynatici: 'episode=2' } } : null,
+            querySelectorAll: () => []
+        }),
+        fetchPlayback: async url => {
+            requests.push(new URL(url).pathname);
+            if (requests.length === 1) return verificationResponse();
+            if (requests.length === 2) return new Response('Episode document');
+            return Response.json({ ok: true, servers: [{ url: origin + '/second' }] });
+        }
+    });
+    player.original.remove();
+    const opening = player.switchEpisode(next.href);
+    await flush();
+    assert.deepEqual(player.statuses, ['Checking verification…']);
+    assert.deepEqual(player.navigations, []);
+    await advanceVerification(verificationTimers, 1200);
+    await opening;
+    assert.deepEqual(requests, [next.pathname, next.pathname, '/api/player']);
+    assert.deepEqual(player.navigations, []);
+    assert.deepEqual(player.errors, []);
+    assert.deepEqual(player.statuses, ['Checking verification…', undefined]);
+    assert.equal(player.container.childNodes[0].src, origin + '/second?tm_rido_resume=1');
 });
 
-test('an autoplay verification challenge keeps the TV dialog open until the user retries', async () => {
-    const player = fixture({ tv: true, tvDialog: true,
-        fetchPlayback: async () => new Response('', { status: 403, headers: { 'CF-Mitigated': 'challenge' } }) });
+test('after bounded background retries verification opens the exact episode once and resumes it after a Home redirect', async () => {
+    const verificationTimers = new Map();
+    const player = fixture({ tv: true, catalogReady: true, verificationTimers, fetchPlayback: async () => verificationResponse() });
+    const playback = fixture({ tv: true, tvDialog: true, verificationTimers, fetchPlayback: async () => verificationResponse() });
+    const opening = playback.switchEpisode(next.href);
+    await advanceVerification(verificationTimers, 1200);
+    await advanceVerification(verificationTimers, 2500);
+    await opening;
+    assert.deepEqual(playback.navigations, [next.href]);
+    assert.equal(playback.errors.length, 0);
+    const resumeKey = 'tm_rido_resume_playback_v1';
+    player.sessionStorage.set(resumeKey, playback.sessionStorage.get(resumeKey));
+    const resume = JSON.parse(player.sessionStorage.get(resumeKey));
+    assert.equal(resume.path, next.pathname);
+    assert.equal(resume.siteVerification, true);
+    assert.deepEqual(playback.watchHistory(), []);
+
+    player.location.href = 'https://ridomovie.to/home-rd1';
+    player.location.pathname = '/home-rd1';
+    assert.equal(player.tryResumePlayback(), true);
+    assert.equal(player.launches[0].url.href, next.href);
+    assert.equal(player.tryResumePlayback(), false);
+
+    const again = playback.switchEpisode(next.href);
+    await advanceVerification(verificationTimers, 1200);
+    await advanceVerification(verificationTimers, 2500);
+    await again;
+    assert.deepEqual(playback.navigations, [next.href]);
+    assert.deepEqual(playback.errorMessages, ['Verification is taking longer than expected']);
+});
+
+test('leaving the player during verification cancels the retry and preserves the current episode', async () => {
+    const verificationTimers = new Map();
+    let requests = 0;
+    const player = fixture({ tv: true, tvDialog: true, verificationTimers,
+        fetchPlayback: async () => { requests++; return verificationResponse(); } });
+    const opening = player.switchEpisode(next.href);
+    await flush();
+    assert.deepEqual([...verificationTimers.values()], [1200]);
+    player.cancelPlayback();
+    await opening;
+    assert.equal(requests, 1);
+    assert.equal(verificationTimers.size, 0);
+    assert.deepEqual(player.navigations, []);
+    assert.deepEqual(player.container.childNodes, [player.original]);
+    assert.deepEqual(player.errors, []);
+});
+
+test('autoplay does not need the user to select Retry before opening site verification', async () => {
+    const verificationTimers = new Map();
+    const player = fixture({ tv: true, tvDialog: true, verificationTimers, fetchPlayback: async () => verificationResponse() });
     player.send(player.original, { direction: 'next', automatic: true });
     await flush();
     assert.deepEqual(player.navigations, []);
     assert.deepEqual(player.container.childNodes, [player.original]);
-    assert.equal(player.errors.length, 1);
-    player.errors[0]();
+    await advanceVerification(verificationTimers, 1200);
+    await advanceVerification(verificationTimers, 2500);
+    await flush();
     assert.deepEqual(player.navigations, [next.href]);
+    assert.equal(player.errors.length, 0);
 });
 
 test('a challenge from the server API reloads the validated episode but a plain 403 stays a playback error', async () => {
     const page = { querySelector: selector => selector === '#player-cover' ? { dataset: { oynatici: 'episode=2' } } : null,
         querySelectorAll: () => [] };
     for (const challenged of [true, false]) {
+        const verificationTimers = new Map();
         const requests = [];
-        const player = fixture({ tv: true, tvDialog: true, parseSeasonHtml: () => page,
+        const player = fixture({ tv: true, tvDialog: true, verificationTimers, parseSeasonHtml: () => page,
             fetchPlayback: async url => {
-                requests.push(new URL(url).pathname);
-                return requests.length === 1 ? new Response('Episode document') :
+                const path = new URL(url).pathname;
+                requests.push(path);
+                return path === next.pathname ? new Response('Episode document') :
                     new Response('', { status: 403, headers: challenged ? { 'cf-mitigated': 'challenge' } : {} });
             } });
         player.original.remove();
-        await player.switchEpisode(next.href);
-        assert.deepEqual(requests, [next.pathname, '/api/player']);
+        const opening = player.switchEpisode(next.href);
+        if (challenged) {
+            await advanceVerification(verificationTimers, 1200);
+            await advanceVerification(verificationTimers, 2500);
+        }
+        await opening;
+        assert.deepEqual(requests, Array.from({ length: challenged ? 3 : 1 }, () => [next.pathname, '/api/player']).flat());
         assert.deepEqual(player.navigations, challenged ? [next.href] : []);
         assert.equal(player.errors.length, challenged ? 0 : 1);
     }

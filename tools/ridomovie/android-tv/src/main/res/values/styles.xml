@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.RidoTv" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#72DBC9</item>
-        <item name="android:windowBackground">#10161B</item>
+        <item name="android:colorAccent">@color/rido_accent</item>
+        <item name="android:windowBackground">@color/rido_surface</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowFullscreen">true</item>
     </style>

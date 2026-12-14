@@ -191,7 +191,6 @@ function createInlineTitleEditingNodes(titleEl, taskId, originalTitle) {
   const inputWrap = document.createElement("div");
   inputWrap.className = "task-title-parser-input-wrap task-title-parser-input-wrap--inline";
   inputWrap.setAttribute("data-test-skedpal", "task-title-inline-input-wrap");
-  const inlinePreview = createInlineTitleConversionPreview(inputWrap, input);
   inputWrap.appendChild(input);
   editRow.appendChild(inputWrap);
   editRow.appendChild(grammarBtn);
@@ -200,6 +199,7 @@ function createInlineTitleEditingNodes(titleEl, taskId, originalTitle) {
   titleEl.dataset.inlineEditingTaskId = taskId;
   titleEl.textContent = "";
   titleEl.appendChild(editRow);
+  const inlinePreview = createInlineTitleConversionPreview(inputWrap, input);
 
   return {
     input,

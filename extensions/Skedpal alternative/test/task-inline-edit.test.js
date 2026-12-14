@@ -1301,7 +1301,6 @@ describe("inline edit parsing guard", () => {
     const preview = findByTestAttr(titleEl, "task-title-inline-conversion-preview");
     assert.ok(input);
     assert.ok(preview);
-    input.dispatchEvent({ type: "input" });
     assert.ok(preview.innerHTML.includes("task-title-conversion-highlight"));
     assert.ok(preview.innerHTML.includes("Pay bill"));
     assert.strictEqual(input.classList.contains("task-title-parser-input--highlighted"), true);

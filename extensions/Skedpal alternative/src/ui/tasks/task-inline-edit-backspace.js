@@ -4,7 +4,7 @@ import {
   serializeTitleLiteralList
 } from "../title-date-utils.js";
 import { resolveTitleConversionLiteralForBackspace } from "../title-conversion-backspace.js";
-import { renderTaskTitleParserPreview } from "./task-title-parser-preview.js";
+import { updateInlineTitleConversionPreview } from "./task-inline-edit-preview.js";
 
 function readTitleLiterals(input, value) {
   const stored = parseTitleLiteralList(input?.dataset?.titleLiterals);
@@ -23,13 +23,6 @@ function addTitleLiteral(input, value, literal) {
   const literals = readTitleLiterals(input, value);
   if (literals.includes(literal)) {return;}
   input.dataset.titleLiterals = serializeTitleLiteralList([...literals, literal]);
-}
-
-function updateInlineTitleConversionPreview(input, preview) {
-  if (!input || !preview) {return;}
-  const value = input.value || "";
-  const literals = readTitleLiterals(input, value);
-  renderTaskTitleParserPreview(input, preview, value, { literals });
 }
 
 function isPlainBackspace(event) {
@@ -64,7 +57,7 @@ export function handleInlineTitleInputBackspace(event, input, preview) {
   }
   addTitleLiteral(input, value, result.literal);
   event.preventDefault();
-  updateInlineTitleConversionPreview(input, preview);
   input?.setSelectionRange?.(value.length, value.length);
+  updateInlineTitleConversionPreview(input, preview);
   return true;
 }

@@ -3,6 +3,8 @@ import { TIME_UNITS_PATTERN } from "../../vendor/chrono-node/locales/en/constant
 import {
   MS_PER_DAY,
   ONE,
+  TITLE_BARE_PART_OF_DAY_REGEX,
+  TITLE_PART_OF_DAY_PREFIX_REGEX,
   TITLE_REMINDER_PREFIX_REGEX,
   TITLE_REMINDER_REGEX
 } from "./constants.js";
@@ -25,11 +27,14 @@ const TITLE_START_KEYWORDS = /\b(from|start|starting|begin|beginning|after)\s*$/
 const TITLE_DEADLINE_KEYWORDS = /\b(by|due|until|before|deadline)\s*$/i;
 const BARE_DURATION = new RegExp(`^${TIME_UNITS_PATTERN}$`, "iu");
 
-function isDescriptiveDuration(title, { index, text }) {
+function isDescriptiveTimePhrase(title, { index, text }) {
   const followingText = title.slice(index + text.length).trimStart();
-  if (!/^\p{L}/u.test(followingText) || !BARE_DURATION.test(text)) {return false;}
+  if (!/^\p{L}/u.test(followingText)) {return false;}
   const precedingText = title.slice(0, index);
-  return !TITLE_START_KEYWORDS.test(precedingText) && !TITLE_DEADLINE_KEYWORDS.test(precedingText);
+  if (TITLE_START_KEYWORDS.test(precedingText) || TITLE_DEADLINE_KEYWORDS.test(precedingText)) {return false;}
+  return BARE_DURATION.test(text) || (
+    TITLE_BARE_PART_OF_DAY_REGEX.test(text.trim()) && !TITLE_PART_OF_DAY_PREFIX_REGEX.test(precedingText)
+  );
 }
 
 function resolveTitleDateIntent(rawTitle, matchIndex, matchText) {
@@ -46,14 +51,9 @@ function resolveReferenceDate(options) {
 
 function getChronoMatch(title, referenceDate) {
   const result = chronoParse(title, referenceDate, { forwardDate: true })
-    .find((match) => !isDescriptiveDuration(title, match));
+    .find((match) => !isDescriptiveTimePhrase(title, match));
   if (!result) {return null;}
-  const matchText = result?.text || "";
-  /* c8 ignore next 3 */
-  const matchIndex = Number.isFinite(result?.index)
-    ? result.index
-    : title.indexOf(matchText);
-  return { result, matchText, matchIndex };
+  return { result, matchText: result.text, matchIndex: result.index };
 }
 
 function findKeywordPrefixRange(title, matchIndex) {

@@ -49,6 +49,36 @@ describe("title date utils", () => {
     assert.ok(ranges.length > 0);
   });
 
+  it("keeps a descriptive part of the day in the title", () => {
+    const options = { referenceDate: new Date(2026, 0, 6) };
+    const title = "Buy some nyquil night quill";
+    const parsed = parseTitleDates(title, options);
+    assert.strictEqual(parsed.title, title);
+    assert.strictEqual(parsed.hasDate, false);
+    assert.deepStrictEqual(getTitleConversionRanges(title, options), []);
+
+    const scheduledTitle = `${title} tomorrow night`;
+    const ranges = getTitleConversionRanges(scheduledTitle, options);
+    assert.deepStrictEqual(ranges.map(({ start, end }) => scheduledTitle.slice(start, end)), ["tomorrow night"]);
+    const scheduled = parseTitleDates(scheduledTitle, options);
+    assert.strictEqual(scheduled.title, title);
+    assert.strictEqual(scheduled.hasDate, true);
+  });
+
+  it("still recognizes standalone and explicitly qualified times of day", () => {
+    const options = { referenceDate: new Date(2026, 0, 6) };
+    for (const [title, highlight] of [
+      ["Call Alex tonight", "tonight"],
+      ["Call Alex at night please", "night"],
+      ["Call Alex by noon please", "by noon"],
+      ["Call Alex this evening please", "this evening"]
+    ]) {
+      const ranges = getTitleConversionRanges(title, options);
+      assert.deepStrictEqual(ranges.map(({ start, end }) => title.slice(start, end).trim()), [highlight]);
+      assert.strictEqual(parseTitleDates(title, options).hasDate, true);
+    }
+  });
+
   it("collects conversion ranges for reminder phrases", () => {
     const ranges = getTitleConversionRanges("Email report remind me in 2 days", {
       referenceDate: new Date(2026, 0, 6)

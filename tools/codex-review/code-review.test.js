@@ -167,7 +167,7 @@ function matchesSelector(element, selector) {
     return element.classList.contains(selector.slice(1));
   }
 
-  return false;
+  return element.tagName === selector;
 }
 
 function runUserscript(url, document, savedState = {}) {
@@ -370,13 +370,14 @@ test("dashboard ignores unrelated document mutations", () => {
 test("the review workspace follows internal MR navigation and remains single on reinjection", () => {
   const document = new FakeElement("html");
   document.body = document.appendChild(new FakeElement("body"));
+  const main = document.body.appendChild(new FakeElement("main"));
   const unrelatedRow = appendTestElement(document.body, "div", "merge-request");
   const { window, observers, inject } = runUserscript("https://cd.splunkdev.com/dashboard/issues", document);
   assert.equal(unrelatedRow.querySelector(".custom-hide-mr-btn"), null);
   assert.ok(document.getElementById("go-my-mr-btn"));
   assert.equal(document.getElementById("auto-reviewers-style"), null);
 
-  const description = appendTestElement(document.body, "div", "description-content");
+  const description = appendTestElement(main, "div", "description-content");
   description.scrollHeight = 800;
   window.location = new URL("https://cd.splunkdev.com/team/project/-/merge_requests/12");
   window.listeners.popstate();
@@ -396,6 +397,35 @@ test("the review workspace follows internal MR navigation and remains single on 
   assert.equal(document.getElementById("auto-reviewers-style"), null);
   assert.equal(observers.filter((observer) => observer.active).length, 1);
   assert.ok(document.getElementById("go-review-mr-btn"));
+  window.__gitlabMrHideState.teardown();
+});
+
+test("the MR shortcut stays inline as a merge request header loads and re-renders", () => {
+  const document = new FakeElement("html");
+  document.body = document.appendChild(new FakeElement("body"));
+  const main = document.body.appendChild(new FakeElement("main"));
+  const { window, observers } = runUserscript("https://cd.splunkdev.com/team/project/-/merge_requests/12", document);
+  const shortcut = document.getElementById("gitlab-mr-actions");
+  assert.equal(shortcut.parentElement, main);
+  assert.equal(shortcut.dataset.placement, "inline");
+  assert.equal(document.getElementById("go-my-mr-btn").href,
+    "https://cd.splunkdev.com/dashboard/merge_requests/search?assignee_username=ddo");
+
+  const header = main.appendChild(new FakeElement("div"));
+  header.className = "detail-page-header";
+  const headerActions = header.appendChild(new FakeElement("div"));
+  headerActions.className = "js-issuable-actions";
+  const dashboardObserver = observers.at(-1);
+  dashboardObserver.callback([{ type: "childList", target: main, addedNodes: [header], removedNodes: [] }]);
+  assert.equal(shortcut.parentElement, headerActions);
+  assert.equal(headerActions.dataset.testSkedpal, "gitlab-mr-detail-header-actions");
+
+  const replacement = new FakeElement("div");
+  replacement.className = headerActions.className;
+  header.replaceChildren(replacement);
+  dashboardObserver.callback([{ type: "childList", target: header, addedNodes: [replacement], removedNodes: [headerActions] }]);
+  assert.equal(shortcut.parentElement, replacement);
+  assert.deepEqual(document.querySelectorAll("#gitlab-mr-actions"), [shortcut]);
   window.__gitlabMrHideState.teardown();
 });
 
@@ -913,7 +943,7 @@ test("Add reviewers appears only when the MR belongs to the user", () => {
   }
 });
 
-test("the MR shortcut follows the docked review panel as the scroll track resizes", () => {
+test("the review panel updates its dock as the scroll track resizes", () => {
   const originalDocument = global.document;
   const originalWindow = global.window;
   const reviewerBlock = new FakeElement("div");
@@ -921,8 +951,6 @@ test("the MR shortcut follows the docked review panel as the scroll track resize
   const overview = new FakeElement("div");
   const scrollPanel = new FakeElement("div");
   const body = new FakeElement("body");
-  const actions = new FakeElement("div");
-  actions.id = "gitlab-mr-actions";
   const viewport = { clientWidth: 740 };
   const observed = [];
   let activeReviewerBlock = reviewerBlock;
@@ -930,7 +958,6 @@ test("the MR shortcut follows the docked review panel as the scroll track resize
   let disconnected = false;
 
   body.appendChild(scrollPanel);
-  body.appendChild(actions);
   scrollPanel.appendChild(overview);
   overview.appendChild(sidebar);
   sidebar.appendChild(reviewerBlock);
@@ -962,26 +989,22 @@ test("the MR shortcut follows the docked review panel as the scroll track resize
     assert.equal(panel.parentElement, body);
     assert.equal(panel.dataset.placement, "right");
     assert.equal(panel.style.right, "54px");
-    assert.equal(actions.style.right, panel.style.right);
     assert.ok(observed.includes(scrollPanel));
 
     scrollPanel.clientWidth = 710;
     resize();
     assert.equal(panel.style.right, "34px");
-    assert.equal(actions.style.right, panel.style.right);
 
     scrollPanel.clientWidth = 675;
     resize();
     assert.equal(panel.parentElement, reviewerBlock);
     assert.equal(panel.dataset.placement, "inline");
     assert.equal(panel.style.right, "");
-    assert.equal(actions.style.right, "");
 
     scrollPanel.clientWidth = 690;
     resize();
     GitLabAutoReviewers.addCustomButtons();
     assert.equal(panel.parentElement, body);
-    assert.equal(actions.style.right, panel.style.right);
     assert.deepEqual(body.querySelectorAll('[data-auto-reviewers-role="toolbar"]'), [panel]);
 
     activeReviewerBlock = null;
@@ -989,7 +1012,6 @@ test("the MR shortcut follows the docked review panel as the scroll track resize
     resize();
     assert.equal(panel.parentElement, null);
     assert.equal(panel.onchange, null);
-    assert.equal(actions.style.right, "");
     assert.equal(disconnected, true);
   } finally {
     global.document = originalDocument;

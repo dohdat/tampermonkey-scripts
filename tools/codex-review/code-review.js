@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitLab auto reviewers + review tools
 // @namespace    http://tampermonkey.net/
-// @version      1.43
+// @version      1.44
 // @description  Filter GitLab merge-request lists, navigate between dashboards, and use reviewer and Codex launch tools on internal merge requests.
 // @author       Mohammad Sh + Dat Do
 // @match        https://gitlab.com/*
@@ -43,14 +43,6 @@ const routes = {
 
 function isMergeRequestDetailPage(location) {
     return /\/-\/merge_requests\/\d+(?:\/|$)/.test(location.pathname);
-}
-
-function syncNavigationDock(actions, toolbar) {
-    if (!actions) return;
-    const right = actions.dataset.placement !== 'inline' && toolbar?.dataset.placement === 'right'
-        ? toolbar.style.right
-        : '';
-    if ((actions.style.right || '') !== right) actions.style.right = right;
 }
 
 function markTestAttr(element, testId) {
@@ -264,7 +256,7 @@ var GitLabAutoReviewers = (function () {
                 font: 0.8125rem/1.4 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
             }
             .auto-reviewers-toolbar[data-placement="right"] {
-                --review-dock-top: 6rem;
+                --review-dock-top: 110px;
                 --review-dock-inset: ${REVIEW_DOCK.RIGHT_INSET}px;
                 position: fixed;
                 top: var(--review-dock-top);
@@ -1010,7 +1002,6 @@ var GitLabAutoReviewers = (function () {
         const parent = rightInset === null ? reviewerBlock : document.body;
         if (toolbar.dataset.placement !== placement) toolbar.dataset.placement = placement;
         toolbar.style.right = placement === 'right' ? rightInset + 'px' : '';
-        syncNavigationDock(findElement('#gitlab-mr-actions'), toolbar);
         if (toolbar.parentElement !== parent) {
             var focused = document.activeElement;
             var restoreFocus = focused && toolbar.contains(focused);
@@ -1044,7 +1035,6 @@ var GitLabAutoReviewers = (function () {
         STATE.toolbar.remove();
         STATE.toolbar = null;
         STATE.toolbarHost = null;
-        syncNavigationDock(findElement('#gitlab-mr-actions'), null);
     }
 
     function createToolbar(reviewerBlock) {
@@ -1890,9 +1880,9 @@ function injectGitLabDashboardStyles() {
     margin-inline-start: auto;
     box-shadow: none;
       }
-      body:has(#gitlab-mr-actions:not([data-placement="inline"]) .mr-action-link)
-    .auto-reviewers-toolbar[data-placement="right"] {
-    --review-dock-top: 110px;
+      [data-test-skedpal="gitlab-mr-detail-header-actions"] > #gitlab-mr-actions {
+    align-self: center;
+    margin-block: 0;
       }
       #gitlab-mr-actions .mr-filter-actions {
     display: flex;
@@ -2403,14 +2393,26 @@ function createGitLabDashboardActions({ filters, setTextIfChanged, listenForButt
         const heading = inDashboard
             ? document.querySelector('main [data-testid="page-heading"]')?.closest('header')
             : null;
-        if (heading?.parentElement) {
+        if (isMergeRequestDetailPage(window.location)) {
+            container.dataset.placement = 'inline';
+            const main = document.querySelector('main');
+            const headerActions = main?.querySelector('.detail-page-header')?.querySelector('.js-issuable-actions');
+
+            if (headerActions) {
+                markTestAttr(headerActions, 'gitlab-mr-detail-header-actions');
+                if (container.parentElement !== headerActions) headerActions.appendChild(container);
+            } else if (main) {
+                if (main.firstElementChild !== container) main.insertBefore(container, main.firstElementChild);
+            } else {
+                container.remove();
+            }
+        } else if (heading?.parentElement) {
             container.dataset.placement = 'inline';
             if (heading.nextElementSibling !== container) heading.after(container);
         } else {
             delete container.dataset.placement;
             if (container.parentElement !== document.body) document.body.appendChild(container);
         }
-        syncNavigationDock(container, document.querySelector('[data-auto-reviewers-role="toolbar"]'));
     }
 
     function syncNavigationLink(onMyRequests) {

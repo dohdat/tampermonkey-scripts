@@ -1,5 +1,6 @@
 function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
-    const storageKey = 'rido_tv_title_ratings_v1';
+    const storageKey = 'rido_tv_title_ratings_v2';
+    const ratingMaxAgeMs = 24 * 60 * 60 * 1000;
     const minimum = 6;
     const cacheLimit = 512;
     const maxConcurrent = 2;
@@ -22,22 +23,24 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
     }
 
     try {
-        const stored = JSON.parse(sessionStorage.getItem(storageKey));
+        const stored = JSON.parse(localStorage.getItem(storageKey));
+        const now = Date.now();
         if (Array.isArray(stored)) {
             for (const entry of stored.slice(-cacheLimit)) {
                 if (!Array.isArray(entry)) continue;
-                const [key, value] = entry;
+                const [key, value, checkedAt] = entry;
                 const score = parse(value);
-                if (titlePath.test(key) && score !== undefined) scores.set(key, score);
+                if (titlePath.test(key) && score !== undefined && Number.isSafeInteger(checkedAt) &&
+                    checkedAt <= now && now - checkedAt < ratingMaxAgeMs) scores.set(key, { score, checkedAt });
             }
         }
     } catch { /* The current page can still filter the catalog. */ }
 
     function remember(key, value) {
         const score = parse(value);
-        if (!titlePath.test(key) || score === undefined || scores.get(key) === score) return false;
+        if (!titlePath.test(key) || score === undefined || scores.get(key)?.score === score) return false;
         scores.delete(key);
-        scores.set(key, score);
+        scores.set(key, { score, checkedAt: Date.now() });
         if (scores.size > cacheLimit) scores.delete(scores.keys().next().value);
         dirty = true;
         return true;
@@ -46,12 +49,19 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
     function persist() {
         if (!dirty) return;
         dirty = false;
-        try { sessionStorage.setItem(storageKey, JSON.stringify([...scores])); }
+        try {
+            localStorage.setItem(storageKey, JSON.stringify([...scores].map(([key, { score, checkedAt }]) =>
+                [key, score, checkedAt])));
+        }
         catch { /* The in-memory ratings are still available. */ }
     }
 
     function passes(key) {
-        return scores.get(key) >= minimum;
+        return scores.get(key)?.score >= minimum;
+    }
+
+    function pending(key) {
+        return !scores.has(key) && !failed.has(key) && (queued.has(key) || loading.has(key));
     }
 
     function rememberPage(data, fallbackType) {
@@ -117,19 +127,26 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
     }
 
     async function fetchRating(key, request) {
+        let settled = false;
         try {
             const signal = AbortSignal.any([events.signal, request.signal, AbortSignal.timeout(8500)]);
             const response = await fetch(key, { signal, redirect: 'error' });
             if (!response.ok) throw new Error('Title rating unavailable');
             const html = await response.text();
-            if (signal.aborted || html.length > responseLimit) return;
+            if (signal.aborted) throw signal.reason;
+            if (html.length > responseLimit) throw new Error('Title rating page is too large');
             const page = new DOMParser().parseFromString(html, 'text/html');
-            if (!scores.has(key) && remember(key, detailRating(page, key) ?? 0)) onUpdate();
+            if (!scores.has(key) && !remember(key, detailRating(page, key))) failed.add(key);
+            settled = true;
         } catch {
-            if (!request.signal.aborted && !events.signal.aborted) failed.add(key);
+            if (!request.signal.aborted && !events.signal.aborted) {
+                failed.add(key);
+                settled = true;
+            }
         } finally {
             loading.delete(key);
             if (request.signal.aborted && !events.signal.aborted) queued.add(key);
+            if (settled) onUpdate();
             pump();
         }
     }
@@ -164,5 +181,5 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
     window.addEventListener('pagehide', pause, events);
     document.addEventListener('close', onPlayerClose, { ...events, capture: true });
     document.addEventListener('visibilitychange', pump, events);
-    return { detailRating, lookup, observeLoadMore, passes, persist, remember };
+    return { detailRating, lookup, observeLoadMore, passes, pending, persist, remember };
 }

@@ -8,9 +8,9 @@ import android.widget.TextView;
 
 final class CatalogTransition {
     static final String READY_BRIDGE = "ridoTvCatalogReady";
-    private static final int SHOW_DELAY_MS = 180;
     private static final int DRAW_CALLBACK_FALLBACK_MS = 160;
     private static final int FADE_OUT_MS = 180;
+    private static final int STARTUP_FADE_OUT_MS = 280;
     private static final int MAX_PROGRESS_BEFORE_DRAW = 94;
 
     private final View cover;
@@ -19,7 +19,6 @@ final class CatalogTransition {
     private final TextView title;
     private final ProgressBar splashProgress;
     private final CatalogSkeletonView tabSkeleton;
-    private final Runnable showCover;
     private final Runnable revealFallback;
     private String pendingUrl;
     private String committedUrl;
@@ -34,7 +33,6 @@ final class CatalogTransition {
         title = cover.findViewById(R.id.catalog_loading_title);
         splashProgress = cover.findViewById(R.id.catalog_loading_progress);
         tabSkeleton = cover.findViewById(R.id.catalog_tab_skeleton);
-        showCover = () -> cover.setVisibility(View.VISIBLE);
         revealFallback = () -> finish(generation);
     }
 
@@ -57,8 +55,7 @@ final class CatalogTransition {
             tabSkeleton.showTab(tab);
         }
         cover.setAlpha(1f);
-        if (startup) cover.postDelayed(showCover, SHOW_DELAY_MS);
-        else showCover.run();
+        cover.setVisibility(View.VISIBLE);
     }
 
     boolean isLoading() {
@@ -101,13 +98,13 @@ final class CatalogTransition {
     private void finish(long requestId) {
         if (requestId != generation || !isLoading()) return;
         pendingUrl = null;
-        cover.removeCallbacks(showCover);
         cover.removeCallbacks(revealFallback);
         if (cover.getVisibility() != View.VISIBLE) return;
-        if (splashContent.getVisibility() == View.VISIBLE) {
+        boolean startup = splashContent.getVisibility() == View.VISIBLE;
+        if (startup) {
             splashProgress.setProgress(splashProgress.getMax(), false);
         }
-        cover.animate().alpha(0f).setDuration(FADE_OUT_MS).withEndAction(() -> {
+        cover.animate().alpha(0f).setDuration(startup ? STARTUP_FADE_OUT_MS : FADE_OUT_MS).withEndAction(() -> {
             if (requestId == generation) cover.setVisibility(View.GONE);
         }).start();
     }
@@ -117,7 +114,6 @@ final class CatalogTransition {
         pendingUrl = null;
         committedUrl = null;
         awaitingFrame = false;
-        cover.removeCallbacks(showCover);
         cover.removeCallbacks(revealFallback);
         cover.animate().cancel();
         cover.setVisibility(View.GONE);

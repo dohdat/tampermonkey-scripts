@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(16, 22, 27));
+        root.setBackgroundColor(getColor(R.color.rido_surface));
         setContentView(root);
         hideSystemBars();
 
@@ -99,7 +99,10 @@ public final class MainActivity extends Activity {
         } catch (IOException missingAssets) {
             throw new IllegalStateException("The RidoMovie scripts were not bundled", missingAssets);
         }
-        if (state == null || browser.restoreState(state) == null) browser.loadUrl(WebPolicy.HOME);
+        if (state == null || browser.restoreState(state) == null) {
+            catalogTransition.begin(WebPolicy.HOME);
+            browser.loadUrl(WebPolicy.HOME);
+        }
         browser.requestFocus();
     }
 
@@ -151,6 +154,7 @@ public final class MainActivity extends Activity {
                 + "\n" + readAsset("tv-episodes.js") + "\n" + readAsset("ridomovie.user.js")
                 + "\n" + readAsset("tv-catalog-art.js") + "\n" + readAsset("tv-catalog-ratings.js")
                 + "\n" + readAsset("tv-catalog-sidebar.js") + "\n" + readAsset("tv-catalog-paging.js")
+                + "\n" + readAsset("tv-home-shelves.js")
                 + "\n" + readAsset("tv-catalog.js") + "\n})();";
         documentScript = WebViewCompat.addDocumentStartJavaScript(browser, script, WebPolicy.SCRIPT_ORIGINS);
 

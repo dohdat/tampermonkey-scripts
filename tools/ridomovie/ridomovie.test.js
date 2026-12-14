@@ -55,7 +55,7 @@ class Frame {
 function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
     watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
-    tvCatalogFavorites, verifySite
+    tvCatalogFavorites, verifySite, startUrl = start
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -76,7 +76,7 @@ function fixture({
         querySelector(selector) { return selector.includes('#player-container') ? container : null; }
     };
     const navigations = [];
-    const location = { href: start, pathname: new URL(start).pathname, origin: new URL(start).origin,
+    const location = { href: startUrl, pathname: new URL(startUrl).pathname, origin: new URL(startUrl).origin,
         assign: fetchPlayback ? url => navigations.push(url) : () => assert.fail('Unexpected full navigation') };
     const handoff = new AbortController();
     const mediaListeners = new Map();
@@ -88,6 +88,8 @@ function fixture({
     const statuses = [];
     const startupTimeouts = [];
     const warmTimers = new Map();
+    const documentAttributes = new Set();
+    const documentEvents = [];
     const warmShell = testWarmup ? { wrapper, dialog: new Frame() } : null;
     const storage = new Map([
         ['tm_rido_continue_watching_v1', JSON.stringify(watchHistory)],
@@ -111,6 +113,10 @@ function fixture({
         HTMLMediaElement: { HAVE_FUTURE_DATA: 3 },
         document: {
             body: new Frame(),
+            documentElement: {
+                setAttribute: name => documentAttributes.add(name),
+                removeAttribute: name => documentAttributes.delete(name)
+            },
             createElement, querySelectorAll: () => [],
             querySelector: selector => {
                 if (selector === playerSelector) return wrapper;
@@ -129,7 +135,7 @@ function fixture({
             removeItem: name => storage.delete(name)
         },
         Element: class {},
-        window: { HTMLDialogElement: class { showModal() {} }, dispatchEvent() {} },
+        window: { HTMLDialogElement: class { showModal() {} }, dispatchEvent: event => documentEvents.push(event.type) },
         history: { replaceState() {}, pushState: (_state, _title, url) => { location.href = url.href; } },
         wrapper, next, launches, tvDialog, warmShell,
         useTestWrapper: !playerSelector,
@@ -211,11 +217,22 @@ function fixture({
         api.onEmbeddedEpisodeNavigation({ source: frame.contentWindow, origin: from, data: { type: message, ...data } });
     }
     return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors, errorMessages, reveals, covers, statuses,
-        startupTimeouts, navigations, sessionStorage, warmTimers, warmShell,
+        startupTimeouts, navigations, sessionStorage, warmTimers, warmShell, documentAttributes, documentEvents,
         Element: context.Element, window: context.window, requests: () => requests,
         favorites: () => JSON.parse(storage.get('tm_rido_favorites_v1')),
         watchHistory: () => JSON.parse(storage.get('tm_rido_continue_watching_v1')) };
 }
+
+test('TV Home signals that the initial sync is pending and clears the signal if sync is unavailable', async () => {
+    let finish;
+    const home = fixture({ tv: true, startUrl: 'https://ridomovie.to/home-rd1', relay: () => new Promise(resolve => { finish = resolve; }) });
+    const sync = home.sync();
+    assert.ok(home.documentAttributes.has('data-rido-tv-home-sync-pending'));
+    finish(Response.json({}, { status: 503 }));
+    await sync;
+    assert.equal(home.documentAttributes.has('data-rido-tv-home-sync-pending'), false);
+    assert.ok(home.documentEvents.includes('rido-tv-home-sync-settled'));
+});
 
 test('TV defaults to English when captions arrive and resets the default for each playlist item', () => {
     const { watchEnglishCaptions, window } = fixture({ tv: true });

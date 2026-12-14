@@ -452,6 +452,36 @@
 .rido-tv-main .tm-item .tm-info { padding: 8px 10px 6px; gap: 4px; }
 .rido-tv-main .tm-item .tm-title { color: var(--tv-text); font-size: clamp(14px, 1.55vw, 20px); }
 .rido-tv-main .tm-item .tm-meta { color: var(--tv-muted); font-size: clamp(11px, 1.15vw, 15px); }
+.rido-tv-main .tm-section[aria-busy="true"] > :is(.tm-empty, .tm-grid:not(.rido-tv-shelf-placeholder)) {
+    display: none !important;
+}
+.rido-tv-main .tm-grid.rido-tv-shelf-placeholder { overflow: hidden; pointer-events: none; }
+.rido-tv-shelf-placeholder-card::before,
+.rido-tv-shelf-placeholder-card::after {
+    display: block;
+    background: var(--tv-panel);
+    content: '';
+}
+.rido-tv-shelf-placeholder-card::before { aspect-ratio: 16 / 9; border-radius: 8px; }
+.rido-tv-shelf-placeholder-card::after {
+    width: 58%;
+    height: 10px;
+    margin: 12px 10px 26px;
+    border-radius: 5px;
+}
+.rido-tv-shelf-unavailable {
+    margin: 0;
+    padding: 22px;
+    border-radius: 8px;
+    background: var(--tv-panel);
+    color: var(--tv-muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .rido-tv-main [data-rido-tv-shelf-reveal] > .tm-grid:not(.rido-tv-shelf-placeholder) {
+        animation: rido-tv-shelf-reveal 180ms ease-out both;
+    }
+    @keyframes rido-tv-shelf-reveal { from { opacity: .55; } to { opacity: 1; } }
+}
 .rido-tv-resume-progress {
     appearance: none;
     position: absolute;

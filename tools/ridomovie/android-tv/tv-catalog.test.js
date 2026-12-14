@@ -5,10 +5,11 @@ const vm = require('node:vm');
 
 const favoritesSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-favorites.js'), 'utf8');
 const sidebarSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-sidebar.js'), 'utf8');
-const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-catalog.js']
+const homeShelvesSource = readFileSync(require.resolve('./src/main/assets/tv-home-shelves.js'), 'utf8');
+const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-home-shelves.js', 'tv-catalog.js']
     .map(name => readFileSync(require.resolve('./src/main/assets/' + name), 'utf8')).join('\n');
 
-function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver) {
+function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver, disk = new Map()) {
     const window = { addEventListener() {} };
     window.top = window;
     const attributes = new Set();
@@ -28,6 +29,7 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
             addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, EventTarget, URL,
         location: { origin: 'https://ridomovie.to', href: 'https://ridomovie.to' + pathname, pathname, hash: '' },
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+        localStorage: { getItem: key => disk.get(key), setItem: (key, value) => disk.set(key, value) },
         MutationObserver: class { observe() {} },
         IntersectionObserver: intersectionObserver,
         performance: { getEntriesByType: () => [] },
@@ -550,7 +552,8 @@ test('CAM quality hides native cards and duplicate saved entries while preservin
     const featured = titleCard('https://ridomovie.to/movie/first', { kind: 'feature' });
     const hd = titleCard('/movie/camera', { quality: 'HD' });
     const similar = titleCard('/movie/second', { quality: 'HDCAM' });
-    const main = { querySelectorAll: () => [episode, movie, show, featured, hd, similar] };
+    const main = { querySelectorAll: selector => selector === '#tm-history, #tm-favorites'
+        ? [] : [episode, movie, show, featured, hd, similar] };
     const hidden = node => node.hasAttribute('data-rido-tv-hide-cam');
     filterCatalog(main);
     assert.deepEqual(main.querySelectorAll().map(hidden), [true, true, true, true, false, false]);
@@ -577,8 +580,8 @@ function titleCard(path, { quality, rating, kind } = {}) {
 }
 
 test('the IMDb threshold covers catalog pages, featured titles, episodes and saved titles', () => {
-    const storage = new Map();
-    const { filterCatalog, ratings } = catalogHelpers('/channels/netflix', storage);
+    const disk = new Map();
+    const { filterCatalog, ratings } = catalogHelpers('/channels/netflix', new Map(), undefined, disk);
     const cards = [
         titleCard('/movie/weak', { rating: '★ 5.9' }),
         titleCard('/tv/show/season-1/episode-2', { kind: 'episode' }),
@@ -595,7 +598,64 @@ test('the IMDb threshold covers catalog pages, featured titles, episodes and sav
     assert.deepEqual(render(), [true, false, true, true, false, false, true]);
     ratings.remember('/tv/other-show', 6.1);
     assert.deepEqual(render(), [true, false, true, true, false, false, false]);
-    assert.equal(catalogHelpers('/home-rd1', storage).ratings.passes('/tv/show'), true);
+    assert.equal(catalogHelpers('/home-rd1', new Map(), undefined, disk).ratings.passes('/tv/show'), true);
+});
+
+test('Home ignores expired, malformed and future-dated ratings after a restart', () => {
+    const now = Date.now();
+    const disk = new Map([['rido_tv_title_ratings_v2', JSON.stringify([
+        ['/tv/valid', 6.2, now - 1000],
+        ['/tv/stale', 8.5, now - 25 * 60 * 60 * 1000],
+        ['/tv/future', 9, now + 60_000],
+        ['/tv/broken', 12, now - 1000],
+        ['/movie/low', 5.8, now - 1000]
+    ])]]);
+    const { ratings } = catalogHelpers('/home-rd1', new Map(), undefined, disk);
+    assert.equal(ratings.passes('/tv/valid'), true);
+    for (const path of ['/tv/stale', '/tv/future', '/tv/broken', '/movie/low']) {
+        assert.equal(ratings.passes(path), false);
+    }
+});
+
+test('Home shows placeholders during sync and rating checks, then reveals the saved row once', () => {
+    const documentElement = fakeElement('html');
+    const update = vm.runInNewContext(homeShelvesSource + '\nupdateTvHomeShelves;', { document: { documentElement } });
+    const shelf = fakeElement('section');
+    const card = fakeElement('article');
+    let saved = [];
+    let pending = true;
+    shelf.querySelectorAll = () => saved;
+    shelf.querySelector = selector => shelf.children.find(child => '.' + child.className === selector);
+    const main = { querySelectorAll: () => [shelf] };
+    function create(tag, type, text) {
+        const element = fakeElement(tag);
+        element.className = 'rido-tv-' + type;
+        element.textContent = text;
+        element.remove = () => { shelf.children = shelf.children.filter(child => child !== element); };
+        return element;
+    }
+    const updateShelf = () => update(main, () => pending, create);
+    documentElement.setAttribute('data-rido-tv-home-sync-pending', '');
+    updateShelf();
+    assert.equal(shelf.getAttribute('aria-busy'), 'true');
+    assert.equal(shelf.querySelector('.rido-tv-shelf-placeholder').children.length, 3);
+
+    documentElement.removeAttribute('data-rido-tv-home-sync-pending');
+    card.setAttribute('data-rido-tv-hide-rating', '');
+    saved = [card];
+    updateShelf();
+    assert.equal(shelf.children.length, 1);
+    card.removeAttribute('data-rido-tv-hide-rating');
+    updateShelf();
+    assert.equal(shelf.hasAttribute('aria-busy'), false);
+    assert.equal(shelf.hasAttribute('data-rido-tv-shelf-reveal'), true);
+    assert.equal(shelf.children.length, 0);
+
+    pending = false;
+    card.setAttribute('data-rido-tv-hide-rating', '');
+    updateShelf();
+    assert.equal(shelf.querySelector('.rido-tv-shelf-unavailable').textContent, 'No titles available.');
+    assert.equal(shelf.hasAttribute('aria-busy'), false);
 });
 
 test('TV season links use the series IMDb rating in structured title metadata', () => {

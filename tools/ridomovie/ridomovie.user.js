@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.62
+ // @version      5.63
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -1045,6 +1045,7 @@
      let watchSyncFollowUp = false;
      let watchSyncFailed = false;
      let watchSyncConfigured = Boolean(isTvApp || watchSyncCode());
+     let homeSyncStarted = false;
      let favoriteSyncSeeded = false;
      let favoriteSyncCursor = '';
 
@@ -1360,6 +1361,11 @@
          }
          const { pending, favoriteBacklog } = pendingWatchChanges();
          const changes = [{ op: 'favorites-sync', after: favoriteSyncCursor }, ...pending.map(item => item.change)];
+         const initialHomeSync = isTvApp && HOME.test(location.pathname) && !homeSyncStarted;
+         if (initialHomeSync) {
+             homeSyncStarted = true;
+             document.documentElement.setAttribute('data-rido-tv-home-sync-pending', '');
+         }
          const request = isTvApp ? tvWatchSync('sync', changes) : browserWatchSync(watchSyncCode(), changes);
          watchSyncDue = Date.now() + WATCH_SYNC_INTERVAL_MS;
          watchSyncRequest = request.then(({ status, data }) => {
@@ -1391,6 +1397,10 @@
              watchSyncDue = Date.now() + WATCH_SYNC_RETRY_MS;
              setWatchSyncStatus('Sync offline');
          }).finally(() => {
+             if (initialHomeSync) {
+                 document.documentElement.removeAttribute('data-rido-tv-home-sync-pending');
+                 window.dispatchEvent(new Event('rido-tv-home-sync-settled'));
+             }
              watchSyncRequest = null;
              const followUp = watchSyncFollowUp;
              watchSyncFollowUp = false;

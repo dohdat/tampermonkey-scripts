@@ -146,6 +146,15 @@
             if (!hide && !hideRating && (!home || saved)) catalogArt.upgradeArtwork(card.querySelector('img'), saved);
         }
         ratings.persist();
+        if (home) refreshHomeShelves(main);
+    }
+
+    function refreshHomeShelves(main) {
+        updateTvHomeShelves(main, card => !card.hasAttribute(camAttribute) && ratings.pending(describeCatalogCard(card).key), create);
+    }
+
+    function onHomeSyncSettled() {
+        if (catalog) filterCatalog(catalog);
     }
 
     function describeCatalogCard(card) {
@@ -165,9 +174,6 @@
             catalog.removeAttribute('data-rido-tv-rating-blocked');
             catalog.querySelector('.rido-tv-rating-notice')?.remove();
             mountWatchPage(catalog);
-        }
-        if (home && initialPageFocus === document.activeElement && initialPageFocus?.closest('.rido-tv-rail')) {
-            initialPageFocus = setPageFocus(catalog);
         }
     }
 
@@ -596,6 +602,7 @@
             main.dataset.ridoTvPage = route;
             main.dataset.testSkedpal ||= 'rido-tv-main';
             mountCatalog(main);
+            if (home) window.addEventListener('rido-tv-home-sync-settled', onHomeSyncSettled, events);
             if (detail) mountWatchPage(main);
             buildCatalogBar(main);
             updateRail(main);

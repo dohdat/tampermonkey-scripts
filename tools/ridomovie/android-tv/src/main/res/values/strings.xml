@@ -25,4 +25,5 @@
     <string name="watch_sync_disconnect">Disconnect</string>
     <string name="watch_sync_invalid">Check the sync code and try again.</string>
     <string name="watch_sync_unavailable">Couldn’t save the sync code.</string>
+    <string name="rido_player_option_selected">Selected</string>
 </resources>

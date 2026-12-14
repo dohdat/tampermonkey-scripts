@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Media3 provides RecyclerView at runtime for this settings popup. -->
+<androidx.recyclerview.widget.RecyclerView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@id/exo_settings_listview"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/player_settings_panel"
+    android:clipToOutline="true"
+    android:padding="8dp"
+    android:scrollbars="none"
+    tools:ignore="MissingClass" />

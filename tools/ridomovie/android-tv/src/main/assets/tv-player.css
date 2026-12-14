@@ -7,7 +7,9 @@
     --rido-player-text: #f6f5f3;
     --rido-player-muted: #b2b5bf;
     --rido-player-panel: #20232b;
+    --rido-player-focus: #2c303a;
     --rido-player-caption-active: #39232b;
+    --rido-settings-bottom: calc(var(--rido-player-bottom) + var(--rido-player-button) + 62px);
 }
 
 .jwplayer:not(.jw-flag-ads) .jw-controlbar {
@@ -193,47 +195,141 @@
 }
 
 .jwplayer:not(.jw-flag-ads) .jw-settings-menu {
-    right: var(--rido-player-edge);
-    bottom: calc(var(--rido-player-bottom) + var(--rido-player-button) + 62px);
-    width: min(340px, calc(100% - 2 * var(--rido-player-edge)));
-    max-height: 58vh;
-    padding: 7px;
-    border: 1px solid rgb(255 255 255 / 18%);
+    box-sizing: border-box;
+    right: var(--rido-player-edge) !important;
+    bottom: var(--rido-settings-bottom) !important;
+    width: min(368px, calc(100% - 2 * var(--rido-player-edge))) !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: min(68vh, calc(100% - var(--rido-settings-bottom) - 12px)) !important;
+    padding: 10px;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 15%) !important;
     border-radius: 16px;
     background: var(--rido-player-panel) !important;
     color: var(--rido-player-text);
-    box-shadow: 0 9px 28px rgb(0 0 0 / 28%);
+    box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
 }
 
-.jwplayer:not(.jw-flag-ads) :is(.jw-settings-topbar, .jw-settings-submenu) {
+.jwplayer.jw-settings-open:not(.jw-flag-ads) .jw-settings-menu[aria-expanded="true"] {
+    display: flex;
+    flex-direction: column;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-menu :is(.jw-settings-topbar, .jw-settings-submenu, .jw-settings-submenu-items) {
     background: transparent !important;
 }
 
-.jwplayer .jw-settings-submenu { scrollbar-width: none; }
-
-.jwplayer:not(.jw-flag-ads) .jw-settings-content-item {
-    box-sizing: border-box;
-    min-height: 34px;
-    padding: 7px 10px;
-    border-radius: 7px;
-    color: var(--rido-player-text);
-    font: 550 clamp(12px, 1.6vw, 17px)/1.25 system-ui, sans-serif;
-}
-
-.jwplayer:not(.jw-flag-ads) .jw-settings-item-active { color: var(--rido-player-accent); }
-
-.jwplayer .jw-settings-menu .rido-tv-stable-volume {
-    display: flex;
+.jwplayer:not(.jw-flag-ads) .jw-settings-topbar {
     flex: 0 0 auto;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    margin-top: 4px;
-    border: 1px solid rgb(255 255 255 / 18%);
-    background: rgb(255 255 255 / 6%);
+    min-height: 42px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid rgb(255 255 255 / 12%);
 }
 
-.jwplayer .rido-tv-stable-volume[aria-checked="true"]:not(:focus) span {
+.jwplayer:not(.jw-flag-ads) .jw-settings-topbar-buttons { gap: 5px; }
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-topbar [role="button"] {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 9px;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-topbar [aria-expanded="true"] {
+    background: var(--rido-player-caption-active) !important;
+    color: var(--rido-player-accent);
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-topbar .jw-settings-close { margin-inline-start: auto; }
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-submenu[aria-expanded="true"] {
+    position: relative;
+    flex: 0 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 0;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    scrollbar-width: none !important;
+}
+
+.jwplayer .jw-settings-menu :is(.jw-settings-submenu, .jw-settings-submenu-items)::-webkit-scrollbar {
+    display: none !important;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-submenu[aria-expanded="true"]::before {
+    display: block;
+    padding: 12px 10px 8px;
+    color: var(--rido-player-text);
+    font: 650 clamp(15px, 1.8vw, 19px)/1.2 system-ui, sans-serif;
+    content: attr(aria-label);
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-menu .jw-settings-submenu-items {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: none;
+    padding: 0 !important;
+    overflow: visible !important;
+}
+
+.jwplayer .jw-settings-menu :is(.jw-settings-submenu-items, .jw-settings-content-item)::before {
+    content: none !important;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-menu .jw-settings-content-item {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 42px;
+    padding: 7px 12px;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: var(--rido-player-text);
+    text-align: start;
+    text-decoration: none !important;
+    font: 550 clamp(13px, 1.6vw, 16px)/1.25 system-ui, sans-serif;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-menu .jw-settings-content-item[aria-checked="true"]:not(.rido-tv-stable-volume) {
+    background: var(--rido-player-caption-active) !important;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-content-item[aria-checked="true"]:not(.rido-tv-stable-volume)::after {
+    width: 9px;
+    height: 5px;
+    margin-inline-start: auto;
+    border: solid var(--rido-player-accent);
+    border-width: 0 0 2px 2px;
+    transform: rotate(-45deg);
+    content: '';
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-menu :is(.jw-settings-content-item-value, .jw-settings-content-item-arrow) {
+    color: var(--rido-player-muted);
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-menu .jw-settings-content-item.rido-tv-stable-volume {
+    flex: 0 0 auto;
+    justify-content: space-between;
+    margin-top: 7px;
+    background: var(--rido-player-ink) !important;
+}
+
+.jwplayer .rido-tv-stable-volume span {
+    color: var(--rido-player-muted);
+    font-size: 0.85em;
+}
+
+.jwplayer .rido-tv-stable-volume[aria-checked="true"] span {
     color: var(--rido-player-accent);
 }
 
@@ -246,15 +342,26 @@
     color: var(--rido-player-accent) !important;
 }
 
-.jwplayer.rido-tv-toolbar-focus :is(.jw-button-container > .jw-icon, .jw-settings-menu button):focus {
+.jwplayer.rido-tv-toolbar-focus .jw-button-container > .jw-icon:focus {
     outline: 2px solid var(--rido-player-text) !important;
     outline-offset: 1px !important;
     background: var(--rido-player-text) !important;
     color: var(--rido-player-ink) !important;
 }
 
-.jwplayer.rido-tv-toolbar-focus :is(.jw-button-container > .jw-icon, .jw-settings-menu button):focus .jw-svg-icon {
+.jwplayer.rido-tv-toolbar-focus .jw-button-container > .jw-icon:focus .jw-svg-icon {
     fill: currentColor;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-menu :is(button.jw-settings-content-item, [role="button"].jw-icon):focus {
+    outline: 2px solid var(--rido-player-text) !important;
+    outline-offset: -2px !important;
+    background: var(--rido-player-focus) !important;
+    color: var(--rido-player-text) !important;
+}
+
+.jwplayer:not(.jw-flag-ads) .jw-settings-menu .jw-settings-content-item[aria-checked="true"]:focus {
+    background: var(--rido-player-focus) !important;
 }
 
 .jwplayer .jw-display-icon-display .jw-icon {

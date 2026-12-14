@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/RidoPlayerSettingsRow">
+
+    <TextView
+        android:id="@id/exo_text"
+        style="@style/RidoPlayerSettingsLabel"
+        android:layout_width="0dp"
+        android:layout_weight="1" />
+
+    <ImageView
+        android:id="@id/exo_check"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="12dp"
+        android:contentDescription="@string/rido_player_option_selected"
+        android:src="@drawable/exo_styled_controls_check"
+        android:tint="@color/rido_accent"
+        android:visibility="invisible" />
+</LinearLayout>

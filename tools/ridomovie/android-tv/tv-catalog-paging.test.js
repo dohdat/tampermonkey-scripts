@@ -1,91 +1,154 @@
-const assert = require('node:assert/strict');
+﻿const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const test = require('node:test');
 const { runInNewContext } = require('node:vm');
 
 const source = readFileSync(require.resolve('./src/main/assets/tv-catalog-paging.js'), 'utf8');
 
-function pagingFixture() {
+function fixture({ withObserver = true } = {}) {
     const frames = new Set();
     const lifecycle = new AbortController();
+    let onViewportChange;
     let onButtonChange;
-    function target() {
+    let disconnected = 0;
+    let page = 1;
+    let requests = 0;
+
+    function element() {
         const handlers = new Map();
-        return { emit: (name, event) => handlers.get(name)?.(event),
-            addEventListener: (name, handler) => handlers.set(name, handler) };
+        return {
+            dataset: {}, style: {}, children: [], hidden: false, isConnected: true,
+            append(...children) { this.children.push(...children); },
+            emit(type, event) { handlers.get(type)?.(event); },
+            addEventListener(type, handler) { handlers.set(type, handler); },
+            setAttribute() {},
+            remove() { this.isConnected = false; }
+        };
     }
-    const body = {};
-    const document = Object.assign(target(), { body });
-    const window = target();
-    function link(href, visible = true) {
-        return { href, getClientRects: () => visible ? [{}] : [],
-            focus() { document.activeElement = this; },
-            scrollIntoView(options) { this.scroll = options.behavior; } };
-    }
-    const button = Object.assign(target(), link(''), { disabled: false, isConnected: true });
-    const oldTitle = link('/movie/old');
-    const cards = [oldTitle];
-    const grid = { querySelectorAll: () => cards };
+
+    const document = Object.assign(element(), { createElement: element, querySelector: () => null });
+    const window = Object.assign(element(), { LoadMoreModule: { getCurrentPage: () => page } });
+    const title = visible => ({
+        getClientRects: () => visible ? [{}] : [],
+        focus() { document.activeElement = this; }
+    });
+    const cards = [title(true)];
+    const grid = Object.assign(element(), { querySelectorAll: () => cards });
+    const button = Object.assign(element(), {
+        before(footer) { this.footer = footer; },
+        click() { requests++; button.disabled = true; }
+    });
     const main = { querySelector: selector => selector === '.catalog-grid, #seriesGrid' ? grid : button };
-    const paging = runInNewContext(source + '\ninstallTvCatalogPaging(main, "a[href]", events);', {
+    runInNewContext(source + '\ninstallTvCatalogPaging(main, "a[href]", events);', {
         main, document, window, events: { signal: lifecycle.signal },
-        matchMedia: () => ({ matches: false }), tvActivatedClick: () => false,
-        MutationObserver: class { constructor(callback) { onButtonChange = callback; } observe() {} disconnect() {} },
+        innerHeight: 600, tvActivatedClick: () => false,
+        MutationObserver: class {
+            constructor(callback) { onButtonChange = callback; }
+            observe() {}
+            disconnect() { disconnected++; }
+        },
+        IntersectionObserver: withObserver ? class {
+            constructor(callback, options) { onViewportChange = callback; assert.equal(options.rootMargin, '0px 0px 360px 0px'); }
+            observe() {}
+            disconnect() { disconnected++; }
+        } : undefined,
         requestAnimationFrame(run) { frames.add(run); return run; },
         cancelAnimationFrame: run => frames.delete(run)
     });
-    function loadMore() {
-        button.focus();
-        button.emit('click', { isTrusted: true });
-        button.disabled = true;
-        document.activeElement = body;
-    }
-    function press(key) {
-        let intercepted = false;
-        window.emit('keydown', { key, isTrusted: true, preventDefault() { intercepted = true; }, stopImmediatePropagation() {} });
-        return intercepted;
-    }
-    function finishRequest() {
-        button.disabled = false;
-        onButtonChange();
-        for (const frame of frames) {
-            frames.delete(frame);
-            frame();
+
+    const footer = button.footer;
+    const [status, retry] = footer.children;
+    let top = 1400;
+    footer.getBoundingClientRect = () => ({ top, bottom: top + 40 });
+    document.activeElement = cards[0];
+
+    function flush() {
+        for (const task of [...frames]) {
+            frames.delete(task);
+            task();
         }
     }
-    return { document, button, oldTitle, cards, link, paging, loadMore, press, finishRequest };
+
+    function scrollTo(position) {
+        top = position;
+        if (onViewportChange) onViewportChange();
+        else window.emit('scroll');
+        flush();
+    }
+
+    function settle({ appended = true, visible = true, last = false } = {}) {
+        if (appended) {
+            page++;
+            cards.push(title(visible));
+        }
+        if (last) button.style.display = 'none';
+        else button.disabled = false;
+        onButtonChange();
+        flush();
+    }
+
+    return { document, button, grid, footer, status, retry, cards, scrollTo, settle,
+        abort: () => { lifecycle.abort(); flush(); }, disconnected: () => disconnected, requests: () => requests };
 }
 
-test('Down waits for the appended page when the site disables Load More, then focuses the first visible new title', () => {
-    const { document, cards, link, paging, loadMore, press, finishRequest } = pagingFixture();
-    loadMore();
-    assert.equal(document.activeElement, document.body);
-    assert.equal(press('ArrowDown'), true);
-    cards.push(link('/movie/old'), link('/movie/filtered', false), link('/movie/new'), link('/movie/next'));
-    paging.onTitlesChanged();
-    assert.equal(document.activeElement.href, '/movie/new');
-    assert.equal(document.activeElement.scroll, 'smooth');
-    finishRequest();
-    assert.equal(press('ArrowDown'), false);
+test('approaching the footer loads one batch and keeps focus on the current poster', () => {
+    const player = fixture();
+    player.scrollTo(1400);
+    assert.equal(player.requests(), 0);
+    player.scrollTo(850);
+    assert.equal(player.requests(), 1);
+    assert.equal(player.status.textContent, 'Loading more titles…');
+    assert.equal(player.button.dataset.ridoTvAutoPage, '');
+    player.scrollTo(800);
+    assert.equal(player.requests(), 1);
+    player.scrollTo(1450);
+    player.settle();
+    assert.equal(player.document.activeElement, player.cards[0]);
+    assert.equal(player.status.textContent, '');
+    assert.equal(player.requests(), 1);
+    player.scrollTo(600);
+    assert.equal(player.requests(), 2);
+    player.settle({ last: true });
+    assert.equal(player.footer.hidden, true);
+    player.scrollTo(600);
+    assert.equal(player.requests(), 2);
 });
 
-test('Load More keeps focus available after an empty page and respects leaving the grid', () => {
-    const { document, button, oldTitle, cards, link, paging, loadMore, press, finishRequest } = pagingFixture();
-    loadMore();
-    cards.push(link('/movie/filtered', false));
-    paging.onTitlesChanged();
-    finishRequest();
-    assert.equal(document.activeElement, button);
-    assert.equal(press('ArrowUp'), true);
-    assert.equal(document.activeElement, oldTitle);
+test('a failed request waits for Retry and does not restart on scroll', () => {
+    const player = fixture();
+    player.scrollTo(700);
+    player.settle({ appended: false });
+    assert.equal(player.retry.hidden, false);
+    assert.equal(player.retry.textContent, 'Try again');
+    player.scrollTo(600);
+    assert.equal(player.requests(), 1);
+    player.retry.emit('click', { isTrusted: true });
+    assert.equal(player.requests(), 2);
+    assert.equal(player.retry.hidden, true);
+});
 
-    loadMore();
-    const rail = {};
-    document.activeElement = rail;
-    document.emit('focusin', { target: rail });
-    cards.push(link('/movie/new'));
-    paging.onTitlesChanged();
-    finishRequest();
-    assert.equal(document.activeElement, rail);
-    assert.equal(press('ArrowDown'), false);
+test('consecutive fully filtered pages pause automatic requests', () => {
+    const player = fixture();
+    player.scrollTo(700);
+    for (let i = 0; i < 3; i++) player.settle({ visible: false });
+    assert.equal(player.requests(), 3);
+    assert.equal(player.retry.textContent, 'Keep browsing');
+    assert.equal(player.retry.hidden, false);
+    assert.equal(player.document.activeElement, player.cards[0]);
+});
+
+test('the scroll fallback and cleanup avoid requests after leaving the page', () => {
+    const player = fixture({ withObserver: false });
+    player.document.hidden = true;
+    player.scrollTo(700);
+    assert.equal(player.requests(), 0);
+    player.document.hidden = false;
+    player.scrollTo(700);
+    assert.equal(player.requests(), 1);
+    player.abort();
+    player.scrollTo(700);
+    assert.equal(player.requests(), 1);
+    assert.equal(player.disconnected(), 1);
+    assert.equal(player.footer.isConnected, false);
+    assert.equal(player.grid.dataset.ridoTvInfiniteGrid, undefined);
 });

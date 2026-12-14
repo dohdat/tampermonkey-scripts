@@ -49,16 +49,10 @@
             android:minHeight="6dp" />
     </LinearLayout>
 
-    <ProgressBar
-        android:id="@+id/catalog_tab_progress"
-        style="?android:attr/progressBarStyleHorizontal"
+    <io.github.dohdat.ridotv.CatalogSkeletonView
+        android:id="@+id/catalog_tab_skeleton"
         android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:layout_gravity="top"
+        android:layout_height="match_parent"
         android:importantForAccessibility="no"
-        android:indeterminate="false"
-        android:minHeight="3dp"
-        android:progressBackgroundTint="@color/rido_track"
-        android:progressTint="@color/rido_accent"
         android:visibility="gone" />
 </FrameLayout>

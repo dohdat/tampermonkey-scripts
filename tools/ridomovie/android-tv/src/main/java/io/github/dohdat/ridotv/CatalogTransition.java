@@ -18,10 +18,9 @@ final class CatalogTransition {
     private final Drawable splashBackground;
     private final TextView title;
     private final ProgressBar splashProgress;
-    private final ProgressBar tabProgress;
+    private final CatalogSkeletonView tabSkeleton;
     private final Runnable showCover;
     private final Runnable revealFallback;
-    private ProgressBar progress;
     private String pendingUrl;
     private String committedUrl;
     private long generation;
@@ -34,7 +33,7 @@ final class CatalogTransition {
         splashBackground = cover.getBackground();
         title = cover.findViewById(R.id.catalog_loading_title);
         splashProgress = cover.findViewById(R.id.catalog_loading_progress);
-        tabProgress = cover.findViewById(R.id.catalog_tab_progress);
+        tabSkeleton = cover.findViewById(R.id.catalog_tab_skeleton);
         showCover = () -> cover.setVisibility(View.VISIBLE);
         revealFallback = () -> finish(generation);
     }
@@ -42,16 +41,17 @@ final class CatalogTransition {
     void begin(String url) {
         if (url != null && url.equals(pendingUrl)) return;
         WebPolicy.CatalogTab tab = WebPolicy.catalogTab(url);
+        boolean keepSkeleton = isLoading() && cover.getVisibility() == View.VISIBLE
+                && tabSkeleton.getVisibility() == View.VISIBLE;
         cancel();
         if (tab == null) return;
         pendingUrl = url;
         boolean startup = !hasStartedCatalog;
         hasStartedCatalog = true;
-        progress = startup ? splashProgress : tabProgress;
         cover.setBackground(startup ? splashBackground : null);
         cover.setClickable(startup);
         splashContent.setVisibility(startup ? View.VISIBLE : View.GONE);
-        tabProgress.setVisibility(startup ? View.GONE : View.VISIBLE);
+        tabSkeleton.setVisibility(startup ? View.GONE : View.VISIBLE);
         if (startup) {
             title.setText(switch (tab) {
                 case HOME -> R.string.catalog_home;
@@ -59,10 +59,13 @@ final class CatalogTransition {
                 case SERIES -> R.string.catalog_tv_shows;
                 case CHANNELS -> R.string.catalog_channels;
             });
+            splashProgress.setProgress(0, false);
+        } else {
+            tabSkeleton.showTab(tab);
         }
-        progress.setProgress(0, false);
         cover.setAlpha(1f);
-        cover.postDelayed(showCover, SHOW_DELAY_MS);
+        if (keepSkeleton) showCover.run();
+        else cover.postDelayed(showCover, SHOW_DELAY_MS);
     }
 
     boolean isLoading() {
@@ -74,10 +77,10 @@ final class CatalogTransition {
     }
 
     void updateProgress(int pageProgress) {
-        if (!isLoading()) return;
-        int current = progress.getProgress();
+        if (!isLoading() || splashContent.getVisibility() != View.VISIBLE) return;
+        int current = splashProgress.getProgress();
         int next = advanceProgress(current, pageProgress);
-        if (next > current) progress.setProgress(next, true);
+        if (next > current) splashProgress.setProgress(next, true);
     }
 
     void documentCommitted(String url) {
@@ -87,7 +90,7 @@ final class CatalogTransition {
     void revealWhenDrawn(WebView webView, String url) {
         if (!isLoading() || awaitingFrame || url == null || !url.equals(webView.getUrl())) return;
         if (!url.equals(pendingUrl) && !url.equals(committedUrl)) return;
-        if (progress == tabProgress) {
+        if (cover.getVisibility() != View.VISIBLE) {
             finish(generation);
             return;
         }
@@ -108,11 +111,9 @@ final class CatalogTransition {
         cover.removeCallbacks(showCover);
         cover.removeCallbacks(revealFallback);
         if (cover.getVisibility() != View.VISIBLE) return;
-        if (progress == tabProgress) {
-            cover.setVisibility(View.GONE);
-            return;
+        if (splashContent.getVisibility() == View.VISIBLE) {
+            splashProgress.setProgress(splashProgress.getMax(), false);
         }
-        progress.setProgress(progress.getMax(), false);
         cover.animate().alpha(0f).setDuration(FADE_OUT_MS).withEndAction(() -> {
             if (requestId == generation) cover.setVisibility(View.GONE);
         }).start();

@@ -267,7 +267,7 @@ test('the TV playback overlay hides center controls and keeps buffering feedback
 test('enabled captions keep their fill while both players reserve the focus treatment for the remote', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
     const enabled = styles.match(/\.jw-icon-cc:not\(\.jw-off\)\s*\{([^}]+)\}/);
-    const focus = styles.match(/\.rido-tv-toolbar-focus :is\([^\n]+\):focus\s*\{([^}]+)\}/);
+    const focus = styles.match(/\.rido-tv-toolbar-focus \.jw-button-container > \.jw-icon:focus\s*\{([^}]+)\}/);
     assert.match(enabled?.[1] ?? '', /background: var\(--rido-player-caption-active\)/);
     assert.doesNotMatch(enabled[1], /outline:/);
     assert.match(focus?.[1] ?? '', /outline: 2px solid var\(--rido-player-text\)/);
@@ -868,6 +868,52 @@ test('closing Settings with Center returns focus to the playback toolbar', () =>
     assert.equal(document.activeElement, playback);
 });
 
+test('settings starts on the selected option, keeps directional navigation in the menu, and returns to the gear', () => {
+    const { handlers, document } = setup('https://closeload.top');
+    const player = element();
+    let opened = false;
+    const bounds = { width: 48, height: 40 };
+    function button(selectors = [], click) {
+        const control = {
+            isConnected: true,
+            matches: selector => selector.startsWith('a[href]') || selectors.includes(selector),
+            closest: selector => selector.startsWith('a[href]') ? control : null,
+            getBoundingClientRect: () => bounds,
+            focus() { document.activeElement = this; },
+            scrollIntoView() {},
+            dispatchEvent: click
+        };
+        return control;
+    }
+    const gear = button(['.jw-icon-settings, .jw-icon-cc'], () => { opened = true; });
+    const selectedTab = button(['[aria-expanded="true"]', '[aria-controls], .jw-settings-back']);
+    const close = button(['.jw-settings-close'], () => { opened = false; });
+    const firstOption = button();
+    const selected = button(['[aria-checked="true"]:not(.rido-tv-stable-volume)']);
+    const menu = {
+        matches: () => false, closest: () => null, getBoundingClientRect: () => bounds,
+        contains: target => [selectedTab, close, firstOption, selected].includes(target),
+        querySelectorAll: selector => selector.startsWith('.jw-settings-topbar') ? [selectedTab, close] : [firstOption, selected]
+    };
+    const toolbar = { contains: target => target === gear };
+    document.fullscreenElement = toolbar;
+    document.querySelector = selector => selector === '.jw-settings-menu' && opened ? menu : selector === '.jwplayer' ? player : null;
+    document.activeElement = gear;
+
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(document.activeElement, selected);
+    remotePress(handlers, 'ArrowRight');
+    assert.equal(document.activeElement, selected);
+    remotePress(handlers, 'ArrowUp');
+    assert.equal(document.activeElement, firstOption);
+    remotePress(handlers, 'ArrowUp');
+    assert.equal(document.activeElement, selectedTab);
+    remotePress(handlers, 'ArrowRight');
+    assert.equal(document.activeElement, close);
+    remotePress(handlers, 'Enter');
+    assert.equal(document.activeElement, gear);
+});
+
 test('fullscreen fallback routes a seek only to the active supported iframe', () => {
     const { handlers, document } = setup();
     const sent = [];
@@ -891,8 +937,9 @@ test('fullscreen fallback routes a seek only to the active supported iframe', ()
 function catalogGrid(positions, options) {
     const { handlers, document, frames } = setup(undefined, options);
     const rail = { contains: () => false };
-    const main = {};
-    const grid = { dataset: { ridoTvRow: 'grid' }, closest: () => null, querySelectorAll: () => cards };
+    const main = { querySelector: () => null, querySelectorAll: () => [] };
+    const grid = { dataset: { ridoTvRow: 'grid' },
+        closest: selector => selector === '.rido-tv-main' ? main : null, querySelectorAll: () => cards };
     const cards = positions.map(([left, top, hidden]) => {
         const card = {
             tagName: 'A',
@@ -912,7 +959,7 @@ function catalogGrid(positions, options) {
         return card;
     });
     document.querySelector = selector => selector === '.rido-tv-rail' ? rail : null;
-    return { cards, document, rail, press: (key, repeat) => remotePress(handlers, key, repeat), frames,
+    return { cards, document, grid, rail, press: (key, repeat) => remotePress(handlers, key, repeat), frames,
         pageHide: handlers.get('window:pagehide') };
 }
 
@@ -944,6 +991,18 @@ test('catalog grid navigation stays in its row horizontally and in its column ve
     assert.equal(cards[3].scrollBehavior, undefined);
     frames.values().next().value();
     assert.equal(cards[3].scrollBehavior, 'smooth');
+});
+
+test('Down stays in the infinite grid until the next poster row is available', () => {
+    const { cards, document, grid, press } = catalogGrid([[0, 0], [110, 0], [0, 130]]);
+    const next = cards.pop();
+    grid.dataset.ridoTvInfiniteGrid = '';
+    document.activeElement = cards[0];
+    assert.equal(press('ArrowDown'), true);
+    assert.equal(document.activeElement, cards[0]);
+    cards.push(next);
+    assert.equal(press('ArrowDown'), true);
+    assert.equal(document.activeElement, next);
 });
 
 test('Up moves to the previous row when the catalog has a Favorite button', () => {

@@ -42,7 +42,6 @@
     let catalogHeading;
     let catalog;
     let catalogObserver;
-    let catalogPaging;
     let camTitles;
     let searchDialog;
     let searchSource;
@@ -161,7 +160,6 @@
     function onRatingUpdate() {
         if (!catalog) return;
         filterCatalog(catalog);
-        catalogPaging?.onTitlesChanged();
         if (detail && catalog.hasAttribute('data-rido-tv-rating-blocked') && ratings.passes(titleKey(location.href))) {
             catalog.removeAttribute('data-rido-tv-rating-blocked');
             catalog.querySelector('.rido-tv-rating-notice')?.remove();
@@ -183,7 +181,6 @@
             }
         }
         if (changes.size) filterCatalog(catalog, changes);
-        catalogPaging?.onTitlesChanged();
     }
 
     function makeRailItem(tag, icon, label) {
@@ -522,7 +519,7 @@
         catalogObserver.observe(main, { childList: true, subtree: true });
         if (main.querySelector('#loadMoreBtn')) {
             ratings.observeLoadMore();
-            catalogPaging = installTvCatalogPaging(main, titleLinks, events);
+            installTvCatalogPaging(main, titleLinks, events);
         }
     }
 

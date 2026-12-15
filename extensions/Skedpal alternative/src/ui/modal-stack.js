@@ -78,9 +78,10 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   function syncOpenState(modal) {
     const open = isOpenModal(modal, appModals);
     if (open && !openModals.has(modal)) {
-      // Start the full entrance when a dimming dialog follows the transparent Calendar preview.
-      const startsDimming = activeModal?.id === "calendar-event-modal" && modal.matches(DIMMING_MODAL_SELECTOR);
-      modal.toggleAttribute(MODAL_HANDOFF_ATTR, Boolean(activeModal) && !startsDimming);
+      // Replacing the Calendar preview with the task editor uses the short panel handoff.
+      const useFullEntrance = activeModal?.id === "calendar-event-modal" &&
+        modal.id !== "task-form-wrap" && modal.matches(DIMMING_MODAL_SELECTOR);
+      modal.toggleAttribute(MODAL_HANDOFF_ATTR, Boolean(activeModal) && !useFullEntrance);
       openModals.add(modal);
       if (doc.body.classList.contains("modal-open")) {scrollLockedModals.add(modal);}
     } else if (!open && openModals.delete(modal)) {

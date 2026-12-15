@@ -178,6 +178,28 @@ describe("modal stack", () => {
     }
   });
 
+  it("uses the short handoff for Calendar Edit and the regular entrance for standalone Edit", () => {
+    const preview = Object.assign(createModal(), { id: "calendar-event-modal", hidden: false });
+    const editor = Object.assign(createModal({ dimming: true }), { id: "task-form-wrap" });
+    const stack = setupStack([preview, editor]);
+    try {
+      preview.hidden = true;
+      editor.hidden = false;
+      stack.notify(preview, editor);
+      assert.equal(editor.hasAttribute(MODAL_ACTIVE_ATTR), true);
+      assert.equal(editor.hasAttribute(MODAL_HANDOFF_ATTR), true);
+
+      editor.hidden = true;
+      stack.notify(editor);
+      editor.hidden = false;
+      stack.notify(editor);
+      assert.equal(editor.hasAttribute(MODAL_ACTIVE_ATTR), true);
+      assert.equal(editor.hasAttribute(MODAL_HANDOFF_ATTR), false);
+    } finally {
+      stack.cleanup();
+    }
+  });
+
   it("animates only the last connected dimming dialog and clears the marker on reopen or teardown", () => {
     const task = createModal({ dimming: true });
     const picker = createModal({ dimming: true });

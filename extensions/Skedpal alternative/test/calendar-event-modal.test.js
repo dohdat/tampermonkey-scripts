@@ -1102,9 +1102,12 @@ describe("calendar event modal", () => {
     assert.strictEqual(dispatched.detail.occurrenceIso, expected.toISOString());
   });
 
-  it("dispatches edit events without switching views", () => {
+  it("closes the preview before opening the editor with standard animation and focus timing", () => {
     let dispatched = null;
     window.dispatchEvent = (event) => {
+      if (event.type === "skedpal:task-edit") {
+        assert.strictEqual(refs.modal.classList.contains("hidden"), true);
+      }
       dispatched = event;
     };
     const eventMeta = {
@@ -1125,7 +1128,7 @@ describe("calendar event modal", () => {
     assert.strictEqual(dispatched.detail.switchView, false);
     assert.strictEqual(dispatched.detail.skipOpenAnimation, undefined);
     assert.strictEqual(dispatched.detail.skipBodyScrollLock, true);
-    assert.strictEqual(dispatched.detail.focusImmediately, true);
+    assert.strictEqual(dispatched.detail.focusImmediately, undefined);
   });
 
   it("renders notes inline from the notes detail row", () => {

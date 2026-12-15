@@ -46,7 +46,7 @@ import {
 } from "./report-timemap-helpers.js";
 import { buildSequentialSingleNextChildMap, isSequentialSingleBlocked } from "./report-sequential.js";
 import { buildRepeatScheduleCard } from "./report-repeat-card.js";
-import { buildStreaksReportCard } from "./report-streaks-card.js";
+import { buildStreaksReportCard, getFocusedStreakPin, restoreStreakPinFocus } from "./report-streaks-card.js";
 import { buildReminderScheduleCard } from "./report-reminder-card.js";
 import { getReminderScheduleRows } from "./report-reminder-helpers.js";
 import { buildReportSectionLayout } from "./report-section-layout.js";
@@ -462,6 +462,7 @@ export function renderReport(tasks = state.tasksCache) {
   const { reportList, reportBadge } = domRefs;
   if (!reportList) {return;}
   const searchFocusState = captureReportTimeMapSearchFocus(reportList);
+  const focusedStreakTaskId = getFocusedStreakPin(reportList);
   const { horizonStart, horizonEnd } = buildReportHorizonRange(state.settingsCache);
   ensureExternalEvents({ start: horizonStart, end: horizonEnd }, "report").then((didFetch) => {
     if (didFetch) {
@@ -511,6 +512,7 @@ export function renderReport(tasks = state.tasksCache) {
   reportList.innerHTML = "";
   reportList.appendChild(buildReportSectionLayout(activeSectionId, sectionCard));
   restoreReportTimeMapSearchFocus(reportList, searchFocusState);
+  restoreStreakPinFocus(sectionCard, focusedStreakTaskId);
   if (reportBadge) {
     reportBadge.textContent = "";
     reportBadge.classList.toggle("hidden", true);

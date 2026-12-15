@@ -90,7 +90,7 @@ import {
   handleReportRepeatMoreToggleClick,
   handleReportTimeMapMoreToggleClick
 } from "./report-interactions.js";
-import { handleReportTaskClick } from "./report-task-navigation.js";
+import { handleReportStreakPinClick, handleReportTaskClick } from "./report-task-navigation.js";
 
 const {
   taskToggle,
@@ -241,6 +241,8 @@ function handleTodayListDoubleClickEvent(event) {
 }
 
 async function handleReportListClickEvent(event) {
+  const pinUpdate = handleReportStreakPinClick(event);
+  if (pinUpdate) {await pinUpdate; return;}
   if (handleReportSectionClick(event)) {return;}
   if (handleReportDelayClick(event)) {return;}
   if (handleReportTimeMapMoreToggleClick(event)) {return;}

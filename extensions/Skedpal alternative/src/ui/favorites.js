@@ -8,6 +8,15 @@ export function buildFavoriteKey(item) {
   return `section:${item.sectionId || ""}`;
 }
 
+export function applyFavoriteButtonDataset(button, item) {
+  button.dataset.favKey = buildFavoriteKey(item);
+  button.dataset.favJump = "true";
+  button.dataset.favType = item.type;
+  button.dataset.sectionId = item.sectionId || "";
+  if (item.taskId) {button.dataset.taskId = item.taskId;}
+  if (item.subsectionId) {button.dataset.subsectionId = item.subsectionId;}
+}
+
 export function getNextFavoriteOrder(settings, tasks = []) {
   const sections = settings?.sections || [];
   const subsections = settings?.subsections || {};

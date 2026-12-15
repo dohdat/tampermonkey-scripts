@@ -4,6 +4,7 @@ import { syncCalendarEventChecklistTitle } from "../calendar-event-title.js";
 import { getInheritedSubtaskFields, getTaskAndDescendants } from "../utils.js";
 import { state } from "../state/page-state.js";
 import { renderFavoriteShortcuts } from "../sections-favorites.js";
+import { isTrackedRepeatTask } from "../repeat-summary.js";
 import { markTasksViewNeedsRender } from "./task-view-signature.js";
 import { computeFutureStartPrioritySortUpdates, computeSubsectionPrioritySortUpdates } from "./task-priority-sort.js";
 import { isTaskStartingInFuture } from "./task-future-start.js";
@@ -171,6 +172,12 @@ export async function updateTaskChecklistTitleSetting(task, enabled, onChange) {
 
 export async function updateTaskTitles(updates) {
   await saveTaskDetailChanges(updates.map(({ task, title }) => ({ ...task, title })));
+}
+
+export async function setTaskStreakPinned(taskId, pinned) {
+  const task = state.tasksCache.find((entry) => entry.id === taskId);
+  if (!isTrackedRepeatTask(task) || Boolean(task.streakPinned) === pinned) {return;}
+  await saveTaskDetailChanges([{ ...task, streakPinned: pinned }]);
 }
 
 async function saveTaskDetailChanges(tasks) {

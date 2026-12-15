@@ -22,7 +22,7 @@ describe("task duplication", () => {
 
   it("skips completed children and reparents to the nearest kept ancestor", () => {
     const tasks = [
-      { id: "p1", title: "Parent", section: "s1", subsection: "", order: 1, completed: false },
+      { id: "p1", title: "Parent", section: "s1", subsection: "", order: 1, completed: false, streakPinned: true },
       {
         id: "c1",
         title: "Completed child",
@@ -59,6 +59,7 @@ describe("task duplication", () => {
     const dupParent = duplicates.find((task) => task.title === "Parent");
     const dupGrandchild = duplicates.find((task) => task.title === "Grandchild");
     assert.ok(dupParent);
+    assert.strictEqual(dupParent.streakPinned, false);
     assert.ok(dupGrandchild);
     assert.strictEqual(dupGrandchild.subtaskParentId, dupParent.id);
   });

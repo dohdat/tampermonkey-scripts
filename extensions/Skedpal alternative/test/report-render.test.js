@@ -138,7 +138,8 @@ installDomStubs(elements);
 
 const { buildRepeatScheduleCard } = await import("../src/ui/report-repeat-card.js");
 const { buildReminderScheduleCard } = await import("../src/ui/report-reminder-card.js");
-const { buildStreaksReportCard } = await import("../src/ui/report-streaks-card.js");
+const { buildStreaksReportCard, getFocusedStreakPin, restoreStreakPinFocus } =
+  await import("../src/ui/report-streaks-card.js");
 const {
   formatReminderDaysLabel,
   getReminderScheduleRows
@@ -281,9 +282,9 @@ describe("report render", () => {
     const tracked = { repeat, streakEnabled: true };
     const tasks = [
       { ...tracked, id: "idle", title: "New routine" },
-      { ...tracked, id: "active", title: "Read", completedOccurrences: ["2026-12-08", "2026-12-09", "2026-12-10"] },
+      { ...tracked, id: "active", title: "Read", favorite: true, completedOccurrences: ["2026-12-08", "2026-12-09", "2026-12-10"] },
       { ...tracked, id: "reset", title: "Stretch", completedOccurrences: ["2026-12-07", "2026-12-08"] },
-      { ...tracked, id: "urgent", title: "Walk", completedOccurrences: ["2026-12-09"] },
+      { ...tracked, id: "urgent", title: "Walk", streakPinned: true, completedOccurrences: ["2026-12-09"] },
       { ...tracked, id: "disabled", title: "Disabled", streakEnabled: false },
       { ...tracked, id: "one-off", title: "One-off", repeat: { type: "none" } },
       { ...tracked, id: "completed", title: "Completed", completed: true },
@@ -297,6 +298,33 @@ describe("report render", () => {
     assert.match(summaries[1], /^Current 3 \| Best 3 \| Due /);
     assert.strictEqual(summaries[2], "Current 0 | Best 2 | Reset");
     assert.strictEqual(summaries[3], "Current 0 | Best 0");
+
+    const pins = findAllByTestAttr(card, "report-streak-task-pin");
+    assert.deepStrictEqual(pins.map((pin) => pin.dataset.pinStreakTask), ["urgent", "active", "reset", "idle"]);
+    assert.deepStrictEqual(pins.map((pin) => pin.attributes["aria-pressed"]), ["true", "false", "false", "false"]);
+    assert.strictEqual(pins[0].attributes["data-skedpal-tooltip"], "Unpin streak");
+    assert.strictEqual(pins[1].attributes["data-skedpal-tooltip"], "Pin streak");
+  });
+
+  it("restores focus to the same streak pin after the report updates", () => {
+    const tasks = [
+      { id: "a", title: "Read", repeat: { type: "custom", unit: "day" }, streakEnabled: true },
+      { id: "b", title: "Walk", repeat: { type: "custom", unit: "day" }, streakEnabled: true }
+    ];
+    const oldCard = buildStreaksReportCard(tasks);
+    const oldPin = findAllByTestAttr(oldCard, "report-streak-task-pin")[1];
+    oldCard.contains = (element) => element === oldPin;
+    global.document.activeElement = oldPin;
+
+    const focusId = getFocusedStreakPin(oldCard);
+    assert.strictEqual(focusId, "b");
+    const updatedCard = buildStreaksReportCard([tasks[0], { ...tasks[1], streakPinned: true }]);
+    const updatedPins = findAllByTestAttr(updatedCard, "report-streak-task-pin");
+    updatedCard.querySelectorAll = () => updatedPins;
+    updatedPins.forEach((pin) => { pin.focus = () => { global.document.activeElement = pin; }; });
+    restoreStreakPinFocus(updatedCard, focusId);
+    assert.strictEqual(global.document.activeElement, updatedPins[1]);
+    assert.strictEqual(updatedPins[1].attributes["aria-pressed"], "true");
   });
 
   it("renders zone report rows and draggable task chips", () => {

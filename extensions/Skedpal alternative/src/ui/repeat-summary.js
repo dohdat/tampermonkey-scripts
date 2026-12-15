@@ -115,6 +115,17 @@ function buildCalendarRepeatSummary(repeat) {
   return [`${timing} before ${title}`, end].filter(Boolean).join(", ");
 }
 
+export function isTrackedRepeatTask(task) {
+  return Boolean(
+    task?.id && task.streakEnabled && !task.deleted && !task.completed &&
+    task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE
+  );
+}
+
+export function isPinnedStreakTask(task) {
+  return isTrackedRepeatTask(task) && Boolean(task.streakPinned);
+}
+
 export function formatRepeatStreak(streak) {
   const segments = [`Current ${streak.current}`, `Best ${Math.max(streak.best, streak.current)}`];
   if (streak.isLastChance) {

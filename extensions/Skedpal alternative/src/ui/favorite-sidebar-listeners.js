@@ -5,6 +5,7 @@ import { navigateToZoomFilter } from "./navigation.js";
 import { handleToggleSectionFavorite, handleToggleSubsectionFavorite } from "./sections.js";
 import { updateFavoriteOrder, toggleFavoriteGroup, toggleFavoriteSubsection } from "./sections-favorites.js";
 import { toggleTaskFavorite } from "./tasks/task-list-actions.js";
+import { setTaskStreakPinned } from "./tasks/task-detail-updates.js";
 
 async function handleFavoritesClick(event) {
   const toggleBtn = event.target.closest("[data-fav-toggle]");
@@ -25,6 +26,10 @@ async function handleFavoritesClick(event) {
 }
 
 async function removeFavoriteFromContextTarget(target) {
+  if (target.dataset.sidebarStreakTask) {
+    await setTaskStreakPinned(target.dataset.sidebarStreakTask, false);
+    return;
+  }
   const type = target.dataset.favType || "";
   if (type === "task") {
     await toggleTaskFavorite(target.dataset.taskId || "");

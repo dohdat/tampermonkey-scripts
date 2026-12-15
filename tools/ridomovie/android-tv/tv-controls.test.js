@@ -128,12 +128,13 @@ test('verification updates and shows the existing loading cover without offering
     const wrapper = element();
     tvPlaybackTransition.start(wrapper, { title: 'Example' }, 300);
     const [cover] = wrapper.children;
-    const [, , status] = cover.children[0].children;
-    assert.equal(cover.hidden, true);
+    const [info] = cover.children;
+    const [, , status] = info.children;
+    assert.equal(info.hidden, true);
     tvPlaybackTransition.setStatus(wrapper, 'Finding a video server…');
-    assert.equal(cover.hidden, true);
+    assert.equal(info.hidden, true);
     tvPlaybackTransition.setStatus(wrapper, 'Checking verification…', true);
-    assert.equal(cover.hidden, false);
+    assert.equal(info.hidden, false);
     assert.equal(status.textContent, 'Checking verification…');
     assert.equal(status.children.length, 0);
     assert.equal(timers.size, 0);
@@ -176,7 +177,7 @@ test('a fast episode handoff cancels its deferred cover before the artwork can f
     document.createElement = () => Object.assign(new EventTarget(), element());
     const wrapper = element();
     const artwork = 'https://ridomovie.to/uploads/tv/show-backdrop-player.webp';
-    tvPlaybackTransition.start(wrapper, { title: 'Next episode', artwork }, 300);
+    tvPlaybackTransition.start(wrapper, { title: 'Next episode', artwork }, 300, true);
     const [cover] = wrapper.children;
     assert.equal(cover.hidden, true);
     assert.equal(cover.children.length, 1);
@@ -190,6 +191,28 @@ test('a fast episode handoff cancels its deferred cover before the artwork can f
     [...timers.keys()][0]();
     assert.equal(current.hidden, false);
     assert.equal(current.children[1].src, artwork);
+    assert.equal(timers.size, 0);
+});
+
+test('opening a preloaded player keeps it covered while loading details are deferred', () => {
+    const { tvPlaybackTransition, document, timers } = setup();
+    document.createElement = element;
+    const wrapper = element();
+    tvPlaybackTransition.start(wrapper, { title: 'Quick resume' }, 650);
+    const [cover] = wrapper.children;
+    const [info] = cover.children;
+    assert.equal(cover.hidden, false);
+    assert.equal(info.hidden, true);
+    tvPlaybackTransition.reveal(wrapper);
+    assert.equal(cover.removed, true);
+    assert.equal(timers.size, 0);
+
+    tvPlaybackTransition.start(wrapper, { title: 'Slower resume' }, 650);
+    const pending = wrapper.children.at(-1);
+    const [show] = timers.keys();
+    show();
+    assert.equal(pending.hidden, false);
+    assert.equal(pending.children[0].hidden, false);
     assert.equal(timers.size, 0);
 });
 

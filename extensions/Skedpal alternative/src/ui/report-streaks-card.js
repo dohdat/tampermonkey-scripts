@@ -1,13 +1,20 @@
-import { TASK_REPEAT_NONE } from "../constants.js";
 import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
-import { formatRepeatStreak } from "./repeat-summary.js";
+import { pinActiveIconSvg, pinIconSvg } from "./constants.js";
+import { buildIconButton } from "./icon-button.js";
+import { formatRepeatStreak, isTrackedRepeatTask } from "./repeat-summary.js";
 import { buildReportAssignmentPanel, buildReportAssignmentTask } from "./report-assignment-list.js";
 
-function shouldIncludeTask(task) {
-  return Boolean(
-    task?.id && task.streakEnabled && !task.deleted && !task.completed &&
-    task.repeat?.type && task.repeat.type !== TASK_REPEAT_NONE
-  );
+export function getFocusedStreakPin(reportList) {
+  const button = document.activeElement;
+  if (!button?.dataset?.pinStreakTask) {return "";}
+  return reportList.contains(button) ? button.dataset.pinStreakTask : "";
+}
+
+export function restoreStreakPinFocus(sectionCard, taskId) {
+  if (!taskId) {return;}
+  const pins = sectionCard.querySelectorAll("[data-pin-streak-task]");
+  const pin = Array.from(pins).find((button) => button.dataset.pinStreakTask === taskId);
+  pin?.focus({ preventScroll: true });
 }
 
 function compareStreakRows(a, b) {
@@ -31,13 +38,34 @@ function buildStreakTaskButton(row) {
   return button;
 }
 
+function buildStreakTaskRow(row) {
+  const container = document.createElement("div");
+  container.className = "report-streak-row";
+  container.setAttribute("data-test-skedpal", "report-streak-task-row");
+  const pin = buildIconButton({
+    label: `Pin streak for ${row.title}`,
+    iconSvg: row.pinned ? pinActiveIconSvg : pinIconSvg,
+    className: "title-icon-btn report-streak-pin",
+    dataset: { pinStreakTask: row.id },
+    testId: "report-streak-task-pin",
+    iconTestId: "report-streak-task-pin-icon",
+    labelTestId: "report-streak-task-pin-label"
+  });
+  pin.setAttribute("aria-pressed", String(row.pinned));
+  pin.setAttribute("data-skedpal-tooltip", row.pinned ? "Unpin streak" : "Pin streak");
+  container.appendChild(buildStreakTaskButton(row));
+  container.appendChild(pin);
+  return container;
+}
+
 export function buildStreaksReportCard(tasks, now = new Date()) {
   const rows = tasks
-    .filter(shouldIncludeTask)
+    .filter(isTrackedRepeatTask)
     .map((task) => ({
       id: task.id,
       title: task.title || "Untitled task",
       priority: task.priority,
+      pinned: Boolean(task.streakPinned),
       streak: getRepeatStreak(task, { now })
     }))
     .sort(compareStreakRows);
@@ -53,7 +81,7 @@ export function buildStreaksReportCard(tasks, now = new Date()) {
   const list = document.createElement("div");
   list.className = "mt-3 grid gap-1";
   list.setAttribute("data-test-skedpal", "report-streaks-list");
-  rows.forEach((row) => list.appendChild(buildStreakTaskButton(row)));
+  rows.forEach((row) => list.appendChild(buildStreakTaskRow(row)));
   card.appendChild(list);
   return card;
 }

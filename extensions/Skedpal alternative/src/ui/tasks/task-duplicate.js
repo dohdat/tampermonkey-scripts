@@ -44,6 +44,7 @@ function buildDuplicateTask(original, parentId, order, newId, createdAt) {
     completed: false,
     completedAt: null,
     completedOccurrences: [],
+    streakPinned: false,
     scheduleStatus: TASK_STATUS_UNSCHEDULED,
     scheduledStart: null,
     scheduledEnd: null,

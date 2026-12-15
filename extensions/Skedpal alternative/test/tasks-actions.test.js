@@ -495,6 +495,19 @@ describe("task action state", () => {
     assert.strictEqual(buildPayload({ ...values, calendarPattern: "toString" }).calendarPattern, "");
   });
 
+  it("keeps the streak pin when editing a task", () => {
+    const existingTask = { id: "task-1", streakEnabled: true, streakPinned: true };
+    const payload = buildTaskActionPayload({
+      values: { id: existingTask.id, title: "Edited routine", streakEnabled: true },
+      existingTask,
+      repeatSelection: { type: "custom", unit: "day" },
+      parseLocalDateInput: () => null,
+      resolveRepeatAnchor: () => null
+    });
+    assert.strictEqual(payload.title, "Edited routine");
+    assert.strictEqual(payload.streakPinned, true);
+  });
+
   it("saves and clears open-all-links without rescheduling the task", () => {
     const existingTask = {
       id: "task-links",

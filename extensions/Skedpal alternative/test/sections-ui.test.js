@@ -541,6 +541,7 @@ wireDomRefs();
 const sectionsModule = await import("../src/ui/sections.js");
 const { handleSectionListClick } = await import("../src/ui/section-inputs.js");
 const favoritesModule = await import("../src/ui/sections-favorites.js");
+const { buildPinnedStreaks } = await import("../src/ui/sidebar-pinned-streaks.js");
 const sectionsDataModule = await import("../src/ui/sections-data.js");
 const { formatTemplateDate, hasRequiredTimeMapSelection } = await import("../src/ui/sections-helpers.js");
 const { handleSectionSubsectionActions } = await import("../src/ui/tasks/task-list-section-actions.js");
@@ -774,6 +775,104 @@ describe("sections ui", () => {
     const row = findByTestAttr(group, "sidebar-fav-row");
     assert.ok(row);
     assert.ok(findByTestAttr(row, "sidebar-fav-button"));
+  });
+
+  it("renders compact streak pins independently of favorite shortcuts", () => {
+    const tracked = { repeat: { type: "custom", unit: "day" }, streakEnabled: true };
+    const streakTask = { ...tracked, id: "streak", title: "Read", streakPinned: true, favorite: true, section: "s1", subsection: "sub1" };
+    state.tasksCache = [
+      streakTask,
+      { ...tracked, id: "favorite-only", favorite: true },
+      { ...streakTask, id: "one-off", repeat: { type: "none" } },
+      { ...streakTask, id: "completed", completed: true },
+      { ...streakTask, id: "deleted", deleted: true },
+      { ...streakTask, id: "disabled", streakEnabled: false }
+    ];
+
+    favoritesModule.renderFavoriteShortcuts();
+    const sidebar = elementMap.get("sidebar-favorites");
+    const pinned = findByTestAttr(sidebar, "sidebar-pinned-streaks");
+    assert.strictEqual(sidebar.children[0], pinned);
+    assert.strictEqual(pinned.children.length, 1);
+    assert.strictEqual(pinned.children[0].children.length, 1);
+    const button = findByTestAttr(pinned, "sidebar-pinned-streak-button");
+    assert.deepStrictEqual(button.dataset, {
+      testSkedpal: "sidebar-pinned-streak-button",
+      favButton: "true",
+      sidebarStreakTask: "streak",
+      favKey: "task:streak",
+      favJump: "true",
+      favType: "task",
+      sectionId: "s1",
+      taskId: "streak",
+      subsectionId: "sub1",
+      skedpalTooltip: button.getAttribute("data-skedpal-tooltip")
+    });
+    assert.deepStrictEqual(button.children.map((child) => child.dataset.testSkedpal), [
+      "sidebar-pinned-streak-title", "sidebar-pinned-streak-badge"
+    ]);
+    assert.strictEqual(findByTestAttr(pinned, "sidebar-pinned-streak-count").textContent, "0");
+    favoritesModule.syncFavoriteShortcutActiveState({ type: "task", taskId: "streak" });
+    assert.strictEqual(button.getAttribute("aria-current"), "page");
+    const favoriteGroups = sidebar.children.slice(1);
+    assert.ok(favoriteGroups.some((group) => findByDataset(group, "favKey", "task:favorite-only")));
+    assert.ok(favoriteGroups.every((group) => !findByDataset(group, "favKey", "task:streak")));
+
+    state.tasksCache[0] = { ...streakTask, streakPinned: false };
+    favoritesModule.renderFavoriteShortcuts();
+    assert.strictEqual(findByTestAttr(sidebar, "sidebar-pinned-streaks"), null);
+    assert.ok(findByDataset(sidebar, "favKey", "task:streak"));
+  });
+
+  it("keeps a completed repeat pinned and advances the count and next repeat", () => {
+    const task = {
+      id: "streak",
+      streakEnabled: true,
+      streakPinned: true,
+      repeat: { type: "custom", unit: "day", interval: 1 },
+      repeatAnchor: new Date(2026, 11, 8).toISOString(),
+      completedOccurrences: ["2026-12-08", "2026-12-09"]
+    };
+    const now = new Date(2026, 11, 10, 12);
+    const before = buildPinnedStreaks([task], now);
+    assert.strictEqual(findByTestAttr(before, "sidebar-pinned-streak-count").textContent, "2");
+    assert.strictEqual(findByTestAttr(before, "sidebar-pinned-streak-button").dataset.skedpalTooltip, "Due today · Next flame at 3");
+
+    const completed = { ...task, completedOccurrences: [...task.completedOccurrences, "2026-12-10"] };
+    const after = buildPinnedStreaks([completed], now);
+    assert.strictEqual(findByTestAttr(after, "sidebar-pinned-streak-count").textContent, "3");
+    assert.strictEqual(findByTestAttr(after, "sidebar-pinned-streak-button").dataset.skedpalTooltip, "Next repeat tomorrow · Next flame at 10");
+  });
+
+  it("changes pinned flame levels at each milestone and resets them with the streak", () => {
+    const now = new Date(2026, 11, 10, 12);
+    const history = Array.from({ length: 1001 }, (_, offset) => new Date(2026, 11, 10 - offset, 12).toISOString());
+    const task = {
+      id: "streak",
+      streakEnabled: true,
+      streakPinned: true,
+      repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+      completedOccurrences: history
+    };
+    const cases = [
+      [0, 0], [2, 0], [3, 3], [9, 3], [10, 10], [29, 10], [30, 30], [99, 30],
+      [100, 100], [199, 100], [200, 200], [399, 200], [400, 400], [599, 400],
+      [600, 600], [799, 600], [800, 800], [999, 800], [1000, 1000], [1001, 1000]
+    ];
+    cases.forEach(([count, milestone]) => {
+      const pinned = buildPinnedStreaks([{ ...task, completedOccurrences: history.slice(0, count) }], now);
+      const flame = findByTestAttr(pinned, "sidebar-pinned-streak-icon");
+      assert.strictEqual(flame.dataset.streakMilestone, String(milestone));
+      assert.match(flame.innerHTML, /width="20" height="20" fill="currentColor"/);
+      assert.match(flame.innerHTML, /class="streak-badge-flame-core"/);
+      assert.strictEqual(findByTestAttr(pinned, "sidebar-pinned-streak-count").textContent, String(count));
+    });
+    const beforeHighest = buildPinnedStreaks([{ ...task, completedOccurrences: history.slice(0, 999) }], now);
+    assert.match(findByTestAttr(beforeHighest, "sidebar-pinned-streak-button").dataset.skedpalTooltip, /Next flame at 1000$/);
+    const active = buildPinnedStreaks([task], now);
+    assert.match(findByTestAttr(active, "sidebar-pinned-streak-button").dataset.skedpalTooltip, /Highest flame level$/);
+    const missedRepeat = buildPinnedStreaks([task], new Date(2026, 11, 12, 12));
+    assert.strictEqual(findByTestAttr(missedRepeat, "sidebar-pinned-streak-icon").dataset.streakMilestone, "0");
   });
 
   it("renders favorite tasks in the sidebar", () => {

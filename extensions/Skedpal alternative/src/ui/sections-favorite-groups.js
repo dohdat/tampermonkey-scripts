@@ -1,4 +1,5 @@
 import { getSectionName } from "./sections-data.js";
+import { isPinnedStreakTask } from "./repeat-summary.js";
 import { getSectionColorMap, getSubsectionDescendantIds, isStartFromNotToday } from "./utils.js";
 import { state } from "./state/page-state.js";
 import { themeColors } from "./theme.js";
@@ -74,7 +75,7 @@ function collectFavoriteSubsections(subsectionMap, tasks) {
 
 function collectFavoriteTasks(tasks) {
   return tasks
-    .filter((task) => task.favorite && !task.completed)
+    .filter((task) => task.favorite && !task.completed && !isPinnedStreakTask(task))
     .map((task) => ({
       ...task,
       sectionId: task.section || "",

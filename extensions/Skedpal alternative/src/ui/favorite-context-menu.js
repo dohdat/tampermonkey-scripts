@@ -5,7 +5,8 @@ import {
   TASK_ACTION_MENU_VIEWPORT_PADDING_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_HEIGHT_PX,
   UI_TOOLTIP_DEFAULT_VIEWPORT_WIDTH_PX,
-  favoriteIconSvg
+  favoriteIconSvg,
+  pinIconSvg
 } from "./constants.js";
 
 function getMenuViewport() {
@@ -48,6 +49,9 @@ function copyFavoriteTargetDataset(removeBtn, favoriteTarget) {
   removeBtn.dataset.sectionId = favoriteTarget.dataset.sectionId || "";
   removeBtn.dataset.subsectionId = favoriteTarget.dataset.subsectionId || "";
   removeBtn.dataset.taskId = favoriteTarget.dataset.taskId || "";
+  if (favoriteTarget.dataset.sidebarStreakTask) {
+    removeBtn.dataset.sidebarStreakTask = favoriteTarget.dataset.sidebarStreakTask;
+  }
 }
 
 function buildFavoriteContextMenu(favoriteTarget, onRemoveClick) {
@@ -61,7 +65,10 @@ function buildFavoriteContextMenu(favoriteTarget, onRemoveClick) {
   copyFavoriteTargetDataset(removeBtn, favoriteTarget);
   removeBtn.setAttribute("role", "menuitem");
   removeBtn.setAttribute("data-test-skedpal", "favorite-context-menu-remove");
-  removeBtn.innerHTML = `${favoriteIconSvg}<span data-test-skedpal="favorite-context-menu-remove-label">Remove from favorites</span>`;
+  const isStreakPin = Boolean(favoriteTarget.dataset.sidebarStreakTask);
+  const icon = isStreakPin ? pinIconSvg : favoriteIconSvg;
+  const label = isStreakPin ? "Unpin streak" : "Remove from favorites";
+  removeBtn.innerHTML = `${icon}<span data-test-skedpal="favorite-context-menu-remove-label">${label}</span>`;
   menu.appendChild(removeBtn);
   menu.addEventListener("click", onRemoveClick);
   return menu;

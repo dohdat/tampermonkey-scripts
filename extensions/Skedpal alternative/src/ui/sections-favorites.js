@@ -1,5 +1,6 @@
 import { saveSettings, saveTask } from "../data/db.js";
-import { buildFavoriteKey, applyFavoriteOrder, applyTaskFavoriteOrder } from "./favorites.js";
+import { applyFavoriteButtonDataset, buildFavoriteKey, applyFavoriteOrder, applyTaskFavoriteOrder } from "./favorites.js";
+import { buildPinnedStreaks } from "./sidebar-pinned-streaks.js";
 import { state } from "./state/page-state.js";
 import { areAnimationsEnabled } from "./theme.js";
 import { FAVORITE_DISCLOSURE_DURATION_MS, domRefs } from "./constants.js";
@@ -206,15 +207,6 @@ function resolveExpandedSubsections(items) {
   return expanded;
 }
 
-function applyFavoriteButtonDataset(btn, item) {
-  btn.dataset.favKey = buildFavoriteKey(item);
-  btn.dataset.favJump = "true";
-  btn.dataset.favType = item.type;
-  btn.dataset.sectionId = item.sectionId || "";
-  if (item.taskId) {btn.dataset.taskId = item.taskId;}
-  if (item.subsectionId) {btn.dataset.subsectionId = item.subsectionId;}
-}
-
 function buildFavoriteButton(item, options = {}) {
   const { hasChildren = false, expanded = true } = options;
   const btn = document.createElement("button");
@@ -378,6 +370,22 @@ function buildFavoriteGroup(group, expanded, expandedSubsections) {
   return wrapper;
 }
 
+function buildEmptyFavoriteRow() {
+  const sections = state.settingsCache.sections || [];
+  const subsectionMap = state.settingsCache.subsections || {};
+  const hasConfiguredFavorites =
+    sections.some((section) => section.favorite) ||
+    Object.values(subsectionMap).some((list) => (list || []).some((subsection) => subsection.favorite)) ||
+    (state.tasksCache || []).some((task) => task.favorite);
+  const empty = document.createElement("li");
+  empty.className = "sidebar-fav-empty";
+  empty.setAttribute("data-test-skedpal", "sidebar-fav-empty");
+  empty.textContent = hasConfiguredFavorites
+    ? "No favorites available right now"
+    : "No favorites yet";
+  return empty;
+}
+
 export function renderFavoriteShortcuts() {
   const sidebarFavorites = getSidebarFavorites();
   if (!sidebarFavorites) {return;}
@@ -385,22 +393,12 @@ export function renderFavoriteShortcuts() {
   favoriteDisclosureAnimations.clear();
   sidebarFavorites.innerHTML = "";
   sidebarFavorites.classList.remove("hidden");
+  const pinnedStreaks = buildPinnedStreaks(state.tasksCache || []);
+  if (pinnedStreaks) {sidebarFavorites.appendChild(pinnedStreaks);}
   const groups = getFavoriteGroups();
-  const sections = state.settingsCache.sections || [];
-  const subsectionMap = state.settingsCache.subsections || {};
-  const hasConfiguredFavorites =
-    sections.some((section) => section.favorite) ||
-    Object.values(subsectionMap).some((list) => (list || []).some((subsection) => subsection.favorite)) ||
-    (state.tasksCache || []).some((task) => task.favorite);
-
   if (!groups.length) {
-    const empty = document.createElement("li");
-    empty.className = "sidebar-fav-empty";
-    empty.setAttribute("data-test-skedpal", "sidebar-fav-empty");
-    empty.textContent = hasConfiguredFavorites
-      ? "No favorites available right now"
-      : "No favorites yet";
-    sidebarFavorites.appendChild(empty);
+    if (!pinnedStreaks) {sidebarFavorites.appendChild(buildEmptyFavoriteRow());}
+    syncFavoriteShortcutActiveState();
     return;
   }
 

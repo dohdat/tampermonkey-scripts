@@ -128,7 +128,7 @@ const tvPlaybackTransition = (() => {
 
     function reveal(wrapper) {
         if (!cover || wrapper !== cover.wrapper || cover.revealing || cover.retry) return;
-        if (cover.element.hidden) {
+        if (cover.info.hidden) {
             cancel(wrapper);
             return;
         }
@@ -143,7 +143,7 @@ const tvPlaybackTransition = (() => {
         cover.title.textContent = title;
         cover.detail.textContent = detail;
         if (artwork && cover.artwork?.src !== artwork && cover.loadingArtwork?.src !== artwork) {
-            if (cover.element.hidden) cover.queuedArtwork = artwork;
+            if (cover.info.hidden) cover.queuedArtwork = artwork;
             else setArtwork(cover, artwork);
         }
     }
@@ -188,7 +188,7 @@ const tvPlaybackTransition = (() => {
         return node;
     }
 
-    function start(wrapper, metadata, delay = 0) {
+    function start(wrapper, metadata, delay = 0, keepCurrentFrame = false) {
         cancel();
         const element = part('div', 'cover');
         const info = part('div', 'info');
@@ -199,18 +199,20 @@ const tvPlaybackTransition = (() => {
         status.textContent = openingStatus;
         info.append(title, detail, status);
         element.append(info);
-        if (delay > 0) element.hidden = true;
+        info.hidden = delay > 0;
+        element.hidden = info.hidden && keepCurrentFrame;
         wrapper.append(element);
-        cover = { wrapper, element, title, detail, status };
+        cover = { wrapper, element, info, title, detail, status };
         if (delay > 0) cover.delay = setTimeout(() => show(wrapper), delay);
         setTitle(wrapper, metadata);
     }
 
     function show(wrapper) {
-        if (cover?.wrapper !== wrapper || !cover.element.hidden) return;
+        if (cover?.wrapper !== wrapper || !cover.info.hidden) return;
         clearTimeout(cover.delay);
         cover.delay = undefined;
         cover.element.hidden = false;
+        cover.info.hidden = false;
         if (cover.queuedArtwork) {
             setArtwork(cover, cover.queuedArtwork);
             cover.queuedArtwork = undefined;

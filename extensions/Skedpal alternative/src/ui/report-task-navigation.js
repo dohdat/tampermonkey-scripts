@@ -1,5 +1,12 @@
 import { navigateToZoomFilter } from "./navigation.js";
 import { state } from "./state/page-state.js";
+import { setTaskStreakPinned } from "./tasks/task-detail-updates.js";
+
+export function handleReportStreakPinClick(event) {
+  const pin = event.target.closest?.("[data-pin-streak-task]");
+  if (!pin) {return null;}
+  return setTaskStreakPinned(pin.dataset.pinStreakTask, pin.getAttribute("aria-pressed") !== "true");
+}
 
 export function handleReportTaskClick(event) {
   const button = event.target.closest?.(

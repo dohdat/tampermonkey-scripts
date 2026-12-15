@@ -482,7 +482,9 @@ public final class MainActivity extends Activity {
         exitPrompt = new AlertDialog.Builder(this)
                 .setTitle(R.string.exit_confirmation)
                 .setNegativeButton(R.string.exit_stay, null)
-                .setPositiveButton(R.string.exit_confirm, (dialog, which) -> finish())
+                .setPositiveButton(R.string.exit_confirm, (dialog, which) -> {
+                    if (!moveTaskToBack(false)) finish();
+                })
                 .create();
         exitPrompt.setOnDismissListener(dialog -> {
             exitPrompt = null;

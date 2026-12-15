@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.65
+ // @version      5.68
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -950,7 +950,9 @@
      const TV_WARM_COVER_DELAY_MS = 650;
      const TV_FOCUS_WARMUP_MS = 400;
      const TV_FOCUS_WARMUP_TIMEOUT_MS = 25_000;
-     const TV_CONTINUE_WATCHING_PRELOAD_COUNT = 2;
+     const TV_CONTINUE_WATCHING_PRELOAD_COUNT = 4;
+     const TV_CONTINUE_WATCHING_PRIORITY_COUNT = 2;
+     const TV_CONTINUE_WATCHING_EXTRA_DELAY_MS = 1200;
      const NEXT_EPISODE_HANDOFF_MS = 5000;
      const PRELOADED_FRAME_CLASS = 'tm-rido-preloaded-frame';
      const AUTO_SEGMENT_DELAY_SECONDS = 3;
@@ -2703,11 +2705,13 @@
                  return;
              }
              if (isTvApp && event.data.resumeBuffered === true) {
-                 const video = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video');
+                 const player = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error)');
+                 const video = player && $('video', player);
                  if (!video || video.ended || video.error) {
                      send({ bufferedResumeFailed: true });
                      return;
                  }
+                 player.classList.remove('rido-tv-handoff');
                  video.play().then(() => {
                      tvPlaybackTransition.afterFirstFrame(video, options.signal, () => send({ frameReady: true }));
                  }).catch(() => send({ bufferedResumeFailed: true }));
@@ -3343,11 +3347,25 @@
          tvPlayerWarmups.set(url, warm);
          shell.dialog.classList.add('rido-tv-player-dialog--staging');
          shell.dialog.inert = true;
+         scheduleTvReplayExpiry(warm);
+         return true;
+     }
+
+     function scheduleTvReplayExpiry(warm) {
+         clearTimeout(warm.expiry);
          warm.expiry = setTimeout(function expireBufferedReplay() {
              clearTvPlayerWarmup(warm);
              render();
          }, TV_FOCUS_WARMUP_TIMEOUT_MS);
-         return true;
+     }
+
+     function updateTvWarmupVisibility() {
+         for (const warm of tvPlayerWarmups.values()) {
+             if (document.hidden) {
+                 if (!warm.historyItem || warm.unavailable) clearTvPlayerWarmup(warm);
+                 else if (warm.replay) clearTimeout(warm.expiry);
+             } else if (warm.replay) scheduleTvReplayExpiry(warm);
+         }
      }
 
      function takeTvPlayerWarmup(url, serverIndex) {
@@ -3357,14 +3375,19 @@
              tvPlayerWarmups.delete(url);
              clearTimeout(warm.expiry);
          }
-         clearTvPlayerWarmups();
+         for (const other of tvPlayerWarmups.values()) {
+             if (!reuse || !warm.historyItem || !other.historyItem || !other.frame?.isConnected || other.unavailable) {
+                 clearTvPlayerWarmup(other);
+             }
+         }
          return reuse ? warm : undefined;
      }
 
-     function queueTvPlayerWarmup(url, source, historyItem) {
-         const warm = { url, from: location.href, request: new AbortController(), historyItem };
+     function queueTvPlayerWarmup(url, source, historyItem, delay) {
+         const warm = { url, from: location.href, request: new AbortController(), historyItem, start: startWarmup };
          tvPlayerWarmups.set(url, warm);
          function startWarmup() {
+             clearTimeout(warm.timer);
              const { signal } = warm.request;
              warm.result = Promise.resolve().then(() => {
                  signal.throwIfAborted();
@@ -3374,7 +3397,8 @@
                  warm.playbackUrl = playbackUrl;
                  return prepareEpisode(playbackUrl, null, true, signal, source);
              }).then(episode => {
-                 if (tvPlayerWarmups.get(url) === warm && !signal.aborted && location.href === warm.from && !document.hidden) {
+                 if (tvPlayerWarmups.get(url) === warm && !signal.aborted && location.href === warm.from &&
+                     (historyItem || !document.hidden)) {
                      const shell = warm.shell = makeMobilePlayerDialog();
                      shell.dialog.classList.add('rido-tv-player-dialog--staging');
                      shell.dialog.inert = true;
@@ -3387,11 +3411,9 @@
              });
              warm.result.catch(() => {});
          }
-         if (historyItem) startWarmup();
-         else {
-             warm.expiry = setTimeout(() => clearTvPlayerWarmup(warm), TV_FOCUS_WARMUP_TIMEOUT_MS);
-             warm.timer = setTimeout(startWarmup, TV_FOCUS_WARMUP_MS);
-         }
+         if (!historyItem) warm.expiry = setTimeout(() => clearTvPlayerWarmup(warm), TV_FOCUS_WARMUP_TIMEOUT_MS);
+         if (delay) warm.timer = setTimeout(startWarmup, delay);
+         else startWarmup();
      }
 
      function preloadContinueWatching(historyItems) {
@@ -3409,8 +3431,13 @@
                  clearTvPlayerWarmup(warm);
              }
          }
+         let priority = 0;
          for (const [url, item] of candidates) {
-             if (!tvPlayerWarmups.has(url)) queueTvPlayerWarmup(url, undefined, item);
+             const delay = priority < TV_CONTINUE_WATCHING_PRIORITY_COUNT ? 0 : TV_CONTINUE_WATCHING_EXTRA_DELAY_MS;
+             priority++;
+             const warm = tvPlayerWarmups.get(url);
+             if (!warm) queueTvPlayerWarmup(url, undefined, item, delay);
+             else if (delay === 0 && !warm.result) warm.start();
          }
      }
 
@@ -3423,9 +3450,12 @@
          for (const warm of tvPlayerWarmups.values()) {
              if (warm.from !== location.href || (!warm.historyItem && warm.url !== url?.href)) clearTvPlayerWarmup(warm);
          }
-         if (!info || tvPlayerWarmups.has(url.href) || tvPlayerWarmups.size >= TV_CONTINUE_WATCHING_PRELOAD_COUNT) return;
+         if (!info) return;
+         const warm = tvPlayerWarmups.get(url.href);
+         if (warm?.historyItem && !warm.result) warm.start();
+         if (warm || tvPlayerWarmups.size >= TV_CONTINUE_WATCHING_PRELOAD_COUNT) return;
          const source = cover && (info.type === 'movie' || info.episode) ? { page: document, pageUrl: url, actual: info } : undefined;
-         queueTvPlayerWarmup(url.href, source);
+         queueTvPlayerWarmup(url.href, source, undefined, TV_FOCUS_WARMUP_MS);
      }
 
      function appendStagedPlayer(wrapper, embed, startPosition) {
@@ -3550,11 +3580,12 @@
          try {
              if (isTvApp) {
                  launch.waitingVideo = undefined;
-                 if (currentFrame) {
+                 const keepCurrentFrame = Boolean(currentFrame && currentFrame !== warm?.frame);
+                 if (keepCurrentFrame) {
                      currentFrame.contentWindow?.postMessage({ type: EPISODE_MESSAGE, handoff: true }, new URL(currentFrame.src).origin);
                  }
                  tvPlaybackTransition.start(wrapper, tvPlaybackMetadata(fromLink(url), source?.page, source?.pageUrl, artworkHint),
-                     warmStartup || pending?.frame?.isConnected ? TV_WARM_COVER_DELAY_MS : 0);
+                     warmStartup || pending?.frame?.isConnected ? TV_WARM_COVER_DELAY_MS : 0, keepCurrentFrame);
              }
              if (!playerContainer(wrapper)) throw new Error('Episode player missing');
              const episode = isTvApp ? await retrySiteVerification(preparePlayback, request.signal, showVerificationStatus, showRetryStatus) :
@@ -4466,8 +4497,8 @@
      document.addEventListener('load', onPlayerFrameLoad, { ...playerLifecycle, capture: true });
      document.addEventListener('fullscreenchange', onPlayerFullscreenChange, playerLifecycle);
      document.addEventListener('visibilitychange', function onWatchVisibility() {
-         if (document.hidden) clearTvPlayerWarmups();
-         else {
+         if (isTvApp) updateTvWarmupVisibility();
+         if (!document.hidden) {
              if (isTvApp) render();
              syncWatchHistory();
          }

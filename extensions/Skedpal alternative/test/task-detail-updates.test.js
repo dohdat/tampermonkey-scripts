@@ -107,6 +107,7 @@ const { setupTaskNotesTitleDeferral } = await import("../src/ui/tasks/task-notes
 const {
   previewTaskNotesDraft,
   refreshCalendarViewFromCache,
+  setTaskStreakPinned,
   updateTaskChecklistTitleSetting,
   updateTaskDetailField,
   updateTaskNotesDraft
@@ -152,6 +153,25 @@ describe("task detail updates", () => {
 
   it("returns early when task is missing", async () => {
     await updateTaskDetailField(null, { title: "noop" });
+  });
+
+  it("persists streak pins without changing favorites or completion history", async () => {
+    const repeat = { type: "custom", unit: "day" };
+    const task = { id: "reading", repeat, streakEnabled: true, favorite: false, completedOccurrences: ["2026-12-13"] };
+    const favorite = { id: "walking", repeat, streakEnabled: true, favorite: true, favoriteOrder: 3 };
+    state.tasksCache = [task, favorite];
+    await Promise.all(state.tasksCache.map((entry) => saveTask(entry)));
+
+    await setTaskStreakPinned(task.id, true);
+    await setTaskStreakPinned(favorite.id, true);
+    await setTaskStreakPinned(favorite.id, false);
+    await setTaskStreakPinned("missing", true);
+
+    assert.deepStrictEqual(await getAllTasks(), [
+      { ...task, streakPinned: true },
+      { ...favorite, streakPinned: false }
+    ]);
+    assert.deepStrictEqual(state.tasksCache, await getAllTasks());
   });
 
   it("saves inline notes drafts without refreshing mounted task views", async () => {

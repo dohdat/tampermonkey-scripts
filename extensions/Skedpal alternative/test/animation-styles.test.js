@@ -91,6 +91,7 @@ describe("animation styles", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.match(css, /\.task-modal > :is\(\.task-modal__panel,\.global-search-panel,\.notes-focus-panel:where\(\[data-notes-expanded\]\)\),dialog:modal\{\s*--modal-start-opacity:0;\s*--modal-start-offset:15%;\s*animation:modalPanelIn var\(--motion-modal-open\) cubic-bezier\(0,0,\.2,1\)\s*\}/);
+    assert.ok(css.includes("#task-form-wrap{--motion-modal-open:var(--motion-ui)}"));
     assert.ok(css.includes("@keyframes modalPanelIn{from{opacity:var(--modal-start-opacity);translate:0 var(--modal-start-offset)}to{opacity:1;translate:0 0}}"));
     assert.doesNotMatch(css, /modalOverlayFadeIn|calendarModalIn|taskModalPanelIn|repeatModalPanelIn/);
     assert.ok(css.includes('.task-modal[data-task-form-skip-open-animation="true"] > .task-modal__panel,'));

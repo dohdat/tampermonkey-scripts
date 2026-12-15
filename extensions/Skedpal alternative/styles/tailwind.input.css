@@ -49,6 +49,7 @@ html[data-test-skedpal="workspace-root"]{
 }
 
 /* Task image viewer */
+/* Keep the workspace width stable when the modal locks page scrolling. */
 html{overflow-y:scroll;scrollbar-gutter:stable}
 html:has(>body[data-skedpal-booting="true"]){scrollbar-color:transparent transparent}
 /* Lock the viewport without making body a scroll container for sticky navigation. */
@@ -56,11 +57,6 @@ html:has(>body:is(.modal-open,[data-skedpal-modal-scroll-lock])){overflow:hidden
 html[data-skedpal-view-switching]{overflow-x:hidden;overflow-y:scroll;scrollbar-gutter:stable}
 body[data-skedpal-view-switching]{overflow-x:hidden}
 html:has(#task-form-wrap:not(.hidden)){overflow:hidden}
-/* Replace Chrome's clipped gutter with equivalent layout space during the lock. */
-html:has(>body>[data-test-skedpal="modal-scrollbar"]){scrollbar-gutter:auto;padding-inline-end:var(--modal-scrollbar-gutter,0px)}
-[data-test-skedpal="floating-actions"]{margin-right:var(--modal-scrollbar-gutter,0px)}
-[data-test-skedpal="modal-scrollbar"]{position:fixed;inset-block:0;inset-inline-start:0;z-index:var(--z-tooltip);overflow:hidden scroll;pointer-events:none}
-[data-test-skedpal="modal-scrollbar"]::before{content:"";display:block;block-size:var(--modal-scroll-height)}
 .task-image-viewer-gallery.lg-container{
   --viewer-frame-gutter:clamp(var(--space-0-5),4vmin,var(--space-3));
   --viewer-toolbar-control-size:var(--space-2-4);
@@ -191,7 +187,7 @@ html:has(>body>[data-test-skedpal="modal-scrollbar"]){scrollbar-gutter:auto;padd
   .task-image-viewer-gallery .lg-toolbar :is(.lg-close,.task-image-viewer__toolbar-separator){margin-inline:0}
 }
 .task-modal{position:fixed;inset:0;z-index:var(--z-modal);display:flex;align-items:center;justify-content:center;padding:var(--space-1-25);background:transparent;backdrop-filter:none}
-.task-modal{inset-inline-end:var(--modal-scrollbar-gutter,0px)}
+#task-form-wrap{--motion-modal-open:var(--motion-ui)}
 .task-modal[role="dialog"]:is([data-skedpal-modal-active],[data-skedpal-modal-suspended],[data-skedpal-modal-closing]):not(.calendar-event-modal-overlay,.task-modal--floating)::before{
   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-color:rgba(var(--color-black-rgb),.48);
   animation:modalBackdropIn var(--motion-modal-open) cubic-bezier(0,0,.2,1)

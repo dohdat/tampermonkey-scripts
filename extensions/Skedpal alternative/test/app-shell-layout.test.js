@@ -602,8 +602,9 @@ describe("app shell layout", () => {
     );
     assert.ok(css.includes("html{overflow-y:scroll;scrollbar-gutter:stable}"));
     assert.ok(css.includes("html:has(>body:is(.modal-open,[data-skedpal-modal-scroll-lock])){overflow:hidden}"));
-    assert.ok(css.includes('html:has(>body>[data-test-skedpal="modal-scrollbar"]){scrollbar-gutter:auto;padding-inline-end:var(--modal-scrollbar-gutter,0px)}'));
-    assert.ok(css.includes('[data-test-skedpal="floating-actions"]{margin-right:var(--modal-scrollbar-gutter,0px)}'));
+    assert.ok(css.includes("html:has(#task-form-wrap:not(.hidden)){overflow:hidden}"));
+    assert.match(css, /\.task-modal__form\{[^}]*overflow-y:auto/);
+    assert.doesNotMatch(css, /modal-scrollbar/);
     assert.ok(
       css.includes("html[data-skedpal-view-switching]{overflow-x:hidden;overflow-y:scroll;scrollbar-gutter:stable}")
     );

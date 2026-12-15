@@ -9,7 +9,6 @@ import {
   MODAL_SUSPENDED_ATTR,
   ONE
 } from "./constants.js";
-import { initModalScrollbar } from "./modal-scrollbar.js";
 import { closeModalFocusTrap, openModalFocusTrap } from "./modal-micromodal.js";
 import { restoreFocusWithoutTooltip } from "./tooltip.js";
 
@@ -63,7 +62,6 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   const openModals = new Set();
   const scrollLockedModals = new WeakSet();
   const rememberedFocus = new WeakMap();
-  const modalScrollbar = initModalScrollbar(doc);
   let activeModal = null;
   let closingModal = null;
   let pageFocus = doc.activeElement;
@@ -101,7 +99,6 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
       setModalLayer(modal, modal === activeModal, modal !== activeModal);
     }
     doc.body.toggleAttribute(MODAL_SCROLL_LOCK_ATTR, scrollLockedModals.has(activeModal));
-    modalScrollbar.sync(activeModal);
     if (previous === activeModal) {return;}
     let returnTarget = pageFocus;
     if (activeModal) {returnTarget = openModals.has(previous) ? null : rememberedFocus.get(activeModal);}
@@ -137,7 +134,6 @@ export function initModalStack(doc = document, Observer = globalThis.MutationObs
   return () => {
     observer.disconnect();
     closeModalFocusTrap(activeModal);
-    modalScrollbar.cleanup();
     doc.removeEventListener("focusin", rememberModalFocus);
     doc.body.removeAttribute(MODAL_SCROLL_LOCK_ATTR);
     updateClosingModal(null);

@@ -121,10 +121,10 @@ describe("animation styles", () => {
     assert.match(css, /\.notes-focus-dialog>\.notes-focus-panel\[data-notes-expanded\]\{\s*--modal-start-opacity:\.9;--modal-start-offset:var\(--size-6px\);/);
   });
 
-  it("keeps incoming panels opaque throughout a shorter dialog switch", () => {
+  it("uses the short, opaque dialog handoff motion for the task editor from any view", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.match(css, /\.task-modal:where\(\[data-skedpal-modal-handoff\]\) > :is\(\.task-modal__panel,\.global-search-panel\),\s*dialog:modal:where\(\[data-skedpal-modal-handoff\]\)\{\s*--modal-start-opacity:1;\s*--modal-start-offset:var\(--size-2px\);\s*animation-duration:var\(--motion-fast\)\s*\}/);
+    assert.match(css, /\.task-modal:where\(#task-form-wrap,\[data-skedpal-modal-handoff\]\) > :is\(\.task-modal__panel,\.global-search-panel\),\s*dialog:modal:where\(\[data-skedpal-modal-handoff\]\)\{\s*--modal-start-opacity:1;\s*--modal-start-offset:var\(--size-2px\);\s*animation-duration:var\(--motion-fast\)\s*\}/);
   });
 
   it("keeps shared task modal and native dialog backdrops clear", () => {

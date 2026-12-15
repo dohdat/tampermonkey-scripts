@@ -207,7 +207,7 @@ dialog::backdrop{background:transparent;backdrop-filter:none;pointer-events:auto
   --modal-start-offset:15%;
   animation:modalPanelIn var(--motion-modal-open) cubic-bezier(0,0,.2,1)
 }
-.task-modal:where([data-skedpal-modal-handoff]) > :is(.task-modal__panel,.global-search-panel),
+.task-modal:where(#task-form-wrap,[data-skedpal-modal-handoff]) > :is(.task-modal__panel,.global-search-panel),
 dialog:modal:where([data-skedpal-modal-handoff]){
   --modal-start-opacity:1;
   --modal-start-offset:var(--size-2px);

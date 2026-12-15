@@ -13,6 +13,8 @@ import {
 } from "./constants.js";
 import { areAnimationsEnabled } from "./theme.js";
 
+const tooltipIcons = new WeakMap();
+
 const tooltipState = {
   cleanup: null,
   createTooltip: null,
@@ -244,6 +246,26 @@ function isTooltipDocumentActive() {
   return !document.hidden && document.hasFocus?.() !== false;
 }
 
+export function setTooltipIcon(anchor, icon) {
+  icon.setAttribute("aria-hidden", "true");
+  tooltipIcons.set(anchor, icon);
+}
+
+function buildTooltipContent(anchor, text) {
+  const icon = tooltipIcons.get(anchor);
+  if (!icon) {return text;}
+
+  const content = anchor.ownerDocument.createElement("span");
+  content.className = "inline-flex items-center gap-1 align-middle";
+  content.setAttribute("data-test-skedpal", "ui-tooltip-content-with-icon");
+  const label = anchor.ownerDocument.createElement("span");
+  label.setAttribute("data-test-skedpal", "ui-tooltip-icon-label");
+  label.textContent = text;
+  content.appendChild(label);
+  content.appendChild(icon);
+  return content;
+}
+
 function showTooltip(anchor, mode) {
   if (!isTooltipDocumentActive() || (mode === "pointer" && !isPointerOver(anchor))) {return;}
   const text = readTooltipPayload(anchor);
@@ -251,12 +273,13 @@ function showTooltip(anchor, mode) {
     hideTooltip();
     return;
   }
+  const content = buildTooltipContent(anchor, text);
   if (tooltipState.instanceAnchor !== anchor) {
     destroyTooltip();
-    tooltipState.instance = createTippyTooltip(anchor, text);
+    tooltipState.instance = createTippyTooltip(anchor, content);
     tooltipState.instanceAnchor = anchor;
   } else {
-    tooltipState.instance.setProps({ content: text, duration: tooltipDuration() });
+    tooltipState.instance.setProps({ content, duration: tooltipDuration() });
   }
   tooltipState.activeAnchor = anchor;
   tooltipState.activeMode = mode;

@@ -95,6 +95,7 @@ function createDocumentStub() {
     _dispatch: (type, event) => {
       (handlers[type] || []).forEach((handler) => handler(event));
     },
+    getElementById: () => null,
     querySelector: () => null,
     querySelectorAll: () => [],
     pointerTarget: null,
@@ -206,6 +207,50 @@ describe("tooltip controller", () => {
     assert.strictEqual(renderer.visible, false);
     cleanup();
     assert.strictEqual(button.getAttribute("title"), null);
+  });
+
+  it("previews the upcoming flame in the pinned streak tooltip until the final milestone", async () => {
+    const { buildPinnedStreaks } = await import("../src/ui/sidebar-pinned-streaks.js");
+    const now = new Date(2026, 11, 10, 12);
+    const task = {
+      id: "workout",
+      title: "Workout",
+      streakEnabled: true,
+      streakPinned: true,
+      repeat: { type: "custom", unit: "day", interval: 1, dayMode: "completion" },
+      completedOccurrences: Array.from({ length: 1000 }, (_, offset) =>
+        new Date(2026, 11, 10 - offset, 12).toISOString())
+    };
+    const cases = [
+      { count: 0, current: "0", upcoming: "3" },
+      { count: 3, current: "3", upcoming: "10" },
+      { count: 999, current: "800", upcoming: "1000" },
+      { count: 1000, current: "1000", upcoming: null }
+    ];
+    initTooltipController();
+    for (const { count, current, upcoming } of cases) {
+      const pinned = global.document.body.appendChild(buildPinnedStreaks([{
+        ...task, completedOccurrences: task.completedOccurrences.slice(0, count)
+      }], now));
+      const [button] = pinned.children[0].children[0].children;
+      const badge = button.children[1];
+      assert.strictEqual(badge.children[1].dataset.streakMilestone, current);
+      global.document._movePointer(button);
+      flushTimers();
+      assert.strictEqual(renderer.visible, true);
+      assert.strictEqual(renderer.latest.props.allowHTML, false);
+      if (upcoming) {
+        const [label, icon] = renderer.content.children;
+        assert.ok(label.textContent.endsWith(`Next flame at ${upcoming}`));
+        assert.strictEqual(icon.dataset.testSkedpal, "sidebar-pinned-streak-next-icon");
+        assert.strictEqual(icon.dataset.streakMilestone, upcoming);
+        assert.strictEqual(icon.getAttribute("aria-hidden"), "true");
+        assert.match(icon.innerHTML, /streak-badge-flame-svg/);
+      } else {
+        assert.match(renderer.content, /Highest flame level$/);
+      }
+      pinned.remove();
+    }
   });
 
   it("uses Tippy's manual trigger and promotes tooltips above native popovers", () => {

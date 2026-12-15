@@ -6,6 +6,7 @@ import { getRepeatStreak } from "../core/scheduler/repeat-streaks.js";
 import { streakBadgeFlameSvg } from "./constants.js";
 import { applyFavoriteButtonDataset } from "./favorites.js";
 import { isPinnedStreakTask } from "./repeat-summary.js";
+import { setTooltipIcon } from "./tooltip.js";
 
 function formatRepeatDay(date, now) {
   const dateKey = getLocalDateKey(date);
@@ -22,6 +23,15 @@ function describePinnedStreak(task, streak, now, tasks) {
   }
   const [next] = getUpcomingOccurrences(task, startOfDay(now), 1, DAYS_PER_YEAR, tasks);
   return next ? `Next repeat ${formatRepeatDay(next.date, now)}` : `Best ${streak.best}`;
+}
+
+function buildStreakFlameIcon(milestone, testId) {
+  const icon = document.createElement("span");
+  icon.className = "sidebar-pinned-streak-icon";
+  icon.setAttribute("data-test-skedpal", testId);
+  icon.dataset.streakMilestone = String(milestone);
+  icon.innerHTML = streakBadgeFlameSvg;
+  return icon;
 }
 
 function buildPinnedStreakRow(item, now, tasks) {
@@ -43,6 +53,11 @@ function buildPinnedStreakRow(item, now, tasks) {
   button.setAttribute("aria-label", label);
   button.setAttribute("aria-description", `Current streak ${streak.current}. ${status}. ${progress}.`);
   button.setAttribute("data-skedpal-tooltip", `${status} · ${progress}`);
+  if (nextMilestone !== undefined) {
+    const preview = buildStreakFlameIcon(nextMilestone, "sidebar-pinned-streak-next-icon");
+    preview.className += " sidebar-pinned-streak-icon--preview shrink-0";
+    setTooltipIcon(button, preview);
+  }
   applyFavoriteButtonDataset(button, {
     type: "task", taskId: task.id, sectionId: task.section, subsectionId: task.subsection
   });
@@ -59,13 +74,8 @@ function buildPinnedStreakRow(item, now, tasks) {
   const count = document.createElement("span");
   count.textContent = String(streak.current);
   count.setAttribute("data-test-skedpal", "sidebar-pinned-streak-count");
-  const icon = document.createElement("span");
-  icon.className = "sidebar-pinned-streak-icon";
-  icon.setAttribute("data-test-skedpal", "sidebar-pinned-streak-icon");
-  icon.dataset.streakMilestone = String(milestone);
-  icon.innerHTML = streakBadgeFlameSvg;
   badge.appendChild(count);
-  badge.appendChild(icon);
+  badge.appendChild(buildStreakFlameIcon(milestone, "sidebar-pinned-streak-icon"));
   button.appendChild(title);
   button.appendChild(badge);
   row.appendChild(button);

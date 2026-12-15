@@ -2660,6 +2660,7 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .sidebar-pinned-streak-icon{display:grid;place-items:center;color:var(--streak-flame-color,var(--color-slate-400))}
 /* The filled flame carries more visual weight near its base. */
 .sidebar-pinned-streak-icon svg{display:block;width:var(--size-20px);height:var(--size-20px);transform:translateY(calc(-1 * var(--size-2px)))}
+.sidebar-pinned-streak-icon--preview svg{width:var(--size-16px);height:var(--size-16px);transform:translateY(calc(-1 * var(--size-1px)))}
 .sidebar-pinned-streak-icon[data-streak-milestone="3"]{--streak-flame-color:var(--color-amber-400);--streak-flame-light-color:var(--color-amber-600)}
 .sidebar-pinned-streak-icon[data-streak-milestone="10"]{--streak-flame-color:var(--color-orange-400);--streak-flame-light-color:var(--color-orange-600)}
 .sidebar-pinned-streak-icon[data-streak-milestone="30"]{--streak-flame-color:var(--color-red-400);--streak-flame-light-color:var(--color-red-600)}

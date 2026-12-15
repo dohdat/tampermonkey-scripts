@@ -852,8 +852,8 @@ describe("app shell layout", () => {
     assert.ok(css.includes(`${headerIcon}{padding:0;border:0;border-radius:var(--radius-ui-sm);background:transparent;color:var(--color-slate-400);`));
     assert.ok(css.includes(`${headerIcon}:is(:hover,[aria-pressed="true"]){background:rgba(var(--color-slate-400-rgb),.1);color:var(--color-slate-100)}`));
     assert.ok(css.includes(`${headerIcon}:focus-visible{color:var(--color-slate-100);outline:`));
-    assert.ok(indexMarkup.includes("bg-[color:var(--color-red-600)]"));
-    assert.ok(indexMarkup.includes("hover:bg-[color:var(--color-red-400)]"));
+    assert.ok(css.includes(".btn.reschedule{background:var(--color-red-600);color:rgb(var(--color-white-rgb))}"));
+    assert.ok(css.includes(".btn.reschedule:hover:not(:disabled){background:var(--color-red-400)}"));
   });
 
   it("uses a compact sidebar search trigger style", () => {

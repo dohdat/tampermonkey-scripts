@@ -371,7 +371,8 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat{pointer-events:none}"));
     assert.ok(styles.includes(".task-modal.task-modal--under-repeat .task-modal__panel{opacity:0;transform:scale(.985)}"));
     assert.ok(styles.includes(".btn{border-radius:var(--radius-ui-sm);"));
-    assert.ok(styles.includes(".btn.primary:hover{border-color:transparent!important;background:var(--color-lime-500);box-shadow:inset 0 0 0 var(--size-1px) rgba(var(--color-white-rgb),.18),var(--shadow-card)}"));
+    assert.match(styles, /\.btn\.primary:hover:not\(:disabled,\[aria-disabled="true"\]\)\{[^}]*background:color-mix\(in srgb,var\(--color-lime-400\) 45%,rgb\(var\(--color-white-rgb\)\)\)/);
+    assert.ok(styles.includes(':root[data-theme-mode="light"] .btn.primary:hover:not(:disabled,[aria-disabled="true"]){color:var(--color-slate-100)}'));
     assert.ok(styles.includes("button[class]{border-radius:var(--radius-ui-sm)}"));
     assert.match(styles, /\.global-search-panel\{[^}]*border-radius:var\(--radius-ui-lg\)/);
     assert.match(styles, /\.task-image-viewer-gallery \.lg-outer\{[^}]*border-radius:var\(--radius-ui-lg\)/);
@@ -444,9 +445,21 @@ describe("task modal layout", () => {
     assert.ok(styles.includes(".btn:disabled{cursor:not-allowed;opacity:.5;box-shadow:none}"));
     assert.ok(styles.includes(".btn.primary:disabled{background:var(--color-slate-700);border-color:var(--color-slate-700);color:var(--color-slate-400)}"));
     assert.match(styles, /\.task-modal__actions\{\s*display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end/);
-    assert.match(styles, /:is\(\.task-modal__actions,\.global-search-saved-filter-actions\) \.btn\{\s*min-height:var\(--size-30px\);[^}]+box-shadow:none/);
-    assert.match(styles, /:is\(\.task-modal__actions,\.global-search-saved-filter-actions\) \.btn:is\(\.muted,\.ghost\)\{border-color:transparent;background:transparent/);
-    assert.match(styles, /:is\(\.task-modal__actions,\.global-search-saved-filter-actions\) \.btn:focus-visible\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
+    assert.match(styles, /\.global-search-saved-filter-actions \.btn\{\s*min-height:var\(--size-30px\);[^}]+box-shadow:none/);
+    assert.match(styles, /:is\(\.global-search-saved-filter-actions \.btn:is\(\.muted,\.ghost\),\.task-modal__actions \.btn\.ghost\)\{border-color:transparent;background:transparent/);
+    assert.match(styles, /:is\(\.task-modal__actions \.btn,\.global-search-saved-filter-actions \.btn,\.btn\.reschedule\):focus-visible\{outline:var\(--size-2px\) solid var\(--color-sky-400\)/);
+  });
+
+  it("uses the same button sizing and press feedback for Reschedule and modal actions", () => {
+    const [index, modals] = readTaskModalMarkupSources();
+    assert.match(index, /data-test-skedpal="reschedule-btn"\s+class="btn reschedule"/);
+    assert.match(modals, /class="btn muted"[^>]*data-test-skedpal="task-modal-cancel"/);
+    assert.match(modals, /class="btn primary"[^>]*data-test-skedpal="task-modal-submit"/);
+
+    const styles = readProjectFile("styles", "tailwind.input.css");
+    assert.match(styles, /:is\(\.task-modal__actions \.btn,\.btn\.reschedule\)\{\s*min-height:var\(--space-2-25\)/);
+    assert.match(styles, /:is\(\.task-modal__actions \.btn,\.btn\.reschedule\):active:not\(:disabled,\[aria-disabled="true"\]\)\{\s*box-shadow:inset[^}]*transition-duration:0s/);
+    assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)\{\s*:root:not\(\[data-animations-enabled="false"\]\) [^{]+\{translate:0 var\(--size-1px\)\}/);
   });
 
   it("keeps native and custom dropdown items at regular weight", () => {

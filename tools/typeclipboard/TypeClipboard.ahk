@@ -169,7 +169,7 @@ F3::
 F4::SendShortcut("^+{Enter}")  ; Ctrl+Shift+Enter (audio+screenshot)
 
 F6::
-    ; Chrome's SkedPal command retains the most recently used page and closes duplicates.
+    ; Use Chrome's combined-window commands on every monitor layout.
     ToggleSkedPal()
 return
 
@@ -2016,7 +2016,7 @@ ToggleSkedPal() {
         if (LastSkedPalToggleSource = "external" && IsValidLastNonSkedPalWindow())
             WinActivate, ahk_id %LastNonSkedPalHwnd%
         else
-            FocusOtherSkedPalForMonitorLayout()
+            SendInput, ^+8
         return
     }
 
@@ -2027,23 +2027,7 @@ ToggleSkedPal() {
         LastNonSkedPalHwnd := activeHwnd
         LastSkedPalToggleSource := "external"
     }
-    FocusSkedPalForMonitorLayout()
-}
-
-FocusSkedPalForMonitorLayout() {
-    SysGet, monitorCount, MonitorCount
-    if (monitorCount = 1)
-        SendInput, ^+9
-    else
-        SendInput, ^+7
-}
-
-FocusOtherSkedPalForMonitorLayout() {
-    SysGet, monitorCount, MonitorCount
-    if (monitorCount = 1)
-        SendInput, ^+8
-    else
-        SendInput, ^+6
+    SendInput, ^+9
 }
 
 IsValidLastNonSkedPalWindow() {

@@ -1,4 +1,4 @@
-import { DEFAULT_TASK_MIN_BLOCK_MIN, EIGHT, EIGHTY, HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_MINUTE, TWENTY, TWO_FIFTY, TWO_THOUSAND_FIVE_HUNDRED, THREE_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
+import { DEFAULT_TASK_MIN_BLOCK_MIN, EIGHT, EIGHTY, HOURS_PER_DAY, MINUTES_PER_HOUR, MS_PER_MINUTE, TWO_FIFTY, TWO_THOUSAND_FIVE_HUNDRED, THREE_THOUSAND_FIVE_HUNDRED, domRefs } from "./constants.js";
 import { state } from "./state/page-state.js";
 import { getDateFromDayKey, roundMinutesToStep, clampMinutes, getMinutesIntoDay } from "./calendar-utils.js";
 import { buildEventMetaFromDataset, buildUpdatedTasksForScheduleGroupDrag, buildUpdatedTaskForDrag, formatRescheduledMessage } from "./calendar-helpers.js";
@@ -12,8 +12,8 @@ import {
 import { persistExternalEventOverride } from "./calendar-external-overrides.js";
 import { markExternalEventsCacheDirty, syncExternalEventsCache } from "./calendar-external.js";
 import { HOUR_HEIGHT } from "./calendar-render.js";
-import { expandCalendarEventPatternForResize, getCalendarPatternRemSize } from "./calendar-event-pattern.js";
-import { clearCalendarDragReadout, getCalendarDragTimeRange, updateCalendarDragReadout } from "./calendar-drag-readout.js";
+import { getCalendarPatternRemSize } from "./calendar-event-pattern.js";
+import { clearCalendarDragReadout, getCalendarDragTimeRange, updateCalendarResizePreview } from "./calendar-drag-readout.js";
 import { hideActiveTooltip } from "./tooltip.js";
 import {
   addCalendarDragTargetClasses,
@@ -162,17 +162,6 @@ function updateDragTarget(dayCol, block, minutes, durationMinutes) {
   }
 }
 
-function updateResizeTarget({ dayCol, block, startMinutes, endMinutes, patternRemSize }) {
-  const height = Math.max(TWENTY, ((endMinutes - startMinutes) / MINUTES_PER_HOUR) * HOUR_HEIGHT);
-  block.style.height = `${height}px`;
-  if (patternRemSize) {expandCalendarEventPatternForResize(block, height, patternRemSize);}
-  const range = getCalendarDragTimeRange(dayCol.dataset.day, startMinutes, endMinutes - startMinutes);
-  if (!range) {return;}
-  const timeLabel = block.querySelector('[data-test-skedpal="calendar-event-time"]');
-  if (timeLabel) {timeLabel.textContent = range;}
-  updateCalendarDragReadout(block, domRefs.calendarGrid, range);
-}
-
 function clearDragState() {
   if (!dragState) {return;}
   removeCalendarDragTargetClasses(dragState);
@@ -182,9 +171,13 @@ function clearDragState() {
   dragState = null;
 }
 
-function clearResizeState() {
+function clearResizeState({ restoreLayout = true } = {}) {
   if (!resizeState) {return;}
-  resizeState.block?.classList?.remove("calendar-event--resizing");
+  const { block, eventMeta, wasInlineExternal } = resizeState;
+  block.classList.remove("calendar-event--resizing");
+  if (restoreLayout && eventMeta.source === "external") {
+    block.classList.toggle("calendar-event--inline-external", wasInlineExternal);
+  }
   resizeState.restoreTooltip?.();
   clearCalendarDragReadout();
   resizeState = null;
@@ -265,6 +258,7 @@ function beginCalendarResize(event, handle) {
     originEndMinutes: endMinutes,
     endMinutes,
     patternRemSize: block.dataset.calendarPattern ? getCalendarPatternRemSize() : null,
+    wasInlineExternal: block.classList.contains("calendar-event--inline-external"),
     moved: false,
     restoreTooltip: suppressCalendarEventTooltip(block)
   };
@@ -375,7 +369,7 @@ function updateActiveResize(event) {
     resizeState.moved = true;
   }
   resizeState.endMinutes = endMinutes;
-  updateResizeTarget(resizeState);
+  updateCalendarResizePreview(resizeState, domRefs.calendarGrid);
 }
 
 function handleCalendarPointerDown(event) {
@@ -488,7 +482,7 @@ async function handleCalendarResizeEnd() {
   const { eventMeta, dayCol, startMinutes, endMinutes, originEndMinutes } = resizeState;
   lastResizeCompletedAt = Date.now();
   lastResizeMoved = Boolean(resizeState.moved);
-  clearResizeState();
+  clearResizeState({ restoreLayout: false });
   if (!dayCol || !dayCol.dataset.day) {
     calendarRenderHandler?.();
     return;

@@ -13,6 +13,7 @@ class FakeElement {
     this.classList = {
       add: (...names) => names.forEach((name) => this._classSet.add(name)),
       remove: (...names) => names.forEach((name) => this._classSet.delete(name)),
+      toggle: (name, force) => force ? this._classSet.add(name) : this._classSet.delete(name),
       contains: (name) => this._classSet.has(name)
     };
   }
@@ -697,6 +698,58 @@ describe("calendar drag handlers", () => {
     assert.strictEqual(clickCount, 1);
 
     cleanupCalendarDragHandlers();
+  });
+
+  it("updates an external event's layout when resizing across the inline threshold", async () => {
+    const readouts = trackDragReadouts();
+    const { domRefs } = await import("../src/ui/constants.js");
+    const { ensureCalendarDragHandlers, cleanupCalendarDragHandlers } = await import(
+      "../src/ui/calendar-drag.js?ui=calendar-drag-external-resize-preview"
+    );
+    const grid = new FakeElement();
+    const dayCol = new FakeElement();
+    dayCol.dataset.day = "2026-02-03";
+    dayCol.getBoundingClientRect = () => ({ top: 0, height: 1440 });
+
+    const title = new FakeElement();
+    const timeLabel = new FakeElement();
+    title.getBoundingClientRect = () => ({ bottom: 130 });
+    timeLabel.getBoundingClientRect = () => ({ bottom: 145 });
+    const inline = "calendar-event--inline-external";
+    const block = new FakeElement();
+    block.classList.add(inline);
+    block.dataset.eventSource = "external";
+    block.dataset.eventExternalId = "event";
+    block.dataset.eventCalendarId = "calendar";
+    block.dataset.eventStart = new Date(2026, 1, 3, 1, 30).toISOString();
+    block.dataset.eventEnd = new Date(2026, 1, 3, 1, 45).toISOString();
+    block.getBoundingClientRect = () => ({ top: 100, bottom: 100 + parseFloat(block.style.height), left: 100 });
+    block.closest = () => dayCol;
+    block.querySelector = (selector) => selector === '[data-test-skedpal="calendar-event-title"]' ? title : timeLabel;
+    const handle = { closest: () => block };
+    const pointerTarget = { closest: () => handle };
+    domRefs.calendarGrid = grid;
+    ensureCalendarDragHandlers({ onRender: () => {} });
+    try {
+      const [pointerDown] = grid._handlers.get("pointerdown");
+      const [pointerMove] = global.window._handlers.get("pointermove");
+      const [pointerCancel] = global.window._handlers.get("pointercancel");
+      pointerDown({ target: pointerTarget, button: 0 });
+      pointerMove({ clientY: 120 });
+      assert.strictEqual(block.classList.contains(inline), false);
+      pointerMove({ clientY: 210 });
+      assert.strictEqual(block.classList.contains(inline), false);
+      assert.strictEqual([...readouts][0].style.top, "157px");
+
+      pointerMove({ clientY: 105 });
+      assert.strictEqual(block.classList.contains(inline), true);
+      pointerMove({ clientY: 210 });
+      await pointerCancel({ type: "pointercancel" });
+      assert.strictEqual(block.classList.contains(inline), true);
+      assert.strictEqual(readouts.size, 0);
+    } finally {
+      cleanupCalendarDragHandlers();
+    }
   });
 
   it("prevents the native context menu only when the grid handler opens a modal", async () => {

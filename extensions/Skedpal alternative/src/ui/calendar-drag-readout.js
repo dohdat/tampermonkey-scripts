@@ -1,6 +1,8 @@
-import { MS_PER_MINUTE, TWELVE } from "./constants.js";
+import { CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES, MINUTES_PER_HOUR, MS_PER_MINUTE, TWELVE, TWENTY } from "./constants.js";
 import { getDateFromDayKey } from "./calendar-utils.js";
 import { formatEventTimeRange } from "./calendar-event-formatting.js";
+import { expandCalendarEventPatternForResize } from "./calendar-event-pattern.js";
+import { HOUR_HEIGHT } from "./calendar-render.js";
 
 let readout = null;
 
@@ -25,7 +27,7 @@ function buildReadout(block) {
   return { node, time };
 }
 
-export function updateCalendarDragReadout(block, grid, range) {
+function updateCalendarDragReadout(block, grid, range, timeLabel) {
   if (!document.body) {return;}
   readout ||= buildReadout(block);
   const { node, time } = readout;
@@ -37,9 +39,29 @@ export function updateCalendarDragReadout(block, grid, range) {
   const visibleTop = Math.max(0, gridTop, header?.getBoundingClientRect().bottom ?? 0, card.top);
   const visibleBottom = Math.min(window.innerHeight, card.bottom);
   const left = Math.max(0, Math.min(card.left + TWELVE, window.innerWidth - width - TWELVE));
-  const top = Math.min(visibleTop + TWELVE, window.innerHeight - height - TWELVE);
+  const title = block.querySelector('[data-test-skedpal="calendar-event-title"]');
+  const contentBottom = Math.max(visibleTop, title?.getBoundingClientRect().bottom ?? 0,
+    timeLabel?.getBoundingClientRect().bottom ?? 0);
+  const limit = Math.min(visibleBottom, window.innerHeight - TWELVE) - height;
+  const belowContent = contentBottom + TWELVE;
+  const top = belowContent <= limit ? belowContent : Math.max(visibleTop, Math.min(visibleTop + TWELVE, limit));
   node.style.left = `${left}px`;
-  node.style.top = `${Math.max(visibleTop, Math.min(top, visibleBottom - height))}px`;
+  node.style.top = `${top}px`;
+}
+
+export function updateCalendarResizePreview({ dayCol, block, eventMeta, startMinutes, endMinutes, patternRemSize }, grid) {
+  const durationMinutes = endMinutes - startMinutes;
+  const height = Math.max(TWENTY, (durationMinutes / MINUTES_PER_HOUR) * HOUR_HEIGHT);
+  block.style.height = `${height}px`;
+  if (eventMeta.source === "external") {
+    block.classList.toggle("calendar-event--inline-external", durationMinutes <= CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES);
+  }
+  if (patternRemSize) {expandCalendarEventPatternForResize(block, height, patternRemSize);}
+  const range = getCalendarDragTimeRange(dayCol.dataset.day, startMinutes, durationMinutes);
+  if (!range) {return;}
+  const timeLabel = block.querySelector('[data-test-skedpal="calendar-event-time"]');
+  if (timeLabel) {timeLabel.textContent = range;}
+  updateCalendarDragReadout(block, grid, range, timeLabel);
 }
 
 export function clearCalendarDragReadout() {

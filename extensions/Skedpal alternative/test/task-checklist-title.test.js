@@ -227,7 +227,7 @@ describe("task checklist title", () => {
     global.document = priorDocument;
   });
 
-  it("holds the calendar block count during Notes edits and updates it after close", () => {
+  it("holds the calendar checklist count and next item during Notes edits and updates both after close", () => {
     const priorDocument = global.document;
     global.document = {
       createElement: () => new FakeTitleNode(),
@@ -250,26 +250,30 @@ describe("task checklist title", () => {
       deferCalendarEventChecklistTitle(task);
       setActiveTaskCalendarEventModalState(task, { taskId: task.id });
       deferCalendarEventChecklistTitle(task);
-      task.notes = "[x] Milk\n[ ] Bottles\n[-] Sleep sack\n[ ] Food";
+      task.notes = "[x] Milk\n[-] Bottles\n[ ] Sleep sack\n[ ] Food";
       deferCalendarEventChecklistTitle(task);
       const rebuilt = buildEventTitle({ event: { ...task, taskId: task.id, start } });
       const checklistSelector = '[data-test-skedpal="calendar-event-checklist"]';
+      const nextItemSelector = '[data-test-skedpal="calendar-event-checklist-next"]';
       const getCount = (node) => {
         const count = node.querySelector(checklistSelector).children[0];
         return count.textContent + count.children[0].textContent;
       };
       assert.strictEqual(getCount(rebuilt.children[0].children[0]), "0/4");
+      assert.strictEqual(rebuilt.children[0].children[0].querySelector(nextItemSelector).textContent, "\u00a0-\u00a0Milk");
       syncCalendarEventChecklistTitle(block, task);
       assert.strictEqual(getCount(title), "0/4");
-      assert.strictEqual(title.children.at(-1).attributes["data-checklist-status"], "open");
+      assert.strictEqual(title.querySelector(checklistSelector).attributes["data-checklist-status"], "open");
+      assert.strictEqual(title.querySelector(nextItemSelector).textContent, "\u00a0-\u00a0Milk");
       clearActiveCalendarEventModalState();
       syncCalendarEventChecklistTitle(block, task);
       assert.strictEqual(getCount(title), "1/4");
-      const indicator = title.children.at(-1);
+      const indicator = title.querySelector(checklistSelector);
       assert.strictEqual(indicator.attributes["data-checklist-status"], "failed");
-      assert.strictEqual(indicator.attributes["aria-label"], "Checklist: 1 of 4 checked. Failed: Sleep sack");
+      assert.strictEqual(indicator.attributes["aria-label"], "Checklist: 1 of 4 checked. Failed: Bottles");
       assert.strictEqual(indicator.children.length, 1);
-      assert.strictEqual(getTaskChecklistTitleText(task), "Prep (1/4) × Sleep sack");
+      assert.strictEqual(title.querySelector(nextItemSelector).textContent, "\u00a0-\u00a0Sleep sack");
+      assert.strictEqual(getTaskChecklistTitleText(task), "Prep (1/4) × Bottles");
       assert.deepStrictEqual(getTaskChecklistTitleItems(task.notes).map((item) => item.text),
         ["Milk", "Bottles", "Sleep sack", "Food"]);
     } finally {
@@ -283,7 +287,9 @@ describe("task checklist title", () => {
     global.document = { createElement: () => new FakeTitleNode() };
     try {
       const event = { title: "Prep (1/2)", originalTaskTitle: "Prep", notes: "[x] Milk\n[-] Water" };
-      const icon = buildEventTitle({ event }).children[0].children[0].children[1];
+      const title = buildEventTitle({ event }).children[0].children[0];
+      const icon = title.children[1];
+      assert.strictEqual(title.querySelector('[data-test-skedpal="calendar-event-checklist-next"]'), null);
       assert.strictEqual(icon.attributes["data-checklist-status"], "failed");
       assert.strictEqual(icon.attributes["aria-label"], "Checklist: 1 of 2 checked. Failed: Water");
       assert.strictEqual(icon.children[0].textContent, "1");
@@ -346,7 +352,7 @@ describe("task checklist title", () => {
       const link = title.appendChild(new FakeTitleNode());
       const task = { title: "Prep", notes: "[x] Milk\n[ ] Water" };
       const calendarTitle = buildEventTitle({ event: task });
-      const calendarIndicator = calendarTitle.children[0].children[0].children.at(-1);
+      const calendarIndicator = calendarTitle.children[0].children[0].querySelector('[data-test-skedpal="calendar-event-checklist"]');
 
       assert.strictEqual(syncTaskChecklistTitleIndicator(title, task), true);
       const [label, indicator] = title.children;

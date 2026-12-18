@@ -91,6 +91,7 @@ export function getTaskChecklistTitleProgress(task) {
     checkedCount,
     remainingCount: items.length - checkedCount - failedItems.length,
     totalCount: items.length,
+    nextItem: items.find((item) => !isChecklistItemRecorded(item))?.text,
     failedItems
   };
 }
@@ -140,7 +141,9 @@ export function buildTaskChecklistIndicator(progress, { calendar = false } = {})
 export function getCalendarTaskChecklistTitleText(task = {}) {
   const title = String(task.title || "").trim() || "Untitled task";
   const summary = getTaskChecklistTitleProgress(task);
-  return summary ? `${title} · ${getTaskChecklistProgressLabel(summary)}` : title;
+  if (!summary) {return title;}
+  const progress = `${title} · ${getTaskChecklistProgressLabel(summary)}`;
+  return summary.nextItem ? `${progress} - ${summary.nextItem}` : progress;
 }
 
 export function getTaskChecklistTitleText(task = {}, fallbackTitle = "Untitled task") {

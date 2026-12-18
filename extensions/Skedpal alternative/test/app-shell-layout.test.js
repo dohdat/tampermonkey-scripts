@@ -1542,7 +1542,7 @@ describe("app shell layout", () => {
     );
     assert.ok(css.includes(".calendar-event--inline-task{--calendar-inline-icon-offset:var(--size-1px);display:flex;align-items:center;padding-block:0}"));
     assert.ok(css.includes(".calendar-event--inline-task>:is(.calendar-event-complete,.calendar-event-pin-ribbon,.calendar-event-status-wrap){top:calc(50% + var(--calendar-inline-icon-offset));translate:0 -50%}"));
-    assert.match(css, /\.calendar-event-task-row \.calendar-event-title-main>:is\(\.calendar-event-icon,\.custom-timemap-indicator\),\s*\.calendar-event-task-row \.calendar-event-title-actions \.open-in-new-tab-icon\{translate:0 var\(--calendar-inline-icon-offset\)\}/);
+    assert.match(css, /\.calendar-event-task-row \.calendar-event-title-main>\.calendar-event-icon,\s*\.calendar-event-task-row \.calendar-event-title-actions \.open-in-new-tab-icon\{translate:0 var\(--calendar-inline-icon-offset\)\}/);
     assert.ok(css.includes(".calendar-event-task-row .calendar-event-title .calendar-event-title-main{display:flex;align-items:center}"));
     assert.ok(css.includes(".calendar-event-task-row .calendar-event-title-main>:is(.calendar-event-title-text,.calendar-event-title-link-text){min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:inherit}"));
     assert.ok(css.includes(".calendar-event-task-row .calendar-event-title-main>.calendar-event-title-link-text{padding-block:var(--size-2px)}"));
@@ -1595,9 +1595,26 @@ describe("app shell layout", () => {
     const count = ".task-checklist-indicator>.task-checklist-indicator__count";
     assert.ok(css.includes(`${count}{white-space:nowrap}`));
     assert.ok(css.includes(`:is(.calendar-event--inline-task,.task-title-row) ${count}{translate:0 calc(var(--size-1px) / 2)}`));
+    const checklistWithNextItem = ".task-checklist-indicator:has(+.calendar-event-checklist-next)";
+    assert.ok(css.includes(".calendar-event-title :is(.task-checklist-indicator,.calendar-event-checklist-next){opacity:.72}"));
+    assert.ok(css.includes(`${checklistWithNextItem}{align-items:baseline}`));
+    assert.ok(css.includes(`${checklistWithNextItem}>svg{align-self:center;translate:none}`));
+    assert.ok(css.includes(`${checklistWithNextItem}>.task-checklist-indicator__count{translate:none}`));
+    assert.match(css, /\.calendar-event-task-row [^{]+:has\(>\.calendar-event-checklist-next\)\{align-items:baseline\}/u);
     assert.match(css, /\.task-checklist-indicator \.task-checklist-indicator__total\{opacity:\.82\}/u);
+    assert.ok(css.includes(".calendar-event-title .task-checklist-indicator__total{opacity:1}"));
     assert.ok(css.includes(".calendar-event-title-link-text:has(>.task-checklist-indicator){text-decoration-line:none}"));
     assert.match(css, /\.calendar-event-title-link-text>\[data-test-skedpal="calendar-event-checklist-title-text"\]\{text-decoration-line:underline;/u);
+    assert.ok(css.includes(".calendar-event-title-link-text>.calendar-event-checklist-next{color:var(--color-slate-300)}"));
+    assert.match(css, /\.calendar-event--selected\.calendar-event :is\([^)]*\.calendar-event-checklist-next[^)]*\)\{color:rgb\(var\(--calendar-selection-ink\)\)/u);
+  });
+
+  it("aligns the custom TimeMap clock with the calendar title in compact and stacked cards", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const titleWithClock = ".calendar-event-title-main:has(>.custom-timemap-indicator)";
+    assert.ok(css.includes(`.calendar-event:not(.calendar-month-event) ${titleWithClock}{display:inline-flex;align-items:center;max-width:100%}`));
+    assert.ok(css.includes(`${titleWithClock}>:is(.calendar-event-title-text,.calendar-event-title-link-text){min-width:0;align-self:baseline}`));
+    assert.ok(css.includes(".calendar-event .calendar-event-title-main>.custom-timemap-indicator{align-self:baseline;translate:0 calc(50% - .5ex - var(--size-1px))}"));
   });
 
   it("adds zones settings for scheduler caps", () => {

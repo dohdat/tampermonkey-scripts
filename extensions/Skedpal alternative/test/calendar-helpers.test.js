@@ -118,7 +118,7 @@ describe("calendar helper branches", () => {
       end: "2026-01-07T18:15:00Z"
     }, 0, new Set());
 
-    assert.strictEqual(event.title, "Prep · Checklist: 1 of 2 checked");
+    assert.strictEqual(event.title, "Prep · Checklist: 1 of 2 checked - Milk");
     assert.strictEqual(event.checklistTitleEnabled, true);
   });
 
@@ -166,7 +166,7 @@ describe("calendar helper branches", () => {
       end: "2026-01-07T18:15:00Z"
     }, 0, new Set());
 
-    assert.strictEqual(event.title, "Prep · Checklist: 0 of 1 checked");
+    assert.strictEqual(event.title, "Prep · Checklist: 0 of 1 checked - Milk");
     assert.match(event.notes, /"checked":false/u);
   });
 

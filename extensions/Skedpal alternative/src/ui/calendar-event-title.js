@@ -88,21 +88,29 @@ function appendTaskTitleIndicators(titleMain, {
   }
 }
 
-function renderCalendarTitleText(container, text, checklist) {
+function renderCalendarTitleText(container, text, checklistProgress) {
   const title = String(text || "").trim() || "Untitled task";
-  if (!checklist) {
+  if (!checklistProgress) {
     container.textContent = title;
     return;
   }
+  const checklist = buildTaskChecklistIndicator(checklistProgress, { calendar: true });
   const label = document.createElement("span");
   label.setAttribute("data-test-skedpal", "calendar-event-checklist-title-text");
   label.textContent = title;
   container.replaceChildren(label, checklist);
+  if (checklistProgress.nextItem) {
+    const nextItem = document.createElement("span");
+    nextItem.className = "calendar-event-checklist-next";
+    nextItem.setAttribute("data-test-skedpal", "calendar-event-checklist-next");
+    nextItem.textContent = `\u00a0-\u00a0${checklistProgress.nextItem}`;
+    container.appendChild(nextItem);
+  }
 }
 
-function buildCalendarTitleText(text, { hasActionLinks, checklist }) {
+function buildCalendarTitleText(text, { hasActionLinks, checklistProgress }) {
   const titleTextNode = document.createElement("span");
-  renderCalendarTitleText(titleTextNode, text, checklist);
+  renderCalendarTitleText(titleTextNode, text, checklistProgress);
   titleTextNode.className = hasActionLinks
     ? "calendar-event-title-link-text"
     : "calendar-event-title-text";
@@ -120,7 +128,7 @@ function buildCalendarTitleMain({
   hasNotes,
   hasTitleOverride,
   source,
-  checklist
+  checklistProgress
 }) {
   const titleMain = document.createElement("span");
   titleMain.className = "calendar-event-title-main";
@@ -131,7 +139,7 @@ function buildCalendarTitleMain({
   if (source === "external") {
     titleMain.appendChild(buildExternalEventIcon());
   }
-  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks, checklist }));
+  titleMain.appendChild(buildCalendarTitleText(fallbackTitle, { hasActionLinks, checklistProgress }));
   appendTaskTitleIndicators(titleMain, {
     hasModifiedTimeMap,
     hasNotes,
@@ -181,8 +189,8 @@ function buildCalendarTitleActions({ links, meetingUrl, source }, linkGroup) {
   return actions;
 }
 
-function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, checklist, source }) {
-  return Boolean(hasActionLinks || hasModifiedTimeMap || hasNotes || hasTitleOverride || checklist || source === "external");
+function shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, checklistProgress, source }) {
+  return Boolean(hasActionLinks || hasModifiedTimeMap || hasNotes || hasTitleOverride || checklistProgress || source === "external");
 }
 
 function getTaskTitlePresentation(event, source) {
@@ -215,7 +223,7 @@ export function buildEventTitle(item) {
   const { fallbackTitle, links, meetingUrl, source } = titleMeta;
   const { hasNotes, hasModifiedTimeMap, hasTitleOverride, linkGroup } = getTaskTitlePresentation(item?.event, source);
   const checklistTitleTask = getChecklistTitleTask(item, source, hasTitleOverride, fallbackTitle);
-  const checklist = buildTaskChecklistIndicator(getTaskChecklistTitleProgress(checklistTitleTask), { calendar: true });
+  const checklistProgress = getTaskChecklistTitleProgress(checklistTitleTask);
   const titleText = checklistTitleTask?.title || fallbackTitle;
   const title = document.createElement("div");
   const hasActionLinks = Boolean(meetingUrl || links.length);
@@ -224,7 +232,7 @@ export function buildEventTitle(item) {
     ? "calendar-event-title calendar-event-title--with-actions"
     : "calendar-event-title";
   title.setAttribute("data-test-skedpal", "calendar-event-title");
-  if (shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, checklist, source })) {
+  if (shouldBuildCalendarTitleMain({ hasActionLinks, hasModifiedTimeMap, hasNotes, hasTitleOverride, checklistProgress, source })) {
     title.appendChild(buildCalendarTitleMain({
       fallbackTitle: titleText,
       hasActionLinks,
@@ -232,7 +240,7 @@ export function buildEventTitle(item) {
       hasNotes,
       hasTitleOverride,
       source,
-      checklist
+      checklistProgress
     }));
     if (usesActionLayout) {
       const actions = buildCalendarTitleActions(titleMeta, linkGroup);
@@ -264,8 +272,7 @@ export function syncCalendarEventChecklistTitle(block, task = {}) {
     occurrenceId: block.dataset.eventOccurrenceId,
     timeMapId: block.dataset.eventTimeMapId
   }) };
-  const checklist = buildTaskChecklistIndicator(getTaskChecklistTitleProgress(occurrenceTask), { calendar: true });
-  renderCalendarTitleText(title, task.title, checklist);
+  renderCalendarTitleText(title, task.title, getTaskChecklistTitleProgress(occurrenceTask));
   const description = getCalendarTaskChecklistTitleText(occurrenceTask);
   block.setAttribute("data-skedpal-tooltip", description);
   if (block.dataset.eventEnd) {

@@ -452,7 +452,8 @@
 .rido-tv-main .tm-item .tm-info { padding: 8px 10px 6px; gap: 4px; }
 .rido-tv-main .tm-item .tm-title { color: var(--tv-text); font-size: clamp(14px, 1.55vw, 20px); }
 .rido-tv-main .tm-item .tm-meta { color: var(--tv-muted); font-size: clamp(11px, 1.15vw, 15px); }
-.rido-tv-main .tm-section[aria-busy="true"] > :is(.tm-empty, .tm-grid:not(.rido-tv-shelf-placeholder)) {
+.rido-tv-main .tm-section[aria-busy="true"] > :is(.tm-empty, .tm-grid:not(.rido-tv-shelf-placeholder)),
+.rido-tv-main .tm-section[data-rido-tv-shelf-sync-error] > .tm-empty {
     display: none !important;
 }
 .rido-tv-main .tm-grid.rido-tv-shelf-placeholder { overflow: hidden; pointer-events: none; }

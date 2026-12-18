@@ -60,6 +60,10 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
         return scores.get(key)?.score >= minimum;
     }
 
+    function belowMinimum(key) {
+        return scores.get(key)?.score < minimum;
+    }
+
     function pending(key) {
         return !scores.has(key) && !failed.has(key) && (queued.has(key) || loading.has(key));
     }
@@ -181,5 +185,5 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
     window.addEventListener('pagehide', pause, events);
     document.addEventListener('close', onPlayerClose, { ...events, capture: true });
     document.addEventListener('visibilitychange', pump, events);
-    return { detailRating, lookup, observeLoadMore, passes, pending, persist, remember };
+    return { belowMinimum, detailRating, lookup, observeLoadMore, passes, pending, persist, remember };
 }

@@ -617,6 +617,28 @@ test('Home ignores expired, malformed and future-dated ratings after a restart',
     }
 });
 
+test('Continue Watching shows saved titles without a current rating and still filters a known low score', () => {
+    const now = Date.now();
+    const disk = new Map([['rido_tv_title_ratings_v2', JSON.stringify([
+        ['/tv/expired', 7.5, now - 25 * 60 * 60 * 1000],
+        ['/movie/low', 5.5, now]
+    ])]]);
+    const { filterCatalog, ratings } = catalogHelpers('/home-rd1', new Map(), undefined, disk);
+    const expired = titleCard('/tv/expired/season-1/episode-2', { kind: 'saved' });
+    const link = titleCard('/tv/expired/season-1/episode-2', { kind: 'episode' });
+    const low = titleCard('/movie/low', { kind: 'saved' });
+    const favorite = titleCard('/tv/unrated', { kind: 'saved' });
+    for (const card of [expired, link, low]) card.closest = selector => selector === '#tm-history' ? {} : null;
+    const main = { querySelectorAll: selector => selector === '#tm-history, #tm-favorites' ? [] : [expired, link, low, favorite] };
+    filterCatalog(main);
+    assert.equal(expired.hasAttribute('data-rido-tv-hide-rating'), false);
+    assert.equal(link.hasAttribute('data-rido-tv-hide-rating'), false);
+    assert.equal(ratings.pending('/tv/expired'), false);
+    assert.equal(low.hasAttribute('data-rido-tv-hide-rating'), true);
+    assert.equal(favorite.hasAttribute('data-rido-tv-hide-rating'), true);
+    assert.equal(ratings.pending('/tv/unrated'), true);
+});
+
 test('Home shows placeholders during sync and rating checks, then reveals the saved row once', () => {
     const documentElement = fakeElement('html');
     const update = vm.runInNewContext(homeShelvesSource + '\nupdateTvHomeShelves;', { document: { documentElement } });
@@ -641,6 +663,12 @@ test('Home shows placeholders during sync and rating checks, then reveals the sa
     assert.equal(shelf.querySelector('.rido-tv-shelf-placeholder').children.length, 3);
 
     documentElement.removeAttribute('data-rido-tv-home-sync-pending');
+    documentElement.setAttribute('data-rido-tv-home-sync-unavailable', '');
+    updateShelf();
+    assert.equal(shelf.hasAttribute('aria-busy'), false);
+    assert.equal(shelf.hasAttribute('data-rido-tv-shelf-sync-error'), true);
+    assert.match(shelf.querySelector('.rido-tv-shelf-unavailable').textContent, /Sync unavailable/);
+
     card.setAttribute('data-rido-tv-hide-rating', '');
     saved = [card];
     updateShelf();
@@ -648,6 +676,7 @@ test('Home shows placeholders during sync and rating checks, then reveals the sa
     card.removeAttribute('data-rido-tv-hide-rating');
     updateShelf();
     assert.equal(shelf.hasAttribute('aria-busy'), false);
+    assert.equal(shelf.hasAttribute('data-rido-tv-shelf-sync-error'), false);
     assert.equal(shelf.hasAttribute('data-rido-tv-shelf-reveal'), true);
     assert.equal(shelf.children.length, 0);
 

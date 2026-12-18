@@ -137,7 +137,8 @@
                 card.toggleAttribute(camAttribute, hide);
             }
             const saved = card.matches('.tm-item');
-            const hideRating = !!key && !ratings.passes(key);
+            const inHistory = home && card.closest('#tm-history');
+            const hideRating = !!key && (inHistory ? ratings.belowMinimum(key) : !ratings.passes(key));
             if (hideRating !== card.hasAttribute(ratingAttribute)) {
                 card.dataset.testSkedpal ||= 'rido-tv-catalog-card';
                 card.toggleAttribute(ratingAttribute, hideRating);
@@ -154,7 +155,7 @@
     }
 
     function onHomeSyncSettled() {
-        if (catalog) filterCatalog(catalog);
+        if (catalog) refreshHomeShelves(catalog);
     }
 
     function describeCatalogCard(card) {
@@ -179,15 +180,18 @@
 
     function onCatalogUpdate(records) {
         const changes = new Set();
+        let addedShelf = false;
         for (const record of records) {
             const parent = record.target.closest?.(titleCards);
             if (parent) changes.add(parent);
             for (const node of record.addedNodes) {
+                if (home && node.matches?.('#tm-history, #tm-favorites')) addedShelf = true;
                 if (node.matches?.(titleCards)) changes.add(node);
                 for (const card of node.querySelectorAll?.(titleCards) || []) changes.add(card);
             }
         }
         if (changes.size) filterCatalog(catalog, changes);
+        else if (addedShelf) refreshHomeShelves(catalog);
     }
 
     function makeRailItem(tag, icon, label) {

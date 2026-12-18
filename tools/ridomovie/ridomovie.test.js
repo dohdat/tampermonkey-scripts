@@ -84,7 +84,7 @@ function makePlayerFixture() {
 function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
     watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
-    tvCatalogFavorites, verifySite, beforeEpisodeFetch, startUrl = start
+    tvCatalogFavorites, verifySite, beforeEpisodeFetch, startUrl = start, timingsRequest, getTestMediaIdentity
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -114,7 +114,8 @@ function fixture({
     let requests = 0;
     const sessionStorage = new Map();
     const context = {
-        URL, AbortController, Event, tvCatalogFavorites, tvVerifySite: verifySite, console: { debug() {} },
+        URL, URLSearchParams, AbortController, Event, tvCatalogFavorites, tvVerifySite: verifySite, console: { debug() {} },
+        GM_xmlhttpRequest: timingsRequest, getTestMediaIdentity,
         tvWatchSync: async () => ({ status: 204 }),
         setTimeout: testWarmup ? (run, delay) => { warmTimers.set(run, delay); return run; } : setTimeout,
         clearTimeout: testWarmup ? run => warmTimers.delete(run) : clearTimeout,
@@ -224,7 +225,7 @@ function fixture({
             fetchEpisodePage = fetchEpisode;
             loadEpisodeFrames = getFrames;
         }
-        mediaIdentity = () => null;
+        mediaIdentity = getTestMediaIdentity || (() => null);
         updateEpisodeDetails = () => {};
         refresh = () => {};
         if (makeWarmShell) makeMobilePlayerDialog = makeWarmShell;
@@ -836,6 +837,55 @@ test('the worker checks the challenged API URL and a plain 403 stays a playback 
     }
 });
 
+test('autoplay recovers when the episode page and player API each require verification', async () => {
+    const page = { querySelector: selector => selector === '#player-cover' ? { dataset: { oynatici: 'episode=2' } } : null,
+        querySelectorAll: () => [] };
+    const api = new URL('/api/player?episode=2', next);
+    const checks = [], requests = [];
+    const player = fixture({ tv: true, tvDialog: true, parseSeasonHtml: () => page,
+        verifySite: async url => { checks.push(url); return true; },
+        fetchPlayback: async (url, options) => {
+            assert.equal(options.cache, 'no-store');
+            const href = new URL(url).href;
+            requests.push(href);
+            if (!checks.includes(href)) return verificationResponse();
+            return href === next.href ? new Response('Episode document') :
+                Response.json({ ok: true, servers: [{ url: origin + '/second' }] });
+        } });
+    player.send(player.original, { preloadNext: true });
+    await flush();
+    assert.deepEqual(requests, [next.href]);
+    await player.switchEpisode(next.href);
+    assert.deepEqual(checks, [next.href, api.href]);
+    assert.deepEqual(player.errors, []);
+    assert.deepEqual(player.navigations, []);
+    const [frame] = player.container.childNodes;
+    assert.equal(frame.src, origin + '/second?tm_rido_resume=1');
+    player.send(frame, { frameReady: true });
+    assert.equal(player.reveals.length, 1);
+});
+
+test('a server failure during autoplay tries one alternate and can still reveal the next episode', async () => {
+    const page = { querySelector: selector => selector === '#player-cover' ? { dataset: { oynatici: 'episode=2' } } : null,
+        querySelectorAll: () => [] };
+    const backup = 'https://ridorapid.closeload.top';
+    const player = fixture({ tv: true, tvDialog: true, parseSeasonHtml: () => page,
+        fetchPlayback: async url => new URL(url).pathname === next.pathname ? new Response('Episode document') :
+            Response.json({ ok: true, servers: [{ url: origin + '/second' }, { url: origin + '/second' },
+                { url: backup + '/second' }] }) });
+    await player.switchEpisode(next.href);
+    const [first] = player.container.childNodes;
+    player.send(first, { videoUnavailable: true });
+    const [second] = player.container.childNodes;
+    assert.notEqual(second, first);
+    assert.equal(second.src, backup + '/second?tm_rido_resume=1');
+    player.send(first, { frameReady: true });
+    assert.deepEqual(player.reveals, []);
+    player.send(second, { frameReady: true }, backup);
+    assert.equal(player.reveals.length, 1);
+    assert.deepEqual(player.errors, []);
+});
+
 test('only the incoming TV frame can reveal the player and a stalled frame can be retried', async () => {
     const player = fixture({ tv: true, tvDialog: true });
     const switching = player.switchEpisode(next.href);
@@ -989,6 +1039,41 @@ test('TV autoplays the staged player in place after its first decoded frame', as
     assert.deepEqual(player.startupTimeouts, []);
 });
 
+test('a preloaded episode keeps its runtime for the timing lookup after autoplay', async () => {
+    const imdb = 'tt8688814';
+    const runtime = 1570674;
+    const queries = [];
+    const player = fixture({ tv: true, tvDialog: true,
+        getTestMediaIdentity: (_page, info) => ({ imdb, movie: false, season: info.season, episode: info.episode }),
+        timingsRequest(options) {
+            const url = new URL(options.url);
+            const data = url.pathname === '/segments' ? { imdb_id: imdb, is_movie: false, season: 1, episode: 2 } :
+                { tvdb_id: 350123, type: 'tv', season: 1, episode: 2, group_duration_ms: 1582000,
+                    intro: [{ start_ms: 70716, end_ms: 103820 }] };
+            queries.push(url);
+            queueMicrotask(() => options.onload({ status: 200, responseText: JSON.stringify(data) }));
+            return { abort() {} };
+        } });
+
+    player.send(player.original, { preloadNext: true });
+    await flush();
+    const staged = player.container.childNodes[1];
+    player.send(staged, { durationMs: 1500000 }, 'https://ridorapid.closeload.top');
+    player.send(staged, { durationMs: runtime });
+    assert.deepEqual(queries, []);
+
+    const switching = player.switchEpisode(next.href);
+    await flush();
+    player.send(staged, { frameReady: true });
+    await switching;
+    await flush();
+
+    assert.deepEqual(queries.map(url => url.pathname), ['/segments', '/v4/media']);
+    assert.equal(queries[1].searchParams.get('duration_ms'), String(runtime));
+    const { intro } = staged.messages.at(-1).data.segments.fallback;
+    assert.deepEqual([intro.start, intro.end], [70.716, 103.82]);
+});
+
 test('TV discards an unavailable staged player and keeps the cover until cold playback has a frame', async () => {
     const player = fixture({ tv: true, tvDialog: true });
     player.send(player.original, { preloadNext: true });
@@ -1123,6 +1208,19 @@ test('alternate episode markers use matching release runtimes and fill gaps in t
     assert.equal(playbackSegments(video, { intro: { start: 0, end: 12 }, fallback }).intro.end, 12);
     assert.equal(secondaryEpisodeTimings(data, media, 1400000), undefined);
     assert.equal(secondaryEpisodeTimings(data, { ...media, episode: 4 }, 1281657), undefined);
+});
+
+test('The Dragon Prince S2E2 accepts a small release runtime difference without stretching the intro', () => {
+    const { secondaryEpisodeTimings, playbackSegments } = fixture();
+    const media = { season: 2, episode: 2 };
+    const data = { type: 'tv', tvdb_id: 350123, ...media, group_duration_ms: 1657000,
+        intro: [{ start_ms: 103610, end_ms: 136679 }], credits: [{ start_ms: 1563562, end_ms: null }] };
+    const duration = 1644.739;
+    const fallback = secondaryEpisodeTimings(data, media, duration * 1000);
+    const timings = playbackSegments({ duration, textTracks: [] }, { fallback });
+    assert.deepEqual([timings.intro.start, timings.intro.end], [103.61, 136.679]);
+    assert.equal(timings.outro.end, duration);
+    assert.equal(secondaryEpisodeTimings(data, media, 1636000), undefined);
 });
 
 test('the season endpoint resolves the canonical premiere without navigating or clicking season tabs', async () => {

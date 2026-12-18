@@ -29,9 +29,10 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
     static final String NAME = "ridoTvSiteVerification";
     private static final int MAX_MESSAGE_LENGTH = 8192;
     private static final long CHECK_TIMEOUT_MS = 15000;
+    private static final long INTERACTIVE_TIMEOUT_MS = 40000;
     private static final long SETTLE_MS = 350;
     private static final String CHALLENGE_DOCUMENT = "Boolean(window._cf_chl_opt || document.querySelector("
-            + "'#challenge-running, #challenge-stage, script[src*=\"/cdn-cgi/challenge-platform/\"]'))";
+            + "'#challenge-running, #challenge-stage, #challenge-form'))";
     private final FrameLayout root;
     private final String capability;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -102,8 +103,10 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
         private final Runnable timeout = () -> finish(this, false);
         private final Runnable settled = () -> finish(this, true);
         private WebView view;
+        private View previousFocus;
         private String currentUrl;
         private boolean challenged;
+        private boolean interactive;
         private long navigation;
 
         Check(int id, JavaScriptReplyProxy reply, String url) {
@@ -151,6 +154,7 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
         public void onPageStarted(WebView browser, String url, android.graphics.Bitmap icon) {
             if (active != this) return;
             main.removeCallbacks(settled);
+            browser.setAlpha(0f);
             currentUrl = url;
             challenged = false;
             navigation++;
@@ -171,14 +175,35 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
 
         @Override
         public void onPageFinished(WebView browser, String url) {
-            if (active != this || challenged || !WebPolicy.allowsPage(url, true) ||
+            if (active != this || !WebPolicy.allowsPage(url, true) ||
                     !WebPolicy.sameDocument(url, currentUrl) || !WebPolicy.sameDocument(url, browser.getUrl())) return;
+            if (challenged) {
+                showChallenge();
+                return;
+            }
             long page = navigation;
             browser.evaluateJavascript(CHALLENGE_DOCUMENT, result -> {
-                if (active != this || challenged || page != navigation || "true".equals(result)) return;
-                main.removeCallbacks(settled);
-                main.postDelayed(settled, SETTLE_MS);
+                if (active != this || page != navigation) return;
+                if (challenged || "true".equals(result)) showChallenge();
+                else if ("false".equals(result)) {
+                    main.removeCallbacks(settled);
+                    main.postDelayed(settled, SETTLE_MS);
+                }
             });
+        }
+
+        private void showChallenge() {
+            if (!interactive) {
+                interactive = true;
+                previousFocus = root.findFocus();
+                main.removeCallbacks(timeout);
+                main.postDelayed(timeout, INTERACTIVE_TIMEOUT_MS);
+                view.bringToFront();
+                view.setFocusableInTouchMode(true);
+                view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            }
+            view.setAlpha(1f);
+            view.requestFocus();
         }
 
         @Override
@@ -194,6 +219,7 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
             root.removeView(view);
             view.destroy();
             view = null;
+            if (previousFocus != null && previousFocus.isAttachedToWindow()) previousFocus.requestFocus();
         }
     }
 }

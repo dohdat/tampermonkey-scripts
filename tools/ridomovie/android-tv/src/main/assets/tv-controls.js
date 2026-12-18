@@ -15,7 +15,7 @@ const tvVerifySite = installTvSiteVerification(window.ridoTvSiteVerification,
 
 function installTvSiteVerification(bridge, capability) {
     if (!bridge || !capability) return undefined;
-    const replyTimeoutMs = 16000;
+    const replyTimeoutMs = 56000;
     let nextId = 0;
     let pending;
     bridge.onmessage = function receiveVerification(event) {

@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.70
+ // @version      5.71
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -937,6 +937,7 @@
      const TV_BACKDROP_VARIANT = /-(?:backdrop-player(?:-mobile)?|backdrop-episode|poster-list|poster-detail)\.webp$/;
      const PLAYER_API_PATH = '/api/player';
      const PLAYER_API_TIMEOUT_MS = 10000;
+     const MAX_SITE_VERIFICATION_CHECKS = 3;
      const API_SERVER_OPTION = '[data-test-skedpal="rido-api-server"]';
      const EPISODE_HISTORY = 'tmRidoEpisode';
      const MOBILE_EPISODE_CONTROLS = '(pointer: coarse), (max-width: 539px)';
@@ -968,6 +969,8 @@
      const INTRODB_TIMEOUT_MS = 6000;
      const MAX_EPISODE_DURATION_MS = 21600000;
      const CREDIT_RUNTIME_TOLERANCE = 12;
+     const RELEASE_RUNTIME_TOLERANCE_RATIO = 0.01;
+     const MAX_RELEASE_RUNTIME_TOLERANCE = 18;
      const FILM_PAL_TIMESCALES = [24 / 25, 24000 / 25025, 25 / 24, 25025 / 24000];
      const TRAILING_CREDITS_TOLERANCE = 3;
      const SKIP_SEGMENT_TYPES = ['intro', 'outro', 'post_credits'];
@@ -2040,7 +2043,7 @@
          return result;
      }
 
-     function segmentTimeScale(duration, expectedEnd) {
+     function segmentTimeScale(duration, expectedEnd, tolerance = CREDIT_RUNTIME_TOLERANCE) {
          if (!expectedEnd) return 1;
          let scale = 1;
          let difference = Math.abs(duration - expectedEnd);
@@ -2053,7 +2056,7 @@
                  scale = candidate;
              }
          }
-         return difference <= CREDIT_RUNTIME_TOLERANCE ? scale : undefined;
+         return difference <= tolerance ? scale : undefined;
      }
 
      function communityTimeScale(duration, community) {
@@ -2932,7 +2935,10 @@
              !Number.isInteger(data.tvdb_id) || data.tvdb_id <= 0 ||
              !Number.isFinite(data.group_duration_ms) || data.group_duration_ms <= 0) return;
          const duration = durationMs / 1000;
-         const scale = segmentTimeScale(duration, data.group_duration_ms / 1000);
+         const releaseDuration = data.group_duration_ms / 1000;
+         const tolerance = Math.max(CREDIT_RUNTIME_TOLERANCE,
+             Math.min(MAX_RELEASE_RUNTIME_TOLERANCE, releaseDuration * RELEASE_RUNTIME_TOLERANCE_RATIO));
+         const scale = segmentTimeScale(duration, releaseDuration, tolerance);
          if (scale === undefined) return;
          const result = {};
          for (const [type, name] of [['intro', 'intro'], ['outro', 'credits']]) {
@@ -3005,6 +3011,7 @@
              endpoint.search = query;
              const response = await fetch(endpoint, {
                  signal: AbortSignal.any([signal, AbortSignal.timeout(PLAYER_API_TIMEOUT_MS)]),
+                 cache: isTvApp ? 'no-store' : 'default',
                  headers: { Accept: 'application/json' }
              });
              checkSiteVerification(response, endpoint.href);
@@ -3244,6 +3251,7 @@
      async function fetchEpisodePage(url, signal) {
          const response = await fetch(url, {
              signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+             cache: isTvApp ? 'no-store' : 'default',
              headers: { Accept: 'text/html' }
          });
          checkSiteVerification(response, url);
@@ -3266,16 +3274,23 @@
      }
 
      async function retrySiteVerification(prepare, signal, onCheck, onRetry) {
-         try {
-             return await prepare();
-         } catch (error) {
-             if (!(error instanceof SiteVerificationRequired) || signal.aborted) throw error;
-             onCheck();
-             if (typeof tvVerifySite === 'function') await tvVerifySite(error.url, signal);
-             signal.throwIfAborted();
+         const checked = new Set();
+         while (true) {
+             try {
+                 return await prepare();
+             } catch (error) {
+                 if (!(error instanceof SiteVerificationRequired) || signal.aborted ||
+                     typeof tvVerifySite !== 'function' || checked.size >= MAX_SITE_VERIFICATION_CHECKS) throw error;
+                 const target = new URL(error.url, location.href);
+                 const resource = target.origin + target.pathname;
+                 if (checked.has(resource)) throw error;
+                 checked.add(resource);
+                 onCheck();
+                 await tvVerifySite(target.href, signal);
+                 signal.throwIfAborted();
+                 onRetry();
+             }
          }
-         onRetry();
-         return prepare();
      }
 
      async function tvSeriesPlaybackUrl(url, info, signal) {
@@ -3530,7 +3545,6 @@
          }
          let verificationPending = false;
          function showVerificationStatus() {
-             if (verificationPending) return;
              verificationPending = true;
              tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.verification, true);
          }
@@ -3552,14 +3566,16 @@
              if (!canSwitch()) return;
              if (pending) await waitForPreloadedPlayback(pending, request.signal);
              if (!canSwitch()) return;
-             const selected = pending?.unavailable || warm?.unavailable ?
-                 frames.find(frame => frame !== episode.selected) || episode.selected : episode.selected;
-             const warmFrameReady = isTvApp && pending?.frameReady === true && pending.frame?.isConnected;
+             const alternate = source?.serverIndex === undefined ?
+                 frames.find(frame => frame.url.href !== episode.selected.url.href) : undefined;
+             const selected = alternate && (pending?.unavailable || warm?.unavailable) ? alternate : episode.selected;
+             const stagedFrame = selected === episode.selected ? pending?.frame || warm?.frame : undefined;
+             const warmFrameReady = isTvApp && pending?.frameReady === true &&
+                 pending.frame === stagedFrame && stagedFrame?.isConnected;
              if (isTvApp && !warmFrameReady && !warmStartup) tvPlaybackTransition.show(wrapper);
-             const media = mediaIdentity(page, actual, selected.url);
-             function showEpisodePlayer() {
-                 const frame = loadPlayerFrame(wrapper, selected, media, pending?.frame || warm?.frame, actual);
-                 showApiServerOptions(frames, selected);
+             function showEpisodePlayer(server = selected, staged = stagedFrame) {
+                 const frame = loadPlayerFrame(wrapper, server, mediaIdentity(page, actual, server.url), staged, actual);
+                 showApiServerOptions(frames, server);
                  if (pending) clearEpisodePreload(pending);
                  return frame;
              }
@@ -3577,7 +3593,14 @@
                      launch.playbackEpisode = { ...episode, selected };
                      launch.playedFrame = warmFrameReady || replay ? frame : undefined;
                      if (warmFrameReady) tvPlaybackTransition.reveal(wrapper);
-                     else waitForTvPlayback(launch, frame, metadata, retryTvPlayback, replay);
+                     else waitForTvPlayback(launch, frame, metadata, retryTvPlayback, replay,
+                         selected === episode.selected && alternate && tryAlternateServer);
+                     function tryAlternateServer() {
+                         launch.playbackEpisode = { ...episode, selected: alternate };
+                         const fallbackFrame = showEpisodePlayer(alternate, null);
+                         waitForTvPlayback(launch, fallbackFrame, metadata, retryTvPlayback);
+                         refreshEpisodeNavigation();
+                     }
                  }
                  refreshEpisodeNavigation();
                  return;
@@ -3612,7 +3635,7 @@
          }
      }
 
-     function waitForTvPlayback(launch, frame, metadata, retry, replay = false) {
+     function waitForTvPlayback(launch, frame, metadata, retry, replay = false, tryAlternateServer) {
          launch.waitingVideo = { frame, fail, replay };
          tvPlaybackTransition.setStatus(launch.wrapper, TV_PLAYBACK_STATUS.connecting);
          tvPlaybackTransition.waitForFrame(launch.wrapper, fail);
@@ -3625,6 +3648,7 @@
              launch.waitingVideo = undefined;
              frame.remove();
              if (replay) retry();
+             else if (tryAlternateServer) tryAlternateServer();
              else tvPlaybackTransition.fail(launch.wrapper, metadata, retry, message);
          }
      }
@@ -3696,8 +3720,10 @@
 
      function onEmbeddedEpisodeNavigation(event) {
          if (!EMBED_ORIGINS.includes(event.origin) || event.data?.type !== EPISODE_MESSAGE) return;
+         const { durationMs } = event.data;
          const warm = [...tvPlayerWarmups.values()].find(candidate => candidate.frame?.contentWindow === event.source);
          if (warm?.frame?.isConnected && event.source === warm.frame.contentWindow && new URL(warm.frame.src).origin === event.origin) {
+             rememberFrameRuntime(warm.frame, durationMs);
              if (event.data.videoUnavailable === true) {
                  warm.unavailable = true;
                  warm.frame.remove();
@@ -3712,6 +3738,7 @@
          const staged = pending?.frame;
          if (!mobilePlayer?.closing && staged?.isConnected && event.source === staged.contentWindow &&
              new URL(staged.src).origin === event.origin) {
+             rememberFrameRuntime(staged, durationMs);
              if (isTvApp && event.data.videoUnavailable === true) {
                  pending.unavailable = true;
                  pending.frame = undefined;
@@ -3748,9 +3775,7 @@
              showTvEpisodes(iframe, event.origin);
              return;
          }
-         const durationMs = event.data.durationMs;
-         if (Number.isInteger(durationMs) && durationMs > 0 && durationMs <= MAX_EPISODE_DURATION_MS && !frameRuntime.has(iframe)) {
-             frameRuntime.set(iframe, durationMs);
+         if (rememberFrameRuntime(iframe, durationMs)) {
              refreshEpisodeNavigation();
              return;
          }
@@ -3779,6 +3804,13 @@
          else if (fullscreen === false && document.fullscreenElement === wrapper) {
              document.exitFullscreen().catch(error => console.debug('RidoMovie could not exit fullscreen', error));
          }
+     }
+
+     function rememberFrameRuntime(frame, durationMs) {
+         if (!Number.isInteger(durationMs) || durationMs <= 0 || durationMs > MAX_EPISODE_DURATION_MS ||
+             frameRuntime.has(frame)) return false;
+         frameRuntime.set(frame, durationMs);
+         return true;
      }
 
      function showTvEpisodes(frame, origin) {

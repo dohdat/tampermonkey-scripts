@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.72
+ // @version      5.81
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -951,6 +951,8 @@
      const TV_WARM_COVER_DELAY_MS = 650;
      const TV_FOCUS_WARMUP_MS = 400;
      const TV_FOCUS_WARMUP_TIMEOUT_MS = 25_000;
+     const TV_PLAYBACK_LOOKUP_LIMIT = 24;
+     const TV_PLAYBACK_LOOKUP_MS = 5 * 60_000;
      const NEXT_EPISODE_HANDOFF_MS = 5000;
      const PRELOADED_FRAME_CLASS = 'tm-rido-preloaded-frame';
      const AUTO_SEGMENT_DELAY_SECONDS = 3;
@@ -1034,6 +1036,8 @@
      let playerOrientation;
      let episodePreload;
      const tvPlayerWarmups = new Map();
+     const tvSeriesStarts = new Map();
+     const tvPreferredServers = new Map();
      const frameMedia = new WeakMap();
      const frameRuntime = new WeakMap();
      const frameWatch = new WeakMap();
@@ -3318,11 +3322,27 @@
          }
      }
 
+     function readTvPlaybackLookup(cache, info) {
+         const id = key(info);
+         const entry = cache.get(id);
+         if (entry?.expires > Date.now()) return entry.value;
+         cache.delete(id);
+     }
+
+     function rememberTvPlaybackLookup(cache, info, value) {
+         const id = key(info);
+         cache.delete(id);
+         cache.set(id, { value, expires: Date.now() + TV_PLAYBACK_LOOKUP_MS });
+         if (cache.size > TV_PLAYBACK_LOOKUP_LIMIT) cache.delete(cache.keys().next().value);
+     }
+
      async function tvSeriesPlaybackUrl(url, info, signal) {
          const saved = read(HK).find(item => item && key(item) === key(info));
          const resume = typeof saved?.url === 'string' ? siteUrl(saved.url) : null;
          const watched = resume && parse(resume.pathname);
          if (watched?.episode && watched.slug === info.slug) return resume.href;
+         const cached = readTvPlaybackLookup(tvSeriesStarts, info);
+         if (cached) return new URL(cached, location.origin).href;
 
          const { page, pageUrl } = await fetchEpisodePage(url, signal);
          let first;
@@ -3338,9 +3358,13 @@
          if (Number.isFinite(firstSeason) && (!first || firstSeason < first.episode.season)) {
              const target = { ...info, season: firstSeason, episode: 1 };
              const listed = await loadSeasonInFrame(pageUrl.href, target, signal);
-             if (listed) return listed.url.href;
+             if (listed) first = listed;
          }
-         if (first) return first.url.href;
+         if (first) {
+             signal.throwIfAborted();
+             if (!first.url.search && !first.url.hash) rememberTvPlaybackLookup(tvSeriesStarts, info, first.url.pathname);
+             return first.url.href;
+         }
          throw new Error('No playable episode listed');
      }
 
@@ -3349,8 +3373,11 @@
          onPageReady?.();
          const frames = await loadEpisodeFrames(page, pageUrl, signal);
          const currentOrigin = currentFrame && new URL(currentFrame.src).origin;
+         const preferred = isTvApp && source?.serverIndex === undefined && readTvPlaybackLookup(tvPreferredServers, actual);
          const selected = source?.serverIndex === undefined ?
-             frames.find(({ url }) => url.origin === currentOrigin) || frames[0] :
+             frames.find(({ url }) => url.origin === currentOrigin) ||
+                 (preferred && frames.find(({ url, serverIndex }) => url.origin === preferred.origin && serverIndex === preferred.serverIndex)) ||
+                 frames[0] :
              frames.find(frame => frame.serverIndex === source.serverIndex);
          if (!selected || (!mobile && !$('#video-ui-container .player-nav', page))) throw new Error('Episode player markup missing');
          return { page, pageUrl, actual, frames, selected };
@@ -3536,7 +3563,11 @@
              playerWrapper() === wrapper && activePlayerFrame(wrapper) === currentFrame;
          let playbackUrl = url;
          function retryTvPlayback() {
-             switchEpisode(playbackUrl);
+             const info = fromLink(url);
+             if (info?.type === 'tv' && !info.episode) {
+                 tvSeriesStarts.delete(key(info));
+                 switchEpisode(url);
+             } else switchEpisode(playbackUrl);
          }
          function showServerStatus() {
              tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.server);
@@ -3670,6 +3701,8 @@
 
          function fail(message) {
              if (mobilePlayer !== launch || launch.closing || launch.waitingVideo?.frame !== frame) return;
+             const episode = launch.playbackEpisode;
+             if (episode) tvPreferredServers.delete(key(episode.actual));
              launch.waitingVideo = undefined;
              frame.remove();
              if (replay) retry();
@@ -3680,6 +3713,9 @@
 
      function revealTvPlayback(frame) {
          if (mobilePlayer?.closing || mobilePlayer?.waitingVideo?.frame !== frame) return;
+         const episode = mobilePlayer.playbackEpisode;
+         if (episode) rememberTvPlaybackLookup(tvPreferredServers, episode.actual,
+             { origin: episode.selected.url.origin, serverIndex: episode.selected.serverIndex });
          mobilePlayer.waitingVideo = undefined;
          mobilePlayer.playedFrame = frame;
          tvPlaybackTransition.reveal(mobilePlayer.wrapper);
@@ -4213,7 +4249,7 @@
          if (link instanceof HTMLAnchorElement) requestResumePlayback(link.pathname);
      }
 
-     function card(item, type) {
+     function card(item, type, prioritizeArtwork = false) {
          const movie = (item.type || 'tv') === 'movie';
          const name = isTvApp && type === 'history' && !movie ? tvPlaybackDetails(item).title
              : (type === 'favorite' ? item.title : item.show) || slugTitle(item.slug);
@@ -4223,8 +4259,8 @@
          const link = document.createElement('a');
          link.className = 'episode-card tm-card';
          link.href = item.url;
+         link.dataset.testSkedpal = type === 'history' ? 'rido-history-resume' : 'rido-favorite-open';
          if (type === 'history') {
-             link.dataset.testSkedpal = 'rido-history-resume';
              link.onclick = onContinueWatchingClick;
          }
 
@@ -4233,7 +4269,8 @@
          const img = document.createElement('img');
          img.src = item.poster || '';
          img.alt = name;
-         img.loading = 'lazy';
+         img.loading = prioritizeArtwork ? 'eager' : 'lazy';
+         if (prioritizeArtwork) img.fetchPriority = 'high';
          img.width = 120;
          img.height = 72;
          img.onerror = () => { img.style.display = 'none'; };
@@ -4244,28 +4281,36 @@
          const heading = document.createElement('h4');
          heading.className = 'episode-series-title tm-title';
          heading.textContent = name;
+         info.append(heading);
 
-         const meta = document.createElement('div');
-         meta.className = 'episode-meta tm-meta';
-         meta.textContent = type === 'favorite'
-             ? `♥ Favorite ${movie ? 'Movie' : 'TV Series'}`
-             : movie ? 'Movie' : `Episode ${item.episode}, Season ${item.season}`;
-         if (isTvApp && type === 'history' && validWatchDuration(item.duration) &&
-             Number.isFinite(item.position) && item.position >= 1) {
-             const elapsed = Math.min(item.position, item.duration);
-             const remaining = Math.ceil((item.duration - elapsed) / 60);
-             const progress = document.createElement('progress');
-             progress.className = 'rido-tv-resume-progress';
-             progress.dataset.testSkedpal = 'rido-tv-resume-progress';
-             progress.max = item.duration;
-             progress.value = elapsed;
-             progress.setAttribute('aria-label', 'Playback progress');
-             progress.setAttribute('aria-valuetext', remaining + ' min left');
-             thumb.append(progress);
-             meta.dataset.testSkedpal = 'rido-tv-resume-metadata';
-             meta.textContent += ' · ' + remaining + ' min left';
+         if (!isTvApp || type !== 'favorite' || movie) {
+             const meta = document.createElement('div');
+             meta.className = 'episode-meta tm-meta';
+             meta.textContent = type === 'favorite'
+                 ? `♥ Favorite ${movie ? 'Movie' : 'TV Series'}`
+                 : movie ? 'Movie' : `Episode ${item.episode}, Season ${item.season}`;
+             if (isTvApp && type === 'history' && validWatchDuration(item.duration) &&
+                 Number.isFinite(item.position) && item.position >= 1) {
+                 const elapsed = Math.min(item.position, item.duration);
+                 const remaining = Math.ceil((item.duration - elapsed) / 60);
+                 const progress = document.createElement('progress');
+                 progress.className = 'rido-tv-resume-progress';
+                 progress.dataset.testSkedpal = 'rido-tv-resume-progress';
+                 progress.max = item.duration;
+                 progress.value = elapsed;
+                 progress.setAttribute('aria-label', 'Playback progress');
+                 progress.setAttribute('aria-valuetext', remaining + ' min left');
+                 thumb.append(progress);
+                 meta.dataset.testSkedpal = 'rido-tv-resume-metadata';
+                 meta.textContent += ' · ' + remaining + ' min left';
+             }
+             info.append(meta);
          }
-         info.append(heading, meta);
+         if (isTvApp) {
+             const hint = createTvHoldHint('rido-tv-saved-hold-hint', 'Hold OK to remove');
+             link.setAttribute('aria-description', hint.textContent);
+             thumb.append(hint);
+         }
 
          if (type === 'history' && !movie && item.title) {
              const episode = document.createElement('div');
@@ -4274,23 +4319,32 @@
              info.append(episode);
          }
 
-         const del = document.createElement('button');
-         del.className = 'tm-remove';
-         del.type = 'button';
-         del.textContent = '×';
-         del.title = `Remove ${name}`;
-         del.setAttribute('aria-label', del.title);
-         del.dataset.testSkedpal = 'rido-remove-' + type;
-         del.onclick = function onRemove(event) {
-             event.preventDefault();
-             event.stopPropagation();
-             const index = isTvApp ? visibleSavedCards(type).indexOf(link) : -1;
-             remove(item, type);
-             if (isTvApp) focusAfterRemoval(type, index);
-         };
-
          link.append(thumb, info);
-         wrapper.append(link, del);
+         wrapper.append(link);
+         if (isTvApp) {
+             tvSavedCardActions.set(link, async function confirmRemoval() {
+                 const index = visibleSavedCards(type).indexOf(link);
+                 if (await tvConfirmSavedAction('remove', type, name)) {
+                     remove(item, type);
+                     focusAfterRemoval(type, index);
+                 } else if (link.isConnected) link.focus({ preventScroll: true });
+                 else focusAfterRemoval(type, index);
+             });
+         } else {
+             const del = document.createElement('button');
+             del.className = 'tm-remove';
+             del.type = 'button';
+             del.textContent = '×';
+             del.title = `Remove ${name}`;
+             del.setAttribute('aria-label', del.title);
+             del.dataset.testSkedpal = 'rido-remove-' + type;
+             del.onclick = function onRemove(event) {
+                 event.preventDefault();
+                 event.stopPropagation();
+                 remove(item, type);
+             };
+             wrapper.append(del);
+         }
          return wrapper;
      }
 
@@ -4299,43 +4353,6 @@
          if (type === 'history') queueWatchChange({ op: 'clear', at: Date.now() }, true);
          else queueSyncChange(FAVORITE_SYNC_QUEUE, { op: 'clear-favorites', at: Date.now() }, true);
          render();
-     }
-
-     function confirmTvClearList(trigger, type) {
-         if ($('.rido-tv-history-dialog[open]')) return;
-         const dialog = document.createElement('dialog');
-         dialog.className = 'rido-tv-history-dialog';
-         dialog.dataset.testSkedpal = 'rido-tv-history-dialog';
-         dialog.setAttribute('aria-labelledby', 'rido-tv-clear-history-title');
-
-         const heading = document.createElement('h2');
-         heading.id = 'rido-tv-clear-history-title';
-         heading.dataset.testSkedpal = 'rido-tv-clear-history-title';
-         heading.textContent = type === 'history' ? 'Clear Continue Watching?' : 'Clear My Favorites?';
-         const form = document.createElement('form');
-         form.method = 'dialog';
-         form.dataset.testSkedpal = 'rido-tv-clear-history-form';
-         for (const [value, text] of [['cancel', 'Cancel'], ['clear', 'Clear All']]) {
-             const button = document.createElement('button');
-             button.type = 'submit';
-             button.value = value;
-             button.dataset.testSkedpal = 'rido-tv-clear-history-' + value;
-             button.textContent = text;
-             form.append(button);
-         }
-         dialog.append(heading, form);
-         dialog.addEventListener('close', function onClearDialogClose() {
-             dialog.remove();
-             if (dialog.returnValue === 'clear') {
-                 clearList(type);
-                 focusAfterRemoval(type, 0);
-             } else {
-                 trigger.focus({ preventScroll: true });
-             }
-         }, { once: true });
-         document.body.append(dialog);
-         dialog.showModal();
-         form.firstElementChild.focus({ preventScroll: true });
      }
 
      function section(id, name, items, type) {
@@ -4353,9 +4370,15 @@
          clear.type = 'button';
          clear.dataset.testSkedpal = 'rido-clear-' + type;
          clear.textContent = 'Clear All';
-         clear.onclick = function onClear() {
-             if (isTvApp) confirmTvClearList(clear, type);
-             else if (confirm(`Clear all ${type === 'favorite' ? 'favorites' : 'watch history'}?`)) clearList(type);
+         clear.onclick = async function onClear(event) {
+             if (isTvApp) {
+                 if (!isPlayerActivation(event)) return;
+                 const origin = document.activeElement;
+                 if (await tvConfirmSavedAction('clear', type)) {
+                     clearList(type);
+                     focusAfterRemoval(type, 0);
+                 } else (origin?.isConnected ? origin : clear).focus({ preventScroll: true });
+             } else if (confirm(`Clear all ${type === 'favorite' ? 'favorites' : 'watch history'}?`)) clearList(type);
          };
          head.append(h2);
          if (type === 'history' && (isTvApp || typeof GM_setValue === 'function')) {
@@ -4390,7 +4413,7 @@
          } else {
              const grid = document.createElement('div');
              grid.className = 'tm-grid';
-             items.forEach(item => grid.append(card(item, type)));
+             items.forEach((item, index) => grid.append(card(item, type, isTvApp && index === 0 && HOME.test(location.pathname))));
              root.append(grid);
          }
          return root;

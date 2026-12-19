@@ -14,7 +14,9 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
     const bridge = { postMessage: data => sent.push(JSON.parse(data)) };
     const nativeBridge = { postMessage: data => sent.push(JSON.parse(data)) };
     const checkBridge = { postMessage: data => sent.push(JSON.parse(data)) };
+    const confirmationBridge = { postMessage: data => sent.push(JSON.parse(data)) };
     const window = { ridoTvIntro: bridge, ridoTvNativeMovie: nativeBridge, ridoTvSiteVerification: checkBridge,
+        ridoTvConfirmation: confirmationBridge,
         addEventListener(type, callback) { handlers.set('window:' + type, callback); } };
     window.parent = window;
     const document = {
@@ -29,7 +31,7 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
         window, document, location: { origin, href: origin + '/' }, URL, AbortController, MouseEvent: class {},
         MutationObserver: options.MutationObserver,
         tvWatchCapability: 'mock-native-capability',
-        tvFavoriteCardFor: options.tvFavoriteCardFor,
+        tvFavoriteCardFor: options.tvFavoriteCardFor, tvCatalogFavoriteHoldAction: options.tvCatalogFavoriteHoldAction,
         getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }),
         matchMedia: () => ({ matches: options.reducedMotion ?? false }),
         requestAnimationFrame(callback) { frames.set(++nextFrame, callback); return nextFrame; },
@@ -37,10 +39,12 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
         setTimeout(callback, delay) { timers.set(callback, delay); return callback; },
         clearTimeout(callback) { timers.delete(callback); }
     };
-    const { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, tvVerifySite } = vm.runInNewContext(
-        `${source}\n({ request: GM_xmlhttpRequest, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, tvVerifySite })`, context);
+    const { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, tvVerifySite, tvSavedCardActions, tvConfirmSavedAction } =
+        vm.runInNewContext(`${source}\n({ request: GM_xmlhttpRequest, tvActivatedClick, tvPlaybackTransition, tvNativeMovie,
+            tvVerifySite, tvSavedCardActions, tvConfirmSavedAction })`, context);
     return { request, tvActivatedClick, tvPlaybackTransition, tvNativeMovie, tvVerifySite, checkBridge,
-        nativeBridge, sent, bridge, handlers, document, window, timers, frames };
+        nativeBridge, sent, bridge, handlers, document, window, timers, frames, tvSavedCardActions,
+        confirmationBridge, tvConfirmSavedAction };
 }
 
 test('native movie bridge routes playback updates to their session and drops updates after cancellation', () => {
@@ -496,6 +500,102 @@ test('Center activates the embedded player buttons even when the WebView skips t
     document.activeElement = next;
     handlers.get('keydown')({ key: 'Enter', isTrusted: true, preventDefault() {}, stopImmediatePropagation() {} });
     assert.equal(clicked, true);
+});
+
+test('saved and catalog cards open on a short OK press and confirm a held press on release', () => {
+    const actions = [];
+    const catalogHint = { ...element(), textContent: 'Hold OK to add' };
+    const catalog = { closest: () => catalog, dispatchEvent() { actions.push('open catalog'); } };
+    const { handlers, document, timers, tvSavedCardActions } = setup(undefined, {
+        tvCatalogFavoriteHoldAction: card => card === catalog ? { hint: catalogHint, onHold: () => actions.push('confirm catalog') } : undefined
+    });
+    const release = () => handlers.get('keyup')({ key: 'Enter', isTrusted: true,
+        preventDefault() {}, stopImmediatePropagation() {} });
+    for (const shelf of ['history', 'favorite', 'catalog']) {
+        const hint = shelf === 'catalog' ? catalogHint : { ...element(), textContent: 'Hold OK to remove' };
+        const label = hint.textContent;
+        const saved = { closest: () => saved, querySelector: () => hint, dispatchEvent() { actions.push(`open ${shelf}`); } };
+        const card = shelf === 'catalog' ? catalog : saved;
+        if (card === saved) tvSavedCardActions.set(card, () => actions.push(`confirm ${shelf}`));
+        document.activeElement = card;
+        assert.equal(remotePress(handlers, 'Enter'), true);
+        assert.equal(hint.dataset.ridoTvHoldProgress, 'holding');
+        const start = actions.length;
+        release();
+        assert.deepEqual(actions.slice(start), [`open ${shelf}`]);
+        assert.equal(timers.size, 0);
+        assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
+
+        assert.equal(remotePress(handlers, 'Enter'), true);
+        if (shelf === 'history') timers.keys().next().value();
+        else assert.equal(remotePress(handlers, 'Enter'), true);
+        assert.equal(hint.dataset.ridoTvHoldProgress, 'complete');
+        assert.equal(hint.textContent, label);
+        assert.deepEqual(actions.slice(start), [`open ${shelf}`]);
+        release();
+        assert.equal(timers.size, 0);
+        assert.deepEqual(actions.slice(start), [`open ${shelf}`, `confirm ${shelf}`]);
+        assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
+
+        assert.equal(remotePress(handlers, 'Enter'), true);
+        handlers.get('window:blur')();
+        assert.equal(timers.size, 0);
+        assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
+        release();
+        assert.deepEqual(actions.slice(start), [`open ${shelf}`, `confirm ${shelf}`]);
+
+        assert.equal(remotePress(handlers, 'Enter'), true);
+        handlers.get('focusin')({ target: {} });
+        timers.keys().next().value();
+        assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
+        release();
+        assert.deepEqual(actions.slice(start), [`open ${shelf}`, `confirm ${shelf}`]);
+    }
+});
+
+test('saved-title confirmations apply only the matching native result', async () => {
+    const { tvConfirmSavedAction, sent, confirmationBridge } = setup();
+    const first = tvConfirmSavedAction('remove', 'history', 'The Dragon Prince');
+    assert.deepEqual(sent[0], { id: 1, capability: 'mock-native-capability', action: 'remove',
+        shelf: 'history', name: 'The Dragon Prince' });
+    assert.equal(await tvConfirmSavedAction('clear', 'favorite'), false);
+    confirmationBridge.onmessage({ data: '{"id":2,"confirmed":true}' });
+    confirmationBridge.onmessage({ data: '{"id":1,"confirmed":false}' });
+    assert.equal(await first, false);
+    const second = tvConfirmSavedAction('add', 'favorite', 'The Dragon Prince');
+    assert.equal(sent[1].action, 'add');
+    confirmationBridge.onmessage({ data: '{"id":1,"confirmed":false}' });
+    confirmationBridge.onmessage({ data: '{"id":2,"confirmed":true}' });
+    assert.equal(await second, true);
+});
+
+test('Menu opens Clear All on release when focus is in the Home favorites row', () => {
+    const { handlers, document } = setup();
+    const actions = [];
+    const clear = {
+        closest: () => null, matches: () => false,
+        getBoundingClientRect: () => ({ width: 100, height: 32 }),
+        dispatchEvent: () => actions.push('clear favorites')
+    };
+    const release = (key, isTrusted = true) => handlers.get('keyup')({ key, type: 'keyup', isTrusted,
+        preventDefault() {}, stopImmediatePropagation() {} });
+    document.activeElement = { closest: () => null };
+    assert.equal(remotePress(handlers, 'F10'), false);
+    release('F10');
+    assert.deepEqual(actions, []);
+
+    const shelf = { querySelector: () => clear };
+    document.activeElement = { closest: selector => selector.endsWith(' #tm-favorites') ? shelf : null };
+    assert.equal(remotePress(handlers, 'F10'), true);
+    assert.equal(remotePress(handlers, 'F10', true), true);
+    release('F10', false);
+    assert.deepEqual(actions, []);
+    release('F10');
+    assert.deepEqual(actions, ['clear favorites']);
+
+    document.querySelector = selector => selector === 'dialog[open]' ? {} : null;
+    release('F10');
+    assert.deepEqual(actions, ['clear favorites']);
 });
 
 test('remote focus uses the player dialog while search remains open underneath it', () => {
@@ -1122,26 +1222,76 @@ test('Down uses the closest visible row and scrolls instantly with reduced motio
     assert.equal(cards[2].scrollBehavior, 'instant');
 });
 
+test('Home moves vertically between saved rows and Right from the last visible favorite reaches Clear All', () => {
+    const { cards: [history, firstFavorite, secondFavorite, hiddenFavorite], document, grid, press } =
+        catalogGrid([[160, 20], [160, 200], [275, 200], [390, 200, true]], { reducedMotion: true });
+    const main = grid.closest('.rido-tv-main');
+    const historyClear = { focus() { document.activeElement = this; }, matches: () => true,
+        closest: () => null, scrollIntoView() {} };
+    const favoritesClear = { ...historyClear, matches: selector => selector === '.tm-clear' || selector === 'a[href], button, input, select, textarea, iframe, [tabindex]',
+        getBoundingClientRect: () => ({ width: 100, height: 32 }) };
+    function row(cards, top, clear, favorites = false) {
+        const shelf = { querySelector: () => clear, querySelectorAll: () => cards };
+        function savedShelf(selector) {
+            if (selector === ':is(#tm-history, #tm-favorites)') return shelf;
+            if (selector.endsWith(' #tm-favorites')) return favorites ? shelf : null;
+            if (selector === '.rido-tv-main') return main;
+        }
+        if (favorites) clear.closest = selector => savedShelf(selector) || (selector.startsWith('a[href], button') ? clear : null);
+        const group = { ...grid, dataset: {}, matches: () => false, querySelectorAll: () => cards,
+            getBoundingClientRect: () => ({ left: 160, right: 480, top, bottom: top + 120, width: 320, height: 120 }) };
+        for (const card of cards) {
+            const closest = card.closest, matches = card.matches;
+            card.matches = selector => selector === '.tm-card' || matches(selector);
+            card.closest = selector => {
+                if (savedShelf(selector)) return savedShelf(selector);
+                if (selector.startsWith('[data-rido-tv-row]')) return group;
+                return closest(selector);
+            };
+        }
+        return group;
+    }
+    const groups = [row([history], 20, historyClear), row([firstFavorite, secondFavorite, hiddenFavorite], 200, favoritesClear, true)];
+    main.querySelectorAll = () => groups;
+    document.activeElement = secondFavorite;
+    assert.equal(press('ArrowUp'), true);
+    assert.equal(document.activeElement, history);
+    assert.equal(press('ArrowDown'), true);
+    assert.equal(document.activeElement, firstFavorite);
+    assert.equal(press('ArrowDown'), true);
+    assert.equal(document.activeElement, firstFavorite);
+    assert.equal(press('ArrowRight'), true);
+    assert.equal(document.activeElement, secondFavorite);
+    assert.equal(press('ArrowRight'), true);
+    assert.equal(document.activeElement, favoritesClear);
+    assert.equal(press('ArrowLeft'), true);
+    assert.equal(document.activeElement, secondFavorite);
+    assert.equal(press('ArrowUp'), true);
+    assert.equal(document.activeElement, history);
+    assert.equal(press('ArrowUp'), true);
+    assert.equal(document.activeElement, historyClear);
+});
+
 function checkSavedShelfActions(id) {
     const { handlers, document } = setup();
     const pressed = [];
     let scrollCalls = 0;
+    const main = {};
     const heading = {
-        matches: selector => selector === '[data-rido-tv-favorites-open] #tm-favorites' && id === 'tm-favorites',
         querySelector: selector => selector.startsWith('.tm-clear:not(') ? clear : null,
-        querySelectorAll: selector => selector === '.tm-card' ? [card] : [remove]
+        querySelectorAll: selector => selector === '.tm-card' ? [card] : []
     };
-    const tile = { querySelector: selector => selector === '.tm-card' ? card : remove };
     function target(css) {
         return {
+            isConnected: true,
             matches(selector) {
                 if (selector.startsWith('.rido-tv-main[data-rido-tv-page="home"]')) return css === '.tm-clear';
                 return selector === css || (css !== '.tm-card' && selector.includes('#' + id)) ||
                     selector.startsWith('a[href], button');
             },
             closest(selector) {
+                if (selector === '.rido-tv-main' && css === '.tm-card') return main;
                 if (selector === ':is(#tm-history, #tm-favorites)') return heading;
-                if (selector === '.tm-item') return css === '.tm-clear' ? null : tile;
                 return selector.startsWith('a[href], button') ? this : null;
             },
             getBoundingClientRect: () => ({ width: 100, height: 32 }),
@@ -1151,12 +1301,17 @@ function checkSavedShelfActions(id) {
         };
     }
     const card = target('.tm-card');
-    const remove = target('.tm-remove');
     const clear = target('.tm-clear');
+    const home = target('home');
+    const movies = target('movies');
+    const rail = {
+        querySelector: selector => selector === '[aria-current="page"]' ? home : null,
+        querySelectorAll: () => [home, movies],
+        contains: element => element === home || element === movies
+    };
+    const query = document.querySelector.bind(document);
+    document.querySelector = selector => selector === '.rido-tv-rail' ? rail : query(selector);
     document.activeElement = card;
-    assert.equal(remotePress(handlers, 'ArrowUp'), true);
-    assert.equal(document.activeElement, remove);
-    assert.equal(remotePress(handlers, 'Enter'), true);
     assert.equal(remotePress(handlers, 'ArrowUp'), true);
     assert.equal(document.activeElement, clear);
     const beforeEdge = scrollCalls;
@@ -1165,15 +1320,28 @@ function checkSavedShelfActions(id) {
     assert.equal(document.activeElement, clear);
     assert.equal(scrollCalls, beforeEdge);
     assert.equal(remotePress(handlers, 'Enter'), true);
-    assert.deepEqual(pressed, ['.tm-remove', '.tm-clear']);
+    assert.deepEqual(pressed, ['.tm-clear']);
     assert.equal(remotePress(handlers, 'ArrowDown'), true);
     assert.equal(document.activeElement, card);
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
+    assert.equal(remotePress(handlers, 'ArrowLeft'), true);
+    assert.equal(document.activeElement, home);
+    assert.equal(remotePress(handlers, 'ArrowRight'), true);
+    assert.equal(document.activeElement, card);
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
+    assert.equal(remotePress(handlers, 'ArrowLeft'), true);
+    assert.equal(document.activeElement, home);
+    assert.equal(remotePress(handlers, 'ArrowDown'), true);
+    assert.equal(document.activeElement, movies);
+    document.activeElement = clear;
+    assert.equal(remotePress(handlers, 'ArrowLeft'), true);
+    assert.equal(document.activeElement, home);
 }
 
-test('Continue Watching remote focus reaches and activates Remove and Clear All', () => {
+test('Continue Watching remote focus can activate Clear All and return to Home', () => {
     checkSavedShelfActions('tm-history');
 });
 
-test('My Favorites remote focus reaches and activates Remove and Clear All', () => {
+test('My Favorites remote focus can activate Clear All and return to Home', () => {
     checkSavedShelfActions('tm-favorites');
 });

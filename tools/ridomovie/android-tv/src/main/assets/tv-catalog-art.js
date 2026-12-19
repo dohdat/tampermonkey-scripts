@@ -3,14 +3,16 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
     const featuredLimit = 9;
     const homeUrl = '/home-rd1';
     const featuredPageLimit = 512_000;
-    const artworkPending = 'data-rido-tv-artwork-pending';
+    const maxArtworkLoads = 2;
     const artworkVariant = {
         'poster-list': 'poster-detail',
         'backdrop-episode': 'backdrop-player-mobile'
     };
     const upgrades = new WeakMap();
+    const queuedArtwork = new Set();
+    const loadingArtwork = new Map();
     const nearbyArtwork = typeof IntersectionObserver === 'function'
-        ? new IntersectionObserver(onArtworkNearViewport, { rootMargin: '220px 160px' })
+        ? new IntersectionObserver(onArtworkNearViewport)
         : null;
 
     function higherArtwork(source, landscape) {
@@ -38,30 +40,50 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         const variant = higherArtwork(source, landscape);
         if (!variant) return;
         upgrades.set(image, variant);
-        image.loading = 'lazy';
+        if (image.fetchPriority !== 'high') image.loading = 'lazy';
         image.decoding = 'async';
         image.dataset.testSkedpal ||= 'rido-tv-catalog-artwork';
-        image.setAttribute(artworkPending, '');
         if (nearbyArtwork) nearbyArtwork.observe(image);
-        else applyArtwork(image, variant, variant.improved);
-    }
-
-    function applyArtwork(image, variant, source) {
-        variant.requested = source;
-        if (image.hasAttribute('data-src')) image.setAttribute('data-src', source);
-        image.src = source;
-        showLoadedArtwork(image, variant);
-    }
-
-    function showLoadedArtwork(image, variant) {
-        if (image.complete && image.naturalWidth && image.currentSrc === variant.requested) {
-            image.removeAttribute(artworkPending);
+        else {
+            queuedArtwork.add(image);
+            pumpArtwork();
         }
     }
 
-    function onArtworkLoad({ target: image }) {
-        const variant = upgrades.get(image);
-        if (variant) showLoadedArtwork(image, variant);
+    async function loadArtwork(image, variant) {
+        const candidate = document.createElement('img');
+        loadingArtwork.set(image, candidate);
+        if (typeof candidate.decode !== 'function') return;
+        if (!image.complete && image.getAttribute('src') && typeof image.decode === 'function') {
+            try { await image.decode(); } catch { /* The upgrade can supply missing artwork. */ }
+        }
+        for (const source of [variant.improved, variant.fallback].filter(Boolean)) {
+            if (events.signal.aborted || !image.isConnected) return;
+            try {
+                candidate.src = source;
+                await candidate.decode();
+                const original = safeSiteUrl(image.getAttribute('data-src') || image.getAttribute('src'));
+                if (!events.signal.aborted && image.isConnected && original?.href === variant.original) {
+                    if (image.hasAttribute('data-src')) image.setAttribute('data-src', source);
+                    image.src = source;
+                }
+                return;
+            } catch { /* Keep the original artwork if the upgrade is unavailable. */ }
+        }
+    }
+
+    function pumpArtwork() {
+        if (events.signal.aborted) return;
+        while (queuedArtwork.size && loadingArtwork.size < maxArtworkLoads) {
+            const image = queuedArtwork.values().next().value;
+            queuedArtwork.delete(image);
+            const variant = upgrades.get(image);
+            if (!variant || !image.isConnected) continue;
+            void loadArtwork(image, variant).finally(() => {
+                loadingArtwork.delete(image);
+                pumpArtwork();
+            });
+        }
     }
 
     function onArtworkNearViewport(entries, observer) {
@@ -70,27 +92,12 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
             if (!target.isConnected) {
                 observer.unobserve(target);
                 upgrades.delete(target);
-                target.removeAttribute(artworkPending);
             } else if (isIntersecting) {
                 observer.unobserve(target);
-                const variant = upgrades.get(target);
-                if (variant) applyArtwork(target, variant, variant.improved);
+                queuedArtwork.add(target);
             }
         }
-    }
-
-    function onArtworkError(event) {
-        const image = event.target;
-        const variant = upgrades.get(image);
-        if (!variant || image.src !== variant.requested) return;
-        if (variant.requested === variant.original) {
-            image.removeAttribute(artworkPending);
-            return;
-        }
-        event.stopImmediatePropagation();
-        const source = variant.fallback || variant.original;
-        variant.fallback = undefined;
-        applyArtwork(image, variant, source);
+        pumpArtwork();
     }
 
     function featuredItem(href, source, title, rating) {
@@ -104,7 +111,8 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
     function featuredTitle(card) {
         const link = card.querySelector(titleLinks);
         const image = card.querySelector('img');
-        return featuredItem(link?.getAttribute('href'), image?.getAttribute('src'),
+        return featuredItem(link?.getAttribute('href'), image?.getAttribute('data-rido-tv-home-art') ||
+            image?.getAttribute('data-src') || image?.getAttribute('src'),
             card.querySelector('.highlight-title')?.textContent.trim() || image?.alt.trim(),
             card.querySelector('.highlight-rating')?.textContent.replace(/IMDb/i, '').trim());
     }
@@ -149,8 +157,7 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
             image.decoding = 'async';
             image.src = item.art.href;
             upgradeArtwork(image);
-            const detail = item.rating ? 'IMDb ' + item.rating : '';
-            link.append(image, create('span', 'feature-title', item.title), create('span', 'feature-meta', detail));
+            link.append(image, create('span', 'feature-title', item.title));
             row.append(link);
         }
         section.append(create('h2', 'section-title', 'Featured'), row);
@@ -189,10 +196,11 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         if (route === 'movies' && /^\/movies(?:-rd\d+)?\/?$/i.test(location.pathname)) loadFeatured(attach);
     }
 
-    document.addEventListener('load', onArtworkLoad, { ...events, capture: true });
-    document.addEventListener('error', onArtworkError, { ...events, capture: true });
     events.signal.addEventListener('abort', function stopArtworkObservation() {
         nearbyArtwork?.disconnect();
+        queuedArtwork.clear();
+        for (const candidate of loadingArtwork.values()) candidate.removeAttribute('src');
+        loadingArtwork.clear();
     }, { once: true });
     return { featuredTitle, higherArtwork, mountFeatured, upgradeArtwork };
 }

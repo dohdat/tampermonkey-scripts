@@ -4,6 +4,15 @@
     <string name="exit_confirmation">Exit RidoMovie?</string>
     <string name="exit_stay">Stay</string>
     <string name="exit_confirm">Exit</string>
+    <string name="confirm_cancel">Cancel</string>
+    <string name="add_saved">Add</string>
+    <string name="add_saved_to_favorites">Add to My Favorites?</string>
+    <string name="add_saved_confirmation">Add %1$s to My Favorites?</string>
+    <string name="remove_saved">Remove</string>
+    <string name="remove_saved_from_shelf">Remove from %1$s?</string>
+    <string name="remove_saved_confirmation">Remove %1$s from %2$s?</string>
+    <string name="clear_saved">Clear All</string>
+    <string name="clear_saved_confirmation">Clear %1$s?</string>
     <string name="player_time_separator">/</string>
     <string name="rido_player_play">Play</string>
     <string name="rido_player_subtitles">Subtitles</string>

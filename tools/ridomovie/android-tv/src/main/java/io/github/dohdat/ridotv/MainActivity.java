@@ -2,7 +2,6 @@ package io.github.dohdat.ridotv;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.os.Bundle;
@@ -58,7 +57,7 @@ public final class MainActivity extends Activity {
     private boolean pageLoading;
     private boolean returningHome;
     private boolean checkingBack;
-    private AlertDialog exitPrompt;
+    private ConfirmationPrompt confirmationPrompt;
     private View fullscreenView;
     private View fullscreenExitCover;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
@@ -131,11 +130,13 @@ public final class MainActivity extends Activity {
         PlayerAudioPreferences audioPreferences = new PlayerAudioPreferences(this, watchSyncBridge.capability());
         nativeMovie = new NativeMoviePlayback(this, root, watchSyncBridge.capability(), audioPreferences);
         siteVerification = new SiteVerificationBridge(root, watchSyncBridge.capability());
+        confirmationPrompt = new ConfirmationPrompt(this, watchSyncBridge.capability(), this::hideSystemBars);
         WebViewCompat.addWebMessageListener(browser, IntroBridge.NAME, WebPolicy.SITE_ORIGINS, introBridge);
         WebViewCompat.addWebMessageListener(browser, WatchSyncBridge.NAME, WebPolicy.SITE_ORIGINS, watchSyncBridge);
         WebViewCompat.addWebMessageListener(browser, NativeMoviePlayback.NAME, WebPolicy.SITE_ORIGINS, nativeMovie);
         WebViewCompat.addWebMessageListener(browser, SiteVerificationBridge.NAME, WebPolicy.SITE_ORIGINS, siteVerification);
         WebViewCompat.addWebMessageListener(browser, PlayerAudioPreferences.NAME, WebPolicy.SCRIPT_ORIGINS, audioPreferences);
+        WebViewCompat.addWebMessageListener(browser, ConfirmationPrompt.NAME, WebPolicy.SITE_ORIGINS, confirmationPrompt);
         WebViewCompat.addWebMessageListener(browser, CatalogTransition.READY_BRIDGE, WebPolicy.SITE_ORIGINS,
                 (view, message, sourceOrigin, isMainFrame, reply) -> {
                     if (message.getType() == WebMessageCompat.TYPE_STRING) {
@@ -208,6 +209,7 @@ public final class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
             if (!WebPolicy.allowsPage(url, true) || !acceptsPageStart(url)) return;
+            confirmationPrompt.dismiss();
             siteVerification.cancel();
             activePageUrl = url;
             pageLoading = true;
@@ -395,11 +397,16 @@ public final class MainActivity extends Activity {
         }
         if (nativePlayback && nativeMovie.handleKey(event)) return true;
         if (browser != null && (errorPanel == null || errorPanel.getParent() == null)) {
-            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) {
-                KeyEvent enter = new KeyEvent(event.getDownTime(), event.getEventTime(), event.getAction(),
-                        KeyEvent.KEYCODE_ENTER, event.getRepeatCount(), event.getMetaState(), event.getDeviceId(),
+            String menuPage = event.getKeyCode() == KeyEvent.KEYCODE_MENU && !nativePlayback && fullscreenView == null
+                    ? browser.getUrl() : null;
+            boolean favoritesMenu = menuPage != null && (WebPolicy.catalogTab(menuPage) == WebPolicy.CatalogTab.HOME
+                    || menuPage.endsWith("#tm-favorites"));
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER || favoritesMenu) {
+                int keyCode = favoritesMenu ? KeyEvent.KEYCODE_F10 : KeyEvent.KEYCODE_ENTER;
+                KeyEvent webKey = new KeyEvent(event.getDownTime(), event.getEventTime(), event.getAction(),
+                        keyCode, event.getRepeatCount(), event.getMetaState(), event.getDeviceId(),
                         event.getScanCode(), event.getFlags(), event.getSource());
-                return super.dispatchKeyEvent(enter);
+                return super.dispatchKeyEvent(webKey);
             }
             String command = switch (event.getKeyCode()) {
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "toggle";
@@ -443,7 +450,7 @@ public final class MainActivity extends Activity {
         browser.evaluateJavascript("(() => { const dialog = document.querySelector("
                 + "'.rido-tv-episodes-dialog[open]') || document.querySelector("
                 + "'.rido-tv-player-dialog[open]') || document.querySelector("
-                + "'.rido-tv-search-dialog[open], .rido-tv-history-dialog[open]');"
+                + "'.rido-tv-search-dialog[open]');"
                 + " if (!dialog) return false;"
                 + " if (dialog.matches('.rido-tv-player-dialog') && "
                 + " !window.dispatchEvent(new Event('rido-tv-playback-back', {cancelable: true}))) return true;"
@@ -479,20 +486,9 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmExit() {
-        if (exitPrompt != null) return;
-        exitPrompt = new AlertDialog.Builder(this)
-                .setTitle(R.string.exit_confirmation)
-                .setNegativeButton(R.string.exit_stay, null)
-                .setPositiveButton(R.string.exit_confirm, (dialog, which) -> {
-                    if (!moveTaskToBack(false)) finish();
-                })
-                .create();
-        exitPrompt.setOnDismissListener(dialog -> {
-            exitPrompt = null;
-            hideSystemBars();
+        confirmationPrompt.show(getString(R.string.exit_confirmation), R.string.exit_stay, R.string.exit_confirm, confirmed -> {
+            if (confirmed && !moveTaskToBack(false)) finish();
         });
-        exitPrompt.show();
-        exitPrompt.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
     }
 
     @Override
@@ -520,11 +516,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (exitPrompt != null) {
-            exitPrompt.setOnDismissListener(null);
-            exitPrompt.dismiss();
-            exitPrompt = null;
-        }
+        if (confirmationPrompt != null) confirmationPrompt.close();
         closeFullscreen();
         clearFullscreenExitCover();
         if (catalogTransition != null) catalogTransition.cancel();
@@ -538,6 +530,7 @@ public final class MainActivity extends Activity {
                 WebViewCompat.removeWebMessageListener(browser, IntroBridge.NAME);
                 WebViewCompat.removeWebMessageListener(browser, WatchSyncBridge.NAME);
                 WebViewCompat.removeWebMessageListener(browser, NativeMoviePlayback.NAME);
+                WebViewCompat.removeWebMessageListener(browser, ConfirmationPrompt.NAME);
                 WebViewCompat.removeWebMessageListener(browser, SiteVerificationBridge.NAME);
                 WebViewCompat.removeWebMessageListener(browser, CatalogTransition.READY_BRIDGE);
             }

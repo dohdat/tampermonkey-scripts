@@ -1,16 +1,4 @@
 
-.rido-tv-history-dialog {
-    box-sizing: border-box;
-    width: min(570px, 75vw);
-    max-height: min(78vh, 400px);
-    padding: 18px 22px;
-    overflow: auto;
-    border: 1px solid rgb(255 255 255 / .14);
-    border-radius: 16px;
-    background: var(--tv-rail-bg);
-    color: var(--tv-text);
-}
-
 .rido-tv-search-dialog {
     position: fixed;
     inset: 0;
@@ -30,10 +18,7 @@
 
 .rido-tv-search-dialog[open] { display: flex; flex-direction: column; }
 .rido-tv-search-header { display: flex; justify-content: space-between; align-items: center; }
-.rido-tv-history-dialog { width: min(480px, 85vw); }
-.rido-tv-history-dialog h2 { margin: 0 0 18px; font-size: 24px; }
-.rido-tv-history-dialog form { display: flex; justify-content: end; gap: 10px; }
-:is(.rido-tv-search-dialog, .rido-tv-history-dialog)::backdrop { background: rgb(8 9 12 / .8); }
+.rido-tv-search-dialog::backdrop { background: rgb(8 9 12 / .8); }
 .rido-tv-search-title { margin: 0; font-size: clamp(24px, 3.2vw, 44px); }
 .rido-tv-search-body {
     display: grid;
@@ -117,9 +102,9 @@
 }
 .rido-tv-search-dialog .rido-tv-search-result-title { margin: 0 0 5px; color: inherit; font-size: 16px; }
 .rido-tv-search-dialog .rido-tv-search-result-meta { color: var(--tv-muted); font-size: 13px; }
+.rido-tv-search-result-meta + .rido-tv-imdb-badge { margin-inline-start: 8px; }
 .rido-tv-search-dialog .rido-tv-search-result:focus { outline-offset: -3px !important; }
 .rido-tv-search-dialog :is(.rido-tv-search-close, .menu-search-box button),
-.rido-tv-history-dialog button,
 .rido-tv-playback-retry {
     min-height: 38px;
     padding: 0 13px;
@@ -130,7 +115,6 @@
     font: inherit;
 }
 .rido-tv-search-dialog :is(.rido-tv-search-close, .rido-tv-search-key):focus,
-.rido-tv-history-dialog button:focus,
 .rido-tv-playback-retry:focus {
     background: var(--tv-text);
     color: var(--tv-bg);
@@ -273,8 +257,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .rido-tv-main[data-rido-tv-favorites-open],
-    :is(.rido-tv-search-dialog, .rido-tv-history-dialog)[open] {
+    .rido-tv-search-dialog[open] {
         animation: rido-tv-fade-in 280ms ease-out;
     }
     .rido-tv-player-dialog[open], .rido-tv-player-dialog[open]::backdrop {

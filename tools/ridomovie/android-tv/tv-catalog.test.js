@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
+const { setImmediate: flush } = require('node:timers/promises');
 const test = require('node:test');
 const vm = require('node:vm');
 
@@ -9,7 +10,7 @@ const homeShelvesSource = readFileSync(require.resolve('./src/main/assets/tv-hom
 const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-home-shelves.js', 'tv-catalog.js']
     .map(name => readFileSync(require.resolve('./src/main/assets/' + name), 'utf8')).join('\n');
 
-function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver, disk = new Map(), appVersion) {
+function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver, disk = new Map(), appVersion, env = {}) {
     const window = { addEventListener() {} };
     window.top = window;
     const attributes = new Set();
@@ -24,10 +25,12 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
         append: element => inserted.push(element)
     };
     let helpers;
-    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRail, makeRailItem, lifecycle });\n})();'), {
-        window, document: { documentElement, hidden: true, createElement: fakeElement, createElementNS: (_, tag) => fakeElement(tag),
-            addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, EventTarget, URL,
-        location: { origin: 'https://ridomovie.to', href: 'https://ridomovie.to' + pathname, pathname, hash: '' },
+    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRail, lifecycle, deferHomeFeedArtwork });\n})();'), {
+        window, document: { documentElement, hidden: env.hidden ?? true, createElement: env.createElement || fakeElement,
+            createElementNS: (_, tag) => fakeElement(tag), querySelector: () => null,
+            addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, AbortSignal, EventTarget, URL,
+        fetch: env.fetch, DOMParser: env.DOMParser, setTimeout: env.setTimeout || setTimeout, clearTimeout,
+        location: new URL(pathname, 'https://ridomovie.to'),
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
         localStorage: { getItem: key => disk.get(key), setItem: (key, value) => disk.set(key, value) },
         MutationObserver: class { observe() {} },
@@ -40,16 +43,19 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
     return { ...helpers, documentElement, handlers, inserted, window };
 }
 
-test('the rail uses distinct decorative icons and keeps each destination label on its control', () => {
-    const { makeRailItem } = catalogHelpers();
+test('the rail shows the main destinations with distinct icons and a current Home tab', () => {
+    const { makeRail } = catalogHelpers();
     const entries = [['search', 'Search'], ['home', 'Home'], ['movies', 'Movies'], ['series', 'TV Shows'],
-        ['channels', 'Channels'], ['list', 'My Favorites']];
+        ['channels', 'Channels']];
+    const controls = makeRail(true).children.filter(item => item.dataset.ridoTvNav);
+    assert.equal(controls.length, entries.length);
     const paths = new Set();
-    for (const [id, label] of entries) {
-        const item = makeRailItem(id === 'search' ? 'button' : 'a', id, label);
+    for (const [index, [id, label]] of entries.entries()) {
+        const item = controls[index];
         const [icon, title] = item.children;
         assert.equal(item.dataset.ridoTvNav, id);
         assert.equal(item.getAttribute('aria-label'), label);
+        assert.equal(item.hasAttribute('aria-current'), id === 'home');
         assert.equal(title.textContent, label);
         assert.equal(icon.tag, 'svg');
         assert.equal(icon.getAttribute('aria-hidden'), 'true');
@@ -59,6 +65,16 @@ test('the rail uses distinct decorative icons and keeps each destination label o
         paths.add(drawing);
     }
     assert.equal(paths.size, entries.length);
+});
+
+test('an older Favorites link focuses the favorites row and keeps Home selected in the rail', () => {
+    const { makeRail, setPageFocus } = catalogHelpers('/home-rd1#tm-favorites');
+    let focused;
+    const favorite = { focus() { focused = this; }, scrollIntoView() {}, getClientRects: () => [{}] };
+    const main = { querySelectorAll: selector => selector === '#tm-favorites .tm-card' ? [favorite] : [] };
+    setPageFocus(main);
+    assert.equal(focused, favorite);
+    assert.equal(makeRail(false).children.find(item => item.hasAttribute('aria-current')).dataset.ridoTvNav, 'home');
 });
 
 test('the rail footer displays the native app version without adding a remote focus target', () => {
@@ -293,7 +309,7 @@ function fakeElement(tag) {
     };
 }
 
-test('the header keeps one Favorite action in place while its title changes', () => {
+test('the catalog shows one favorite hint and changes a title only after confirmation', async () => {
     const lifecycle = new AbortController();
     function target(tag) {
         const handlers = new Map();
@@ -301,14 +317,28 @@ test('the header keeps one Favorite action in place while its title changes', ()
             handlers, style: {}, isConnected: true,
             addEventListener(name, handler) { handlers.set(name, handler); },
             contains: node => Boolean(node && handlers === node.handlers),
-            remove() { this.removed = true; }
+            append(...children) {
+                for (const child of children) {
+                    if (child.parentElement) child.remove();
+                    child.parentElement = this;
+                    this.children.push(child);
+                }
+            },
+            remove() {
+                if (this.parentElement) this.parentElement.children.splice(this.parentElement.children.indexOf(this), 1);
+                this.parentElement = null;
+                this.removed = true;
+            }
         });
     }
     function makeTitle(slug, title) {
         const card = target('a');
         card.href = 'https://ridomovie.to/movie/' + slug;
+        card.poster = target('div');
+        card.append(card.poster);
         card.closest = selector => selector.includes('a[href]') ? card : null;
-        card.querySelector = selector => selector.includes('.movie-title') ? { textContent: title } : null;
+        card.querySelector = selector => selector.includes('.movie-title') ? { textContent: title }
+            : selector.includes('.movie-poster') ? card.poster : null;
         return card;
     }
     const card = makeTitle('example', 'Example');
@@ -316,13 +346,23 @@ test('the header keeps one Favorite action in place while its title changes', ()
     const header = target('header');
     const main = Object.assign(target('main'), { contains: node => node === card || node === next });
     const document = Object.assign(target('document'), { createElement: target, createElementNS: (_, tag) => target(tag) });
-    const window = target('window');
-    const additions = [];
-    const plays = [];
-    const store = { has: () => false, toggle: (...args) => additions.push(args) };
-    vm.runInNewContext(favoritesSource + '\ntvCatalogFavorites.store = store; installTvCatalogFavorites(main, header, events);', {
-        main, header, document, window, store, EventTarget, events: { signal: lifecycle.signal },
-        tvRemoteClick: card => plays.push(card.href)
+    const changes = [];
+    const favorites = new Set();
+    let prompt;
+    let respond;
+    const store = { has: href => favorites.has(href), toggle(href, ...details) {
+        changes.push([href, ...details]);
+        if (!favorites.delete(href)) favorites.add(href);
+        installed.favorites.dispatchEvent(new Event('change'));
+    } };
+    const installed = vm.runInNewContext(favoritesSource + `\ntvCatalogFavorites.store = store;
+        installTvCatalogFavorites(main, header, events);
+        ({ favorites: tvCatalogFavorites, holdAction: card => tvCatalogFavoriteHoldAction?.(card) });`, {
+        main, header, document, store, EventTarget, events: { signal: lifecycle.signal },
+        tvConfirmSavedAction(...request) {
+            prompt = request;
+            return new Promise(resolve => { respond = resolve; });
+        }
     });
     const [actions] = header.children;
     const [selection, heart] = actions.children;
@@ -331,54 +371,64 @@ test('the header keeps one Favorite action in place while its title changes', ()
     assert.equal(heart.hidden, false);
     assert.equal(selection.textContent, 'Example');
     assert.equal(heart.getAttribute('aria-pressed'), 'false');
+    document.activeElement = card;
+    document.handlers.get('focusin')({ target: card });
+    const [hint] = card.poster.children;
+    assert.equal(hint.textContent, 'Hold OK to add');
     main.handlers.get('pointerover')({ target: next });
     assert.equal(actions.children[1], heart);
     assert.equal(selection.textContent, 'Next title');
+    assert.equal(hint.parentElement, card.poster);
+    document.activeElement = next;
+    document.handlers.get('focusin')({ target: next });
+    assert.deepEqual(card.poster.children, []);
+    assert.equal(hint.parentElement, next.poster);
     document.activeElement = heart;
     document.handlers.get('focusin')({ target: heart });
+    assert.equal(hint.parentElement, null);
     assert.ok(next.hasAttribute('data-rido-tv-favorite-target'));
     heart.handlers.get('click')({ isTrusted: false });
-    assert.deepEqual(additions, []);
-    heart.handlers.get('click')({ isTrusted: true });
-    assert.deepEqual(additions, [[next.href, 'Next title', undefined]]);
-    card.focus = () => { document.activeElement = card; };
+    assert.equal(prompt, undefined);
+    const canceled = heart.handlers.get('click')({ isTrusted: true });
+    assert.deepEqual(prompt, ['add', 'favorite', 'Next title']);
+    assert.deepEqual(changes, []);
+    respond(false);
+    await canceled;
+    assert.deepEqual(changes, []);
+    card.focus = () => {
+        document.activeElement = card;
+        document.handlers.get('focusin')({ target: card });
+    };
     main.handlers.get('pointerover')({ target: card });
     assert.equal(document.activeElement, card);
     assert.equal(selection.textContent, 'Example');
     assert.equal(next.hasAttribute('data-rido-tv-favorite-target'), false);
 
-    function key(type, timeStamp, key = 'Enter', repeat = false) {
-        let consumed = false;
-        window.handlers.get(type)({ key, timeStamp, repeat, isTrusted: true,
-            preventDefault() { consumed = true; }, stopImmediatePropagation() {} });
-        return consumed;
-    }
-    assert.equal(key('keydown', 10), true);
-    assert.deepEqual(plays, []);
-    assert.equal(key('keyup', 80), true);
-    assert.deepEqual(plays, [card.href]);
-    assert.equal(key('keydown', 100), true);
-    assert.equal(key('keydown', 110, 'Enter', true), true);
-    assert.equal(key('keyup', 125), true);
-    assert.deepEqual(plays, [card.href]);
-    assert.deepEqual(additions.at(-1), [card.href, 'Example', undefined]);
-    assert.equal(additions.length, 2);
-    assert.equal(key('keydown', 800), true);
-    assert.equal(key('keydown', 850, 'ArrowUp'), false);
-    assert.equal(key('keyup', 900), true);
-    assert.deepEqual(plays, [card.href]);
-    assert.equal(additions.length, 2);
-    assert.equal(key('keydown', 1000), true);
-    assert.equal(key('keyup', 1530), true);
-    assert.equal(additions.length, 3);
-    assert.deepEqual(plays, [card.href]);
+    const { hint: indicator, onHold: confirm } = installed.holdAction(card);
+    assert.equal(indicator, hint);
+    assert.equal(indicator.parentElement, card.poster);
+    const add = confirm();
+    assert.deepEqual(prompt, ['add', 'favorite', 'Example']);
+    respond(true);
+    await add;
+    assert.deepEqual(changes, [[card.href, 'Example', undefined]]);
+    assert.equal(hint.textContent, 'Hold OK to remove');
+    assert.equal(heart.getAttribute('aria-pressed'), 'true');
+
+    const remove = confirm();
+    assert.deepEqual(prompt, ['remove', 'favorite', 'Example']);
+    favorites.delete(card.href);
+    respond(true);
+    await remove;
+    assert.equal(changes.length, 1);
+    assert.equal(favorites.has(card.href), false);
 
     document.handlers.get('focusin')({ target: target('aside') });
     assert.equal(heart.hidden, true);
     assert.equal(next.hasAttribute('data-rido-tv-favorite-target'), false);
-    assert.equal(document.handlers.has('scroll'), false);
     lifecycle.abort();
     assert.equal(actions.removed, true);
+    assert.equal(installed.holdAction(card), undefined);
 });
 
 test('Home gives Continue Watching initial focus and passes the Featured titles to Movies', () => {
@@ -463,42 +513,65 @@ test('featured titles reject off-site links and artwork outside the site uploads
     assert.equal(featuredTitle(featuredCard('/movie/x', '/api/player', 'X')), null);
 });
 
-test('catalog artwork upgrades only trusted thumbnails and restores the original if needed', () => {
-    const { handlers, higherArtwork, upgradeArtwork } = catalogHelpers();
+test('Home defers hidden images and keeps their artwork references for Featured', () => {
+    const storage = new Map();
+    const { deferHomeFeedArtwork } = catalogHelpers('/home-rd1', storage);
+    const saved = Object.assign(fakeElement('img'), { src: '/uploads/tv/saved.webp', matches: () => true });
+    const hidden = Object.assign(fakeElement('img'), { src: '/uploads/movies/featured.webp', matches: () => true });
+    const section = { dataset: {}, querySelectorAll: () => [
+        featuredCard('/movie/first', '/uploads/movies/first.webp', 'First'),
+        { querySelector: selector => selector === 'img' ? hidden : featuredCard('/movie/featured', '', 'Featured').querySelector(selector) }
+    ] };
+    hidden.closest = () => section;
+    deferHomeFeedArtwork([{ addedNodes: [saved, hidden] }]);
+    assert.equal(saved.src, '/uploads/tv/saved.webp');
+    assert.equal(hidden.hasAttribute('src'), false);
+    assert.equal(hidden.getAttribute('data-rido-tv-home-art'), '/uploads/movies/featured.webp');
+    assert.equal(JSON.parse(storage.get('rido_tv_featured_movies_v1'))[0].art, 'https://ridomovie.to/uploads/movies/featured.webp');
+});
+
+function controlledArtwork() {
+    const decodes = [];
+    function createElement(tag) {
+        const element = fakeElement(tag);
+        if (tag === 'img') element.decode = () => new Promise((resolve, reject) => decodes.push({ src: element.src, resolve, reject }));
+        return element;
+    }
+    return { decodes, createElement };
+}
+
+test('catalog artwork keeps the original until a trusted sharper variant decodes', async () => {
+    const { createElement, decodes } = controlledArtwork();
+    const { higherArtwork, upgradeArtwork } = catalogHelpers('/', undefined, undefined, undefined, undefined, { createElement });
     const original = 'https://ridomovie.to/uploads/tv/series-backdrop-episode.webp';
-    const image = fakeElement('img');
-    image.src = original;
+    const image = Object.assign(fakeElement('img'), { src: original, isConnected: true });
     upgradeArtwork(image);
-    assert.equal(image.src, 'https://ridomovie.to/uploads/tv/series-backdrop-player-mobile.webp');
     assert.equal(image.loading, 'lazy');
-    assert.ok(image.hasAttribute('data-rido-tv-artwork-pending'));
-    let suppressed = 0;
-    handlers.get('error')({ target: image, stopImmediatePropagation() { suppressed++; } });
+    assert.equal(decodes[0].src, 'https://ridomovie.to/uploads/tv/series-backdrop-player-mobile.webp');
     assert.equal(image.src, original);
-    assert.ok(image.hasAttribute('data-rido-tv-artwork-pending'));
-    upgradeArtwork(image);
+    decodes.shift().reject(new Error('Image unavailable'));
+    await flush();
     assert.equal(image.src, original);
-    handlers.get('error')({ target: image, stopImmediatePropagation() { suppressed++; } });
-    assert.equal(suppressed, 1);
-    assert.equal(image.hasAttribute('data-rido-tv-artwork-pending'), false);
     assert.equal(higherArtwork('/uploads/movies/example-poster-list.webp').improved,
         'https://ridomovie.to/uploads/movies/example-poster-detail.webp');
-    const saved = fakeElement('img');
-    saved.src = 'https://ridomovie.to/uploads/movies/example-poster-list.webp';
+    const saved = Object.assign(fakeElement('img'), {
+        src: 'https://ridomovie.to/uploads/movies/example-poster-list.webp', isConnected: true, fetchPriority: 'high', loading: 'eager'
+    });
     upgradeArtwork(saved, true);
-    assert.match(saved.src, /backdrop-player-mobile\.webp$/);
-    handlers.get('error')({ target: saved, stopImmediatePropagation() {} });
-    assert.match(saved.src, /poster-detail\.webp$/);
-    handlers.get('error')({ target: saved, stopImmediatePropagation() {} });
+    assert.equal(saved.loading, 'eager');
+    assert.match(decodes[0].src, /backdrop-player-mobile\.webp$/);
+    decodes.shift().reject(new Error('Image unavailable'));
+    await flush();
+    assert.match(decodes[0].src, /poster-detail\.webp$/);
     assert.match(saved.src, /poster-list\.webp$/);
-    Object.assign(saved, { currentSrc: saved.src, naturalWidth: 235, complete: true });
-    handlers.get('load')({ target: saved });
-    assert.equal(saved.hasAttribute('data-rido-tv-artwork-pending'), false);
+    decodes.shift().resolve();
+    await flush();
+    assert.match(saved.src, /poster-detail\.webp$/);
     assert.equal(higherArtwork('https://other.example/uploads/tv/series-backdrop-episode.webp'), null);
     assert.equal(higherArtwork(original + '?signed=1'), null);
 });
 
-test('high-resolution artwork waits until a card is near the viewport and releases removed cards', () => {
+test('high-resolution artwork waits for a visible card and releases removed cards', async () => {
     const observed = new Set();
     let notify;
     class ArtworkObserver {
@@ -507,24 +580,21 @@ test('high-resolution artwork waits until a card is near the viewport and releas
         unobserve(image) { observed.delete(image); }
         disconnect() { observed.clear(); }
     }
-    const { handlers, upgradeArtwork, lifecycle } = catalogHelpers('/tv-series-rd1', new Map(), ArtworkObserver);
+    const { createElement, decodes } = controlledArtwork();
+    const { upgradeArtwork, lifecycle } = catalogHelpers('/tv-series-rd1', new Map(), ArtworkObserver,
+        undefined, undefined, { createElement });
     const original = 'https://ridomovie.to/uploads/tv/series-backdrop-episode.webp';
     const image = Object.assign(fakeElement('img'), { src: original, isConnected: true });
     upgradeArtwork(image);
     assert.ok(observed.has(image));
-    Object.assign(image, { currentSrc: original, naturalWidth: 320, complete: true });
-    handlers.get('load')({ target: image });
-    assert.ok(image.hasAttribute('data-rido-tv-artwork-pending'));
     notify([{ target: image, isIntersecting: false }]);
     assert.equal(image.src, original);
     notify([{ target: image, isIntersecting: true }]);
-    assert.equal(image.src, 'https://ridomovie.to/uploads/tv/series-backdrop-player-mobile.webp');
+    assert.equal(image.src, original);
     assert.equal(observed.size, 0);
-    handlers.get('load')({ target: image });
-    assert.ok(image.hasAttribute('data-rido-tv-artwork-pending'));
-    Object.assign(image, { currentSrc: image.src, naturalWidth: 780 });
-    handlers.get('load')({ target: image });
-    assert.equal(image.hasAttribute('data-rido-tv-artwork-pending'), false);
+    decodes.shift().resolve();
+    await flush();
+    assert.equal(image.src, 'https://ridomovie.to/uploads/tv/series-backdrop-player-mobile.webp');
 
     const removed = Object.assign(fakeElement('img'), { src: original, isConnected: true });
     upgradeArtwork(removed);
@@ -532,7 +602,6 @@ test('high-resolution artwork waits until a card is near the viewport and releas
     notify([{ target: removed, isIntersecting: false }]);
     assert.equal(removed.src, original);
     assert.equal(observed.size, 0);
-    assert.equal(removed.hasAttribute('data-rido-tv-artwork-pending'), false);
     removed.isConnected = true;
     upgradeArtwork(removed);
     assert.ok(observed.has(removed));
@@ -567,27 +636,89 @@ test('CAM quality hides native cards and duplicate saved entries while preservin
     const hidden = node => node.hasAttribute('data-rido-tv-hide-cam');
     filterCatalog(main);
     assert.deepEqual(main.querySelectorAll().map(hidden), [true, true, true, true, false, false]);
-    movie.querySelector = selector => selector === '.badge-quality' ?
-        { textContent: 'HD' } : { getAttribute: () => '/movie/first' };
+    const findMovieNode = movie.querySelector;
+    movie.querySelector = selector => selector === '.badge-quality' ? { textContent: 'HD' } : findMovieNode(selector);
     filterCatalog(main, [movie]);
     assert.equal(hidden(movie), false);
     assert.equal(hidden(featured), false);
 });
 
-function titleCard(path, { quality, rating, kind } = {}) {
+function titleCard(path, { quality, rating, kind, poster } = {}) {
     const card = fakeElement(kind === 'episode' || kind === 'feature' ? 'a' : 'article');
     const link = { getAttribute: () => path };
     card.setAttribute('href', path);
     card.matches = selector => selector === 'a[href]' ? card.tag === 'a'
-        : (selector === '.tm-item' && kind === 'saved') || (selector === '.episode-card' && kind === 'episode');
+        : (selector === '.tm-item' && kind === 'saved') || (selector === '.episode-card' && kind === 'episode') ||
+            (selector === '.rido-tv-feature-card' && kind === 'feature');
     card.querySelector = selector => {
         if (selector === '.badge-quality') return { textContent: quality };
         if (selector === '.badge-rating, .highlight-rating') return { textContent: rating };
+        if (selector === '.movie-poster, .episode-thumb, .tm-thumb') return poster;
         if (selector === 'img') return null;
+        if (selector === ':scope > .rido-tv-imdb-badge') return card.children.find(child => child.className === 'rido-tv-imdb-badge');
         return link;
     };
     return card;
 }
+
+test('catalog, featured and search titles share a single formatted IMDb badge', () => {
+    const { filterCatalog, ratings, buildSearchResult } = catalogHelpers('/movies-rd1');
+    const poster = fakeElement('div');
+    poster.querySelector = () => poster.children[0];
+    const movie = titleCard('/movie/example', { rating: '★ 8', poster });
+    const featured = titleCard('/movie/example', { rating: 'IMDb 8.0', kind: 'feature' });
+    const main = { querySelectorAll: () => [movie, featured] };
+    filterCatalog(main);
+    filterCatalog(main);
+    const search = buildSearchResult({ href: '/movie/example', label: 'Example' }).children[1];
+    for (const container of [poster, featured, search]) {
+        const badges = container.children.filter(child => child.className === 'rido-tv-imdb-badge');
+        assert.equal(badges.length, 1);
+        assert.equal(badges[0].textContent, 'IMDb 8.0');
+        assert.equal(badges[0].dataset.testSkedpal, 'rido-tv-imdb-badge');
+    }
+    ratings.remember('/movie/example', 8.7);
+    ratings.showBadge(poster, '/movie/example');
+    assert.equal(poster.children.length, 1);
+    assert.equal(poster.children[0].textContent, 'IMDb 8.7');
+    const person = buildSearchResult({ href: '/cast/example', label: 'Someone' }).children[1];
+    assert.equal(person.children.some(child => child.className === 'rido-tv-imdb-badge'), false);
+});
+
+test('completed rating lookups update matching titles in one pass', async () => {
+    const batches = [];
+    const queries = [];
+    const { mountCatalog } = catalogHelpers('/tv-series-rd1', undefined, undefined, undefined, undefined, {
+        hidden: false, setTimeout: callback => batches.push(callback),
+        fetch: async path => ({ ok: true, text: async () => path }),
+        DOMParser: class { parseFromString(path) {
+            return { querySelector: () => ({ textContent: path.endsWith('first') ? '7.5' : '5.5' }) };
+        } }
+    });
+    const poster = fakeElement('div');
+    const first = titleCard('/tv/first/season-1/episode-1', { kind: 'episode', poster });
+    const second = titleCard('/tv/second/season-1/episode-1', { kind: 'episode' });
+    const other = titleCard('/tv/other', { rating: '8.0' });
+    const cards = [first, second, other];
+    const main = { querySelector: () => null, querySelectorAll(selector) {
+        queries.push(selector);
+        if (selector.startsWith('[data-rido-tv-rating-key=')) {
+            return cards.filter(card => selector.includes('"' + card.getAttribute('data-rido-tv-rating-key') + '"'));
+        }
+        return selector.startsWith('.movie-card,') ? cards : [];
+    } };
+    mountCatalog(main);
+    assert.equal(first.hasAttribute('data-rido-tv-hide-rating'), true);
+    await flush();
+    assert.equal(batches.length, 1);
+    queries.length = 0;
+    batches[0]();
+    assert.deepEqual(queries, ['[data-rido-tv-rating-key="/tv/first"],[data-rido-tv-rating-key="/tv/second"]']);
+    assert.equal(first.hasAttribute('data-rido-tv-hide-rating'), false);
+    assert.equal(poster.children[0].textContent, 'IMDb 7.5');
+    assert.equal(second.hasAttribute('data-rido-tv-hide-rating'), true);
+    assert.equal(other.hasAttribute('data-rido-tv-hide-rating'), false);
+});
 
 test('the IMDb threshold covers catalog pages, featured titles, episodes and saved titles', () => {
     const disk = new Map();

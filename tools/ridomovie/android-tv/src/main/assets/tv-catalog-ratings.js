@@ -1,4 +1,4 @@
-function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
+function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
     const storageKey = 'rido_tv_title_ratings_v2';
     const ratingMaxAgeMs = 24 * 60 * 60 * 1000;
     const minimum = 6;
@@ -10,7 +10,9 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
     const queued = new Set();
     const loading = new Map();
     const failed = new Set();
+    const updates = new Set();
     const playerDialog = '.rido-tv-player-dialog';
+    let updateTimer;
     let dirty = false;
 
     function parse(value) {
@@ -62,6 +64,24 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
 
     function belowMinimum(key) {
         return scores.get(key)?.score < minimum;
+    }
+
+    function showBadge(container, key, before) {
+        if (!container) return;
+        const existing = container.querySelector(':scope > .rido-tv-imdb-badge');
+        const score = scores.get(key)?.score;
+        if (score === undefined) {
+            existing?.remove();
+            return;
+        }
+        const label = 'IMDb ' + score.toFixed(1);
+        if (existing) {
+            if (existing.textContent !== label) existing.textContent = label;
+            return;
+        }
+        const badge = create('span', 'imdb-badge', label);
+        if (before) before.before(badge);
+        else container.append(badge);
     }
 
     function pending(key) {
@@ -130,6 +150,13 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
         }
     }
 
+    function flushUpdates() {
+        updateTimer = undefined;
+        const keys = [...updates];
+        updates.clear();
+        onUpdate(keys);
+    }
+
     async function fetchRating(key, request) {
         let settled = false;
         try {
@@ -150,7 +177,10 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
         } finally {
             loading.delete(key);
             if (request.signal.aborted && !events.signal.aborted) queued.add(key);
-            if (settled) onUpdate();
+            if (settled && !events.signal.aborted) {
+                updates.add(key);
+                updateTimer ??= setTimeout(flushUpdates, 32);
+            }
             pump();
         }
     }
@@ -185,5 +215,9 @@ function createTvCatalogRatings({ events, onUpdate, safeSiteUrl }) {
     window.addEventListener('pagehide', pause, events);
     document.addEventListener('close', onPlayerClose, { ...events, capture: true });
     document.addEventListener('visibilitychange', pump, events);
-    return { belowMinimum, detailRating, lookup, observeLoadMore, passes, pending, persist, remember };
+    events.signal.addEventListener('abort', function cancelRatingUpdates() {
+        clearTimeout(updateTimer);
+        updates.clear();
+    }, { once: true });
+    return { belowMinimum, detailRating, lookup, observeLoadMore, passes, pending, persist, remember, showBadge };
 }

@@ -6,6 +6,7 @@ const test = require('node:test');
 const { runInNewContext } = require('node:vm');
 
 const source = readFileSync(require.resolve('./ridomovie.user.js'), 'utf8').replace(/\r\n/g, '\n');
+const tvFavoritesSource = readFileSync(require.resolve('./android-tv/src/main/assets/tv-catalog-favorites.js'), 'utf8');
 const origin = 'https://closeload.top';
 const start = 'https://ridomovie.to/tv/show/season-1/episode-1';
 const next = new URL('episode-2', start);
@@ -70,6 +71,10 @@ class Frame {
     }
 }
 
+const createTvHoldHint = runInNewContext(tvFavoritesSource + '\ncreateTvHoldHint;', {
+    EventTarget, document: { createElement: () => new Frame() }
+});
+
 function makePlayerFixture() {
     const container = new Frame();
     container.replaceChildren = frame => {
@@ -84,7 +89,8 @@ function makePlayerFixture() {
 function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
     watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
-    tvCatalogFavorites, verifySite, beforeEpisodeFetch, startUrl = start, timingsRequest, getTestMediaIdentity
+    tvCatalogFavorites, verifySite, beforeEpisodeFetch, startUrl = start, timingsRequest, getTestMediaIdentity,
+    tvSavedCardActions = new WeakMap(), tvConfirmSavedAction, requestFrame
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -116,6 +122,7 @@ function fixture({
     const context = {
         URL, URLSearchParams, AbortController, Event, tvCatalogFavorites, tvVerifySite: verifySite, console: { debug() {} },
         GM_xmlhttpRequest: timingsRequest, getTestMediaIdentity,
+        tvSavedCardActions, tvConfirmSavedAction, createTvHoldHint, requestAnimationFrame: requestFrame,
         tvWatchSync: async () => ({ status: 204 }),
         setTimeout: testWarmup ? (run, delay) => { warmTimers.set(run, delay); return run; } : setTimeout,
         clearTimeout: testWarmup ? run => warmTimers.delete(run) : clearTimeout,
@@ -272,6 +279,58 @@ function fixture({
         watchHistory: () => JSON.parse(storage.get('tm_rido_continue_watching_v1')) };
 }
 
+test('TV saved cards remove from the requested shelf only after native confirmation', async () => {
+    let focused;
+    class SavedNode extends Frame {
+        focus() { focused = this; }
+    }
+    const favorite = { type: 'tv', slug: 'show', url: '/tv/show', title: 'The Show' };
+    const history = { type: 'tv', slug: 'show', season: 1, episode: 2, url: next.pathname, show: 'The Show' };
+    const tvSavedCardActions = new WeakMap();
+    let prompt;
+    let respond;
+    const app = fixture({ tv: true, favorites: [favorite], watchHistory: [history], createElement: () => new SavedNode(),
+        requestFrame: run => run(), tvSavedCardActions, tvConfirmSavedAction(...request) {
+            prompt = request;
+            return new Promise(resolve => { respond = resolve; });
+        } });
+    const favoriteTile = app.card(favorite, 'favorite');
+    const historyTile = app.card(history, 'history');
+    assert.equal(favoriteTile.childNodes.length, 1);
+    assert.equal(historyTile.childNodes.length, 1);
+    const [favoriteLink] = favoriteTile.childNodes;
+    const [historyLink] = historyTile.childNodes;
+    assert.deepEqual(favoriteLink.childNodes[1].childNodes.map(node => node.textContent), ['The Show']);
+    assert.equal(historyLink.childNodes[1].childNodes[1].textContent, 'Episode 2, Season 1');
+    for (const link of [favoriteLink, historyLink]) {
+        const hint = link.childNodes[0].childNodes.find(node => node.dataset.testSkedpal === 'rido-tv-saved-hold-hint');
+        assert.equal(hint.className, 'rido-tv-hold-hint');
+        assert.equal(hint.textContent, 'Hold OK to remove');
+        assert.equal(hint.getAttribute('aria-hidden'), 'true');
+        assert.equal(link.getAttribute('aria-description'), 'Hold OK to remove');
+    }
+    const removeFavorite = tvSavedCardActions.get(favoriteLink);
+    const removeHistory = tvSavedCardActions.get(historyLink);
+
+    const cancel = removeFavorite();
+    assert.deepEqual(prompt, ['remove', 'favorite', 'The Show']);
+    assert.deepEqual(app.favorites(), [favorite]);
+    respond(false);
+    await cancel;
+    assert.equal(focused, favoriteLink);
+    const confirmHistory = removeHistory();
+    assert.deepEqual(prompt, ['remove', 'history', 'The Show']);
+    assert.deepEqual(app.watchHistory(), [history]);
+    respond(true);
+    await confirmHistory;
+    assert.deepEqual(app.watchHistory(), []);
+    assert.deepEqual(app.favorites(), [favorite]);
+    const confirmFavorite = removeFavorite();
+    respond(true);
+    await confirmFavorite;
+    assert.deepEqual(app.favorites(), []);
+});
+
 test('TV Home reports an unavailable sync while retaining saved history', async () => {
     let finish;
     const saved = { type: 'tv', slug: 'show', season: 1, episode: 2, url: next.pathname, position: 120 };
@@ -366,6 +425,7 @@ test('remote Continue Watching restores the exact episode and position and respe
 
 test('Continue Watching renders a progress line and minutes left from a valid playback checkpoint', () => {
     const player = fixture({ tv: true, tvDialog: true });
+    const playbackProgress = thumb => thumb.childNodes.find(node => node.dataset.testSkedpal === 'rido-tv-resume-progress');
     player.frameWatch.set(player.original, { type: 'tv', slug: 'show', season: 1, episode: 1, url: new URL(start).pathname });
     const watch = { seconds: 300, duration: 1250 };
     player.send(player.original, { watch }, 'https://other.example');
@@ -373,19 +433,19 @@ test('Continue Watching renders a progress line and minutes left from a valid pl
     player.send(player.original, { watch: { ...watch, duration: Infinity } });
     const [legacy] = player.watchHistory();
     assert.equal(legacy.duration, undefined);
-    assert.equal(player.card(legacy, 'history').childNodes[0].childNodes[0].childNodes.length, 1);
+    assert.equal(playbackProgress(player.card(legacy, 'history').childNodes[0].childNodes[0]), undefined);
 
     player.send(player.original, { watch });
     player.record(legacy);
     player.send(player.original, { watch: { seconds: 300 } });
     const [item] = player.watchHistory();
     const [thumb, info] = player.card(item, 'history').childNodes[0].childNodes;
-    const progress = thumb.childNodes[1];
+    const progress = playbackProgress(thumb);
     assert.equal(progress.max, 1250);
     assert.equal(progress.value, 300);
     assert.equal(progress.getAttribute('aria-valuetext'), '16 min left');
     assert.match(info.childNodes[1].textContent, /16 min left$/);
-    assert.equal(player.card(item, 'favorite').childNodes[0].childNodes[0].childNodes.length, 1);
+    assert.equal(playbackProgress(player.card(item, 'favorite').childNodes[0].childNodes[0]), undefined);
 });
 
 test('synced checkpoints keep the known runtime only when they refer to the same episode', () => {
@@ -885,6 +945,9 @@ test('a server failure during autoplay tries one alternate and can still reveal 
     player.send(second, { frameReady: true }, backup);
     assert.equal(player.reveals.length, 1);
     assert.deepEqual(player.errors, []);
+    second.remove();
+    await player.switchEpisode(next.href);
+    assert.equal(player.container.childNodes[0].src, backup + '/second?tm_rido_resume=1');
 });
 
 test('only the incoming TV frame can reveal the player and a stalled frame can be retried', async () => {
@@ -946,6 +1009,8 @@ test('a new TV series starts its earliest listed regular episode on the same sit
     const url = await player.tvSeriesPlaybackUrl(new URL('/tv/show', start).href,
         { type: 'tv', slug: 'show' }, new AbortController().signal);
     assert.equal(new URL(url).pathname, '/tv/show/season-1/episode-1-rd2');
+    assert.equal(await player.tvSeriesPlaybackUrl(new URL('/tv/show', start).href,
+        { type: 'tv', slug: 'show' }, new AbortController().signal), url);
     assert.equal(player.requests(), 1);
 });
 

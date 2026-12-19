@@ -676,6 +676,7 @@ test('catalog, featured and search titles share a single formatted IMDb badge', 
         assert.equal(badges.length, 1);
         assert.equal(badges[0].textContent, 'IMDb 8.0');
         assert.equal(badges[0].dataset.testSkedpal, 'rido-tv-imdb-badge');
+        assert.equal(badges[0].hasAttribute('data-rido-tv-imdb-highlight'), true);
     }
     ratings.remember('/movie/example', 8.7);
     ratings.showBadge(poster, '/movie/example');
@@ -683,6 +684,20 @@ test('catalog, featured and search titles share a single formatted IMDb badge', 
     assert.equal(poster.children[0].textContent, 'IMDb 8.7');
     const person = buildSearchResult({ href: '/cast/example', label: 'Someone' }).children[1];
     assert.equal(person.children.some(child => child.className === 'rido-tv-imdb-badge'), false);
+});
+
+test('the IMDb badge highlights only displayed scores above 7.5', () => {
+    const { ratings } = catalogHelpers();
+    const container = fakeElement('div');
+    container.querySelector = () => container.children[0];
+    const key = '/movie/example';
+    for (const [score, label, highlighted] of [[7.6, '7.6', true], [7.54, '7.5', false], [7.5, '7.5', false], [7.6, '7.6', true]]) {
+        ratings.remember(key, score);
+        ratings.showBadge(container, key);
+        assert.equal(container.children.length, 1);
+        assert.equal(container.children[0].textContent, 'IMDb ' + label);
+        assert.equal(container.children[0].hasAttribute('data-rido-tv-imdb-highlight'), highlighted);
+    }
 });
 
 test('completed rating lookups update matching titles in one pass', async () => {

@@ -2,6 +2,7 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
     const storageKey = 'rido_tv_title_ratings_v2';
     const ratingMaxAgeMs = 24 * 60 * 60 * 1000;
     const minimum = 6;
+    const highlightThreshold = 7.5;
     const cacheLimit = 512;
     const maxConcurrent = 2;
     const responseLimit = 512_000;
@@ -74,12 +75,12 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
             existing?.remove();
             return;
         }
-        const label = 'IMDb ' + score.toFixed(1);
-        if (existing) {
-            if (existing.textContent !== label) existing.textContent = label;
-            return;
-        }
-        const badge = create('span', 'imdb-badge', label);
+        const displayScore = score.toFixed(1);
+        const label = 'IMDb ' + displayScore;
+        const badge = existing || create('span', 'imdb-badge', label);
+        if (badge.textContent !== label) badge.textContent = label;
+        badge.toggleAttribute('data-rido-tv-imdb-highlight', Number(displayScore) > highlightThreshold);
+        if (existing) return;
         if (before) before.before(badge);
         else container.append(badge);
     }

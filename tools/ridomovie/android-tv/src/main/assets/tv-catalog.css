@@ -34,6 +34,8 @@
     --tv-text: #f6f5f3;
     --tv-muted: #b2b5bf;
     --tv-accent: #f6f5f3;
+    --tv-imdb-gold: #d4b57f;
+    --tv-imdb-gold-bg: #49351e;
     --tv-brand-red: #ff5263;
     --tv-border: rgb(255 255 255 / 11%);
     --tv-edge: clamp(22px, 3vw, 56px);
@@ -392,14 +394,19 @@
 .rido-tv-layout :is(.rido-tv-main, .rido-tv-search-dialog) .rido-tv-imdb-badge {
     display: inline-block;
     box-sizing: border-box;
-    padding: 3px 6px;
+    padding: 2px 5px;
     border-radius: 4px;
-    background: color-mix(in srgb, var(--tv-bg) 88%, transparent);
-    color: var(--tv-text);
-    font: 650 11px/15px system-ui, sans-serif;
+    background: var(--tv-imdb-bg, color-mix(in srgb, var(--tv-bg) 82%, transparent));
+    color: var(--tv-imdb-color, var(--tv-muted));
+    font: 600 10px/13px system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
+}
+
+.rido-tv-imdb-badge[data-rido-tv-imdb-highlight] {
+    --tv-imdb-bg: var(--tv-imdb-gold-bg);
+    --tv-imdb-color: var(--tv-imdb-gold);
 }
 
 :is(.movie-poster, .episode-thumb, .tm-thumb, .rido-tv-feature-card) > .rido-tv-imdb-badge {

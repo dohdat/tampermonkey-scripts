@@ -74,7 +74,7 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
                 }
                 default -> { return; }
             }
-            if (!show(title, R.string.confirm_cancel, confirmLabel, initialFocusFor(shelfKey, action),
+            if (!show(title, R.string.confirm_cancel, confirmLabel, initialFocusFor(action),
                     confirmed -> sendResult(reply, id, confirmed))) {
                 sendResult(reply, id, false);
             }
@@ -83,9 +83,9 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
         }
     }
 
-    static int initialFocusFor(String shelf, String action) {
-        boolean favoriteChange = "favorite".equals(shelf) && ("add".equals(action) || "remove".equals(action));
-        return favoriteChange ? AlertDialog.BUTTON_POSITIVE : AlertDialog.BUTTON_NEGATIVE;
+    static int initialFocusFor(String action) {
+        boolean singleTitle = "add".equals(action) || "remove".equals(action);
+        return singleTitle ? AlertDialog.BUTTON_POSITIVE : AlertDialog.BUTTON_NEGATIVE;
     }
 
     boolean show(String title, int cancelLabel, int confirmLabel, Consumer<Boolean> onResult) {

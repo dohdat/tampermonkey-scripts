@@ -8,15 +8,13 @@ import org.junit.Test;
 
 public class ConfirmationPromptTest {
     @Test
-    public void singleFavoriteChangesFocusTheConfirmButton() {
-        assertEquals(AlertDialog.BUTTON_POSITIVE, ConfirmationPrompt.initialFocusFor("favorite", "add"));
-        assertEquals(AlertDialog.BUTTON_POSITIVE, ConfirmationPrompt.initialFocusFor("favorite", "remove"));
+    public void addingOrRemovingATitleFocusesTheConfirmButton() {
+        assertEquals(AlertDialog.BUTTON_POSITIVE, ConfirmationPrompt.initialFocusFor("add"));
+        assertEquals(AlertDialog.BUTTON_POSITIVE, ConfirmationPrompt.initialFocusFor("remove"));
     }
 
     @Test
-    public void clearingAListOrRemovingHistoryFocusesCancel() {
-        assertEquals(AlertDialog.BUTTON_NEGATIVE, ConfirmationPrompt.initialFocusFor("favorite", "clear"));
-        assertEquals(AlertDialog.BUTTON_NEGATIVE, ConfirmationPrompt.initialFocusFor("history", "clear"));
-        assertEquals(AlertDialog.BUTTON_NEGATIVE, ConfirmationPrompt.initialFocusFor("history", "remove"));
+    public void clearingAListFocusesCancel() {
+        assertEquals(AlertDialog.BUTTON_NEGATIVE, ConfirmationPrompt.initialFocusFor("clear"));
     }
 }

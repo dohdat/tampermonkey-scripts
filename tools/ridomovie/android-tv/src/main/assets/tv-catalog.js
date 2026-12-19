@@ -307,6 +307,9 @@
             const href = samePage ? new URL('#tm-favorites', location.href).href : new URL(path, location.origin).href;
             nav.append(bindLink(makeRailItem('a', key, label), href));
         }
+        if (typeof ridoTvAppVersion === 'string' && ridoTvAppVersion) {
+            nav.append(create('span', 'app-version', 'v' + ridoTvAppVersion));
+        }
         return nav;
     }
 

@@ -148,6 +148,7 @@ public final class MainActivity extends Activity {
         String catalogStyles = readAsset("tv-catalog.css") + readAsset("tv-overlays.css");
         String script = "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(catalogStyles)
                 + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset("tv-player.css"))
+                + ";\nconst ridoTvAppVersion = " + JSONObject.quote(BuildConfig.VERSION_NAME)
                 + ";\nconst tvWatchCapability = " + JSONObject.quote(watchSyncBridge.capability())
                 + ";\n" + readAsset("tv-stable-volume.js") + "\n" + readAsset("tv-catalog-favorites.js")
                 + "\n" + readAsset("tv-controls.js")

@@ -143,8 +143,9 @@ function fixture({
                 if (selector === '#tm-history' || selector === '#tm-favorites') {
                     return context.document.body.childNodes.find(child => '#' + child.id === selector);
                 }
-                return selector === '.jwplayer .jw-media video' ||
-                    selector === '.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video' ? video : null;
+                return (selector === '.jwplayer .jw-media video' ||
+                    selector === '.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video') &&
+                    video?.isConnected !== false ? video : null;
             },
             addEventListener: (name, listener) => mediaListeners.set(name, listener)
         },
@@ -1074,6 +1075,43 @@ test('a preloaded episode keeps its runtime for the timing lookup after autoplay
     assert.deepEqual([intro.start, intro.end], [70.716, 103.82]);
 });
 
+test('a manual Next loads alternate timings during a slow primary lookup and retries a transient failure', async () => {
+    const requests = [];
+    const imdb = 'tt8688814';
+    const player = fixture({ tv: true, tvDialog: true,
+        getTestMediaIdentity: (_page, info) => ({ imdb, movie: false, season: info.season, episode: info.episode }),
+        timingsRequest(options) { requests.push(options); return { abort() {} }; }
+    });
+    const settle = (index, data, status = 200) => requests[index].onload({ status, responseText: JSON.stringify(data) });
+    const primary = { imdb_id: imdb, is_movie: false, season: 1, episode: 2 };
+    const fallback = { tvdb_id: 350123, type: 'tv', season: 1, episode: 2, group_duration_ms: 1586000,
+        intro: [{ start_ms: 70681, end_ms: 103793 }], credits: [{ start_ms: 1491474, end_ms: null }] };
+
+    player.send(player.original, { direction: 'next' });
+    await flush();
+    const [incoming] = player.container.childNodes;
+    assert.notEqual(incoming, player.original);
+    player.send(incoming, { durationMs: 1490000 });
+    assert.deepEqual(requests.map(request => new URL(request.url).pathname), ['/segments', '/v4/media']);
+    settle(1, {}, 503);
+    assert.equal(requests[2].url, requests[1].url);
+    settle(2, fallback);
+    assert.equal(incoming.messages.at(-1).data.segments.fallback.intro, undefined);
+
+    player.send(incoming, { durationMs: 1574678 });
+    assert.equal(new URL(requests[3].url).searchParams.get('duration_ms'), '1574678');
+    settle(3, fallback);
+    const playback = incoming.messages.at(-1).data;
+    assert.equal(playback.next, true);
+    assert.equal(playback.segments.fallback.intro.start, 70.681);
+    assert.equal(playback.segments.fallback.outro.start, 1491.474);
+
+    settle(0, { ...primary, no_intro: true });
+    assert.equal(incoming.messages.at(-1).data.segments.fallback.intro, undefined);
+    assert.equal(incoming.messages.at(-1).data.segments.fallback.outro.start, 1491.474);
+    assert.equal(requests.length, 4);
+});
+
 test('TV discards an unavailable staged player and keeps the cover until cold playback has a frame', async () => {
     const player = fixture({ tv: true, tvDialog: true });
     player.send(player.original, { preloadNext: true });
@@ -1173,7 +1211,7 @@ test('autoplay advances once when the video has ended even if the ended event wa
     assert.deepEqual(advances, [true]);
 });
 
-test('a provider completion advances without chapter data or a video ended event', () => {
+test('a provider completion advances after its video is removed without chapter data or an ended event', () => {
     const video = Object.assign(new EventTarget(), {
         duration: 120, currentTime: 10, playbackRate: 1, ended: false,
         closest: () => ({ matches: () => false, querySelector: () => video })
@@ -1186,6 +1224,8 @@ test('a provider completion advances without chapter data or a video ended event
     const prompt = setupNextEpisodePrompt(automatic => advances.push(automatic), () => {},
         { signal: new AbortController().signal });
     prompt.setPlayback('Episode 4');
+    video.isConnected = false;
+    video.closest = () => null;
     events.get('complete')();
     video.ended = true;
     mediaListeners.get('ended')({ type: 'ended', target: video });

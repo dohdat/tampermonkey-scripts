@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.71
+ // @version      5.72
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -967,7 +967,9 @@
      const INTRODB_SEGMENTS_URL = 'https://api.introdb.app/segments';
      const THEINTRODB_MEDIA_URL = 'https://api.theintrodb.org/v4/media';
      const INTRODB_TIMEOUT_MS = 6000;
+     const INTRODB_RETRY_COOLDOWN_MS = 30000;
      const MAX_EPISODE_DURATION_MS = 21600000;
+     const EPISODE_RUNTIME_CHANGE_MS = 1000;
      const CREDIT_RUNTIME_TOLERANCE = 12;
      const RELEASE_RUNTIME_TOLERANCE_RATIO = 0.01;
      const MAX_RELEASE_RUNTIME_TOLERANCE = 18;
@@ -2149,7 +2151,7 @@
          let skipPanel, skipTitle, skipButton, keepButton, skipTarget, skipClock;
          let skipInProgress = false, skipAnimation;
          let dismissed = false, advanced = false, creditAdvanceAt, preloadRequested = false;
-         let completePlayer, providerFinished = false, watchingCredits = false, creditsPrompt = false;
+         let completePlayer, lastContentVideo, providerFinished = false, watchingCredits = false, creditsPrompt = false;
          let seekSegments, seekSegmentSignature;
          const watchedSegments = new Set();
          const skippedSegments = new Set();
@@ -2367,6 +2369,7 @@
                  hide();
                  return;
              }
+             lastContentVideo = current;
              const segments = playbackSegments(current, community);
              renderSeekSegments(player, duration, segments);
              if (advanced || current.seeking) {
@@ -2420,7 +2423,8 @@
          }
 
          function onProviderComplete() {
-             const video = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video');
+             if ($('.jwplayer.jw-flag-ads, .jwplayer.jw-state-error')) return;
+             const video = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video') || lastContentVideo;
              if (!video || video.loop) return;
              providerFinished = true;
              goNext(true);
@@ -2607,7 +2611,7 @@
          let playbackWatch;
          let stagedPosition;
          let nativeMovieOffered = false;
-         let runtimeReported = false;
+         let reportedRuntimeMs;
          let watchedVideo;
          let lastCheckpoint = -Infinity;
          let lastPosition;
@@ -2654,6 +2658,7 @@
              if (event.target === video) {
                  applyStagedPosition(video);
                  reportWatch(video, event.type);
+                 if (event.type === 'durationchange') reportRuntime(video);
                  if (event.type === 'loadedmetadata' || event.type === 'playing') {
                      reportRuntime(video);
                      applyEnglishCaptions?.();
@@ -2669,10 +2674,11 @@
          }
 
          function reportRuntime(video) {
-             if (!parentOrigin || runtimeReported || !video || video.readyState < 1) return;
+             if (!parentOrigin || !video || video.readyState < 1) return;
              const durationMs = Math.round(video.duration * 1000);
              if (!Number.isInteger(durationMs) || durationMs <= 0 || durationMs > MAX_EPISODE_DURATION_MS) return;
-             runtimeReported = true;
+             if (Math.abs(durationMs - reportedRuntimeMs) < EPISODE_RUNTIME_CHANGE_MS) return;
+             reportedRuntimeMs = durationMs;
              send({ durationMs });
          }
 
@@ -2759,7 +2765,7 @@
          mobileControls.addEventListener('change', placeButtons, options);
          window.addEventListener('click', onPlayerClick, { ...options, capture: true });
          document.addEventListener('playing', onPlayerPlaying, { ...options, capture: true });
-         for (const type of ['loadedmetadata', 'loadeddata', 'playing', 'timeupdate', 'pause', 'seeked']) {
+         for (const type of ['loadedmetadata', 'durationchange', 'loadeddata', 'playing', 'timeupdate', 'pause', 'seeked']) {
              document.addEventListener(type, onWatchMedia, { ...options, capture: true });
          }
          send({ ready: true, ...(isTvApp && /^\/notfound-404(?:\/|$)/.test(location.pathname) ? { videoUnavailable: true } : {}) });
@@ -2887,47 +2893,66 @@
 
      function requestEpisodeTimings(url, parseTimings) {
          const key = url.href;
-         if (introDbCache.has(key)) return introDbCache.get(key);
+         const cached = introDbCache.get(key);
+         if (introDbCache.has(key) && (!cached?.retryAt || cached.retryAt > Date.now())) return cached?.data;
          introDbCache.set(key, undefined);
 
-         let handle, timeout;
-         function clearRequest() {
-             clearTimeout(timeout);
-             introDbRequests.delete(handle);
-         }
-         function finish(data) {
-             clearRequest();
-             introDbCache.set(key, data || {});
+         function finish(data, retryAt) {
+             introDbCache.set(key, { data: data || {}, retryAt });
              refreshEpisodeNavigation();
          }
-         function onLoad(response) {
-             let timings;
-             try {
-                 if (response.status === 200 && (!response.finalUrl || response.finalUrl === key)) {
-                     timings = parseTimings(JSON.parse(response.responseText));
+
+         function request(canRetry) {
+             let handle, timeout, settled = false;
+             function settle() {
+                 if (settled) return false;
+                 settled = true;
+                 clearTimeout(timeout);
+                 introDbRequests.delete(handle);
+                 return true;
+             }
+             function onLoad(response) {
+                 if (response.status === 0 || response.status === 408 || response.status >= 500) {
+                     onError();
+                     return;
                  }
-             } catch { /* Invalid data is equivalent to missing timings. */ }
-             finish(timings);
-         }
-         function onError() {
-             finish();
+                 if (!settle()) return;
+                 let timings;
+                 try {
+                     if (response.status === 200 && (!response.finalUrl || response.finalUrl === key)) {
+                         timings = parseTimings(JSON.parse(response.responseText));
+                     }
+                 } catch { /* Invalid data is equivalent to missing timings. */ }
+                 finish(timings, response.status === 429 ? Date.now() + INTRODB_RETRY_COOLDOWN_MS : undefined);
+             }
+             function onError() {
+                 if (!settle()) return;
+                 if (canRetry) request(false);
+                 else finish(undefined, Date.now() + INTRODB_RETRY_COOLDOWN_MS);
+             }
+             function onTimeout() {
+                 onError();
+                 handle?.abort();
+             }
+             function onAbort() {
+                 if (settle()) introDbCache.delete(key);
+             }
+
+             try {
+                 handle = GM_xmlhttpRequest({
+                     method: 'GET', url: key, anonymous: true, redirect: 'error',
+                     onload: onLoad, onerror: onError, onabort: onAbort, ontimeout: onError
+                 });
+                 if (settled) return;
+                 introDbRequests.add(handle);
+                 timeout = setTimeout(onTimeout, INTRODB_TIMEOUT_MS);
+             } catch {
+                 onError();
+             }
          }
 
-         try {
-             handle = GM_xmlhttpRequest({
-                 method: 'GET', url: key, anonymous: true, redirect: 'error',
-                 onload: onLoad, onerror: onError, onabort: clearRequest, ontimeout: onError
-             });
-             introDbRequests.add(handle);
-             timeout = setTimeout(() => {
-                 onError();
-                 handle.abort();
-             }, INTRODB_TIMEOUT_MS);
-         } catch (error) {
-             introDbCache.set(key, {});
-             console.debug('RidoMovie could not request episode timings', error);
-         }
-         return introDbCache.get(key);
+         request(true);
+         return introDbCache.get(key)?.data;
      }
 
      function secondaryEpisodeTimings(data, media, durationMs) {
@@ -2976,15 +3001,15 @@
              return { segments, noIntro: data.no_intro === true };
          });
          const segments = primary?.segments;
-         if (!primary || media.movie || !durationMs) return segments;
+         if (media.movie || !durationMs) return segments;
          if (communityTimeScale(durationMs / 1000, segments) !== undefined &&
-             (segments?.intro || primary.noIntro) && segments?.outro) return segments;
+             (segments?.intro || primary?.noIntro) && segments?.outro) return segments;
 
          const alternativeUrl = new URL(THEINTRODB_MEDIA_URL);
          alternativeUrl.search = new URLSearchParams({ ...query, duration_ms: durationMs, details: 'true' });
          const fallback = requestEpisodeTimings(alternativeUrl, data => secondaryEpisodeTimings(data, media, durationMs));
          if (!fallback) return segments;
-         return { ...segments, fallback: { intro: primary.noIntro ? undefined : fallback.intro, outro: fallback.outro } };
+         return { ...segments, fallback: { intro: primary?.noIntro ? undefined : fallback.intro, outro: fallback.outro } };
      }
 
      function episodeFrames(page, pageUrl) {
@@ -3808,7 +3833,7 @@
 
      function rememberFrameRuntime(frame, durationMs) {
          if (!Number.isInteger(durationMs) || durationMs <= 0 || durationMs > MAX_EPISODE_DURATION_MS ||
-             frameRuntime.has(frame)) return false;
+             Math.abs(durationMs - frameRuntime.get(frame)) < EPISODE_RUNTIME_CHANGE_MS) return false;
          frameRuntime.set(frame, durationMs);
          return true;
      }

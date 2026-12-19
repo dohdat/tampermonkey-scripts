@@ -79,6 +79,16 @@
     letter-spacing: .19em;
 }
 
+.rido-tv-app-version {
+    margin-block-start: auto;
+    padding-inline-start: 9px;
+    color: var(--tv-muted);
+    font-size: clamp(10px, 1.15vw, 13px);
+    line-height: 1.3;
+    opacity: .7;
+    white-space: nowrap;
+}
+
 .rido-tv-rail .rido-tv-rail-item {
     display: flex;
     align-items: center;

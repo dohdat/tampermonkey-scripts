@@ -9,7 +9,7 @@ const homeShelvesSource = readFileSync(require.resolve('./src/main/assets/tv-hom
 const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-home-shelves.js', 'tv-catalog.js']
     .map(name => readFileSync(require.resolve('./src/main/assets/' + name), 'utf8')).join('\n');
 
-function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver, disk = new Map()) {
+function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver, disk = new Map(), appVersion) {
     const window = { addEventListener() {} };
     window.top = window;
     const attributes = new Set();
@@ -24,7 +24,7 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
         append: element => inserted.push(element)
     };
     let helpers;
-    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRailItem, lifecycle });\n})();'), {
+    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRail, makeRailItem, lifecycle });\n})();'), {
         window, document: { documentElement, hidden: true, createElement: fakeElement, createElementNS: (_, tag) => fakeElement(tag),
             addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, EventTarget, URL,
         location: { origin: 'https://ridomovie.to', href: 'https://ridomovie.to' + pathname, pathname, hash: '' },
@@ -34,6 +34,7 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
         IntersectionObserver: intersectionObserver,
         performance: { getEntriesByType: () => [] },
         ridoTvCatalogStyles: '.rido-tv-layout { color: white; }',
+        ridoTvAppVersion: appVersion,
         publish: module => { helpers = module; }
     });
     return { ...helpers, documentElement, handlers, inserted, window };
@@ -58,6 +59,15 @@ test('the rail uses distinct decorative icons and keeps each destination label o
         paths.add(drawing);
     }
     assert.equal(paths.size, entries.length);
+});
+
+test('the rail footer displays the native app version without adding a remote focus target', () => {
+    const { makeRail } = catalogHelpers('/home-rd1', new Map(), undefined, new Map(), '1.2.3');
+    const version = makeRail(true).children.at(-1);
+    assert.equal(version.tag, 'span');
+    assert.equal(version.dataset.testSkedpal, 'rido-tv-app-version');
+    assert.equal(version.textContent, 'v1.2.3');
+    assert.equal(version.hasAttribute('tabindex'), false);
 });
 
 function sidebarNavigation({ supportsPrefetch = true } = {}) {

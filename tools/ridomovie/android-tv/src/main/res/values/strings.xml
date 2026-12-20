@@ -31,6 +31,7 @@
     <string name="catalog_latest_series">Latest TV Series</string>
     <string name="catalog_loading">Loading titles…</string>
     <string name="website_error">RidoMovie couldn’t load the page.</string>
+    <string name="home_load_timeout">Home took too long to load.</string>
     <string name="website_http_error">RidoMovie returned HTTP %1$d.</string>
     <string name="update_webview">Update Android System WebView on this TV, then reopen RidoMovie.</string>
     <string name="watch_sync_title">Sync devices</string>

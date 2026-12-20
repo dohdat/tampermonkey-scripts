@@ -49,6 +49,7 @@ public final class MainActivity extends Activity {
     };
 
     private FrameLayout root;
+    private final HomeLoadRecovery homeLoadRecovery = new HomeLoadRecovery();
     private WebView browser;
     private LinearLayout errorPanel;
     private TextView errorText;
@@ -89,7 +90,7 @@ public final class MainActivity extends Activity {
         root.addView(browser, fillParent());
         View catalogCover = getLayoutInflater().inflate(R.layout.catalog_loading, root, false);
         root.addView(catalogCover);
-        catalogTransition = new CatalogTransition(catalogCover);
+        catalogTransition = new CatalogTransition(catalogCover, this::recoverHomeLoad);
         try {
             if (!configureBrowser()) {
                 showError(getString(R.string.update_webview), false);
@@ -99,6 +100,7 @@ public final class MainActivity extends Activity {
             throw new IllegalStateException("The RidoMovie scripts were not bundled", missingAssets);
         }
         if (state == null || browser.restoreState(state) == null) {
+            pageLoading = true;
             catalogTransition.begin(WebPolicy.HOME);
             browser.loadUrl(WebPolicy.HOME);
         }
@@ -142,7 +144,7 @@ public final class MainActivity extends Activity {
                     if (message.getType() == WebMessageCompat.TYPE_STRING) {
                         String url = message.getData();
                         if (WebPolicy.acceptsCatalogReady(url, view.getUrl(), sourceOrigin.toString(), isMainFrame)) {
-                            catalogTransition.revealWhenDrawn(view, url);
+                            revealCatalog(view, url);
                         }
                     }
                 });
@@ -191,8 +193,13 @@ public final class MainActivity extends Activity {
             if (!WebPolicy.allowsPage(url, request.isForMainFrame())) return true;
             if (request.isForMainFrame()) {
                 if (!acceptsPageStart(url)) return true;
-                if (request.isRedirect() && pageLoading) activePageUrl = url;
-                if (!url.equals(view.getUrl()) && WebPolicy.catalogTab(url) != null) catalogTransition.begin(url);
+                WebPolicy.CatalogTab tab = WebPolicy.catalogTab(url);
+                if (request.isRedirect()) homeLoadRecovery.onRedirect(activePageUrl, url);
+                if (!url.equals(view.getUrl()) && tab != null) {
+                    activePageUrl = url;
+                    pageLoading = true;
+                    catalogTransition.begin(url);
+                } else if (request.isRedirect() && pageLoading) activePageUrl = url;
             }
             return false;
         }
@@ -213,6 +220,7 @@ public final class MainActivity extends Activity {
             siteVerification.cancel();
             activePageUrl = url;
             pageLoading = true;
+            homeLoadRecovery.onPageStarted(url);
             clearError();
             catalogTransition.begin(url);
         }
@@ -223,6 +231,7 @@ public final class MainActivity extends Activity {
             pageLoading = false;
             returningHome = false;
             catalogTransition.documentCommitted(url);
+            if (WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME) revealHomeIfReady(view, url);
         }
 
         @Override
@@ -230,7 +239,8 @@ public final class MainActivity extends Activity {
             if (!WebPolicy.sameDocument(url, activePageUrl)) return;
             pageLoading = false;
             returningHome = false;
-            catalogTransition.revealWhenDrawn(view, url);
+            if (WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME) revealHomeIfReady(view, url);
+            else revealCatalog(view, url);
         }
 
         @Override
@@ -244,6 +254,36 @@ public final class MainActivity extends Activity {
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (isActivePageError(request)) showPageError(getString(R.string.website_error));
         }
+    }
+
+    private void revealHomeIfReady(WebView view, String url) {
+        if (!catalogTransition.isLoading()) return;
+        // A slow subresource can delay page completion. The mounted catalog can already accept remote input.
+        view.evaluateJavascript("!!document.querySelector('.rido-tv-main[data-rido-tv-page=\"home\"][data-rido-tv-ready]') && "
+                + "!document.documentElement.hasAttribute('data-rido-tv-loading')", ready -> {
+            if ("true".equals(ready) && view == browser && WebPolicy.sameDocument(url, activePageUrl)) {
+                revealCatalog(view, url);
+            }
+        });
+    }
+
+    private void revealCatalog(WebView view, String url) {
+        homeLoadRecovery.onPageReady(url, activePageUrl, view.getUrl());
+        catalogTransition.revealWhenDrawn(view, url);
+    }
+
+    private void recoverHomeLoad(String url) {
+        if (browser == null || isFinishing() || isDestroyed()) return;
+        activePageUrl = url;
+        if (!homeLoadRecovery.tryAutomaticRetry(url)) {
+            browser.stopLoading();
+            showPageError(getString(R.string.home_load_timeout));
+            return;
+        }
+        pageLoading = true;
+        catalogTransition.cancel();
+        catalogTransition.begin(url);
+        browser.loadUrl(url);
     }
 
     private boolean acceptsPageStart(String url) {
@@ -313,7 +353,9 @@ public final class MainActivity extends Activity {
             retry.setText(R.string.retry);
             retry.setOnClickListener(view -> {
                 clearError();
+                homeLoadRecovery.reset();
                 pageLoading = true;
+                catalogTransition.begin(activePageUrl);
                 browser.loadUrl(activePageUrl);
             });
             errorPanel.addView(retry);
@@ -446,6 +488,10 @@ public final class MainActivity extends Activity {
             return;
         }
         String page = pageLoading ? activePageUrl : browser.getUrl();
+        if (catalogTransition.isLoading() && WebPolicy.catalogTab(page) == WebPolicy.CatalogTab.HOME) {
+            confirmExit();
+            return;
+        }
         checkingBack = true;
         browser.evaluateJavascript("(() => { const dialog = document.querySelector("
                 + "'.rido-tv-episodes-dialog[open]') || document.querySelector("

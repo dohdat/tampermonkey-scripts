@@ -6,8 +6,11 @@ import android.webkit.WebView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import java.util.function.Consumer;
+
 final class CatalogTransition {
     static final String READY_BRIDGE = "ridoTvCatalogReady";
+    private static final int HOME_READY_TIMEOUT_MS = 12_000;
     private static final int DRAW_CALLBACK_FALLBACK_MS = 160;
     private static final int FADE_OUT_MS = 180;
     private static final int STARTUP_FADE_OUT_MS = 280;
@@ -20,13 +23,14 @@ final class CatalogTransition {
     private final ProgressBar splashProgress;
     private final CatalogSkeletonView tabSkeleton;
     private final Runnable revealFallback;
+    private final Runnable homeReadyTimeout;
     private String pendingUrl;
     private String committedUrl;
     private long generation;
     private boolean awaitingFrame;
     private boolean hasStartedCatalog;
 
-    CatalogTransition(View cover) {
+    CatalogTransition(View cover, Consumer<String> onHomeTimeout) {
         this.cover = cover;
         splashContent = cover.findViewById(R.id.catalog_loading_content);
         splashBackground = cover.getBackground();
@@ -34,6 +38,9 @@ final class CatalogTransition {
         splashProgress = cover.findViewById(R.id.catalog_loading_progress);
         tabSkeleton = cover.findViewById(R.id.catalog_tab_skeleton);
         revealFallback = () -> finish(generation);
+        homeReadyTimeout = () -> {
+            if (WebPolicy.catalogTab(pendingUrl) == WebPolicy.CatalogTab.HOME) onHomeTimeout.accept(pendingUrl);
+        };
     }
 
     void begin(String url) {
@@ -56,6 +63,7 @@ final class CatalogTransition {
         }
         cover.setAlpha(1f);
         cover.setVisibility(View.VISIBLE);
+        if (tab == WebPolicy.CatalogTab.HOME) cover.postDelayed(homeReadyTimeout, HOME_READY_TIMEOUT_MS);
     }
 
     boolean isLoading() {
@@ -74,7 +82,7 @@ final class CatalogTransition {
     }
 
     void documentCommitted(String url) {
-        if (isLoading()) committedUrl = url;
+        if (WebPolicy.sameDocument(pendingUrl, url)) committedUrl = url;
     }
 
     void revealWhenDrawn(WebView webView, String url) {
@@ -85,6 +93,7 @@ final class CatalogTransition {
             return;
         }
         awaitingFrame = true;
+        cover.removeCallbacks(homeReadyTimeout);
         long request = generation;
         cover.postDelayed(revealFallback, DRAW_CALLBACK_FALLBACK_MS);
         webView.postVisualStateCallback(request, new WebView.VisualStateCallback() {
@@ -115,6 +124,7 @@ final class CatalogTransition {
         committedUrl = null;
         awaitingFrame = false;
         cover.removeCallbacks(revealFallback);
+        cover.removeCallbacks(homeReadyTimeout);
         cover.animate().cancel();
         cover.setVisibility(View.GONE);
     }

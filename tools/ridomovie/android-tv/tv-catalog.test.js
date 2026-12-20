@@ -15,6 +15,7 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
     window.top = window;
     const attributes = new Set();
     const handlers = new Map();
+    const documentEvents = new EventTarget();
     const inserted = [];
     const documentElement = {
         dataset: {},
@@ -25,10 +26,15 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
         append: element => inserted.push(element)
     };
     let helpers;
-    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, ratings, makeRail, lifecycle, deferHomeFeedArtwork });\n})();'), {
-        window, document: { documentElement, hidden: env.hidden ?? true, createElement: env.createElement || fakeElement,
-            createElementNS: (_, tag) => fakeElement(tag), querySelector: () => null,
-            addEventListener: (name, handler) => handlers.set(name, handler) }, AbortController, AbortSignal, EventTarget, URL,
+    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, restoreHomeFocus, ratings, makeRail, lifecycle, deferHomeFeedArtwork });\n})();'), {
+        window, document: { documentElement, get hidden() { return env.hidden ?? true; }, body: env.body,
+            get activeElement() { return env.activeElement; }, createElement: env.createElement || fakeElement,
+            createElementNS: (_, tag) => fakeElement(tag), querySelector: env.querySelector || (() => null),
+            addEventListener(name, handler, options) {
+                handlers.set(name, handler);
+                documentEvents.addEventListener(name, handler, options);
+            } }, AbortController, AbortSignal, EventTarget, URL,
+        HTMLScriptElement: { supports: () => false },
         fetch: env.fetch, DOMParser: env.DOMParser, setTimeout: env.setTimeout || setTimeout, clearTimeout,
         location: new URL(pathname, 'https://ridomovie.to'),
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
@@ -40,7 +46,7 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
         ridoTvAppVersion: appVersion,
         publish: module => { helpers = module; }
     });
-    return { ...helpers, documentElement, handlers, inserted, window };
+    return { ...helpers, documentElement, documentEvents, handlers, inserted, window };
 }
 
 test('the rail shows the main destinations with distinct icons and a current Home tab', () => {
@@ -84,6 +90,96 @@ test('the rail footer displays the native app version without adding a remote fo
     assert.equal(version.dataset.testSkedpal, 'rido-tv-app-version');
     assert.equal(version.textContent, 'v1.2.3');
     assert.equal(version.hasAttribute('tabindex'), false);
+});
+
+test('returning to Home recovers lost focus and respects open dialogs', () => {
+    let focused;
+    let dialog;
+    const body = fakeElement('body');
+    const env = { hidden: false, body, activeElement: body, querySelector: selector => selector === 'dialog[open]' ? dialog : null };
+    const { mountCatalog, restoreHomeFocus } = catalogHelpers('/home-rd1', undefined, undefined, undefined, undefined, env);
+    const history = { focus() { focused = this; }, scrollIntoView() {}, getClientRects: () => [{}] };
+    const main = { querySelector: () => null, querySelectorAll: selector => selector.includes('.tm-card') ? [history] : [] };
+    mountCatalog(main);
+    restoreHomeFocus();
+    assert.equal(focused, history);
+
+    focused = undefined;
+    env.activeElement = { getClientRects: () => [{}] };
+    restoreHomeFocus();
+    assert.equal(focused, undefined);
+
+    dialog = {};
+    env.activeElement = body;
+    restoreHomeFocus();
+    assert.equal(focused, undefined);
+});
+
+function homeStartupFixture() {
+    const body = Object.assign(fakeElement('body'), { prepend(...nodes) { this.children.unshift(...nodes); } });
+    const main = fakeElement('main');
+    const env = {
+        hidden: false,
+        body,
+        activeElement: body,
+        querySelector: selector => selector === 'main, .main-container' ? main : null,
+        createElement: tag => Object.assign(fakeElement(tag), { addEventListener() {} })
+    };
+    function makeCard() {
+        const card = {
+            isConnected: true,
+            closest: () => card,
+            getClientRects: () => card.isConnected ? [{}] : [],
+            focus() { env.activeElement = card; },
+            scrollIntoView() {}
+        };
+        return card;
+    }
+    const primary = makeCard();
+    const remembered = makeCard();
+    main.querySelectorAll = selector => selector.includes('.tm-card') ? [primary, remembered] : [];
+    const catalog = catalogHelpers('/home-rd1', undefined, undefined, undefined, undefined, env);
+    return { ...catalog, body, env, main, primary, remembered };
+}
+
+test('a Home visibility change restores the last card and falls back if the card disappeared', () => {
+    const { body, documentEvents, env, handlers, lifecycle, primary, remembered } = homeStartupFixture();
+    documentEvents.dispatchEvent(new Event('DOMContentLoaded'));
+    assert.equal(env.activeElement, primary);
+
+    handlers.get('focusin')({ target: remembered });
+    env.activeElement = body;
+    env.hidden = true;
+    documentEvents.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(env.activeElement, body);
+
+    env.hidden = false;
+    documentEvents.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(env.activeElement, remembered);
+
+    remembered.isConnected = false;
+    env.activeElement = body;
+    documentEvents.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(env.activeElement, primary);
+
+    lifecycle.abort();
+    env.activeElement = body;
+    documentEvents.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(env.activeElement, body);
+});
+
+test('Home signals native readiness once after selecting a card and removing its loading mask', () => {
+    const { documentElement, documentEvents, env, main, primary, window } = homeStartupFixture();
+    const ready = [];
+    window.ridoTvCatalogReady = { postMessage(url) {
+        ready.push({ url, mounted: Object.hasOwn(main.dataset, 'ridoTvReady'),
+            masked: documentElement.hasAttribute('data-rido-tv-loading'), selected: env.activeElement });
+    } };
+
+    assert.deepEqual(ready, []);
+    documentEvents.dispatchEvent(new Event('DOMContentLoaded'));
+    documentEvents.dispatchEvent(new Event('DOMContentLoaded'));
+    assert.deepEqual(ready, [{ url: 'https://ridomovie.to/home-rd1', mounted: true, masked: false, selected: primary }]);
 });
 
 function sidebarNavigation({ supportsPrefetch = true } = {}) {

@@ -298,6 +298,16 @@
         if (target) lastBrowseFocus = target;
     }
 
+    function restoreHomeFocus() {
+        if (!catalog || document.hidden || document.querySelector('dialog[open]') ||
+            document.documentElement.hasAttribute('data-rido-tv-tab-opening')) return;
+        const active = document.activeElement;
+        if (active && active !== document.body && active !== document.documentElement && active.getClientRects().length) return;
+        if (lastBrowseFocus?.isConnected && lastBrowseFocus.getClientRects().length) {
+            lastBrowseFocus.focus({ preventScroll: true });
+        } else setPageFocus(catalog);
+    }
+
     function setPageFocus(main) {
         let target;
         if (performance.getEntriesByType('navigation')[0]?.type === 'back_forward') {
@@ -648,11 +658,16 @@
             main.dataset.ridoTvPage = route;
             main.dataset.testSkedpal ||= 'rido-tv-main';
             mountCatalog(main);
-            if (home) window.addEventListener('rido-tv-home-sync-settled', onHomeSyncSettled, events);
+            if (home) {
+                window.addEventListener('rido-tv-home-sync-settled', onHomeSyncSettled, events);
+                window.addEventListener('focus', restoreHomeFocus, events);
+                document.addEventListener('visibilitychange', restoreHomeFocus, events);
+            }
             if (detail) mountWatchPage(main);
             buildCatalogBar(main);
             document.addEventListener('focusin', onBrowseFocus, events);
             if (!restoreTvSidebarFocus(rail, events)) initialPageFocus = setPageFocus(main);
+            main.dataset.ridoTvReady = '';
         } finally {
             loadingRail?.remove();
             loadingRail = undefined;

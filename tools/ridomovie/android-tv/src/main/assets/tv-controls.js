@@ -403,6 +403,7 @@ function installTvIntroBridge(bridge) {
     const homeFavoritesShelf = '.rido-tv-main[data-rido-tv-page="home"] #tm-favorites';
     const savedShelves = ':is(#tm-history, #tm-favorites)';
     const savedShelfActions = savedShelves + ' .tm-clear';
+    const cardHoldFeedbackDelayMs = 250;
     const cardHoldMs = 500;
     const clearShelfButton = '.tm-clear:not([data-test-skedpal="rido-watch-sync"])';
     const homeClearShelfButton = '.rido-tv-main[data-rido-tv-page="home"] ' + savedShelves + ' ' + clearShelfButton;
@@ -817,26 +818,43 @@ function installTvIntroBridge(bridge) {
         return nearest;
     }
 
+    function clearCardHoldFeedback(press) {
+        clearTimeout(press?.timer);
+        if (press?.hint) delete press.hint.dataset.ridoTvHoldProgress;
+    }
+
     function clearCardPress() {
-        clearTimeout(cardPress?.timer);
-        if (cardPress?.hint) delete cardPress.hint.dataset.ridoTvHoldProgress;
+        clearCardHoldFeedback(cardPress);
         cardPress = undefined;
     }
 
     function cancelCardHold() {
         if (!cardPress) return;
         cardPress.canceled = true;
-        if (cardPress.hint) delete cardPress.hint.dataset.ridoTvHoldProgress;
+        clearCardHoldFeedback(cardPress);
     }
 
     function onCardFocus(event) {
         if (cardPress && event.target !== cardPress.target) cancelCardHold();
     }
 
-    function finishCardHold(press) {
-        if (press !== cardPress || press.canceled || press.held) return;
-        press.held = true;
-        if (press.hint) press.hint.dataset.ridoTvHoldProgress = 'complete';
+    function isActiveCardPress(press) {
+        return press === cardPress && !press.canceled && press.target === document.activeElement &&
+            !document.hidden && controlScope() === document;
+    }
+
+    function showCardHoldProgress(press) {
+        if (!isActiveCardPress(press)) return;
+        const remainingMs = cardHoldMs - cardHoldFeedbackDelayMs;
+        press.hint.style.setProperty('--tv-hold-duration', remainingMs + 'ms');
+        press.hint.dataset.ridoTvHoldProgress = 'holding';
+        press.timer = setTimeout(function finishCardHoldProgress() {
+            if (isActiveCardPress(press)) press.hint.dataset.ridoTvHoldProgress = 'complete';
+        }, remainingMs);
+    }
+
+    function onCardVisibilityChange() {
+        if (document.hidden) clearCardPress();
     }
 
     function visibleClearButton(shelf) {
@@ -867,16 +885,12 @@ function installTvIntroBridge(bridge) {
             const action = savedAction ? { onHold: savedAction, hint: active.querySelector('.rido-tv-hold-hint') }
                 : typeof tvCatalogFavoriteHoldAction === 'function' ? tvCatalogFavoriteHoldAction(active) : undefined;
             if (!action) return false;
-            const press = cardPress = { ...action, target: active, held: false };
+            const press = cardPress = { ...action, target: active, startedAt: event.timeStamp };
             if (press.hint) {
-                press.hint.style.setProperty('--tv-hold-duration', cardHoldMs + 'ms');
-                press.hint.dataset.ridoTvHoldProgress = 'holding';
+                press.timer = setTimeout(function onCardHoldFeedback() { showCardHoldProgress(press); }, cardHoldFeedbackDelayMs);
             }
-            press.timer = setTimeout(function onCardHold() { finishCardHold(press); }, cardHoldMs);
-        } else {
-            // Some Android TV remotes repeat DPAD Center without setting KeyboardEvent.repeat.
-            finishCardHold(cardPress);
         }
+        // Remotes can send duplicate key-downs without marking them as repeats.
         event.preventDefault();
         event.stopImmediatePropagation();
         return true;
@@ -884,13 +898,14 @@ function installTvIntroBridge(bridge) {
 
     function onCardUp(event) {
         if (!event.isTrusted || onFavoritesMenuKey(event) || event.key !== 'Enter' || !cardPress) return;
-        const { target, onHold, held, canceled } = cardPress;
+        const { target, onHold, startedAt } = cardPress;
+        const active = isActiveCardPress(cardPress);
         clearCardPress();
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (canceled || target !== document.activeElement || document.hidden || controlScope() !== document) return;
+        if (!active) return;
         // Wait for release before handing focus to the native dialog.
-        if (held) onHold();
+        if (event.timeStamp - startedAt >= cardHoldMs) onHold();
         else activate(target);
     }
 
@@ -1294,6 +1309,7 @@ function installTvIntroBridge(bridge) {
     else {
         document.addEventListener('keyup', onCardUp, { ...listener, capture: true });
         document.addEventListener('focusin', onCardFocus, listener);
+        document.addEventListener('visibilitychange', onCardVisibilityChange, listener);
         window.addEventListener('blur', clearCardPress, listener);
         window.addEventListener('message', onPlaybackControlsState, listener);
         window.addEventListener('rido-tv-playback-back', onPlaybackBack, listener);

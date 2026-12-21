@@ -506,15 +506,22 @@ test('Center activates the embedded player buttons even when the WebView skips t
     assert.equal(clicked, true);
 });
 
-test('saved and catalog cards open on a short OK press and confirm a held press on release', () => {
+test('saved and catalog cards show progress only after a hold and confirm only on a long release', () => {
     const actions = [];
     const catalogHint = { ...element(), textContent: 'Hold OK to add' };
     const catalog = { closest: () => catalog, dispatchEvent() { actions.push('open catalog'); } };
     const { handlers, document, timers, tvSavedCardActions } = setup(undefined, {
         tvCatalogFavoriteHoldAction: card => card === catalog ? { hint: catalogHint, onHold: () => actions.push('confirm catalog') } : undefined
     });
-    const release = () => handlers.get('keyup')({ key: 'Enter', isTrusted: true,
+    const press = (timeStamp, repeat = false) => remotePress(handlers, 'Enter', repeat, timeStamp);
+    const release = timeStamp => handlers.get('keyup')({ key: 'Enter', timeStamp, isTrusted: true,
         preventDefault() {}, stopImmediatePropagation() {} });
+    const runHoldTimer = () => {
+        const [callback, delay] = timers.entries().next().value;
+        assert.equal(delay, 250);
+        timers.delete(callback);
+        callback();
+    };
     for (const shelf of ['history', 'favorite', 'catalog']) {
         const hint = shelf === 'catalog' ? catalogHint : { ...element(), textContent: 'Hold OK to remove' };
         const label = hint.textContent;
@@ -522,38 +529,65 @@ test('saved and catalog cards open on a short OK press and confirm a held press 
         const card = shelf === 'catalog' ? catalog : saved;
         if (card === saved) tvSavedCardActions.set(card, () => actions.push(`confirm ${shelf}`));
         document.activeElement = card;
-        assert.equal(remotePress(handlers, 'Enter'), true);
-        assert.equal(hint.dataset.ridoTvHoldProgress, 'holding');
         const start = actions.length;
-        release();
+        assert.equal(press(1000), true);
+        assert.equal(press(1020), true);
+        assert.equal(press(1030, true), true);
+        assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
+        release(1060);
         assert.deepEqual(actions.slice(start), [`open ${shelf}`]);
         assert.equal(timers.size, 0);
         assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
 
-        assert.equal(remotePress(handlers, 'Enter'), true);
-        if (shelf === 'history') timers.keys().next().value();
-        else assert.equal(remotePress(handlers, 'Enter'), true);
+        assert.equal(press(2000), true);
+        assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
+        runHoldTimer();
+        assert.equal(hint.dataset.ridoTvHoldProgress, 'holding');
+        runHoldTimer();
+        assert.equal(hint.dataset.ridoTvHoldProgress, 'complete');
+        // A queued short key-up can arrive after the animation timers.
+        release(2090);
+        assert.deepEqual(actions.slice(start), [`open ${shelf}`, `open ${shelf}`]);
+
+        assert.equal(press(3000), true);
+        runHoldTimer();
+        if (shelf !== 'history') assert.equal(press(3310, shelf === 'catalog'), true);
+        assert.equal(hint.dataset.ridoTvHoldProgress, 'holding');
+        runHoldTimer();
         assert.equal(hint.dataset.ridoTvHoldProgress, 'complete');
         assert.equal(hint.textContent, label);
-        assert.deepEqual(actions.slice(start), [`open ${shelf}`]);
-        release();
+        assert.deepEqual(actions.slice(start), [`open ${shelf}`, `open ${shelf}`]);
+        release(3660);
         assert.equal(timers.size, 0);
-        assert.deepEqual(actions.slice(start), [`open ${shelf}`, `confirm ${shelf}`]);
+        const expected = [`open ${shelf}`, `open ${shelf}`, `confirm ${shelf}`];
+        assert.deepEqual(actions.slice(start), expected);
         assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
 
-        assert.equal(remotePress(handlers, 'Enter'), true);
+        assert.equal(press(4000), true);
+        runHoldTimer();
         handlers.get('window:blur')();
         assert.equal(timers.size, 0);
         assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
-        release();
-        assert.deepEqual(actions.slice(start), [`open ${shelf}`, `confirm ${shelf}`]);
+        release(4660);
+        assert.deepEqual(actions.slice(start), expected);
 
-        assert.equal(remotePress(handlers, 'Enter'), true);
+        assert.equal(press(5000), true);
+        const canceledTimer = timers.keys().next().value;
         handlers.get('focusin')({ target: {} });
-        timers.keys().next().value();
+        assert.equal(timers.size, 0);
+        canceledTimer();
         assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
-        release();
-        assert.deepEqual(actions.slice(start), [`open ${shelf}`, `confirm ${shelf}`]);
+        release(5660);
+        assert.deepEqual(actions.slice(start), expected);
+
+        assert.equal(press(6000), true);
+        document.hidden = true;
+        handlers.get('visibilitychange')();
+        assert.equal(timers.size, 0);
+        assert.equal(hint.dataset.ridoTvHoldProgress, undefined);
+        document.hidden = false;
+        release(6660);
+        assert.deepEqual(actions.slice(start), expected);
     }
 });
 

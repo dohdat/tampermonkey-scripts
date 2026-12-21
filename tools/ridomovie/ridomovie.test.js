@@ -90,7 +90,7 @@ function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
     watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
     tvCatalogFavorites, verifySite, beforeEpisodeFetch, startUrl = start, timingsRequest, getTestMediaIdentity,
-    tvSavedCardActions = new WeakMap(), tvConfirmSavedAction, requestFrame
+    tvSavedCardActions = new WeakMap(), tvConfirmSavedAction, requestFrame, prompt, alert
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -121,7 +121,7 @@ function fixture({
     const sessionStorage = new Map();
     const context = {
         URL, URLSearchParams, AbortController, Event, tvCatalogFavorites, tvVerifySite: verifySite, console: { debug() {} },
-        GM_xmlhttpRequest: timingsRequest, getTestMediaIdentity,
+        GM_xmlhttpRequest: timingsRequest, getTestMediaIdentity, prompt, alert,
         tvSavedCardActions, tvConfirmSavedAction, createTvHoldHint, requestAnimationFrame: requestFrame,
         tvWatchSync: async () => ({ status: 204 }),
         setTimeout: testWarmup ? (run, delay) => { warmTimers.set(run, delay); return run; } : setTimeout,
@@ -251,7 +251,7 @@ function fixture({
             waitForPlaybackSeek, setupNextEpisodePrompt, onPagePlayerClick, tvPlaybackDetails, tvPlaybackMetadata, tvSeriesPlaybackUrl,
             watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere, secondaryEpisodeTimings,
             episodePickerEntries, updateEpisodePickerCatalog,
-            card, record, mergeWatchHistory, parseWatchSyncCode, favorite, remove, clearList, onTvPlayerFocus, render,
+            card, record, mergeWatchHistory, parseWatchSyncCode, approveTvPairing, favorite, remove, clearList, onTvPlayerFocus, render,
             setHidden(hidden) {
                 document.hidden = hidden;
                 onWatchVisibility();
@@ -467,6 +467,26 @@ test('sync codes only identify a worker subdomain and a random token', () => {
     assert.equal(player.parseWatchSyncCode('private.' + token).host, 'private');
     assert.equal(player.parseWatchSyncCode('evil.test.' + token), null);
     assert.equal(player.parseWatchSyncCode('evil/path.' + token), null);
+});
+
+test('an already-connected browser approves a TV using the displayed pairing code', async () => {
+    const requests = [];
+    const messages = [];
+    let code = 'not-a-pairing-code';
+    const browser = fixture({ prompt: () => code, alert: message => messages.push(message), relay: async request => {
+        requests.push(request);
+        return new Response(null, { status: 204 });
+    } });
+    await browser.approveTvPairing();
+    assert.equal(requests.length, 0);
+    assert.match(messages.at(-1), /Check the pairing code/);
+
+    code = ' a1234567ef ';
+    await browser.approveTvPairing();
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, 'https://rido-watch-sync.example.workers.dev/v1/pair/A1234567EF/approve');
+    assert.equal(requests[0].headers.get('Authorization'), 'Bearer ' + 'a'.repeat(43));
+    assert.match(messages.at(-1), /Approved/);
 });
 
 test('TV and browser import existing favorites across pages and exchange adds, removals and Clear All', async t => {

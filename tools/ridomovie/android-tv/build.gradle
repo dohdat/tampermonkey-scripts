@@ -3,6 +3,10 @@ plugins {
 }
 
 def userscript = layout.projectDirectory.file('../ridomovie.user.js')
+def pairingRelay = providers.gradleProperty('ridoPairingRelay').getOrElse('').trim()
+if (pairingRelay && !(pairingRelay ==~ /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/)) {
+    throw new GradleException('ridoPairingRelay must be the Workers account subdomain.')
+}
 def bundleUserscript = tasks.register('bundleUserscript', Sync) {
     from(userscript)
     into(layout.buildDirectory.dir('generated/userscript'))
@@ -16,8 +20,9 @@ android {
         applicationId 'io.github.dohdat.ridotv'
         minSdk 26
         targetSdk 35
-        versionCode 131
-        versionName '1.5.109'
+        versionCode 132
+        versionName '1.5.110'
+        buildConfigField 'String', 'RIDO_PAIRING_RELAY', '"' + pairingRelay + '"'
     }
 
     buildFeatures {
@@ -37,6 +42,7 @@ tasks.named('preBuild') {
 }
 
 dependencies {
+    implementation 'com.google.zxing:core:3.5.4'
     implementation 'androidx.webkit:webkit:1.12.1'
     implementation 'androidx.media3:media3-exoplayer:1.7.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.7.1'

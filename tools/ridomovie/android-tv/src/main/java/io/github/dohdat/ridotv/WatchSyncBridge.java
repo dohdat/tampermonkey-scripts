@@ -60,6 +60,7 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(
             1, 1, 15, TimeUnit.SECONDS, new ArrayBlockingQueue<>(2));
     private AlertDialog dialog;
+    private WatchSyncPairing pairing;
     private int generation;
     private boolean closed;
 
@@ -108,10 +109,35 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
     }
 
     private void showSettings(int id, JavaScriptReplyProxy reply) {
-        if (dialog != null || activity.isFinishing()) {
+        if (dialog != null || pairing != null || activity.isFinishing()) {
             respond(id, reply, 304, "null");
             return;
         }
+        if (!prefs.contains(CODE_PREF) && !BuildConfig.RIDO_PAIRING_RELAY.isEmpty()) {
+            pairing = new WatchSyncPairing(activity, worker, BuildConfig.RIDO_PAIRING_RELAY, code -> {
+                try {
+                    saveCode(code);
+                    generation++;
+                    pairing = null;
+                    respond(id, reply, 200, "null");
+                    return true;
+                } catch (GeneralSecurityException | IOException failed) {
+                    return false;
+                }
+            }, () -> {
+                pairing = null;
+                showManualSettings(id, reply);
+            }, () -> {
+                pairing = null;
+                respond(id, reply, 304, "null");
+            });
+            pairing.show();
+            return;
+        }
+        showManualSettings(id, reply);
+    }
+
+    private void showManualSettings(int id, JavaScriptReplyProxy reply) {
         EditText input = new EditText(activity);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -170,23 +196,34 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
     }
 
     private Result request(String stored, byte[] changes) {
-        HttpsURLConnection connection = null;
         try {
             String code = readCode(stored);
             if (!CODE.matcher(code).matches()) return new Result(401, "null");
             int delimiter = code.indexOf('.');
-            String host = code.substring(0, delimiter);
-            connection = (HttpsURLConnection) new URL("https://rido-watch-sync." + host + ".workers.dev/v1/watch").openConnection();
+            return postRelay(code.substring(0, delimiter), "/v1/watch", code.substring(delimiter + 1), changes);
+        } catch (GeneralSecurityException | IOException unavailable) {
+            return new Result(0, "null");
+        }
+    }
+
+    static String relayOrigin(String host) {
+        return "https://rido-watch-sync." + host + ".workers.dev";
+    }
+
+    static Result postRelay(String host, String path, String bearer, byte[] body) {
+        HttpsURLConnection connection = null;
+        try {
+            connection = (HttpsURLConnection) new URL(relayOrigin(host) + path).openConnection();
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(3500);
             connection.setReadTimeout(4000);
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
-            connection.setFixedLengthStreamingMode(changes.length);
-            connection.setRequestProperty("Authorization", "Bearer " + code.substring(delimiter + 1));
+            connection.setFixedLengthStreamingMode(body.length);
+            if (bearer != null) connection.setRequestProperty("Authorization", "Bearer " + bearer);
             connection.setRequestProperty("Content-Type", "application/json");
             try (OutputStream stream = connection.getOutputStream()) {
-                stream.write(changes);
+                stream.write(body);
             }
             int status = connection.getResponseCode();
             if (status != 200) return new Result(status, "null");
@@ -198,7 +235,7 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
                 }
                 return new Result(200, new JSONObject(data.toString("UTF-8")).toString());
             }
-        } catch (GeneralSecurityException | IOException | JSONException unavailable) {
+        } catch (IOException | JSONException unavailable) {
             return new Result(0, "null");
         } finally {
             if (connection != null) connection.disconnect();
@@ -247,10 +284,11 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
     @Override
     public void close() {
         closed = true;
+        if (pairing != null) pairing.close();
         if (dialog != null) dialog.dismiss();
         worker.shutdownNow();
         main.removeCallbacksAndMessages(null);
     }
 
-    private record Result(int status, String data) {}
+    record Result(int status, String data) {}
 }

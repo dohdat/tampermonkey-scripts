@@ -4,6 +4,10 @@ Rido TV and the standalone userscript share Favorites and the current movie or e
 
 Select **Sync devices** on the Continue Watching row and enter the same code on each device. Favorites sync requires userscript 5.40 or Android TV 1.5.1 and the updated relay. Each updated device merges its existing Favorites on its first successful sync.
 
+On TV builds configured for QR pairing, select **Reconnect sync** on Home and scan the QR code. On your phone, autofill the code from your password manager or paste it and save it for next time. If you add the entry manually, use the QR page's site, **Rido Sync** as the username, and the full sync code as the password. You can also choose **Rido · Pair a TV** in an already-connected browser and enter the pairing code shown on the TV. The pairing request expires after five minutes and can connect one TV. **Enter sync code** is available on the TV for manual setup.
+
+Enable QR pairing by deploying the relay and building Android TV with `-PridoPairingRelay=<workers.dev account subdomain>`. This setting contains only the relay's public subdomain and stays with the installed APK after clearing data. Keep the sync code itself private.
+
 ## Deploy a personal relay
 
 1. In this directory, sign in with `npx wrangler login`.
@@ -12,4 +16,4 @@ Select **Sync devices** on the Continue Watching row and enter the same code on 
 
 The code authorizes access to these private lists. Treat it like a password. The relay stores watch and favorite entries and removal markers. TV stores the code using the Android Keystore and the userscript keeps it in Tampermonkey storage.
 
-Run `node --test worker.test.mjs` to check relay authentication, playback updates, and deletion conflicts.
+Run `node --test worker.test.mjs pairing.test.mjs` to check sync and device pairing.

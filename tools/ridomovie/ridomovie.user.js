@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.82
+ // @version      5.83
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -1114,16 +1114,17 @@
          return parts && { host: parts[1], token: parts[2] };
      }
 
-     function browserWatchSync(code, changes) {
+     function browserWatchSync(code, changes, route = '/v1/watch') {
          return new Promise(resolve => {
              if (!code || typeof GM_xmlhttpRequest !== 'function') return resolve({ status: 204 });
-             const url = 'https://rido-watch-sync.' + code.host + '.workers.dev/v1/watch';
+             const url = 'https://rido-watch-sync.' + code.host + '.workers.dev' + route;
              GM_xmlhttpRequest({
                  method: 'POST', url, redirect: 'error', anonymous: true, timeout: 5000,
                  headers: { Authorization: 'Bearer ' + code.token, 'Content-Type': 'application/json' },
                  data: JSON.stringify(changes),
                  onload(response) {
                      if (response.finalUrl && response.finalUrl !== url) return resolve({ status: 0 });
+                     if (route !== '/v1/watch') return resolve({ status: response.status });
                      try { resolve({ status: response.status, data: JSON.parse(response.responseText) }); }
                      catch { resolve({ status: 0 }); }
                  },
@@ -1134,12 +1135,35 @@
          });
      }
 
+     async function approveTvPairing() {
+         const code = watchSyncCode();
+         if (!code) {
+             alert('Connect sync on this device before pairing a TV.');
+             return;
+         }
+         const entered = prompt('Enter the pairing code shown on your TV.');
+         if (entered === null) return;
+         const id = entered.trim().toUpperCase();
+         if (!/^[A-F0-9]{10}$/.test(id)) {
+             alert('Check the pairing code shown on your TV.');
+             return;
+         }
+         const { status } = await browserWatchSync(code, [], '/v1/pair/' + id + '/approve');
+         alert(status === 204 ? 'Approved. Your TV will reconnect in a moment.'
+             : status === 410 ? 'This pairing code has expired. Open a new QR code on the TV.'
+                 : 'Couldn’t approve the TV. Check the relay connection and try again.');
+     }
+
+     function watchSyncLabel() {
+         return watchSyncStatus || (isTvApp && !watchSyncConfigured ? 'Reconnect sync' : 'Sync devices');
+     }
+
      function setWatchSyncStatus(status) {
          watchSyncStatus = status;
          const button = $('[data-test-skedpal="rido-watch-sync"]');
          if (button) {
-             button.textContent = status || 'Sync devices';
-             button.setAttribute('aria-label', (status || 'Sync devices') + SYNC_BUTTON_LABEL);
+             button.textContent = watchSyncLabel();
+             button.setAttribute('aria-label', watchSyncLabel() + SYNC_BUTTON_LABEL);
          }
      }
 
@@ -4318,7 +4342,7 @@
              sync.type = 'button';
              sync.className = 'tm-clear';
              sync.dataset.testSkedpal = 'rido-watch-sync';
-             sync.textContent = watchSyncStatus || 'Sync devices';
+             sync.textContent = watchSyncLabel();
              sync.setAttribute('aria-label', sync.textContent + SYNC_BUTTON_LABEL);
              sync.onclick = function onSyncClick(event) {
                  if (isPlayerActivation(event)) configureWatchSync();
@@ -4485,6 +4509,7 @@
      document.addEventListener('visibilitychange', onWatchVisibility, playerLifecycle);
      if (!isTvApp && typeof GM_registerMenuCommand === 'function') {
          GM_registerMenuCommand('Rido · Sync devices', configureWatchSync);
+         GM_registerMenuCommand('Rido · Pair a TV', approveTvPairing);
      }
      const watchSyncTimer = setInterval(function pollWatchHistory() {
          if (!document.hidden || activePlayerFrame(playerWrapper())) syncWatchHistory();

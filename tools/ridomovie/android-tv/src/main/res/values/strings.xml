@@ -42,5 +42,13 @@
     <string name="watch_sync_disconnect">Disconnect</string>
     <string name="watch_sync_invalid">Check the sync code and try again.</string>
     <string name="watch_sync_unavailable">Couldn’t save the sync code.</string>
+    <string name="watch_pair_title">Reconnect sync</string>
+    <string name="watch_pair_manual">Enter sync code</string>
+    <string name="watch_pair_loading">Getting a pairing code…</string>
+    <string name="watch_pair_scan">Scan with your phone, or use this code on a connected device.</string>
+    <string name="watch_pair_code">Pairing code %1$s</string>
+    <string name="watch_pair_expired">This code expired. Get a new code to reconnect.</string>
+    <string name="watch_pair_unavailable">Couldn’t reach the sync relay.</string>
+    <string name="watch_pair_qr">Rido TV pairing QR code</string>
     <string name="rido_player_option_selected">Selected</string>
 </resources>

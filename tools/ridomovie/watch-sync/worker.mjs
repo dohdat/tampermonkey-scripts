@@ -1,3 +1,5 @@
+import { handlePairing, isPairingPath, updatePairing } from './pairing.mjs';
+
 const PATH = '/v1/watch';
 const MAX_BODY = 32 * 1024;
 const RETENTION_MS = 30 * 86400_000;
@@ -87,6 +89,7 @@ function normalize(change, now, includeFavorites) {
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
+        if (isPairingPath(url.pathname)) return handlePairing(request, env, authorized);
         if (url.pathname !== PATH || url.search || request.method !== 'POST') return json({}, 404);
         if (!await authorized(request, env.SYNC_TOKEN)) return json({}, 401);
         const raw = await readChanges(request);
@@ -110,6 +113,7 @@ export class WatchHistory {
 
     async fetch(request) {
         const payload = await request.json();
+        if (new URL(request.url).pathname === '/pairing') return updatePairing(this.storage, payload);
         const { changes, includeFavorites, after } = Array.isArray(payload) ? { changes: payload } : payload;
         const state = this.storage.transactionSync(() => {
             const store = this.storage.kv;

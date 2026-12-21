@@ -5,7 +5,9 @@ import static io.github.dohdat.ridotv.HomeResumeCheck.Action.KEEP;
 import static io.github.dohdat.ridotv.HomeResumeCheck.Action.RELOAD;
 import static io.github.dohdat.ridotv.HomeResumeCheck.Action.REPLACE;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -16,30 +18,64 @@ public class HomeResumeCheckTest {
     public void coldLaunchAndOtherPagesSkipTheCheck() {
         HomeResumeCheck check = new HomeResumeCheck();
 
-        assertNull(check.resume(10, true));
+        assertFalse(check.takeFreshHome(10));
+        assertNull(check.resume(true));
         check.pause(20);
-        assertNull(check.resume(30, false));
-        assertNull(check.resume(40, true));
+        assertFalse(check.takeFreshHome(30));
+        assertNull(check.resume(false));
+        assertNull(check.resume(true));
     }
 
     @Test
     public void healthyHomeSurvivesAShortReturn() {
         HomeResumeCheck check = new HomeResumeCheck();
         check.pause(10);
-        HomeResumeCheck.Attempt attempt = check.resume(100, true);
+        assertFalse(check.takeFreshHome(100));
+        HomeResumeCheck.Attempt attempt = check.resume(true);
 
         assertEquals(KEEP, check.onReply(attempt, "1"));
         assertEquals(IGNORE, check.onTimeout(attempt));
     }
 
     @Test
-    public void longIdleRefreshesHomeButPreservesAnOpenDialogOrPlayer() {
+    public void longIdleRequiresFreshHomeBeforeAnyInPageProbe() {
         HomeResumeCheck check = new HomeResumeCheck();
         check.pause(10);
-        assertEquals(RELOAD, check.onReply(check.resume(TWO_HOURS_MS, true), "1"));
+        assertTrue(check.takeFreshHome(TWO_HOURS_MS));
+        assertNull(check.resume(true));
+        assertFalse(check.takeFreshHome(TWO_HOURS_MS));
+    }
 
-        check.pause(TWO_HOURS_MS + 10);
-        assertEquals(KEEP, check.onReply(check.resume(TWO_HOURS_MS * 2, true), "0"));
+    @Test
+    public void standbyInvalidatesTheBrowserEvenWithoutAnActivityPause() {
+        HomeResumeCheck check = new HomeResumeCheck();
+        assertTrue(check.enterStandby());
+        assertFalse(check.enterStandby());
+        assertTrue(check.takeFreshHome(100));
+        assertFalse(check.takeFreshHome(100));
+        assertTrue(check.enterStandby());
+        assertTrue(check.takeFreshHome(200));
+    }
+
+    @Test
+    public void standbyCancelsAnOutstandingProbeEvenWhenPauseArrivesLater() {
+        HomeResumeCheck check = new HomeResumeCheck();
+        check.pause(10);
+        HomeResumeCheck.Attempt attempt = check.resume(true);
+
+        assertTrue(check.enterStandby());
+        check.pause(20);
+        assertEquals(IGNORE, check.onReply(attempt, "0"));
+        assertEquals(IGNORE, check.onTimeout(attempt));
+        assertTrue(check.takeFreshHome(30));
+    }
+
+    @Test
+    public void shortReturnPreservesAnOpenDialogOrPlayer() {
+        HomeResumeCheck check = new HomeResumeCheck();
+        check.pause(10);
+        assertFalse(check.takeFreshHome(100));
+        assertEquals(KEEP, check.onReply(check.resume(true), "0"));
     }
 
     @Test
@@ -47,14 +83,14 @@ public class HomeResumeCheckTest {
         HomeResumeCheck check = new HomeResumeCheck();
         check.pause(10);
 
-        assertEquals(RELOAD, check.onReply(check.resume(100, true), "-1"));
+        assertEquals(RELOAD, check.onReply(check.resume(true), "-1"));
     }
 
     @Test
     public void unresponsiveHomeIsReplacedOnceAndLateRepliesAreIgnored() {
         HomeResumeCheck check = new HomeResumeCheck();
         check.pause(10);
-        HomeResumeCheck.Attempt attempt = check.resume(100, true);
+        HomeResumeCheck.Attempt attempt = check.resume(true);
 
         assertEquals(REPLACE, check.onTimeout(attempt));
         assertEquals(IGNORE, check.onTimeout(attempt));
@@ -65,16 +101,16 @@ public class HomeResumeCheckTest {
     public void staleCallbacksCannotAffectTheNextReturnOrNavigation() {
         HomeResumeCheck check = new HomeResumeCheck();
         check.pause(10);
-        HomeResumeCheck.Attempt first = check.resume(100, true);
+        HomeResumeCheck.Attempt first = check.resume(true);
         check.pause(200);
-        HomeResumeCheck.Attempt second = check.resume(300, true);
+        HomeResumeCheck.Attempt second = check.resume(true);
 
         assertEquals(IGNORE, check.onReply(first, "-1"));
         assertEquals(IGNORE, check.onTimeout(first));
         assertEquals(KEEP, check.onReply(second, "1"));
 
         check.pause(400);
-        HomeResumeCheck.Attempt canceled = check.resume(500, true);
+        HomeResumeCheck.Attempt canceled = check.resume(true);
         check.cancel();
         assertEquals(IGNORE, check.onTimeout(canceled));
     }

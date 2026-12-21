@@ -15,6 +15,7 @@ import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
+import androidx.webkit.WebViewRenderProcess;
 
 import org.json.JSONObject;
 
@@ -49,6 +50,13 @@ final class RidoBrowserSession implements AutoCloseable {
     static boolean isSupported() {
         return WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
                 && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER);
+    }
+
+    static boolean terminateRenderer(WebView view) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.GET_WEB_VIEW_RENDERER)
+                || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_VIEW_RENDERER_TERMINATE)) return false;
+        WebViewRenderProcess renderer = WebViewCompat.getWebViewRenderProcess(view);
+        return renderer != null && renderer.terminate();
     }
 
     @SuppressLint("SetJavaScriptEnabled")

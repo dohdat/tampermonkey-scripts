@@ -20,10 +20,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
-import androidx.webkit.WebViewRenderProcess;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
@@ -53,6 +49,7 @@ public final class MainActivity extends Activity {
     private View fullscreenExitCover;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private CatalogTransition catalogTransition;
+    private TvStandbyMonitor standbyMonitor;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -64,7 +61,9 @@ public final class MainActivity extends Activity {
         View catalogCover = getLayoutInflater().inflate(R.layout.catalog_loading, root, false);
         root.addView(catalogCover);
         catalogTransition = new CatalogTransition(catalogCover, this::recoverHomeLoad);
-        startBrowser();
+        standbyMonitor = new TvStandbyMonitor(this, this::enterStandby, this::resumeFreshHome);
+        if (standbyMonitor.isAwake()) startBrowser();
+        else enterStandby();
     }
 
     private void startBrowser() {
@@ -98,11 +97,8 @@ public final class MainActivity extends Activity {
         homeLoadRecovery.reset();
         checkingBack = false;
         returningHome = false;
-        pageLoading = true;
         activePageUrl = WebPolicy.HOME;
-        catalogTransition.cancel();
-        catalogTransition.begin(activePageUrl);
-        browser.loadUrl(activePageUrl);
+        reloadActivePage();
         browser.requestFocus();
     }
 
@@ -211,10 +207,13 @@ public final class MainActivity extends Activity {
             showPageError(getString(R.string.home_load_timeout));
             return;
         }
+        reloadActivePage();
+    }
+
+    private void reloadActivePage() {
         pageLoading = true;
-        catalogTransition.cancel();
-        catalogTransition.begin(url);
-        browser.loadUrl(url);
+        catalogTransition.restart(activePageUrl);
+        browser.loadUrl(activePageUrl);
     }
 
     private boolean acceptsPageStart(String url) {
@@ -290,9 +289,7 @@ public final class MainActivity extends Activity {
                     return;
                 }
                 homeLoadRecovery.reset();
-                pageLoading = true;
-                catalogTransition.begin(activePageUrl);
-                browser.loadUrl(activePageUrl);
+                reloadActivePage();
             });
             errorPanel.addView(retry);
         }
@@ -495,18 +492,42 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (!standbyMonitor.isAwake()) enterStandby();
+        else if (!resumeFreshHome()) resumeBrowser();
+        hideSystemBars();
+    }
+
+    private void enterStandby() {
+        if (!homeResume.enterStandby()) return;
+        if (resumed && browser != null) sendMediaCommand("app-pausing");
+        parkBrowser();
+    }
+
+    private boolean resumeFreshHome() {
+        if (!resumed || isFinishing() || !homeResume.takeFreshHome(SystemClock.elapsedRealtime())) return false;
+        if (browser != null) parkBrowser();
+        restartedRenderer = false;
+        startBrowser();
+        return true;
+    }
+
+    private void parkBrowser() {
+        releaseBrowser();
+        clearError();
+        catalogTransition.holdForFreshHome();
+    }
+
+    private void resumeBrowser() {
         restartBrowserIfNeeded();
         WebView view = browser;
         if (view != null) view.onResume();
         String page = view == null ? null : view.getUrl();
-        HomeResumeCheck.Attempt attempt = homeResume.resume(SystemClock.elapsedRealtime(), canCheckHome(view, page));
-        if (attempt != null) {
-            resumeTimeout = () -> finishResumeCheck(view, page, homeResume.onTimeout(attempt));
-            root.postDelayed(resumeTimeout, HomeResumeCheck.TIMEOUT_MS);
-            view.evaluateJavascript(HomeResumeCheck.PROBE,
-                    reply -> finishResumeCheck(view, page, homeResume.onReply(attempt, reply)));
-        }
-        hideSystemBars();
+        HomeResumeCheck.Attempt attempt = homeResume.resume(canCheckHome(view, page));
+        if (attempt == null) return;
+        resumeTimeout = () -> finishResumeCheck(view, page, homeResume.onTimeout(attempt));
+        root.postDelayed(resumeTimeout, HomeResumeCheck.TIMEOUT_MS);
+        view.evaluateJavascript(HomeResumeCheck.PROBE,
+                reply -> finishResumeCheck(view, page, homeResume.onReply(attempt, reply)));
     }
 
     private boolean canCheckHome(WebView view, String page) {
@@ -520,24 +541,16 @@ public final class MainActivity extends Activity {
         if (action == HomeResumeCheck.Action.IGNORE) return;
         cancelResumeCheck();
         if (isFinishing() || isDestroyed() || !canCheckHome(view, page) || !WebPolicy.sameDocument(page, view.getUrl())) return;
-        if (action == HomeResumeCheck.Action.RELOAD) loadFreshHome();
-        else if (action == HomeResumeCheck.Action.REPLACE) {
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.GET_WEB_VIEW_RENDERER)
-                    && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_VIEW_RENDERER_TERMINATE)) {
-                WebViewRenderProcess renderer = WebViewCompat.getWebViewRenderProcess(view);
-                if (renderer != null && renderer.terminate()) return;
-            }
-            replaceBrowser();
-        } else {
+        if (action == HomeResumeCheck.Action.KEEP) {
             if (root.findFocus() == null) view.requestFocus();
             view.invalidate();
-        }
+        } else if (action == HomeResumeCheck.Action.RELOAD) loadFreshHome();
+        else if (!RidoBrowserSession.terminateRenderer(view)) replaceBrowser();
     }
 
     private void cancelResumeCheck() {
         homeResume.cancel();
-        if (resumeTimeout == null) return;
-        root.removeCallbacks(resumeTimeout);
+        if (resumeTimeout != null) root.removeCallbacks(resumeTimeout);
         resumeTimeout = null;
     }
 
@@ -557,7 +570,8 @@ public final class MainActivity extends Activity {
     }
 
     private void restartBrowserIfNeeded() {
-        if (resumed && browser == null && restartedRenderer && !hasError() && !isFinishing() && !isDestroyed()) startBrowser();
+        if (resumed && browser == null && restartedRenderer && standbyMonitor.isAwake() && !hasError()
+                && !isFinishing() && !isDestroyed()) startBrowser();
     }
 
     private void releaseBrowser() {
@@ -577,6 +591,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        standbyMonitor.close();
         root.removeCallbacks(restartBrowser);
         if (retry != null) retry.setOnClickListener(null);
         releaseBrowser();

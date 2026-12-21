@@ -46,24 +46,50 @@ final class CatalogTransition {
     void begin(String url) {
         if (url != null && url.equals(pendingUrl)) return;
         WebPolicy.CatalogTab tab = WebPolicy.catalogTab(url);
+        boolean startup = !hasStartedCatalog || (tab == WebPolicy.CatalogTab.HOME && waitingForHomeSplash());
         cancel();
         if (tab == null) return;
         pendingUrl = url;
-        boolean startup = !hasStartedCatalog;
         hasStartedCatalog = true;
-        cover.setBackground(startup ? splashBackground : null);
-        cover.setClickable(startup);
-        splashContent.setVisibility(startup ? View.VISIBLE : View.GONE);
-        tabSkeleton.setVisibility(startup ? View.GONE : View.VISIBLE);
         if (startup) {
-            title.setText(CatalogSkeletonView.titleFor(tab));
-            splashProgress.setProgress(0, false);
+            showSplash(tab);
         } else {
+            cover.setBackground(null);
+            cover.setClickable(false);
+            splashContent.setVisibility(View.GONE);
+            tabSkeleton.setVisibility(View.VISIBLE);
             tabSkeleton.showTab(tab);
         }
         cover.setAlpha(1f);
         cover.setVisibility(View.VISIBLE);
         if (tab == WebPolicy.CatalogTab.HOME) cover.postDelayed(homeReadyTimeout, HOME_READY_TIMEOUT_MS);
+    }
+
+    void restart(String url) {
+        if (waitingForHomeSplash()) hasStartedCatalog = false;
+        cancel();
+        begin(url);
+    }
+
+    private boolean waitingForHomeSplash() {
+        return WebPolicy.catalogTab(pendingUrl) == WebPolicy.CatalogTab.HOME && splashContent.getVisibility() == View.VISIBLE;
+    }
+
+    void holdForFreshHome() {
+        cancel();
+        hasStartedCatalog = false;
+        showSplash(WebPolicy.CatalogTab.HOME);
+        cover.setAlpha(1f);
+        cover.setVisibility(View.VISIBLE);
+    }
+
+    private void showSplash(WebPolicy.CatalogTab tab) {
+        cover.setBackground(splashBackground);
+        cover.setClickable(true);
+        splashContent.setVisibility(View.VISIBLE);
+        tabSkeleton.setVisibility(View.GONE);
+        title.setText(CatalogSkeletonView.titleFor(tab));
+        splashProgress.setProgress(0, false);
     }
 
     boolean isLoading() {
@@ -93,9 +119,8 @@ final class CatalogTransition {
             return;
         }
         awaitingFrame = true;
-        cover.removeCallbacks(homeReadyTimeout);
         long request = generation;
-        cover.postDelayed(revealFallback, DRAW_CALLBACK_FALLBACK_MS);
+        if (!waitingForHomeSplash()) cover.postDelayed(revealFallback, DRAW_CALLBACK_FALLBACK_MS);
         webView.postVisualStateCallback(request, new WebView.VisualStateCallback() {
             @Override
             public void onComplete(long requestId) {
@@ -108,6 +133,7 @@ final class CatalogTransition {
         if (requestId != generation || !isLoading()) return;
         pendingUrl = null;
         cover.removeCallbacks(revealFallback);
+        cover.removeCallbacks(homeReadyTimeout);
         if (cover.getVisibility() != View.VISIBLE) return;
         boolean startup = splashContent.getVisibility() == View.VISIBLE;
         if (startup) {

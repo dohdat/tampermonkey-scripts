@@ -661,6 +661,7 @@
             if (home) {
                 window.addEventListener('rido-tv-home-sync-settled', onHomeSyncSettled, events);
                 window.addEventListener('focus', restoreHomeFocus, events);
+                window.addEventListener('rido-tv-app-resumed', restoreHomeFocus, events);
                 document.addEventListener('visibilitychange', restoreHomeFocus, events);
             }
             if (detail) mountWatchPage(main);

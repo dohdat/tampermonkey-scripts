@@ -1,0 +1,141 @@
+package io.github.dohdat.ridotv;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.pm.ApplicationInfo;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.function.BiConsumer;
+
+final class RidoBrowserSession implements AutoCloseable {
+    private static final ServiceWorkerClient AD_FILTER = new ServiceWorkerClient() {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+            return filterResource(request);
+        }
+    };
+    private static final String[] MESSAGE_LISTENERS = {
+            IntroBridge.NAME, WatchSyncBridge.NAME, NativeMoviePlayback.NAME, SiteVerificationBridge.NAME,
+            PlayerAudioPreferences.NAME, ConfirmationPrompt.NAME, CatalogTransition.READY_BRIDGE
+    };
+
+    final NativeMoviePlayback nativeMovie;
+    final SiteVerificationBridge siteVerification;
+    final ConfirmationPrompt confirmationPrompt;
+    private final WebView view;
+    private final IntroBridge introBridge;
+    private final WatchSyncBridge watchSyncBridge;
+    private final ScriptHandler documentScript;
+
+    static boolean isSupported() {
+        return WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+                && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER);
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    RidoBrowserSession(Activity activity, FrameLayout root, WebView view, Runnable onConfirmationDismiss,
+                       BiConsumer<WebView, String> onCatalogReady) throws IOException {
+        this.view = view;
+        WebSettings settings = view.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportMultipleWindows(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        if ((activity.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+
+        introBridge = new IntroBridge();
+        watchSyncBridge = new WatchSyncBridge(activity);
+        String capability = watchSyncBridge.capability();
+        PlayerAudioPreferences audioPreferences = new PlayerAudioPreferences(activity, capability);
+        nativeMovie = new NativeMoviePlayback(activity, root, capability, audioPreferences);
+        siteVerification = new SiteVerificationBridge(root, capability);
+        confirmationPrompt = new ConfirmationPrompt(activity, capability, onConfirmationDismiss);
+        WebViewCompat.addWebMessageListener(view, IntroBridge.NAME, WebPolicy.SITE_ORIGINS, introBridge);
+        WebViewCompat.addWebMessageListener(view, WatchSyncBridge.NAME, WebPolicy.SITE_ORIGINS, watchSyncBridge);
+        WebViewCompat.addWebMessageListener(view, NativeMoviePlayback.NAME, WebPolicy.SITE_ORIGINS, nativeMovie);
+        WebViewCompat.addWebMessageListener(view, SiteVerificationBridge.NAME, WebPolicy.SITE_ORIGINS, siteVerification);
+        WebViewCompat.addWebMessageListener(view, PlayerAudioPreferences.NAME, WebPolicy.SCRIPT_ORIGINS, audioPreferences);
+        WebViewCompat.addWebMessageListener(view, ConfirmationPrompt.NAME, WebPolicy.SITE_ORIGINS, confirmationPrompt);
+        WebViewCompat.addWebMessageListener(view, CatalogTransition.READY_BRIDGE, WebPolicy.SITE_ORIGINS,
+                (browser, message, sourceOrigin, isMainFrame, reply) -> {
+                    if (message.getType() != WebMessageCompat.TYPE_STRING) return;
+                    String url = message.getData();
+                    if (WebPolicy.acceptsCatalogReady(url, browser.getUrl(), sourceOrigin.toString(), isMainFrame)) {
+                        onCatalogReady.accept(browser, url);
+                    }
+                });
+        documentScript = WebViewCompat.addDocumentStartJavaScript(view, appScript(activity, capability), WebPolicy.SCRIPT_ORIGINS);
+
+        ServiceWorkerController workers = ServiceWorkerController.getInstance();
+        workers.getServiceWorkerWebSettings().setAllowFileAccess(false);
+        workers.getServiceWorkerWebSettings().setAllowContentAccess(false);
+        workers.setServiceWorkerClient(AD_FILTER);
+    }
+
+    private static String appScript(Activity activity, String capability) throws IOException {
+        String catalogStyles = readAsset(activity, "tv-catalog.css") + readAsset(activity, "tv-overlays.css");
+        return "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(catalogStyles)
+                + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset(activity, "tv-player.css"))
+                + ";\nconst ridoTvAppVersion = " + JSONObject.quote(BuildConfig.VERSION_NAME)
+                + ";\nconst tvWatchCapability = " + JSONObject.quote(capability)
+                + ";\n" + readAsset(activity, "tv-stable-volume.js") + "\n" + readAsset(activity, "tv-catalog-favorites.js")
+                + "\n" + readAsset(activity, "tv-controls.js")
+                + "\n" + readAsset(activity, "tv-episodes.js") + "\n" + readAsset(activity, "ridomovie.user.js")
+                + "\n" + readAsset(activity, "tv-catalog-art.js") + "\n" + readAsset(activity, "tv-catalog-ratings.js")
+                + "\n" + readAsset(activity, "tv-catalog-sidebar.js") + "\n" + readAsset(activity, "tv-catalog-paging.js")
+                + "\n" + readAsset(activity, "tv-home-shelves.js")
+                + "\n" + readAsset(activity, "tv-catalog.js") + "\n})();";
+    }
+
+    private static String readAsset(Activity activity, String name) throws IOException {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                activity.getAssets().open(name), StandardCharsets.UTF_8))) {
+            StringBuilder text = new StringBuilder();
+            for (String line; (line = reader.readLine()) != null; ) text.append(line).append('\n');
+            return text.toString();
+        }
+    }
+
+    static WebResourceResponse filterResource(WebResourceRequest request) {
+        if (!WebPolicy.blocksResource(request.getUrl().toString())) return null;
+        return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked by RidoTV",
+                Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+    }
+
+    @Override
+    public void close() {
+        confirmationPrompt.close();
+        siteVerification.cancel();
+        documentScript.remove();
+        for (String name : MESSAGE_LISTENERS) WebViewCompat.removeWebMessageListener(view, name);
+        introBridge.close();
+        watchSyncBridge.close();
+        nativeMovie.close();
+    }
+}

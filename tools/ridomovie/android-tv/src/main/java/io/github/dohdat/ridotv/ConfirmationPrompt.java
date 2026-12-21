@@ -114,6 +114,10 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
         if (prompt != null) prompt.dismiss();
     }
 
+    boolean isShowing() {
+        return prompt != null;
+    }
+
     void close() {
         if (prompt == null) return;
         prompt.setOnDismissListener(null);

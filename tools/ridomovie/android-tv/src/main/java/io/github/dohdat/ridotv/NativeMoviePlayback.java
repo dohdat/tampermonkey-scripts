@@ -437,10 +437,6 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         return true;
     }
 
-    void pause() {
-        if (active()) player.pause();
-    }
-
     private void reportPosition(boolean urgent) {
         if (!rendered || !active()) return;
         send(reply, requestId, "position", player.getCurrentPosition() / 1000.0,

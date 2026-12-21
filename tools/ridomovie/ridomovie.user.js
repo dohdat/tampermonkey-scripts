@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.81
+ // @version      5.82
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -40,11 +40,6 @@
      const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
      const TV_BUFFER_SECONDS = 120;
      const TV_EPISODE_WARM_BUFFER_SECONDS = 8;
-     const TV_CACHE_SECONDS = 240;
-     const TV_CACHE_BYTES = 96 * 1024 * 1024;
-     const TV_CACHE_RESERVE_SECONDS = 80;
-     const TV_CACHE_INTERVAL_MS = 1200;
-     const TV_CACHE_TTL_MS = 30 * 60 * 1000;
      const CACHE_DB = 'tm-rido-video-segments-v1';
      const CACHE_STORE = 'segments';
 
@@ -63,7 +58,6 @@
              if (!uri || uri.includes('{$')) throw new Error('Unresolved segment URI');
              const url = new URL(uri, base);
              if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Unsupported segment URL');
-             const secureOrigin = url.protocol === 'https:' && !url.username && !url.password ? url.origin : null;
              let from = 0, to = 0;
              if (bytes) {
                  const match = /^(\d+)(?:@(\d+))?$/.exec(bytes);
@@ -72,7 +66,7 @@
                  to = from + Number(match[1]);
                  if (!Number.isSafeInteger(to) || to <= from) throw new Error('Invalid segment byte offsets');
              }
-             return { url: url.href, secureOrigin, from, to, key: segmentKey(url.href, from, to), sn, start: begin, end: begin + length };
+             return { url: url.href, from, to, key: segmentKey(url.href, from, to), sn, start: begin, end: begin + length };
          }
 
          try {
@@ -140,7 +134,7 @@
          });
      }
 
-     function createVodDiskCache(page, share, setPlayerBuffer, canPrefetch, tv) {
+     function createVodDiskCache(page, share, setPlayerBuffer, canPrefetch) {
          let dbPromise;
          let active;
          let cacheTrack;
@@ -151,10 +145,6 @@
          function videoElement() {
              return document.querySelector('.jwplayer:not(.jw-flag-ads) .jw-media video') ||
                  document.querySelector('.jwplayer:not(.jw-flag-ads) video');
-         }
-
-         function canFillTvCache(video) {
-             return video?.paused && video.readyState >= 2 && !video.ended;
          }
 
          function bufferedAhead(video) {
@@ -262,20 +252,19 @@
              if (active) retire(active);
              return active = {
                  config, url, id: crypto.randomUUID(), playlists: new Map(), tracks: new Map(),
-                 saved: new Map(), writes: new Map(), failures: new Map(), foreground: 0,
-                 storedBytes: 0, minimumFreeBytes: 0
+                 saved: new Map(), writes: new Map(), failures: new Map(), foreground: 0
              };
          }
 
          function configureDiskBuffer(session) {
-             if (!tv && session.db && session.tracks.has('main') && !session.bufferConfigured) {
+             if (session.db && session.tracks.has('main') && !session.bufferConfigured) {
                  session.bufferConfigured = true;
                  setPlayerBuffer(session.config, PLAYER_CACHE_BUFFER_SECONDS);
              }
          }
 
          function storageFor(session) {
-             if (session.opening || (tv && (!canPrefetch() || !canFillTvCache(videoElement())))) return;
+             if (session.opening) return;
              session.opening = true;
              dbPromise ??= openVideoCache().catch(error => {
                  console.debug('[RidoMovie] Video disk cache unavailable', error);
@@ -309,17 +298,10 @@
 
          function removeRows(session, keys) {
              if (!session.db || !keys.length) return;
-             let bytes = 0;
-             for (const key of keys) {
-                 bytes += session.saved.get(key)?.bytes || 0;
-                 session.saved.delete(key);
-             }
+             for (const key of keys) session.saved.delete(key);
              cacheOperation(session.db, 'readwrite', store => {
                  for (const key of keys) store.delete([session.id, key]);
-             }).then(() => {
-                 session.storedBytes -= bytes;
-                 if (tv) schedule();
-             }, () => {});
+             }).catch(() => {});
          }
 
          function retire(session) {
@@ -335,27 +317,17 @@
              if (session.saved.has(part.key) || session.writes.has(part.key)) return;
              const bytes = data.byteLength;
              if (part.to && bytes !== part.to - part.from) return;
-             if (tv && bytes > TV_CACHE_BYTES) {
-                 session.failures.set(part.key, { at: Infinity });
-                 return;
-             }
-             if (tv && session.storedBytes + bytes > TV_CACHE_BYTES) {
-                 session.minimumFreeBytes = bytes;
-                 return;
-             }
-             session.storedBytes += bytes;
              const id = [session.id, part.key];
              const timing = stats?.loading || { start: 0, first: 0, end: 1 };
              const row = {
-                 id, expires: Date.now() + (tv ? TV_CACHE_TTL_MS : CACHE_TTL_MS), data,
+                 id, expires: Date.now() + CACHE_TTL_MS, data,
                  transfer: Math.max(1, timing.end - timing.first), latency: Math.max(0, timing.first - timing.start)
              };
              const pending = cacheOperation(session.db, 'readwrite', store => store.put(row));
              session.writes.set(part.key, pending);
              pending.then(() => {
-                 if (!session.disabled && session === active) session.saved.set(part.key, { ...part, bytes });
+                 if (!session.disabled && session === active) session.saved.set(part.key, part);
              }, error => {
-                 session.storedBytes -= bytes;
                  if (!session.disabled && session === active) {
                      console.debug('[RidoMovie] Video disk cache stopped', error);
                      setPlayerBuffer(session.config);
@@ -370,8 +342,8 @@
          function desiredParts(session, position) {
              const main = session.tracks.get('main');
              if (!main) return [];
-             const short = !tv && main.playlist.duration <= CACHE_SECONDS;
-             const target = position + (tv ? TV_CACHE_SECONDS : CACHE_SECONDS);
+             const short = main.playlist.duration <= CACHE_SECONDS;
+             const target = position + CACHE_SECONDS;
              const ordered = [];
              for (const track of session.tracks.values()) {
                  for (const part of track.playlist.fragments) {
@@ -383,15 +355,13 @@
              return ordered;
          }
 
-         function nextRequest(session, video, bufferEnd) {
+         function nextRequest(session, video) {
              const desired = desiredParts(session, video.currentTime);
              const keep = new Set();
              let next, retryAt = Infinity;
              for (const { part, track } of desired) {
                  for (const segment of part.init ? [part.init, part] : [part]) {
                      keep.add(segment.key);
-                     // The TV keeps disk writes for video the player has yet to buffer.
-                     if (tv && (part.end <= bufferEnd || !segment.secureOrigin || segment.secureOrigin !== track.secureOrigin)) continue;
                      if (next || session.saved.has(segment.key) || session.writes.has(segment.key)) continue;
                      const retry = session.failures.get(segment.key)?.at ?? 0;
                      if (retry <= Date.now()) next = { part: segment, track };
@@ -402,14 +372,10 @@
              for (const key of session.failures.keys()) {
                  if (!keep.has(key)) session.failures.delete(key);
              }
-             if (tv && session.storedBytes + Math.max(1, session.minimumFreeBytes) > TV_CACHE_BYTES) {
-                 return { next: undefined, retryAt: Infinity };
-             }
-             session.minimumFreeBytes = 0;
              return { next, retryAt };
          }
 
-         function schedule(delay = tv ? TV_CACHE_INTERVAL_MS : CACHE_INTERVAL_MS) {
+         function schedule(delay = CACHE_INTERVAL_MS) {
              const session = active;
              if (!canPrefetch() || !session?.db || session.disabled || !session.tracks.has('main') || session.timer) return;
              session.timer = setTimeout(() => {
@@ -417,20 +383,18 @@
                  const video = videoElement();
                  if (!video || active !== session || session.disabled) return;
                  render(session, video);
-                 if (tv && !canFillTvCache(video)) return;
                  const ahead = bufferedAhead(video);
-                 const lowBuffer = tv ? ahead < TV_CACHE_RESERVE_SECONDS : !video.paused &&
+                 const lowBuffer = !video.paused &&
                      ahead < PLAYER_CACHE_RESERVE_SECONDS && video.duration - video.currentTime > PLAYER_CACHE_RESERVE_SECONDS;
-                 if (session.foreground || session.job || video.seeking || (tv && session.writes.size) ||
-                     lowBuffer) return;
+                 if (session.foreground || session.job || video.seeking || lowBuffer) return;
                  const throttle = session.throttleUntil - Date.now();
                  if (throttle > 0) {
                      schedule(throttle);
                      return;
                  }
-                 const { next, retryAt } = nextRequest(session, video, video.currentTime + ahead);
+                 const { next, retryAt } = nextRequest(session, video);
                  if (next) prefetch(session, next);
-                 else if (Number.isFinite(retryAt)) schedule(Math.max(tv ? TV_CACHE_INTERVAL_MS : CACHE_INTERVAL_MS, retryAt - Date.now()));
+                 else if (Number.isFinite(retryAt)) schedule(Math.max(CACHE_INTERVAL_MS, retryAt - Date.now()));
              }, delay);
          }
 
@@ -481,7 +445,7 @@
              }
 
              callbacks.onSuccess = share(function onPrefetchSuccess(response, stats) {
-                 if (finish() && (!tv || canFillTvCache(videoElement()))) save(session, part, response.data, stats);
+                 if (finish()) save(session, part, response.data, stats);
              });
              callbacks.onError = share(fail);
              callbacks.onTimeout = share(fail);
@@ -503,7 +467,7 @@
              const part = playlist?.byKey.get(key);
              if (!part) return null;
              if (context.frag.sn !== 'initSegment') {
-                 session.tracks.set(type, { playlist, Loader, context, policy, secureOrigin: part.secureOrigin });
+                 session.tracks.set(type, { playlist, Loader, context, policy });
                  configureDiskBuffer(session);
              }
              return part;
@@ -539,7 +503,7 @@
                  };
                  const wrapped = page.Object.assign(new page.Object(), callbacks);
                  wrapped.onSuccess = share(function onFragmentSuccess(response, stats, ...args) {
-                     if (!tv) save(session, part, response.data, stats);
+                     save(session, part, response.data, stats);
                      finishRequest?.();
                      return callbacks.onSuccess(response, stats, ...args);
                  });
@@ -608,10 +572,6 @@
          function onPlaybackProgress(event) {
              const video = videoElement();
              if (event.target !== video) return;
-             if (tv && active && !active.disabled) {
-                 if (!video.paused) active.job?.cancel();
-                 else if (active.playlists.size) storageFor(active);
-             }
              if (event.type === 'seeking' && active) {
                  clearTimeout(active.timer);
                  active.timer = undefined;
@@ -630,7 +590,6 @@
          for (const event of ['timeupdate', 'progress', 'pause', 'playing', 'seeking', 'seeked']) {
              document.addEventListener(event, onPlaybackProgress, listeners);
          }
-         if (tv) document.addEventListener('play', onPlaybackProgress, listeners);
          window.addEventListener('pagehide', onCachePageHide, listeners);
          return { manifestRequested, loadPlaylist, wrapFragmentLoader };
      }
@@ -683,7 +642,7 @@
          function configureLoaders(options) {
              const PlaylistLoader = options.pLoader;
              const FragmentLoader = options.fLoader;
-             disk ??= createVodDiskCache(page, share, setPlayerBuffer, () => !waitingForPlayback, tv);
+             if (!tv) disk ??= createVodDiskCache(page, share, setPlayerBuffer, () => !waitingForPlayback);
 
              // JW's HLS provider forwards custom loaders to hls.js.
              options.pLoader = share(function BufferingPlaylistLoader(config) {
@@ -2712,21 +2671,8 @@
              }
              if (event.data.checkpoint === true) {
                  const video = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error) video');
-                 if (isTvApp && event.data.pauseForReplay === true) video?.pause();
+                 if (isTvApp && event.data.pauseForClose === true) video?.pause();
                  reportWatch(video, 'checkpoint');
-                 return;
-             }
-             if (isTvApp && event.data.resumeBuffered === true) {
-                 const player = $('.jwplayer:not(.jw-flag-ads):not(.jw-state-error)');
-                 const video = player && $('video', player);
-                 if (!video || video.ended || video.error) {
-                     send({ bufferedResumeFailed: true });
-                     return;
-                 }
-                 player.classList.remove('rido-tv-handoff');
-                 video.play().then(() => {
-                     tvPlaybackTransition.afterFirstFrame(video, options.signal, () => send({ frameReady: true }));
-                 }).catch(() => send({ bufferedResumeFailed: true }));
                  return;
              }
              const { previous, next, nextLabel, fullscreen, managesLandscape, segments, resume, watch } = event.data;
@@ -3243,7 +3189,7 @@
              launch.closeEpisodes?.();
              if (playerOrientation?.wrapper === wrapper) releasePlayerOrientation();
              clearSeasonAdvance();
-             if (!isTvApp || !keepTvPlaybackWarm(launch, { dialog, wrapper, closeForm })) dialog.remove();
+             dialog.remove();
              render();
              if (isTvApp) {
                  tvPlaybackTransition.cancel(wrapper);
@@ -3265,16 +3211,22 @@
          return true;
      }
 
-     function dismissTvPlayer() {
-         if (!mobilePlayer || mobilePlayer.closing) return;
-         mobilePlayer.closing = true;
+     function dismissTvPlayer(immediate = false) {
+         const launch = mobilePlayer;
+         if (!launch || (launch.closing && !immediate)) return;
+         launch.closing = true;
          episodeRequest?.abort();
-         const frame = activePlayerFrame(mobilePlayer.wrapper);
+         const frame = activePlayerFrame(launch.wrapper);
          const origin = frame && new URL(frame.src).origin;
          if (EMBED_ORIGINS.includes(origin)) {
-             frame.contentWindow?.postMessage({ type: EPISODE_MESSAGE, checkpoint: true, pauseForReplay: true }, origin);
+             frame.contentWindow?.postMessage({ type: EPISODE_MESSAGE, checkpoint: true, pauseForClose: true }, origin);
          }
-         tvPlaybackTransition.dismiss(mobilePlayer.dialog);
+         if (immediate) {
+             clearEpisodePreload();
+             clearSeasonAdvance();
+             frame?.remove();
+             launch.dialog.close();
+         } else tvPlaybackTransition.dismiss(launch.dialog);
      }
 
      async function fetchEpisodePage(url, signal) {
@@ -3400,26 +3352,14 @@
          for (const warm of tvPlayerWarmups.values()) clearTvPlayerWarmup(warm);
      }
 
-     function keepTvPlaybackWarm(launch, shell) {
-         const frame = launch.playedFrame;
-         const episode = launch.playbackEpisode;
-         if (!launch.closing || !HOME.test(location.pathname) || document.hidden || !episode ||
-             !frame || activePlayerFrame(shell.wrapper) !== frame) return false;
-         const historyItem = read(HK).find(item => sameWatch(item, episode.actual));
-         const url = historyItem && siteUrl(historyItem.url)?.href;
-         if (!url) return false;
-         const warm = { url, from: location.href, frame, shell, historyItem, replay: true,
-             request: new AbortController(), result: Promise.resolve(episode) };
-         tvPlayerWarmups.set(url, warm);
-         shell.dialog.classList.add('rido-tv-player-dialog--staging');
-         shell.dialog.inert = true;
-         warm.expiry = setTimeout(() => clearTvPlayerWarmup(warm), TV_FOCUS_WARMUP_TIMEOUT_MS);
-         return true;
+     function releaseTvPlayback() {
+         clearTvPlayerWarmups();
+         dismissTvPlayer(true);
      }
 
      function onWatchVisibility() {
          if (document.hidden) {
-             if (isTvApp) clearTvPlayerWarmups();
+             if (isTvApp) releaseTvPlayback();
              return;
          }
          if (isTvApp) render();
@@ -3645,11 +3585,9 @@
                  record(actual, null, page, pageUrl);
                  const frame = showEpisodePlayer();
                  if (isTvApp) {
-                     const replay = warm?.replay === true && frame === warm.frame;
                      launch.playbackEpisode = { ...episode, selected };
-                     launch.playedFrame = warmFrameReady || replay ? frame : undefined;
                      if (warmFrameReady) tvPlaybackTransition.reveal(wrapper);
-                     else waitForTvPlayback(launch, frame, metadata, retryTvPlayback, replay,
+                     else waitForTvPlayback(launch, frame, metadata, retryTvPlayback,
                          selected === episode.selected && alternate && tryAlternateServer);
                      function tryAlternateServer() {
                          launch.playbackEpisode = { ...episode, selected: alternate };
@@ -3691,13 +3629,10 @@
          }
      }
 
-     function waitForTvPlayback(launch, frame, metadata, retry, replay = false, tryAlternateServer) {
-         launch.waitingVideo = { frame, fail, replay };
+     function waitForTvPlayback(launch, frame, metadata, retry, tryAlternateServer) {
+         launch.waitingVideo = { frame, fail };
          tvPlaybackTransition.setStatus(launch.wrapper, TV_PLAYBACK_STATUS.connecting);
          tvPlaybackTransition.waitForFrame(launch.wrapper, fail);
-         if (replay) {
-             frame.contentWindow?.postMessage({ type: EPISODE_MESSAGE, resumeBuffered: true }, new URL(frame.src).origin);
-         }
 
          function fail(message) {
              if (mobilePlayer !== launch || launch.closing || launch.waitingVideo?.frame !== frame) return;
@@ -3705,8 +3640,7 @@
              if (episode) tvPreferredServers.delete(key(episode.actual));
              launch.waitingVideo = undefined;
              frame.remove();
-             if (replay) retry();
-             else if (tryAlternateServer) tryAlternateServer();
+             if (tryAlternateServer) tryAlternateServer();
              else tvPlaybackTransition.fail(launch.wrapper, metadata, retry, message);
          }
      }
@@ -3717,7 +3651,6 @@
          if (episode) rememberTvPlaybackLookup(tvPreferredServers, episode.actual,
              { origin: episode.selected.url.origin, serverIndex: episode.selected.serverIndex });
          mobilePlayer.waitingVideo = undefined;
-         mobilePlayer.playedFrame = frame;
          tvPlaybackTransition.reveal(mobilePlayer.wrapper);
      }
 
@@ -3824,10 +3757,6 @@
              return;
          }
          if (mobilePlayer?.closing) return;
-         if (isTvApp && event.data.bufferedResumeFailed === true && mobilePlayer.waitingVideo?.replay) {
-             mobilePlayer.waitingVideo.fail();
-             return;
-         }
          if (isTvApp && event.data.videoUnavailable === true && mobilePlayer.waitingVideo?.frame === iframe) {
              mobilePlayer.waitingVideo.fail('The video server returned Not Found');
              return;
@@ -4433,12 +4362,6 @@
      function render() {
          if (!HOME.test(location.pathname) || mobilePlayer) return;
          const historyItems = read(HK).filter(Boolean).sort((a, b) => b.watchedAt - a.watchedAt);
-         for (const warm of tvPlayerWarmups.values()) {
-             if (warm.replay && (warm.from !== location.href ||
-                 !historyItems.some(item => item.url === warm.historyItem.url && item.position === warm.historyItem.position))) {
-                 clearTvPlayerWarmup(warm);
-             }
-         }
          const historyShelf = renderShelf('tm-history', 'Continue Watching', historyItems.slice(0, 12), 'history');
          const favorites = read(FK).filter(Boolean).sort((a, b) => b.addedAt - a.addedAt);
          renderShelf('tm-favorites', isTvApp ? 'My Favorites' : '♥ My Favorites', favorites, 'favorite', historyShelf);
@@ -4553,7 +4476,10 @@
      });
      episodeNavigationStyles();
      registerPlayerClick(onPagePlayerClick);
-     if (isTvApp) document.addEventListener('focusin', onTvPlayerFocus, playerLifecycle);
+     if (isTvApp) {
+         document.addEventListener('focusin', onTvPlayerFocus, playerLifecycle);
+         window.addEventListener('rido-tv-app-pausing', releaseTvPlayback, playerLifecycle);
+     }
      document.addEventListener('load', onPlayerFrameLoad, { ...playerLifecycle, capture: true });
      document.addEventListener('fullscreenchange', onPlayerFullscreenChange, playerLifecycle);
      document.addEventListener('visibilitychange', onWatchVisibility, playerLifecycle);

@@ -13,7 +13,7 @@ const next = new URL('episode-2', start);
 const message = 'tm-rido-episode-navigation';
 const hidden = 'tm-rido-preloaded-frame';
 
-class Frame {
+class Frame extends EventTarget {
     attributes = new Map();
     classes = new Set();
     dataset = {};
@@ -171,7 +171,11 @@ function fixture({
         wrapper, next, launches, tvDialog,
         makeWarmShell: testWarmup ? () => {
             const player = warmShells.length === 0 ? { wrapper, container } : makePlayerFixture();
-            const shell = { ...player, dialog: new Frame() };
+            const dialog = Object.assign(new Frame(), {
+                showModal() { this.open = true; },
+                close() { this.open = false; this.dispatchEvent(new Event('close')); }
+            });
+            const shell = { ...player, dialog, closeForm: new Frame() };
             warmShells.push(shell);
             return shell;
         } : null,
@@ -199,7 +203,7 @@ function fixture({
         context.tvPlaybackTransition = { start: (_wrapper, _details, delay) => covers.push(delay), show() {}, setTitle() {},
             setStatus: (_wrapper, status) => statuses.push(status),
             reveal: wrapper => reveals.push(wrapper),
-            dismiss() {},
+            dismiss(dialog) { dialog.close(); }, cancel() {},
             waitForFrame: (_wrapper, timeout) => startupTimeouts.push(timeout),
             fail: (_wrapper, _details, retry, message) => { errors.push(retry); errorMessages.push(message); } };
     }
@@ -238,6 +242,10 @@ function fixture({
         refresh = () => {};
         if (makeWarmShell) makeMobilePlayerDialog = makeWarmShell;
         globalThis.parseWatchUrl = fromLink;
+        const launchPlayer = openMobilePlayer;
+        const runSwitch = switchEpisode;
+        let activeSwitch;
+        switchEpisode = (...args) => activeSwitch = runSwitch(...args);
         openMobilePlayer = (url, trigger, source) => launches.push({ url, trigger, source });
         return { playerWrapper, activePlayerFrame, frameWatch, switchEpisode, onEpisodeHistory, onEmbeddedEpisodeNavigation,
             waitForPlaybackSeek, setupNextEpisodePrompt, onPagePlayerClick, tvPlaybackDetails, tvPlaybackMetadata, tvSeriesPlaybackUrl,
@@ -250,18 +258,10 @@ function fixture({
             },
             cancelPlayback: () => episodeRequest?.abort(),
             activateWarmup(url) {
-                const warm = takeTvPlayerWarmup(url);
-                const shell = warm?.shell || (makeWarmShell && makeMobilePlayerDialog());
-                if (shell && !shell.dialog.isConnected) document.body.append(shell.dialog);
-                mobilePlayer = { wrapper: shell?.wrapper || wrapper, dialog: shell?.dialog, links: {}, warm };
-                return switchEpisode(url);
+                launchPlayer(new URL(url));
+                return activeSwitch;
             },
-            closeAndKeepPlayback(shell) {
-                const launch = mobilePlayer;
-                dismissTvPlayer();
-                mobilePlayer = null;
-                return keepTvPlaybackWarm(launch, shell);
-            },
+            closePlayer: dismissTvPlayer,
             async sync() {
                 syncWatchHistory(true);
                 while (watchSyncRequest) await watchSyncRequest;
@@ -731,7 +731,7 @@ test('synced progress replaces only the changed TV shelf', () => {
     assert.equal(player.watchHistory()[0].position, 450);
 });
 
-test('TV Back pauses the current frame and immediate Play resumes it without fetching the stream again', async () => {
+test('TV Back releases the player and Play opens a fresh frame at the saved position', async () => {
     const [saved] = continueWatching;
     const url = new URL(saved.url, start).href;
     const player = fixture({ tv: true, testWarmup: true, watchHistory: [saved], startUrl: 'https://ridomovie.to/' });
@@ -740,41 +740,35 @@ test('TV Back pauses the current frame and immediate Play resumes it without fet
     const [shell] = player.warmShells;
     const [frame] = shell.container.childNodes;
     player.send(frame, { frameReady: true });
-    assert.equal(player.closeAndKeepPlayback(shell), true);
-    assert.ok(frame.messages.some(({ data }) => data.checkpoint && data.pauseForReplay));
-    assert.equal(shell.dialog.isConnected, true);
+    player.send(frame, { watch: { seconds: 315, duration: saved.duration, urgent: true } });
+    player.closePlayer();
+    assert.ok(frame.messages.some(({ data }) => data.checkpoint && data.pauseForClose));
+    assert.equal(shell.dialog.isConnected, false);
+    assert.equal(player.warmTimers.size, 0);
 
     await player.activateWarmup(url);
-    assert.deepEqual(player.fetchedUrls, [url]);
-    assert.deepEqual(shell.container.childNodes, [frame]);
-    assert.ok(frame.messages.some(({ data }) => data.resumeBuffered === true));
-    assert.equal(frame.messages.some(({ data }) => data.handoff === true), false);
-    player.send(frame, { frameReady: true });
-    assert.equal(player.reveals.length, 2);
-
-    assert.equal(player.closeAndKeepPlayback(shell), true);
-    await player.activateWarmup(url);
-    player.send(frame, { bufferedResumeFailed: true });
-    await flush();
     assert.deepEqual(player.fetchedUrls, [url, url]);
-    assert.equal(frame.isConnected, false);
-    assert.equal(player.errors.length, 0);
+    const [replacement] = player.warmShells[1].container.childNodes;
+    assert.notEqual(replacement, frame);
+    assert.equal(replacement.name, 'rido-tv-start-315');
 });
 
-test('TV Home releases replay on the launcher and stays idle on return', async () => {
+test('sleeping or leaving Rido TV releases the open player and keeps the saved position', async () => {
     const [saved] = continueWatching;
     const player = fixture({ tv: true, testWarmup: true, watchHistory: [saved], startUrl: 'https://ridomovie.to/' });
     const url = new URL(saved.url, start).href;
     player.original.remove();
     await player.activateWarmup(url);
     const [shell] = player.warmShells;
-    player.send(shell.container.childNodes[0], { frameReady: true });
-    assert.equal(player.closeAndKeepPlayback(shell), true);
-    assert.equal(player.warmTimers.size, 1);
+    const [frame] = shell.container.childNodes;
+    player.send(frame, { frameReady: true });
+    player.send(frame, { watch: { seconds: 335, duration: saved.duration, urgent: true } });
 
     player.setHidden(true);
     assert.equal(player.warmTimers.size, 0);
     assert.equal(shell.dialog.isConnected, false);
+    assert.equal(frame.isConnected, false);
+    assert.equal(player.watchHistory()[0].position, 335);
     player.setHidden(false);
     await flush();
     assert.deepEqual(player.fetchedUrls, [url]);
@@ -1475,105 +1469,24 @@ test('TV VOD buffers two minutes without opening disk storage during startup', (
     }
 });
 
-test('TV fills the disk cache only while paused and stops at the byte cap', async () => {
-    const rows = new Map();
-    const db = {
-        close() {},
-        transaction() {
-            const tx = { objectStore: () => ({
-                index: () => ({ openKeyCursor: () => ({}) }),
-                put: row => rows.set(JSON.stringify(row.id), row),
-                get: id => ({ result: rows.get(JSON.stringify(id)) }),
-                delete: id => rows.delete(JSON.stringify(id))
-            }) };
-            queueMicrotask(() => tx.oncomplete?.());
-            return tx;
-        }
-    };
-    const indexedDB = { open() {
-        const request = { result: db };
-        queueMicrotask(() => request.onsuccess());
-        return request;
-    } };
-    const timers = new Map();
-    const video = {
-        currentTime: 0, duration: 350, paused: false, seeking: false, readyState: 4, closest: () => null,
-        buffered: { length: 1, start: () => 0, end: () => 60 }
-    };
-    const player = embeddedPlayback({ tv: true, indexedDB, video, timers: {
-        IDBKeyRange: { upperBound: value => value },
-        setTimeout(run, delay) { timers.set(run, delay); return run; },
-        clearTimeout: run => timers.delete(run)
-    } });
-    const playlistUrl = origin + '/vod.m3u8';
-    const otherOrigin = 'https://other.example/segment10.ts';
-    const segmentUrl = index => index === 10 ? otherOrigin : `${origin}/segment${index}.ts`;
-    const playlist = ['#EXTM3U', ...Array.from({ length: 35 }, (_, i) => `#EXTINF:10,\n${segmentUrl(i)}`),
-        '#EXT-X-ENDLIST'].join('\n');
-    const requests = [];
-    const payload = new ArrayBuffer(48 * 1024 * 1024);
-    let completePrefetch;
+test('TV playback skips the disk cache when paused and desktop VOD can still use it', async () => {
+    const url = origin + '/test-video.m3u8';
+    const playlist = '#EXTM3U\n#EXTINF:5,\nsegment.ts\n#EXT-X-ENDLIST';
+    const video = { paused: true, currentTime: 1, duration: 360, readyState: 4, closest: () => null };
     class Loader {
-        stats = { loading: { start: 0, first: 1, end: 2 } };
-        load(context, _policy, callbacks) {
-            if (context.url !== playlistUrl) requests.push(context.url);
-            const respond = () => callbacks.onSuccess({ data: context.url === playlistUrl ? playlist : payload, url: context.url }, this.stats);
-            if (context.url === segmentUrl(12) && !completePrefetch) completePrefetch = respond;
-            else respond();
-        }
-        destroy() {}
+        load(_context, _policy, callbacks) { callbacks.onSuccess({ data: playlist, url }); }
     }
-    const config = player.setup({ hlsjsConfig: { loader: Loader, backBufferLength: 30 } }).hlsjsConfig;
-    new config.pLoader(config).load({ type: 'manifest', url: playlistUrl }, {}, { onSuccess() {} });
-    const emit = type => player.document.dispatchEvent(Object.defineProperty(new Event(type), 'target', { value: video }));
-    const loadFragment = index => new Promise(resolve => {
-        new config.fLoader(config).load({ url: segmentUrl(index), responseType: 'arraybuffer', frag: { type: 'main', sn: index } },
-            {}, { onSuccess: resolve });
-    });
-    const tick = async () => {
-        const [run, delay] = timers.entries().next().value;
-        assert.equal(delay, 1200);
-        timers.delete(run);
-        run();
+
+    for (const tv of [true, false]) {
+        let opens = 0;
+        const indexedDB = { open() { opens++; throw new Error('Cache unavailable in this fixture'); } };
+        const player = embeddedPlayback({ tv, video, indexedDB });
+        const config = player.setup({ hlsjsConfig: { loader: Loader, backBufferLength: 30 } }).hlsjsConfig;
+        new config.pLoader(config).load({ type: 'manifest', url }, {}, { onSuccess() {} });
+        player.document.dispatchEvent(Object.defineProperty(new Event('pause'), 'target', { value: video }));
         await flush();
-    };
-    await loadFragment(0);
-    await flush();
-    assert.equal(timers.size, 0);
-    assert.deepEqual(requests, [segmentUrl(0)]);
-    assert.equal(rows.size, 0);
-
-    video.paused = true;
-    emit('pause');
-    await flush();
-    await tick();
-    assert.deepEqual(requests, [segmentUrl(0)]);
-
-    video.buffered.end = () => 100;
-    emit('timeupdate');
-    await tick();
-    await tick();
-    assert.equal(rows.size, 1);
-
-    video.paused = false;
-    emit('play');
-    completePrefetch();
-    await tick();
-    assert.deepEqual(requests, [segmentUrl(0), segmentUrl(11), segmentUrl(12)]);
-    assert.equal(rows.size, 1);
-    assert.equal((await loadFragment(11)).data, payload);
-    assert.equal(requests.length, 3);
-
-    video.paused = true;
-    emit('pause');
-    await tick();
-    await tick();
-    assert.deepEqual(requests, [segmentUrl(0), segmentUrl(11), segmentUrl(12), segmentUrl(12)]);
-    assert.equal(rows.size, 2);
-
-    player.window.dispatchEvent(new Event('pagehide'));
-    await flush();
-    assert.equal(rows.size, 0);
+        assert.equal(opens, tv ? 0 : 1);
+    }
 });
 
 test('an intro seek waits for playable media even after seeked', async () => {

@@ -76,8 +76,8 @@
             app:buffered_color="@color/rido_buffered"
             app:played_color="@color/rido_accent"
             app:scrubber_color="@color/rido_accent"
-            app:scrubber_enabled_size="9dp"
-            app:scrubber_dragged_size="18dp"
+            app:scrubber_enabled_size="16dp"
+            app:scrubber_dragged_size="22dp"
             app:unplayed_color="@color/rido_track" />
 
         <FrameLayout

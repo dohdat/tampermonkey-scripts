@@ -89,16 +89,16 @@
 .jwplayer:not(.jw-flag-ads) .jw-slider-time .jw-progress { background-color: var(--rido-player-accent) !important; }
 .jwplayer:not(.jw-flag-ads) .jw-slider-time :is(.jw-rail, .jw-buffer, .jw-progress) { border-radius: 999px; }
 .jwplayer:not(.jw-flag-ads) .jw-slider-time .jw-knob {
-    width: 11px;
-    height: 11px;
+    width: 16px;
+    height: 16px;
     margin: 0;
     border-radius: 50%;
-    background: var(--rido-player-accent);
+    background-color: var(--rido-player-accent) !important;
+    transform: translate(-50%, -50%) !important;
 }
 .jwplayer:not(.jw-flag-ads) .jw-slider-time:focus .jw-knob {
-    width: 18px;
-    height: 18px;
-    transform: translate(-50%, -50%) !important;
+    width: 22px;
+    height: 22px;
 }
 .jwplayer .jw-slider-time.rido-tv-seek-preview .jw-knob {
     left: var(--rido-seek-preview-position) !important;

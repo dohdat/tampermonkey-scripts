@@ -312,21 +312,25 @@ test('verification retains the displayed artwork while replacement artwork is un
     assert.ok(!artwork.removed);
 });
 
-test('timeline focus enlarges the centered playhead and suppresses the outline in both players', () => {
+test('both timelines use a larger red playhead that grows on focus', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
     assert.match(styles, /\.jw-slider-time:focus\s*\{\s*outline:\s*none\s*!important/);
+    const knob = styles.match(/\.jwplayer:not\(\.jw-flag-ads\) \.jw-slider-time \.jw-knob\s*\{([^}]+)\}/);
+    assert.ok(knob);
+    assert.match(knob[1], /width: 16px;\s*height: 16px;/);
+    assert.match(knob[1], /background-color: var\(--rido-player-accent\) !important;/);
+    assert.match(knob[1], /transform: translate\(-50%, -50%\) !important;/);
     const focusedKnob = styles.match(/\.jw-slider-time:focus \.jw-knob\s*\{([^}]+)\}/);
     assert.ok(focusedKnob);
-    assert.match(focusedKnob[1], /width: 18px;\s*height: 18px;/);
-    assert.match(focusedKnob[1], /translate\(-50%, -50%\)/);
+    assert.match(focusedKnob[1], /width: 22px;\s*height: 22px;/);
 
     const controls = readFileSync(require.resolve('./src/main/res/layout/native_movie_controls.xml'), 'utf8');
     const timeBar = controls.match(/<io\.github\.dohdat\.ridotv\.SeekPreviewTimeBar\b[^>]*>/);
     assert.ok(timeBar);
     assert.match(timeBar[0], /android:defaultFocusHighlightEnabled="false"/);
-    const rest = Number(timeBar[0].match(/app:scrubber_enabled_size="(\d+)dp"/)[1]);
-    const focused = Number(timeBar[0].match(/app:scrubber_dragged_size="(\d+)dp"/)[1]);
-    assert.ok(focused > rest);
+    assert.match(timeBar[0], /app:scrubber_color="@color\/rido_accent"/);
+    assert.match(timeBar[0], /app:scrubber_enabled_size="16dp"/);
+    assert.match(timeBar[0], /app:scrubber_dragged_size="22dp"/);
 });
 
 test('the TV playback overlay hides center controls and keeps buffering feedback', () => {

@@ -158,8 +158,8 @@ describe("animation styles", () => {
     assert.doesNotMatch(selectedRule, /\b(?:border[\w-]*|transform|padding[\w-]*|inset[\w-]*):/);
     assert.doesNotMatch(css, /(?:^|\n)\.calendar-event--selected::(?:before|after)\{/);
     assert.match(css, /:root\[data-theme-mode="dark"\] \.calendar-event--selected:not\(\.calendar-event--external\)\{\s*--calendar-selection-ink:var\(--color-white-rgb\)/);
-    assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:enabled\{color:rgb\(var\(--calendar-selection-ink\)\)/);
-    assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:enabled:is\(:hover,:focus-visible,\.calendar-event-complete--checked\)\{background:rgba\(var\(--calendar-selection-ink\),\.12\)/);
+    assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:not\(\[data-calendar-event-completion-blocked\]\)\{color:rgb\(var\(--calendar-selection-ink\)\)/);
+    assert.match(css, /\.calendar-event--selected>\.calendar-event-complete:not\(\[data-calendar-event-completion-blocked\]\):is\(:hover,:focus-visible,\.calendar-event-complete--checked\)\{background:rgba\(var\(--calendar-selection-ink\),\.12\)/);
     assert.match(css, /\.calendar-day-col>\.calendar-event:not\(\.calendar-event--draft\),\s*\.calendar-day-col>\.calendar-event--grouped-joined\{border-block-width:var\(--size-2px\);background-clip:padding-box\}/);
     assert.doesNotMatch(css, /(?:\.calendar-event--pinned|\[data-event-pinned="true"\])[^{}]*\{[^}]*(?:background-image:linear-gradient|box-shadow:inset)/);
   });
@@ -324,11 +324,14 @@ describe("animation styles", () => {
     assert.ok(!css.includes(".calendar-event-complete__icon--hover{position:absolute;inset:0;opacity:0;transform:scale(.72)}"));
   });
 
-  it("reveals the disabled completion icon without button chrome when hovering its calendar event", () => {
+  it("keeps the blocked completion control clickable and reveals its icon on hover or focus", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
-    assert.ok(css.includes(".calendar-event:hover .calendar-event-complete:disabled .calendar-event-complete__icon--default{opacity:0}"));
-    assert.ok(css.includes(".calendar-event:hover .calendar-event-complete:disabled .calendar-event-complete__icon--hover{opacity:1}"));
-    assert.ok(css.includes(".calendar-event:hover .calendar-event-complete:disabled{opacity:.85;pointer-events:auto;color:var(--color-slate-300);border-color:transparent;background:transparent}"));
+    const blocked = ".calendar-event-complete[data-calendar-event-completion-blocked]";
+    const active = `.calendar-event:is(:hover,:focus-within) ${blocked}`;
+    assert.ok(css.includes(`.calendar-event ${blocked}{cursor:pointer;opacity:.35;pointer-events:auto;`));
+    assert.ok(css.includes(`${active} .calendar-event-complete__icon--default{opacity:0}`));
+    assert.ok(css.includes(`${active} .calendar-event-complete__icon--hover{opacity:1}`));
+    assert.ok(css.includes(`${active}{opacity:.85;color:var(--color-slate-300);border-color:transparent;background:transparent}`));
   });
 });

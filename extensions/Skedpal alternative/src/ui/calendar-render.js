@@ -176,10 +176,10 @@ function buildExternalDeleteButton(event) {
   });
 }
 
-function buildCalendarCompleteIcon(testId, iconSvg, extraClass = "") {
+function buildCalendarCompleteHoverIcon(iconSvg) {
   const icon = document.createElement("span");
-  icon.className = `calendar-event-complete__icon ${extraClass}`.trim();
-  icon.setAttribute("data-test-skedpal", testId);
+  icon.className = "calendar-event-complete__icon calendar-event-complete__icon--hover pointer-events-none";
+  icon.setAttribute("data-test-skedpal", "calendar-event-complete-icon-hover");
   icon.setAttribute("aria-hidden", "true");
   icon.innerHTML = iconSvg;
   return icon;
@@ -188,28 +188,26 @@ function buildCalendarCompleteIcon(testId, iconSvg, extraClass = "") {
 function buildCompleteButton(event) {
   const completionBlocked = isTaskChecklistCompletionBlocked(event);
   const tooltip = completionBlocked ? "Complete every checklist item first" : "Mark completed";
-  const completeBtn = document.createElement("button");
-  completeBtn.type = "button";
-  completeBtn.className = "calendar-event-complete";
+  const title = event?.title || "task";
+  const completeBtn = buildIconButton({
+    label: completionBlocked ? `Open checklist for ${title}` : `Complete ${title}`,
+    iconSvg: checkboxIconSvg,
+    className: "calendar-event-complete",
+    dataset: {
+      calendarEventComplete: "true",
+      calendarEventCompletionBlocked: completionBlocked ? "true" : undefined
+    },
+    testId: "calendar-event-complete",
+    iconTestId: "calendar-event-complete-icon-default",
+    labelTestId: "calendar-event-complete-label"
+  });
   setCalendarControlTooltip(completeBtn, tooltip);
-  completeBtn.dataset.calendarEventComplete = "true";
-  completeBtn.disabled = completionBlocked;
-  completeBtn.setAttribute("aria-disabled", completionBlocked ? "true" : "false");
-  completeBtn.setAttribute("aria-label", completionBlocked ? tooltip : `Complete ${event?.title || "task"}`);
-  completeBtn.setAttribute("data-test-skedpal", "calendar-event-complete");
+  if (completionBlocked) {completeBtn.setAttribute("aria-haspopup", "dialog");}
+  const [defaultIcon] = completeBtn.children;
+  defaultIcon.classList.add("calendar-event-complete__icon", "calendar-event-complete__icon--default");
+  defaultIcon.setAttribute("aria-hidden", "true");
   completeBtn.appendChild(
-    buildCalendarCompleteIcon(
-      "calendar-event-complete-icon-default",
-      checkboxIconSvg,
-      "calendar-event-complete__icon--default"
-    )
-  );
-  completeBtn.appendChild(
-    buildCalendarCompleteIcon(
-      "calendar-event-complete-icon-hover",
-      completionBlocked ? checkboxBlockedIconSvg : checkboxCheckedIconSvg,
-      "calendar-event-complete__icon--hover"
-    )
+    buildCalendarCompleteHoverIcon(completionBlocked ? checkboxBlockedIconSvg : checkboxCheckedIconSvg)
   );
   return completeBtn;
 }

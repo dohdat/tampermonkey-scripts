@@ -36,6 +36,17 @@ export function buildExternalFallbackEvent(eventMeta, dataset = {}) {
   };
 }
 
+function resolveCalendarCompletionDecision(completeBtn, getEventMetaFromBlockFn) {
+  const block = completeBtn.closest?.(".calendar-event");
+  if (!block) {return { handled: true, type: "noop" };}
+  const eventMeta = getEventMetaFromBlockFn(block);
+  if (!eventMeta) {return { handled: true, type: "noop" };}
+  if (completeBtn.dataset.calendarEventCompletionBlocked === "true") {
+    return { handled: true, type: "open-task", block, eventMeta };
+  }
+  return { handled: true, type: "complete-task", block, eventMeta, completeBtn };
+}
+
 export function resolveCalendarActionDecision(event, options = {}) {
   const { getEventMetaFromBlockFn } = options;
   const target = event?.target;
@@ -56,11 +67,7 @@ export function resolveCalendarActionDecision(event, options = {}) {
   }
   const completeBtn = target.closest?.("[data-calendar-event-complete]");
   if (completeBtn) {
-    const block = completeBtn.closest?.(".calendar-event");
-    if (!block) {return { handled: true, type: "noop" };}
-    const eventMeta = getEventMetaFromBlockFn(block);
-    if (!eventMeta) {return { handled: true, type: "noop" };}
-    return { handled: true, type: "complete-task", block, eventMeta, completeBtn };
+    return resolveCalendarCompletionDecision(completeBtn, getEventMetaFromBlockFn);
   }
   return { handled: false, type: "none" };
 }

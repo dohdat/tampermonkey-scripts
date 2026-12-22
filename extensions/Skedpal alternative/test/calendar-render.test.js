@@ -835,6 +835,7 @@ describe("calendar render", () => {
     assert.strictEqual(events.length, 1);
     const completes = findByTestId(events[0], "calendar-event-complete");
     assert.strictEqual(completes.length, 1);
+    assert.strictEqual(completes[0].dataset.calendarEventCompletionBlocked, undefined);
     assert.strictEqual(completes[0].attributes["data-skedpal-tooltip"], "Mark completed");
     assert.strictEqual(completes[0].attributes.title, undefined);
     const defaultIcons = findByTestId(events[0], "calendar-event-complete-icon-default");
@@ -847,7 +848,7 @@ describe("calendar render", () => {
     assert.ok(events[0].className.includes("calendar-event--task"));
   });
 
-  it("disables quick completion until every task checklist item is checked", async () => {
+  it("renders a checklist opener when unchecked items block quick completion", async () => {
     const { domRefs, renderCalendar } = testRefs;
     const start = new Date(2026, 0, 6, 11, 0, 0);
     const end = new Date(2026, 0, 6, 12, 0, 0);
@@ -870,8 +871,10 @@ describe("calendar render", () => {
     assert.match(findByTestId(domRefs.calendarGrid, "calendar-event")[0].attributes["aria-label"], /Checklist: 0 of 1 checked/u);
     assert.strictEqual(findByTestId(domRefs.calendarGrid, "task-checklist-title-suffix").length, 0);
     assert.strictEqual(findByTestId(domRefs.calendarGrid, "calendar-event-notes-icon").length, 0);
-    assert.strictEqual(complete.disabled, true);
-    assert.strictEqual(complete.attributes["aria-disabled"], "true");
+    assert.ok(!complete.disabled);
+    assert.strictEqual(complete.dataset.calendarEventCompletionBlocked, "true");
+    assert.strictEqual(complete.attributes["aria-haspopup"], "dialog");
+    assert.match(complete.attributes["aria-label"], /^Open checklist for Finish report\b/u);
     assert.strictEqual(complete.attributes["data-skedpal-tooltip"], "Complete every checklist item first");
     const hoverIcon = findByTestId(complete, "calendar-event-complete-icon-hover")[0];
     assert.match(hoverIcon.innerHTML, /data-test-skedpal="checkbox-blocked-icon"/);

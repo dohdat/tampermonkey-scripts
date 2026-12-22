@@ -179,6 +179,24 @@ describe("calendar interaction routing", () => {
     );
   });
 
+  it("routes a blocked completion click to the modal for that scheduled occurrence", () => {
+    const block = { dataset: { eventTaskId: "task-1" } };
+    const completeBtn = buildNode({
+      ".calendar-event": block,
+      dataset: { calendarEventCompletionBlocked: "true" }
+    });
+    const target = buildNode({
+      ".calendar-event": block,
+      "[data-calendar-event-complete]": completeBtn
+    });
+    const eventMeta = { taskId: "task-1", occurrenceId: "occ-1" };
+
+    assert.deepStrictEqual(
+      resolveCalendarGridInteraction({ target }, { getEventMetaFromBlockFn: () => eventMeta }),
+      { handled: true, type: "event", decision: { handled: true, type: "open-task", block, eventMeta } }
+    );
+  });
+
   it("resolves event open decisions for links tasks and external events", () => {
     const taskBlock = { dataset: { eventTaskId: "task-1" } };
     const externalBlock = {

@@ -12,7 +12,7 @@ final class CatalogTransition {
     private static final int HOME_READY_TIMEOUT_MS = 12_000;
     private static final int HOME_READY_RECHECK_MS = 150;
     private static final int DRAW_CALLBACK_FALLBACK_MS = 160;
-    private static final int FADE_OUT_MS = 180;
+    private static final int FADE_OUT_MS = 120;
     final CatalogResumeCover resumeCover;
     private final CatalogSkeletonView cover;
     private final Runnable revealFallback;
@@ -47,7 +47,8 @@ final class CatalogTransition {
         cancel();
         if (tab == null) return;
         pendingUrl = url;
-        showSkeleton(tab, includeSidebar);
+        if (LocalCatalogDocument.isSavedCatalog(url)) resumeCover.contentReady();
+        else showSkeleton(tab, includeSidebar);
         if (waitsForHomeShell(tab)) cover.postDelayed(homeReadyTimeout, HOME_READY_TIMEOUT_MS);
     }
 

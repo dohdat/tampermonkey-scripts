@@ -1,6 +1,7 @@
 const tvSidebarFocusKey = 'rido_tv_sidebar_focus';
 const tvSidebarFocusMaxAgeMs = 15_000;
 const tvSidebarOpeningAttribute = 'data-rido-tv-tab-opening';
+const tvSidebarOpenDelayMs = 750;
 
 function rememberTvSidebarFocus(link) {
     try {
@@ -41,79 +42,43 @@ function restoreTvSidebarFocus(rail, events) {
 }
 
 function installTvSidebarNavigation(rail, links, events) {
-    const canPrefetch = HTMLScriptElement.supports?.('speculationrules');
-    const prefetchDelayMs = 220;
-    const openDelayMs = 600;
-    let selected;
-    let prefetchTimer;
-    let openTimer;
-    let rules;
     let openingLink;
+    let openTimer;
 
-    function cancelTimers() {
-        clearTimeout(prefetchTimer);
-        prefetchTimer = undefined;
-        clearTimeout(openTimer);
-        openTimer = undefined;
-    }
-
-    function clearSelection() {
-        cancelTimers();
-        selected = undefined;
-        rules?.remove();
-        rules = undefined;
-    }
-
-    function selectableLink(node) {
-        const link = node?.closest?.('a[data-rido-tv-nav]');
+    function destinationLink(target) {
+        const link = target?.closest?.('a[data-rido-tv-nav]');
         const href = links.get(link);
         if (href && link.href === href && href !== location.href && link.getAttribute('aria-current') !== 'page') return link;
     }
 
-    function setSelection(link) {
-        if (link === selected) return;
-        clearSelection();
+    function cancelTabOpen() {
+        clearTimeout(openTimer);
+        openTimer = undefined;
+    }
+
+    function onTabFocus(event) {
+        cancelTabOpen();
+        const link = destinationLink(event.target);
         if (!link || document.hidden) return;
-        selected = link;
-
-        const url = links.get(link).split('#')[0];
-        if (canPrefetch && url !== location.href.split('#')[0]) {
-            prefetchTimer = setTimeout(function prefetchTab() {
-                prefetchTimer = undefined;
-                rules = document.createElement('script');
-                rules.type = 'speculationrules';
-                rules.dataset.testSkedpal = 'rido-tv-catalog-prefetch';
-                rules.textContent = JSON.stringify({ prefetch: [{ urls: [url] }] });
-                document.head.append(rules);
-            }, prefetchDelayMs);
-        }
-        openTimer = setTimeout(function openSelectedTab() {
+        openTimer = setTimeout(function openFocusedTab() {
             openTimer = undefined;
-            if (link.isConnected && !document.hidden && selectableLink(link)) link.click();
-        }, openDelayMs);
-    }
-
-    function onLinkEnter(event) {
-        setSelection(selectableLink(event.target));
-    }
-
-    function onLinkLeave(event) {
-        const next = selectableLink(event.relatedTarget);
-        setSelection(next ?? (event.type === 'pointerout' ? selectableLink(document.activeElement) : undefined));
-    }
-
-    function onVisibilityChange() {
-        if (document.hidden) clearSelection();
+            if (!document.hidden && link.isConnected && destinationLink(document.activeElement) === link) link.click();
+        }, tvSidebarOpenDelayMs);
     }
 
     function onTabClick(event) {
-        cancelTimers();
         if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        const link = selectableLink(event.target);
+        cancelTabOpen();
+        const link = destinationLink(event.target);
         if (!link) return;
+        if (link === openingLink) {
+            event.preventDefault();
+            return;
+        }
         rememberTvSidebarFocus(link);
-        if (!link.href.includes('#') && link.href !== location.href.split('#')[0]) {
-            document.documentElement.setAttribute(tvSidebarOpeningAttribute, '');
+        const href = link.href;
+        if (!href.includes('#') && href !== location.href.split('#')[0]) {
+            document.documentElement.toggleAttribute(tvSidebarOpeningAttribute, !isTvSavedCatalogUrl(new URL(href)));
             openingLink?.removeAttribute(tvSidebarOpeningAttribute);
             openingLink = link;
             link.setAttribute(tvSidebarOpeningAttribute, '');
@@ -127,13 +92,12 @@ function installTvSidebarNavigation(rail, links, events) {
         openingLink = undefined;
     }
 
-    rail.addEventListener('focusin', onLinkEnter, events);
-    rail.addEventListener('focusout', onLinkLeave, events);
-    rail.addEventListener('pointerover', onLinkEnter, events);
-    rail.addEventListener('pointerout', onLinkLeave, events);
+    rail.addEventListener('focusin', onTabFocus, events);
+    rail.addEventListener('focusout', cancelTabOpen, events);
     rail.addEventListener('click', onTabClick, { ...events, capture: true });
-    document.addEventListener('visibilitychange', onVisibilityChange, events);
-    window.addEventListener('pagehide', clearSelection, events);
+    document.addEventListener('visibilitychange', cancelTabOpen, events);
+    window.addEventListener('blur', cancelTabOpen, events);
+    window.addEventListener('pagehide', cancelTabOpen, events);
     window.addEventListener('pageshow', onPageShow, events);
-    events.signal.addEventListener('abort', clearSelection, { once: true });
+    events.signal.addEventListener('abort', cancelTabOpen, { once: true });
 }

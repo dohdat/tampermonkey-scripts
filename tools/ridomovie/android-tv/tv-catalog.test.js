@@ -7,11 +7,12 @@ const vm = require('node:vm');
 const favoritesSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-favorites.js'), 'utf8');
 const sidebarSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-sidebar.js'), 'utf8');
 const homeShelvesSource = readFileSync(require.resolve('./src/main/assets/tv-home-shelves.js'), 'utf8');
-const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-home-shelves.js', 'tv-catalog.js']
+const snapshotSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-snapshots.js'), 'utf8');
+const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-home-shelves.js', 'tv-catalog-snapshots.js', 'tv-catalog.js']
     .map(name => readFileSync(require.resolve('./src/main/assets/' + name), 'utf8')).join('\n');
 
 test('bundled Home provides the TV search controls without loading website dependencies', () => {
-    const home = readFileSync(require.resolve('./src/main/assets/tv-home.html'), 'utf8');
+    const home = readFileSync(require.resolve('./src/main/assets/tv-catalog-shell.html'), 'utf8');
     const main = home.match(/<main\b[^>]*>([\s\S]+?)<\/main>/)?.[1];
     assert.ok(main);
     assert.match(main, /class="menu-search"[\s\S]+?<input\s+id="menuSearchInput"/);
@@ -75,12 +76,13 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
     let helpers;
     vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, restoreHomeFocus, ratings, makeRail, lifecycle, deferHomeFeedArtwork });\n})();'), {
         window, document: { documentElement, get hidden() { return env.hidden ?? true; }, body: env.body,
+            get readyState() { return env.readyState ?? 'loading'; },
             get activeElement() { return env.activeElement; }, createElement: env.createElement || fakeElement,
             createElementNS: (_, tag) => fakeElement(tag), querySelector: env.querySelector || (() => null),
             addEventListener(name, handler, options) {
                 handlers.set(name, handler);
                 documentEvents.addEventListener(name, handler, options);
-            } }, AbortController, AbortSignal, EventTarget, URL,
+            }, removeEventListener: (...args) => documentEvents.removeEventListener(...args) }, AbortController, AbortSignal, EventTarget, URL,
         HTMLScriptElement: { supports: () => false },
         fetch: env.fetch, DOMParser: env.DOMParser, setTimeout: env.setTimeout || setTimeout, clearTimeout,
         location: new URL(pathname, 'https://ridomovie.to'),
@@ -162,7 +164,7 @@ test('returning to Home recovers lost focus and respects open dialogs', () => {
     assert.equal(focused, undefined);
 });
 
-function homeStartupFixture() {
+function homeStartupFixture(pathname = '/home-rd1') {
     const body = Object.assign(fakeElement('body'), { prepend(...nodes) { this.children.unshift(...nodes); } });
     const main = fakeElement('main');
     const env = {
@@ -185,7 +187,7 @@ function homeStartupFixture() {
     const primary = makeCard();
     const remembered = makeCard();
     main.querySelectorAll = selector => selector.includes('.tm-card') ? [primary, remembered] : [];
-    const catalog = catalogHelpers('/home-rd1', undefined, undefined, undefined, undefined, env);
+    const catalog = catalogHelpers(pathname, undefined, undefined, undefined, undefined, env);
     return { ...catalog, body, env, main, primary, remembered };
 }
 
@@ -229,12 +231,42 @@ test('Home signals native readiness once after selecting a card and removing its
     assert.deepEqual(ready, [{ url: 'https://ridomovie.to/home-rd1', mounted: true, masked: false, selected: primary }]);
 });
 
-function sidebarNavigation({ supportsPrefetch = true } = {}) {
+test('a parsed catalog mounts once before deferred scripts when its title links are present', () => {
+    const { body, main, documentEvents, env, window } = homeStartupFixture('/tv-series-rd1');
+    const ready = [];
+    window.ridoTvCatalogReady = { postMessage: url => ready.push(url) };
+    main.querySelector = selector => selector.includes('a[href^="/tv/"]') ? fakeElement('a') : null;
+
+    documentEvents.dispatchEvent(new Event('readystatechange'));
+    assert.deepEqual(ready, []);
+    env.readyState = 'interactive';
+    documentEvents.dispatchEvent(new Event('readystatechange'));
+    assert.deepEqual(ready, ['https://ridomovie.to/tv-series-rd1']);
+    assert.equal(main.dataset.ridoTvReady, '');
+    documentEvents.dispatchEvent(new Event('DOMContentLoaded'));
+    assert.equal(ready.length, 1);
+    assert.equal(body.children.filter(node => node.dataset.testSkedpal === 'rido-tv-rail').length, 1);
+});
+
+test('a catalog without parsed titles waits for DOMContentLoaded to mount', () => {
+    const { main, documentEvents, env, window } = homeStartupFixture('/tv-series-rd1');
+    const ready = [];
+    window.ridoTvCatalogReady = { postMessage: url => ready.push(url) };
+    env.readyState = 'interactive';
+    documentEvents.dispatchEvent(new Event('readystatechange'));
+    assert.equal(main.dataset.ridoTvReady, undefined);
+    assert.deepEqual(ready, []);
+
+    documentEvents.dispatchEvent(new Event('DOMContentLoaded'));
+    assert.deepEqual(ready, ['https://ridomovie.to/tv-series-rd1']);
+});
+
+function sidebarNavigation({ startPath = '/home-rd1' } = {}) {
     const origin = 'https://ridomovie.to';
     const rail = new EventTarget();
     const window = new EventTarget();
     const lifecycle = new AbortController();
-    const rules = new Set();
+    const prefetched = [];
     const timers = new Map();
     const storage = new Map();
     const attributes = new Set();
@@ -245,16 +277,12 @@ function sidebarNavigation({ supportsPrefetch = true } = {}) {
         readyState: 'complete',
         body: {},
         documentElement: {
-            setAttribute: name => attributes.add(name),
+            toggleAttribute: (name, force) => force ? attributes.add(name) : attributes.delete(name),
             removeAttribute: name => attributes.delete(name)
         },
         getElementById: () => null,
-        head: { append: script => rules.add(script) },
-        createElement: tag => {
-            assert.equal(tag, 'script');
-            const script = { dataset: {}, remove: () => rules.delete(script) };
-            return script;
-        }
+        head: { append: script => prefetched.push(script) },
+        createElement: () => ({ dataset: {}, remove() {} })
     });
     const links = new Map();
     function link(path, current = false) {
@@ -264,20 +292,20 @@ function sidebarNavigation({ supportsPrefetch = true } = {}) {
             href, isConnected: true, closest: () => item,
             getAttribute: name => name === 'aria-current' && current ? 'page' : attributes.has(name) ? '' : null,
             setAttribute: name => attributes.add(name), removeAttribute: name => attributes.delete(name),
-            click() { opened.push(href); emit('click', item); }
+            click() { if (emit('click', item)) opened.push(href); }
         };
         links.set(item, href);
         return item;
     }
-    const movies = link('/movies-rd1');
+    const movies = link('/movies-rd1', startPath === '/movies-rd1');
     const shows = link('/tv-series-rd1');
-    const home = link('/home-rd1', true);
+    const home = link('/home-rd1', startPath === '/home-rd1');
     const favorites = link('/home-rd1#tm-favorites');
-    const location = new URL(home.href);
+    const location = new URL(startPath, origin);
     const events = { signal: lifecycle.signal };
-    const restore = vm.runInNewContext(sidebarSource + '\ninstallTvSidebarNavigation(rail, links, events); restoreTvSidebarFocus;', {
+    const restore = vm.runInNewContext(snapshotSource + '\n' + sidebarSource + '\ninstallTvSidebarNavigation(rail, links, events); restoreTvSidebarFocus;', {
         rail, links, document, window, events,
-        location, HTMLScriptElement: { supports: () => supportsPrefetch },
+        location, URL, HTMLScriptElement: { supports: () => true },
         sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
             removeItem: key => storage.delete(key) },
         Date: { now: () => now },
@@ -286,23 +314,20 @@ function sidebarNavigation({ supportsPrefetch = true } = {}) {
         clearTimeout: run => timers.delete(run)
     });
     function emit(type, target, relatedTarget) {
-        const event = new Event(type);
+        if (type === 'focusin') document.activeElement = target;
+        if (type === 'focusout') document.activeElement = relatedTarget;
+        const event = new Event(type, { cancelable: true });
         Object.defineProperties(event, { target: { value: target }, relatedTarget: { value: relatedTarget } });
-        rail.dispatchEvent(event);
+        return rail.dispatchEvent(event);
     }
     function advance(elapsed) {
         const end = now + elapsed;
         for (const [run, time] of [...timers].sort((a, b) => a[1] - b[1])) {
-            if (time > end || !timers.has(run)) continue;
+            if (time > end || !timers.delete(run)) continue;
             now = time;
-            timers.delete(run);
             run();
         }
         now = end;
-        return [...rules].flatMap(script => {
-            assert.equal(script.type, 'speculationrules');
-            return JSON.parse(script.textContent).prefetch.flatMap(entry => entry.urls);
-        });
     }
     const focused = [];
     rail.querySelector = selector => selector === '[aria-current="page"]' ? {
@@ -312,50 +337,80 @@ function sidebarNavigation({ supportsPrefetch = true } = {}) {
         location.href = href;
         return restore(rail, events);
     }
-    return { document, window, lifecycle, movies, shows, home, favorites, emit, advance, rules, timers, opened, focused, restoreAt, attributes };
+    return { document, window, lifecycle, movies, shows, home, favorites, emit, advance, prefetched, timers, opened, focused, restoreAt, attributes };
 }
 
-test('the sidebar only prefetches settled focus and opens the tab after a longer dwell', () => {
-    const { movies, shows, emit, advance, rules, opened, focused, restoreAt } = sidebarNavigation();
+test('sidebar focus opens the destination after 750 ms and skips intermediate tabs', () => {
+    const { movies, shows, emit, advance, prefetched, timers, opened, attributes } = sidebarNavigation();
     emit('focusin', movies);
-    advance(100);
+    advance(500);
     emit('focusout', movies, shows);
     emit('focusin', shows);
-    assert.equal(rules.size, 0);
-    assert.deepEqual(advance(220), [shows.href]);
+    emit('pointerover', movies);
+    emit('pointerout', movies, shows);
+    advance(749);
+    assert.deepEqual(prefetched, []);
     assert.deepEqual(opened, []);
+    assert.equal(attributes.has('data-rido-tv-tab-opening'), false);
+    advance(1);
+    assert.deepEqual(opened, [shows.href]);
+    assert.deepEqual(prefetched, []);
+    assert.equal(timers.size, 0);
+});
 
-    emit('pointerover', movies);
-    assert.equal(rules.size, 0);
-    assert.deepEqual(advance(220), [movies.href]);
-    emit('pointerover', movies);
-    advance(379);
+test('OK opens the highlighted tab immediately, cancels the timer, and restores sidebar focus', () => {
+    const { movies, shows, emit, advance, opened, focused, restoreAt, attributes } = sidebarNavigation();
+    emit('focusin', movies);
+    emit('focusin', shows);
+    advance(120);
+    shows.click();
+    shows.click();
+    advance(750);
+    assert.deepEqual(opened, [shows.href]);
+    assert.equal(attributes.has('data-rido-tv-tab-opening'), true);
+    assert.equal(restoreAt(shows.href), true);
+    assert.deepEqual(focused, [shows.href]);
+    assert.equal(restoreAt(shows.href), false);
+});
+
+test('highlighting the bundled Home uses the same delay', () => {
+    const { home, emit, advance, opened } = sidebarNavigation({ startPath: '/movies-rd1' });
+    emit('focusin', home);
+    advance(749);
     assert.deepEqual(opened, []);
     advance(1);
-    assert.deepEqual(opened, [movies.href]);
-    assert.equal(restoreAt(movies.href), true);
-    assert.deepEqual(focused, [movies.href]);
-    assert.equal(restoreAt(movies.href), false);
+    assert.deepEqual(opened, [home.href]);
 });
 
-test('leaving focus or pressing OK cancels automatic opening and keeps a ready page for OK', () => {
-    const { movies, shows, emit, advance, opened } = sidebarNavigation();
+test('leaving the sidebar, losing the window, or changing the target cancels automatic opening', () => {
+    const { document, window, lifecycle, movies, shows, emit, advance, timers, opened } = sidebarNavigation();
     emit('focusin', movies);
-    assert.deepEqual(advance(220), [movies.href]);
     emit('focusout', movies);
-    assert.deepEqual(advance(600), []);
+    assert.equal(timers.size, 0);
+    emit('focusin', movies);
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(timers.size, 0);
+    document.hidden = false;
+    for (const event of ['blur', 'pagehide']) {
+        emit('focusin', movies);
+        window.dispatchEvent(new Event(event));
+        assert.equal(timers.size, 0);
+    }
     emit('focusin', shows);
-    assert.deepEqual(advance(220), [shows.href]);
-    shows.click();
-    assert.deepEqual(advance(600), [shows.href]);
-    assert.deepEqual(opened, [shows.href]);
+    shows.href = 'https://example.test/tv-series-rd1';
+    advance(750);
+    emit('focusin', movies);
+    lifecycle.abort();
+    assert.equal(timers.size, 0);
+    advance(750);
+    assert.deepEqual(opened, []);
 });
 
-test('the outgoing artwork is covered on selection and restored when the browser returns to the page', () => {
-    const { window, movies, favorites, emit, advance, attributes } = sidebarNavigation();
+test('the outgoing artwork is covered on activation and restored when the browser returns to the page', () => {
+    const { window, movies, favorites, emit, attributes } = sidebarNavigation();
     const opening = 'data-rido-tv-tab-opening';
     emit('focusin', movies);
-    advance(220);
     assert.equal(attributes.has(opening), false);
     favorites.click();
     assert.equal(attributes.has(opening), false);
@@ -372,27 +427,12 @@ test('the outgoing artwork is covered on selection and restored when the browser
 
     emit('focusin', favorites);
     emit('focusin', movies);
-    advance(600);
-    assert.equal(attributes.has(opening), true);
-});
-
-test('same-page Favorites opens without a fetch and speculation support is optional', () => {
-    const { favorites, emit, advance, opened, restoreAt } = sidebarNavigation();
-    emit('focusin', favorites);
-    assert.deepEqual(advance(600), []);
-    assert.deepEqual(opened, [favorites.href]);
-    assert.equal(restoreAt(favorites.href), true);
-
-    const fallback = sidebarNavigation({ supportsPrefetch: false });
-    fallback.emit('focusin', fallback.movies);
-    assert.deepEqual(fallback.advance(600), []);
-    assert.deepEqual(fallback.opened, [fallback.movies.href]);
+    assert.equal(attributes.has(opening), false);
 });
 
 test('Favorites restores sidebar focus after the fragment loads if the browser cleared focus', () => {
-    const { document, window, favorites, emit, advance, focused, restoreAt } = sidebarNavigation();
-    emit('focusin', favorites);
-    advance(600);
+    const { document, window, favorites, focused, restoreAt } = sidebarNavigation();
+    favorites.click();
     document.readyState = 'interactive';
     assert.equal(restoreAt(favorites.href), true);
     document.activeElement = document.body;
@@ -400,8 +440,7 @@ test('Favorites restores sidebar focus after the fragment loads if the browser c
     assert.deepEqual(focused, [favorites.href, favorites.href]);
 
     const moved = sidebarNavigation();
-    moved.emit('focusin', moved.favorites);
-    moved.advance(600);
+    moved.favorites.click();
     moved.document.readyState = 'interactive';
     assert.equal(moved.restoreAt(moved.favorites.href), true);
     moved.document.activeElement = {};
@@ -409,26 +448,19 @@ test('Favorites restores sidebar focus after the fragment loads if the browser c
     assert.deepEqual(moved.focused, [moved.favorites.href]);
 });
 
-test('the sidebar skips current or changed links and clears work when leaving the page', () => {
-    const { document, window, lifecycle, movies, shows, home, emit, advance, opened, timers } = sidebarNavigation();
-    emit('focusin', home);
+test('the sidebar tracks only valid tab activations and stops tracking at teardown', () => {
+    const { lifecycle, movies, shows, home, attributes, restoreAt } = sidebarNavigation();
+    const opening = 'data-rido-tv-tab-opening';
+    home.click();
+    assert.equal(attributes.has(opening), false);
     shows.href = 'https://example.test/tv-series-rd1';
-    emit('pointerover', shows);
-    assert.equal(timers.size, 0);
-
-    emit('focusin', movies);
-    document.hidden = true;
-    document.dispatchEvent(new Event('visibilitychange'));
-    assert.equal(timers.size, 0);
-    document.hidden = false;
-    emit('focusin', movies);
-    assert.deepEqual(advance(220), [movies.href]);
-    window.dispatchEvent(new Event('pagehide'));
-    assert.deepEqual(advance(600), []);
-    assert.deepEqual(opened, []);
+    shows.click();
+    assert.equal(attributes.has(opening), false);
+    assert.equal(restoreAt(shows.href), false);
     lifecycle.abort();
-    emit('focusin', movies);
-    assert.equal(timers.size, 0);
+    movies.click();
+    assert.equal(attributes.has(opening), false);
+    assert.equal(restoreAt(movies.href), false);
 });
 
 function fakeElement(tag) {

@@ -1,0 +1,35 @@
+package io.github.dohdat.ridotv;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class LocalCatalogDocumentTest {
+    @Test
+    public void guardsHomeAndLiveCatalogRequests() {
+        assertTrue(LocalCatalogDocument.matches(WebPolicy.HOME, "GET", true));
+        assertFalse(LocalCatalogDocument.matches(WebPolicy.HOME, "GET", false));
+        assertFalse(LocalCatalogDocument.matches(WebPolicy.HOME, "POST", true));
+        assertFalse(LocalCatalogDocument.matches(WebPolicy.HOME + "?other=1", "GET", true));
+        assertFalse(LocalCatalogDocument.matches("https://ridomovie.to/movies-rd1", "GET", true));
+        assertFalse(LocalCatalogDocument.matches("https://ridomovie.to/api/search", "GET", true));
+        assertFalse(LocalCatalogDocument.matches("https://ridomovie.to.example/home-rd1", "GET", true));
+        assertFalse(LocalCatalogDocument.matches("http://ridomovie.to/home-rd1", "GET", true));
+    }
+
+    @Test
+    public void servesSavedCatalogOnlyForExactOptInNavigations() {
+        for (String path : new String[] {"/movies-rd1", "/tv-series-rd1", "/channels"}) {
+            String canonical = "https://ridomovie.to" + path;
+            String local = canonical + "?rido-saved=1";
+            assertTrue(LocalCatalogDocument.matches(local, "GET", true));
+            assertFalse(LocalCatalogDocument.matches(canonical, "GET", true));
+            assertFalse(LocalCatalogDocument.matches(local, "GET", false));
+            assertFalse(LocalCatalogDocument.matches(local, "POST", true));
+            assertFalse(LocalCatalogDocument.matches(local + "&page=2", "GET", true));
+        }
+        assertFalse(LocalCatalogDocument.matches("https://ridomovie.to/channels/netflix?rido-saved=1", "GET", true));
+        assertFalse(LocalCatalogDocument.matches("https://ridomovie.to/movie/test?rido-saved=1", "GET", true));
+    }
+}

@@ -227,7 +227,7 @@ describe("task card layout styles", () => {
 
   it("spaces the divider above the first visible Starts later task", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
-    assert.match(css, /@scope \(\.tasks-layout-tight \[data-test-skedpal="subsection-task-zone"\]>\.task-card-shell:nth-child\(1 of \[data-task-future-start-group="true"\]:not\(\[hidden\],\.hidden\)\)\)\{\s*:scope\{--task-later-divider-space:var\(--size-6px\);margin-block-start:var\(--task-later-divider-space\)\}/);
+    assert.match(css, /@scope \(\.tasks-layout-tight \[data-test-skedpal="subsection-task-zone"\]>\.task-card-shell:nth-child\(1 of \[data-task-future-start-group="true"\]:not\(\[hidden\],\.hidden\)\)\)\{\s*:scope\{--task-later-divider-space:var\(--space-1\);margin-block-start:var\(--task-later-divider-space\)\}/);
     assert.match(css, /:scope:not\(\.sortable-ghost,\.sortable-drag,\.task-card-shell--reorder-drop-before,\.task-card-shell--reorder-drop-after\)::before\{[^}]*pointer-events:none;[^}]*block-size:var\(--size-1px\);background:rgba\(var\(--color-slate-400-rgb\),\.4\)/);
   });
 

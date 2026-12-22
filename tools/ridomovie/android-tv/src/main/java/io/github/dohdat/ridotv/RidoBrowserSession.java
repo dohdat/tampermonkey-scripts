@@ -134,6 +134,7 @@ final class RidoBrowserSession implements AutoCloseable {
                 + "\n" + readAsset(activity, "tv-catalog-art.js") + "\n" + readAsset(activity, "tv-catalog-ratings.js")
                 + "\n" + readAsset(activity, "tv-catalog-sidebar.js") + "\n" + readAsset(activity, "tv-catalog-paging.js")
                 + "\n" + readAsset(activity, "tv-home-shelves.js")
+                + "\n" + readAsset(activity, "tv-catalog-snapshots.js")
                 + "\n" + readAsset(activity, "tv-catalog.js") + "\n})();";
     }
 

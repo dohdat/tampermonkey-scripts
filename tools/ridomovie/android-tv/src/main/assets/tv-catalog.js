@@ -6,16 +6,20 @@
 
     const route = pageRoute(location.pathname);
     const home = route === 'home';
+    const browsableCatalog = route === 'movies' || route === 'series' || route === 'channels';
     const homeFeed = ':is(.highlights-section, .movies-section, .episodes-section, .catalog-grid)';
     const detail = route === 'detail';
     const lifecycle = new AbortController();
     const events = { signal: lifecycle.signal };
     const titleLinks = 'a[href^="/movie/"], a[href^="/tv/"]';
+    const catalogLinks = route === 'channels' ? titleLinks + ', a.channel-card[href^="/channels/"]' : titleLinks;
     const titleCards = home ? '#tm-history .tm-item, #tm-favorites .tm-item'
         : '.movie-card, .episode-card, .highlight-card, .rido-tv-feature-card, .tm-item';
     const ratingKeyAttribute = 'data-rido-tv-rating-key';
     const catalogArt = createTvCatalogArt({ safeSiteUrl, create, titleLinks, events });
     const ratings = createTvCatalogRatings({ create, events, onUpdate: onRatingUpdate, safeSiteUrl });
+    const snapshots = createTvCatalogSnapshots({ safeSiteUrl, create, events });
+    const liveCatalogPath = !location.search && tvCatalogSnapshotPaths.has(location.pathname) ? location.pathname : '';
     const camAttribute = 'data-rido-tv-hide-cam';
     const ratingAttribute = 'data-rido-tv-hide-rating';
     const camStorageKey = 'rido_tv_cam_titles';
@@ -43,6 +47,7 @@
     let loadingRail;
     let catalog;
     let catalogObserver;
+    let snapshotTimer;
     let homeFeedObserver;
     let camTitles;
     let searchDialog;
@@ -239,6 +244,15 @@
         }
         if (changes.size) filterCatalog(catalog, changes);
         else if (addedShelf) refreshHomeShelves(catalog);
+        if (liveCatalogPath && !snapshots.read(liveCatalogPath)) scheduleLiveSnapshot();
+    }
+
+    function scheduleLiveSnapshot() {
+        if (snapshotTimer !== undefined) return;
+        snapshotTimer = setTimeout(function saveLiveCatalog() {
+            snapshotTimer = undefined;
+            snapshots.rememberLive(catalog, liveCatalogPath);
+        }, 80);
     }
 
     function makeRailItem(tag, icon, label) {
@@ -344,7 +358,7 @@
         nav.append(create('span', 'brand', 'RIDO'));
         if (showSearch) nav.append(makeRailItem('button', 'search', 'Search'));
         for (const [key, label, path] of navigation) {
-            const link = bindLink(makeRailItem('a', key, label), new URL(path, location.origin).href);
+            const link = bindLink(makeRailItem('a', key, label), snapshots.destination(path));
             if (key === route) link.setAttribute('aria-current', 'page');
             nav.append(link);
         }
@@ -546,13 +560,12 @@
     }
 
     function markCatalogRow(section, kind) {
-        const links = route === 'channels' ? titleLinks + ', a.channel-card[href^="/channels/"]' : titleLinks;
-        const anchor = section.querySelector(links);
+        const anchor = section.querySelector(catalogLinks);
         if (!anchor) return;
         let item = anchor;
         while (item.parentElement && item !== section) {
             const parent = item.parentElement;
-            const tiles = [...parent.children].filter(child => child.matches(links) || child.querySelector(links));
+            const tiles = [...parent.children].filter(child => child.matches(catalogLinks) || child.querySelector(catalogLinks));
             if (tiles.length > 1) {
                 parent.dataset.ridoTvRow = kind;
                 parent.dataset.testSkedpal ||= 'rido-tv-catalog-row';
@@ -562,16 +575,17 @@
         }
     }
 
-    function mountCatalog(main) {
+    function mountCatalog(main, useSiteFeatured = true) {
         catalog = main;
         filterCatalog(main);
-        catalogArt.mountFeatured(route, main.querySelector('.highlights-section'), section => {
+        if (useSiteFeatured) catalogArt.mountFeatured(route, main.querySelector('.highlights-section'), section => {
             if (route === 'movies') main.prepend(section);
             else main.append(section);
             filterCatalog(main, section.querySelectorAll(titleCards));
             if (route === 'movies' && initialPageFocus === document.activeElement && window.scrollY === 0) {
                 setPageFocus(main);
             }
+            if (liveCatalogPath) snapshots.rememberLive(main, liveCatalogPath);
         });
         if (!home) {
             for (const section of main.querySelectorAll('.movies-section, .episodes-section, .catalog-grid')) {
@@ -643,12 +657,31 @@
         root.append(loadingRail);
     }
 
+    function mountParsedCatalog() {
+        if (document.readyState !== 'interactive') return;
+        const main = document.querySelector('main, .main-container');
+        if (main?.querySelector(catalogLinks)) mount();
+    }
+
     function mount() {
+        document.removeEventListener('readystatechange', mountParsedCatalog);
+        document.removeEventListener('DOMContentLoaded', mount);
         rootObserver?.disconnect();
+        let saved;
         try {
             const body = document.body;
             if (!body) return;
             const main = document.querySelector('main, .main-container') || body;
+            if (isTvSavedCatalogUrl(location) && document.documentElement.hasAttribute('data-rido-tv-bundled')) {
+                saved = snapshots.read(location.pathname);
+                if (!saved) {
+                    location.replace(location.pathname);
+                    return;
+                }
+                main.dataset.ridoTvSavedCatalog = '';
+                body.dataset.testSkedpal = 'rido-tv-saved-catalog';
+                snapshots.render(main, location.pathname, saved);
+            }
             startTheme();
             rail = buildRail(main);
             body.prepend(rail);
@@ -657,7 +690,7 @@
             main.classList.add('rido-tv-main');
             main.dataset.ridoTvPage = route;
             main.dataset.testSkedpal ||= 'rido-tv-main';
-            mountCatalog(main);
+            mountCatalog(main, !saved);
             if (home) {
                 window.addEventListener('rido-tv-home-sync-settled', onHomeSyncSettled, events);
                 window.addEventListener('focus', restoreHomeFocus, events);
@@ -667,16 +700,20 @@
             if (detail) mountWatchPage(main);
             buildCatalogBar(main);
             document.addEventListener('focusin', onBrowseFocus, events);
-            if (!restoreTvSidebarFocus(rail, events)) initialPageFocus = setPageFocus(main);
+            if (!restoreTvSidebarFocus(rail, events) && !snapshots.restoreContinuation(main, liveCatalogPath)) {
+                initialPageFocus = setPageFocus(main);
+            }
             main.dataset.ridoTvReady = '';
         } finally {
             loadingRail?.remove();
             loadingRail = undefined;
             document.documentElement?.removeAttribute('data-rido-tv-loading');
         }
-        if (route === 'movies' || route === 'series' || route === 'channels' || (home && !location.hash)) {
+        if (browsableCatalog || (home && !location.hash)) {
             window.ridoTvCatalogReady?.postMessage(location.href);
         }
+        if (saved) void snapshots.refresh(location.pathname, saved);
+        else if (liveCatalogPath) scheduleLiveSnapshot();
     }
 
     function onPageHide(event) {
@@ -685,6 +722,7 @@
         if (!event.persisted) {
             catalogObserver?.disconnect();
             homeFeedObserver?.disconnect();
+            clearTimeout(snapshotTimer);
             lifecycle.abort();
         }
     }
@@ -699,6 +737,7 @@
         });
         rootObserver.observe(document, { childList: true });
     }
+    if (browsableCatalog) document.addEventListener('readystatechange', mountParsedCatalog, events);
     document.addEventListener('DOMContentLoaded', mount, { ...events, once: true });
     window.addEventListener('pagehide', onPageHide, events);
 })();

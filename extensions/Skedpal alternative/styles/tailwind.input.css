@@ -2071,7 +2071,7 @@ select.task-detail-select.task-timemap-select{field-sizing:content;max-inline-si
 .tasks-layout-tight [data-test-skedpal="subsection-task-zone-wrap"] > :not([hidden]) ~ :not([hidden]){margin-top:var(--space-0-25)}
 .tasks-layout-tight [data-test-skedpal="subsection-task-zone"]{gap:var(--space-0-25)}
 @scope (.tasks-layout-tight [data-test-skedpal="subsection-task-zone"]>.task-card-shell:nth-child(1 of [data-task-future-start-group="true"]:not([hidden],.hidden))){
-  :scope{--task-later-divider-space:var(--size-6px);margin-block-start:var(--task-later-divider-space)}
+  :scope{--task-later-divider-space:var(--space-1);margin-block-start:var(--task-later-divider-space)}
   :scope:not(.sortable-ghost,.sortable-drag,.task-card-shell--reorder-drop-before,.task-card-shell--reorder-drop-after)::before{
     content:"";position:absolute;pointer-events:none;
     inset-block-start:calc((var(--space-0-25) + var(--task-later-divider-space)) / -2);

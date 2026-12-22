@@ -506,6 +506,15 @@ test('Center activates the embedded player buttons even when the WebView skips t
     assert.equal(clicked, true);
 });
 
+test('hold hints use translucent text and backing with a distinct progress fill', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-catalog.css'), 'utf8');
+    const hint = styles.match(/\.rido-tv-hold-hint\s*\{([^}]+)\}/)?.[1];
+    assert.ok(hint);
+    assert.match(hint, /background: color-mix\(in srgb, var\(--tv-bg\) 52%, transparent\)/);
+    assert.match(hint, /color: color-mix\(in srgb, var\(--tv-text\) 48%, transparent\)/);
+    assert.match(styles, /\.rido-tv-hold-hint\[data-rido-tv-hold-progress\]::after\s*\{\s*background: var\(--tv-accent\)/);
+});
+
 test('saved and catalog cards show progress only after a hold and confirm only on a long release', () => {
     const actions = [];
     const catalogHint = { ...element(), textContent: 'Hold OK to add' };

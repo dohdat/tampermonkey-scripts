@@ -1,8 +1,11 @@
 package io.github.dohdat.ridotv;
 
+import android.app.Activity;
 import android.graphics.drawable.Drawable;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -16,6 +19,7 @@ final class CatalogTransition {
     private static final int STARTUP_FADE_OUT_MS = 280;
     private static final int MAX_PROGRESS_BEFORE_DRAW = 94;
 
+    final CatalogResumeCover resumeCover;
     private final View cover;
     private final View splashContent;
     private final Drawable splashBackground;
@@ -30,8 +34,10 @@ final class CatalogTransition {
     private boolean awaitingFrame;
     private boolean hasStartedCatalog;
 
-    CatalogTransition(View cover, Consumer<String> onHomeTimeout) {
-        this.cover = cover;
+    CatalogTransition(Activity activity, FrameLayout root, Consumer<String> onHomeTimeout) {
+        cover = LayoutInflater.from(activity).inflate(R.layout.catalog_loading, root, false);
+        root.addView(cover);
+        resumeCover = new CatalogResumeCover(activity, root);
         splashContent = cover.findViewById(R.id.catalog_loading_content);
         splashBackground = cover.getBackground();
         title = cover.findViewById(R.id.catalog_loading_title);
@@ -62,6 +68,7 @@ final class CatalogTransition {
         }
         cover.setAlpha(1f);
         cover.setVisibility(View.VISIBLE);
+        resumeCover.contentReady();
         if (tab == WebPolicy.CatalogTab.HOME) cover.postDelayed(homeReadyTimeout, HOME_READY_TIMEOUT_MS);
     }
 
@@ -81,6 +88,7 @@ final class CatalogTransition {
         showSplash(WebPolicy.CatalogTab.HOME);
         cover.setAlpha(1f);
         cover.setVisibility(View.VISIBLE);
+        resumeCover.contentReady();
     }
 
     private void showSplash(WebPolicy.CatalogTab tab) {
@@ -112,8 +120,12 @@ final class CatalogTransition {
     }
 
     void revealWhenDrawn(WebView webView, String url) {
-        if (!isLoading() || awaitingFrame || url == null || !url.equals(webView.getUrl())) return;
-        if (!url.equals(pendingUrl) && !url.equals(committedUrl)) return;
+        if (url == null || !url.equals(webView.getUrl())) return;
+        if (!isLoading()) {
+            if (WebPolicy.catalogTab(url) == null) resumeCover.contentReady();
+            return;
+        }
+        if (awaitingFrame || (!url.equals(pendingUrl) && !url.equals(committedUrl))) return;
         if (cover.getVisibility() != View.VISIBLE) {
             finish(generation);
             return;

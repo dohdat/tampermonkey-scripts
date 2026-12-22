@@ -1,5 +1,9 @@
 package io.github.dohdat.ridotv;
 
+import android.webkit.WebView;
+
+import java.util.function.Consumer;
+
 final class HomeResumeCheck {
     static final long TIMEOUT_MS = 4_000;
     private static final long LONG_IDLE_MS = 2 * 60 * 1000L;
@@ -43,6 +47,21 @@ final class HomeResumeCheck {
         pending = checkingHome && pausedAt >= 0 ? new Attempt() : null;
         pausedAt = -1;
         return pending;
+    }
+
+    void probeWhenDrawn(WebView browser, Attempt attempt, Consumer<Action> onResult) {
+        browser.evaluateJavascript(PROBE, reply -> {
+            if (attempt != pending) return;
+            if (!"1".equals(reply)) {
+                onResult.accept(onReply(attempt, reply));
+                return;
+            }
+            browser.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override public void onComplete(long requestId) {
+                    onResult.accept(onReply(attempt, reply));
+                }
+            });
+        });
     }
 
     Action onReply(Attempt attempt, String reply) {

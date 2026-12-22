@@ -3,6 +3,8 @@ package io.github.dohdat.ridotv;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.pm.ApplicationInfo;
+import android.graphics.Color;
+import android.view.View;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
@@ -47,9 +49,23 @@ final class RidoBrowserSession implements AutoCloseable {
     private final WatchSyncBridge watchSyncBridge;
     private final ScriptHandler documentScript;
 
-    static boolean isSupported() {
+    private static boolean isSupported() {
         return WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
                 && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER);
+    }
+
+    static WebView createView(Activity activity) {
+        try {
+            if (!isSupported()) return null;
+            WebView view = new WebView(activity);
+            view.setBackgroundColor(Color.TRANSPARENT);
+            view.setVerticalScrollBarEnabled(false);
+            view.setHorizontalScrollBarEnabled(false);
+            view.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            return view;
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
     }
 
     static boolean terminateRenderer(WebView view) {

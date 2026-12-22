@@ -58,31 +58,20 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(getColor(R.color.rido_surface));
         setContentView(root);
         hideSystemBars();
-        View catalogCover = getLayoutInflater().inflate(R.layout.catalog_loading, root, false);
-        root.addView(catalogCover);
-        catalogTransition = new CatalogTransition(catalogCover, this::recoverHomeLoad);
+        catalogTransition = new CatalogTransition(this, root, this::recoverHomeLoad);
         standbyMonitor = new TvStandbyMonitor(this, this::enterStandby, this::resumeFreshHome);
         if (standbyMonitor.isAwake()) startBrowser();
         else enterStandby();
     }
 
     private void startBrowser() {
-        try {
-            browser = new WebView(this);
-        } catch (RuntimeException unavailable) {
+        browser = RidoBrowserSession.createView(this);
+        if (browser == null) {
             showError(getString(R.string.update_webview), false);
             return;
         }
-        browser.setBackgroundColor(Color.TRANSPARENT);
-        browser.setVerticalScrollBarEnabled(false);
-        browser.setHorizontalScrollBarEnabled(false);
-        browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
         root.addView(browser, 0, fillParent());
         try {
-            if (!RidoBrowserSession.isSupported()) {
-                showError(getString(R.string.update_webview), false);
-                return;
-            }
             session = new RidoBrowserSession(this, root, browser, this::hideSystemBars, this::revealCatalog);
         } catch (IOException missingAssets) {
             throw new IllegalStateException("The RidoMovie scripts were not bundled", missingAssets);
@@ -98,6 +87,7 @@ public final class MainActivity extends Activity {
         checkingBack = false;
         returningHome = false;
         activePageUrl = WebPolicy.HOME;
+        catalogTransition.holdForFreshHome();
         reloadActivePage();
         browser.requestFocus();
     }
@@ -297,6 +287,7 @@ public final class MainActivity extends Activity {
         retry.setVisibility(canRetry ? View.VISIBLE : View.GONE);
         if (errorPanel.getParent() == null) root.addView(errorPanel, fillParent());
         if (canRetry) retry.requestFocus();
+        catalogTransition.resumeCover.contentReady();
     }
 
     private void clearError() {
@@ -485,6 +476,7 @@ public final class MainActivity extends Activity {
             sendMediaCommand("app-pausing");
             browser.onPause();
         }
+        catalogTransition.resumeCover.hold();
         super.onPause();
     }
 
@@ -492,9 +484,14 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        catalogTransition.resumeCover.startResume();
         if (!standbyMonitor.isAwake()) enterStandby();
         else if (!resumeFreshHome()) resumeBrowser();
         hideSystemBars();
+    }
+
+    @Override public void onEnterAnimationComplete() {
+        if (resumed) catalogTransition.resumeCover.enterAnimationFinished();
     }
 
     private void enterStandby() {
@@ -523,11 +520,13 @@ public final class MainActivity extends Activity {
         if (view != null) view.onResume();
         String page = view == null ? null : view.getUrl();
         HomeResumeCheck.Attempt attempt = homeResume.resume(canCheckHome(view, page));
-        if (attempt == null) return;
+        if (attempt == null) {
+            catalogTransition.resumeCover.contentReady();
+            return;
+        }
         resumeTimeout = () -> finishResumeCheck(view, page, homeResume.onTimeout(attempt));
         root.postDelayed(resumeTimeout, HomeResumeCheck.TIMEOUT_MS);
-        view.evaluateJavascript(HomeResumeCheck.PROBE,
-                reply -> finishResumeCheck(view, page, homeResume.onReply(attempt, reply)));
+        homeResume.probeWhenDrawn(view, attempt, action -> finishResumeCheck(view, page, action));
     }
 
     private boolean canCheckHome(WebView view, String page) {
@@ -540,10 +539,11 @@ public final class MainActivity extends Activity {
     private void finishResumeCheck(WebView view, String page, HomeResumeCheck.Action action) {
         if (action == HomeResumeCheck.Action.IGNORE) return;
         cancelResumeCheck();
-        if (isFinishing() || isDestroyed() || !canCheckHome(view, page) || !WebPolicy.sameDocument(page, view.getUrl())) return;
-        if (action == HomeResumeCheck.Action.KEEP) {
+        if (!resumed || view != browser || isFinishing() || isDestroyed()) return;
+        if (action == HomeResumeCheck.Action.KEEP || !canCheckHome(view, page) || !WebPolicy.sameDocument(page, view.getUrl())) {
             if (root.findFocus() == null) view.requestFocus();
             view.invalidate();
+            catalogTransition.resumeCover.contentReady();
         } else if (action == HomeResumeCheck.Action.RELOAD) loadFreshHome();
         else if (!RidoBrowserSession.terminateRenderer(view)) replaceBrowser();
     }

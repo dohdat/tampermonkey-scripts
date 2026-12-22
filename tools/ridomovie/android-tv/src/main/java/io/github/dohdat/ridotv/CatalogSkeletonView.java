@@ -13,11 +13,13 @@ public final class CatalogSkeletonView extends View {
     private static final float CARD_RADIUS_DP = 8f;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int surfaceColor;
+    private final int sidebarColor;
     private final int cardColor;
     private final int detailColor;
     private final int textColor;
     private final float density;
     private WebPolicy.CatalogTab tab = WebPolicy.CatalogTab.HOME;
+    private boolean sidebarPlaceholder;
     private String heading;
     private String firstSection;
     private String secondSection;
@@ -43,6 +45,7 @@ public final class CatalogSkeletonView extends View {
     public CatalogSkeletonView(Context context, AttributeSet attrs) {
         super(context, attrs);
         surfaceColor = context.getColor(R.color.rido_surface);
+        sidebarColor = context.getColor(R.color.rido_sidebar);
         cardColor = context.getColor(R.color.rido_panel);
         detailColor = context.getColor(R.color.rido_control_focus);
         textColor = context.getColor(R.color.rido_text);
@@ -51,14 +54,21 @@ public final class CatalogSkeletonView extends View {
         setLabels();
     }
 
-    void showTab(WebPolicy.CatalogTab next) {
-        if (tab == next) return;
-        tab = next;
-        setLabels();
+    void showTab(WebPolicy.CatalogTab next, boolean includeSidebar) {
+        if (tab == next && sidebarPlaceholder == includeSidebar) return;
+        if (tab != next) {
+            tab = next;
+            setLabels();
+        }
+        sidebarPlaceholder = includeSidebar;
         invalidate();
     }
 
-    static int titleFor(WebPolicy.CatalogTab tab) {
+    boolean hasSidebarPlaceholder() {
+        return sidebarPlaceholder && getVisibility() == VISIBLE;
+    }
+
+    private static int titleFor(WebPolicy.CatalogTab tab) {
         return switch (tab) {
             case HOME -> R.string.catalog_home;
             case MOVIES -> R.string.catalog_movies;
@@ -102,10 +112,10 @@ public final class CatalogSkeletonView extends View {
         float right = width - edge;
         if (right <= left) return;
 
-        // Leave the live sidebar visible so moving focus can still interrupt a load.
+        float header = clamp(height * .11f, dp(58), dp(78));
+        if (sidebarPlaceholder) drawSidebarPlaceholder(canvas, rail, header, height);
         paint.setColor(surfaceColor);
         canvas.drawRect(rail, 0, width, height, paint);
-        float header = clamp(height * .11f, dp(58), dp(78));
         paint.setColor(detailColor);
         canvas.drawRect(rail, header, width, header + dp(1), paint);
         paint.setColor(textColor);
@@ -139,6 +149,22 @@ public final class CatalogSkeletonView extends View {
         drawLabel(canvas, secondSection, left, nextSectionTop);
         drawCards(canvas, cardShape(tab, 1), left, right,
                 nextSectionTop + dp(tab == WebPolicy.CatalogTab.SERIES ? 41 : 49), false);
+    }
+
+    private void drawSidebarPlaceholder(Canvas canvas, float rail, float header, float height) {
+        paint.setColor(sidebarColor);
+        canvas.drawRect(0, 0, rail, height, paint);
+        paint.setColor(detailColor);
+        canvas.drawRect(rail - dp(1), 0, rail, height, paint);
+        block(canvas, dp(19), (header - dp(15)) / 2, dp(56), dp(15), detailColor);
+
+        float rowHeight = clamp(height * .08f, dp(38), dp(54));
+        float center = header + dp(13) + rowHeight / 2;
+        for (int row = 0; row < 5; row++) {
+            block(canvas, dp(19), center - dp(9), dp(18), dp(18), detailColor);
+            block(canvas, dp(46), center - dp(5), rail * .37f, dp(10), detailColor);
+            center += rowHeight + dp(6);
+        }
     }
 
     private void drawLabel(Canvas canvas, String label, float x, float top) {

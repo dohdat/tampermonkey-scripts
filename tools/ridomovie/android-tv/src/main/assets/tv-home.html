@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-test-skedpal="rido-tv-local-document">
+<head data-test-skedpal="rido-tv-local-head">
+    <meta charset="utf-8" data-test-skedpal="rido-tv-local-charset">
+    <meta name="viewport" content="width=device-width, initial-scale=1" data-test-skedpal="rido-tv-local-viewport">
+    <meta name="color-scheme" content="dark" data-test-skedpal="rido-tv-local-color-scheme">
+    <title data-test-skedpal="rido-tv-local-title">Rido TV</title>
+    <style data-test-skedpal="rido-tv-local-styles">
+        body { margin: 0; }
+        .menu-search-box input { border: 0; }
+    </style>
+</head>
+<body data-test-skedpal="rido-tv-local-home">
+    <main data-test-skedpal="rido-tv-local-main">
+        <div class="menu-bar" data-test-skedpal="rido-tv-local-menu">
+            <div class="menu-search" data-test-skedpal="rido-tv-local-search">
+                <div class="menu-search-box" data-test-skedpal="rido-tv-local-search-box">
+                    <input id="menuSearchInput" type="search" aria-label="Search movies and TV shows"
+                        data-test-skedpal="rido-tv-local-search-input">
+                    <button type="button" data-action="perform-menu-search" data-test-skedpal="rido-tv-local-search-submit">Search</button>
+                </div>
+                <div id="menuSearchDropdown" data-test-skedpal="rido-tv-local-search-results"></div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

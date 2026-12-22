@@ -7,11 +7,25 @@ import java.util.function.Consumer;
 final class HomeResumeCheck {
     static final long TIMEOUT_MS = 4_000;
     private static final long LONG_IDLE_MS = 2 * 60 * 1000L;
-    static final String HOME_READY = "!!document.querySelector('.rido-tv-main[data-rido-tv-page=\"home\"][data-rido-tv-ready]')"
-            + " && !document.documentElement.hasAttribute('data-rido-tv-loading')";
+    static final String HOME_READY = """
+            (() => {
+                const root = document.documentElement;
+                if (root.hasAttribute('data-rido-tv-loading') || root.hasAttribute('data-rido-tv-tab-opening')) return false;
+                const main = document.querySelector('.rido-tv-main[data-rido-tv-page="home"][data-rido-tv-ready]');
+                const rail = document.querySelector('body > .rido-tv-rail');
+                const homeLink = rail?.querySelector('[data-rido-tv-nav="home"][aria-current="page"]');
+                return [main, rail, homeLink].every(element => {
+                    if (!element) return false;
+                    const bounds = element.getBoundingClientRect();
+                    const style = getComputedStyle(element);
+                    return bounds.width > 0 && bounds.height > 0 && bounds.right > 0 && bounds.left < window.innerWidth &&
+                        style.visibility === 'visible' && Number(style.opacity) > 0;
+                });
+            })()
+            """;
     static final String PROBE = "(() => {"
             + " if (document.fullscreenElement || document.querySelector('dialog[open]')) return 0;"
-            + " if (!(" + HOME_READY + ") || document.documentElement.hasAttribute('data-rido-tv-tab-opening')) return -1;"
+            + " if (!(" + HOME_READY + ")) return -1;"
             + " window.dispatchEvent(new Event('rido-tv-app-resumed')); return 1;"
             + " })()";
 

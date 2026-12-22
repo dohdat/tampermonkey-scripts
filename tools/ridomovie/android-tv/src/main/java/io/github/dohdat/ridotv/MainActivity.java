@@ -117,6 +117,8 @@ public final class MainActivity extends Activity {
                 return new WebResourceResponse("text/plain", "UTF-8", 403, "Navigation blocked",
                         Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
             }
+            WebResourceResponse home = LocalHomeDocument.intercept(getAssets(), request);
+            if (home != null) return home;
             return RidoBrowserSession.filterResource(request);
         }
 
@@ -139,7 +141,7 @@ public final class MainActivity extends Activity {
             pageLoading = false;
             returningHome = false;
             catalogTransition.documentCommitted(url);
-            if (WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME) revealHomeIfReady(view, url);
+            if (WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME) revealCatalog(view, url);
         }
 
         @Override
@@ -147,8 +149,7 @@ public final class MainActivity extends Activity {
             if (view != browser || !WebPolicy.sameDocument(url, activePageUrl)) return;
             pageLoading = false;
             returningHome = false;
-            if (WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME) revealHomeIfReady(view, url);
-            else revealCatalog(view, url);
+            revealCatalog(view, url);
         }
 
         @Override
@@ -170,23 +171,12 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void revealHomeIfReady(WebView view, String url) {
-        if (!catalogTransition.isLoading()) return;
-        // A slow subresource can delay page completion. The mounted catalog can already accept remote input.
-        view.evaluateJavascript(HomeResumeCheck.HOME_READY, ready -> {
-            if ("true".equals(ready) && view == browser && WebPolicy.sameDocument(url, activePageUrl)) {
-                revealCatalog(view, url);
-            }
-        });
-    }
-
     private void revealCatalog(WebView view, String url) {
-        if (view != browser) return;
-        if (WebPolicy.catalogTab(url) == WebPolicy.CatalogTab.HOME && WebPolicy.sameDocument(url, activePageUrl)) {
+        if (view != browser || !WebPolicy.sameDocument(url, activePageUrl)) return;
+        catalogTransition.revealWhenDrawn(view, url, () -> {
             restartedRenderer = false;
-        }
-        homeLoadRecovery.onPageReady(url, activePageUrl, view.getUrl());
-        catalogTransition.revealWhenDrawn(view, url);
+            homeLoadRecovery.onPageReady(url, activePageUrl, view.getUrl());
+        });
     }
 
     private void recoverHomeLoad(String url) {
@@ -221,11 +211,6 @@ public final class MainActivity extends Activity {
     }
 
     private final class VideoClient extends WebChromeClient {
-        @Override
-        public void onProgressChanged(WebView view, int newProgress) {
-            if (view == browser) catalogTransition.updateProgress(newProgress);
-        }
-
         @Override
         public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture,
                                       android.os.Message resultMsg) {
@@ -533,7 +518,7 @@ public final class MainActivity extends Activity {
         return view != null && view == browser && resumed && !pageLoading && !catalogTransition.isLoading()
                 && WebPolicy.catalogTab(page) == WebPolicy.CatalogTab.HOME && fullscreenView == null
                 && fullscreenExitCover == null && session != null && !session.nativeMovie.active() && !session.confirmationPrompt.isShowing()
-                && !hasError() && (root.findFocus() == null || root.findFocus() == view);
+                && !hasError();
     }
 
     private void finishResumeCheck(WebView view, String page, HomeResumeCheck.Action action) {

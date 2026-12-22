@@ -4,16 +4,19 @@ import static io.github.dohdat.ridotv.CatalogSkeletonView.CardShape.CHANNEL;
 import static io.github.dohdat.ridotv.CatalogSkeletonView.CardShape.LANDSCAPE;
 import static io.github.dohdat.ridotv.CatalogSkeletonView.CardShape.PORTRAIT;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 public class CatalogTransitionTest {
     @Test
-    public void catalogProgressOnlyAdvancesAndLeavesCompletionForTheDrawCallback() {
-        assertEquals(0, CatalogTransition.advanceProgress(0, 0));
-        assertEquals(64, CatalogTransition.advanceProgress(12, 64));
-        assertEquals(64, CatalogTransition.advanceProgress(64, 20));
-        assertEquals(94, CatalogTransition.advanceProgress(64, 100));
+    public void homeSkeletonWaitsForItsLiveSidebarAndContent() {
+        assertTrue(CatalogTransition.waitsForHomeShell(WebPolicy.CatalogTab.HOME));
+        assertFalse(CatalogTransition.waitsForHomeShell(WebPolicy.CatalogTab.MOVIES));
+        assertFalse(CatalogTransition.waitsForHomeShell(WebPolicy.CatalogTab.SERIES));
+        assertFalse(CatalogTransition.waitsForHomeShell(WebPolicy.CatalogTab.CHANNELS));
+        assertFalse(CatalogTransition.waitsForHomeShell(null));
     }
 
     @Test

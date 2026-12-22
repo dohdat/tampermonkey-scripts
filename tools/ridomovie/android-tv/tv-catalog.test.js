@@ -10,6 +10,53 @@ const homeShelvesSource = readFileSync(require.resolve('./src/main/assets/tv-hom
 const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-home-shelves.js', 'tv-catalog.js']
     .map(name => readFileSync(require.resolve('./src/main/assets/' + name), 'utf8')).join('\n');
 
+test('bundled Home provides the TV search controls without loading website dependencies', () => {
+    const home = readFileSync(require.resolve('./src/main/assets/tv-home.html'), 'utf8');
+    const main = home.match(/<main\b[^>]*>([\s\S]+?)<\/main>/)?.[1];
+    assert.ok(main);
+    assert.match(main, /class="menu-search"[\s\S]+?<input\s+id="menuSearchInput"/);
+    assert.match(main, /data-action="perform-menu-search"/);
+    assert.match(main, /id="menuSearchDropdown"/);
+    assert.doesNotMatch(home, /<(?:script|link|iframe)\b/i);
+});
+
+test('the Android Home readiness probe waits for the visible sidebar and its Home link', () => {
+    const java = readFileSync(require.resolve('./src/main/java/io/github/dohdat/ridotv/HomeResumeCheck.java'), 'utf8');
+    const probe = java.match(/HOME_READY\s*=\s*"""([\s\S]+?)"""/)?.[1];
+    assert.ok(probe);
+    const loading = new Set();
+    const element = () => ({ style: { visibility: 'visible', opacity: '1' },
+        bounds: { width: 120, height: 60, left: 0, right: 120 }, getBoundingClientRect() { return this.bounds; } });
+    const main = element();
+    const sidebar = element();
+    const home = element();
+    let wantedSidebar;
+    let activeHomeLink;
+    sidebar.querySelector = selector => selector === '[data-rido-tv-nav="home"][aria-current="page"]' ? activeHomeLink : null;
+    const document = {
+        documentElement: { hasAttribute: name => loading.has(name) },
+        querySelector(selector) {
+            if (selector === '.rido-tv-main[data-rido-tv-page="home"][data-rido-tv-ready]') return main;
+            if (selector === 'body > .rido-tv-rail') return wantedSidebar;
+        }
+    };
+    const ready = () => vm.runInNewContext(probe, { document, window: { innerWidth: 960 }, getComputedStyle: value => value.style });
+    assert.equal(ready(), false);
+    wantedSidebar = sidebar;
+    assert.equal(ready(), false);
+    activeHomeLink = home;
+    sidebar.style.opacity = '0';
+    assert.equal(ready(), false);
+    sidebar.style.opacity = '1';
+    home.bounds.width = 0;
+    assert.equal(ready(), false);
+    home.bounds.width = 120;
+    loading.add('data-rido-tv-tab-opening');
+    assert.equal(ready(), false);
+    loading.clear();
+    assert.equal(ready(), true);
+});
+
 function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver, disk = new Map(), appVersion, env = {}) {
     const window = { addEventListener() {} };
     window.top = window;

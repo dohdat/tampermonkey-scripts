@@ -340,6 +340,8 @@
 .rido-tv-main[data-rido-tv-saved-catalog] > .menu-bar { display: none !important; }
 .rido-tv-main > .rido-tv-saved-catalog-section { margin: 0 0 26px; }
 .rido-tv-main .rido-tv-saved-catalog-card { color: var(--tv-text); }
+.rido-tv-main .rido-tv-saved-catalog-card.rido-tv-feature-card { background: var(--tv-panel); }
+.rido-tv-saved-catalog-card img[data-rido-tv-artwork-unavailable] { visibility: hidden; }
 .rido-tv-saved-thumbnail {
     position: relative;
     overflow: hidden;

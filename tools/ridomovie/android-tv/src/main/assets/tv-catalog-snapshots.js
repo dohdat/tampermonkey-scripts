@@ -42,6 +42,11 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         return typeof value === 'string' ? value.trim().slice(0, limit) : '';
     }
 
+    function artworkUrl(value) {
+        const url = typeof value === 'string' && value ? safeSiteUrl(value) : null;
+        return url && url.href.length <= 700 && /^\/(?:uploads|images|assets)\//.test(url.pathname) ? url.href : '';
+    }
+
     function itemFromData(item, kind, route) {
         if (!item || typeof item.href !== 'string') return null;
         const link = safeSiteUrl(item.href);
@@ -52,19 +57,25 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         const valid = kind === 'channels' ? channelPath.test(path) : kind === 'episodes' ? episodePath.test(path)
             : isTv ? /^\/tv\/[^/]+\/?$/.test(path) : /^\/movie\/[^/]+\/?$/.test(path);
         if (!valid) return null;
-        const art = typeof item.art === 'string' && item.art ? safeSiteUrl(item.art) : null;
-        const artUrl = art && art.href.length <= 700 && /^\/(?:uploads|images|assets)\//.test(art.pathname) ? art.href : '';
-        return { href: path, title, art: artUrl, rating: text(item.rating, 16), quality: text(item.quality, 20),
+        const sources = [...new Set([artworkUrl(item.art), artworkUrl(item.alternateArt)].filter(Boolean))];
+        return { href: path, title, art: sources[0] || '', alternateArt: sources[1] || '',
+            rating: text(item.rating, 16), quality: text(item.quality, 20),
             detail: text(item.detail, 70), date: text(item.date, 34) };
     }
 
     function itemFromCard(card, kind, route) {
         const link = card.matches('a[href]') ? card : card.querySelector(titleLink);
         const image = card.querySelector('img');
+        const declaredArt = artworkUrl(image?.getAttribute('data-rido-tv-home-art') || image?.getAttribute('data-src'));
+        const sourceArt = artworkUrl(image?.getAttribute('src'));
+        const decodedArt = image?.complete && image.naturalWidth > 0 ? artworkUrl(image.currentSrc) : '';
+        const art = decodedArt && new URL(decodedArt).pathname.startsWith('/uploads/')
+            ? decodedArt : declaredArt || decodedArt || sourceArt;
         return itemFromData({
             href: link?.getAttribute('href'),
             title: card.querySelector(titleName)?.textContent || image?.getAttribute('alt') || link?.textContent,
-            art: image?.getAttribute('data-rido-tv-home-art') || image?.getAttribute('data-src') || image?.getAttribute('src'),
+            art,
+            alternateArt: [declaredArt, decodedArt, sourceArt].find(source => source && source !== art),
             rating: card.dataset.ridoTvRating || card.querySelector('.badge-rating, .highlight-rating')?.textContent,
             quality: card.querySelector('.badge-quality')?.textContent,
             detail: card.querySelector('.episode-season-episode, .episode-number, .episode-name')?.textContent,
@@ -90,7 +101,20 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
     }
 
     function keepAvailableSections(sections, previous = []) {
-        return sections.map(row => row.items.length ? row : previous.find(other => other.kind === row.kind) || row);
+        return sections.map(row => {
+            const prior = previous.find(other => other.kind === row.kind);
+            if (!prior) return row;
+            if (!row.items.length) return prior;
+            const priorItems = new Map(prior.items.map(item => [item.href, item]));
+            const items = row.items.map(item => {
+                const old = priorItems.get(item.href);
+                if (!old) return item;
+                const art = item.art || old.art;
+                const alternateArt = [item.alternateArt, old.art, old.alternateArt].find(source => source && source !== art) || '';
+                return { ...item, art, alternateArt };
+            });
+            return { ...row, items };
+        });
     }
 
     function validSections(sections, route) {
@@ -155,8 +179,7 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         image.alt = '';
         image.loading = 'lazy';
         image.decoding = 'async';
-        if (item.art) image.src = item.art;
-        else image.hidden = true;
+        setArtwork(image, item);
         if (channel || featured) {
             card.append(image, create('span', featured ? 'feature-title' : 'saved-channel-name', item.title));
             return card;
@@ -181,6 +204,25 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         if (item.detail) info.append(create('span', 'saved-card-detail', item.detail));
         card.append(thumbnail, info);
         return card;
+    }
+
+    function setArtwork(image, { art, alternateArt }) {
+        if (!art) {
+            image.hidden = true;
+            return;
+        }
+        let retried = false;
+        image.addEventListener('load', function showLoadedArtwork() {
+            delete image.dataset.ridoTvArtworkUnavailable;
+        }, events);
+        image.addEventListener('error', function handleArtworkError() {
+            image.dataset.ridoTvArtworkUnavailable = '';
+            if (!retried && alternateArt && image.src !== alternateArt) {
+                retried = true;
+                image.src = alternateArt;
+            }
+        }, events);
+        image.src = art;
     }
 
     function render(main, path, snapshot) {

@@ -241,19 +241,21 @@
 .rido-tv-playback-cover--failed .rido-tv-playback-status::after { display: none; }
 .rido-tv-playback-retry { pointer-events: auto; }
 .rido-tv-playback-verification-action {
+    appearance: none;
     display: block;
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--tv-text);
+    color: inherit;
     font: inherit;
     text-align: start;
     pointer-events: auto;
 }
 .rido-tv-playback-verification-action:focus {
-    outline: 2px solid var(--tv-text);
-    outline-offset: 4px;
-    border-radius: 2px;
+    color: var(--tv-text);
+    outline: none !important;
+    text-decoration: underline;
+    text-underline-offset: .2em;
 }
 
 @keyframes rido-tv-player-in {

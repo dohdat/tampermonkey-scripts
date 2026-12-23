@@ -112,6 +112,22 @@ test('verification offers a narrow, single-use action for the current request an
     assert.equal(timers.size, 0);
 });
 
+test('verification completes automatically even when the user leaves the optional action alone', async () => {
+    const { tvVerifySite, checkBridge, sent, timers } = setup();
+    const offers = [];
+    const check = tvVerifySite('https://ridomovie.to/movie/example', new AbortController().signal, action => offers.push(action));
+    const [{ id }] = sent;
+    checkBridge.onmessage({ data: JSON.stringify({ id, prompt: 1 }) });
+    const [open] = offers;
+    checkBridge.onmessage({ data: JSON.stringify({ id, ready: true }) });
+
+    assert.equal(await check, true);
+    assert.equal(offers.at(-1), undefined);
+    open();
+    assert.equal(sent.length, 1);
+    assert.equal(timers.size, 0);
+});
+
 function element() {
     const classes = new Set();
     return {

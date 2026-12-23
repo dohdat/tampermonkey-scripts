@@ -34,8 +34,8 @@ function fixture({ disk = new Map(), now = 4_000_000, response } = {}) {
         } catch { return null; }
     }
     function create(tag, kind, label) {
-        return { tag, kind, label, dataset: {}, children: [], classList: { add() {} },
-            append(...nodes) { this.children.push(...nodes); }, addEventListener() {} };
+        return { tag, kind, label, dataset: {}, children: [], handlers: new Map(), classList: { add() {} },
+            append(...nodes) { this.children.push(...nodes); }, addEventListener(name, callback) { this.handlers.set(name, callback); } };
     }
     const store = values => ({ getItem: key => values.get(key) ?? null,
         setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) });
@@ -133,4 +133,27 @@ test('a challenge or an empty refresh keeps the saved list and throttles attempt
         assert.equal(f.read(path), before);
         assert.deepEqual(f.requests, [path]);
     }
+});
+
+test('a changed poster can use the previous URL and failed artwork stays hidden until an image loads', async () => {
+    const path = '/tv-series-rd1';
+    const { selector, href, title } = sample[path];
+    const updated = page({ [selector]: [card(href, title, '/uploads/replacement.webp')] });
+    const f = fixture({ response: () => htmlResponse(updated) });
+    f.rememberLive(catalog(path), path);
+    f.advance(3_600_000);
+    await f.refresh(path, f.read(path));
+    const reopened = fixture({ disk: f.disk, now: 7_600_000 });
+    const main = { children: [], append(node) { this.children.push(node); } };
+    reopened.render(main, path, reopened.read(path));
+    const image = main.children[0].children[1].children[0].children[0].children[0];
+    assert.equal(image.src, origin + '/uploads/replacement.webp');
+    image.handlers.get('error')();
+    assert.equal(image.src, origin + '/uploads/poster.webp');
+    assert.equal(image.dataset.ridoTvArtworkUnavailable, '');
+    image.handlers.get('error')();
+    assert.equal(image.src, origin + '/uploads/poster.webp');
+    assert.equal(image.dataset.ridoTvArtworkUnavailable, '');
+    image.handlers.get('load')();
+    assert.equal(image.dataset.ridoTvArtworkUnavailable, undefined);
 });

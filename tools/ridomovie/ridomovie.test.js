@@ -109,6 +109,7 @@ function fixture({
     const reveals = [];
     const covers = [];
     const statuses = [];
+    const verificationActions = [];
     const startupTimeouts = [];
     const warmTimers = new Map();
     const documentAttributes = new Set();
@@ -204,6 +205,7 @@ function fixture({
         context.tvActivatedClick = event => event.fromRemote === true;
         context.tvPlaybackTransition = { start: (_wrapper, _details, delay) => covers.push(delay), show() {}, setTitle() {},
             setStatus: (_wrapper, status) => statuses.push(status),
+            setVerificationAction: (_wrapper, label, open) => verificationActions.push({ label, open }),
             reveal: wrapper => reveals.push(wrapper),
             dismiss(dialog) { dialog.close(); }, cancel() {},
             waitForFrame: (_wrapper, timeout) => startupTimeouts.push(timeout),
@@ -273,7 +275,7 @@ function fixture({
     function send(frame, data, from = origin) {
         api.onEmbeddedEpisodeNavigation({ source: frame.contentWindow, origin: from, data: { type: message, ...data } });
     }
-    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors, errorMessages, reveals, covers, statuses,
+    return { ...api, send, original, container, location, handoff, mediaListeners, launches, errors, errorMessages, reveals, covers, statuses, verificationActions,
         startupTimeouts, navigations, sessionStorage, warmTimers, warmShells, fetchedUrls, documentAttributes, documentEvents,
         body: context.document.body,
         Element: context.Element, window: context.window, requests: () => requests,
@@ -822,11 +824,13 @@ const verificationResponse = () => new Response('', { status: 403, headers: { 'C
 
 test('verification retries the same episode in its existing player with live startup stages', async () => {
     let finishVerification;
+    let showAction;
     const verification = new Promise(resolve => { finishVerification = resolve; });
     const requests = [];
     const player = fixture({ tv: true, tvDialog: true,
-        verifySite(url) {
+        verifySite(url, _signal, onPrompt) {
             assert.equal(url, next.href);
+            showAction = onPrompt;
             return verification;
         },
         parseSeasonHtml: () => ({
@@ -845,6 +849,9 @@ test('verification retries the same episode in its existing player with live sta
     await flush();
     assert.deepEqual(player.statuses, ['Checking verification…']);
     assert.deepEqual(player.navigations, []);
+    const open = () => {};
+    showAction(open);
+    assert.deepEqual(player.verificationActions, [{ label: 'Continue verification…', open }]);
     finishVerification(true);
     await opening;
     assert.deepEqual(requests, [next.pathname, next.pathname, '/api/player']);

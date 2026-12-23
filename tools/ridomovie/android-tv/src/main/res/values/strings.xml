@@ -2,7 +2,6 @@
     <string name="app_name">RidoMovie</string>
     <string name="retry">Retry</string>
     <string name="exit_confirmation">Exit RidoMovie?</string>
-    <string name="continue_site_verification">Continue verification</string>
     <string name="exit_stay">Stay</string>
     <string name="exit_confirm">Exit</string>
     <string name="confirm_cancel">Cancel</string>

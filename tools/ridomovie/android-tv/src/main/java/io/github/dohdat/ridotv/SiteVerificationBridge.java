@@ -5,7 +5,6 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
@@ -15,7 +14,6 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
 
 import androidx.webkit.JavaScriptReplyProxy;
@@ -36,7 +34,6 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
     private static final long CHECK_TIMEOUT_MS = 15000;
     private static final long INTERACTIVE_TIMEOUT_MS = 40000;
     private static final long PROMPT_ACTION_DELAY_MS = 4000;
-    private static final int PROMPT_ACTION_MARGIN_DP = 36;
     private static final long SETTLE_MS = 350;
     private static final String CHALLENGE_DOCUMENT = "Boolean(window._cf_chl_opt || document.querySelector("
             + "'#challenge-running, #challenge-stage, #challenge-form'))";
@@ -62,6 +59,13 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
             if (!capability.equals(request.optString("capability"))) return;
             int id = request.getInt("id");
             if (id < 1) return;
+            if (request.has("openPrompt")) {
+                if (active != null && active.id == id && active.caller == browser &&
+                        WebPolicy.acceptsVerificationTarget(active.url, origin.toString())) {
+                    active.openPrompt(request.optLong("openPrompt", PromptFrame.NONE));
+                }
+                return;
+            }
             if (request.optBoolean("cancel")) {
                 if (active != null && active.id == id) cancel();
                 return;
@@ -72,7 +76,7 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
                 return;
             }
             try {
-                active = new Check(id, reply, url);
+                active = new Check(id, reply, url, browser);
                 active.start(browser.getSettings().getUserAgentString());
             } catch (RuntimeException unavailable) {
                 cancel();
@@ -96,8 +100,12 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
     }
 
     private static void reply(JavaScriptReplyProxy reply, int id, boolean ready) {
+        send(reply, "{\"id\":" + id + ",\"ready\":" + ready + "}");
+    }
+
+    private static void send(JavaScriptReplyProxy reply, String message) {
         try {
-            reply.postMessage("{\"id\":" + id + ",\"ready\":" + ready + "}");
+            reply.postMessage(message);
         } catch (IllegalStateException detached) {
             // The calling page was closed.
         }
@@ -154,21 +162,23 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
         private final int id;
         private final JavaScriptReplyProxy reply;
         private final String url;
+        private final WebView caller;
         private final Runnable timeout = () -> finish(this, false);
         private final Runnable settled = () -> finish(this, true);
         private final PromptFrame promptFrame = new PromptFrame();
         private Runnable pendingPrompt;
-        private Button promptAction;
+        private long offeredPage = PromptFrame.NONE;
         private WebView view;
         private View previousFocus;
         private String currentUrl;
         private boolean challenged;
         private boolean interactive;
 
-        Check(int id, JavaScriptReplyProxy reply, String url) {
+        Check(int id, JavaScriptReplyProxy reply, String url, WebView caller) {
             this.id = id;
             this.reply = reply;
             this.url = url;
+            this.caller = caller;
         }
 
         @SuppressLint("SetJavaScriptEnabled")
@@ -214,7 +224,7 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
         public void onPageStarted(WebView browser, String url, android.graphics.Bitmap icon) {
             if (active != this) return;
             main.removeCallbacks(settled);
-            boolean hadFocus = browser.hasFocus() || (promptAction != null && promptAction.hasFocus());
+            boolean hadFocus = browser.hasFocus();
             resetPromptPresentation();
             browser.setAlpha(0f);
             browser.setFocusable(false);
@@ -268,29 +278,22 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
             pendingPrompt = () -> {
                 pendingPrompt = null;
                 if (!isCurrentPrompt(browser, page)) return;
-                if (promptFrame.canOffer(page, SystemClock.uptimeMillis())) offerPromptAction(browser, page);
+                if (promptFrame.canOffer(page, SystemClock.uptimeMillis())) offerPromptAction(page);
                 else waitForPromptFrame(browser, page);
             };
             main.postDelayed(pendingPrompt, promptFrame.actionDelay(now));
         }
 
-        private void offerPromptAction(WebView browser, long page) {
-            previousFocus = root.findFocus();
-            Button button = new Button(root.getContext());
-            button.setText(R.string.continue_site_verification);
-            button.setAllCaps(false);
-            button.setFocusableInTouchMode(true);
-            button.setOnClickListener(clicked -> {
-                if (clicked == promptAction && isCurrentPrompt(browser, page) &&
-                        promptFrame.open(page, SystemClock.uptimeMillis())) waitForPromptFrame(browser, page);
-            });
-            promptAction = button;
-            int margin = Math.round(PROMPT_ACTION_MARGIN_DP * root.getResources().getDisplayMetrics().density);
-            FrameLayout.LayoutParams placement = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
-            placement.setMargins(margin, margin, margin, margin);
-            root.addView(button, placement);
-            button.requestFocus();
+        private void offerPromptAction(long page) {
+            offeredPage = page;
+            send(reply, "{\"id\":" + id + ",\"prompt\":" + page + "}");
+        }
+
+        private void openPrompt(long page) {
+            if (page == PromptFrame.NONE || page != offeredPage || view == null || !isCurrentPrompt(view, page) ||
+                    !promptFrame.open(page, SystemClock.uptimeMillis())) return;
+            clearPromptAction();
+            waitForPromptFrame(view, page);
         }
 
         private void waitForPromptFrame(WebView browser, long page) {
@@ -300,8 +303,7 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
                 public void onComplete(long requestId) {
                     if (!isCurrentPrompt(browser, requestId) || !promptFrame.ready(requestId)) return;
                     View focus = root.findFocus();
-                    if (focus != browser && focus != promptAction) previousFocus = focus;
-                    removePromptAction();
+                    if (focus != browser) previousFocus = focus;
                     browser.bringToFront();
                     browser.setFocusableInTouchMode(true);
                     browser.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -319,15 +321,14 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
         private void resetPromptPresentation() {
             if (pendingPrompt != null) main.removeCallbacks(pendingPrompt);
             pendingPrompt = null;
-            removePromptAction();
+            clearPromptAction();
             promptFrame.nextPage();
         }
 
-        private void removePromptAction() {
-            if (promptAction == null) return;
-            promptAction.setOnClickListener(null);
-            root.removeView(promptAction);
-            promptAction = null;
+        private void clearPromptAction() {
+            if (offeredPage == PromptFrame.NONE) return;
+            offeredPage = PromptFrame.NONE;
+            send(reply, "{\"id\":" + id + ",\"prompt\":null}");
         }
 
         @Override

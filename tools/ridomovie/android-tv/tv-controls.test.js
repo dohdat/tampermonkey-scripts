@@ -85,6 +85,33 @@ test('the verification bridge accepts one check, clears it on Back, and ignores 
     assert.equal(timers.size, 0);
 });
 
+test('verification offers a narrow, single-use action for the current request and page', async () => {
+    const { tvVerifySite, checkBridge, sent, timers } = setup();
+    const offers = [];
+    const check = tvVerifySite('https://ridomovie.to/movie/example', new AbortController().signal, open => offers.push(open));
+    const [{ id }] = sent;
+    const receive = update => checkBridge.onmessage({ data: JSON.stringify(update) });
+    receive({ id: id + 1, prompt: 1 });
+    receive({ id, prompt: '1' });
+    assert.deepEqual(offers, []);
+    receive({ id, prompt: 2 });
+    const [stale] = offers;
+    receive({ id, prompt: null });
+    stale();
+    assert.equal(sent.length, 1);
+
+    receive({ id, prompt: 3 });
+    const open = offers.at(-1);
+    open();
+    open();
+    assert.deepEqual(sent[1], { id, capability: 'mock-native-capability', openPrompt: 3 });
+    assert.equal(sent.length, 2);
+    assert.equal(offers.at(-1), undefined);
+    receive({ id, ready: true });
+    assert.equal(await check, true);
+    assert.equal(timers.size, 0);
+});
+
 function element() {
     const classes = new Set();
     return {
@@ -144,6 +171,31 @@ test('verification updates and shows the existing loading cover without offering
     assert.equal(timers.size, 0);
     tvPlaybackTransition.setStatus(wrapper, 'Retrying your title…');
     assert.equal(status.textContent, 'Retrying your title…');
+});
+
+test('the manual verification action replaces the existing status line and clears before playback', () => {
+    const { tvPlaybackTransition, document } = setup();
+    document.createElement = () => Object.assign(element(), { focus() { document.activeElement = this; } });
+    const wrapper = element();
+    let opened = 0;
+    tvPlaybackTransition.start(wrapper, { title: 'Example' });
+    tvPlaybackTransition.setStatus(wrapper, 'Checking verification…', true);
+    const [cover] = wrapper.children;
+    const [, , status] = cover.children[0].children;
+    tvPlaybackTransition.setVerificationAction(wrapper, 'Continue verification…', () => opened++);
+    const [action] = status.children;
+    assert.equal(status.textContent, '');
+    assert.equal(action.parentElement, status);
+    assert.equal(action.textContent, 'Continue verification…');
+    assert.equal(document.activeElement, action);
+    action.onclick({ isTrusted: false });
+    assert.equal(opened, 0);
+    action.onclick({ isTrusted: true });
+    assert.equal(opened, 1);
+    tvPlaybackTransition.setStatus(wrapper, 'Retrying your title…');
+    assert.equal(status.textContent, 'Retrying your title…');
+    assert.equal(action.removed, true);
+    assert.equal(action.onclick, null);
 });
 
 test('player cover waits for its own frame, then fades and clears its timer on close', () => {

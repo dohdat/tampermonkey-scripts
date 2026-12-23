@@ -48,13 +48,18 @@ function installTvSiteVerification(bridge, capability) {
     bridge.onmessage = function receiveVerification(event) {
         let result;
         try { result = JSON.parse(event.data); } catch { return; }
-        if (pending && pending.id === result?.id) pending.finish(result.ready === true);
+        if (!pending || pending.id !== result?.id) return;
+        if (typeof result.ready === 'boolean') pending.finish(result.ready);
+        else if (result.prompt === null || (Number.isSafeInteger(result.prompt) && result.prompt >= 0)) {
+            pending.updatePrompt(result.prompt);
+        }
     };
-    return (url, signal) => new Promise(resolve => {
+    return (url, signal, onPrompt) => new Promise(resolve => {
         if (pending || signal.aborted) return resolve(false);
         const id = ++nextId;
         const timer = setTimeout(abort, replyTimeoutMs);
-        pending = { id, finish };
+        let offeredPage = null;
+        pending = { id, finish, updatePrompt };
         signal.addEventListener('abort', abort, { once: true });
         try { bridge.postMessage(JSON.stringify({ id, capability, url })); }
         catch { finish(false); }
@@ -69,7 +74,19 @@ function installTvSiteVerification(bridge, capability) {
             clearTimeout(timer);
             signal.removeEventListener('abort', abort);
             pending = undefined;
+            updatePrompt(null);
             resolve(ready);
+        }
+
+        function updatePrompt(page) {
+            if (offeredPage === page) return;
+            offeredPage = page;
+            onPrompt?.(page === null ? undefined : function openVerificationPrompt() {
+                if (pending?.id !== id || offeredPage !== page || signal.aborted) return;
+                updatePrompt(null);
+                try { bridge.postMessage(JSON.stringify({ id, capability, openPrompt: page })); }
+                catch { finish(false); }
+            });
         }
     });
 }
@@ -148,6 +165,7 @@ const tvPlaybackTransition = (() => {
         clearTimeout(cover.timer);
         clearTimeout(cover.delay);
         cover.artworkEvents?.abort();
+        clearVerificationAction();
         if (cover.retry) cover.retry.onclick = null;
         cover.element.remove();
         cover = undefined;
@@ -248,8 +266,32 @@ const tvPlaybackTransition = (() => {
 
     function setStatus(wrapper, message, showNow = false) {
         if (cover?.wrapper !== wrapper || cover.retry) return;
+        clearVerificationAction();
         if (cover.status.textContent !== message) cover.status.textContent = message;
         if (showNow) show(wrapper);
+    }
+
+    function clearVerificationAction() {
+        if (!cover?.verificationAction) return;
+        cover.verificationAction.onclick = null;
+        cover.verificationAction.remove();
+        cover.verificationAction = undefined;
+    }
+
+    function setVerificationAction(wrapper, label, open) {
+        if (cover?.wrapper !== wrapper || cover.revealing || cover.retry) return;
+        clearVerificationAction();
+        show(wrapper);
+        const button = part('button', 'verification-action');
+        button.type = 'button';
+        button.textContent = label;
+        button.onclick = function openSitePrompt(event) {
+            if (event.isTrusted || tvActivatedClick(event)) open();
+        };
+        cover.status.textContent = '';
+        cover.status.append(button);
+        cover.verificationAction = button;
+        button.focus({ preventScroll: true });
     }
 
     function waitForFrame(wrapper, onTimeout) {
@@ -262,6 +304,7 @@ const tvPlaybackTransition = (() => {
         if (cover?.wrapper !== wrapper || cover.revealing) start(wrapper, metadata);
         else setTitle(wrapper, metadata);
         show(wrapper);
+        clearVerificationAction();
         clearTimeout(cover.timer);
         cover.element.classList.add('rido-tv-playback-cover--failed');
         cover.status.textContent = message;
@@ -331,7 +374,7 @@ const tvPlaybackTransition = (() => {
         }
     }
 
-    return { start, show, setTitle, setStatus, waitForFrame, reveal, cancel, afterFirstFrame, dismiss, fail };
+    return { start, show, setTitle, setStatus, setVerificationAction, waitForFrame, reveal, cancel, afterFirstFrame, dismiss, fail };
 })();
 
 function installTvIntroBridge(bridge) {

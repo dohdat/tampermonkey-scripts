@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.83
+ // @version      5.84
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -845,6 +845,7 @@
          episode: 'Finding your episode…',
          server: 'Finding a video server…',
          verification: 'Checking verification…',
+         continueVerification: 'Continue verification…',
          retry: 'Retrying your title…',
          connecting: 'Connecting to the video server…',
          preparing: 'Preparing the stream…',
@@ -3278,7 +3279,7 @@
          }
      }
 
-     async function retrySiteVerification(prepare, signal, onCheck, onRetry) {
+     async function retrySiteVerification(prepare, signal, onCheck, onRetry, onPrompt) {
          const checked = new Set();
          while (true) {
              try {
@@ -3291,7 +3292,7 @@
                  if (checked.has(resource)) throw error;
                  checked.add(resource);
                  onCheck();
-                 await tvVerifySite(target.href, signal);
+                 await tvVerifySite(target.href, signal, onPrompt);
                  signal.throwIfAborted();
                  onRetry();
              }
@@ -3568,6 +3569,11 @@
              verificationPending = true;
              tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.verification, true);
          }
+         function showVerificationAction(open) {
+             if (request.signal.aborted) return;
+             if (open) tvPlaybackTransition.setVerificationAction(wrapper, TV_PLAYBACK_STATUS.continueVerification, open);
+             else showVerificationStatus();
+         }
          try {
              if (isTvApp) {
                  launch.waitingVideo = undefined;
@@ -3579,7 +3585,8 @@
                      warmStartup || pending?.frame?.isConnected ? TV_WARM_COVER_DELAY_MS : 0, keepCurrentFrame);
              }
              if (!playerContainer(wrapper)) throw new Error('Episode player missing');
-             const episode = isTvApp ? await retrySiteVerification(preparePlayback, request.signal, showVerificationStatus, showRetryStatus) :
+             const episode = isTvApp ? await retrySiteVerification(preparePlayback, request.signal, showVerificationStatus,
+                 showRetryStatus, showVerificationAction) :
                  await preparePlayback();
              const { page, pageUrl, actual, frames } = episode;
              await fullscreen;

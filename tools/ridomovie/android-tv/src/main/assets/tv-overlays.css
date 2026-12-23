@@ -240,6 +240,21 @@
 .rido-tv-playback-cover--revealing { opacity: 0; }
 .rido-tv-playback-cover--failed .rido-tv-playback-status::after { display: none; }
 .rido-tv-playback-retry { pointer-events: auto; }
+.rido-tv-playback-verification-action {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--tv-text);
+    font: inherit;
+    text-align: start;
+    pointer-events: auto;
+}
+.rido-tv-playback-verification-action:focus {
+    outline: 2px solid var(--tv-text);
+    outline-offset: 4px;
+    border-radius: 2px;
+}
 
 @keyframes rido-tv-player-in {
     from { opacity: 0; }

@@ -468,6 +468,7 @@ function fakeElement(tag) {
     if (tag === 'img') attributes.set('src', '');
     return {
         tag, dataset: {}, children: [], classList: { add() {} },
+        get firstElementChild() { return this.children[0]; },
         get src() { return attributes.get('src'); },
         set src(value) { attributes.set('src', value); },
         getAttribute(name) { return attributes.get(name); },
@@ -549,7 +550,9 @@ test('the catalog shows one favorite hint and changes a title only after confirm
     document.activeElement = card;
     document.handlers.get('focusin')({ target: card });
     const [hint] = card.poster.children;
-    assert.equal(hint.textContent, 'Hold OK to add');
+    const [label, ring] = hint.children;
+    assert.equal(label.textContent, 'Hold OK to add');
+    assert.equal(ring.dataset.testSkedpal, 'rido-tv-hold-ring');
     main.handlers.get('pointerover')({ target: next });
     assert.equal(actions.children[1], heart);
     assert.equal(selection.textContent, 'Next title');
@@ -587,7 +590,8 @@ test('the catalog shows one favorite hint and changes a title only after confirm
     respond(true);
     await add;
     assert.deepEqual(changes, [[card.href, 'Example', undefined]]);
-    assert.equal(hint.textContent, 'Hold OK to remove');
+    assert.equal(label.textContent, 'Hold OK to remove');
+    assert.equal(hint.children[1], ring);
     assert.equal(heart.getAttribute('aria-pressed'), 'true');
 
     const remove = confirm();

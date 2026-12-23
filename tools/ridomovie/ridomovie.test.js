@@ -24,6 +24,8 @@ class Frame extends EventTarget {
     classList = { add: name => this.classes.add(name), contains: name => this.classes.has(name), remove: name => this.classes.delete(name) };
 
     get isConnected() { return Boolean(this.parentElement); }
+    get textContent() { return this.text ?? this.childNodes.map(node => node.textContent).join(''); }
+    set textContent(value) { this.text = value; }
     get tabIndex() { return Number(this.getAttribute('tabindex')); }
     set tabIndex(value) { this.setAttribute('tabindex', String(value)); }
 
@@ -72,7 +74,7 @@ class Frame extends EventTarget {
 }
 
 const createTvHoldHint = runInNewContext(tvFavoritesSource + '\ncreateTvHoldHint;', {
-    EventTarget, document: { createElement: () => new Frame() }
+    EventTarget, document: { createElement: () => new Frame(), createElementNS: () => new Frame() }
 });
 
 function makePlayerFixture() {
@@ -308,6 +310,9 @@ test('TV saved cards remove from the requested shelf only after native confirmat
         assert.equal(hint.textContent, 'Hold OK to remove');
         assert.equal(hint.getAttribute('aria-hidden'), 'true');
         assert.equal(link.getAttribute('aria-description'), 'Hold OK to remove');
+        const [, ring] = hint.childNodes;
+        assert.equal(ring.dataset.testSkedpal, 'rido-tv-hold-ring');
+        assert.equal(ring.childNodes.length, 2);
     }
     const removeFavorite = tvSavedCardActions.get(favoriteLink);
     const removeHistory = tvSavedCardActions.get(historyLink);

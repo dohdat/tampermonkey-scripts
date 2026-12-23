@@ -521,45 +521,59 @@
 }
 .rido-tv-hold-hint {
     position: absolute;
-    inset-block-start: 7px;
-    inset-inline-start: 7px;
+    inset: 0;
     z-index: 1;
     visibility: hidden;
+    pointer-events: none;
+}
+.rido-tv-hold-label {
+    position: absolute;
+    inset-block-start: 7px;
+    inset-inline-start: 7px;
     box-sizing: border-box;
     max-inline-size: calc(100% - 14px);
-    padding: 2px 5px 4px;
+    padding: 2px 5px;
     border-radius: 4px;
     background: color-mix(in srgb, var(--tv-bg) 52%, transparent);
     color: color-mix(in srgb, var(--tv-text) 48%, transparent);
     font: 500 clamp(9px, .9vw, 11px)/1.3 system-ui, sans-serif;
-    pointer-events: none;
 }
 .rido-tv-main a:focus .rido-tv-hold-hint { visibility: visible; }
-.rido-tv-main :is(.movie-poster, .episode-thumb):has(.episode-date-badge:not([hidden])) > .rido-tv-hold-hint {
+.rido-tv-main :is(.movie-poster, .episode-thumb):has(.episode-date-badge:not([hidden])) > .rido-tv-hold-hint > .rido-tv-hold-label {
     inset-block-start: 24px;
 }
-.rido-tv-main :is(.movie-poster, .episode-thumb, .rido-tv-feature-card):has(> .rido-tv-imdb-badge):not(:has(.episode-date-badge:not([hidden]))) > .rido-tv-hold-hint {
+.rido-tv-main :is(.movie-poster, .episode-thumb, .rido-tv-feature-card):has(> .rido-tv-imdb-badge):not(:has(.episode-date-badge:not([hidden]))) > .rido-tv-hold-hint > .rido-tv-hold-label {
     inset-block-start: 34px;
 }
-.rido-tv-hold-hint[data-rido-tv-hold-progress]::before,
-.rido-tv-hold-hint[data-rido-tv-hold-progress]::after {
+.rido-tv-hold-ring {
+    display: none;
     position: absolute;
-    inset: auto 5px 1px;
-    block-size: 1px;
-    content: '';
+    inset-block-start: 7px;
+    inset-inline-end: 7px;
+    inline-size: 18px;
+    block-size: 18px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--tv-bg) 72%, transparent);
+    fill: none;
+    stroke-width: 2;
+    transform: rotate(-90deg);
 }
-.rido-tv-hold-hint[data-rido-tv-hold-progress]::before { background: var(--tv-border); }
-.rido-tv-hold-hint[data-rido-tv-hold-progress]::after {
-    background: var(--tv-accent);
-    transform: scaleX(0);
-    transform-origin: left;
+.rido-tv-main :is(.movie-poster, .episode-thumb):has(:is(.episode-date-badge, .badge-quality):not([hidden])) > .rido-tv-hold-hint > .rido-tv-hold-ring {
+    inset-block-start: 34px;
 }
-.rido-tv-hold-hint[data-rido-tv-hold-progress="complete"]::after { transform: scaleX(1); }
+.rido-tv-hold-hint[data-rido-tv-hold-progress] > .rido-tv-hold-ring { display: block; }
+.rido-tv-hold-ring-track { stroke: color-mix(in srgb, var(--tv-text) 30%, transparent); }
+.rido-tv-hold-ring-fill {
+    stroke: var(--tv-accent);
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+}
+.rido-tv-hold-hint[data-rido-tv-hold-progress="complete"] .rido-tv-hold-ring-fill { stroke-dashoffset: 0; }
 @media (prefers-reduced-motion: no-preference) {
-    .rido-tv-hold-hint[data-rido-tv-hold-progress="holding"]::after {
-        animation: rido-tv-hold-progress var(--tv-hold-duration) linear forwards;
+    .rido-tv-hold-hint[data-rido-tv-hold-progress="holding"] .rido-tv-hold-ring-fill {
+        animation: rido-tv-hold-sweep var(--tv-hold-duration) linear forwards;
     }
-    @keyframes rido-tv-hold-progress { to { transform: scaleX(1); } }
+    @keyframes rido-tv-hold-sweep { to { stroke-dashoffset: 0; } }
 }
 .rido-tv-main .tm-section[aria-busy="true"] > :is(.tm-empty, .tm-grid:not(.rido-tv-shelf-placeholder)),
 .rido-tv-main .tm-section[data-rido-tv-shelf-sync-error] > .tm-empty {

@@ -1,4 +1,5 @@
 const tvCatalogFavorites = new EventTarget();
+const tvCatalogSvgNamespace = 'http://www.w3.org/2000/svg';
 const tvFavoriteIconPath = 'M12 20.5 4.8 13.4a5 5 0 1 1 7.2-6.9 5 5 0 1 1 7.2 6.9Z';
 const tvFavoriteButtonSelector = '.rido-tv-catalog-favorite';
 let tvFavoriteButton;
@@ -10,7 +11,25 @@ function createTvHoldHint(testId, text = '') {
     hint.className = 'rido-tv-hold-hint';
     hint.dataset.testSkedpal = testId;
     hint.setAttribute('aria-hidden', 'true');
-    hint.textContent = text;
+    const label = document.createElement('span');
+    label.className = 'rido-tv-hold-label';
+    label.dataset.testSkedpal = 'rido-tv-hold-label';
+    label.textContent = text;
+    const ring = document.createElementNS(tvCatalogSvgNamespace, 'svg');
+    ring.setAttribute('class', 'rido-tv-hold-ring');
+    ring.dataset.testSkedpal = 'rido-tv-hold-ring';
+    ring.setAttribute('viewBox', '0 0 20 20');
+    for (const part of ['track', 'fill']) {
+        const circle = document.createElementNS(tvCatalogSvgNamespace, 'circle');
+        circle.setAttribute('class', 'rido-tv-hold-ring-' + part);
+        circle.dataset.testSkedpal = 'rido-tv-hold-ring-' + part;
+        circle.setAttribute('cx', '10');
+        circle.setAttribute('cy', '10');
+        circle.setAttribute('r', '7');
+        circle.setAttribute('pathLength', '1');
+        ring.append(circle);
+    }
+    hint.append(label, ring);
     return hint;
 }
 
@@ -24,7 +43,6 @@ function installTvCatalogFavorites(main, header, events) {
 
     const cards = '.catalog-grid .movie-card a[href], .movies-section .movie-card a[href], ' +
         '.episodes-section a.episode-card[href], a.rido-tv-feature-card[href], a.movie-card[href]';
-    const svgNamespace = 'http://www.w3.org/2000/svg';
     const actions = document.createElement('div');
     actions.className = 'rido-tv-title-actions';
     actions.dataset.testSkedpal = 'rido-tv-title-actions';
@@ -33,17 +51,18 @@ function installTvCatalogFavorites(main, header, events) {
     selection.className = 'rido-tv-action-title';
     selection.dataset.testSkedpal = 'rido-tv-action-title';
     const hint = createTvHoldHint('rido-tv-catalog-hold-hint');
+    const hintLabel = hint.firstElementChild;
     const button = document.createElement('button');
     button.className = 'rido-tv-catalog-favorite';
     button.dataset.testSkedpal = 'rido-tv-catalog-favorite';
     button.type = 'button';
     button.hidden = true;
     button.setAttribute('aria-label', 'Favorite');
-    const icon = document.createElementNS(svgNamespace, 'svg');
+    const icon = document.createElementNS(tvCatalogSvgNamespace, 'svg');
     icon.dataset.testSkedpal = 'rido-tv-favorite-icon';
     icon.setAttribute('viewBox', '0 0 24 24');
     icon.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS(svgNamespace, 'path');
+    const path = document.createElementNS(tvCatalogSvgNamespace, 'path');
     path.dataset.testSkedpal = 'rido-tv-favorite-icon-path';
     path.setAttribute('d', tvFavoriteIconPath);
     icon.append(path);
@@ -86,7 +105,7 @@ function installTvCatalogFavorites(main, header, events) {
             return;
         }
         const poster = card.querySelector('.movie-poster, .episode-thumb') || card;
-        hint.textContent = favorite ? 'Hold OK to remove' : 'Hold OK to add';
+        hintLabel.textContent = favorite ? 'Hold OK to remove' : 'Hold OK to add';
         if (hint.parentElement !== poster) poster.append(hint);
     }
 

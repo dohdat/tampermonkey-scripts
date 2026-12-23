@@ -506,13 +506,16 @@ test('Center activates the embedded player buttons even when the WebView skips t
     assert.equal(clicked, true);
 });
 
-test('hold hints use translucent text and backing with a distinct progress fill', () => {
+test('hold hints keep muted text and show progress in an upper-right ring', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-catalog.css'), 'utf8');
-    const hint = styles.match(/\.rido-tv-hold-hint\s*\{([^}]+)\}/)?.[1];
-    assert.ok(hint);
-    assert.match(hint, /background: color-mix\(in srgb, var\(--tv-bg\) 52%, transparent\)/);
-    assert.match(hint, /color: color-mix\(in srgb, var\(--tv-text\) 48%, transparent\)/);
-    assert.match(styles, /\.rido-tv-hold-hint\[data-rido-tv-hold-progress\]::after\s*\{\s*background: var\(--tv-accent\)/);
+    const label = styles.match(/\.rido-tv-hold-label\s*\{([^}]+)\}/)?.[1];
+    const ring = styles.match(/\.rido-tv-hold-ring\s*\{([^}]+)\}/)?.[1];
+    assert.match(label, /background: color-mix\(in srgb, var\(--tv-bg\) 52%, transparent\)/);
+    assert.match(label, /color: color-mix\(in srgb, var\(--tv-text\) 48%, transparent\)/);
+    assert.match(ring, /display: none/);
+    assert.match(ring, /inset-block-start: 7px;\s*inset-inline-end: 7px/);
+    assert.match(styles, /\.rido-tv-hold-hint\[data-rido-tv-hold-progress\] > \.rido-tv-hold-ring \{ display: block; \}/);
+    assert.match(styles, /@keyframes rido-tv-hold-sweep \{ to \{ stroke-dashoffset: 0; \} \}/);
 });
 
 test('saved and catalog cards show progress only after a hold and confirm only on a long release', () => {

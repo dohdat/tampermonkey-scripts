@@ -4,6 +4,13 @@
     const sites = ['https://ridomovie.to', 'https://www.ridomovie.to'];
     if (window !== window.top || !sites.includes(location.origin)) return;
 
+    clearRetiredTvCatalogCaches();
+    const retiredPath = retiredTvSavedCatalogPath(location);
+    if (retiredPath) {
+        location.replace(retiredPath);
+        return;
+    }
+
     const route = pageRoute(location.pathname);
     const home = route === 'home';
     const browsableCatalog = route === 'movies' || route === 'series' || route === 'channels';
@@ -19,7 +26,7 @@
     const catalogArt = createTvCatalogArt({ safeSiteUrl, create, titleLinks, events });
     const ratings = createTvCatalogRatings({ create, events, onUpdate: onRatingUpdate, safeSiteUrl });
     const snapshots = createTvCatalogSnapshots({ safeSiteUrl, create, events });
-    const liveCatalogPath = !location.search && tvCatalogSnapshotPaths.has(location.pathname) ? location.pathname : '';
+    const liveCatalogPath = !location.search && location.pathname === tvSavedCatalogPath ? location.pathname : '';
     const camAttribute = 'data-rido-tv-hide-cam';
     const ratingAttribute = 'data-rido-tv-hide-rating';
     const camStorageKey = 'rido_tv_cam_titles';
@@ -187,23 +194,13 @@
                 for (const image of node.querySelectorAll?.('img') || []) images.add(image);
             }
         }
-        const highlights = new Set();
         for (const image of images) {
             if (!image.matches('img') || !image.closest(homeFeed)) continue;
             image.dataset.testSkedpal ||= 'rido-tv-home-deferred-artwork';
-            const source = image.getAttribute('src');
-            if (source) {
-                if (safeSiteUrl(source)?.pathname.startsWith('/uploads/')) {
-                    image.setAttribute('data-rido-tv-home-art', source);
-                    const section = image.closest('.highlights-section');
-                    if (section) highlights.add(section);
-                }
-                image.removeAttribute('src');
-            }
+            if (image.hasAttribute('src')) image.removeAttribute('src');
             image.loading = 'lazy';
             if (image.hasAttribute('srcset')) image.removeAttribute('srcset');
         }
-        for (const section of highlights) catalogArt.mountFeatured('home', section);
     }
 
     function describeCatalogCard(card) {
@@ -585,7 +582,6 @@
             if (route === 'movies' && initialPageFocus === document.activeElement && window.scrollY === 0) {
                 setPageFocus(main);
             }
-            if (liveCatalogPath) snapshots.rememberLive(main, liveCatalogPath);
         });
         if (!home) {
             for (const section of main.querySelectorAll('.movies-section, .episodes-section, .catalog-grid')) {
@@ -680,7 +676,7 @@
                 }
                 main.dataset.ridoTvSavedCatalog = '';
                 body.dataset.testSkedpal = 'rido-tv-saved-catalog';
-                snapshots.render(main, location.pathname, saved);
+                snapshots.render(main, saved);
             }
             startTheme();
             rail = buildRail(main);
@@ -712,7 +708,7 @@
         if (browsableCatalog || (home && !location.hash)) {
             window.ridoTvCatalogReady?.postMessage(location.href);
         }
-        if (saved) void snapshots.refresh(location.pathname, saved);
+        if (saved) void snapshots.refresh(saved);
         else if (liveCatalogPath) scheduleLiveSnapshot();
     }
 

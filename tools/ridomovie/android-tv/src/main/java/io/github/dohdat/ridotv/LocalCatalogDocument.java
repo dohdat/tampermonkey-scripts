@@ -19,9 +19,7 @@ final class LocalCatalogDocument {
     private LocalCatalogDocument() {}
 
     static boolean isSavedCatalog(String url) {
-        return ("https://ridomovie.to/movies-rd1" + SAVED_QUERY).equals(url)
-                || ("https://ridomovie.to/tv-series-rd1" + SAVED_QUERY).equals(url)
-                || ("https://ridomovie.to/channels" + SAVED_QUERY).equals(url);
+        return ("https://ridomovie.to/channels" + SAVED_QUERY).equals(url);
     }
 
     static boolean matches(String url, String method, boolean mainFrame) {

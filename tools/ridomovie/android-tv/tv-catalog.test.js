@@ -86,8 +86,10 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
         HTMLScriptElement: { supports: () => false },
         fetch: env.fetch, DOMParser: env.DOMParser, setTimeout: env.setTimeout || setTimeout, clearTimeout,
         location: new URL(pathname, 'https://ridomovie.to'),
-        sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
-        localStorage: { getItem: key => disk.get(key), setItem: (key, value) => disk.set(key, value) },
+        sessionStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
+            removeItem: key => storage.delete(key) },
+        localStorage: { getItem: key => disk.get(key), setItem: (key, value) => disk.set(key, value),
+            removeItem: key => disk.delete(key) },
         MutationObserver: class { observe() {} },
         IntersectionObserver: intersectionObserver,
         performance: { getEntriesByType: () => [] },
@@ -610,8 +612,8 @@ test('the catalog shows one favorite hint and changes a title only after confirm
     assert.equal(installed.holdAction(card), undefined);
 });
 
-test('Home gives Continue Watching initial focus and passes the Featured titles to Movies', () => {
-    const storage = new Map();
+test('Home gives Continue Watching initial focus and Movies requests fresh Featured artwork', async () => {
+    const storage = new Map([['rido_tv_featured_movies_v1', 'old artwork']]);
     const { mountCatalog, setPageFocus } = catalogHelpers('/home-rd1', storage);
     const highlights = { dataset: {}, querySelectorAll: () => [
         featuredCard('/movie/clayface', '/uploads/movies/clayface.webp', 'Clayface'),
@@ -631,16 +633,27 @@ test('Home gives Continue Watching initial focus and passes the Featured titles 
     assert.equal(highlights.hidden, true);
     assert.deepEqual(appended, []);
     assert.deepEqual(focused, ['history']);
+    assert.equal(storage.has('rido_tv_featured_movies_v1'), false);
 
     const grid = { className: 'catalog-grid' };
     const movies = [grid];
-    const moviesCatalog = catalogHelpers('/movies-rd1', storage);
+    const requests = [];
+    const moviesCatalog = catalogHelpers('/movies-rd1', storage, undefined, new Map(), undefined, {
+        async fetch(url, options) {
+            requests.push([url, options.cache]);
+            return { ok: true, text: async () => '<html></html>' };
+        },
+        DOMParser: class { parseFromString() { return { querySelector: () => highlights }; } }
+    });
     const moviesMain = {
         querySelector: () => null,
         querySelectorAll: selector => selector === '.rido-tv-feature-card' ? [movies[0].children[1].children[0]] : [],
         prepend: section => movies.unshift(section)
     };
     moviesCatalog.mountCatalog(moviesMain);
+    await flush();
+    assert.deepEqual(requests, [['/home-rd1', 'no-cache']]);
+    assert.equal(storage.has('rido_tv_featured_movies_v1'), false);
     assert.equal(movies[0].className, 'rido-tv-featured');
     assert.equal(movies[1], grid);
     const feature = movies[0].children[1].children[0];
@@ -692,21 +705,17 @@ test('featured titles reject off-site links and artwork outside the site uploads
     assert.equal(featuredTitle(featuredCard('/movie/x', '/api/player', 'X')), null);
 });
 
-test('Home defers hidden images and keeps their artwork references for Featured', () => {
+test('Home skips hidden feed artwork without storing URLs for Featured', () => {
     const storage = new Map();
     const { deferHomeFeedArtwork } = catalogHelpers('/home-rd1', storage);
     const saved = Object.assign(fakeElement('img'), { src: '/uploads/tv/saved.webp', matches: () => true });
     const hidden = Object.assign(fakeElement('img'), { src: '/uploads/movies/featured.webp', matches: () => true });
-    const section = { dataset: {}, querySelectorAll: () => [
-        featuredCard('/movie/first', '/uploads/movies/first.webp', 'First'),
-        { querySelector: selector => selector === 'img' ? hidden : featuredCard('/movie/featured', '', 'Featured').querySelector(selector) }
-    ] };
-    hidden.closest = () => section;
+    hidden.closest = () => ({});
     deferHomeFeedArtwork([{ addedNodes: [saved, hidden] }]);
     assert.equal(saved.src, '/uploads/tv/saved.webp');
     assert.equal(hidden.hasAttribute('src'), false);
-    assert.equal(hidden.getAttribute('data-rido-tv-home-art'), '/uploads/movies/featured.webp');
-    assert.equal(JSON.parse(storage.get('rido_tv_featured_movies_v1'))[0].art, 'https://ridomovie.to/uploads/movies/featured.webp');
+    assert.equal(hidden.hasAttribute('data-rido-tv-home-art'), false);
+    assert.equal(storage.has('rido_tv_featured_movies_v1'), false);
 });
 
 function controlledArtwork() {

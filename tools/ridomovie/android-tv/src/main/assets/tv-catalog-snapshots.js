@@ -1,15 +1,32 @@
 const tvSavedCatalogQuery = '?rido-saved=1';
-const tvCatalogSnapshotPaths = new Map([
-    ['/movies-rd1', 'movies'], ['/tv-series-rd1', 'series'], ['/channels', 'channels']
-]);
+const tvSavedCatalogPath = '/channels';
+const tvCatalogSnapshotStorage = 'rido_tv_catalog_snapshot_v1:';
 
 function isTvSavedCatalogUrl(url) {
-    return url.origin === 'https://ridomovie.to' && tvCatalogSnapshotPaths.has(url.pathname) &&
+    return url.origin === 'https://ridomovie.to' && url.pathname === tvSavedCatalogPath &&
         url.search === tvSavedCatalogQuery && !url.hash;
 }
 
+function clearRetiredTvCatalogCaches() {
+    try {
+        localStorage.removeItem(tvCatalogSnapshotStorage + 'movies');
+        localStorage.removeItem(tvCatalogSnapshotStorage + 'series');
+    } catch { /* Browsing is available without local storage. */ }
+    try {
+        sessionStorage.removeItem('rido_tv_featured_movies_v1');
+        sessionStorage.removeItem(tvCatalogSnapshotStorage + 'attempt:movies');
+        sessionStorage.removeItem(tvCatalogSnapshotStorage + 'attempt:series');
+    } catch { /* Browsing is available without session storage. */ }
+}
+
+function retiredTvSavedCatalogPath(url) {
+    if (url.origin === 'https://ridomovie.to' && url.search === tvSavedCatalogQuery && !url.hash &&
+        (url.pathname === '/movies-rd1' || url.pathname === '/tv-series-rd1')) return url.pathname;
+    return '';
+}
+
 function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
-    const storagePrefix = 'rido_tv_catalog_snapshot_v1:';
+    const storageKey = tvCatalogSnapshotStorage + 'channels';
     const continuationKey = 'rido_tv_catalog_continuation';
     const refreshIntervalMs = 60 * 60 * 1000;
     const retryIntervalMs = 5 * 60 * 1000;
@@ -17,25 +34,8 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
     const maxPageLength = 1_000_000;
     const maxCacheLength = 220_000;
     const maxItems = 80;
-    const maxFeaturedItems = 9;
-    const itemsByPath = new Map();
-    const layout = {
-        movies: ['featured', 'movies'],
-        series: ['episodes', 'series', 'featured'],
-        channels: ['channels']
-    };
-    const labels = {
-        featured: 'Featured', movies: 'Latest Movies', series: 'Latest TV Series',
-        episodes: 'Latest Episodes', channels: 'Channels'
-    };
-    const selectors = {
-        featured: '.rido-tv-feature-card, .highlights-section .highlight-card',
-        movies: '.catalog-grid .movie-card', series: '.movies-section .movie-card, #seriesGrid .movie-card',
-        episodes: '.episodes-section .episode-card', channels: '.channel-card'
-    };
-    const titleLink = 'a[href^="/movie/"], a[href^="/tv/"], a[href^="/channels/"]';
-    const titleName = '.rido-tv-feature-title, .highlight-title, .movie-title, .episode-series-title, .channel-name, .channel-title';
-    const episodePath = /^\/tv\/[^/]+\/season-\d+(?:-rd\d+)?\/episode-\d+(?:-rd\d+)?\/?$/i;
+    let cachedSnapshot;
+    const titleLink = 'a[href^="/channels/"]';
     const channelPath = /^\/channels\/[a-z0-9-]+\/?$/i;
 
     function text(value, limit = 140) {
@@ -47,40 +47,30 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         return url && url.href.length <= 700 && /^\/(?:uploads|images|assets)\//.test(url.pathname) ? url.href : '';
     }
 
-    function itemFromData(item, kind, route) {
+    function itemFromData(item) {
         if (!item || typeof item.href !== 'string') return null;
         const link = safeSiteUrl(item.href);
         const title = text(item.title);
         if (!link || link.href.length > 500 || !title) return null;
-        const path = link.pathname;
-        const isTv = kind === 'series' || (kind === 'featured' && route === 'series');
-        const valid = kind === 'channels' ? channelPath.test(path) : kind === 'episodes' ? episodePath.test(path)
-            : isTv ? /^\/tv\/[^/]+\/?$/.test(path) : /^\/movie\/[^/]+\/?$/.test(path);
-        if (!valid) return null;
+        if (!channelPath.test(link.pathname)) return null;
         const sources = [...new Set([artworkUrl(item.art), artworkUrl(item.alternateArt)].filter(Boolean))];
-        return { href: path, title, art: sources[0] || '', alternateArt: sources[1] || '',
-            rating: text(item.rating, 16), quality: text(item.quality, 20),
-            detail: text(item.detail, 70), date: text(item.date, 34) };
+        return { href: link.pathname, title, art: sources[0] || '', alternateArt: sources[1] || '' };
     }
 
-    function itemFromCard(card, kind, route) {
+    function itemFromCard(card) {
         const link = card.matches('a[href]') ? card : card.querySelector(titleLink);
         const image = card.querySelector('img');
-        const declaredArt = artworkUrl(image?.getAttribute('data-rido-tv-home-art') || image?.getAttribute('data-src'));
+        const declaredArt = artworkUrl(image?.getAttribute('data-src'));
         const sourceArt = artworkUrl(image?.getAttribute('src'));
         const decodedArt = image?.complete && image.naturalWidth > 0 ? artworkUrl(image.currentSrc) : '';
         const art = decodedArt && new URL(decodedArt).pathname.startsWith('/uploads/')
             ? decodedArt : declaredArt || decodedArt || sourceArt;
         return itemFromData({
             href: link?.getAttribute('href'),
-            title: card.querySelector(titleName)?.textContent || image?.getAttribute('alt') || link?.textContent,
+            title: card.querySelector('.channel-name, .channel-title')?.textContent || image?.getAttribute('alt') || link?.textContent,
             art,
-            alternateArt: [declaredArt, decodedArt, sourceArt].find(source => source && source !== art),
-            rating: card.dataset.ridoTvRating || card.querySelector('.badge-rating, .highlight-rating')?.textContent,
-            quality: card.querySelector('.badge-quality')?.textContent,
-            detail: card.querySelector('.episode-season-episode, .episode-number, .episode-name')?.textContent,
-            date: card.querySelector('.episode-date-badge')?.textContent
-        }, kind, route);
+            alternateArt: [declaredArt, decodedArt, sourceArt].find(source => source && source !== art)
+        });
     }
 
     function uniqueItems(items) {
@@ -89,76 +79,51 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         return [...byPath.values()].slice(0, maxItems);
     }
 
-    function sectionsFromPage(page, route) {
-        return layout[route].map(kind => {
-            const featuredCards = kind === 'featured' ? page.querySelectorAll('.rido-tv-feature-card') : [];
-            const cards = [...(featuredCards.length ? featuredCards : page.querySelectorAll(selectors[kind]))].slice(0, maxItems);
-            const items = uniqueItems(cards.map(card => itemFromCard(card, kind, route)));
-            if (kind !== 'featured') return { kind, items };
-            const skip = route === 'movies' && !featuredCards.length ? 1 : 0;
-            return { kind, items: items.slice(skip, skip + maxFeaturedItems) };
-        });
+    function itemsFromPage(page) {
+        return uniqueItems([...page.querySelectorAll('.channel-card')].slice(0, maxItems).map(itemFromCard));
     }
 
-    function keepAvailableSections(sections, previous = []) {
-        return sections.map(row => {
-            const prior = previous.find(other => other.kind === row.kind);
-            if (!prior) return row;
-            if (!row.items.length) return prior;
-            const priorItems = new Map(prior.items.map(item => [item.href, item]));
-            const items = row.items.map(item => {
-                const old = priorItems.get(item.href);
-                if (!old) return item;
-                const art = item.art || old.art;
-                const alternateArt = [item.alternateArt, old.art, old.alternateArt].find(source => source && source !== art) || '';
-                return { ...item, art, alternateArt };
-            });
-            return { ...row, items };
+    function keepAvailableArtwork(items, previous = []) {
+        const priorItems = new Map(previous.map(item => [item.href, item]));
+        return items.map(item => {
+            const old = priorItems.get(item.href);
+            if (!old) return item;
+            const art = item.art || old.art;
+            const alternateArt = [item.alternateArt, old.art, old.alternateArt].find(source => source && source !== art) || '';
+            return { ...item, art, alternateArt };
         });
-    }
-
-    function validSections(sections, route) {
-        return sections.some(({ kind, items }) => items.length && (kind === route || (route === 'series' && kind === 'episodes')));
     }
 
     function read(path) {
-        const route = tvCatalogSnapshotPaths.get(path);
-        if (!route) return null;
-        if (itemsByPath.has(path)) return itemsByPath.get(path);
-        let snapshot = null;
+        if (path !== tvSavedCatalogPath) return null;
+        if (cachedSnapshot !== undefined) return cachedSnapshot;
+        cachedSnapshot = null;
         try {
-            const raw = localStorage.getItem(storagePrefix + route);
+            const raw = localStorage.getItem(storageKey);
             const data = raw && raw.length <= maxCacheLength && JSON.parse(raw);
             if (Number.isSafeInteger(data?.savedAt) && data.savedAt > 0 && data.savedAt <= Date.now() && Array.isArray(data.sections)) {
-                const sections = layout[route].map(kind => {
-                    const stored = data.sections.find(row => row?.kind === kind)?.items;
-                    return { kind, items: Array.isArray(stored) ? uniqueItems(stored.slice(0, maxItems)
-                        .map(item => itemFromData(item, kind, route))) : [] };
-                });
-                if (validSections(sections, route)) snapshot = { savedAt: data.savedAt, sections };
+                const stored = data.sections.find(row => row?.kind === 'channels')?.items;
+                const items = Array.isArray(stored) ? uniqueItems(stored.slice(0, maxItems).map(itemFromData)) : [];
+                if (items.length) cachedSnapshot = { savedAt: data.savedAt, items };
             }
         } catch { /* The live page is still available if storage is unavailable. */ }
-        itemsByPath.set(path, snapshot);
-        return snapshot;
+        return cachedSnapshot;
     }
 
-    function save(path, sections) {
-        const route = tvCatalogSnapshotPaths.get(path);
-        if (!route || !validSections(sections, route)) return;
-        const snapshot = { savedAt: Date.now(), sections };
+    function save(items, previous) {
+        if (!items.length) return;
+        const snapshot = { savedAt: Date.now(), items: keepAvailableArtwork(items, previous) };
         try {
-            const encoded = JSON.stringify(snapshot);
+            const encoded = JSON.stringify({ savedAt: snapshot.savedAt, sections: [{ kind: 'channels', items: snapshot.items }] });
             if (encoded.length > maxCacheLength) return;
-            localStorage.setItem(storagePrefix + route, encoded);
-            itemsByPath.set(path, snapshot);
+            localStorage.setItem(storageKey, encoded);
+            cachedSnapshot = snapshot;
         } catch { /* Leave the last successfully saved catalog in place. */ }
     }
 
     function rememberLive(page, path) {
-        const route = tvCatalogSnapshotPaths.get(path);
-        if (!route || events.signal.aborted) return;
-        const sections = sectionsFromPage(page, route);
-        if (validSections(sections, route)) save(path, keepAvailableSections(sections, read(path)?.sections));
+        if (path !== tvSavedCatalogPath || events.signal.aborted) return;
+        save(itemsFromPage(page), read(path)?.items);
     }
 
     function destination(path) {
@@ -167,42 +132,16 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         return url.href;
     }
 
-    function makeCard(item, kind) {
+    function makeCard(item) {
         const card = create('a', 'saved-catalog-card');
         card.href = item.href;
-        if (item.rating) card.dataset.ridoTvRating = item.rating;
-        const episode = kind === 'episodes';
-        const channel = kind === 'channels';
-        const featured = kind === 'featured';
-        card.classList.add(episode ? 'episode-card' : channel ? 'channel-card' : featured ? 'rido-tv-feature-card' : 'movie-card');
+        card.classList.add('channel-card');
         const image = create('img', 'art');
         image.alt = '';
         image.loading = 'lazy';
         image.decoding = 'async';
         setArtwork(image, item);
-        if (channel || featured) {
-            card.append(image, create('span', featured ? 'feature-title' : 'saved-channel-name', item.title));
-            return card;
-        }
-        const thumbnail = create('div', 'saved-thumbnail');
-        thumbnail.classList.add(episode ? 'episode-thumb' : 'movie-poster');
-        thumbnail.append(image);
-        if (item.quality) {
-            const badge = create('span', 'saved-quality', item.quality);
-            badge.classList.add('badge-quality');
-            thumbnail.append(badge);
-        }
-        if (item.date && episode) {
-            const badge = create('span', 'saved-episode-date', item.date);
-            badge.classList.add('episode-date-badge');
-            thumbnail.append(badge);
-        }
-        const label = create('span', 'saved-title', item.title);
-        label.classList.add(episode ? 'episode-series-title' : 'movie-title');
-        const info = create('div', 'saved-card-info');
-        info.append(label);
-        if (item.detail) info.append(create('span', 'saved-card-detail', item.detail));
-        card.append(thumbnail, info);
+        card.append(image, create('span', 'saved-channel-name', item.title));
         return card;
     }
 
@@ -225,28 +164,21 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         image.src = art;
     }
 
-    function render(main, path, snapshot) {
-        const route = tvCatalogSnapshotPaths.get(path);
-        for (const { kind, items } of snapshot.sections) {
-            if (!items.length) continue;
-            const section = create('section', 'saved-catalog-section');
-            const grid = create('div', 'saved-catalog-grid');
-            grid.dataset.ridoTvRow = kind === 'featured' || kind === 'episodes' ? 'landscape' : 'grid';
-            if (kind === 'featured') section.classList.add('rido-tv-featured');
-            if (kind === 'episodes') section.classList.add('episodes-section');
-            if (kind === 'movies' || kind === 'series') grid.classList.add('catalog-grid');
-            grid.append(...items.map(item => makeCard(item, kind)));
-            section.append(create('h2', 'section-title', labels[kind]), grid);
-            main.append(section);
-        }
-        if (route !== 'channels' || snapshot.sections.some(row => row.items.length === maxItems)) {
-            const more = create('a', 'saved-catalog-more', route === 'movies' ? 'More movies' : route === 'series' ? 'More TV shows' : 'More channels');
-            more.href = path;
+    function render(main, snapshot) {
+        const section = create('section', 'saved-catalog-section');
+        const grid = create('div', 'saved-catalog-grid');
+        grid.dataset.ridoTvRow = 'grid';
+        grid.append(...snapshot.items.map(makeCard));
+        section.append(create('h2', 'section-title', 'Channels'), grid);
+        main.append(section);
+        if (snapshot.items.length === maxItems) {
+            const more = create('a', 'saved-catalog-more', 'More channels');
+            more.href = tvSavedCatalogPath;
             more.addEventListener('click', function rememberContinuation() {
                 const last = [...main.querySelectorAll('.rido-tv-saved-catalog-card')].findLast(card =>
                     card.closest('[data-rido-tv-row="grid"]') && card.getClientRects().length);
                 if (!last) return;
-                try { sessionStorage.setItem(continuationKey, JSON.stringify({ path, href: last.getAttribute('href') })); }
+                try { sessionStorage.setItem(continuationKey, JSON.stringify({ path: tvSavedCatalogPath, href: last.getAttribute('href') })); }
                 catch { /* The live catalog opens even without focus history. */ }
             }, events);
             main.append(more);
@@ -254,6 +186,7 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
     }
 
     function restoreContinuation(main, path) {
+        if (path !== tvSavedCatalogPath) return false;
         try {
             const state = JSON.parse(sessionStorage.getItem(continuationKey));
             if (state?.path !== path) return false;
@@ -277,29 +210,19 @@ function createTvCatalogSnapshots({ safeSiteUrl, create, events }) {
         return new DOMParser().parseFromString(html, 'text/html');
     }
 
-    async function refresh(path, snapshot) {
-        const route = tvCatalogSnapshotPaths.get(path);
-        if (!route || Date.now() - snapshot.savedAt < refreshIntervalMs || events.signal.aborted) return;
+    async function refresh(snapshot) {
+        if (Date.now() - snapshot.savedAt < refreshIntervalMs || events.signal.aborted) return;
         try {
-            const attemptKey = storagePrefix + 'attempt:' + route;
+            const attemptKey = tvCatalogSnapshotStorage + 'attempt:channels';
             const now = Date.now();
             try {
                 const previousAttempt = Number(sessionStorage.getItem(attemptKey));
                 if (previousAttempt > 0 && previousAttempt <= now && now - previousAttempt < retryIntervalMs) return;
                 sessionStorage.setItem(attemptKey, String(now));
             } catch { /* Refresh still works when session storage is disabled. */ }
-            const page = await fetchPage(path);
+            const page = await fetchPage(tvSavedCatalogPath);
             if (!page || events.signal.aborted) return;
-            const sections = sectionsFromPage(page, route);
-            if (!validSections(sections, route)) return;
-            if (route === 'movies') {
-                const featuredPage = await fetchPage('/home-rd1').catch(() => null);
-                if (featuredPage) {
-                    const featured = sectionsFromPage(featuredPage, route).find(row => row.kind === 'featured');
-                    if (featured.items.length) sections[0] = featured;
-                }
-            }
-            if (!events.signal.aborted) save(path, keepAvailableSections(sections, snapshot.sections));
+            save(itemsFromPage(page), snapshot.items);
         } catch { /* Keep the saved list when the site is unreachable. */ }
     }
 

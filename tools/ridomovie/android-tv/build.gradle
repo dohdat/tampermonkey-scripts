@@ -20,8 +20,8 @@ android {
         applicationId 'io.github.dohdat.ridotv'
         minSdk 26
         targetSdk 35
-        versionCode 160
-        versionName '1.5.138'
+        versionCode 171
+        versionName '1.5.149'
         buildConfigField 'String', 'RIDO_PAIRING_RELAY', '"' + pairingRelay + '"'
     }
 

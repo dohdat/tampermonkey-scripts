@@ -80,7 +80,7 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
                 }
                 default -> { return; }
             }
-            if (!show(title, R.string.confirm_cancel, confirmLabel, initialFocusFor(action),
+            if (!show(title, R.string.confirm_cancel, confirmLabel, initialFocusFor(action), themeFor(action),
                     confirmed -> sendResult(reply, id, confirmed))) {
                 sendResult(reply, id, false);
             }
@@ -94,14 +94,22 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
         return singleTitle ? R.id.confirmation_accept : R.id.confirmation_cancel;
     }
 
-    boolean show(String title, int cancelLabel, int confirmLabel, Consumer<Boolean> onResult) {
-        return show(title, cancelLabel, confirmLabel, R.id.confirmation_cancel, onResult);
+    static int themeFor(String action) {
+        return switch (action) {
+            case "add", "remove" -> R.style.Theme_RidoTv_Confirmation_Opaque;
+            default -> R.style.Theme_RidoTv_Confirmation;
+        };
     }
 
-    private boolean show(String title, int cancelLabel, int confirmLabel, int initialFocus, Consumer<Boolean> onResult) {
+    boolean show(String title, int cancelLabel, int confirmLabel, Consumer<Boolean> onResult) {
+        return show(title, cancelLabel, confirmLabel, R.id.confirmation_cancel, R.style.Theme_RidoTv_Confirmation, onResult);
+    }
+
+    private boolean show(String title, int cancelLabel, int confirmLabel, int initialFocus, int theme,
+                         Consumer<Boolean> onResult) {
         if (prompt != null || activity.isFinishing() || activity.isDestroyed()) return false;
         boolean[] confirmed = {false};
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.Theme_RidoTv_Confirmation);
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity, theme);
         View actions = LayoutInflater.from(builder.getContext()).inflate(R.layout.confirmation_actions, null);
         Button cancel = actions.findViewById(R.id.confirmation_cancel);
         Button accept = actions.findViewById(R.id.confirmation_accept);
@@ -121,7 +129,7 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
             onResult.accept(confirmed[0]);
         });
         Window window = dialog.getWindow();
-        if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (window != null && theme == R.style.Theme_RidoTv_Confirmation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             window.setBackgroundBlurRadius(Math.round(BACKGROUND_BLUR_DP * activity.getResources().getDisplayMetrics().density));
         }
         dialog.show();

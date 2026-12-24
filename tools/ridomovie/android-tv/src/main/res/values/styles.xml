@@ -11,6 +11,9 @@
         <item name="android:backgroundDimAmount">0.46</item>
         <item name="android:textColorPrimary">@color/rido_text</item>
     </style>
+    <style name="Theme.RidoTv.Confirmation.Opaque">
+        <item name="android:windowBackground">@drawable/confirmation_opaque_panel</item>
+    </style>
     <style name="RidoConfirmationButton" parent="android:style/Widget.Material.Button.Borderless">
         <item name="android:background">@drawable/confirmation_glass_button</item>
         <item name="android:defaultFocusHighlightEnabled">false</item>

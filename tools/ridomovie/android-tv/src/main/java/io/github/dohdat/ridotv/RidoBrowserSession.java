@@ -38,7 +38,7 @@ final class RidoBrowserSession implements AutoCloseable {
     };
     private static final String[] MESSAGE_LISTENERS = {
             IntroBridge.NAME, WatchSyncBridge.NAME, NativeMoviePlayback.NAME, SiteVerificationBridge.NAME,
-            PlayerAudioPreferences.NAME, ConfirmationPrompt.NAME, CatalogTransition.READY_BRIDGE
+            PlayerAudioPreferences.NAME, ConfirmationPrompt.NAME, CatalogTransition.READY_BRIDGE, DiscoverRatingsBridge.NAME
     };
 
     final NativeMoviePlayback nativeMovie;
@@ -47,6 +47,7 @@ final class RidoBrowserSession implements AutoCloseable {
     private final WebView view;
     private final IntroBridge introBridge;
     private final WatchSyncBridge watchSyncBridge;
+    private final DiscoverRatingsBridge discoverRatings;
     private final ScriptHandler documentScript;
 
     private static boolean isSupported() {
@@ -95,6 +96,7 @@ final class RidoBrowserSession implements AutoCloseable {
 
         introBridge = new IntroBridge();
         watchSyncBridge = new WatchSyncBridge(activity);
+        discoverRatings = new DiscoverRatingsBridge(activity.getCacheDir());
         String capability = watchSyncBridge.capability();
         PlayerAudioPreferences audioPreferences = new PlayerAudioPreferences(activity, capability);
         nativeMovie = new NativeMoviePlayback(activity, root, capability, audioPreferences);
@@ -102,6 +104,9 @@ final class RidoBrowserSession implements AutoCloseable {
         confirmationPrompt = new ConfirmationPrompt(activity, capability, onConfirmationDismiss);
         WebViewCompat.addWebMessageListener(view, IntroBridge.NAME, WebPolicy.SITE_ORIGINS, introBridge);
         WebViewCompat.addWebMessageListener(view, WatchSyncBridge.NAME, WebPolicy.SITE_ORIGINS, watchSyncBridge);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(view, DiscoverRatingsBridge.NAME, WebPolicy.SITE_ORIGINS, discoverRatings);
+        }
         WebViewCompat.addWebMessageListener(view, NativeMoviePlayback.NAME, WebPolicy.SITE_ORIGINS, nativeMovie);
         WebViewCompat.addWebMessageListener(view, SiteVerificationBridge.NAME, WebPolicy.SITE_ORIGINS, siteVerification);
         WebViewCompat.addWebMessageListener(view, PlayerAudioPreferences.NAME, WebPolicy.SCRIPT_ORIGINS, audioPreferences);
@@ -135,6 +140,7 @@ final class RidoBrowserSession implements AutoCloseable {
                 + "\n" + readAsset(activity, "tv-catalog-sidebar.js") + "\n" + readAsset(activity, "tv-catalog-paging.js")
                 + "\n" + readAsset(activity, "tv-home-shelves.js")
                 + "\n" + readAsset(activity, "tv-catalog-snapshots.js")
+                + "\n" + readAsset(activity, "tv-catalog-discover.js")
                 + "\n" + readAsset(activity, "tv-catalog.js") + "\n})();";
     }
 
@@ -161,6 +167,7 @@ final class RidoBrowserSession implements AutoCloseable {
         for (String name : MESSAGE_LISTENERS) WebViewCompat.removeWebMessageListener(view, name);
         introBridge.close();
         watchSyncBridge.close();
+        discoverRatings.close();
         nativeMovie.close();
     }
 }

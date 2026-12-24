@@ -1,8 +1,12 @@
 # RidoMovie for Android TV
 
-RidoMovie opens a TV layout with a side rail, featured artwork, and browsable title rows. It bundles the [existing userscript](../ridomovie.user.js) at build time. Use the remote's directional pad and center button to browse, choose a server, or control the player. Back exits fullscreen or closes Search and then follows the site's history. Favorites and Continue Watching are stored on the TV.
+RidoMovie opens a TV layout with a side rail and browsable title rows. It bundles the [existing userscript](../ridomovie.user.js) at build time. Use the remote's directional pad and center button to browse, choose a server, or control the player. Back exits fullscreen or closes Search and then follows the site's history. Favorites and Continue Watching are stored on the TV.
 
 The app blocks pop-ups, off-site page navigations, and requests to known ad hosts. Stream and image hosts can vary by server. The app sends IMDb IDs and episode numbers to IntroDB for community skip timings.
+
+Movies and TV Shows have a Discover grid for titles from the US, South Korea, China, and the UK rated above 7.0. Reopening either tab advances through a shuffled rotation of year filters, including Pre-2006, and reshuffles the posters. Discover loads more rows as you browse near the bottom of the grid, up to 50 titles. The TV downloads the [IMDb ratings dataset](https://developer.imdb.com/non-commercial-datasets/) on demand and keeps a local copy for individual, personal non-commercial use. Rido supplies the titles and artwork.
+
+Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 
 ## Build and install
 

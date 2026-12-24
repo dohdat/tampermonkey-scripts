@@ -938,7 +938,7 @@ function installTvIntroBridge(bridge) {
             const action = savedAction ? { onHold: savedAction, hint: active.querySelector('.rido-tv-hold-hint') }
                 : typeof tvCatalogFavoriteHoldAction === 'function' ? tvCatalogFavoriteHoldAction(active) : undefined;
             if (!action) return false;
-            const press = cardPress = { ...action, target: active, startedAt: event.timeStamp };
+            const press = cardPress = { ...action, target: active, startedAt: event.timeStamp, receivedAt: performance.now() };
             if (press.hint) {
                 press.timer = setTimeout(function onCardHoldFeedback() { showCardHoldProgress(press); }, cardHoldFeedbackDelayMs);
             }
@@ -951,14 +951,17 @@ function installTvIntroBridge(bridge) {
 
     function onCardUp(event) {
         if (!event.isTrusted || onFavoritesMenuKey(event) || event.key !== 'Enter' || !cardPress) return;
-        const { target, onHold, startedAt } = cardPress;
+        const { target, onHold, startedAt, receivedAt } = cardPress;
         const active = isActiveCardPress(cardPress);
         clearCardPress();
         event.preventDefault();
         event.stopImmediatePropagation();
         if (!active) return;
         // Wait for release before handing focus to the native dialog.
-        if (event.timeStamp - startedAt >= cardHoldMs) onHold();
+        const eventDuration = event.timeStamp - startedAt;
+        // Some remote inputs reuse the down timestamp when they release the key.
+        const heldMs = eventDuration > 0 ? eventDuration : performance.now() - receivedAt;
+        if (heldMs >= cardHoldMs) onHold();
         else activate(target);
     }
 

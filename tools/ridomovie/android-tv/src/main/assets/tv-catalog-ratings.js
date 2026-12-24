@@ -68,9 +68,12 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
     }
 
     function showBadge(container, key, before) {
+        showScoreBadge(container, scores.get(key)?.score, before);
+    }
+
+    function showScoreBadge(container, score, before) {
         if (!container) return;
         const existing = container.querySelector(':scope > .rido-tv-imdb-badge');
-        const score = scores.get(key)?.score;
         if (score === undefined) {
             existing?.remove();
             return;
@@ -220,5 +223,5 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
         clearTimeout(updateTimer);
         updates.clear();
     }, { once: true });
-    return { belowMinimum, detailRating, lookup, observeLoadMore, passes, pending, persist, remember, showBadge };
+    return { belowMinimum, detailRating, lookup, observeLoadMore, passes, pending, persist, remember, showBadge, showScoreBadge };
 }

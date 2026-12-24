@@ -29,6 +29,7 @@ function setup(origin = 'https://ridomovie.to', options = {}) {
     };
     const context = {
         window, document, location: { origin, href: origin + '/' }, URL, AbortController, MouseEvent: class {},
+        performance: options.performance || performance,
         MutationObserver: options.MutationObserver,
         tvWatchCapability: 'mock-native-capability',
         tvFavoriteCardFor: options.tvFavoriteCardFor, tvCatalogFavoriteHoldAction: options.tvCatalogFavoriteHoldAction,
@@ -689,6 +690,28 @@ test('saved and catalog cards show progress only after a hold and confirm only o
         release(6660);
         assert.deepEqual(actions.slice(start), expected);
     }
+});
+
+test('catalog holds work when Android reuses the down timestamp on key-up', () => {
+    const actions = [];
+    let clock = 1000;
+    const card = { closest: () => card, dispatchEvent() { actions.push('open'); } };
+    const { handlers, document } = setup(undefined, {
+        performance: { now: () => clock },
+        tvCatalogFavoriteHoldAction: () => ({ onHold: () => actions.push('confirm') })
+    });
+    document.activeElement = card;
+    const release = timeStamp => handlers.get('keyup')({
+        key: 'Enter', timeStamp, isTrusted: true, preventDefault() {}, stopImmediatePropagation() {}
+    });
+    remotePress(handlers, 'Enter', false, 1000);
+    clock = 1060;
+    release(1000);
+    assert.deepEqual(actions, ['open']);
+    remotePress(handlers, 'Enter', false, 2000);
+    clock = 1870;
+    release(2000);
+    assert.deepEqual(actions, ['open', 'confirm']);
 });
 
 test('saved-title confirmations apply only the matching native result', async () => {

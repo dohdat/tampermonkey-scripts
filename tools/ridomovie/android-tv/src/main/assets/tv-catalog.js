@@ -21,7 +21,7 @@
     const titleLinks = 'a[href^="/movie/"], a[href^="/tv/"]';
     const catalogLinks = route === 'channels' ? titleLinks + ', a.channel-card[href^="/channels/"]' : titleLinks;
     const titleCards = home ? '#tm-history .tm-item, #tm-favorites .tm-item'
-        : '.movie-card, .episode-card, .highlight-card, .rido-tv-feature-card, .tm-item';
+        : '.movie-card, .episode-card, .highlight-card, .rido-tv-feature-card:not(.rido-tv-discover-card), .tm-item';
     const ratingKeyAttribute = 'data-rido-tv-rating-key';
     const catalogArt = createTvCatalogArt({ safeSiteUrl, create, titleLinks, events });
     const ratings = createTvCatalogRatings({ create, events, onUpdate: onRatingUpdate, safeSiteUrl });
@@ -300,7 +300,8 @@
         try {
             const page = location.pathname + location.search + location.hash;
             const entries = focusHistory().filter(entry => entry?.page !== page);
-            sessionStorage.setItem(focusKey, JSON.stringify([{ page, href, nav }, ...entries].slice(0, 8)));
+            const discover = Boolean(target?.closest('.rido-tv-discover'));
+            sessionStorage.setItem(focusKey, JSON.stringify([{ page, href, nav, discover }, ...entries].slice(0, 8)));
         } catch { /* The layout still works when tab storage is unavailable. */ }
     }
 
@@ -334,9 +335,6 @@
         if (!target && home) {
             const preferred = location.hash === '#tm-favorites' ? '#tm-favorites .tm-card' : '#tm-history .tm-card, #tm-favorites .tm-card';
             target = [...main.querySelectorAll(preferred)].find(item => item.getClientRects().length);
-        }
-        if (!target && route === 'movies') {
-            target = [...main.querySelectorAll('.rido-tv-feature-card')].find(item => item.getClientRects().length);
         }
         if (!target) {
             const preferred = detail ? '#player-cover[data-action], #seasons-section-container a.episode-link'
@@ -574,14 +572,18 @@
 
     function mountCatalog(main, useSiteFeatured = true) {
         catalog = main;
+        const discoverType = tvDiscoverType(location.pathname);
+        if (discoverType === 'tv') main.querySelector(':scope > .episodes-section')?.remove();
         filterCatalog(main);
-        if (useSiteFeatured) catalogArt.mountFeatured(route, main.querySelector('.highlights-section'), section => {
-            if (route === 'movies') main.prepend(section);
-            else main.append(section);
+        const discoverBridge = window.ridoTvDiscoverRatings;
+        const highlights = main.querySelector('.highlights-section');
+        if (discoverBridge && discoverType) {
+            catalogArt.mountFeatured(route, highlights);
+            mountTvDiscover(main, { type: discoverType, create, safeSiteUrl, showScoreBadge: ratings.showScoreBadge,
+                isCam, signal: events.signal, bridge: discoverBridge, resume: !!previousDiscoverHref(), onReady: restoreDiscoverFocus });
+        } else if (useSiteFeatured) catalogArt.mountFeatured(route, highlights, section => {
+            main.append(section);
             filterCatalog(main, section.querySelectorAll(titleCards));
-            if (route === 'movies' && initialPageFocus === document.activeElement && window.scrollY === 0) {
-                setPageFocus(main);
-            }
         });
         if (!home) {
             for (const section of main.querySelectorAll('.movies-section, .episodes-section, .catalog-grid')) {
@@ -594,6 +596,22 @@
             ratings.observeLoadMore();
             installTvCatalogPaging(main, titleLinks, events);
         }
+    }
+
+    function previousDiscoverHref() {
+        if (performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') return;
+        const page = location.pathname + location.search + location.hash;
+        const previous = focusHistory().find(entry => entry?.page === page);
+        if (previous?.discover) return previous.href;
+    }
+
+    function restoreDiscoverFocus(row) {
+        if (document.activeElement !== initialPageFocus || document.hidden) return;
+        const href = previousDiscoverHref();
+        if (!href) return;
+        const target = [...row.querySelectorAll('a[href]')].find(link => link.getAttribute('href') === href);
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     }
 
     function mountWatchPage(main) {

@@ -16,4 +16,6 @@
     <color name="rido_glass_focus_fill">#A18DAACB</color>
     <color name="rido_glass_dialog_light">#E33E546A</color>
     <color name="rido_glass_dialog_dark">#ED161E2A</color>
+    <color name="rido_opaque_dialog_light">#3E546A</color>
+    <color name="rido_opaque_dialog_dark">#161E2A</color>
 </resources>

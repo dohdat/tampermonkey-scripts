@@ -215,7 +215,7 @@
 .rido-tv-main[data-rido-tv-page="series"] > .movies-section { order: 2; }
 .rido-tv-main[data-rido-tv-page="series"] > .rido-tv-featured { order: 3; }
 
-.rido-tv-main > :is(.movies-section, .episodes-section, .rido-tv-featured, .tm-section) {
+.rido-tv-main > :is(.movies-section, .episodes-section, .rido-tv-featured, .rido-tv-discover, .tm-section) {
     width: auto;
     max-width: none;
     margin: 0 0 26px;
@@ -236,6 +236,25 @@
 .rido-tv-main > #tm-history { order: -4; }
 .rido-tv-main > #tm-favorites { order: -3; }
 .rido-tv-main > .rido-tv-featured { order: -2; }
+.rido-tv-main > .rido-tv-discover { order: -2; }
+.rido-tv-discover-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.rido-tv-discover-heading .rido-tv-section-title { margin: 0; }
+.rido-tv-discover-count { color: var(--tv-muted); font-size: clamp(12px, 1.25vw, 16px); }
+.rido-tv-discover-card,
+.rido-tv-discover-placeholder {
+    aspect-ratio: 2 / 3;
+    border-radius: 12px;
+    background: var(--tv-panel);
+}
+.rido-tv-discover-card > .rido-tv-feature-title {
+    font-size: clamp(12px, 1.35vw, 17px);
+    padding: 7px 9px;
+}
 .rido-tv-main > .rido-tv-featured:not(:has(.rido-tv-feature-card:not([data-rido-tv-hide-rating], [data-rido-tv-hide-cam]))) { display: none; }
 .rido-tv-main > .load-more-section { order: 4; }
 .rido-tv-main #loadMoreBtn[data-rido-tv-auto-page],
@@ -399,9 +418,17 @@
     display: block;
     width: 100%;
     height: auto;
+    background: var(--tv-panel);
+}
+
+.rido-tv-feature-card:not(.rido-tv-discover-card) > .rido-tv-art {
     aspect-ratio: 16 / 9;
     object-fit: cover;
-    background: var(--tv-panel);
+}
+
+.rido-tv-discover-card > .rido-tv-art {
+    aspect-ratio: 2 / 3;
+    object-fit: contain;
 }
 
 .rido-tv-feature-title {
@@ -436,6 +463,29 @@
 .rido-tv-imdb-badge[data-rido-tv-imdb-highlight] {
     --tv-imdb-bg: var(--tv-imdb-gold-bg);
     --tv-imdb-color: var(--tv-imdb-gold);
+}
+
+.rido-tv-main :is(.movie-poster, .episode-thumb, .tm-thumb, .rido-tv-feature-card):has(> .rido-tv-imdb-badge[data-rido-tv-imdb-highlight]) {
+    background-color: color-mix(in srgb, var(--tv-imdb-gold-bg) 40%, var(--tv-panel));
+}
+
+.rido-tv-main :is(.movie-poster, .episode-thumb, .tm-thumb, .rido-tv-feature-card):has(> .rido-tv-imdb-badge[data-rido-tv-imdb-highlight])::before {
+    position: absolute;
+    inset: 55% 0 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: linear-gradient(to top, color-mix(in srgb, var(--tv-imdb-gold) 20%, transparent), transparent);
+    pointer-events: none;
+    content: '';
+}
+
+.rido-tv-feature-card:has(> .rido-tv-imdb-badge[data-rido-tv-imdb-highlight]) > .rido-tv-art {
+    background-color: inherit;
+}
+
+.rido-tv-feature-card:has(> .rido-tv-imdb-badge[data-rido-tv-imdb-highlight]) > .rido-tv-feature-title {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--tv-imdb-gold-bg) 54%, transparent), transparent),
+        var(--tv-glass-surface);
 }
 
 :is(.movie-poster, .episode-thumb, .tm-thumb, .rido-tv-feature-card) > .rido-tv-imdb-badge {

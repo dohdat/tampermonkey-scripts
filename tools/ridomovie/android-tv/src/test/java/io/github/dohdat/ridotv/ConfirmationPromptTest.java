@@ -15,4 +15,11 @@ public class ConfirmationPromptTest {
     public void clearingAListFocusesCancel() {
         assertEquals(R.id.confirmation_cancel, ConfirmationPrompt.initialFocusFor("clear"));
     }
+
+    @Test
+    public void addingOrRemovingATitleUsesAnOpaquePanel() {
+        assertEquals(R.style.Theme_RidoTv_Confirmation_Opaque, ConfirmationPrompt.themeFor("add"));
+        assertEquals(R.style.Theme_RidoTv_Confirmation_Opaque, ConfirmationPrompt.themeFor("remove"));
+        assertEquals(R.style.Theme_RidoTv_Confirmation, ConfirmationPrompt.themeFor("clear"));
+    }
 }

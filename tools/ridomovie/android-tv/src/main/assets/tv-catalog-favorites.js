@@ -39,7 +39,12 @@ function tvFavoriteCardFor(button) {
 
 function installTvCatalogFavorites(main, header, events) {
     const store = tvCatalogFavorites.store;
-    if (!store) return;
+    if (!store) {
+        tvCatalogFavorites.addEventListener('ready', function onFavoritesReady() {
+            installTvCatalogFavorites(main, header, events);
+        }, { ...events, once: true });
+        return;
+    }
 
     const cards = '.catalog-grid .movie-card a[href], .movies-section .movie-card a[href], ' +
         '.episodes-section a.episode-card[href], a.rido-tv-feature-card[href], a.movie-card[href]';
@@ -177,4 +182,6 @@ function installTvCatalogFavorites(main, header, events) {
     button.addEventListener('click', onToggle, events);
     tvCatalogFavorites.addEventListener('change', onFavoritesChange, events);
     events.signal.addEventListener('abort', dispose, { once: true });
+    refreshHoldHint();
+    selectCard(cardFor(document.activeElement));
 }

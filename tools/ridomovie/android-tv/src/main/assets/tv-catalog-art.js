@@ -1,7 +1,5 @@
 function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
     const featuredLimit = 9;
-    const homeUrl = '/home-rd1';
-    const featuredPageLimit = 512_000;
     const maxArtworkLoads = 2;
     const artworkVariant = {
         'poster-list': 'poster-detail',
@@ -115,10 +113,9 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
             card.querySelector('.highlight-rating')?.textContent.replace(/IMDb/i, '').trim());
     }
 
-    function featuredTitles(root, type) {
+    function featuredTitles(root) {
         const cards = [...(root?.querySelectorAll('.highlight-card:not([data-rido-tv-hide-cam])') || [])];
-        const items = cards.map(featuredTitle).filter(item => item?.url.pathname.startsWith('/' + type + '/'));
-        return (type === 'movie' ? items.slice(1) : items).slice(0, featuredLimit);
+        return cards.map(featuredTitle).filter(item => item?.url.pathname.startsWith('/tv/')).slice(0, featuredLimit);
     }
 
     function buildFeaturedRow(items) {
@@ -144,29 +141,15 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         return section;
     }
 
-    async function loadFeatured(attach) {
-        try {
-            const signal = AbortSignal.any([events.signal, AbortSignal.timeout(10000)]);
-            const response = await fetch(homeUrl, { signal, redirect: 'error', cache: 'no-cache' });
-            if (!response.ok) return;
-            const html = await response.text();
-            if (html.length > featuredPageLimit || signal.aborted) return;
-            const page = new DOMParser().parseFromString(html, 'text/html');
-            const items = featuredTitles(page.querySelector('.highlights-section'), 'movie');
-            if (items.length && !document.querySelector('.rido-tv-player-dialog[open]')) attach(buildFeaturedRow(items));
-        } catch { /* Movies is still usable when the featured feed is unavailable. */ }
-    }
-
     function mountFeatured(route, highlights, attach) {
-        if (highlights && (route === 'home' || route === 'series')) {
+        if (highlights && (route === 'home' || route === 'movies' || route === 'series')) {
             highlights.dataset.testSkedpal = 'rido-tv-source-highlights';
             highlights.hidden = true;
-            if (route === 'series') {
-                const items = featuredTitles(highlights, 'tv');
+            if (route === 'series' && attach) {
+                const items = featuredTitles(highlights);
                 if (items.length) attach(buildFeaturedRow(items));
             }
         }
-        if (route === 'movies' && /^\/movies(?:-rd\d+)?\/?$/i.test(location.pathname)) loadFeatured(attach);
     }
 
     events.signal.addEventListener('abort', function stopArtworkObservation() {

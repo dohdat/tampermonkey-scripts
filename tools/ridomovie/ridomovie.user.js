@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.84
+ // @version      5.85
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -1441,17 +1441,20 @@
          return { ...info, showUrl: '/' + info.type + '/' + info.slug };
      }
 
-     if (catalogFavorites) catalogFavorites.store = {
-         has(href) {
-             const info = favoriteInfoForCard(href);
-             return info ? read(FK).some(item => key(item) === key(info)) : null;
-         },
-         toggle(href, name, artwork) {
-             const info = favoriteInfoForCard(href);
-             if (info) toggleFavorite(info, clean(name).slice(0, 150) || slugTitle(info.slug),
-                 syncedArtwork(siteUrl(artwork, location.href)?.href));
-         }
-     };
+     if (catalogFavorites) {
+         catalogFavorites.store = {
+             has(href) {
+                 const info = favoriteInfoForCard(href);
+                 return info ? read(FK).some(item => key(item) === key(info)) : null;
+             },
+             toggle(href, name, artwork) {
+                 const info = favoriteInfoForCard(href);
+                 if (info) toggleFavorite(info, clean(name).slice(0, 150) || slugTitle(info.slug),
+                     syncedArtwork(siteUrl(artwork, location.href)?.href));
+             }
+         };
+         catalogFavorites.dispatchEvent(new Event('ready'));
+     }
 
      function updateButton() {
          const info = parse(), btn = $('#tm-fav-btn');

@@ -520,8 +520,11 @@ test('TV and browser import existing favorites across pages and exchange adds, r
         }))
     ] });
     const tvCatalogFavorites = new EventTarget();
+    let readyStore;
+    tvCatalogFavorites.addEventListener('ready', () => { readyStore = tvCatalogFavorites.store; }, { once: true });
     const tv = fixture({ tv: true, relay, tvCatalogFavorites,
         favorites: [{ slug: 'old-show', url: '/tv/old-show', title: 'Old Show', addedAt: 150 }] });
+    assert.equal(readyStore?.has('/tv/old-show'), true);
 
     await browser.sync();
     await tv.sync();

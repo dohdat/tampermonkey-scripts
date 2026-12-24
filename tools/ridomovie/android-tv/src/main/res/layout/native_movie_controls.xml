@@ -9,16 +9,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="@drawable/player_controls_scrim"
         android:orientation="vertical"
-        android:paddingStart="48dp"
-        android:paddingEnd="48dp"
-        android:paddingTop="44dp"
+        android:paddingStart="36dp"
+        android:paddingEnd="36dp"
         android:paddingBottom="22dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="10dp"
             android:gravity="bottom">
 
             <TextView
@@ -30,6 +31,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:textColor="@color/rido_text"
+                android:shadowColor="@color/rido_surface"
+                android:shadowDy="2"
+                android:shadowRadius="5"
                 android:textSize="25sp" />
 
             <TextView
@@ -41,84 +45,101 @@
                 android:textColor="@color/rido_accent"
                 android:textSize="13sp"
                 android:visibility="gone" />
-
-            <TextView
-                android:id="@id/exo_position"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:textColor="@color/rido_text"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingHorizontal="6dp"
-                android:text="@string/player_time_separator"
-                android:textColor="@color/rido_muted"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@id/exo_duration"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/rido_muted"
-                android:textSize="13sp" />
         </LinearLayout>
 
-        <io.github.dohdat.ridotv.SeekPreviewTimeBar
-            android:id="@id/exo_progress"
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:defaultFocusHighlightEnabled="false"
-            android:focusable="true"
-            app:bar_height="4dp"
-            app:buffered_color="@color/rido_buffered"
-            app:played_color="@color/rido_accent"
-            app:scrubber_color="@color/rido_accent"
-            app:scrubber_enabled_size="16dp"
-            app:scrubber_dragged_size="22dp"
-            app:unplayed_color="@color/rido_track" />
+            android:layout_height="wrap_content"
+            android:background="@drawable/player_controls_dock"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="8dp">
 
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp">
-
-            <CheckBox
-                android:id="@+id/rido_stable_volume"
-                android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:layout_gravity="start|center_vertical"
+            <io.github.dohdat.ridotv.SeekPreviewTimeBar
+                android:id="@id/exo_progress"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:defaultFocusHighlightEnabled="false"
                 android:focusable="true"
-                android:text="@string/rido_player_stable_volume" />
+                app:bar_height="4dp"
+                app:buffered_color="@color/rido_buffered"
+                app:played_color="@color/rido_accent"
+                app:scrubber_color="@color/rido_accent"
+                app:scrubber_enabled_size="16dp"
+                app:scrubber_dragged_size="22dp"
+                app:unplayed_color="@color/rido_track" />
 
-            <ImageButton
-                android:id="@id/exo_play_pause"
-                style="@style/RidoPlayerButton"
-                android:layout_gravity="center"
-                android:contentDescription="@string/rido_player_play"
-                android:src="@drawable/exo_styled_controls_play" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="44dp">
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end|center_vertical">
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="start"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@id/exo_position"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/rido_text"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="8dp"
+                        android:text="@string/player_time_separator"
+                        android:textColor="@color/rido_muted"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@id/exo_duration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/rido_muted"
+                        android:textSize="15sp" />
+                </LinearLayout>
 
                 <ImageButton
-                    android:id="@id/exo_subtitle"
+                    android:id="@id/exo_play_pause"
                     style="@style/RidoPlayerButton"
-                    android:layout_marginEnd="12dp"
-                    android:background="@drawable/player_subtitle_button"
-                    android:contentDescription="@string/rido_player_subtitles"
-                    android:src="@drawable/exo_styled_controls_subtitle_off"
-                    android:tint="@color/player_subtitle_foreground" />
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/rido_player_play"
+                    android:src="@drawable/exo_styled_controls_play" />
 
-                <ImageButton
-                    android:id="@id/exo_settings"
-                    style="@style/RidoPlayerButton"
-                    android:contentDescription="@string/rido_player_settings"
-                    android:src="@drawable/exo_styled_controls_settings" />
-            </LinearLayout>
-        </FrameLayout>
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="end"
+                    android:gravity="center_vertical">
+
+                    <CheckBox
+                        android:id="@+id/rido_stable_volume"
+                        android:layout_width="wrap_content"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="12dp"
+                        android:focusable="true"
+                        android:text="@string/rido_player_stable_volume" />
+
+                    <ImageButton
+                        android:id="@id/exo_subtitle"
+                        style="@style/RidoPlayerButton"
+                        android:layout_marginEnd="12dp"
+                        android:background="@drawable/player_subtitle_button"
+                        android:contentDescription="@string/rido_player_subtitles"
+                        android:src="@drawable/exo_styled_controls_subtitle_off"
+                        android:tint="@color/player_subtitle_foreground" />
+
+                    <ImageButton
+                        android:id="@id/exo_settings"
+                        style="@style/RidoPlayerButton"
+                        android:contentDescription="@string/rido_player_settings"
+                        android:src="@drawable/exo_styled_controls_settings" />
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

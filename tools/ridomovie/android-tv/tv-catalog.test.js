@@ -21,6 +21,16 @@ test('bundled Home provides the TV search controls without loading website depen
     assert.doesNotMatch(home, /<(?:script|link|iframe)\b/i);
 });
 
+test('the TV search field paints focus on its rounded container instead of the input', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-overlays.css'), 'utf8');
+    const group = styles.match(/\.rido-tv-search-dialog \.menu-search-box\s*\{([^}]+)\}/)?.[1];
+    const focusedGroup = styles.match(/\.menu-search-box:has\(input:focus\)\s*\{([^}]+)\}/)?.[1];
+    const input = styles.match(/\.menu-search-box input\s*\{([^}]+)\}/)?.[1];
+    assert.match(group, /border: 0;\s*border-radius: 999px;/);
+    assert.match(focusedGroup, /box-shadow: var\(--tv-glass-focus-rim\);/);
+    assert.match(input, /appearance: none;[\s\S]*outline: none !important;[\s\S]*box-shadow: none;/);
+});
+
 test('the Android Home readiness probe waits for the visible sidebar and its Home link', () => {
     const java = readFileSync(require.resolve('./src/main/java/io/github/dohdat/ridotv/HomeResumeCheck.java'), 'utf8');
     const probe = java.match(/HOME_READY\s*=\s*"""([\s\S]+?)"""/)?.[1];

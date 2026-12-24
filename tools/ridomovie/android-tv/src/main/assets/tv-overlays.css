@@ -1,29 +1,29 @@
 
 .rido-tv-search-dialog {
     position: fixed;
-    inset: 0;
+    inset: 0 0 0 var(--tv-rail-width);
     box-sizing: border-box;
-    width: 100%;
+    width: auto;
     height: 100%;
     max-width: none;
     max-height: none;
     margin: 0;
-    padding: clamp(18px, 4vh, 36px) clamp(25px, 5vw, 84px);
+    padding: clamp(18px, 4vh, 36px) var(--tv-edge);
     gap: clamp(17px, 4vh, 32px);
     overflow: hidden;
     border: 0;
-    background: var(--tv-bg);
+    background: var(--tv-page-surface);
     color: var(--tv-text);
 }
 
 .rido-tv-search-dialog[open] { display: flex; flex-direction: column; }
 .rido-tv-search-header { display: flex; justify-content: space-between; align-items: center; }
-.rido-tv-search-dialog::backdrop { background: rgb(8 9 12 / .8); }
+.rido-tv-search-dialog::backdrop { background: rgb(8 9 12 / 23%); }
 .rido-tv-search-title { margin: 0; font-size: clamp(24px, 3.2vw, 44px); }
 .rido-tv-search-body {
     display: grid;
     grid-template-columns: minmax(220px, 330px) minmax(0, 1fr);
-    gap: clamp(22px, 5vw, 76px);
+    gap: clamp(16px, 3vw, 45px);
     flex: 1;
     min-height: 0;
 }
@@ -32,18 +32,31 @@
 .rido-tv-search-dialog .search-icon-toggle { display: none !important; }
 .rido-tv-search-dialog .menu-search-box {
     display: flex !important;
+    box-sizing: border-box;
     align-items: center;
     gap: 6px;
     width: 100%;
-    border-radius: 12px;
-    background: var(--tv-panel);
+    padding: 3px 4px 3px 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--tv-glass-surface);
+    box-shadow: var(--tv-glass-rim);
+}
+.rido-tv-search-dialog .menu-search-box:has(input:focus) {
+    background: var(--tv-glass-focus);
+    box-shadow: var(--tv-glass-focus-rim);
 }
 .rido-tv-search-dialog .menu-search-box input {
+    appearance: none;
     flex: 1;
     min-width: 0;
     min-height: 45px;
-    padding: 0 11px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: inherit;
+    outline: none !important;
     background: transparent;
+    box-shadow: none;
     color: var(--tv-text);
     font-size: 17px;
 }
@@ -51,14 +64,17 @@
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 7px;
-    padding: 2px 3px;
+    padding: 9px;
+    border-radius: 14px;
+    background: var(--tv-glass-surface);
+    box-shadow: var(--tv-glass-rim);
 }
 .rido-tv-search-key {
     min-height: clamp(31px, 7vh, 46px);
     padding: 0;
     border: 0;
     border-radius: 8px;
-    background: var(--tv-panel);
+    background: rgb(193 218 242 / 10%);
     color: var(--tv-text);
     font: 650 clamp(13px, 1.7vw, 19px)/1 system-ui, sans-serif;
 }
@@ -89,7 +105,8 @@
     gap: 14px;
     padding: 8px 12px;
     border-radius: 12px;
-    background: var(--tv-panel);
+    background: var(--tv-glass-surface);
+    box-shadow: var(--tv-glass-rim);
     color: var(--tv-text);
     text-decoration: none;
 }
@@ -103,21 +120,25 @@
 .rido-tv-search-dialog .rido-tv-search-result-title { margin: 0 0 5px; color: inherit; font-size: 16px; }
 .rido-tv-search-dialog .rido-tv-search-result-meta { color: var(--tv-muted); font-size: 13px; }
 .rido-tv-search-result-meta + .rido-tv-imdb-badge { margin-inline-start: 8px; }
-.rido-tv-search-dialog .rido-tv-search-result:focus { outline-offset: -3px !important; }
 .rido-tv-search-dialog :is(.rido-tv-search-close, .menu-search-box button),
 .rido-tv-playback-retry {
     min-height: 38px;
     padding: 0 13px;
-    border: 1px solid rgb(255 255 255 / .15);
+    border: 1px solid var(--tv-border);
     border-radius: 999px;
-    background: var(--tv-panel);
+    background: var(--tv-glass-surface);
     color: var(--tv-text);
     font: inherit;
 }
-.rido-tv-search-dialog :is(.rido-tv-search-close, .rido-tv-search-key):focus,
+.rido-tv-search-dialog .menu-search-box button {
+    border: 0;
+    background: rgb(193 218 242 / 10%);
+}
+.rido-tv-search-dialog :is(.rido-tv-search-close, .rido-tv-search-key, .rido-tv-search-result, .menu-search-box button):focus,
 .rido-tv-playback-retry:focus {
-    background: var(--tv-text);
-    color: var(--tv-bg);
+    background: var(--tv-glass-focus);
+    box-shadow: var(--tv-glass-focus-rim);
+    color: var(--tv-text);
     outline: none !important;
 }
 
@@ -303,9 +324,10 @@
     margin: auto;
     padding: 20px 24px;
     overflow: hidden;
-    border: 1px solid rgb(255 255 255 / 14%);
+    border: 1px solid var(--tv-border);
     border-radius: 17px;
-    background: var(--tv-rail-bg);
+    background: var(--tv-glass-surface);
+    backdrop-filter: blur(12px) saturate(125%);
     color: var(--tv-text);
     box-shadow: 0 16px 42px rgb(0 0 0 / 45%);
 }
@@ -327,17 +349,17 @@
     padding: 7px 12px;
     border: 1px solid transparent;
     border-radius: 8px;
-    background: var(--tv-panel);
+    background: rgb(193 218 242 / 10%);
     color: var(--tv-text);
     font: 650 14px/1.3 system-ui, sans-serif;
     text-align: start;
 }
-.rido-tv-episodes-dialog [aria-pressed="true"], .rido-tv-episodes-dialog [aria-current="true"] { border-color: var(--tv-accent); }
+.rido-tv-episodes-dialog [aria-pressed="true"], .rido-tv-episodes-dialog [aria-current="true"] { border-color: var(--tv-border); }
 .rido-tv-episodes-dialog button:focus {
-    background: var(--tv-text);
-    color: var(--tv-bg);
-    outline: 2px solid var(--tv-accent) !important;
-    outline-offset: 1px !important;
+    background: var(--tv-glass-focus);
+    box-shadow: var(--tv-glass-focus-rim);
+    color: var(--tv-text);
+    outline: none !important;
 }
 .rido-tv-episodes-episode { display: grid; grid-template-columns: 3ch minmax(0, 1fr) auto; align-items: center; gap: 11px; }
 .rido-tv-episodes-number { opacity: .75; font-variant-numeric: tabular-nums; }

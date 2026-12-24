@@ -9,4 +9,11 @@
     <color name="rido_active_surface">#39232B</color>
     <color name="rido_track">#41454E</color>
     <color name="rido_buffered">#747984</color>
+    <color name="rido_glass_light">#827C9ABB</color>
+    <color name="rido_glass_dark">#B0111A26</color>
+    <color name="rido_glass_edge">#33D3E8F9</color>
+    <color name="rido_glass_focus_edge">#75D3E8F9</color>
+    <color name="rido_glass_focus_fill">#A18DAACB</color>
+    <color name="rido_glass_dialog_light">#E33E546A</color>
+    <color name="rido_glass_dialog_dark">#ED161E2A</color>
 </resources>

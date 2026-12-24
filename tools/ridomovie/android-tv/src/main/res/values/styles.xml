@@ -5,6 +5,23 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowFullscreen">true</item>
     </style>
+    <style name="Theme.RidoTv.Confirmation" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@drawable/confirmation_glass_panel</item>
+        <item name="android:backgroundDimAmount">0.46</item>
+        <item name="android:textColorPrimary">@color/rido_text</item>
+    </style>
+    <style name="RidoConfirmationButton" parent="android:style/Widget.Material.Button.Borderless">
+        <item name="android:background">@drawable/confirmation_glass_button</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+        <item name="android:focusable">true</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:minWidth">88dp</item>
+        <item name="android:paddingHorizontal">16dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/rido_text</item>
+    </style>
     <style name="RidoPlayerButton">
         <item name="android:layout_width">44dp</item>
         <item name="android:layout_height">44dp</item>
@@ -12,6 +29,7 @@
         <item name="android:padding">11dp</item>
         <item name="android:scaleType">centerInside</item>
         <item name="android:focusable">true</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
     <style name="RidoPlayerSettingsRow">
         <item name="android:layout_width">match_parent</item>

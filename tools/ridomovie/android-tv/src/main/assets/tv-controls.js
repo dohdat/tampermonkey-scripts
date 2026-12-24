@@ -453,6 +453,7 @@ function installTvIntroBridge(bridge) {
     const episodePickerDialog = '.rido-tv-episodes-dialog[open]';
     const settingsTab = '.jw-settings-topbar [role="button"]';
     const settingsOption = '.jw-settings-submenu[aria-expanded="true"] .jw-settings-content-item, .rido-tv-stable-volume';
+    const playbackDockSelector = '.jw-controlbar .jw-button-container';
     const gridRowTolerance = 8;
     const reducedMotion = !embedded && matchMedia('(prefers-reduced-motion: reduce)');
     let catalogFocus;
@@ -701,8 +702,19 @@ function installTvIntroBridge(bridge) {
         if (timeline && timeline !== document.activeElement && visibleBounds(timeline)) focusControl(timeline, false);
     }
 
+    function dockControls(row) {
+        return [...row.querySelectorAll(':scope > :is([role="button"], button)')]
+            .map(element => ({ element, bounds: visibleBounds(element) })).filter(item => item.bounds)
+            .sort(({ bounds: a }, { bounds: b }) => {
+                const vertical = (a.top + a.height / 2) - (b.top + b.height / 2);
+                return Math.abs(vertical) > gridRowTolerance ? vertical :
+                    (a.left + a.width / 2) - (b.left + b.width / 2);
+            })
+            .map(item => item.element);
+    }
+
     function moveWithinPlayerToolbar(active, [horizontal, vertical]) {
-        const row = active?.closest('.jw-controlbar .jw-button-container');
+        const row = active?.closest(playbackDockSelector);
         if (!row) return false;
         if (vertical < 0) {
             const prompt = [...document.querySelectorAll('.tm-rido-next-up button')].find(visibleBounds);
@@ -711,9 +723,7 @@ function installTvIntroBridge(bridge) {
                 focusControl(prompt, false);
             } else openTimeline();
         } else if (horizontal) {
-            const buttons = [...row.querySelectorAll(':scope > :is([role="button"], button)')]
-                .map(element => ({ element, bounds: visibleBounds(element) })).filter(item => item.bounds)
-                .sort((a, b) => a.bounds.left - b.bounds.left).map(item => item.element);
+            const buttons = dockControls(row);
             const next = buttons[buttons.indexOf(active) + horizontal];
             if (next) focusControl(next, false);
         }
@@ -984,7 +994,8 @@ function installTvIntroBridge(bridge) {
             focusControl(searchResult);
             return;
         }
-        if (!editing && direction?.[0] && !menu && !browsingPlayerControls && seekFromRemote(direction[0], active, event)) {
+        if (!editing && direction?.[0] && !menu && !browsingPlayerControls &&
+            seekFromRemote(direction[0], active, event)) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return;
@@ -1024,6 +1035,7 @@ function installTvIntroBridge(bridge) {
         if (!target) return;
         event.preventDefault();
         event.stopImmediatePropagation();
+        if (embedded && target.matches('.jw-icon-playback')) commitSeek();
         if (!menu || !selectCaptionTrack(target)) activate(target);
         if (embedded && !menu && target.matches('.jw-icon-settings, .jw-icon-cc')) {
             const opened = visiblePlayerMenu();
@@ -1073,12 +1085,15 @@ function installTvIntroBridge(bridge) {
 
     function openPlayerControls() {
         const playback = document.querySelector('.jw-controlbar .jw-icon-playback');
-        if (!playback) return false;
+        const row = document.querySelector(playbackDockSelector);
+        if (!playback && !row) return false;
         revealPlayerControls(true);
-        if (!visibleBounds(playback)) return false;
+        const target = playback && visibleBounds(playback) ? playback : row && dockControls(row)[0];
+        if (!target) return false;
         browsingPlayerControls = true;
         document.querySelector('.jwplayer')?.classList.add('rido-tv-toolbar-focus');
-        focusControl(playback, false);
+        if (target === playback && target.dataset) target.dataset.testSkedpal ||= 'rido-tv-dock-playback';
+        focusControl(target, false);
         return true;
     }
 
@@ -1308,8 +1323,8 @@ function installTvIntroBridge(bridge) {
         style.dataset.testSkedpal = 'rido-tv-focus-style';
         style.textContent = `
             :focus-visible, [data-test-skedpal="rido-tv-remote-control"]:focus {
-                outline: 2px solid #f6f5f3 !important;
-                outline-offset: 3px !important;
+                outline: 1px solid rgb(210 228 245 / 58%) !important;
+                outline-offset: 2px !important;
             }
             ins.adsbygoogle, [id^="google_ads_iframe_"] { display: none !important; }
         `;

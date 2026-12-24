@@ -401,10 +401,30 @@ test('both timelines use a larger red playhead that grows on focus', () => {
     assert.match(timeBar[0], /app:scrubber_dragged_size="22dp"/);
 });
 
-test('the TV playback overlay hides center controls and keeps buffering feedback', () => {
+test('the center overlay hides provider transport buttons and keeps buffering feedback', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
     assert.match(styles, /\.jwplayer:not\(\.jw-state-buffering\) \.jw-display-icon-display,\s*\.jwplayer \.jw-display-icon-display \.jw-svg-icon:not\(\.jw-svg-icon-buffer\)\s*\{ display: none !important; \}/);
     assert.match(styles, /\.jwplayer \.jw-display-icon-display\s*\{ pointer-events: none !important; \}/);
+});
+
+test('Play/Pause lives inside the control dock in both playback layouts', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
+    const dock = styles.match(/\.jwplayer:not\(\.jw-flag-ads\) \.jw-controlbar\s*\{([^}]+)\}/)?.[1];
+    const playback = styles.match(/\.jw-button-container > \.jw-icon-playback\s*\{([^}]+)\}/)?.[1];
+    assert.match(dock, /background: var\(--rido-player-glass\)/);
+    assert.match(styles, /backdrop-filter: var\(--rido-player-glass-blur\)/);
+    const transport = styles.match(/\.jw-button-container > :is\(\.jw-icon-playback, \.tm-rido-toolbar-button\[data-direction\]\)\s*\{([^}]+)\}/)?.[1];
+    assert.match(transport, /position: absolute;[\s\S]*left: calc\(50% \+ var\(--rido-player-transport-offset, 0px\)\);/);
+    assert.match(styles, /\[data-direction="previous"\]\s*\{\s*--rido-player-transport-offset: calc\(-1 \* var\(--rido-player-transport-step\)\);/);
+    assert.match(styles, /\[data-direction="next"\]\s*\{\s*--rido-player-transport-offset: var\(--rido-player-transport-step\);/);
+    assert.match(styles, /\.jw-icon:not\(\.jw-text, \.jw-icon-playback, \.tm-rido-toolbar-button\[data-direction\]\)\s*\{\s*order: 2;/);
+    assert.doesNotMatch(playback, /position: (absolute|fixed)|display: none/);
+    assert.doesNotMatch(styles + source, /rido-tv-playback-center/);
+
+    const layout = readFileSync(require.resolve('./src/main/res/layout/native_movie_controls.xml'), 'utf8');
+    const nativeDock = layout.slice(layout.indexOf('android:background="@drawable/player_controls_dock"'));
+    assert.match(nativeDock, /<ImageButton\s+android:id="@id\/exo_play_pause"\s+style="@style\/RidoPlayerButton"\s+android:layout_gravity="center"/);
+    assert.equal([...layout.matchAll(/android:id="@id\/exo_play_pause"/g)].length, 1);
 });
 
 test('enabled captions keep their fill while both players reserve the focus treatment for the remote', () => {
@@ -413,7 +433,7 @@ test('enabled captions keep their fill while both players reserve the focus trea
     const focus = styles.match(/\.rido-tv-toolbar-focus \.jw-button-container > \.jw-icon:focus\s*\{([^}]+)\}/);
     assert.match(enabled?.[1] ?? '', /background: var\(--rido-player-caption-active\)/);
     assert.doesNotMatch(enabled[1], /outline:/);
-    assert.match(focus?.[1] ?? '', /outline: 2px solid var\(--rido-player-text\)/);
+    assert.match(focus?.[1] ?? '', /outline: none !important;[\s\S]*box-shadow: inset 0 1px var\(--rido-player-glass-focus-edge\)/);
     assert.ok(focus.index > enabled.index);
     assert.doesNotMatch(styles, /\.jw-icon-cc[^\n{]*:focus/);
 
@@ -1039,7 +1059,7 @@ test('Up opens on Play/Pause, moves to the timeline, and then hides the controls
         matches: selector => selector.startsWith('a[href], button')
     };
     const previous = { ...button };
-    const playback = { ...button };
+    const playback = { ...button, matches: selector => selector === '.jw-icon-playback' || button.matches(selector) };
     const unavailable = { ...button, matches: selector => selector.startsWith(':disabled') };
     const next = { ...button };
     const settings = { ...button };
@@ -1050,6 +1070,10 @@ test('Up opens on Play/Pause, moves to the timeline, and then hides the controls
         selector === '.jw-controlbar .jw-slider-time' ? timeline : null;
     document.createElement = element;
 
+    remotePress(handlers, 'ArrowDown');
+    assert.equal(document.activeElement, playback);
+    remotePress(handlers, 'ArrowUp');
+    assert.equal(document.activeElement, timeline);
     remotePress(handlers, 'ArrowDown');
     assert.equal(document.activeElement, playback);
     remotePress(handlers, 'ArrowLeft');
@@ -1093,6 +1117,64 @@ test('Up opens on Play/Pause, moves to the timeline, and then hides the controls
     assert.equal(document.activeElement, playback);
     assert.equal(player.classes.has('rido-tv-remote'), true);
     assert.deepEqual([...timers.values()], [3000]);
+});
+
+test('the glass dock navigates from Play/Pause to its other controls and seeks on the timeline', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const toolbar = element();
+    const player = Object.assign(element(), { matches: () => false });
+    const video = { tagName: 'VIDEO', readyState: 4, duration: 120, currentTime: 45, paused: true,
+        closest: selector => selector === '.jwplayer' ? player : null };
+    const makeControl = (className, left, row, top = 0) => Object.assign(element(), {
+        className,
+        matches: selector => selector === '.' + className || selector.startsWith('a[href], button'),
+        closest(selector) {
+            if (selector.startsWith('a[href], button') || selector.includes('.' + this.className)) return this;
+            return selector === '.jw-controlbar .jw-button-container' ? row : null;
+        },
+        getBoundingClientRect: () => ({ left, top, width: 40, height: 40 }),
+        focus() { document.activeElement = this; },
+        blur() { document.activeElement = null; }
+    });
+    const row = { querySelectorAll: () => [settings, hidden, captions, previous, playback, next, episodes] };
+    const previous = makeControl('tm-rido-toolbar-previous', 24, row);
+    const playback = makeControl('jw-icon-playback', 70, row);
+    const next = makeControl('tm-rido-toolbar-next', 116, row);
+    playback.dispatchEvent = () => { video.paused = !video.paused; };
+    const episodes = makeControl('rido-tv-episodes-trigger', 100, row, 42);
+    const captions = makeControl('jw-icon-cc', 146, row, 42);
+    const settings = makeControl('jw-icon-settings', 192, row, 42);
+    const hidden = makeControl('jw-icon-hidden', 545, row);
+    hidden.getBoundingClientRect = () => ({ width: 0, height: 0 });
+    const timeline = makeControl('jw-slider-time', 24);
+    document.createElement = element;
+    document.querySelector = selector => ({
+        '.jwplayer': player, video, '.jw-controlbar .jw-icon-playback': playback,
+        '.jw-controlbar .jw-slider-time': timeline,
+        '.jw-controlbar .jw-button-container': row
+    })[selector] || null;
+    player.querySelector = selector => selector === '.jw-controlbar' ? toolbar : document.querySelector(selector);
+
+    remotePress(handlers, 'Enter');
+    assert.equal(document.activeElement, playback);
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(video.paused, false);
+    for (const [key, destination] of [['ArrowLeft', previous], ['ArrowRight', playback], ['ArrowRight', next],
+        ['ArrowRight', episodes], ['ArrowRight', captions], ['ArrowRight', settings], ['ArrowLeft', captions],
+        ['ArrowLeft', episodes], ['ArrowLeft', next], ['ArrowLeft', playback], ['ArrowUp', timeline]]) {
+        assert.equal(remotePress(handlers, key), true);
+        assert.equal(document.activeElement, destination);
+    }
+    remotePress(handlers, 'ArrowLeft');
+    [...timers].find(([, delay]) => delay === 300)[0]();
+    assert.equal(video.currentTime, 35);
+    remotePress(handlers, 'ArrowRight');
+    [...timers].find(([, delay]) => delay === 300)[0]();
+    assert.equal(video.currentTime, 45);
+    assert.equal(document.activeElement, timeline);
+    assert.equal(remotePress(handlers, 'ArrowDown'), true);
+    assert.equal(document.activeElement, playback);
+    assert.deepEqual(player.children, []);
 });
 
 test('Up keeps the temporary seek timeline open, and a later seek can still fade out', () => {

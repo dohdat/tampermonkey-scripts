@@ -3,7 +3,12 @@ package io.github.dohdat.ridotv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.net.Uri;
+import android.os.Build;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.Window;
 import android.webkit.WebView;
+import android.widget.Button;
 
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebMessageCompat;
@@ -18,6 +23,7 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
     static final String NAME = "ridoTvConfirmation";
     private static final int MAX_MESSAGE_LENGTH = 4096;
     private static final int MAX_TITLE_LENGTH = 160;
+    private static final int BACKGROUND_BLUR_DP = 18;
 
     private final Activity activity;
     private final String capability;
@@ -85,28 +91,41 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
 
     static int initialFocusFor(String action) {
         boolean singleTitle = "add".equals(action) || "remove".equals(action);
-        return singleTitle ? AlertDialog.BUTTON_POSITIVE : AlertDialog.BUTTON_NEGATIVE;
+        return singleTitle ? R.id.confirmation_accept : R.id.confirmation_cancel;
     }
 
     boolean show(String title, int cancelLabel, int confirmLabel, Consumer<Boolean> onResult) {
-        return show(title, cancelLabel, confirmLabel, AlertDialog.BUTTON_NEGATIVE, onResult);
+        return show(title, cancelLabel, confirmLabel, R.id.confirmation_cancel, onResult);
     }
 
     private boolean show(String title, int cancelLabel, int confirmLabel, int initialFocus, Consumer<Boolean> onResult) {
         if (prompt != null || activity.isFinishing() || activity.isDestroyed()) return false;
         boolean[] confirmed = {false};
-        prompt = new AlertDialog.Builder(activity)
-                .setTitle(title)
-                .setNegativeButton(cancelLabel, null)
-                .setPositiveButton(confirmLabel, (dialog, which) -> confirmed[0] = true)
-                .create();
-        prompt.setOnDismissListener(dialog -> {
+        AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.Theme_RidoTv_Confirmation);
+        View actions = LayoutInflater.from(builder.getContext()).inflate(R.layout.confirmation_actions, null);
+        Button cancel = actions.findViewById(R.id.confirmation_cancel);
+        Button accept = actions.findViewById(R.id.confirmation_accept);
+        cancel.setText(cancelLabel);
+        accept.setText(confirmLabel);
+        AlertDialog dialog = builder.setTitle(title).setView(actions).create();
+        prompt = dialog;
+        cancel.setOnClickListener(view -> dialog.dismiss());
+        accept.setOnClickListener(view -> {
+            confirmed[0] = true;
+            dialog.dismiss();
+        });
+        dialog.setOnDismissListener(ignored -> {
+            clearActions(dialog);
             prompt = null;
             restoreSystemBars.run();
             onResult.accept(confirmed[0]);
         });
-        prompt.show();
-        prompt.getButton(initialFocus).requestFocus();
+        Window window = dialog.getWindow();
+        if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            window.setBackgroundBlurRadius(Math.round(BACKGROUND_BLUR_DP * activity.getResources().getDisplayMetrics().density));
+        }
+        dialog.show();
+        actions.findViewById(initialFocus).requestFocus();
         return true;
     }
 
@@ -120,9 +139,15 @@ final class ConfirmationPrompt implements WebViewCompat.WebMessageListener {
 
     void close() {
         if (prompt == null) return;
+        clearActions(prompt);
         prompt.setOnDismissListener(null);
         prompt.dismiss();
         prompt = null;
+    }
+
+    private static void clearActions(AlertDialog dialog) {
+        dialog.findViewById(R.id.confirmation_cancel).setOnClickListener(null);
+        dialog.findViewById(R.id.confirmation_accept).setOnClickListener(null);
     }
 
     private static void sendResult(JavaScriptReplyProxy reply, int id, boolean confirmed) {

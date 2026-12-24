@@ -77,7 +77,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private static final int TARGET_BUFFER_BYTES = 96 * 1024 * 1024;
     private static final int MAX_MESSAGE = 64 * 1024;
     private static final String ENGLISH = "en";
-    private static final int[] PLAYER_ACTIONS = {R.id.rido_stable_volume, androidx.media3.ui.R.id.exo_play_pause,
+    private static final int[] PLAYER_ACTIONS = {androidx.media3.ui.R.id.exo_play_pause, R.id.rido_stable_volume,
             androidx.media3.ui.R.id.exo_subtitle, androidx.media3.ui.R.id.exo_settings};
     private final Activity activity;
     private final FrameLayout root;

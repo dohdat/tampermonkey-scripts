@@ -935,7 +935,7 @@ test('catalog, featured and search prefer IMDb and use the same star for Rido sc
     const featured = titleCard('/movie/example', { rating: 'IMDb 8.0', kind: 'feature' });
     const unratedPoster = fakeElement('div');
     const fallbackPoster = fakeElement('div');
-    const fallback = titleCard('/movie/fallback', { rating: 'IMDb 7.7', poster: fallbackPoster });
+    const fallback = titleCard('/movie/fallback', { rating: 'IMDb 7.5', poster: fallbackPoster });
     const unrated = titleCard('/movie/unrated', { rating: 'IMDb 0', poster: unratedPoster });
     fallbackPoster.querySelector = () => fallbackPoster.children[0];
     const main = { querySelectorAll: () => [movie, featured, fallback, unrated] };
@@ -950,7 +950,7 @@ test('catalog, featured and search prefer IMDb and use the same star for Rido sc
         assert.equal(badges[0].hasAttribute('data-rido-tv-imdb-highlight'), true);
     }
     assert.equal(fallbackPoster.children.length, 1);
-    assert.equal(fallbackPoster.children[0].textContent, '★ 7.7');
+    assert.equal(fallbackPoster.children[0].textContent, '★ 7.5');
     assert.equal(fallbackPoster.children[0].hasAttribute('data-rido-tv-imdb-highlight'), true);
     assert.equal(unratedPoster.children.length, 0);
     const person = buildSearchResult({ href: '/cast/example', label: 'Someone' }).children[1];
@@ -1003,11 +1003,12 @@ test('saved titles use the exact series Rido score until the verified IMDb score
     catalog.lifecycle.abort();
 });
 
-test('the star badge highlights only displayed scores above 7.5', () => {
+test('the star badge highlights displayed scores of 7.5 or higher', () => {
     const { ratings } = catalogHelpers();
     const container = fakeElement('div');
     container.querySelector = () => container.children[0];
-    for (const [score, label, highlighted] of [[7.6, '7.6', true], [7.54, '7.5', false], [7.5, '7.5', false], [7.6, '7.6', true]]) {
+    for (const [score, label, highlighted] of [[7.6, '7.6', true], [7.5, '7.5', true],
+        [7.44, '7.4', false], [7.46, '7.5', true]]) {
         ratings.showScoreBadge(container, score);
         assert.equal(container.children.length, 1);
         assert.equal(container.children[0].textContent, '★ ' + label);

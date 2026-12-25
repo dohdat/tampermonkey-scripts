@@ -105,7 +105,7 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl, lookupI
         const label = '★ ' + displayScore;
         const badge = existing || create('span', 'imdb-badge', label);
         if (badge.textContent !== label) badge.textContent = label;
-        badge.toggleAttribute('data-rido-tv-imdb-highlight', Number(displayScore) > highlightThreshold);
+        badge.toggleAttribute('data-rido-tv-imdb-highlight', Number(displayScore) >= highlightThreshold);
         if (!existing) container.append(badge);
     }
 

@@ -874,14 +874,16 @@ test('a remote arrow reveals inactive player controls and lets them hide again',
     assert.equal(classes.has('rido-tv-remote'), false);
 });
 
-test('Center opens on Play/Pause and the idle timeout hides the controls while paused', () => {
+test('Center immediately pauses when opening playback controls and still lets the user resume', () => {
     const { handlers, document, timers } = setup('https://closeload.top');
+    const releaseOk = () => handlers.get('keyup')({ key: 'Enter', isTrusted: true });
     document.activeElement = {
         closest(selector) { return selector.startsWith('a[href]') ? this : null; },
         matches: () => false,
         dispatchEvent: () => assert.fail('A stale toolbar button should not activate')
     };
-    const video = { readyState: 4, paused: false, closest: () => null };
+    const video = { readyState: 4, paused: false, closest: () => null,
+        pause() { this.paused = true; } };
     const playback = {
         matches: selector => selector.startsWith('a[href], button'),
         closest: selector => selector.startsWith('.jw-controlbar') || selector.startsWith('a[href], button') ? playback : null,
@@ -896,14 +898,19 @@ test('Center opens on Play/Pause and the idle timeout hides the controls while p
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.ok(player.classes.has('rido-tv-remote'));
     assert.equal(document.activeElement, playback);
-    assert.equal(video.paused, false);
+    assert.equal(video.paused, true);
     const [initialTimeout] = timers.keys();
     assert.equal(timers.get(initialTimeout), 3000);
+    assert.equal(remotePress(handlers, 'Enter', true), true);
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.equal(video.paused, true);
+    releaseOk();
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.equal(video.paused, false);
     assert.equal(timers.has(initialTimeout), false);
     const [idleTimeout] = timers.keys();
     assert.equal(timers.get(idleTimeout), 3000);
+    video.pause();
     idleTimeout();
     assert.equal(player.classes.has('rido-tv-remote'), false);
     assert.equal(document.activeElement, null);
@@ -911,6 +918,7 @@ test('Center opens on Play/Pause and the idle timeout hides the controls while p
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.equal(document.activeElement, playback);
     assert.equal(video.paused, true);
+    releaseOk();
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.equal(video.paused, false);
 });
@@ -956,7 +964,7 @@ test('activating Fullscreen in an already fullscreen player hides the overlay an
     const video = { readyState: 4, paused: false, closest: () => player };
     document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
 
-    remotePress(handlers, 'Enter');
+    remotePress(handlers, 'ArrowUp');
     assert.equal(player.classes.has('rido-tv-remote'), true);
     handlers.get('window:rido-tv-hide-player-controls')();
     assert.equal(player.classes.has('rido-tv-remote'), false);
@@ -1196,6 +1204,7 @@ test('the glass dock navigates from Play/Pause to its other controls and seeks o
 
     remotePress(handlers, 'Enter');
     assert.equal(document.activeElement, playback);
+    handlers.get('keyup')({ key: 'Enter', isTrusted: true });
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.equal(video.paused, false);
     for (const [key, destination] of [['ArrowLeft', previous], ['ArrowRight', playback], ['ArrowRight', next],

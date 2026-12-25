@@ -475,6 +475,7 @@ function installTvIntroBridge(bridge) {
     let browsingPlayerControls = false;
     let playerControlsOpen = false;
     let playerControlsRequested = false;
+    let openingControlsWithOk = false;
     let reportedControlsOpen = false;
     let controlsFrame;
     let controlsParentOrigin;
@@ -1058,7 +1059,14 @@ function installTvIntroBridge(bridge) {
             event.stopImmediatePropagation();
             return;
         }
-        if (event.key !== 'Enter' || editing || event.repeat) return;
+        if (event.key !== 'Enter' || editing) return;
+        // Android WebView can deliver a held OK as another non-repeating Enter.
+        if (openingControlsWithOk) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        if (event.repeat) return;
         if (!embedded && active?.matches('a[href], button, input, textarea, select') &&
             !active.matches(savedShelfActions)) return;
         const skipAction = embedded && active?.matches('.tm-rido-skip-panel [data-test-skedpal="rido-skip-segment"]');
@@ -1068,11 +1076,15 @@ function installTvIntroBridge(bridge) {
                 video?.readyState >= 1 && !video.closest('.jw-flag-ads, .jw-state-error')) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
+                commitSeek();
                 if (playerControlsOpen) {
-                    commitSeek();
                     revealPlayerControls(true);
                     handleMedia('toggle', true);
-                } else if (!openPlayerControls()) openTimeline();
+                } else {
+                    openingControlsWithOk = true;
+                    if (!video.paused) video.pause();
+                    if (!openPlayerControls()) openTimeline();
+                }
                 return;
             }
             revealPlayerControls();
@@ -1126,8 +1138,15 @@ function installTvIntroBridge(bridge) {
         seekHold = undefined;
     }
 
-    function onSeekKeyUp(event) {
-        if (event.isTrusted && event.key === seekHold?.key) resetSeekHold();
+    function onRemoteKeyUp(event) {
+        if (!event.isTrusted) return;
+        if (event.key === 'Enter') openingControlsWithOk = false;
+        if (event.key === seekHold?.key) resetSeekHold();
+    }
+
+    function resetRemoteHolds() {
+        openingControlsWithOk = false;
+        resetSeekHold();
     }
 
     function openPlayerControls() {
@@ -1380,7 +1399,7 @@ function installTvIntroBridge(bridge) {
     }
 
     function onPageHide(event) {
-        resetSeekHold();
+        resetRemoteHolds();
         clearCardPress();
         if (catalogScrollFrame !== undefined) {
             cancelAnimationFrame(catalogScrollFrame);
@@ -1401,8 +1420,8 @@ function installTvIntroBridge(bridge) {
     }
 
     document.addEventListener('keydown', onRemoteKey, { ...listener, capture: true });
-    document.addEventListener('keyup', onSeekKeyUp, { ...listener, capture: true });
-    window.addEventListener('blur', resetSeekHold, listener);
+    document.addEventListener('keyup', onRemoteKeyUp, { ...listener, capture: true });
+    window.addEventListener('blur', resetRemoteHolds, listener);
     if (embedded) {
         window.addEventListener('message', onParentCommand, listener);
         window.addEventListener('rido-tv-hide-player-controls', dismissPlaybackControls, listener);

@@ -109,6 +109,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private boolean rendered;
     private boolean closed;
     private boolean timelineRequested;
+    private boolean centerHandled;
     private long seekFrom = C.TIME_UNSET;
     private long seekTarget = C.TIME_UNSET;
     private SeekPreviewTimeBar timeline;
@@ -311,16 +312,13 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         boolean horizontal = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT;
         boolean up = key == KeyEvent.KEYCODE_DPAD_UP;
         boolean center = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
-        if (buttonsFocused && center) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) view.showController();
-            return false;
-        }
-        boolean handled = horizontal || center || up || key == KeyEvent.KEYCODE_DPAD_DOWN ||
+        if (center) return handleCenter(event, visible, buttonsFocused);
+        boolean handled = horizontal || up || key == KeyEvent.KEYCODE_DPAD_DOWN ||
                 key == KeyEvent.KEYCODE_MEDIA_REWIND || key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ||
                 key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || key == KeyEvent.KEYCODE_MEDIA_PLAY ||
                 key == KeyEvent.KEYCODE_MEDIA_PAUSE;
         if (!handled) return false;
-        if (event.getAction() != KeyEvent.ACTION_DOWN || ((center || up) && event.getRepeatCount() > 0)) return true;
+        if (event.getAction() != KeyEvent.ACTION_DOWN || (up && event.getRepeatCount() > 0)) return true;
         switch (key) {
             case KeyEvent.KEYCODE_DPAD_UP -> {
                 if (!visible) showPlaybackControls();
@@ -347,14 +345,29 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
             case KeyEvent.KEYCODE_MEDIA_PLAY -> player.play();
             case KeyEvent.KEYCODE_MEDIA_PAUSE -> player.pause();
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> toggle();
-            default -> {
-                if (visible) {
-                    view.showController();
-                    toggle();
-                } else showPlaybackControls();
-            }
         }
         return true;
+    }
+
+    private boolean handleCenter(KeyEvent event, boolean visible, boolean buttonsFocused) {
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            boolean handled = centerHandled;
+            centerHandled = false;
+            return handled;
+        }
+        if (event.getAction() != KeyEvent.ACTION_DOWN || event.getRepeatCount() > 0) return centerHandled;
+
+        // Keep the whole press with the handler that owned key down, even after focus moves.
+        centerHandled = !buttonsFocused;
+        if (!visible) {
+            commitSeek();
+            player.pause();
+            showPlaybackControls();
+        } else {
+            view.showController();
+            if (centerHandled) toggle();
+        }
+        return centerHandled;
     }
 
     private void toggle() {
@@ -462,6 +475,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         seekPreview = null;
         timeline = null;
         timelineRequested = false;
+        centerHandled = false;
         if (stableVolumeToggle != null) stableVolumeToggle.setOnCheckedChangeListener(null);
         stableVolumeToggle = null;
         stableVolume = null;

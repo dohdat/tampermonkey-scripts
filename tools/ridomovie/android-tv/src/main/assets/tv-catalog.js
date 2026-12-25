@@ -13,6 +13,7 @@
 
     const route = pageRoute(location.pathname);
     const home = route === 'home';
+    const channelListing = route === 'channels' && /^\/channels\/[^/]+/i.test(location.pathname);
     const browsableCatalog = route === 'movies' || route === 'series' || route === 'channels';
     const homeFeed = ':is(.highlights-section, .movies-section, .episodes-section, .catalog-grid)';
     const detail = route === 'detail';
@@ -161,18 +162,22 @@
                 card.toggleAttribute(camAttribute, hide);
             }
             const saved = card.matches('.tm-item');
-            const hideRating = ratings.belowMinimum(key);
+            const imdbBelowMinimum = ratings.belowMinimum(key);
+            const ridoRating = tvRidoRatingIn(card);
+            const hideRating = imdbBelowMinimum ||
+                (channelListing && Boolean(key) && ratings.belowDisplayedMinimum(key, ridoRating));
             if (hideRating !== card.hasAttribute(ratingAttribute)) {
                 card.dataset.testSkedpal ||= 'rido-tv-catalog-card';
                 card.toggleAttribute(ratingAttribute, hideRating);
             }
-            if (!hide && !hideRating && (!home || saved)) {
-                if (key && imdbId) ratings.verify(key, imdbId);
-                else if (key && saved && ratingObserver) ratingObserver.observe(card);
-                else if (key && saved) ratings.verify(key);
+            if (!hide && (!home || saved)) {
+                if (key && imdbId && !imdbBelowMinimum) ratings.verify(key, imdbId);
+                if (hideRating) continue;
+                if (!imdbId && key && saved && ratingObserver) ratingObserver.observe(card);
+                else if (!imdbId && key && saved) ratings.verify(key);
                 const poster = card.matches('.rido-tv-feature-card') ? card :
                     card.querySelector('.movie-poster, .episode-thumb, .tm-thumb');
-                ratings.showBadge(poster, key, tvRidoRatingIn(card));
+                ratings.showBadge(poster, key, ridoRating);
                 catalogArt.upgradeArtwork(card.querySelector('img'), saved);
             }
         }
@@ -376,6 +381,10 @@
     function makeRail(showSearch) {
         const nav = create('nav', 'rail');
         nav.setAttribute('aria-label', 'Browse RidoMovie');
+        const mark = create('img', 'rail-mark');
+        mark.alt = '';
+        mark.src = '/rido-tv-assets/tv-launcher-mark-v1.webp';
+        nav.append(mark);
         if (showSearch) nav.append(makeRailItem('button', 'search', 'Search'));
         for (const [key, label, path] of navigation) {
             const link = bindLink(makeRailItem('a', key, label), snapshots.destination(path));

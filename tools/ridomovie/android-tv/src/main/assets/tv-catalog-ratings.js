@@ -90,8 +90,16 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl, lookupI
         return imdbScores.get(key)?.score;
     }
 
+    function preferredScore(key, fallback) {
+        return verifiedScore(key) ?? ridoScores.get(key) ?? tvRidoRating(fallback);
+    }
+
+    function belowDisplayedMinimum(key, fallback) {
+        return Number(preferredScore(key, fallback)?.toFixed(1)) < minimum;
+    }
+
     function showBadge(container, key, fallback) {
-        showScoreBadge(container, verifiedScore(key) ?? ridoScores.get(key) ?? tvRidoRating(fallback));
+        showScoreBadge(container, preferredScore(key, fallback));
     }
 
     function showScoreBadge(container, score) {
@@ -282,5 +290,6 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl, lookupI
         imdbQueue.clear();
         updates.clear();
     }, { once: true });
-    return { belowMinimum, observeLoadMore, rememberRido, rememberVerified, showBadge, showScoreBadge, verifiedScore, verify };
+    return { belowMinimum, belowDisplayedMinimum, observeLoadMore, rememberRido, rememberVerified,
+        showBadge, showScoreBadge, verifiedScore, verify };
 }

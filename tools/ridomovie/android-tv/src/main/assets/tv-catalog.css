@@ -47,6 +47,9 @@
     --tv-glass-rim: inset 0 1px rgb(210 231 249 / 18%);
     --tv-glass-focus-rim: inset 0 1px rgb(216 235 253 / 46%), inset 0 0 0 1px rgb(212 232 252 / 16%),
         0 4px 12px rgb(5 13 22 / 36%);
+    --tv-card-glass-edge: rgb(218 234 251 / 29%);
+    --tv-card-glass-light: rgb(235 245 255 / 65%);
+    --tv-card-glass-sheen: radial-gradient(ellipse at 5% 0%, rgb(199 224 251 / 22%), transparent 55%);
     --tv-edge: clamp(22px, 3vw, 56px);
     --tv-rail-width: clamp(128px, 14.6vw, 188px);
     color: var(--tv-text);
@@ -98,6 +101,16 @@ body.rido-tv-layout:has(> .rido-tv-top-bar) {
     line-height: 1.3;
     opacity: .7;
     white-space: nowrap;
+}
+
+.rido-tv-rail > .rido-tv-rail-mark {
+    --tv-rail-mark-size: clamp(46px, 8vh, 64px);
+    display: block;
+    align-self: center;
+    flex: none;
+    inline-size: var(--tv-rail-mark-size);
+    block-size: var(--tv-rail-mark-size);
+    object-fit: contain;
 }
 
 .rido-tv-rail .rido-tv-rail-item {
@@ -425,21 +438,38 @@ body.rido-tv-layout:has(> .rido-tv-top-bar) {
     color: var(--tv-text);
     text-decoration: none;
 }
-.rido-tv-main :is([data-rido-tv-row], .tm-grid, #seasons-section-container) a:is(:focus, [data-rido-tv-favorite-target]) {
+:is(
+    .rido-tv-main :is([data-rido-tv-row], .tm-grid, #seasons-section-container, .movie-card, .episode-card, .highlight-card) a[href],
+    .rido-tv-main a:is(.tm-card, .movie-card, .episode-card, .rido-tv-feature-card, .channel-card)[href],
+    .rido-tv-search-dialog .rido-tv-search-result,
+    .rido-tv-episodes-dialog .rido-tv-episodes-episode
+):is(:focus, [data-rido-tv-favorite-target]) {
     position: relative;
     z-index: 1;
     outline: none !important;
 }
 
-.rido-tv-main :is([data-rido-tv-row], .tm-grid, #seasons-section-container) a:is(:focus, [data-rido-tv-favorite-target])::after {
+:is(
+    .rido-tv-main :is([data-rido-tv-row], .tm-grid, #seasons-section-container, .movie-card, .episode-card, .highlight-card) a[href],
+    .rido-tv-main a:is(.tm-card, .movie-card, .episode-card, .rido-tv-feature-card, .channel-card)[href],
+    .rido-tv-search-dialog .rido-tv-search-result,
+    .rido-tv-episodes-dialog .rido-tv-episodes-episode
+):is(:focus, [data-rido-tv-favorite-target])::after {
     position: absolute;
     inset: 0;
-    z-index: 2;
+    z-index: 3;
+    border: 1px solid var(--tv-card-glass-edge);
+    border-block-start-color: var(--tv-card-glass-light);
+    border-inline-start-color: rgb(228 240 253 / 47%);
     border-radius: 10px;
-    background: linear-gradient(135deg, rgb(143 193 235 / 19%), transparent 42%);
-    box-shadow: var(--tv-glass-focus-rim);
+    background: var(--tv-card-glass-sheen);
+    box-shadow: inset 0 0 0 1px rgb(9 13 20 / 35%), 0 2px 6px rgb(5 13 22 / 38%);
     pointer-events: none;
     content: '';
+}
+
+.rido-tv-main[data-rido-tv-page="channels"] .channel-card:focus {
+    background: var(--tv-glass-focus);
 }
 
 .rido-tv-feature-card {
@@ -481,7 +511,18 @@ body.rido-tv-layout:has(> .rido-tv-top-bar) {
     white-space: nowrap;
 }
 
-.rido-tv-feature-card:focus .rido-tv-feature-title { backdrop-filter: blur(8px) saturate(125%); }
+.rido-tv-main a:is(:focus, [data-rido-tv-favorite-target])
+    :is(.rido-tv-feature-title, .tm-info, .movie-info, .episode-info) {
+    --tv-focused-caption-surface: var(--tv-glass-focus);
+    border-end-start-radius: 9px;
+    border-end-end-radius: 9px;
+    background: var(--tv-focused-caption-surface);
+    box-shadow: inset 0 1px rgb(221 238 255 / 21%);
+}
+
+.rido-tv-feature-card:is(:focus, [data-rido-tv-favorite-target]) .rido-tv-feature-title {
+    backdrop-filter: blur(8px) saturate(125%);
+}
 
 .rido-tv-layout :is(.rido-tv-main, .rido-tv-search-dialog) .rido-tv-imdb-badge {
     display: inline-block;
@@ -521,7 +562,7 @@ body.rido-tv-layout:has(> .rido-tv-top-bar) {
 
 .rido-tv-feature-card:has(> .rido-tv-imdb-badge[data-rido-tv-imdb-highlight]) > .rido-tv-feature-title {
     background: linear-gradient(135deg, color-mix(in srgb, var(--tv-imdb-gold-bg) 54%, transparent), transparent),
-        var(--tv-glass-surface);
+        var(--tv-focused-caption-surface, var(--tv-glass-surface));
 }
 
 :is(.movie-poster, .episode-thumb, .tm-thumb, .rido-tv-feature-card) > .rido-tv-imdb-badge {

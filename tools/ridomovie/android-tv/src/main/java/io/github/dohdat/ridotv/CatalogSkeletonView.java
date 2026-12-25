@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -11,6 +12,7 @@ public final class CatalogSkeletonView extends View {
     // Match the catalog rail, header, and card spacing at TV viewport sizes.
     private static final float CARD_GAP_DP = 16f;
     private static final float CARD_RADIUS_DP = 8f;
+    private static final float RAIL_GAP_DP = 6f;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int surfaceColor;
     private final int sidebarColor;
@@ -20,6 +22,7 @@ public final class CatalogSkeletonView extends View {
     private final float density;
     private WebPolicy.CatalogTab tab = WebPolicy.CatalogTab.HOME;
     private boolean sidebarPlaceholder;
+    private Drawable launcherMark;
     private String heading;
     private String firstSection;
     private String secondSection;
@@ -157,12 +160,20 @@ public final class CatalogSkeletonView extends View {
         canvas.drawRect(0, 0, rail, height, paint);
         paint.setColor(detailColor);
         canvas.drawRect(rail - dp(1), 0, rail, height, paint);
+        int markSize = Math.round(clamp(height * .08f, dp(46), dp(64)));
+        int markLeft = Math.round((rail - markSize) / 2);
+        int markTop = Math.round(clamp(height * .02f, dp(10), dp(18)));
+        if (launcherMark == null) launcherMark = getContext().getDrawable(R.drawable.tv_launcher_mark);
+        if (launcherMark != null) {
+            launcherMark.setBounds(markLeft, markTop, markLeft + markSize, markTop + markSize);
+            launcherMark.draw(canvas);
+        }
         float rowHeight = clamp(height * .08f, dp(38), dp(54));
-        float center = clamp(height * .02f, dp(10), dp(18)) + rowHeight / 2;
+        float center = markTop + markSize + dp(RAIL_GAP_DP) + rowHeight / 2;
         for (int row = 0; row < 5; row++) {
             block(canvas, dp(19), center - dp(9), dp(18), dp(18), detailColor);
             block(canvas, dp(46), center - dp(5), rail * .37f, dp(10), detailColor);
-            center += rowHeight + dp(6);
+            center += rowHeight + dp(RAIL_GAP_DP);
         }
     }
 

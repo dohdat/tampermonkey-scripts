@@ -43,6 +43,26 @@ test('the TV search field paints focus on its rounded container instead of the i
     assert.match(input, /appearance: none;[\s\S]*outline: none !important;[\s\S]*box-shadow: none;/);
 });
 
+test('focused cards and results share a thin glass rim and brighter captions', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-catalog.css'), 'utf8');
+    const ring = [...styles.matchAll(/([^{}]+)::after\s*\{([^}]+)\}/g)]
+        .find(([, , properties]) => properties.includes('border: 1px solid var(--tv-card-glass-edge)'));
+    assert.ok(ring);
+    const [, selector, properties] = ring;
+    for (const surface of ['.tm-grid', '.movie-card', '.episode-card', '.rido-tv-feature-card',
+        '.channel-card', '.rido-tv-search-result', '.rido-tv-episodes-episode']) {
+        assert.ok(selector.includes(surface), surface);
+    }
+    assert.match(selector, /:is\(:focus, \[data-rido-tv-favorite-target\]\)/);
+    assert.match(properties, /border-block-start-color: var\(--tv-card-glass-light\)/);
+    assert.match(properties, /background: var\(--tv-card-glass-sheen\)/);
+    assert.match(properties, /inset: 0;[\s\S]*pointer-events: none/);
+    assert.doesNotMatch(properties, /transform|transition|animation/);
+    assert.match(styles, /:is\(\.rido-tv-feature-title, \.tm-info, \.movie-info, \.episode-info\)\s*\{[^}]+--tv-focused-caption-surface: var\(--tv-glass-focus\)/);
+    const goldCaption = styles.match(/:has\(> \.rido-tv-imdb-badge\[data-rido-tv-imdb-highlight\]\) > \.rido-tv-feature-title\s*\{([^}]+)\}/)?.[1];
+    assert.match(goldCaption, /var\(--tv-focused-caption-surface, var\(--tv-glass-surface\)\)/);
+});
+
 test('Discover displays complete portrait artwork in its poster cards', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-catalog.css'), 'utf8');
     const shared = styles.match(/\.rido-tv-feature-card > \.rido-tv-art\s*\{([^}]+)\}/)?.[1];
@@ -134,11 +154,17 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
     return { ...helpers, documentElement, documentEvents, handlers, inserted, window };
 }
 
-test('the rail shows the main destinations with distinct icons and a current Home tab', () => {
+test('the rail places the decorative launcher mark before the main destinations', () => {
     const { makeRail } = catalogHelpers();
     const entries = [['search', 'Search'], ['home', 'Home'], ['movies', 'Movies'], ['series', 'TV Shows'],
         ['channels', 'Channels']];
-    const controls = makeRail(true).children;
+    const [mark, ...controls] = makeRail(true).children;
+    assert.equal(mark.tag, 'img');
+    assert.equal(mark.dataset.testSkedpal, 'rido-tv-rail-mark');
+    assert.equal(mark.src, '/rido-tv-assets/tv-launcher-mark-v1.webp');
+    assert.equal(mark.alt, '');
+    assert.equal(mark.hasAttribute('tabindex'), false);
+    assert.equal(mark.dataset.ridoTvNav, undefined);
     assert.equal(controls.length, entries.length);
     const paths = new Set();
     for (const [index, [id, label]] of entries.entries()) {
@@ -1188,10 +1214,28 @@ test('detail pages show a verified IMDb score and keep unrated titles available'
     assert.match(styles, /\.rido-tv-main :is\(\.badge-rating, \.highlight-rating, \.imdb-badge, \.imdb-score, \[itemprop="ratingValue"\]\)\s*\{\s*display: none !important;/);
 });
 
-test('Load More keeps Rido scores separate from verified IMDb scores', async () => {
+test('channel pages apply the minimum to the displayed score using IMDb when verified', () => {
+    const disk = new Map([['rido_tv_verified_imdb_ratings_v1', JSON.stringify([
+        ['/tv/verified-high', 7.2, Date.now()], ['/movie/verified-low', 5.9, Date.now()]
+    ])]]);
+    const { filterCatalog } = catalogHelpers('/channels/netflix', undefined, undefined, disk);
+    const cards = [
+        titleCard('/tv/rido-low', { rating: '★ 5.9' }),
+        titleCard('/movie/at-minimum', { rating: '★ 6.0' }),
+        titleCard('/movie/rounds-to-minimum', { rating: '5.97' }),
+        titleCard('/tv/verified-high', { rating: '★ 5.3' }),
+        titleCard('/movie/verified-low', { rating: '★ 8.0' }),
+        titleCard('/tv/unrated', { rating: '★ 0.0' })
+    ];
+    filterCatalog({ querySelectorAll: () => cards });
+    assert.deepEqual(cards.map(card => card.hasAttribute('data-rido-tv-hide-rating')),
+        [true, false, false, false, true, false]);
+});
+
+test('channel Load More uses the Rido score until a verified IMDb score arrives', async () => {
     const timers = [];
     const checks = [];
-    const { ratings, window, lifecycle } = catalogHelpers('/channels/netflix', undefined, undefined, undefined, undefined, {
+    const { ratings, window, lifecycle, filterCatalog } = catalogHelpers('/channels/netflix', undefined, undefined, undefined, undefined, {
         hidden: false, setTimeout: handler => timers.push(handler),
         imdbBridge: { postMessage(raw) {
             const { id, titles } = JSON.parse(raw);
@@ -1203,6 +1247,7 @@ test('Load More keeps Rido scores separate from verified IMDb scores', async () 
         { type: 'tv', slug: 'sandman', imdb_id: 'tt1000001', vote_average: '7.6' },
         { type: 'movie', slug: 'flood', imdb_id: 'tt1000002', vote_average: '5.4' },
         { type: 'movie', slug: 'rido-only', vote_average: '8.4' },
+        { type: 'tv', slug: 'rido-low', vote_average: '5.7' },
         { type: 'tv', slug: 'unsafe', imdb_id: 'tt1000003', url: 'https://other.example/tv/unsafe', vote_average: 9 }
     ] };
     window.LoadMoreModule = {
@@ -1220,10 +1265,17 @@ test('Load More keeps Rido scores separate from verified IMDb scores', async () 
     assert.equal(await response.json(), list);
     assert.equal(requests, 2);
     assert.equal(ratings.belowMinimum('/tv/sandman'), false);
+    const cards = ['/tv/sandman', '/movie/flood', '/movie/rido-only', '/tv/rido-low', '/tv/unsafe'].map(path => titleCard(path));
+    const main = { querySelectorAll: () => cards };
+    const hidden = () => cards.map(card => card.hasAttribute('data-rido-tv-hide-rating'));
+    filterCatalog(main);
+    assert.deepEqual(hidden(), [false, true, false, true, false]);
     while (timers.length) await timers.shift()();
     assert.deepEqual(checks, [['tt1000001', 'tt1000002']]);
     assert.equal(ratings.belowMinimum('/tv/sandman'), true);
     assert.equal(ratings.belowMinimum('/movie/flood'), false);
+    filterCatalog(main);
+    assert.deepEqual(hidden(), [true, false, false, true, false]);
     const poster = fakeElement('div');
     poster.querySelector = () => poster.children[0];
     ratings.showBadge(poster, '/movie/flood');

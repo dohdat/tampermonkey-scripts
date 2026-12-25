@@ -44,4 +44,16 @@ public class LocalCatalogDocumentTest {
         assertFalse(LocalCatalogDocument.matchesBackdrop("https://ridomovie.to" + path, "POST", false));
         assertFalse(LocalCatalogDocument.matchesBackdrop("https://ridomovie.to" + path + "?extra=1", "GET", false));
     }
+
+    @Test
+    public void servesTheExistingLauncherMarkOnlyAsAnExactSiteSubresource() {
+        String path = "/rido-tv-assets/tv-launcher-mark-v1.webp";
+        assertTrue(LocalCatalogDocument.matchesLauncherMark("https://ridomovie.to" + path, "GET", false));
+        assertTrue(LocalCatalogDocument.matchesLauncherMark("https://www.ridomovie.to" + path, "GET", false));
+        assertFalse(LocalCatalogDocument.matchesLauncherMark("https://ridomovie.to.example" + path, "GET", false));
+        assertFalse(LocalCatalogDocument.matchesLauncherMark("https://ridomovie.to" + path, "GET", true));
+        assertFalse(LocalCatalogDocument.matchesLauncherMark("https://ridomovie.to" + path, "POST", false));
+        assertFalse(LocalCatalogDocument.matchesLauncherMark("https://ridomovie.to" + path + "?other=1", "GET", false));
+        assertFalse(LocalCatalogDocument.matchesLauncherMark("https://ridomovie.to/rido-tv-assets/other.webp", "GET", false));
+    }
 }

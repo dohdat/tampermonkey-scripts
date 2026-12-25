@@ -1387,6 +1387,41 @@ test('Right from the rail restores the card that was focused at page load', () =
     assert.equal(document.activeElement, cards[0]);
 });
 
+test('the remote can return Home from the Movies loading sidebar without moving into hidden content', () => {
+    const { handlers, document } = setup();
+    const opened = [];
+    const tab = name => ({
+        tagName: 'A', matches: () => true, closest: () => null,
+        focus() { document.activeElement = this; },
+        dispatchEvent() { opened.push(name); }
+    });
+    const home = tab('home');
+    const movies = tab('movies');
+    const rail = {
+        contains: element => element === home || element === movies,
+        querySelector: () => movies,
+        querySelectorAll: () => [{ disabled: true }, home, movies]
+    };
+    document.documentElement = { hasAttribute: name => name === 'data-rido-tv-loading' };
+    document.querySelector = selector => selector.includes('data-rido-tv-interactive') ? rail : null;
+    document.activeElement = movies;
+    assert.equal(remotePress(handlers, 'ArrowRight'), true);
+    assert.equal(document.activeElement, movies);
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
+    assert.equal(document.activeElement, home);
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
+    assert.equal(document.activeElement, home);
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.deepEqual(opened, ['home']);
+    document.documentElement = { hasAttribute: name => name === 'data-rido-tv-tab-opening' };
+    document.querySelector = selector => selector === '.rido-tv-rail' ? rail : null;
+    document.activeElement = movies;
+    assert.equal(remotePress(handlers, 'ArrowUp'), true);
+    assert.equal(document.activeElement, home);
+    assert.equal(remotePress(handlers, 'Enter'), true);
+    assert.deepEqual(opened, ['home', 'home']);
+});
+
 test('catalog grid navigation stays in its row horizontally and in its column vertically', () => {
     const { cards, document, press, frames } = catalogGrid([[0, 0], [110, 0], [0, 130], [110, 130]]);
     document.activeElement = cards[1];

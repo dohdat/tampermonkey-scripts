@@ -20,9 +20,8 @@ function hasTvSidebarFocusIntent() {
 }
 
 function restoreTvSidebarFocus(rail, events) {
-    const intended = hasTvSidebarFocusIntent();
+    if (!hasTvSidebarFocusIntent()) return false;
     try { sessionStorage.removeItem(tvSidebarFocusKey); } catch { /* Storage is optional. */ }
-    if (!intended) return false;
     const link = rail.querySelector('[aria-current="page"]');
     if (!link) return false;
     link.focus({ preventScroll: true });

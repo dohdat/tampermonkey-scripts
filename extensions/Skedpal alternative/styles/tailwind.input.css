@@ -3176,6 +3176,7 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 :has(>.calendar-event-checklist-next)>[data-test-skedpal="calendar-event-checklist-title-text"]{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .calendar-event-checklist-next{flex:0 8 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--font-size-xxs);font-weight:normal}
 .task-checklist-indicator{display:inline-flex;align-items:center;flex:none;gap:var(--space-0-25);margin-inline-start:var(--space-0-35);color:var(--color-slate-300);font-size:var(--font-size-xxs);font-weight:normal;line-height:1;vertical-align:-0.125em}
+:where([data-test-skedpal="tasks-view"]) .task-title-main .task-title-text>.task-checklist-indicator{translate:0 var(--size-1px)}
 .calendar-event-title :is(.task-checklist-indicator,.calendar-event-checklist-next){opacity:.72}
 .task-checklist-indicator svg{display:block;width:var(--size-12px);height:var(--size-12px);translate:0 var(--size-1px)}
 .task-checklist-indicator>.task-checklist-indicator__count{white-space:nowrap}

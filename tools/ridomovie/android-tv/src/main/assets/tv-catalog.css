@@ -4,13 +4,12 @@
 }
 :root[data-rido-tv-loading] { background: var(--tv-bg) !important; }
 :root[data-rido-tv-loading] > body { opacity: 0 !important; pointer-events: none !important; }
-:root[data-rido-tv-tab-opening] > .rido-tv-layout > :is(.rido-tv-main, .rido-tv-top-bar),
+:root[data-rido-tv-tab-opening] .rido-tv-layout :is(.rido-tv-main, .rido-tv-top-bar),
 :root[data-rido-tv-tab-opening] > .rido-tv-layout.rido-tv-main > :not(.rido-tv-rail) {
-    opacity: 0 !important;
-    visibility: hidden !important;
     pointer-events: none !important;
 }
 .rido-tv-loading-rail { pointer-events: none; }
+.rido-tv-loading-rail[data-rido-tv-interactive] > .rido-tv-rail { pointer-events: auto; }
 .rido-tv-layout :is([data-rido-tv-hide-cam], [data-rido-tv-hide-rating]) { display: none !important; }
 
 :root:has(> .rido-tv-layout) {
@@ -132,7 +131,7 @@ body.rido-tv-layout:has(> .rido-tv-top-bar) {
     text-decoration: none;
 }
 
-:where(:root:not([data-rido-tv-tab-opening], :has(.rido-tv-search-dialog[open]))) .rido-tv-rail .rido-tv-rail-item[aria-current="page"],
+:where(:root:not(:has(.rido-tv-search-dialog[open]))) .rido-tv-rail .rido-tv-rail-item[aria-current="page"],
 :root:has(.rido-tv-search-dialog[open]) .rido-tv-rail .rido-tv-rail-item[data-rido-tv-nav="search"],
 .rido-tv-rail .rido-tv-rail-item[data-rido-tv-tab-opening] {
     background: var(--tv-rail-surface);
@@ -140,9 +139,8 @@ body.rido-tv-layout:has(> .rido-tv-top-bar) {
     color: var(--tv-text);
 }
 
-:where(:root:not([data-rido-tv-tab-opening], :has(.rido-tv-search-dialog[open]))) .rido-tv-rail .rido-tv-rail-item[aria-current="page"]::before,
-:root:has(.rido-tv-search-dialog[open]) .rido-tv-rail .rido-tv-rail-item[data-rido-tv-nav="search"]::before,
-.rido-tv-rail .rido-tv-rail-item[data-rido-tv-tab-opening]::before {
+:where(:root:not(:has(.rido-tv-search-dialog[open]))) .rido-tv-rail .rido-tv-rail-item[aria-current="page"]::before,
+:root:has(.rido-tv-search-dialog[open]) .rido-tv-rail .rido-tv-rail-item[data-rido-tv-nav="search"]::before {
     position: absolute;
     inset: 28% auto 28% 0;
     width: 2px;

@@ -469,7 +469,7 @@ test('leaving the sidebar, losing the window, or changing the target cancels aut
     assert.deepEqual(opened, []);
 });
 
-test('the outgoing artwork is covered on activation and restored when the browser returns to the page', () => {
+test('the outgoing sidebar marks the pending tab and clears the marker on browser back', () => {
     const { window, movies, favorites, emit, attributes } = sidebarNavigation();
     const opening = 'data-rido-tv-tab-opening';
     emit('focusin', movies);
@@ -533,15 +533,25 @@ function fakeElement(tag) {
         get firstElementChild() { return this.children[0]; },
         get src() { return attributes.get('src'); },
         set src(value) { attributes.set('src', value); },
-        getAttribute(name) { return attributes.get(name); },
+        getAttribute(name) { return attributes.get(name) ?? null; },
         hasAttribute(name) { return attributes.has(name); },
         setAttribute(name, value) { attributes.set(name, value); },
         removeAttribute(name) { attributes.delete(name); },
         toggleAttribute(name, force) { force ? attributes.set(name, '') : attributes.delete(name); },
         matches(selector) { return selector === 'a[href]' && this.tag === 'a' && !!this.href; },
         closest() { return null; },
-        querySelector() { return null; },
-        querySelectorAll() { return []; },
+        addEventListener() {},
+        contains(node) { return this.children.includes(node); },
+        focus() {},
+        scrollIntoView() {},
+        querySelector(selector) {
+            if (selector === '[aria-current="page"]') return this.children.find(child => child.getAttribute('aria-current') === 'page');
+            if (selector === '[data-rido-tv-nav="search"]') return this.children.find(child => child.dataset.ridoTvNav === 'search');
+            return null;
+        },
+        querySelectorAll(selector) {
+            return selector === 'a[data-rido-tv-nav]' ? this.children.filter(child => child.tag === 'a' && child.dataset.ridoTvNav) : [];
+        },
         append(...nodes) { this.children.push(...nodes); },
         remove() { this.removed = true; }
     };
@@ -1340,7 +1350,7 @@ test('the TV stylesheet covers the document before DOMContentLoaded and releases
     assert.equal(documentElement.hasAttribute('data-rido-tv-loading'), false);
 });
 
-test('the loading document shows the destination sidebar without taking focus from the live rail', () => {
+test('the loading document exposes Home when Movies or TV Shows is still loading', () => {
     const href = 'https://ridomovie.to/tv-series-rd1';
     const storage = new Map([['rido_tv_sidebar_focus', JSON.stringify({ href, time: Date.now() })]]);
     const { handlers, inserted } = catalogHelpers('/tv-series-rd1', storage);
@@ -1348,13 +1358,41 @@ test('the loading document shows the destination sidebar without taking focus fr
     const [rail] = shell.children;
     const selected = rail.children.find(link => link.getAttribute('aria-current') === 'page');
     assert.equal(selected.dataset.ridoTvNav, 'series');
-    assert.equal(shell.getAttribute('aria-hidden'), 'true');
-    assert.equal(shell.inert, true);
+    assert.equal(shell.getAttribute('aria-hidden'), null);
+    assert.equal(shell.inert, undefined);
+    assert.equal(shell.dataset.ridoTvInteractive, '');
+    assert.ok(rail.children.some(link => link.dataset.ridoTvNav === 'home'));
+    assert.equal(rail.querySelector('[data-rido-tv-nav="search"]').disabled, true);
     assert.equal(shell.dataset.ridoTvShowFocus, '');
     assert.ok(storage.has('rido_tv_sidebar_focus'));
     handlers.get('DOMContentLoaded')();
     assert.equal(shell.removed, true);
     assert.equal(catalogHelpers('/movie/example').inserted.length, 1);
+});
+
+test('the Movies sidebar keeps the loading focus when the catalog is ready', () => {
+    const { inserted, body, env, documentEvents } = homeStartupFixture('/movies-rd1');
+    const shell = inserted.find(element => element.dataset.testSkedpal === 'rido-tv-loading-rail');
+    const [loading] = shell.children;
+    const home = loading.children.find(link => link.dataset.ridoTvNav === 'home');
+    home.focus = () => { env.activeElement = home; };
+    env.activeElement = home;
+    const prepend = body.prepend.bind(body);
+    body.prepend = node => {
+        prepend(node);
+        if (node === loading) env.activeElement = body;
+    };
+    documentEvents.dispatchEvent(new Event('DOMContentLoaded'));
+    assert.equal(body.children.find(node => node.dataset.testSkedpal === 'rido-tv-rail'), loading);
+    assert.equal(env.activeElement, home);
+    assert.equal(shell.removed, true);
+});
+
+test('mounting one catalog leaves the focus intent for a newer navigation available', () => {
+    const { home, shows, restoreAt } = sidebarNavigation();
+    shows.click();
+    assert.equal(restoreAt(home.href), false);
+    assert.equal(restoreAt(shows.href), true);
 });
 
 test('genre and year routes retain their Movies or TV Shows navigation context', () => {

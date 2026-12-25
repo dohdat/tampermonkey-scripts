@@ -1591,6 +1591,8 @@ describe("app shell layout", () => {
 
   it("aligns checklist glyphs and counts and confines the task link underline to its text", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
+    const taskTitle = ':where([data-test-skedpal="tasks-view"]) .task-title-main .task-title-text';
+    assert.ok(css.includes(`${taskTitle}>.task-checklist-indicator{translate:0 var(--size-1px)}`));
     assert.match(css, /\.task-checklist-indicator svg\{[^}]*translate:0 var\(--size-1px\)\}/u);
     const count = ".task-checklist-indicator>.task-checklist-indicator__count";
     assert.ok(css.includes(`${count}{white-space:nowrap}`));

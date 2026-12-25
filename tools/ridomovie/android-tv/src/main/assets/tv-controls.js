@@ -450,6 +450,7 @@ function installTvIntroBridge(bridge) {
     const seekCommitMs = 300;
     const controlsVisibleMs = 3000;
     const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid';
+    const loadingSidebar = '.rido-tv-loading-rail[data-rido-tv-interactive] > .rido-tv-rail';
     const discoverRefresh = '.rido-tv-discover-refresh';
     const homeFavoritesShelf = '.rido-tv-main[data-rido-tv-page="home"] #tm-favorites';
     const savedShelves = ':is(#tm-history, #tm-favorites)';
@@ -794,14 +795,16 @@ function installTvIntroBridge(bridge) {
         return rail?.querySelector('[aria-current="page"]') || rail?.querySelector('a[href]');
     }
 
+    function sidebarNeighbor(rail, active, step) {
+        const tabs = [...rail.querySelectorAll('[data-rido-tv-nav]')].filter(item => !item.disabled);
+        return tabs[tabs.indexOf(active) + step] || active;
+    }
+
     function catalogNeighbor(active, [step, vertical]) {
         const rail = document.querySelector('.rido-tv-rail');
         if (!rail) return null;
         if (rail.contains(active)) {
-            if (vertical) {
-                const items = [...rail.querySelectorAll('[data-rido-tv-nav]')];
-                return items[items.indexOf(active) + vertical] || active;
-            }
+            if (vertical) return sidebarNeighbor(rail, active, vertical);
             if (step < 0) return active;
             const main = document.querySelector('.rido-tv-main');
             if (catalogFocus?.isConnected && visibleBounds(catalogFocus)) return catalogFocus;
@@ -988,7 +991,21 @@ function installTvIntroBridge(bridge) {
 
     function onRemoteKey(event) {
         if (!event.isTrusted || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
-        if (document.documentElement?.hasAttribute('data-rido-tv-loading')) return;
+        const root = document.documentElement;
+        const loading = root?.hasAttribute('data-rido-tv-loading');
+        if (loading || root?.hasAttribute('data-rido-tv-tab-opening')) {
+            const rail = document.querySelector(loading ? loadingSidebar : '.rido-tv-rail');
+            const direction = directions[event.key];
+            if (!rail || (!direction && event.key !== 'Enter')) return;
+            const focused = document.activeElement;
+            const tab = focused && rail.contains(focused) ? focused : currentRailTab(rail);
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (!tab) return;
+            if (direction?.[1]) focusControl(sidebarNeighbor(rail, tab, direction[1]), false);
+            else if (event.key === 'Enter' && !event.repeat) activate(tab);
+            return;
+        }
         const active = document.activeElement?.closest(focusable);
         if (!embedded && event.key === 'Enter' && active?.matches?.(discoverRefresh)) {
             event.preventDefault();

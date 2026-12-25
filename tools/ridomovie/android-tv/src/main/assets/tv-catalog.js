@@ -15,6 +15,7 @@
     const home = route === 'home';
     const channelListing = route === 'channels' && /^\/channels\/[^/]+/i.test(location.pathname);
     const browsableCatalog = route === 'movies' || route === 'series' || route === 'channels';
+    const interactiveLoadingRail = route === 'movies' || route === 'series';
     const homeFeed = ':is(.highlights-section, .movies-section, .episodes-section, .catalog-grid)';
     const detail = route === 'detail';
     const lifecycle = new AbortController();
@@ -399,16 +400,24 @@
 
     function buildRail(main) {
         searchSource = main.querySelector('.menu-search:has(#menuSearchInput)');
-        const nav = makeRail(Boolean(searchSource));
+        const nav = rail || makeRail(Boolean(searchSource));
         searchTrigger = nav.querySelector('[data-rido-tv-nav="search"]');
-        if (searchTrigger) {
+        if (searchTrigger && searchSource) {
             searchTrigger.type = 'button';
+            searchTrigger.disabled = false;
             searchTrigger.setAttribute('aria-haspopup', 'dialog');
             searchTrigger.addEventListener('click', openSearch, events);
+        } else if (searchTrigger) {
+            searchTrigger.remove();
+            searchTrigger = null;
         }
+        if (!rail) bindSidebar(nav);
+        return nav;
+    }
+
+    function bindSidebar(nav) {
         const tabLinks = new Map([...nav.querySelectorAll('a[data-rido-tv-nav]')].map(link => [link, link.href]));
         installTvSidebarNavigation(nav, tabLinks, events);
-        return nav;
     }
 
     function openSearch() {
@@ -715,12 +724,23 @@
         if (!navigation.some(([tab]) => tab === route)) return;
         loadingRail = create('div', 'loading-rail');
         loadingRail.classList.add('rido-tv-layout');
-        loadingRail.inert = true;
-        loadingRail.setAttribute('aria-hidden', 'true');
         if (hasTvSidebarFocusIntent()) loadingRail.dataset.ridoTvShowFocus = '';
         const nav = makeRail(true);
+        if (interactiveLoadingRail) {
+            loadingRail.dataset.ridoTvInteractive = '';
+            const search = nav.querySelector('[data-rido-tv-nav="search"]');
+            if (search) search.disabled = true;
+            rail = nav;
+            bindSidebar(nav);
+        } else {
+            loadingRail.inert = true;
+            loadingRail.setAttribute('aria-hidden', 'true');
+        }
         loadingRail.append(nav);
         root.append(loadingRail);
+        if (interactiveLoadingRail && hasTvSidebarFocusIntent()) {
+            nav.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+        }
     }
 
     function mountParsedCatalog() {
@@ -749,6 +769,8 @@
                 snapshots.render(main, saved);
             }
             startTheme();
+            const active = document.activeElement;
+            const loadingFocus = rail?.contains(active) ? active : null;
             rail = buildRail(main);
             body.prepend(rail);
             body.classList.add('rido-tv-layout');
@@ -766,7 +788,10 @@
             if (detail) mountWatchPage(main);
             buildCatalogBar(main);
             document.addEventListener('focusin', onBrowseFocus, events);
-            if (!restoreTvSidebarFocus(rail, events) && !snapshots.restoreContinuation(main, liveCatalogPath)) {
+            if (loadingFocus && rail.contains(loadingFocus)) {
+                const restored = loadingFocus.getAttribute('aria-current') === 'page' && restoreTvSidebarFocus(rail, events);
+                if (!restored && loadingFocus !== document.activeElement) loadingFocus.focus({ preventScroll: true });
+            } else if (!restoreTvSidebarFocus(rail, events) && !snapshots.restoreContinuation(main, liveCatalogPath)) {
                 initialPageFocus = setPageFocus(main);
             }
             main.dataset.ridoTvReady = '';

@@ -399,8 +399,13 @@ public final class MainActivity extends Activity {
             return;
         }
         String page = pageLoading ? activePageUrl : browser.getUrl();
-        if (catalogTransition.isLoading() && WebPolicy.catalogTab(page) == WebPolicy.CatalogTab.HOME) {
+        WebPolicy.CatalogTab tab = WebPolicy.catalogTab(page);
+        if (catalogTransition.isLoading() && tab == WebPolicy.CatalogTab.HOME) {
             confirmExit();
+            return;
+        }
+        if (catalogTransition.isLoading() && (tab == WebPolicy.CatalogTab.MOVIES || tab == WebPolicy.CatalogTab.SERIES)) {
+            backFromPage(page);
             return;
         }
         checkingBack = true;

@@ -4,7 +4,7 @@ RidoMovie opens a TV layout with a side rail and browsable title rows. It bundle
 
 The app blocks pop-ups, off-site page navigations, and requests to known ad hosts. Stream and image hosts can vary by server. The app sends IMDb IDs and episode numbers to IntroDB for community skip timings.
 
-Movies and TV Shows have a Discover grid for titles from the US, South Korea, China, and the UK rated above 7.0. Reopening either tab advances through a shuffled rotation of year filters, including Pre-2006, and reshuffles the posters. Discover loads more rows as you browse near the bottom of the grid, up to 50 titles. The TV downloads the [IMDb ratings dataset](https://developer.imdb.com/non-commercial-datasets/) on demand and keeps a local copy for individual, personal non-commercial use. Rido supplies the titles and artwork.
+Movies and TV Shows have a Discover grid for titles from the US, South Korea, China, the UK, and Japan rated above 7.0. Posters show the Rido country filters that matched each title. Each tab reuses its saved Discover shelf for one hour. The next visit after the hour advances through the shuffled year filters, including Pre-2006. Use the refresh icon to pick a different year immediately. If a refresh fails, the previous shelf stays visible. Discover loads more rows as you browse near the bottom of the grid, up to 50 titles. The TV downloads the [IMDb ratings dataset](https://developer.imdb.com/non-commercial-datasets/) on demand and keeps a local copy for individual, personal non-commercial use. Rido supplies the titles, artwork, and fallback scores.
 
 Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 

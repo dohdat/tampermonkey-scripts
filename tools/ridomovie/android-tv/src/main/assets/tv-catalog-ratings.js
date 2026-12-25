@@ -1,98 +1,115 @@
-function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
-    const storageKey = 'rido_tv_title_ratings_v2';
+function createTvImdbLookup(bridge) {
+    if (!bridge) return undefined;
+    const timeoutMs = 32_000;
+    let requestId = 0;
+    let previous = Promise.resolve();
+    return (titles, signal) => {
+        const request = previous.then(() => new Promise(resolve => {
+            if (signal.aborted) return resolve(null);
+            const replySignal = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
+            const id = ++requestId;
+            function finish(ratings) {
+                replySignal.removeEventListener('abort', onAbort);
+                if (bridge.onmessage === onReply) bridge.onmessage = null;
+                resolve(ratings);
+            }
+            function onAbort() { finish(null); }
+            function onReply(event) {
+                try {
+                    const response = JSON.parse(event.data);
+                    if (response?.id === id) finish(response.ratings);
+                } catch { /* Ignore unrelated or malformed replies. */ }
+            }
+            replySignal.addEventListener('abort', onAbort, { once: true });
+            bridge.onmessage = onReply;
+            try { bridge.postMessage(JSON.stringify({ id, titles })); }
+            catch { finish(null); }
+        }));
+        previous = request;
+        return request;
+    };
+}
+
+function tvValidRating(score) {
+    return Number.isFinite(score) && score >= 1 && score <= 10;
+}
+
+function tvRidoRating(value) {
+    if (typeof value === 'string') {
+        const match = value.trim().match(/^(?:(?:IMDb|★)\s*)?(\d{1,2}(?:\.\d+)?)\s*(?:\/\s*10)?$/i);
+        value = match ? Number(match[1]) : undefined;
+    }
+    return tvValidRating(value) ? value : undefined;
+}
+
+function tvRidoRatingIn(container) {
+    const badge = container.querySelector('.badge-rating, .highlight-rating, .imdb-score, [itemprop="ratingValue"]');
+    return container.dataset?.ridoTvRating || badge?.getAttribute?.('content') || badge?.textContent;
+}
+
+function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl, lookupImdb }) {
+    const imdbStorageKey = 'rido_tv_verified_imdb_ratings_v1';
     const ratingMaxAgeMs = 24 * 60 * 60 * 1000;
     const minimum = 6;
     const highlightThreshold = 7.5;
     const cacheLimit = 512;
     const maxConcurrent = 2;
+    const maxBatch = 32;
     const responseLimit = 512_000;
     const titlePath = /^\/(?:movie|tv)\/[a-z0-9][a-z0-9-]{0,159}$/i;
-    const scores = new Map();
-    const queued = new Set();
-    const loading = new Map();
-    const failed = new Set();
+    const imdbId = /^tt\d{7,9}$/;
+    const imdbScores = new Map();
+    const ridoScores = new Map();
+    const imdbQueue = new Map();
+    const imdbAttempted = new Map();
     const updates = new Set();
     const playerDialog = '.rido-tv-player-dialog';
     let updateTimer;
-    let dirty = false;
-
-    function parse(value) {
-        if (typeof value === 'string') {
-            const match = value.trim().match(/^(?:(?:IMDb|★)\s*)?(\d{1,2}(?:\.\d+)?)\s*(?:\/\s*10)?$/i);
-            if (!match) return undefined;
-            value = Number(match[1]);
-        }
-        return Number.isFinite(value) && value >= 0 && value <= 10 ? value : undefined;
-    }
+    let imdbTimer;
+    let verifying = false;
+    let imdbStopped = false;
 
     try {
-        const stored = JSON.parse(localStorage.getItem(storageKey));
+        const stored = JSON.parse(localStorage.getItem(imdbStorageKey));
         const now = Date.now();
         if (Array.isArray(stored)) {
             for (const entry of stored.slice(-cacheLimit)) {
                 if (!Array.isArray(entry)) continue;
-                const [key, value, checkedAt] = entry;
-                const score = parse(value);
-                if (titlePath.test(key) && score !== undefined && Number.isSafeInteger(checkedAt) &&
-                    checkedAt <= now && now - checkedAt < ratingMaxAgeMs) scores.set(key, { score, checkedAt });
+                const [key, score, checkedAt] = entry;
+                if (typeof key === 'string' && titlePath.test(key) && tvValidRating(score) && Number.isSafeInteger(checkedAt) &&
+                    checkedAt <= now && now - checkedAt < ratingMaxAgeMs) imdbScores.set(key, { score, checkedAt });
             }
         }
-    } catch { /* The current page can still filter the catalog. */ }
-
-    function remember(key, value) {
-        const score = parse(value);
-        if (!titlePath.test(key) || score === undefined || scores.get(key)?.score === score) return false;
-        scores.delete(key);
-        scores.set(key, { score, checkedAt: Date.now() });
-        if (scores.size > cacheLimit) scores.delete(scores.keys().next().value);
-        dirty = true;
-        return true;
-    }
-
-    function persist() {
-        if (!dirty) return;
-        dirty = false;
-        try {
-            localStorage.setItem(storageKey, JSON.stringify([...scores].map(([key, { score, checkedAt }]) =>
-                [key, score, checkedAt])));
-        }
-        catch { /* The in-memory ratings are still available. */ }
-    }
-
-    function passes(key) {
-        return scores.get(key)?.score >= minimum;
-    }
+    } catch { /* Verified scores can still be loaded for this page. */ }
 
     function belowMinimum(key) {
-        return scores.get(key)?.score < minimum;
+        return verifiedScore(key) < minimum;
     }
 
-    function showBadge(container, key, before) {
-        showScoreBadge(container, scores.get(key)?.score, before);
+    function verifiedScore(key) {
+        return imdbScores.get(key)?.score;
     }
 
-    function showScoreBadge(container, score, before) {
+    function showBadge(container, key, fallback) {
+        showScoreBadge(container, verifiedScore(key) ?? ridoScores.get(key) ?? tvRidoRating(fallback));
+    }
+
+    function showScoreBadge(container, score) {
         if (!container) return;
         const existing = container.querySelector(':scope > .rido-tv-imdb-badge');
-        if (score === undefined) {
+        if (!tvValidRating(score)) {
             existing?.remove();
             return;
         }
         const displayScore = score.toFixed(1);
-        const label = 'IMDb ' + displayScore;
+        const label = '★ ' + displayScore;
         const badge = existing || create('span', 'imdb-badge', label);
         if (badge.textContent !== label) badge.textContent = label;
         badge.toggleAttribute('data-rido-tv-imdb-highlight', Number(displayScore) > highlightThreshold);
-        if (existing) return;
-        if (before) before.before(badge);
-        else container.append(badge);
+        if (!existing) container.append(badge);
     }
 
-    function pending(key) {
-        return !scores.has(key) && !failed.has(key) && (queued.has(key) || loading.has(key));
-    }
-
-    function rememberPage(data, fallbackType) {
+    function verifyPage(data, fallbackType) {
         const items = data?.movies || data?.series || data?.items || data?.data;
         if (!Array.isArray(items)) return;
         for (const item of items.slice(0, cacheLimit)) {
@@ -100,9 +117,10 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
             const slug = item?.slug || item?.current_slug;
             if (!item || !['movie', 'tv'].includes(type) || typeof slug !== 'string') continue;
             const key = item.url ? safeSiteUrl(item.url)?.pathname : '/' + type + '/' + slug;
-            remember(key, item.vote_average);
+            if (!key?.startsWith('/' + type + '/')) continue;
+            rememberRido(key, item.vote_average);
+            if (validImdbId(item.imdb_id)) verify(key, item.imdb_id);
         }
-        persist();
     }
 
     function observeLoadMore() {
@@ -123,11 +141,11 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
             if (!isCatalog) return request;
             return request.then(response => {
                 if (!response.ok) return response;
-                // The site's AJAX card renderer omits the rating badge. Read the scores before it inserts the cards.
+                // Retain rating data before the site inserts its cards.
                 const read = response.json;
                 response.json = async function readCatalogPage() {
                     const data = await read.call(this);
-                    rememberPage(data, config.contentType);
+                    verifyPage(data, config.contentType);
                     return data;
                 };
                 return response;
@@ -139,21 +157,6 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
         }, { once: true });
     }
 
-    function detailRating(page, key) {
-        const score = parse(page.querySelector('main .imdb-score, main [itemprop="ratingValue"]')?.textContent);
-        if (score !== undefined) return score;
-        const type = key.startsWith('/movie/') ? 'Movie' : 'TVSeries';
-        for (const script of page.querySelectorAll('script[type="application/ld+json"]')) {
-            try {
-                const info = JSON.parse(script.textContent);
-                if (info?.['@type'] === type) {
-                    const aggregate = parse(info.aggregateRating?.ratingValue);
-                    if (aggregate !== undefined) return aggregate;
-                }
-            } catch { /* Ignore malformed site metadata. */ }
-        }
-    }
-
     function flushUpdates() {
         updateTimer = undefined;
         const keys = [...updates];
@@ -161,67 +164,123 @@ function createTvCatalogRatings({ create, events, onUpdate, safeSiteUrl }) {
         onUpdate(keys);
     }
 
-    async function fetchRating(key, request) {
-        let settled = false;
+    function notifyUpdate(key) {
+        updates.add(key);
+        updateTimer ??= setTimeout(flushUpdates, 32);
+    }
+
+    function rememberRido(key, value) {
+        const score = tvRidoRating(value);
+        if (events.signal.aborted || !titlePath.test(key) || score === undefined || ridoScores.get(key) === score) return;
+        ridoScores.delete(key);
+        ridoScores.set(key, score);
+        if (ridoScores.size > cacheLimit) ridoScores.delete(ridoScores.keys().next().value);
+        if (!imdbScores.has(key)) notifyUpdate(key);
+    }
+
+    function rememberVerified(entries) {
+        let changed = false;
+        for (const [key, score] of entries) {
+            if (!titlePath.test(key) || !tvValidRating(score)) continue;
+            imdbQueue.delete(key);
+            if (imdbScores.get(key)?.score === score) continue;
+            imdbScores.delete(key);
+            imdbScores.set(key, { score, checkedAt: Date.now() });
+            if (imdbScores.size > cacheLimit) imdbScores.delete(imdbScores.keys().next().value);
+            changed = true;
+            notifyUpdate(key);
+        }
+        if (changed) {
+            try { localStorage.setItem(imdbStorageKey, JSON.stringify([...imdbScores].map(([key, { score, checkedAt }]) =>
+                [key, score, checkedAt]))); }
+            catch { /* The in-memory ratings are still available. */ }
+        }
+    }
+
+    async function findImdbId(key) {
+        const [type, slug] = key.slice(1).split('/');
+        const query = slug.replace(/-rd\d+$/i, '').replace(/-\d{4}$/i, '').replace(/-watch-online$/i, '').replace(/-/g, ' ');
+        if (query.length < 2) return;
+        const signal = AbortSignal.any([events.signal, AbortSignal.timeout(5000)]);
+        const parameters = new URLSearchParams({ q: query, lang: 'en', limit: '8' });
         try {
-            const signal = AbortSignal.any([events.signal, request.signal, AbortSignal.timeout(8500)]);
-            const response = await fetch(key, { signal, redirect: 'error' });
-            if (!response.ok) throw new Error('Title rating unavailable');
-            const html = await response.text();
-            if (signal.aborted) throw signal.reason;
-            if (html.length > responseLimit) throw new Error('Title rating page is too large');
-            const page = new DOMParser().parseFromString(html, 'text/html');
-            if (!scores.has(key) && !remember(key, detailRating(page, key))) failed.add(key);
-            settled = true;
-        } catch {
-            if (!request.signal.aborted && !events.signal.aborted) {
-                failed.add(key);
-                settled = true;
+            const response = await fetch('/api/search?' + parameters, { signal, redirect: 'error' });
+            if (response.status === 429 || response.headers?.get('cf-mitigated') === 'challenge') {
+                imdbStopped = true;
+                for (const [path, id] of imdbQueue) if (!id) imdbQueue.delete(path);
             }
+            if (!response.ok) return;
+            const text = await response.text();
+            if (text.length > responseLimit) return;
+            const data = JSON.parse(text).data;
+            if (!Array.isArray(data)) return;
+            const matches = data.slice(0, 8).filter(item => item?.type === type &&
+                [item.slug, item.slug_en].some(alias => typeof alias === 'string' && alias.toLowerCase() === slug.toLowerCase()));
+            const verified = matches.find(item => validImdbId(item.imdb_id));
+            rememberRido(key, (verified || matches[0])?.vote_average);
+            return verified?.imdb_id;
+        } catch { /* The title remains available without a badge. */ }
+    }
+
+    function validImdbId(id) {
+        return typeof id === 'string' && imdbId.test(id) && Number(id.slice(2)) <= 134217727;
+    }
+
+    async function verifyQueued() {
+        imdbTimer = undefined;
+        if (!canVerify() || verifying || !imdbQueue.size) return;
+        verifying = true;
+        const pending = [];
+        let searches = 0;
+        for (const [key, id] of imdbQueue) {
+            if (!id && searches >= maxConcurrent) continue;
+            if (!id) searches++;
+            pending.push([key, id]);
+            if (pending.length >= maxBatch) break;
+        }
+        for (const [key] of pending) {
+            imdbAttempted.set(key, imdbQueue.get(key));
+            imdbQueue.delete(key);
+        }
+        try {
+            const entries = await Promise.all(pending.map(async ([key, id]) => [key, id || await findImdbId(key)]));
+            const ids = [...new Set(entries.map(([, id]) => id).filter(Boolean))];
+            if (!ids.length || events.signal.aborted) return;
+            const ratings = await lookupImdb(ids, events.signal);
+            if (!ratings || events.signal.aborted) return;
+            rememberVerified(entries.map(([key, id]) => [key, id && ratings[id]]));
         } finally {
-            loading.delete(key);
-            if (request.signal.aborted && !events.signal.aborted) queued.add(key);
-            if (settled && !events.signal.aborted) {
-                updates.add(key);
-                updateTimer ??= setTimeout(flushUpdates, 32);
-            }
-            pump();
+            verifying = false;
+            queueVerification();
         }
     }
 
-    function pump() {
-        if (!queued.size || events.signal.aborted || document.hidden || document.querySelector(playerDialog + '[open]')) return;
-        while (loading.size < maxConcurrent && queued.size) {
-            const key = queued.values().next().value;
-            queued.delete(key);
-            if (scores.has(key)) continue;
-            const request = new AbortController();
-            loading.set(key, request);
-            fetchRating(key, request);
-        }
+    function canVerify() {
+        return !events.signal.aborted && !document.hidden && !document.querySelector(playerDialog + '[open]');
     }
 
-    function lookup(key) {
-        if (!titlePath.test(key) || scores.has(key) || loading.has(key) || failed.has(key)) return;
-        queued.add(key);
-        pump();
+    function queueVerification() {
+        if (imdbQueue.size && !verifying && imdbTimer === undefined && canVerify()) imdbTimer = setTimeout(verifyQueued, 32);
     }
 
-    function pause() {
-        for (const request of loading.values()) request.abort();
+    function verify(key, id) {
+        if (!lookupImdb || !titlePath.test(key) || imdbScores.has(key)) return;
+        if (validImdbId(id) && imdbAttempted.get(key) !== id) imdbQueue.set(key, id);
+        else if (!imdbQueue.has(key) && !imdbAttempted.has(key) && !imdbStopped) imdbQueue.set(key, undefined);
+        queueVerification();
     }
 
     function onPlayerClose(event) {
-        if (event.target.matches?.(playerDialog)) pump();
+        if (event.target.matches?.(playerDialog)) queueVerification();
     }
 
-    window.addEventListener('rido-tv-playback-opening', pause, events);
-    window.addEventListener('pagehide', pause, events);
     document.addEventListener('close', onPlayerClose, { ...events, capture: true });
-    document.addEventListener('visibilitychange', pump, events);
+    document.addEventListener('visibilitychange', queueVerification, events);
     events.signal.addEventListener('abort', function cancelRatingUpdates() {
         clearTimeout(updateTimer);
+        clearTimeout(imdbTimer);
+        imdbQueue.clear();
         updates.clear();
     }, { once: true });
-    return { belowMinimum, detailRating, lookup, observeLoadMore, passes, pending, persist, remember, showBadge, showScoreBadge };
+    return { belowMinimum, observeLoadMore, rememberRido, rememberVerified, showBadge, showScoreBadge, verifiedScore, verify };
 }

@@ -65,6 +65,11 @@ final class WebPolicy {
                 && catalogTab(url) != null && httpsHost(url).equals(httpsHost(sourceOrigin));
     }
 
+    static boolean acceptsRatingLookup(String url, String sourceOrigin, boolean mainFrame) {
+        return mainFrame && url != null && url.length() <= 2048 && allowsPage(url, true)
+                && httpsHost(url).equals(httpsHost(sourceOrigin));
+    }
+
     static boolean sameDocument(String first, String second) {
         return first != null && second != null && withoutFragment(first).equals(withoutFragment(second));
     }

@@ -97,20 +97,19 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         pumpArtwork();
     }
 
-    function featuredItem(href, source, title, rating) {
+    function featuredItem(href, source, title) {
         const url = safeSiteUrl(href);
         const art = safeSiteUrl(source);
         if (!url || !art || typeof title !== 'string' || !title || !/^\/(?:movie|tv)\//i.test(url.pathname) ||
             !art.pathname.startsWith('/uploads/')) return null;
-        return { url, art, title: title.slice(0, 150), rating: typeof rating === 'string' ? rating.slice(0, 12) : '' };
+        return { url, art, title: title.slice(0, 150) };
     }
 
     function featuredTitle(card) {
         const link = card.querySelector(titleLinks);
         const image = card.querySelector('img');
         return featuredItem(link?.getAttribute('href'), image?.getAttribute('data-src') || image?.getAttribute('src'),
-            card.querySelector('.highlight-title')?.textContent.trim() || image?.alt.trim(),
-            card.querySelector('.highlight-rating')?.textContent.replace(/IMDb/i, '').trim());
+            card.querySelector('.highlight-title')?.textContent.trim() || image?.alt.trim());
     }
 
     function featuredTitles(root) {
@@ -125,7 +124,6 @@ function createTvCatalogArt({ safeSiteUrl, create, titleLinks, events }) {
         for (const item of items) {
             const link = create('a', 'feature-card');
             link.href = item.url.href;
-            link.dataset.ridoTvRating = item.rating;
             const image = create('img', 'art');
             image.alt = '';
             image.width = 320;

@@ -36,8 +36,8 @@ import javax.net.ssl.HttpsURLConnection;
 final class DiscoverRatingsBridge implements WebViewCompat.WebMessageListener, AutoCloseable {
     static final String NAME = "ridoTvDiscoverRatings";
     private static final String DATASET = "https://datasets.imdbws.com/title.ratings.tsv.gz";
-    private static final int MAX_IDS = 128; // Four Rido country pages of up to 32 titles each.
-    private static final int MAX_REQUEST_CHARS = 2_048;
+    private static final int MAX_IDS = 160; // Five Rido country pages of up to 32 titles each.
+    private static final int MAX_REQUEST_CHARS = 2_560;
     private static final int MAX_DATASET_BYTES = 20 * 1024 * 1024;
     private static final long FRESH_FOR_MS = TimeUnit.DAYS.toMillis(1);
     private static final long KEEP_FOR_MS = TimeUnit.DAYS.toMillis(7);
@@ -65,9 +65,7 @@ final class DiscoverRatingsBridge implements WebViewCompat.WebMessageListener, A
     public void onPostMessage(WebView view, WebMessageCompat message, Uri origin,
                               boolean isMainFrame, JavaScriptReplyProxy reply) {
         String page = view.getUrl();
-        WebPolicy.CatalogTab tab = WebPolicy.catalogTab(page);
-        if (closed || (tab != WebPolicy.CatalogTab.MOVIES && tab != WebPolicy.CatalogTab.SERIES)
-                || !WebPolicy.acceptsCatalogReady(page, page, origin.toString(), isMainFrame)
+        if (closed || !WebPolicy.acceptsRatingLookup(page, origin.toString(), isMainFrame)
                 || message.getType() != WebMessageCompat.TYPE_STRING) return;
         String raw = message.getData();
         if (raw == null || raw.length() > MAX_REQUEST_CHARS) return;

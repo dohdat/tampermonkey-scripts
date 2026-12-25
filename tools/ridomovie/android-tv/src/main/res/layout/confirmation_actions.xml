@@ -17,6 +17,17 @@
         android:nextFocusRight="@+id/confirmation_accept" />
 
     <Button
+        android:id="@+id/confirmation_played"
+        style="@style/RidoConfirmationButton"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_marginStart="12dp"
+        android:nextFocusLeft="@id/confirmation_cancel"
+        android:nextFocusRight="@id/confirmation_accept"
+        android:text="@string/mark_title_played"
+        android:visibility="gone" />
+
+    <Button
         android:id="@id/confirmation_accept"
         style="@style/RidoConfirmationButton"
         android:layout_width="wrap_content"

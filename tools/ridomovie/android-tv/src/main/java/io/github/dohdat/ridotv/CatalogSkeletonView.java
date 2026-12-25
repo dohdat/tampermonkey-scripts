@@ -80,12 +80,7 @@ public final class CatalogSkeletonView extends View {
     private void setLabels() {
         Context context = getContext();
         heading = context.getString(titleFor(tab));
-        firstSection = context.getString(switch (tab) {
-            case HOME -> R.string.catalog_continue_watching;
-            case MOVIES -> R.string.catalog_featured;
-            case SERIES -> R.string.catalog_latest_episodes;
-            case CHANNELS -> R.string.catalog_channels;
-        });
+        firstSection = context.getString(firstSectionFor(tab));
         secondSection = switch (tab) {
             case HOME -> context.getString(R.string.catalog_favorites);
             case MOVIES -> context.getString(R.string.catalog_latest_movies);
@@ -94,10 +89,18 @@ public final class CatalogSkeletonView extends View {
         };
     }
 
-    static CardShape cardShape(WebPolicy.CatalogTab tab, int row) {
+    static int firstSectionFor(WebPolicy.CatalogTab tab) {
+        return switch (tab) {
+            case HOME -> R.string.catalog_continue_watching;
+            case MOVIES, SERIES -> R.string.catalog_discover;
+            case CHANNELS -> R.string.catalog_channels;
+        };
+    }
+
+    static CardShape cardShape(WebPolicy.CatalogTab tab) {
         return switch (tab) {
             case HOME -> CardShape.LANDSCAPE;
-            case MOVIES, SERIES -> row == 0 ? CardShape.LANDSCAPE : CardShape.PORTRAIT;
+            case MOVIES, SERIES -> CardShape.PORTRAIT;
             case CHANNELS -> CardShape.CHANNEL;
         };
     }
@@ -113,7 +116,7 @@ public final class CatalogSkeletonView extends View {
         if (right <= left) return;
 
         float header = clamp(height * .11f, dp(58), dp(78));
-        if (sidebarPlaceholder) drawSidebarPlaceholder(canvas, rail, header, height);
+        if (sidebarPlaceholder) drawSidebarPlaceholder(canvas, rail, height);
         paint.setColor(surfaceColor);
         canvas.drawRect(rail, 0, width, height, paint);
         paint.setColor(detailColor);
@@ -130,36 +133,32 @@ public final class CatalogSkeletonView extends View {
         drawLabel(canvas, firstSection, left, sectionTop);
         float firstCardTop = sectionTop + dp(switch (tab) {
             case HOME -> 49;
-            case MOVIES -> 41;
-            case SERIES -> 46;
+            case MOVIES, SERIES -> 41;
             case CHANNELS -> 56;
         });
-        float bottom = drawCards(canvas, cardShape(tab, 0), left, right, firstCardTop, tab == WebPolicy.CatalogTab.MOVIES);
+        CardShape shape = cardShape(tab);
+        float bottom = drawCards(canvas, shape, left, right, firstCardTop);
         if (tab == WebPolicy.CatalogTab.CHANNELS) {
-            drawCards(canvas, cardShape(tab, 1), left, right, bottom + dp(22), false);
+            drawCards(canvas, shape, left, right, bottom + dp(22));
             return;
         }
         float nextSectionTop = bottom + dp(switch (tab) {
             case HOME -> 86;
-            case MOVIES -> 36;
-            case SERIES -> 138;
+            case MOVIES, SERIES -> 36;
             case CHANNELS -> 0;
         });
         if (nextSectionTop >= height) return;
         drawLabel(canvas, secondSection, left, nextSectionTop);
-        drawCards(canvas, cardShape(tab, 1), left, right,
-                nextSectionTop + dp(tab == WebPolicy.CatalogTab.SERIES ? 41 : 49), false);
+        drawCards(canvas, shape, left, right, nextSectionTop + dp(49));
     }
 
-    private void drawSidebarPlaceholder(Canvas canvas, float rail, float header, float height) {
+    private void drawSidebarPlaceholder(Canvas canvas, float rail, float height) {
         paint.setColor(sidebarColor);
         canvas.drawRect(0, 0, rail, height, paint);
         paint.setColor(detailColor);
         canvas.drawRect(rail - dp(1), 0, rail, height, paint);
-        block(canvas, dp(19), (header - dp(15)) / 2, dp(56), dp(15), detailColor);
-
         float rowHeight = clamp(height * .08f, dp(38), dp(54));
-        float center = header + dp(13) + rowHeight / 2;
+        float center = clamp(height * .02f, dp(10), dp(18)) + rowHeight / 2;
         for (int row = 0; row < 5; row++) {
             block(canvas, dp(19), center - dp(9), dp(18), dp(18), detailColor);
             block(canvas, dp(46), center - dp(5), rail * .37f, dp(10), detailColor);
@@ -173,7 +172,7 @@ public final class CatalogSkeletonView extends View {
         canvas.drawText(label, x, top - paint.ascent(), paint);
     }
 
-    private float drawCards(Canvas canvas, CardShape shape, float left, float right, float top, boolean overArtwork) {
+    private float drawCards(Canvas canvas, CardShape shape, float left, float right, float top) {
         float available = right - left;
         float gap = dp(CARD_GAP_DP);
         float cardWidth = Math.min(available, clamp(getWidth() * shape.widthRatio,
@@ -192,11 +191,9 @@ public final class CatalogSkeletonView extends View {
             if (shape == CardShape.CHANNEL) {
                 block(canvas, x + cardWidth * .22f, top + cardHeight * .34f, cardWidth * .56f, dp(28), detailColor);
                 block(canvas, x + cardWidth * .32f, top + cardHeight * .65f, cardWidth * .36f, dp(8), detailColor);
-            } else {
-                float labelX = overArtwork ? x + dp(12) : x;
-                float labelTop = bottom + dp(overArtwork ? -38 : 12);
-                block(canvas, labelX, labelTop, cardWidth * .68f, dp(11), detailColor);
-                block(canvas, labelX, labelTop + dp(18), cardWidth * .42f, dp(7), detailColor);
+            } else if (shape == CardShape.LANDSCAPE) {
+                block(canvas, x, bottom + dp(12), cardWidth * .68f, dp(11), detailColor);
+                block(canvas, x, bottom + dp(30), cardWidth * .42f, dp(7), detailColor);
             }
         }
         canvas.restoreToCount(saved);

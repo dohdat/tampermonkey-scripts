@@ -1,5 +1,5 @@
 <resources>
-    <color name="rido_surface">#101115</color>
+    <color name="rido_surface">#090A0D</color>
     <color name="rido_sidebar">#14161B</color>
     <color name="rido_panel">#20232B</color>
     <color name="rido_control_focus">#2C303A</color>

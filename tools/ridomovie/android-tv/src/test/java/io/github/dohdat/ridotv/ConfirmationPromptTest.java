@@ -17,6 +17,12 @@ public class ConfirmationPromptTest {
     }
 
     @Test
+    public void catalogOptionsUseAnOpaquePanelAndFocusTheFavoriteAction() {
+        assertEquals(R.id.confirmation_accept, ConfirmationPrompt.initialFocusFor("title-actions"));
+        assertEquals(R.style.Theme_RidoTv_Confirmation_Opaque, ConfirmationPrompt.themeFor("title-actions"));
+    }
+
+    @Test
     public void addingOrRemovingATitleUsesAnOpaquePanel() {
         assertEquals(R.style.Theme_RidoTv_Confirmation_Opaque, ConfirmationPrompt.themeFor("add"));
         assertEquals(R.style.Theme_RidoTv_Confirmation_Opaque, ConfirmationPrompt.themeFor("remove"));

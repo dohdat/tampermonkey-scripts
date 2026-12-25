@@ -11,6 +11,10 @@
     <string name="remove_saved">Remove</string>
     <string name="remove_saved_from_shelf">Remove from %1$s?</string>
     <string name="remove_saved_confirmation">Remove %1$s from %2$s?</string>
+    <string name="title_options">Title options</string>
+    <string name="mark_title_played">Mark as played</string>
+    <string name="add_title_favorite">Add Favorite</string>
+    <string name="remove_title_favorite">Remove Favorite</string>
     <string name="clear_saved">Clear All</string>
     <string name="clear_saved_confirmation">Clear %1$s?</string>
     <string name="player_time_separator">/</string>
@@ -25,9 +29,8 @@
     <string name="catalog_channels">Channels</string>
     <string name="catalog_continue_watching">Continue Watching</string>
     <string name="catalog_favorites">My Favorites</string>
-    <string name="catalog_featured">Featured</string>
+    <string name="catalog_discover">Discover</string>
     <string name="catalog_latest_movies">Latest Movies</string>
-    <string name="catalog_latest_episodes">Latest Episodes</string>
     <string name="catalog_latest_series">Latest TV Series</string>
     <string name="website_error">RidoMovie couldn’t load the page.</string>
     <string name="home_load_timeout">Home took too long to load.</string>

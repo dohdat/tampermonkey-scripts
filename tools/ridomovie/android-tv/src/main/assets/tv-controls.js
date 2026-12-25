@@ -23,19 +23,26 @@ function installTvConfirmation(bridge, capability) {
     bridge.onmessage = function receiveConfirmation(event) {
         let result;
         try { result = JSON.parse(event.data); } catch { return; }
-        if (!pending || result?.id !== pending.id || typeof result.confirmed !== 'boolean') return;
-        const { resolve } = pending;
+        if (!pending || result?.id !== pending.id) return;
+        const { resolve, options } = pending;
+        const value = options ? result.choice : result.confirmed;
+        if (options ? value !== null && value !== 'favorite' && value !== 'played' : typeof value !== 'boolean') return;
         pending = undefined;
-        resolve(result.confirmed);
+        resolve(value);
     };
-    return (action, shelf, name = '') => new Promise(resolve => {
-        if (pending) { resolve(false); return; }
+    return (action, shelf, name = '', favorite = false) => new Promise(resolve => {
+        const options = action === 'title-actions';
+        const canceled = options ? null : false;
+        if (pending) { resolve(canceled); return; }
         const id = ++nextId;
-        pending = { id, resolve };
-        try { bridge.postMessage(JSON.stringify({ id, capability, action, shelf, name: name.slice(0, 160) })); }
-        catch {
+        pending = { id, resolve, options };
+        try {
+            const request = { id, capability, action, shelf, name: name.slice(0, 160) };
+            if (options) request.favorite = favorite;
+            bridge.postMessage(JSON.stringify(request));
+        } catch {
             pending = undefined;
-            resolve(false);
+            resolve(canceled);
         }
     });
 }
@@ -443,6 +450,7 @@ function installTvIntroBridge(bridge) {
     const seekCommitMs = 300;
     const controlsVisibleMs = 3000;
     const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid';
+    const discoverRefresh = '.rido-tv-discover-refresh';
     const homeFavoritesShelf = '.rido-tv-main[data-rido-tv-page="home"] #tm-favorites';
     const savedShelves = ':is(#tm-history, #tm-favorites)';
     const savedShelfActions = savedShelves + ' .tm-clear';
@@ -802,6 +810,9 @@ function installTvIntroBridge(bridge) {
                 [...main.querySelectorAll('#player-cover[data-action], [data-rido-tv-row] a[href], .tm-card[href]')].find(visibleBounds) ||
                 [...main.querySelectorAll(focusable)].find(visibleBounds);
         }
+        if (active.matches(discoverRefresh) && vertical > 0) {
+            return [...active.closest('.rido-tv-discover').querySelectorAll('.rido-tv-discover-card')].find(visibleBounds);
+        }
         const row = active.closest(browseGroups);
         if (!row || !active.matches('a[href]')) return null;
         const cards = [...row.querySelectorAll('a[href]')];
@@ -814,6 +825,10 @@ function installTvIntroBridge(bridge) {
             if (grid) {
                 const nextInGrid = gridNeighbor(cards, index, bounds, vertical);
                 if (nextInGrid) return nextInGrid;
+                if (vertical < 0 && row.matches('.rido-tv-discover-grid')) {
+                    const refresh = row.closest('.rido-tv-discover')?.querySelector(discoverRefresh);
+                    if (refresh && visibleBounds(refresh)) return refresh;
+                }
             }
             const loadingBelow = vertical > 0 && row.dataset.ridoTvInfiniteGrid !== undefined;
             if (loadingBelow && row.dataset.ridoTvPagingEnd === undefined) {
@@ -950,7 +965,13 @@ function installTvIntroBridge(bridge) {
     }
 
     function onCardUp(event) {
-        if (!event.isTrusted || onFavoritesMenuKey(event) || event.key !== 'Enter' || !cardPress) return;
+        if (!event.isTrusted || onFavoritesMenuKey(event) || event.key !== 'Enter') return;
+        if (document.activeElement?.matches?.(discoverRefresh)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        if (!cardPress) return;
         const { target, onHold, startedAt, receivedAt } = cardPress;
         const active = isActiveCardPress(cardPress);
         clearCardPress();
@@ -969,6 +990,12 @@ function installTvIntroBridge(bridge) {
         if (!event.isTrusted || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
         if (document.documentElement?.hasAttribute('data-rido-tv-loading')) return;
         const active = document.activeElement?.closest(focusable);
+        if (!embedded && event.key === 'Enter' && active?.matches?.(discoverRefresh)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (!event.repeat) activate(active);
+            return;
+        }
         if (!embedded && (onCardDown(event, active) || onFavoritesMenuKey(event))) return;
         const editing = active?.matches('input:not([type="button"]), textarea, select, [contenteditable="true"]');
         const direction = directions[event.key];

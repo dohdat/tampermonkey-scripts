@@ -8,6 +8,16 @@ import org.junit.Test;
 
 public class WebPolicyTest {
     @Test
+    public void imdbLookupRequiresTheCurrentSiteMainFrame() {
+        String origin = "https://ridomovie.to";
+        assertTrue(WebPolicy.acceptsRatingLookup(WebPolicy.HOME, origin, true));
+        assertTrue(WebPolicy.acceptsRatingLookup(origin + "/tv/tantara-2026", origin, true));
+        assertFalse(WebPolicy.acceptsRatingLookup(WebPolicy.HOME, origin, false));
+        assertFalse(WebPolicy.acceptsRatingLookup(WebPolicy.HOME, "https://www.ridomovie.to", true));
+        assertFalse(WebPolicy.acceptsRatingLookup("https://example.com/movie/title", "https://example.com", true));
+    }
+
+    @Test
     public void onlyAnExplicitVerificationResponseCanUseTheSitePage() {
         assertTrue(WebPolicy.isSiteVerification(Map.of("CF-Mitigated", "challenge")));
         assertFalse(WebPolicy.isSiteVerification(Map.of("cf-mitigated", "blocked")));

@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.85
+// @version      5.87
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -953,6 +953,23 @@
          }
      }
 
+     class PlaybackRequestError extends Error {
+         constructor(step, status) {
+             super(step + ' returned ' + status);
+             this.step = step;
+             this.status = status;
+         }
+     }
+
+     function tvPlaybackFailureMessage(error) {
+         if (error instanceof SiteVerificationRequired) return 'Site verification didn’t finish';
+         if (!(error instanceof PlaybackRequestError)) return;
+         if (error.status === 429) return 'Rido is limiting video requests. Try again shortly.';
+         if (error.status === 403) return 'Rido refused the video request.';
+         if (error.status === 404) return error.step === 'Title page' ? 'This title is unavailable on Rido.' : 'The player link is unavailable.';
+         if (error.status >= 500) return 'Rido’s video service is temporarily unavailable.';
+     }
+
      if (!isEmbeddedPlayer && window.parent !== window && window.name === SEASON_LOOKUP_FRAME) return;
      let embeddedResumeStarted = false;
      if (isEmbeddedPlayer) {
@@ -964,6 +981,8 @@
      const slugTitle = s => s.replace(/-\d{4}(?:-rd\d+)?$/i, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
      const read = k => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
      const catalogFavorites = isTvApp && typeof tvCatalogFavorites !== 'undefined' ? tvCatalogFavorites : null;
+    const watchedTitles = isTvApp && typeof tvWatchedTitles !== 'undefined' ? tvWatchedTitles : null;
+    if (watchedTitles) watchedTitles.remember(read(HK));
      function save(k, v) {
          localStorage.setItem(k, JSON.stringify(v));
          if (k === FK) catalogFavorites?.dispatchEvent(new Event('change'));
@@ -1233,6 +1252,7 @@
          const updated = { ...item, position, positionAt: at, watchedAt: at };
          if (validWatchDuration(duration)) updated.duration = duration;
          save(HK, [updated, ...list.filter(row => key(row) !== key(info))].slice(0, 50));
+        watchedTitles?.remember([updated]);
          queueWatchChange(watchChange(updated), urgent);
      }
 
@@ -1297,6 +1317,7 @@
          const next = [...merged.values()].sort((a, b) => b.watchedAt - a.watchedAt).slice(0, 50);
          if (JSON.stringify(rows) !== JSON.stringify(next)) {
              save(HK, next);
+            watchedTitles?.remember(next);
              if (!mobilePlayer) render();
          }
      }
@@ -2619,7 +2640,8 @@
          }
 
          function reportWatch(video, type) {
-             if (!playbackWatch || !video || video.readyState < 1 || !Number.isFinite(video.duration) || video.ended) return;
+             if (!playbackWatch || !video || video.readyState < 1 || !Number.isFinite(video.duration) ||
+                 (video.ended && type !== 'ended')) return;
              if (watchedVideo !== video) {
                  const resume = playbackWatch.position;
                  const configured = isTvApp && Number.isFinite(resume) && jwPlayer()?.getPlaylistItem?.()?.starttime === resume;
@@ -2635,7 +2657,7 @@
                  }
              }
              if (video.seeking || !Number.isFinite(video.currentTime) || video.currentTime < 1) return;
-             const urgent = type === 'pause' || type === 'seeked' || type === 'checkpoint';
+             const urgent = type === 'pause' || type === 'seeked' || type === 'checkpoint' || type === 'ended';
              const now = performance.now();
              if ((!urgent && (video.paused || now - lastCheckpoint < WATCH_CHECKPOINT_SECONDS * 1000)) ||
                  video.currentTime === lastPosition) return;
@@ -2743,7 +2765,7 @@
          mobileControls.addEventListener('change', placeButtons, options);
          window.addEventListener('click', onPlayerClick, { ...options, capture: true });
          document.addEventListener('playing', onPlayerPlaying, { ...options, capture: true });
-         for (const type of ['loadedmetadata', 'durationchange', 'loadeddata', 'playing', 'timeupdate', 'pause', 'seeked']) {
+         for (const type of ['loadedmetadata', 'durationchange', 'loadeddata', 'playing', 'timeupdate', 'pause', 'seeked', 'ended']) {
              document.addEventListener(type, onWatchMedia, { ...options, capture: true });
          }
          send({ ready: true, ...(isTvApp && /^\/notfound-404(?:\/|$)/.test(location.pathname) ? { videoUnavailable: true } : {}) });
@@ -3018,7 +3040,7 @@
                  headers: { Accept: 'application/json' }
              });
              checkSiteVerification(response, endpoint.href);
-             if (!response.ok) throw new Error('Player request returned ' + response.status);
+             if (!response.ok) throw new PlaybackRequestError('Player request', response.status);
              const { ok, servers, default: preferred } = await response.json();
              const entries = ok === true && Array.isArray(servers) ? servers : [];
              const frames = entries.flatMap((server, index) => {
@@ -3264,7 +3286,7 @@
              headers: { Accept: 'text/html' }
          });
          checkSiteVerification(response, url);
-         if (!response.ok) throw new Error('Episode page returned ' + response.status);
+         if (!response.ok) throw new PlaybackRequestError('Title page', response.status);
          const pageUrl = new URL(response.url || url);
          const expected = fromLink(url);
          const actual = fromLink(pageUrl);
@@ -3295,8 +3317,9 @@
                  if (checked.has(resource)) throw error;
                  checked.add(resource);
                  onCheck();
-                 await tvVerifySite(target.href, signal, onPrompt);
+                 const verified = await tvVerifySite(target.href, signal, onPrompt);
                  signal.throwIfAborted();
+                 if (!verified) throw error;
                  onRetry();
              }
          }
@@ -3445,7 +3468,7 @@
          for (const warm of tvPlayerWarmups.values()) {
              if (warm.from !== location.href || warm.url !== url?.href) clearTvPlayerWarmup(warm);
          }
-         if (!info || tvPlayerWarmups.has(url.href)) return;
+         if (!info || link?.matches?.('.rido-tv-discover-card') || tvPlayerWarmups.has(url.href)) return;
          const source = cover && (info.type === 'movie' || info.episode) ? { page: document, pageUrl: url, actual: info } : undefined;
          queueTvPlayerWarmup(url.href, source);
      }
@@ -3649,9 +3672,8 @@
              const fallback = fromLink(playbackUrl);
              if (isTvApp && launch) {
                  if (currentFrame) window.dispatchEvent(new Event('rido-tv-pause'));
-                 const verification = error instanceof SiteVerificationRequired;
                  tvPlaybackTransition.fail(wrapper, tvPlaybackMetadata(fallback, source?.page, source?.pageUrl, artworkHint),
-                     retryTvPlayback, verification ? 'Site verification didn’t finish' : undefined);
+                     retryTvPlayback, tvPlaybackFailureMessage(error));
                  return;
              }
              if (fallback?.type === 'movie' || fallback?.episode) requestResumePlayback(fallback.url);
@@ -3666,7 +3688,7 @@
      function waitForTvPlayback(launch, frame, metadata, retry, tryAlternateServer) {
          launch.waitingVideo = { frame, fail };
          tvPlaybackTransition.setStatus(launch.wrapper, TV_PLAYBACK_STATUS.connecting);
-         tvPlaybackTransition.waitForFrame(launch.wrapper, fail);
+         tvPlaybackTransition.waitForFrame(launch.wrapper, () => fail('The video server did not start playback.'));
 
          function fail(message) {
              if (mobilePlayer !== launch || launch.closing || launch.waitingVideo?.frame !== frame) return;

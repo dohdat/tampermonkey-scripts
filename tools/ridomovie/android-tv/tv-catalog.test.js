@@ -21,6 +21,18 @@ test('bundled Home provides the TV search controls without loading website depen
     assert.doesNotMatch(home, /<(?:script|link|iframe)\b/i);
 });
 
+test('catalog, overlays and embedded playback use the shared Roboto family', () => {
+    const browser = readFileSync(require.resolve('./src/main/java/io/github/dohdat/ridotv/RidoBrowserSession.java'), 'utf8');
+    assert.match(browser, /--rido-tv-font: Roboto, sans-serif/);
+    assert.match(browser, /TYPOGRAPHY \+ readAsset\(activity, "tv-catalog\.css"\)/);
+    assert.match(browser, /TYPOGRAPHY \+ readAsset\(activity, "tv-player\.css"\)/);
+    for (const file of ['tv-catalog.css', 'tv-overlays.css', 'tv-player.css']) {
+        const style = readFileSync(require.resolve('./src/main/assets/' + file), 'utf8');
+        assert.match(style, /var\(--rido-tv-font\)/);
+        assert.doesNotMatch(style, /system-ui/);
+    }
+});
+
 test('the TV search field paints focus on its rounded container instead of the input', () => {
     const styles = readFileSync(require.resolve('./src/main/assets/tv-overlays.css'), 'utf8');
     const group = styles.match(/\.rido-tv-search-dialog \.menu-search-box\s*\{([^}]+)\}/)?.[1];
@@ -81,7 +93,7 @@ test('the Android Home readiness probe waits for the visible sidebar and its Hom
 });
 
 function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectionObserver, disk = new Map(), appVersion, env = {}) {
-    const window = { addEventListener() {} };
+    const window = { addEventListener() {}, ridoTvDiscoverRatings: env.imdbBridge };
     window.top = window;
     const attributes = new Set();
     const handlers = new Map();
@@ -96,7 +108,7 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
         append: element => inserted.push(element)
     };
     let helpers;
-    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, restoreHomeFocus, ratings, makeRail, lifecycle, deferHomeFeedArtwork });\n})();'), {
+    vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, 'publish({ ...catalogArt, markCatalogRow, pageRoute, filterCatalog, searchEntries, buildSearchResult, searchKeyValue, mountCatalog, setPageFocus, restoreHomeFocus, updateWatchPageRating, ratings, makeRail, lifecycle, deferHomeFeedArtwork });\n})();'), {
         window, document: { documentElement, get hidden() { return env.hidden ?? true; }, body: env.body,
             get readyState() { return env.readyState ?? 'loading'; },
             get activeElement() { return env.activeElement; }, createElement: env.createElement || fakeElement,
@@ -104,7 +116,7 @@ function catalogHelpers(pathname = '/home-rd1', storage = new Map(), intersectio
             addEventListener(name, handler, options) {
                 handlers.set(name, handler);
                 documentEvents.addEventListener(name, handler, options);
-            }, removeEventListener: (...args) => documentEvents.removeEventListener(...args) }, AbortController, AbortSignal, EventTarget, URL,
+            }, removeEventListener: (...args) => documentEvents.removeEventListener(...args) }, AbortController, AbortSignal, EventTarget, URL, URLSearchParams,
         HTMLScriptElement: { supports: () => false },
         fetch: env.fetch, DOMParser: env.DOMParser, setTimeout: env.setTimeout || setTimeout, clearTimeout,
         location: new URL(pathname, 'https://ridomovie.to'),
@@ -126,7 +138,7 @@ test('the rail shows the main destinations with distinct icons and a current Hom
     const { makeRail } = catalogHelpers();
     const entries = [['search', 'Search'], ['home', 'Home'], ['movies', 'Movies'], ['series', 'TV Shows'],
         ['channels', 'Channels']];
-    const controls = makeRail(true).children.filter(item => item.dataset.ridoTvNav);
+    const controls = makeRail(true).children;
     assert.equal(controls.length, entries.length);
     const paths = new Set();
     for (const [index, [id, label]] of entries.entries()) {
@@ -538,8 +550,12 @@ test('a focused Discover poster gains the Favorites actions when the store becom
         card.poster = discover ? card : target('div');
         if (!discover) card.append(card.poster);
         card.closest = selector => selector.includes(discover ? 'a.rido-tv-feature-card[href]' : 'a[href]') ? card : null;
-        card.querySelector = selector => selector.includes(discover ? '.rido-tv-feature-title' : '.movie-title') ? { textContent: title }
-            : !discover && selector.includes('.movie-poster') ? card.poster : null;
+        card.querySelector = selector => {
+            if (discover && selector === '.rido-tv-discover-name') return { textContent: title };
+            if (discover && selector.includes('.rido-tv-feature-title')) return { textContent: title + ' Japan' };
+            if (!discover && selector.includes('.movie-title')) return { textContent: title };
+            return !discover && selector.includes('.movie-poster') ? card.poster : null;
+        };
         return card;
     }
     const card = makeTitle('example', 'Example', true);
@@ -559,10 +575,13 @@ test('a focused Discover poster gains the Favorites actions when the store becom
         if (!favorites.delete(href)) favorites.add(href);
         installed.favorites.dispatchEvent(new Event('change'));
     } };
-    const installed = vm.runInNewContext(favoritesSource + `\ninstallTvCatalogFavorites(main, previousHeader, previousEvents);
-        installTvCatalogFavorites(main, header, events);
-        ({ favorites: tvCatalogFavorites, holdAction: card => tvCatalogFavoriteHoldAction?.(card) });`, {
-        main, header, previousHeader, document, EventTarget,
+    const storage = new Map();
+    const watchedSource = readFileSync(require.resolve('./src/main/assets/tv-watched-titles.js'), 'utf8');
+    const installed = vm.runInNewContext(watchedSource + '\n' + favoritesSource + `\ninstallTvCatalogFavorites(main, previousHeader, previousEvents);
+        installTvCatalogFavorites(main, header, events, true);
+        ({ favorites: tvCatalogFavorites, played: tvWatchedTitles, holdAction: card => tvCatalogFavoriteHoldAction?.(card) });`, {
+        main, header, previousHeader, document, EventTarget, Event, URL,
+        localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
         events: { signal: lifecycle.signal }, previousEvents: { signal: leftPage.signal },
         tvConfirmSavedAction(...request) {
             prompt = request;
@@ -581,7 +600,7 @@ test('a focused Discover poster gains the Favorites actions when the store becom
     const [selection, heart] = actions.children;
     assert.equal(heart.hidden, false);
     assert.equal(selection.textContent, 'Example');
-    assert.equal(card.children[0].firstElementChild.textContent, 'Hold OK to add');
+    assert.equal(card.children[0].firstElementChild.textContent, 'Hold OK for options');
     assert.equal(installed.holdAction(card).hint, card.children[0]);
     document.activeElement = target('aside');
     document.handlers.get('focusin')({ target: document.activeElement });
@@ -594,7 +613,7 @@ test('a focused Discover poster gains the Favorites actions when the store becom
     document.handlers.get('focusin')({ target: card });
     const [hint] = card.poster.children;
     const [label, ring] = hint.children;
-    assert.equal(label.textContent, 'Hold OK to add');
+    assert.equal(label.textContent, 'Hold OK for options');
     assert.equal(ring.dataset.testSkedpal, 'rido-tv-hold-ring');
     main.handlers.get('pointerover')({ target: next });
     assert.equal(actions.children[1], heart);
@@ -629,21 +648,44 @@ test('a focused Discover poster gains the Favorites actions when the store becom
     assert.equal(indicator, hint);
     assert.equal(indicator.parentElement, card.poster);
     const add = confirm();
-    assert.deepEqual(prompt, ['add', 'favorite', 'Example']);
-    respond(true);
+    assert.deepEqual(prompt, ['title-actions', 'favorite', 'Example', false]);
+    respond('favorite');
     await add;
     assert.deepEqual(changes, [[card.href, 'Example', undefined]]);
-    assert.equal(label.textContent, 'Hold OK to remove');
+    assert.equal(label.textContent, 'Hold OK for options');
     assert.equal(hint.children[1], ring);
     assert.equal(heart.getAttribute('aria-pressed'), 'true');
 
     const remove = confirm();
-    assert.deepEqual(prompt, ['remove', 'favorite', 'Example']);
+    assert.deepEqual(prompt, ['title-actions', 'favorite', 'Example', true]);
     favorites.delete(card.href);
-    respond(true);
+    respond('favorite');
     await remove;
     assert.equal(changes.length, 1);
     assert.equal(favorites.has(card.href), false);
+
+    const markPlayed = confirm();
+    respond('played');
+    await markPlayed;
+    assert.equal(installed.played.has(installed.played.snapshot(), '/movie/example'), true);
+    assert.equal(installed.played.has(installed.played.snapshot(), '/tv/example'), false);
+    assert.equal(changes.length, 1);
+
+    const alreadyPlayed = confirm();
+    assert.deepEqual(prompt, ['add', 'favorite', 'Example']);
+    respond(false);
+    await alreadyPlayed;
+
+    next.href = 'https://ridomovie.to/tv/next';
+    const cancel = installed.holdAction(next).onHold();
+    assert.deepEqual(prompt, ['title-actions', 'favorite', 'Next title', false]);
+    respond(null);
+    await cancel;
+    assert.equal(installed.played.has(installed.played.snapshot(), '/tv/next'), false);
+    const markSeries = installed.holdAction(next).onHold();
+    respond('played');
+    await markSeries;
+    assert.equal(installed.played.has(installed.played.snapshot(), '/tv/next'), true);
 
     document.handlers.get('focusin')({ target: target('aside') });
     assert.equal(heart.hidden, true);
@@ -722,13 +764,13 @@ function featuredCard(href, src, title) {
     return { querySelector: selector => nodes[selector] };
 }
 
-test('the featured shelf reuses artwork and ratings from valid RidoMovie title cards', () => {
+test('the featured shelf reuses artwork without carrying over the site rating', () => {
     const { featuredTitle } = catalogHelpers();
     const title = featuredTitle(featuredCard('/movie/example', '/uploads/movies/example.webp', 'Example'));
     assert.equal(title.title, 'Example');
     assert.equal(title.url.href, 'https://ridomovie.to/movie/example');
     assert.equal(title.art.href, 'https://ridomovie.to/uploads/movies/example.webp');
-    assert.equal(title.rating, '7.5');
+    assert.equal(title.rating, undefined);
 });
 
 test('featured titles reject off-site links and artwork outside the site uploads path', () => {
@@ -865,16 +907,17 @@ test('CAM quality hides native cards and duplicate saved entries while preservin
     assert.equal(hidden(featured), false);
 });
 
-function titleCard(path, { quality, rating, kind, poster } = {}) {
+function titleCard(path, { quality, rating, kind, poster, imdbId } = {}) {
     const card = fakeElement(kind === 'episode' || kind === 'feature' ? 'a' : 'article');
     const link = { getAttribute: () => path };
     card.setAttribute('href', path);
+    if (imdbId) card.dataset.imdbId = imdbId;
     card.matches = selector => selector === 'a[href]' ? card.tag === 'a'
         : (selector === '.tm-item' && kind === 'saved') || (selector === '.episode-card' && kind === 'episode') ||
             (selector === '.rido-tv-feature-card' && kind === 'feature');
     card.querySelector = selector => {
         if (selector === '.badge-quality') return { textContent: quality };
-        if (selector === '.badge-rating, .highlight-rating') return { textContent: rating };
+        if (selector.startsWith('.badge-rating, .highlight-rating')) return { textContent: rating };
         if (selector === '.movie-poster, .episode-thumb, .tm-thumb') return poster;
         if (selector === 'img') return null;
         if (selector === ':scope > .rido-tv-imdb-badge') return card.children.find(child => child.className === 'rido-tv-imdb-badge');
@@ -883,41 +926,91 @@ function titleCard(path, { quality, rating, kind, poster } = {}) {
     return card;
 }
 
-test('catalog, featured and search titles share a single formatted IMDb badge', () => {
-    const { filterCatalog, ratings, buildSearchResult } = catalogHelpers('/movies-rd1');
+test('catalog, featured and search prefer IMDb and use the same star for Rido scores', () => {
+    const disk = new Map([['rido_tv_verified_imdb_ratings_v1', JSON.stringify([['/movie/example', 8.2, Date.now()]])]]);
+    const { filterCatalog, buildSearchResult } = catalogHelpers('/movies-rd1', undefined, undefined, disk);
     const poster = fakeElement('div');
     poster.querySelector = () => poster.children[0];
     const movie = titleCard('/movie/example', { rating: '★ 8', poster });
     const featured = titleCard('/movie/example', { rating: 'IMDb 8.0', kind: 'feature' });
-    const main = { querySelectorAll: () => [movie, featured] };
+    const unratedPoster = fakeElement('div');
+    const fallbackPoster = fakeElement('div');
+    const fallback = titleCard('/movie/fallback', { rating: 'IMDb 7.7', poster: fallbackPoster });
+    const unrated = titleCard('/movie/unrated', { rating: 'IMDb 0', poster: unratedPoster });
+    fallbackPoster.querySelector = () => fallbackPoster.children[0];
+    const main = { querySelectorAll: () => [movie, featured, fallback, unrated] };
     filterCatalog(main);
     filterCatalog(main);
     const search = buildSearchResult({ href: '/movie/example', label: 'Example' }).children[1];
     for (const container of [poster, featured, search]) {
         const badges = container.children.filter(child => child.className === 'rido-tv-imdb-badge');
         assert.equal(badges.length, 1);
-        assert.equal(badges[0].textContent, 'IMDb 8.0');
+        assert.equal(badges[0].textContent, '★ 8.2');
         assert.equal(badges[0].dataset.testSkedpal, 'rido-tv-imdb-badge');
         assert.equal(badges[0].hasAttribute('data-rido-tv-imdb-highlight'), true);
     }
-    ratings.remember('/movie/example', 8.7);
-    ratings.showBadge(poster, '/movie/example');
-    assert.equal(poster.children.length, 1);
-    assert.equal(poster.children[0].textContent, 'IMDb 8.7');
+    assert.equal(fallbackPoster.children.length, 1);
+    assert.equal(fallbackPoster.children[0].textContent, '★ 7.7');
+    assert.equal(fallbackPoster.children[0].hasAttribute('data-rido-tv-imdb-highlight'), true);
+    assert.equal(unratedPoster.children.length, 0);
     const person = buildSearchResult({ href: '/cast/example', label: 'Someone' }).children[1];
     assert.equal(person.children.some(child => child.className === 'rido-tv-imdb-badge'), false);
 });
 
-test('the IMDb badge highlights only displayed scores above 7.5', () => {
+test('saved titles use the exact series Rido score until the verified IMDb score arrives', async () => {
+    const disk = new Map([['rido_tv_title_ratings_v2', JSON.stringify([['/tv/tantara-2026', 10, Date.now()]])]]);
+    const timers = [];
+    const imdbRequests = [];
+    let reply;
+    const imdbBridge = {
+        postMessage(raw) {
+            const { id, titles } = JSON.parse(raw);
+            imdbRequests.push(titles);
+            reply = () => this.onmessage({ data: JSON.stringify({ id, ratings: { tt35685457: 8 } }) });
+        }
+    };
+    const catalog = catalogHelpers('/home-rd1', undefined, undefined, disk, undefined, {
+        imdbBridge, hidden: false, setTimeout: handler => timers.push(handler),
+        fetch: async path => {
+            assert.equal(path, '/api/search?q=tantara&lang=en&limit=8');
+            return { ok: true, text: async () => JSON.stringify({ data: [
+                { type: 'movie', slug: 'tantara-2026', imdb_id: 'tt1000000', vote_average: 9.6 },
+                { type: 'tv', slug: 'tantara-2025', imdb_id: 'tt1000001', vote_average: 9.8 },
+                { type: 'tv', slug: 'tantara-2026', imdb_id: 'tt35685457', vote_average: '10.0' }
+            ] }) };
+        }
+    });
+    const poster = fakeElement('div');
+    poster.querySelector = () => poster.children[0];
+    catalog.ratings.showBadge(poster, '/tv/tantara-2026');
+    assert.equal(poster.children.length, 0);
+    catalog.ratings.verify('/tv/tantara-2026');
+    catalog.ratings.verify('/tv/tantara-2026');
+    assert.equal(timers.length, 1);
+    const verification = timers.shift()();
+    await new Promise(setImmediate);
+    assert.deepEqual(imdbRequests, [['tt35685457']]);
+    catalog.ratings.showBadge(poster, '/tv/tantara-2026');
+    assert.equal(poster.children[0].textContent, '★ 10.0');
+    reply();
+    await verification;
+    catalog.ratings.showBadge(poster, '/tv/tantara-2026');
+    assert.equal(poster.children[0].textContent, '★ 8.0');
+    assert.equal(poster.children[0].hasAttribute('data-rido-tv-imdb-highlight'), true);
+    const reopened = catalogHelpers('/home-rd1', undefined, undefined, disk);
+    reopened.ratings.showBadge(poster, '/tv/tantara-2026');
+    assert.equal(poster.children[0].textContent, '★ 8.0');
+    catalog.lifecycle.abort();
+});
+
+test('the star badge highlights only displayed scores above 7.5', () => {
     const { ratings } = catalogHelpers();
     const container = fakeElement('div');
     container.querySelector = () => container.children[0];
-    const key = '/movie/example';
     for (const [score, label, highlighted] of [[7.6, '7.6', true], [7.54, '7.5', false], [7.5, '7.5', false], [7.6, '7.6', true]]) {
-        ratings.remember(key, score);
-        ratings.showBadge(container, key);
+        ratings.showScoreBadge(container, score);
         assert.equal(container.children.length, 1);
-        assert.equal(container.children[0].textContent, 'IMDb ' + label);
+        assert.equal(container.children[0].textContent, '★ ' + label);
         assert.equal(container.children[0].hasAttribute('data-rido-tv-imdb-highlight'), highlighted);
     }
 });
@@ -933,16 +1026,17 @@ test('the gold poster tint follows the IMDb badge highlight', () => {
 test('completed rating lookups update matching titles in one pass', async () => {
     const batches = [];
     const queries = [];
-    const { mountCatalog } = catalogHelpers('/tv-series-rd1', undefined, undefined, undefined, undefined, {
+    const disk = new Map([['rido_tv_verified_imdb_ratings_v1', JSON.stringify([['/tv/other', 8, Date.now()]])]]);
+    const { mountCatalog } = catalogHelpers('/channels/netflix', undefined, undefined, disk, undefined, {
         hidden: false, setTimeout: callback => batches.push(callback),
-        fetch: async path => ({ ok: true, text: async () => path }),
-        DOMParser: class { parseFromString(path) {
-            return { querySelector: () => ({ textContent: path.endsWith('first') ? '7.5' : '5.5' }) };
+        imdbBridge: { postMessage(raw) {
+            const { id } = JSON.parse(raw);
+            this.onmessage({ data: JSON.stringify({ id, ratings: { tt1000001: 7.5, tt1000002: 5.5 } }) });
         } }
     });
     const poster = fakeElement('div');
-    const first = titleCard('/tv/first/season-1/episode-1', { kind: 'episode', poster });
-    const second = titleCard('/tv/second/season-1/episode-1', { kind: 'episode' });
+    const first = titleCard('/tv/first/season-1/episode-1', { kind: 'episode', poster, imdbId: 'tt1000001' });
+    const second = titleCard('/tv/second/season-1/episode-1', { kind: 'episode', imdbId: 'tt1000002' });
     const other = titleCard('/tv/other', { rating: '8.0' });
     const cards = [first, second, other];
     const main = { querySelector: () => null, querySelectorAll(selector) {
@@ -953,43 +1047,44 @@ test('completed rating lookups update matching titles in one pass', async () => 
         return selector.startsWith('.movie-card,') ? cards : [];
     } };
     mountCatalog(main);
-    assert.equal(first.hasAttribute('data-rido-tv-hide-rating'), true);
-    await flush();
+    assert.equal(first.hasAttribute('data-rido-tv-hide-rating'), false);
+    assert.equal(poster.children.length, 0);
     assert.equal(batches.length, 1);
+    await batches.shift()();
     queries.length = 0;
     batches[0]();
     assert.deepEqual(queries, ['[data-rido-tv-rating-key="/tv/first"],[data-rido-tv-rating-key="/tv/second"]']);
     assert.equal(first.hasAttribute('data-rido-tv-hide-rating'), false);
-    assert.equal(poster.children[0].textContent, 'IMDb 7.5');
+    assert.equal(poster.children[0].textContent, '★ 7.5');
     assert.equal(second.hasAttribute('data-rido-tv-hide-rating'), true);
     assert.equal(other.hasAttribute('data-rido-tv-hide-rating'), false);
 });
 
 test('the IMDb threshold covers catalog pages, featured titles, episodes and saved titles', () => {
-    const disk = new Map();
-    const { filterCatalog, ratings } = catalogHelpers('/channels/netflix', new Map(), undefined, disk);
+    const now = Date.now();
+    const disk = new Map([['rido_tv_verified_imdb_ratings_v1', JSON.stringify([
+        ['/movie/weak', 5.9, now], ['/tv/show', 6, now], ['/movie/featured', 7.5, now]
+    ])]]);
+    const { filterCatalog } = catalogHelpers('/channels/netflix', new Map(), undefined, disk);
     const cards = [
-        titleCard('/movie/weak', { rating: '★ 5.9' }),
+        titleCard('/movie/weak', { rating: '★ 10.0' }),
         titleCard('/tv/show/season-1/episode-2', { kind: 'episode' }),
         titleCard('/movie/unrated'),
         titleCard('https://ridomovie.to/movie/weak', { kind: 'saved' }),
-        titleCard('/movie/featured', { kind: 'feature', rating: 'IMDb 7.5' }),
-        titleCard('/tv/show', { rating: '★ 6.0' }),
+        titleCard('/movie/featured', { kind: 'feature', rating: 'IMDb 4.0' }),
+        titleCard('/tv/show', { rating: '★ 4.0' }),
         titleCard('/tv/other-show/season-1/episode-2', { kind: 'episode' })
     ];
     const render = () => {
         filterCatalog({ querySelectorAll: () => cards });
         return cards.map(card => card.hasAttribute('data-rido-tv-hide-rating'));
     };
-    assert.deepEqual(render(), [true, false, true, true, false, false, true]);
-    ratings.remember('/tv/other-show', 6.1);
-    assert.deepEqual(render(), [true, false, true, true, false, false, false]);
-    assert.equal(catalogHelpers('/home-rd1', new Map(), undefined, disk).ratings.passes('/tv/show'), true);
+    assert.deepEqual(render(), [true, false, false, true, false, false, false]);
 });
 
 test('Home ignores expired, malformed and future-dated ratings after a restart', () => {
     const now = Date.now();
-    const disk = new Map([['rido_tv_title_ratings_v2', JSON.stringify([
+    const disk = new Map([['rido_tv_verified_imdb_ratings_v1', JSON.stringify([
         ['/tv/valid', 6.2, now - 1000],
         ['/tv/stale', 8.5, now - 25 * 60 * 60 * 1000],
         ['/tv/future', 9, now + 60_000],
@@ -997,19 +1092,21 @@ test('Home ignores expired, malformed and future-dated ratings after a restart',
         ['/movie/low', 5.8, now - 1000]
     ])]]);
     const { ratings } = catalogHelpers('/home-rd1', new Map(), undefined, disk);
-    assert.equal(ratings.passes('/tv/valid'), true);
-    for (const path of ['/tv/stale', '/tv/future', '/tv/broken', '/movie/low']) {
-        assert.equal(ratings.passes(path), false);
+    for (const [path, text] of [['/tv/valid', '★ 6.2'], ['/tv/stale'], ['/tv/future'], ['/tv/broken'], ['/movie/low', '★ 5.8']]) {
+        const poster = fakeElement('div');
+        poster.querySelector = () => null;
+        ratings.showBadge(poster, path);
+        assert.equal(poster.children[0]?.textContent, text);
     }
 });
 
 test('Continue Watching shows saved titles without a current rating and still filters a known low score', () => {
     const now = Date.now();
-    const disk = new Map([['rido_tv_title_ratings_v2', JSON.stringify([
+    const disk = new Map([['rido_tv_verified_imdb_ratings_v1', JSON.stringify([
         ['/tv/expired', 7.5, now - 25 * 60 * 60 * 1000],
         ['/movie/low', 5.5, now]
     ])]]);
-    const { filterCatalog, ratings } = catalogHelpers('/home-rd1', new Map(), undefined, disk);
+    const { filterCatalog } = catalogHelpers('/home-rd1', new Map(), undefined, disk);
     const expired = titleCard('/tv/expired/season-1/episode-2', { kind: 'saved' });
     const link = titleCard('/tv/expired/season-1/episode-2', { kind: 'episode' });
     const low = titleCard('/movie/low', { kind: 'saved' });
@@ -1019,19 +1116,16 @@ test('Continue Watching shows saved titles without a current rating and still fi
     filterCatalog(main);
     assert.equal(expired.hasAttribute('data-rido-tv-hide-rating'), false);
     assert.equal(link.hasAttribute('data-rido-tv-hide-rating'), false);
-    assert.equal(ratings.pending('/tv/expired'), false);
     assert.equal(low.hasAttribute('data-rido-tv-hide-rating'), true);
-    assert.equal(favorite.hasAttribute('data-rido-tv-hide-rating'), true);
-    assert.equal(ratings.pending('/tv/unrated'), true);
+    assert.equal(favorite.hasAttribute('data-rido-tv-hide-rating'), false);
 });
 
-test('Home shows placeholders during sync and rating checks, then reveals the saved row once', () => {
+test('Home shows placeholders during sync, then reveals the saved row once', () => {
     const documentElement = fakeElement('html');
     const update = vm.runInNewContext(homeShelvesSource + '\nupdateTvHomeShelves;', { document: { documentElement } });
     const shelf = fakeElement('section');
     const card = fakeElement('article');
     let saved = [];
-    let pending = true;
     shelf.querySelectorAll = () => saved;
     shelf.querySelector = selector => shelf.children.find(child => '.' + child.className === selector);
     const main = { querySelectorAll: () => [shelf] };
@@ -1042,7 +1136,7 @@ test('Home shows placeholders during sync and rating checks, then reveals the sa
         element.remove = () => { shelf.children = shelf.children.filter(child => child !== element); };
         return element;
     }
-    const updateShelf = () => update(main, () => pending, create);
+    const updateShelf = () => update(main, create);
     documentElement.setAttribute('data-rido-tv-home-sync-pending', '');
     updateShelf();
     assert.equal(shelf.getAttribute('aria-busy'), 'true');
@@ -1055,10 +1149,12 @@ test('Home shows placeholders during sync and rating checks, then reveals the sa
     assert.equal(shelf.hasAttribute('data-rido-tv-shelf-sync-error'), true);
     assert.match(shelf.querySelector('.rido-tv-shelf-unavailable').textContent, /Sync unavailable/);
 
+    documentElement.setAttribute('data-rido-tv-home-sync-pending', '');
     card.setAttribute('data-rido-tv-hide-rating', '');
     saved = [card];
     updateShelf();
-    assert.equal(shelf.children.length, 1);
+    assert.ok(shelf.querySelector('.rido-tv-shelf-placeholder'));
+    documentElement.removeAttribute('data-rido-tv-home-sync-pending');
     card.removeAttribute('data-rido-tv-hide-rating');
     updateShelf();
     assert.equal(shelf.hasAttribute('aria-busy'), false);
@@ -1066,33 +1162,47 @@ test('Home shows placeholders during sync and rating checks, then reveals the sa
     assert.equal(shelf.hasAttribute('data-rido-tv-shelf-reveal'), true);
     assert.equal(shelf.children.length, 0);
 
-    pending = false;
     card.setAttribute('data-rido-tv-hide-rating', '');
     updateShelf();
     assert.equal(shelf.querySelector('.rido-tv-shelf-unavailable').textContent, 'No titles available.');
     assert.equal(shelf.hasAttribute('aria-busy'), false);
 });
 
-test('TV season links use the series IMDb rating in structured title metadata', () => {
-    const { ratings } = catalogHelpers();
-    const page = {
-        querySelector: () => null,
-        querySelectorAll: () => [
-            { textContent: 'malformed JSON' },
-            { textContent: '{"@type":"TVEpisode","aggregateRating":{"ratingValue":9.8}}' },
-            { textContent: '{"@type":"TVSeries","aggregateRating":{"ratingValue":5.3}}' }
-        ]
-    };
-    assert.equal(ratings.detailRating(page, '/tv/show'), 5.3);
-    assert.equal(ratings.detailRating(page, '/movie/title'), undefined);
+test('detail pages show a verified IMDb score and keep unrated titles available', () => {
+    const { updateWatchPageRating } = catalogHelpers('/tv/tantara-2026', undefined, undefined, new Map([
+        ['rido_tv_verified_imdb_ratings_v1', JSON.stringify([['/tv/tantara-2026', 8, Date.now()]])]
+    ]));
+    const main = fakeElement('main');
+    const title = fakeElement('div');
+    title.className = 'rido-tv-watch-header';
+    title.querySelector = selector => title.children.find(child => selector.endsWith('.' + child.className));
+    main.querySelector = selector => selector === '.rido-tv-watch-header' ? title : null;
+    updateWatchPageRating(main, '/tv/unrated');
+    assert.equal(main.hasAttribute('data-rido-tv-rating-blocked'), false);
+    assert.equal(title.children.length, 0);
+    updateWatchPageRating(main, '/tv/tantara-2026');
+    assert.equal(main.hasAttribute('data-rido-tv-rating-blocked'), false);
+    assert.equal(title.children[0].textContent, '★ 8.0');
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-catalog.css'), 'utf8');
+    assert.match(styles, /\.rido-tv-main :is\(\.badge-rating, \.highlight-rating, \.imdb-badge, \.imdb-score, \[itemprop="ratingValue"\]\)\s*\{\s*display: none !important;/);
 });
 
-test('Load More records the existing response scores before rating-less cards are inserted', async () => {
-    const { ratings, window } = catalogHelpers('/channels/netflix');
+test('Load More keeps Rido scores separate from verified IMDb scores', async () => {
+    const timers = [];
+    const checks = [];
+    const { ratings, window, lifecycle } = catalogHelpers('/channels/netflix', undefined, undefined, undefined, undefined, {
+        hidden: false, setTimeout: handler => timers.push(handler),
+        imdbBridge: { postMessage(raw) {
+            const { id, titles } = JSON.parse(raw);
+            checks.push(titles);
+            this.onmessage({ data: JSON.stringify({ id, ratings: { tt1000001: 5.5, tt1000002: 8 } }) });
+        } }
+    });
     const list = { movies: [
-        { type: 'tv', slug: 'sandman', vote_average: '7.6' },
-        { type: 'movie', slug: 'flood', vote_average: '5.4' },
-        { type: 'tv', slug: 'unsafe', url: 'https://other.example/tv/unsafe', vote_average: 9 }
+        { type: 'tv', slug: 'sandman', imdb_id: 'tt1000001', vote_average: '7.6' },
+        { type: 'movie', slug: 'flood', imdb_id: 'tt1000002', vote_average: '5.4' },
+        { type: 'movie', slug: 'rido-only', vote_average: '8.4' },
+        { type: 'tv', slug: 'unsafe', imdb_id: 'tt1000003', url: 'https://other.example/tv/unsafe', vote_average: 9 }
     ] };
     window.LoadMoreModule = {
         getConfig: () => ({ baseUrl: '/channels/netflix', pageSlug: 'page', contentType: 'movie' }),
@@ -1104,17 +1214,28 @@ test('Load More records the existing response scores before rating-less cards ar
     const options = { headers: { 'X-Requested-With': 'XMLHttpRequest' } };
     const unrelated = await window.fetch('/api/search', options);
     await unrelated.json();
-    assert.equal(ratings.passes('/tv/sandman'), false);
+    assert.equal(timers.length, 0);
     const response = await window.fetch('/channels/netflix/page-2', options);
     assert.equal(await response.json(), list);
     assert.equal(requests, 2);
-    assert.equal(ratings.passes('/tv/sandman'), true);
-    assert.equal(ratings.passes('/movie/flood'), false);
-    assert.equal(ratings.passes('/tv/unsafe'), false);
+    assert.equal(ratings.belowMinimum('/tv/sandman'), false);
+    while (timers.length) await timers.shift()();
+    assert.deepEqual(checks, [['tt1000001', 'tt1000002']]);
+    assert.equal(ratings.belowMinimum('/tv/sandman'), true);
+    assert.equal(ratings.belowMinimum('/movie/flood'), false);
+    const poster = fakeElement('div');
+    poster.querySelector = () => poster.children[0];
+    ratings.showBadge(poster, '/movie/flood');
+    assert.equal(poster.children[0].textContent, '★ 8.0');
+    ratings.showBadge(poster, '/movie/rido-only');
+    assert.equal(poster.children[0].textContent, '★ 8.4');
+    lifecycle.abort();
 });
 
-test('Search filters CAM, unrated and low-rated titles and retains eligible titles and people', () => {
-    const { searchEntries } = catalogHelpers();
+test('Search filters CAM and verified low IMDb scores while keeping unrated titles and people', () => {
+    const { searchEntries } = catalogHelpers('/home-rd1', undefined, undefined, new Map([
+        ['rido_tv_verified_imdb_ratings_v1', JSON.stringify([['/tv/low-rating', 5.9, Date.now()]])]
+    ]));
     const camTitles = new Set(['/movie/known-cam']);
     const data = {
         data: [
@@ -1123,7 +1244,8 @@ test('Search filters CAM, unrated and low-rated titles and retains eligible titl
             { type: 'movie', slug: 'camera', title: 'Camera', quality: 'HD', release_date: '2025-01-01', vote_average: '7.2' },
             { type: 'tv', slug: 'series', title: 'A show', vote_average: '6.0' },
             { type: 'movie', slug: 'known-cam', title: 'A saved result', vote_average: 8 },
-            { type: 'tv', slug: 'low-rating', title: 'Another show', vote_average: 5.9 },
+            { type: 'tv', slug: 'low-rating', title: 'Another show', vote_average: 9.9 },
+            { type: 'tv', slug: 'unverified-rating', title: 'Unverified Rido score', vote_average: 5.9 },
             { type: 'movie', slug: 'unrated', title: 'Unknown' },
             { type: 'movie', slug: '../unexpected', title: 'Invalid' },
             null
@@ -1132,7 +1254,8 @@ test('Search filters CAM, unrated and low-rated titles and retains eligible titl
     };
     const result = searchEntries(data, camTitles);
     assert.equal(result.changed, true);
-    assert.deepEqual(Array.from(result.entries, entry => entry.href), ['/movie/camera', '/tv/series', '/cast/cam-person']);
+    assert.deepEqual(Array.from(result.entries, entry => entry.href),
+        ['/movie/camera', '/tv/series', '/tv/unverified-rating', '/movie/unrated', '/cast/cam-person']);
     assert.equal(result.entries[0].meta, 'Movie · 2025');
     assert.deepEqual([...camTitles], ['/movie/known-cam', '/movie/cam-film', '/tv/cam-show']);
 });

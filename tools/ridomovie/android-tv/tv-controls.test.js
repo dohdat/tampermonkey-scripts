@@ -730,6 +730,22 @@ test('saved-title confirmations apply only the matching native result', async ()
     assert.equal(await second, true);
 });
 
+test('catalog options accept only the selected action from a matching native reply', async () => {
+    const { tvConfirmSavedAction, sent, confirmationBridge } = setup();
+    const action = tvConfirmSavedAction('title-actions', 'favorite', 'Example', true);
+    assert.deepEqual(sent[0], { id: 1, capability: 'mock-native-capability', action: 'title-actions',
+        shelf: 'favorite', name: 'Example', favorite: true });
+    confirmationBridge.onmessage({ data: '{"id":2,"choice":"played"}' });
+    confirmationBridge.onmessage({ data: '{"id":1,"choice":"clear"}' });
+    confirmationBridge.onmessage({ data: '{"id":1,"confirmed":true}' });
+    assert.equal(await tvConfirmSavedAction('title-actions', 'favorite', 'Other'), null);
+    confirmationBridge.onmessage({ data: '{"id":1,"choice":"played"}' });
+    assert.equal(await action, 'played');
+    const canceled = tvConfirmSavedAction('title-actions', 'favorite', 'Example');
+    confirmationBridge.onmessage({ data: '{"id":2,"choice":null}' });
+    assert.equal(await canceled, null);
+});
+
 test('Menu opens Clear All on release when focus is in the Home favorites row', () => {
     const { handlers, document } = setup();
     const actions = [];
@@ -1381,6 +1397,38 @@ test('catalog grid navigation stays in its row horizontally and in its column ve
     assert.equal(cards[3].scrollBehavior, undefined);
     frames.values().next().value();
     assert.equal(cards[3].scrollBehavior, 'smooth');
+});
+
+test('Up reaches Discover refresh from the first row and Down returns to the posters', () => {
+    const { cards, document, grid, press } = catalogGrid([[100, 70], [210, 70], [100, 200]]);
+    const clicks = [];
+    const section = { querySelector: () => refresh, querySelectorAll: () => cards };
+    const gridClosest = grid.closest;
+    grid.closest = selector => selector === '.rido-tv-discover' ? section : gridClosest(selector);
+    grid.matches = selector => selector === '.rido-tv-discover-grid';
+    const refresh = Object.assign(element(), {
+        tagName: 'BUTTON',
+        matches: selector => selector === '.rido-tv-discover-refresh' || selector.startsWith('a[href], button'),
+        closest: selector => {
+            if (selector.startsWith('a[href], button')) return refresh;
+            if (selector === '.rido-tv-discover') return section;
+            return gridClosest(selector);
+        },
+        getBoundingClientRect: () => ({ left: 210, top: 14, right: 244, bottom: 48, width: 34, height: 34 }),
+        focus: () => { document.activeElement = refresh; },
+        dispatchEvent: event => clicks.push(event),
+        scrollIntoView() {}
+    });
+    document.activeElement = cards[2];
+    assert.equal(press('ArrowUp'), true);
+    assert.equal(document.activeElement, cards[0]);
+    assert.equal(press('ArrowUp'), true);
+    assert.equal(document.activeElement, refresh);
+    assert.equal(press('Enter'), true);
+    assert.equal(press('Enter', true), true);
+    assert.equal(clicks.length, 1);
+    assert.equal(press('ArrowDown'), true);
+    assert.equal(document.activeElement, cards[0]);
 });
 
 test('Down stays in the infinite grid until the next poster row is available', () => {

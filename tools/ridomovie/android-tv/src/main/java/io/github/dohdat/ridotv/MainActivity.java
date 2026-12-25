@@ -117,8 +117,8 @@ public final class MainActivity extends Activity {
                 return new WebResourceResponse("text/plain", "UTF-8", 403, "Navigation blocked",
                         Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
             }
-            WebResourceResponse localPage = LocalCatalogDocument.intercept(getAssets(), request);
-            if (localPage != null) return localPage;
+            WebResourceResponse localResource = LocalCatalogDocument.intercept(getAssets(), request);
+            if (localResource != null) return localResource;
             return RidoBrowserSession.filterResource(request);
         }
 

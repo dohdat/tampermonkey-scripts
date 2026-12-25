@@ -1,5 +1,8 @@
-:root { --tv-header-height: clamp(58px, 11vh, 78px); }
-:root[data-rido-tv-loading] { background: #101115 !important; }
+:root {
+    --tv-header-height: clamp(58px, 11vh, 78px);
+    --tv-bg: #090a0d;
+}
+:root[data-rido-tv-loading] { background: var(--tv-bg) !important; }
 :root[data-rido-tv-loading] > body { opacity: 0 !important; pointer-events: none !important; }
 :root[data-rido-tv-tab-opening] > .rido-tv-layout > :is(.rido-tv-main, .rido-tv-top-bar),
 :root[data-rido-tv-tab-opening] > .rido-tv-layout.rido-tv-main > :not(.rido-tv-rail) {
@@ -28,8 +31,7 @@
 .rido-tv-layout :is(.rido-tv-search-dialog, #menuSearchDropdown) { scrollbar-width: none; }
 
 .rido-tv-layout {
-    --tv-bg: #101319;
-    --tv-rail-bg: #151e29;
+    --tv-rail-bg: #0d0c0e;
     --tv-panel: #222c38;
     --tv-text: #f6f5f3;
     --tv-muted: #b2b5bf;
@@ -38,8 +40,7 @@
     --tv-imdb-gold-bg: #49351e;
     --tv-brand-red: #ff5263;
     --tv-border: rgb(204 226 247 / 13%);
-    --tv-page-surface: radial-gradient(ellipse at 20% 0%, #1d3042, transparent 44%),
-        radial-gradient(ellipse at 94% 88%, #23232f, transparent 41%), var(--tv-bg);
+    --tv-page-surface: radial-gradient(ellipse at 96% 10%, #181516, transparent 56%), var(--tv-bg);
     --tv-glass-surface: radial-gradient(ellipse at 18% 0%, rgb(194 223 249 / 15%), transparent 64%),
         linear-gradient(150deg, rgb(65 93 124 / 39%), rgb(23 33 45 / 84%));
     --tv-glass-focus: linear-gradient(150deg, rgb(102 146 184 / 58%), rgb(37 57 78 / 94%));
@@ -49,9 +50,17 @@
     --tv-edge: clamp(22px, 3vw, 56px);
     --tv-rail-width: clamp(128px, 14.6vw, 188px);
     color: var(--tv-text);
-    font-family: system-ui, sans-serif;
+    font-family: var(--rido-tv-font);
     background: var(--tv-page-surface) !important;
     color-scheme: dark;
+}
+
+.rido-tv-layout :is(button, input, select, textarea) { font-family: var(--rido-tv-font); }
+
+body.rido-tv-layout:has(> .rido-tv-top-bar) {
+    background: linear-gradient(to bottom, transparent 65%, var(--tv-bg)) center top / 100% 100vh no-repeat,
+        url("/rido-tv-assets/tv-catalog-backdrop-v1.webp") center top / max(100%, 178vh) 100vh no-repeat,
+        var(--tv-page-surface) !important;
 }
 
 .rido-tv-layout > :is(.site-header, .site-footer, #mobileMenu, #mobileMenuOverlay),
@@ -61,6 +70,11 @@
 }
 
 .rido-tv-rail {
+    --tv-rail-surface: linear-gradient(145deg, #29201d, #1a1719 78%);
+    --tv-rail-focus: linear-gradient(145deg, #503c31, #2b2021 85%);
+    --tv-rail-rim: inset 0 1px rgb(231 195 150 / 14%);
+    --tv-rail-focus-rim: inset 0 1px rgb(255 221 185 / 32%), inset 0 0 0 1px rgb(238 188 149 / 20%),
+        0 4px 12px rgb(0 0 0 / 30%);
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 30;
@@ -70,23 +84,10 @@
     align-items: stretch;
     gap: 6px;
     width: var(--tv-rail-width);
-    padding: 0 10px 12px;
-    border-right: 1px solid var(--tv-border);
+    padding: clamp(10px, 2vh, 18px) 10px 12px;
+    border-right: 1px solid rgb(222 179 139 / 12%);
     overflow: hidden;
-    background: linear-gradient(180deg, rgb(39 62 85 / 47%), rgb(15 21 29 / 86%) 67%);
-}
-
-.rido-tv-brand {
-    display: flex;
-    align-items: center;
-    flex: 0 0 var(--tv-header-height);
-    margin: 0 0 7px;
-    padding-inline-start: 9px;
-    color: var(--tv-text);
-    font-size: clamp(17px, 2.05vw, 28px);
-    font-weight: 800;
-    line-height: 1.3;
-    letter-spacing: .19em;
+    background: radial-gradient(ellipse at 0 0, #221a18, transparent 68%), var(--tv-rail-bg);
 }
 
 .rido-tv-app-version {
@@ -113,7 +114,7 @@
     border-radius: 12px;
     background: transparent;
     color: var(--tv-muted);
-    font: 650 clamp(12px, 1.40vw, 17px)/1.2 system-ui, sans-serif;
+    font: 650 clamp(12px, 1.40vw, 17px)/1.2 var(--rido-tv-font);
     text-align: left;
     text-decoration: none;
 }
@@ -121,8 +122,8 @@
 :where(:root:not([data-rido-tv-tab-opening], :has(.rido-tv-search-dialog[open]))) .rido-tv-rail .rido-tv-rail-item[aria-current="page"],
 :root:has(.rido-tv-search-dialog[open]) .rido-tv-rail .rido-tv-rail-item[data-rido-tv-nav="search"],
 .rido-tv-rail .rido-tv-rail-item[data-rido-tv-tab-opening] {
-    background: var(--tv-glass-surface);
-    box-shadow: var(--tv-glass-rim);
+    background: var(--tv-rail-surface);
+    box-shadow: var(--tv-rail-rim);
     color: var(--tv-text);
 }
 
@@ -139,8 +140,8 @@
 
 .rido-tv-rail .rido-tv-rail-item:focus,
 .rido-tv-loading-rail[data-rido-tv-show-focus] .rido-tv-rail-item[aria-current="page"] {
-    background: var(--tv-glass-focus);
-    box-shadow: var(--tv-glass-focus-rim);
+    background: var(--tv-rail-focus);
+    box-shadow: var(--tv-rail-focus-rim);
     color: var(--tv-text);
     outline: none !important;
 }
@@ -180,7 +181,7 @@
 .rido-tv-top-bar .rido-tv-page-heading {
     margin: 0;
     color: var(--tv-text);
-    font: 750 clamp(22px, 2.85vw, 38px)/1.1 system-ui, sans-serif;
+    font: 750 clamp(22px, 2.85vw, 38px)/1.1 var(--rido-tv-font);
     letter-spacing: -.035em;
     white-space: nowrap;
 }
@@ -239,12 +240,32 @@
 .rido-tv-main > .rido-tv-discover { order: -2; }
 .rido-tv-discover-heading {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 12px;
     margin-bottom: 12px;
 }
 .rido-tv-discover-heading .rido-tv-section-title { margin: 0; }
 .rido-tv-discover-count { color: var(--tv-muted); font-size: clamp(12px, 1.25vw, 16px); }
+.rido-tv-discover-heading .rido-tv-discover-refresh {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 34px;
+    block-size: 34px;
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--tv-muted);
+    font: 400 24px/1 var(--rido-tv-font);
+}
+.rido-tv-discover-heading .rido-tv-discover-refresh:focus-visible {
+    background: var(--tv-glass-focus);
+    box-shadow: var(--tv-glass-focus-rim);
+    color: var(--tv-text);
+}
+.rido-tv-discover-refresh[aria-busy="true"] .rido-tv-discover-refresh-icon { opacity: .5; }
 .rido-tv-discover-card,
 .rido-tv-discover-placeholder {
     aspect-ratio: 2 / 3;
@@ -252,8 +273,23 @@
     background: var(--tv-panel);
 }
 .rido-tv-discover-card > .rido-tv-feature-title {
+    display: grid;
+    gap: 2px;
     font-size: clamp(12px, 1.35vw, 17px);
-    padding: 7px 9px;
+    padding: 6px 9px;
+}
+
+.rido-tv-discover-name,
+.rido-tv-discover-country {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rido-tv-discover-country {
+    color: var(--tv-muted);
+    font-size: clamp(10px, 1vw, 13px);
+    font-weight: 500;
+    line-height: 1.15;
 }
 .rido-tv-main > .rido-tv-featured:not(:has(.rido-tv-feature-card:not([data-rido-tv-hide-rating], [data-rido-tv-hide-cam]))) { display: none; }
 .rido-tv-main > .load-more-section { order: 4; }
@@ -268,7 +304,7 @@
     gap: 12px;
     min-height: 44px;
     color: var(--tv-muted);
-    font: 600 clamp(13px, 1.5vw, 17px)/1.25 system-ui, sans-serif;
+    font: 600 clamp(13px, 1.5vw, 17px)/1.25 var(--rido-tv-font);
 }
 .rido-tv-main [data-rido-tv-infinite-grid] [data-skeleton],
 .rido-tv-main [data-rido-tv-infinite-grid] [data-skeleton] * {
@@ -353,7 +389,7 @@
     border-radius: 12px;
     background: var(--tv-glass-surface);
     color: var(--tv-text);
-    font: 650 clamp(12px, 1.39vw, 16px)/1.2 system-ui, sans-serif;
+    font: 650 clamp(12px, 1.39vw, 16px)/1.2 var(--rido-tv-font);
     cursor: pointer;
 }
 .rido-tv-catalog-favorite svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
@@ -454,7 +490,7 @@
     border-radius: 4px;
     background: var(--tv-imdb-bg, color-mix(in srgb, var(--tv-bg) 82%, transparent));
     color: var(--tv-imdb-color, var(--tv-muted));
-    font: 600 10px/13px system-ui, sans-serif;
+    font: 600 10px/13px var(--rido-tv-font);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
@@ -500,8 +536,7 @@
     inset-inline-end: 8px;
 }
 
-.rido-tv-main .movie-poster:has(> .rido-tv-imdb-badge) .badge-rating,
-.rido-tv-main[data-rido-tv-page="detail"] .rido-tv-imdb-badge ~ :is(.imdb-badge, .imdb-score) {
+.rido-tv-main :is(.badge-rating, .highlight-rating, .imdb-badge, .imdb-score, [itemprop="ratingValue"]) {
     display: none !important;
 }
 
@@ -579,7 +614,7 @@
     border-radius: 4px;
     background: color-mix(in srgb, var(--tv-bg) 52%, transparent);
     color: color-mix(in srgb, var(--tv-text) 48%, transparent);
-    font: 500 clamp(9px, .9vw, 11px)/1.3 system-ui, sans-serif;
+    font: 500 clamp(9px, .9vw, 11px)/1.3 var(--rido-tv-font);
 }
 .rido-tv-main a:focus .rido-tv-hold-hint { visibility: visible; }
 .rido-tv-main :is(.movie-poster, .episode-thumb):has(.episode-date-badge:not([hidden])) > .rido-tv-hold-hint > .rido-tv-hold-label {
@@ -670,9 +705,9 @@
     min-height: 34px;
     padding: 0 11px;
     border-radius: 999px;
-    background: var(--tv-panel);
-    color: var(--tv-muted);
-    font-size: 14px;
+    background: transparent;
+    color: color-mix(in srgb, var(--tv-muted) 76%, var(--tv-bg));
+    font-size: 12px;
 }
 .rido-tv-watch-header { margin: 0 0 18px; }
 .rido-tv-main .rido-tv-watch-title {

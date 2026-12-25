@@ -24,7 +24,10 @@
         : '.movie-card, .episode-card, .highlight-card, .rido-tv-feature-card:not(.rido-tv-discover-card), .tm-item';
     const ratingKeyAttribute = 'data-rido-tv-rating-key';
     const catalogArt = createTvCatalogArt({ safeSiteUrl, create, titleLinks, events });
-    const ratings = createTvCatalogRatings({ create, events, onUpdate: onRatingUpdate, safeSiteUrl });
+    const lookupImdb = createTvImdbLookup(window.ridoTvDiscoverRatings);
+    const ratings = createTvCatalogRatings({ create, events, onUpdate: onRatingUpdate, safeSiteUrl, lookupImdb });
+    const ratingObserver = home && lookupImdb && typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(verifyVisibleRatings) : undefined;
     const snapshots = createTvCatalogSnapshots({ safeSiteUrl, create, events });
     const liveCatalogPath = !location.search && location.pathname === tvSavedCatalogPath ? location.pathname : '';
     const camAttribute = 'data-rido-tv-hide-cam';
@@ -135,21 +138,18 @@
         const titles = knownCamTitles();
         const cards = [...(changedCards || main.querySelectorAll(titleCards))].map(describeCatalogCard);
         let qualityChanged = false;
-        let ratingChanged = false;
-        for (const { key, quality, rating } of cards) {
+        for (const { key, quality } of cards) {
             if (rememberQuality(titles, key, quality)) qualityChanged = true;
-            if (ratings.remember(key, rating)) ratingChanged = true;
         }
         if (qualityChanged) saveCamTitles(titles);
-        const affected = changedCards && (qualityChanged || ratingChanged)
+        const affected = changedCards && qualityChanged
             ? [...main.querySelectorAll(titleCards)].map(describeCatalogCard) : cards;
         applyCatalogFilters(affected, titles);
-        ratings.persist();
         if (home) refreshHomeShelves(main);
     }
 
     function applyCatalogFilters(cards, titles) {
-        for (const { card, key, quality } of cards) {
+        for (const { card, key, quality, imdbId } of cards) {
             if (key) {
                 card.dataset.testSkedpal ||= 'rido-tv-catalog-card';
                 if (card.getAttribute(ratingKeyAttribute) !== key) card.setAttribute(ratingKeyAttribute, key);
@@ -161,24 +161,33 @@
                 card.toggleAttribute(camAttribute, hide);
             }
             const saved = card.matches('.tm-item');
-            const inHistory = home && card.closest('#tm-history');
-            const hideRating = !!key && (inHistory ? ratings.belowMinimum(key) : !ratings.passes(key));
+            const hideRating = ratings.belowMinimum(key);
             if (hideRating !== card.hasAttribute(ratingAttribute)) {
                 card.dataset.testSkedpal ||= 'rido-tv-catalog-card';
                 card.toggleAttribute(ratingAttribute, hideRating);
             }
-            if (!hide && hideRating && (saved || (!home && card.matches('.episode-card')))) ratings.lookup(key);
             if (!hide && !hideRating && (!home || saved)) {
+                if (key && imdbId) ratings.verify(key, imdbId);
+                else if (key && saved && ratingObserver) ratingObserver.observe(card);
+                else if (key && saved) ratings.verify(key);
                 const poster = card.matches('.rido-tv-feature-card') ? card :
                     card.querySelector('.movie-poster, .episode-thumb, .tm-thumb');
-                ratings.showBadge(poster, key);
+                ratings.showBadge(poster, key, tvRidoRatingIn(card));
                 catalogArt.upgradeArtwork(card.querySelector('img'), saved);
             }
         }
     }
 
     function refreshHomeShelves(main) {
-        updateTvHomeShelves(main, card => !card.hasAttribute(camAttribute) && ratings.pending(describeCatalogCard(card).key), create);
+        updateTvHomeShelves(main, create);
+    }
+
+    function verifyVisibleRatings(entries, observer) {
+        for (const { isIntersecting, target } of entries) {
+            if (!isIntersecting) continue;
+            observer.unobserve(target);
+            ratings.verify(target.getAttribute(ratingKeyAttribute));
+        }
     }
 
     function onHomeSyncSettled() {
@@ -209,22 +218,37 @@
             card,
             key: titleKey(link?.getAttribute('href')),
             quality: card.querySelector('.badge-quality')?.textContent,
-            rating: card.dataset.ridoTvRating || card.querySelector('.badge-rating, .highlight-rating')?.textContent
+            imdbId: card.dataset.imdbId || link?.dataset?.imdbId
         };
     }
 
     function onRatingUpdate(keys) {
         if (!catalog) return;
+        const active = document.activeElement;
         // Lookup keys are validated title paths before the request is queued.
         const selector = keys.map(key => '[' + ratingKeyAttribute + '="' + key + '"]').join(',');
-        if (selector) applyCatalogFilters([...catalog.querySelectorAll(selector)].map(describeCatalogCard), knownCamTitles());
-        ratings.persist();
-        if (home) refreshHomeShelves(catalog);
-        if (detail && catalog.hasAttribute('data-rido-tv-rating-blocked') && ratings.passes(titleKey(location.href))) {
-            catalog.removeAttribute('data-rido-tv-rating-blocked');
-            catalog.querySelector('.rido-tv-rating-notice')?.remove();
-            mountWatchPage(catalog);
+        if (selector) {
+            applyCatalogFilters([...catalog.querySelectorAll(selector)].map(describeCatalogCard), knownCamTitles());
+            for (const item of searchResults?.querySelectorAll(selector) || []) {
+                const key = item.getAttribute(ratingKeyAttribute);
+                item.toggleAttribute(ratingAttribute, ratings.belowMinimum(key));
+                ratings.showBadge(item.querySelector('.rido-tv-search-result-info'), key);
+            }
+            if (searchResults?.querySelector('a[' + ratingAttribute + ']') &&
+                !searchResults.querySelector('a:not([' + ratingAttribute + '])')) {
+                const focused = searchResults.contains(active);
+                searchResults.replaceChildren(searchStatus('No results found', 'search-no-results'));
+                if (focused) searchInput?.focus({ preventScroll: true });
+            }
         }
+        if (active?.closest?.('[' + ratingAttribute + ']')) {
+            if (searchResults?.contains(active)) {
+                const next = searchResults.querySelector('a:not([' + ratingAttribute + '])');
+                (next || searchInput)?.focus({ preventScroll: true });
+            } else if (catalog.contains(active)) setPageFocus(catalog);
+        }
+        if (home) refreshHomeShelves(catalog);
+        if (detail && keys.includes(titleKey(location.href))) updateWatchPageRating(catalog, titleKey(location.href));
     }
 
     function onCatalogUpdate(records) {
@@ -275,7 +299,7 @@
         const bar = create('header', 'top-bar');
         bar.append(create('h1', 'page-heading', page[1]));
         document.body.prepend(bar);
-        if (route !== 'home') installTvCatalogFavorites(main, bar, events);
+        if (route !== 'home') installTvCatalogFavorites(main, bar, events, route === 'movies' || route === 'series');
     }
 
     const focusKey = 'rido_tv_browse_focus';
@@ -307,7 +331,9 @@
 
     function onBrowseFocus(event) {
         const target = event.target.closest('.rido-tv-main a[href]');
-        if (target) lastBrowseFocus = target;
+        if (!target) return;
+        lastBrowseFocus = target;
+        if (!detail && !home && !target.matches('.rido-tv-discover-card')) ratings.verify(titleKey(target.href));
     }
 
     function restoreHomeFocus() {
@@ -350,7 +376,6 @@
     function makeRail(showSearch) {
         const nav = create('nav', 'rail');
         nav.setAttribute('aria-label', 'Browse RidoMovie');
-        nav.append(create('span', 'brand', 'RIDO'));
         if (showSearch) nav.append(makeRailItem('button', 'search', 'Search'));
         for (const [key, label, path] of navigation) {
             const link = bindLink(makeRailItem('a', key, label), snapshots.destination(path));
@@ -482,9 +507,10 @@
             if (!['movie', 'tv'].includes(item?.type) || typeof item.title !== 'string' ||
                 typeof item.slug !== 'string' || !/^[a-z0-9-]+$/i.test(item.slug)) continue;
             const href = '/' + item.type + '/' + item.slug;
-            if (ratings.remember(href, item.vote_average)) changed = true;
             if (rememberQuality(titles, href, item.quality)) changed = true;
-            if (isCam(item.quality) || titles.has(href) || !ratings.passes(href)) continue;
+            if (isCam(item.quality) || titles.has(href) || ratings.belowMinimum(href)) continue;
+            ratings.rememberRido(href, item.vote_average);
+            ratings.verify(href, item.imdb_id);
             const year = typeof item.release_date === 'string' ? /^\d{4}/.exec(item.release_date)?.[0] : undefined;
             entries.push({ href, label: item.title, image: item.poster_path,
                 meta: [item.type === 'tv' ? 'TV Series' : 'Movie', year].filter(Boolean).join(' · ') });
@@ -513,7 +539,9 @@
         const info = create('div', 'search-result-info');
         info.classList.add('search-item-info');
         info.append(create('h4', 'search-result-title', label), create('span', 'search-result-meta', meta));
-        ratings.showBadge(info, titleKey(href));
+        const ratingKey = titleKey(href);
+        if (ratingKey) link.setAttribute(ratingKeyAttribute, ratingKey);
+        ratings.showBadge(info, ratingKey);
         link.append(picture, info);
         return link;
     }
@@ -575,12 +603,18 @@
         const discoverType = tvDiscoverType(location.pathname);
         if (discoverType === 'tv') main.querySelector(':scope > .episodes-section')?.remove();
         filterCatalog(main);
-        const discoverBridge = window.ridoTvDiscoverRatings;
         const highlights = main.querySelector('.highlights-section');
-        if (discoverBridge && discoverType) {
+        if (lookupImdb && discoverType) {
             catalogArt.mountFeatured(route, highlights);
             mountTvDiscover(main, { type: discoverType, create, safeSiteUrl, showScoreBadge: ratings.showScoreBadge,
-                isCam, signal: events.signal, bridge: discoverBridge, resume: !!previousDiscoverHref(), onReady: restoreDiscoverFocus });
+                isCam, signal: events.signal, lookupImdb, verifiedScore: ratings.verifiedScore, resume: !!previousDiscoverHref(),
+                onReady(row, items, fromCache) {
+                    if (!fromCache) {
+                        ratings.rememberVerified(items.map(item => [item.href, item.imdbScore]));
+                        for (const item of items) if (item.imdbScore === undefined) ratings.rememberRido(item.href, item.score);
+                    }
+                    restoreDiscoverFocus(row);
+                } });
         } else if (useSiteFeatured) catalogArt.mountFeatured(route, highlights, section => {
             main.append(section);
             filterCatalog(main, section.querySelectorAll(titleCards));
@@ -616,17 +650,11 @@
 
     function mountWatchPage(main) {
         const key = titleKey(location.href);
-        if (key) ratings.remember(key, ratings.detailRating(document, key));
-        ratings.persist();
-        if (!ratings.passes(key)) {
-            main.setAttribute('data-rido-tv-rating-blocked', '');
-            main.prepend(create('p', 'rating-notice', 'This title does not meet your IMDb 6.0 minimum.'));
-            if (key?.startsWith('/tv/') && location.pathname !== key) ratings.lookup(key);
+        ratings.verify(key);
+        if (ratings.belowMinimum(key)) {
+            updateWatchPageRating(main, key);
             return;
         }
-        const sourceScore = main.querySelector('.imdb-score');
-        const sourceLabel = sourceScore?.previousElementSibling;
-        if (sourceLabel?.matches('.imdb-badge')) ratings.showBadge(sourceScore.parentElement, key, sourceLabel);
         const player = main.querySelector('#video-ui-container, #backdrop-player');
         const cover = player?.querySelector('#player-cover[data-action]');
         if (!cover) return;
@@ -645,6 +673,21 @@
         }
         cover.dataset.testSkedpal ||= 'rido-tv-play-cover';
         cover.tabIndex = -1;
+        updateWatchPageRating(main, key);
+    }
+
+    function updateWatchPageRating(main, key) {
+        const belowMinimum = ratings.belowMinimum(key);
+        main.toggleAttribute('data-rido-tv-rating-blocked', belowMinimum);
+        const notice = main.querySelector('.rido-tv-rating-notice');
+        if (belowMinimum && !notice) {
+            const message = create('p', 'rating-notice', 'This title is below your IMDb 6.0 minimum.');
+            const focused = main.contains(document.activeElement);
+            message.tabIndex = -1;
+            main.prepend(message);
+            if (focused) message.focus({ preventScroll: true });
+        } else if (!belowMinimum) notice?.remove();
+        ratings.showBadge(main.querySelector('.rido-tv-watch-header'), key, tvRidoRatingIn(main));
     }
 
     function startTheme() {
@@ -736,6 +779,7 @@
         if (!event.persisted) {
             catalogObserver?.disconnect();
             homeFeedObserver?.disconnect();
+            ratingObserver?.disconnect();
             clearTimeout(snapshotTimer);
             lifecycle.abort();
         }

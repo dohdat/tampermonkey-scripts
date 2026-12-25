@@ -1,11 +1,13 @@
 <resources>
     <style name="Theme.RidoTv" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:colorAccent">@color/rido_accent</item>
         <item name="android:windowBackground">@color/rido_surface</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowFullscreen">true</item>
     </style>
     <style name="Theme.RidoTv.Confirmation" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@drawable/confirmation_glass_panel</item>
         <item name="android:backgroundDimAmount">0.46</item>

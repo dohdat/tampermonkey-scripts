@@ -7,6 +7,7 @@ const { runInNewContext } = require('node:vm');
 
 const source = readFileSync(require.resolve('./ridomovie.user.js'), 'utf8').replace(/\r\n/g, '\n');
 const tvFavoritesSource = readFileSync(require.resolve('./android-tv/src/main/assets/tv-catalog-favorites.js'), 'utf8');
+const tvWatchedTitlesSource = readFileSync(require.resolve('./android-tv/src/main/assets/tv-watched-titles.js'), 'utf8');
 const origin = 'https://closeload.top';
 const start = 'https://ridomovie.to/tv/show/season-1/episode-1';
 const next = new URL('episode-2', start);
@@ -92,7 +93,7 @@ function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
     watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
     tvCatalogFavorites, verifySite, beforeEpisodeFetch, startUrl = start, timingsRequest, getTestMediaIdentity,
-    tvSavedCardActions = new WeakMap(), tvConfirmSavedAction, requestFrame, prompt, alert
+    tvSavedCardActions = new WeakMap(), tvConfirmSavedAction, requestFrame, prompt, alert, tvNativeMovie
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -123,7 +124,8 @@ function fixture({
     let requests = 0;
     const sessionStorage = new Map();
     const context = {
-        URL, URLSearchParams, AbortController, Event, tvCatalogFavorites, tvVerifySite: verifySite, console: { debug() {} },
+        URL, URLSearchParams, AbortController, EventTarget, Event, tvCatalogFavorites, tvNativeMovie, tvVerifySite: verifySite,
+        console: { debug() {} },
         GM_xmlhttpRequest: timingsRequest, getTestMediaIdentity, prompt, alert,
         tvSavedCardActions, tvConfirmSavedAction, createTvHoldHint, requestAnimationFrame: requestFrame,
         tvWatchSync: async () => ({ status: 204 }),
@@ -271,7 +273,7 @@ function fixture({
                 while (watchSyncRequest) await watchSyncRequest;
             } };
     })(() => {}, 'tm_rido_preload', 'rido-tv-start-')`;
-    const api = runInNewContext(script, context);
+    const api = runInNewContext(tvWatchedTitlesSource + '\n' + script, context);
     function send(frame, data, from = origin) {
         api.onEmbeddedEpisodeNavigation({ source: frame.contentWindow, origin: from, data: { type: message, ...data } });
     }
@@ -280,6 +282,7 @@ function fixture({
         body: context.document.body,
         Element: context.Element, window: context.window, requests: () => requests,
         favorites: () => JSON.parse(storage.get('tm_rido_favorites_v1')),
+        watchedTitles: () => JSON.parse(storage.get('rido_tv_watched_titles_v1') || '[]'),
         watchHistory: () => JSON.parse(storage.get('tm_rido_continue_watching_v1')) };
 }
 
@@ -428,6 +431,43 @@ test('remote Continue Watching restores the exact episode and position and respe
     assert.equal(item.poster, '');
     player.mergeWatchHistory({ clearedAt: 0, entries: [{ id: 'tv:show', op: 'remove', at: 11 }] });
     assert.deepEqual(player.watchHistory(), []);
+});
+
+test('TV Discover history carries forward completed checkpoints and remembers a series across episodes', () => {
+    const player = fixture({ tv: true, tvDialog: true, watchHistory: [
+        { type: 'movie', slug: 'old-movie', position: 5400, duration: 6000 },
+        { type: 'movie', slug: 'started', position: 540, duration: 6000 },
+        { type: 'movie', slug: 'no-duration', position: 6000 },
+        { type: 'tv', slug: 'episode-unknown', position: 1800, duration: 1800 },
+        { type: 'movie', slug: 'invalid', position: 6000, duration: 600 }
+    ] });
+    assert.deepEqual(player.watchedTitles(), ['movie:old-movie']);
+    player.frameWatch.set(player.original, { type: 'tv', slug: 'show', season: 1, episode: 1, url: new URL(start).pathname });
+    player.send(player.original, { watch: { seconds: 899, duration: 1000 } });
+    assert.deepEqual(player.watchedTitles(), ['movie:old-movie']);
+    player.send(player.original, { watch: { seconds: 900, duration: 1000 } }, 'https://outside.example');
+    assert.deepEqual(player.watchedTitles(), ['movie:old-movie']);
+    player.send(player.original, { watch: { seconds: 900, duration: 1000 } });
+    assert.deepEqual(player.watchedTitles(), ['movie:old-movie', 'tv:show']);
+    player.frameWatch.set(player.original, { type: 'tv', slug: 'show', season: 1, episode: 2, url: next.pathname });
+    player.send(player.original, { watch: { seconds: 10, duration: 1000 } });
+    assert.equal(player.watchHistory()[0].episode, 2);
+    assert.deepEqual(player.watchedTitles(), ['movie:old-movie', 'tv:show']);
+});
+
+test('native TV movie playback can complete a Discover title', () => {
+    const startUrl = 'https://ridomovie.to/movie/example';
+    let onNativeUpdate;
+    const player = fixture({ tv: true, tvDialog: true, startUrl, tvNativeMovie(_options, callback) {
+        onNativeUpdate = callback;
+        return () => {};
+    } });
+    player.frameWatch.set(player.original, { type: 'movie', slug: 'example', url: '/movie/example' });
+    player.send(player.original, { nativeMovie: { url: origin + '/test-stream.m3u8' } });
+    onNativeUpdate({ state: 'position', seconds: 4000, duration: 6000 });
+    assert.deepEqual(player.watchedTitles(), []);
+    onNativeUpdate({ state: 'position', seconds: 6000, duration: 6000, urgent: true });
+    assert.deepEqual(player.watchedTitles(), ['movie:example']);
 });
 
 test('Continue Watching renders a progress line and minutes left from a valid playback checkpoint', () => {
@@ -722,6 +762,20 @@ test('changing TV focus cancels a pending warmup before it fetches the title', a
     assert.equal(player.requests(), 0);
 });
 
+test('Discover focus makes no playback requests and OK starts a fresh launch', async () => {
+    const player = fixture({ tv: true, testWarmup: true });
+    player.original.remove();
+    const link = { href: next.href, matches: selector => selector === '.rido-tv-discover-card' };
+    player.onTvPlayerFocus({ target: { closest: selector => selector === '#player-cover' ? null : link } });
+    assert.equal(player.warmTimers.size, 0);
+    assert.equal(player.requests(), 0);
+    await player.activateWarmup(next.href);
+    assert.equal(player.requests(), 1);
+    assert.equal(player.warmShells.length, 1);
+    assert.equal(player.container.childNodes[0].classes.has(hidden), false);
+    assert.equal(new URL(player.container.childNodes[0].src).searchParams.get('tm_rido_resume'), '1');
+});
+
 const continueWatching = [2, 3, 4].map(episode => ({
     type: 'tv', slug: 'show', season: 1, episode, url: new URL('episode-' + episode, start).pathname,
     position: episode * 120, duration: 1200
@@ -878,7 +932,7 @@ test('autoplay stays in the player and offers Retry once when verification canno
     player.send(player.original, { direction: 'next', automatic: true });
     await flush();
     assert.equal(checks, 1);
-    assert.equal(requests, 2);
+    assert.equal(requests, 1);
     assert.deepEqual(player.navigations, []);
     assert.deepEqual(player.container.childNodes, [player.original]);
     assert.deepEqual(player.errorMessages, ['Site verification didn’t finish']);
@@ -924,7 +978,16 @@ test('the worker checks the challenged API URL and a plain 403 stays a playback 
         assert.deepEqual(checks, challenged ? ['https://ridomovie.to/api/player?episode=2'] : []);
         assert.deepEqual(player.navigations, []);
         assert.equal(player.errors.length, 1);
+        assert.deepEqual(player.errorMessages, [challenged ? 'Site verification didn’t finish' : 'Rido refused the video request.']);
     }
+});
+
+test('a rate-limited title explains the failure without retrying automatically', async () => {
+    const player = fixture({ tv: true, tvDialog: true, fetchPlayback: async () => new Response('', { status: 429 }) });
+    await player.switchEpisode(next.href);
+    assert.deepEqual(player.errorMessages, ['Rido is limiting video requests. Try again shortly.']);
+    assert.equal(player.errors.length, 1);
+    assert.deepEqual(player.container.childNodes, [player.original]);
 });
 
 test('autoplay recovers when the episode page and player API each require verification', async () => {

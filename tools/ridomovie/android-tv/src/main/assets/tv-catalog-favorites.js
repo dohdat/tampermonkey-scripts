@@ -37,11 +37,11 @@ function tvFavoriteCardFor(button) {
     if (button === tvFavoriteButton && tvFavoriteCard?.isConnected) return tvFavoriteCard;
 }
 
-function installTvCatalogFavorites(main, header, events) {
+function installTvCatalogFavorites(main, header, events, showPlayedOption = false) {
     const store = tvCatalogFavorites.store;
     if (!store) {
         tvCatalogFavorites.addEventListener('ready', function onFavoritesReady() {
-            installTvCatalogFavorites(main, header, events);
+            installTvCatalogFavorites(main, header, events, showPlayedOption);
         }, { ...events, once: true });
         return;
     }
@@ -85,7 +85,9 @@ function installTvCatalogFavorites(main, header, events) {
     }
 
     function titleFor(card) {
-        return (card.querySelector('.movie-title, .episode-series-title, .rido-tv-feature-title')?.textContent ||
+        const title = card.querySelector('.rido-tv-discover-name') ||
+            card.querySelector('.movie-title, .episode-series-title, .rido-tv-feature-title');
+        return (title?.textContent ||
             card.querySelector('img')?.alt || '').trim();
     }
 
@@ -110,7 +112,7 @@ function installTvCatalogFavorites(main, header, events) {
             return;
         }
         const poster = card.querySelector('.movie-poster, .episode-thumb') || card;
-        hintLabel.textContent = favorite ? 'Hold OK to remove' : 'Hold OK to add';
+        hintLabel.textContent = showPlayedOption ? 'Hold OK for options' : favorite ? 'Hold OK to remove' : 'Hold OK to add';
         if (hint.parentElement !== poster) poster.append(hint);
     }
 
@@ -143,7 +145,7 @@ function installTvCatalogFavorites(main, header, events) {
         if (event.isTrusted && !button.hidden && tvFavoriteCard?.isConnected) return confirmCardFavorite(tvFavoriteCard);
     }
 
-    async function confirmCardFavorite(card) {
+    async function confirmCardFavorite(card, offerPlayed = false) {
         const href = card.href;
         const favorite = store.has(href);
         if (favorite === null) return;
@@ -151,15 +153,21 @@ function installTvCatalogFavorites(main, header, events) {
         const artwork = card.querySelector('img');
         const poster = artwork?.getAttribute('data-src') || artwork?.getAttribute('src');
         selectCard(card);
-        const confirmed = await tvConfirmSavedAction(favorite ? 'remove' : 'add', 'favorite', title);
-        if (confirmed && !events.signal.aborted && card.isConnected && card.href === href && store.has(href) === favorite) {
+        const path = offerPlayed ? new URL(href).pathname : '';
+        const options = offerPlayed && tvWatchedTitles.canMark(path);
+        const choice = options
+            ? await tvConfirmSavedAction('title-actions', 'favorite', title, favorite)
+            : await tvConfirmSavedAction(favorite ? 'remove' : 'add', 'favorite', title);
+        if (events.signal.aborted || !card.isConnected || card.href !== href) return;
+        if (options && choice === 'played') tvWatchedTitles.mark(path);
+        else if ((options ? choice === 'favorite' : choice === true) && store.has(href) === favorite) {
             store.toggle(href, title, poster);
         }
     }
 
     tvCatalogFavoriteHoldAction = function favoriteHoldAction(card) {
         if (card && cardFor(card) === card && store.has(card.href) !== null) {
-            return { hint, onHold: () => confirmCardFavorite(card) };
+            return { hint, onHold: () => confirmCardFavorite(card, showPlayedOption) };
         }
     };
 

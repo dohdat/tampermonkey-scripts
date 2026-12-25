@@ -32,4 +32,16 @@ public class LocalCatalogDocumentTest {
         assertFalse(LocalCatalogDocument.matches("https://ridomovie.to/movies-rd1?rido-saved=1", "GET", true));
         assertFalse(LocalCatalogDocument.matches("https://ridomovie.to/tv-series-rd1?rido-saved=1", "GET", true));
     }
+
+    @Test
+    public void servesTheBundledBackdropOnlyAsAnExactSiteSubresource() {
+        String path = "/rido-tv-assets/tv-catalog-backdrop-v1.webp";
+        assertTrue(LocalCatalogDocument.matchesBackdrop("https://ridomovie.to" + path, "GET", false));
+        assertTrue(LocalCatalogDocument.matchesBackdrop("https://www.ridomovie.to" + path, "GET", false));
+        assertFalse(LocalCatalogDocument.matchesBackdrop("http://ridomovie.to" + path, "GET", false));
+        assertFalse(LocalCatalogDocument.matchesBackdrop("https://ridomovie.to.example" + path, "GET", false));
+        assertFalse(LocalCatalogDocument.matchesBackdrop("https://ridomovie.to" + path, "GET", true));
+        assertFalse(LocalCatalogDocument.matchesBackdrop("https://ridomovie.to" + path, "POST", false));
+        assertFalse(LocalCatalogDocument.matchesBackdrop("https://ridomovie.to" + path + "?extra=1", "GET", false));
+    }
 }

@@ -76,7 +76,7 @@
     border-radius: 8px;
     background: rgb(193 218 242 / 10%);
     color: var(--tv-text);
-    font: 650 clamp(13px, 1.7vw, 19px)/1 system-ui, sans-serif;
+    font: 650 clamp(13px, 1.7vw, 19px)/1 var(--rido-tv-font);
 }
 .rido-tv-search-key:is([data-rido-tv-search-key=" "], [data-rido-tv-search-key="delete"], [data-rido-tv-search-key="clear"]) {
     grid-column: span 2;
@@ -351,7 +351,7 @@
     border-radius: 8px;
     background: rgb(193 218 242 / 10%);
     color: var(--tv-text);
-    font: 650 14px/1.3 system-ui, sans-serif;
+    font: 650 14px/1.3 var(--rido-tv-font);
     text-align: start;
 }
 .rido-tv-episodes-dialog [aria-pressed="true"], .rido-tv-episodes-dialog [aria-current="true"] { border-color: var(--tv-border); }

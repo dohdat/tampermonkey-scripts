@@ -21,13 +21,15 @@ public class CatalogTransitionTest {
 
     @Test
     public void shelfShapesMatchTheDestinationTab() {
-        assertEquals(LANDSCAPE, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.HOME, 0));
-        assertEquals(LANDSCAPE, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.HOME, 1));
-        assertEquals(LANDSCAPE, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.MOVIES, 0));
-        assertEquals(PORTRAIT, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.MOVIES, 1));
-        assertEquals(LANDSCAPE, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.SERIES, 0));
-        assertEquals(PORTRAIT, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.SERIES, 1));
-        assertEquals(CHANNEL, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.CHANNELS, 0));
-        assertEquals(CHANNEL, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.CHANNELS, 1));
+        assertEquals(LANDSCAPE, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.HOME));
+        assertEquals(PORTRAIT, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.MOVIES));
+        assertEquals(PORTRAIT, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.SERIES));
+        assertEquals(CHANNEL, CatalogSkeletonView.cardShape(WebPolicy.CatalogTab.CHANNELS));
+    }
+
+    @Test
+    public void movieAndSeriesSkeletonsStartWithDiscover() {
+        assertEquals(R.string.catalog_discover, CatalogSkeletonView.firstSectionFor(WebPolicy.CatalogTab.MOVIES));
+        assertEquals(R.string.catalog_discover, CatalogSkeletonView.firstSectionFor(WebPolicy.CatalogTab.SERIES));
     }
 }

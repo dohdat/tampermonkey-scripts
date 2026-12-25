@@ -1,4 +1,4 @@
-function updateTvHomeShelves(main, ratingPending, create) {
+function updateTvHomeShelves(main, create) {
     const root = document.documentElement;
     const syncing = root.hasAttribute('data-rido-tv-home-sync-pending');
     const syncUnavailable = root.hasAttribute('data-rido-tv-home-sync-unavailable');
@@ -6,7 +6,7 @@ function updateTvHomeShelves(main, ratingPending, create) {
         const items = [...shelf.querySelectorAll('.tm-item')];
         const visible = items.filter(item => !item.hasAttribute('data-rido-tv-hide-cam') &&
             !item.hasAttribute('data-rido-tv-hide-rating'));
-        const waiting = !visible.length && (syncing || items.some(ratingPending));
+        const waiting = !visible.length && syncing;
         const syncError = !waiting && !items.length && syncUnavailable;
         shelf.toggleAttribute('data-rido-tv-shelf-sync-error', syncError);
         const placeholder = shelf.querySelector('.rido-tv-shelf-placeholder');

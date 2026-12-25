@@ -30,6 +30,7 @@ import java.util.Collections;
 import java.util.function.BiConsumer;
 
 final class RidoBrowserSession implements AutoCloseable {
+    private static final String TYPOGRAPHY = ":root { --rido-tv-font: Roboto, sans-serif; }\n";
     private static final ServiceWorkerClient AD_FILTER = new ServiceWorkerClient() {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
@@ -128,12 +129,13 @@ final class RidoBrowserSession implements AutoCloseable {
     }
 
     private static String appScript(Activity activity, String capability) throws IOException {
-        String catalogStyles = readAsset(activity, "tv-catalog.css") + readAsset(activity, "tv-overlays.css");
+        String catalogStyles = TYPOGRAPHY + readAsset(activity, "tv-catalog.css") + readAsset(activity, "tv-overlays.css");
         return "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(catalogStyles)
-                + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(readAsset(activity, "tv-player.css"))
+                + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(TYPOGRAPHY + readAsset(activity, "tv-player.css"))
                 + ";\nconst ridoTvAppVersion = " + JSONObject.quote(BuildConfig.VERSION_NAME)
                 + ";\nconst tvWatchCapability = " + JSONObject.quote(capability)
                 + ";\n" + readAsset(activity, "tv-stable-volume.js") + "\n" + readAsset(activity, "tv-catalog-favorites.js")
+                + "\n" + readAsset(activity, "tv-watched-titles.js")
                 + "\n" + readAsset(activity, "tv-controls.js")
                 + "\n" + readAsset(activity, "tv-episodes.js") + "\n" + readAsset(activity, "ridomovie.user.js")
                 + "\n" + readAsset(activity, "tv-catalog-art.js") + "\n" + readAsset(activity, "tv-catalog-ratings.js")

@@ -141,7 +141,8 @@ function getNeedsSchedulingAffectedTasks(taskRows) {
   const counts = getScheduleSummaryCounts(state.tasksCache, {
     collapsedTasks: state.collapsedTasks,
     schedulingHorizonDays: state.settingsCache.schedulingHorizonDays,
-    settings: state.settingsCache
+    settings: state.settingsCache,
+    timeMaps: state.tasksTimeMapsCache
   });
   const occurrenceAlertTaskIds = new Set(taskRows
     .filter((row) => row.firstOccurrenceUnscheduled)

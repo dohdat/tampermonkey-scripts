@@ -4,7 +4,9 @@ import {
   TASK_REPEAT_NONE,
   TASK_STATUS_SCHEDULED
 } from "../../constants.js";
+import { CALENDAR_REPEAT_UNIT } from "../../core/constants.js";
 import { hasPendingPartialCompletion } from "../../core/partial-completion.js";
+import { getUpcomingOccurrences } from "../../core/scheduler/occurrences.js";
 import { isTaskInactive } from "../../core/task-state.js";
 
 const NOTIFICATION_DEFERRED_SUBTASK_MODES = new Set([
@@ -26,6 +28,18 @@ function getScheduledInstanceDates(task) {
 
 function hasScheduleAttempt(task) {
   return Boolean(parseTaskDate(task?.lastScheduledRun));
+}
+
+function hasOnlyHolidayBlockedCalendarPrep(task, allTasks, { now, horizonDays, settings, timeMaps }) {
+  if (task.repeat?.unit !== CALENDAR_REPEAT_UNIT || !settings?.holidayDates?.length || !timeMaps?.length) {
+    return false;
+  }
+  const timeMapContext = { timeMaps, holidayDates: settings.holidayDates };
+  const upcoming = getUpcomingOccurrences(task, now, 1, horizonDays, allTasks, timeMapContext);
+  return upcoming.length === 0 && getUpcomingOccurrences(task, now, 1, horizonDays, allTasks, {
+    ...timeMapContext,
+    includeHolidayBlocked: true
+  }).length > 0;
 }
 
 function suppressesMissedRepeatAlerts(task) {
@@ -117,6 +131,6 @@ export function filterActionableNeedsSchedulingTasks(tasks = [], options = {}) {
     if (isDeferredByScheduledSibling(task, context)) {return false;}
     if (suppressesMissedRepeatAlerts(task)) {return false;}
     if (!hasScheduleAttempt(task)) {return false;}
-    return true;
+    return !hasOnlyHolidayBlockedCalendarPrep(task, allTasks, options);
   });
 }

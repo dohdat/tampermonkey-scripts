@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.90
+ // @version      5.91
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -3282,7 +3282,7 @@
      async function fetchEpisodePage(url, signal) {
          const response = await fetch(url, {
              signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-             cache: isTvApp ? 'no-store' : 'default',
+             cache: 'default',
              headers: { Accept: 'text/html' }
          });
          checkSiteVerification(response, url);

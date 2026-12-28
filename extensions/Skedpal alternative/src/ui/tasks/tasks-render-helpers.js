@@ -300,7 +300,10 @@ export function buildFirstOccurrenceUnscheduledMaps(
     tasks,
     timeMaps,
     tasksById,
-    holidayDateSet
+    holidayDateSet,
+    timeMapContext: timeMaps?.length && holidayDateSet.size
+      ? { timeMaps, holidayDates: settings.holidayDates }
+      : undefined
   };
   candidateTasks.forEach((task) => {
     const occurrenceDate = getFirstUnscheduledOccurrenceDate(task, context);
@@ -320,7 +323,8 @@ function getFirstUnscheduledOccurrenceDate(task, context) {
     context.now,
     UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
     UPCOMING_OCCURRENCE_LOOKAHEAD_DAYS,
-    context.tasks
+    context.tasks,
+    context.timeMapContext
   );
   if (!occurrences.length) {return null;}
   const first = occurrences[0];

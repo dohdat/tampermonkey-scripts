@@ -8,7 +8,8 @@ import {
 import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY, MS_PER_DAY, ONE, TEN } from "../../constants.js";
 import { parseExternalEventTitle } from "../calendar-external-title.js";
 import { addDays, getLocalDateKey, startOfDay } from "./date-utils.js";
-import { resolvePreviousCalendarPrepDay } from "./calendar-prep-window.js";
+import { isCalendarPrepBlockedByHolidays, resolvePreviousCalendarPrepDay } from "./calendar-prep-window.js";
+import { normalizeTask } from "./task-utils.js";
 
 function normalizeEventTitle(title) {
   return String(title ?? "").normalize("NFKC").replace(/[‐‑‒–—―−]/gu, "-")
@@ -117,22 +118,34 @@ export function getCalendarRepeatWindowStart(eventStart, daysBefore, prepStart) 
   return new Date(eventStart.getTime() - daysBefore * MS_PER_DAY);
 }
 
+function shouldSkipHolidayBlockedPrep(task, occurrenceStart, prepEnd, now, configuredStart, timeMapContext) {
+  if (!timeMapContext?.holidayDates?.length || timeMapContext.includeHolidayBlocked) {return false;}
+  // Once the window closes, check its last possible prep day for holiday closures.
+  const cutoff = now < prepEnd ? now : startOfDay(new Date(prepEnd.getTime() - ONE));
+  const prepStart = new Date(Math.max(cutoff, occurrenceStart, configuredStart));
+  return isCalendarPrepBlockedByHolidays(task, prepStart, prepEnd, timeMapContext);
+}
+
 export function buildCalendarRepeatEntries(task, now, horizonEnd, timeMapContext) {
   const selection = getCalendarRepeatSelection(task.repeat);
   const cache = getCalendarRepeatCache(task, selection);
   if (!cache) {return [];}
+  const normalized = normalizeTask(task, now, horizonEnd);
+  const configuredStart = task.startFrom && Number.isFinite(normalized.startFrom.getTime()) ? normalized.startFrom : 0;
   const firstDay = startOfDay(now);
   const fixedEnd = selection.timing === CALENDAR_REPEAT_IMMEDIATE_MODE;
   const previousTimeMapDay = usesPreviousTimeMapDay(selection);
   return filterCalendarRepeatInstances(task, cache.instances, now).flatMap(({ id, start, prepStart }) => {
     const date = new Date(start);
-    if (!id || !Number.isFinite(date.getTime()) || date < firstDay) {return [];}
+    if (!(id && date >= firstDay)) {return [];}
     const occurrenceStart = fixedEnd
-      ? new Date(date.getTime() - task.durationMs)
+      ? new Date(date.getTime() - normalized.durationMs)
       : getCalendarRepeatWindowStart(date, selection.daysBefore, previousTimeMapDay && timeMapContext
-        ? resolvePreviousCalendarPrepDay(task, date, timeMapContext)
+        ? resolvePreviousCalendarPrepDay(normalized, date, timeMapContext)
         : prepStart);
     if ((fixedEnd ? date : occurrenceStart) > horizonEnd) {return [];}
+    const prepEnd = previousTimeMapDay ? startOfDay(date) : date;
+    if (shouldSkipHolidayBlockedPrep(normalized, occurrenceStart, prepEnd, now, configuredStart, timeMapContext)) {return [];}
     return [{ date, occurrenceStart, fixedEnd, previousTimeMapDay, sourceKey: getCalendarRepeatOccurrenceKey(id) }];
   }).sort((left, right) => left.date - right.date);
 }

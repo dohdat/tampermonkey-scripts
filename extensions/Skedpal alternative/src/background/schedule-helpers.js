@@ -13,7 +13,7 @@ function isCompletionBasedDailyRepeat(task) {
   return task?.repeat?.unit === "day" && task?.repeat?.dayMode === "completion";
 }
 
-export function getExpectedOccurrenceCount(task, now, horizonDays, allTasks = null) {
+export function getExpectedOccurrenceCount(task, now, horizonDays, allTasks = null, timeMapContext) {
   if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return 0;}
   const safeHorizonDays = Number(horizonDays);
   const effectiveHorizonDays =
@@ -21,7 +21,7 @@ export function getExpectedOccurrenceCount(task, now, horizonDays, allTasks = nu
       ? safeHorizonDays
       : DEFAULT_SCHEDULING_HORIZON_DAYS;
   const cap = Math.max(FIFTY, effectiveHorizonDays * THREE);
-  return getUpcomingOccurrences(task, now, cap, effectiveHorizonDays, allTasks).length;
+  return getUpcomingOccurrences(task, now, cap, effectiveHorizonDays, allTasks, timeMapContext).length;
 }
 
 function resolveWindowStart(windowEnd, horizonDays) {
@@ -85,7 +85,7 @@ export function resolveOccurrenceDueDate(repeat, occurrenceDate, horizonEnd) {
   return resolveWeeklyAnyDeadline(repeat, occurrenceDate, horizonEnd);
 }
 
-export function getDueOccurrenceCount(task, now, horizonDays, allTasks = null) {
+export function getDueOccurrenceCount(task, now, horizonDays, allTasks = null, timeMapContext) {
   if (!task?.repeat || task.repeat.type === TASK_REPEAT_NONE) {return 0;}
   const safeHorizonDays = Number(horizonDays);
   const effectiveHorizonDays =
@@ -97,7 +97,7 @@ export function getDueOccurrenceCount(task, now, horizonDays, allTasks = null) {
     ? startOfDay(windowEnd)
     : resolveEffectiveStart(task, windowEnd, effectiveHorizonDays);
   const normalized = normalizeTask(task, effectiveStart, windowEnd);
-  const occurrences = getOccurrenceEntries(task, effectiveStart, windowEnd, allTasks);
+  const occurrences = getOccurrenceEntries(task, effectiveStart, windowEnd, allTasks, timeMapContext);
   if (!occurrences.length) {return 0;}
   const completedStore = buildCompletedOccurrenceStore(task.completedOccurrences);
   return occurrences.filter((entry, index) => {

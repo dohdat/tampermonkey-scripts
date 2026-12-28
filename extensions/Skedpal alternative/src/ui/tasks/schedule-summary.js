@@ -273,6 +273,7 @@ export function getScheduleSummaryCounts(tasks = [], options = {}) {
     now: options.now,
     allTasks: activeTasks,
     settings: options.settings,
+    timeMaps: options.timeMaps,
     horizonDays: options.schedulingHorizonDays
   });
   const actionableTaskIds = new Set(actionableUnscheduledTasks.map((task) => task.id));

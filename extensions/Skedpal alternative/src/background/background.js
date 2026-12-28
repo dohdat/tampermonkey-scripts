@@ -1,14 +1,11 @@
 import { getAllTasks, getAllTimeMaps, getSettings, saveSettings, saveTasks, deleteTask, DEFAULT_SCHEDULING_HORIZON_DAYS } from "../data/db.js";
 import { scheduleTasks } from "../core/scheduler.js?v=0.1.51";
+import { addDays, endOfDay } from "../core/scheduler/date-utils.js";
 import { getDueOccurrenceCount, getExpectedOccurrenceCount } from "./schedule-helpers.js";
 import { shouldClearMissedCount, shouldIncrementMissedCount } from "./schedule-metrics.js";
 import {
   CALENDAR_SYNC_START_REQUEST_TYPE,
   COMPLETED_TASK_RETENTION_DAYS,
-  END_OF_DAY_HOUR,
-  END_OF_DAY_MINUTE,
-  END_OF_DAY_MS,
-  END_OF_DAY_SECOND,
   TASK_REPEAT_NONE,
   TIME_MAP_RULE_MODE_FALLBACK
 } from "../constants.js";
@@ -95,10 +92,11 @@ function computeTaskScheduleMetrics({
   parentIds,
   deferredIds,
   now,
-  horizonDays
+  horizonDays,
+  timeMapContext
 }) {
-  const expectedOccurrences = getExpectedOccurrenceCount(task, now, horizonDays, tasks);
-  const dueOccurrences = getDueOccurrenceCount(task, now, horizonDays, tasks);
+  const expectedOccurrences = getExpectedOccurrenceCount(task, now, horizonDays, tasks, timeMapContext);
+  const dueOccurrences = getDueOccurrenceCount(task, now, horizonDays, tasks, timeMapContext);
   const scheduledOccurrences = getScheduledOccurrenceCount(taskPlacements);
   const isDeferred = deferredIds.has(task.id);
   const isRepeating = task?.repeat && task.repeat.type !== TASK_REPEAT_NONE;
@@ -165,7 +163,7 @@ function buildPinnedPlacements(tasks, now, horizonEnd) {
   return { placements, occurrenceIds, taskIds };
 }
 
-async function persistSchedule(tasks, placements, unscheduled, ignored, deferred, now, horizonDays, previousSignatures) {
+async function persistSchedule(tasks, placements, ignored, deferred, now, horizonDays, previousSignatures, timeMapContext) {
   const parentIds = new Set(
     tasks
       .filter((task) => task.subtaskParentId && !task.completed)
@@ -202,7 +200,8 @@ async function persistSchedule(tasks, placements, unscheduled, ignored, deferred
       parentIds,
       deferredIds,
       now,
-      horizonDays
+      horizonDays,
+      timeMapContext
     });
     applyDeferredMissReset(task, metrics.isDeferred);
     if (shouldClearMissedCount({
@@ -329,15 +328,12 @@ async function runReschedule() {
     )
     : null;
   const horizonDays = Number(settings.schedulingHorizonDays) || DEFAULT_SCHEDULING_HORIZON_DAYS;
-  const horizonEnd = new Date(now.getTime());
-  horizonEnd.setDate(horizonEnd.getDate() + horizonDays);
-  horizonEnd.setHours(END_OF_DAY_HOUR, END_OF_DAY_MINUTE, END_OF_DAY_SECOND, END_OF_DAY_MS);
+  const horizonEnd = endOfDay(addDays(now, horizonDays));
   const previousSignatures = buildSchedulePersistenceSignatureMap(tasks);
+  const timeMapContext = { timeMaps, holidayDates: settings.holidayDates };
   const [busy] = await Promise.all([
     loadScheduleBusyBlocks(calendarIds, now, horizonEnd),
-    refreshCalendarRepeatOccurrences(tasks, now, horizonEnd, {
-      timeMapContext: { timeMaps, holidayDates: settings.holidayDates }
-    })
+    refreshCalendarRepeatOccurrences(tasks, now, horizonEnd, { timeMapContext })
   ]);
 
   const pinnedInfo = buildPinnedPlacements(tasks, now, horizonEnd);
@@ -356,12 +352,12 @@ async function runReschedule() {
   const updatedTasks = await persistSchedule(
     tasks,
     scheduled,
-    unscheduled,
     ignored,
     deferred,
     now,
     horizonDays,
-    previousSignatures
+    previousSignatures,
+    timeMapContext
   );
   queueCalendarSyncJobStart();
 

@@ -9,6 +9,37 @@ import {
 import { filterActionableNeedsSchedulingTasks } from "../src/ui/tasks/needs-scheduling-notification-utils.js";
 
 describe("needs scheduling notification utils", () => {
+  it("clears an existing calendar prep alert only when holidays block every remaining prep slot", () => {
+    const now = new Date(2026, 11, 28, 14);
+    const task = {
+      id: "qe-prep",
+      timeMapIds: ["work"],
+      repeat: { type: "custom", unit: "calendar-event", calendarId: "work", seriesId: "sync", daysBefore: 1 },
+      calendarRepeatOccurrences: {
+        calendarId: "work",
+        seriesId: "sync",
+        instances: [{ id: "meeting", start: new Date(2026, 11, 31, 8).toISOString() }]
+      },
+      scheduleStatus: TASK_STATUS_UNSCHEDULED,
+      lastScheduledRun: now.toISOString()
+    };
+    const timeMap = {
+      id: "work",
+      skipHolidays: true,
+      rules: [{ day: 2, startTime: "09:00", endTime: "17:00" }]
+    };
+    const options = {
+      now,
+      horizonDays: 14,
+      settings: { holidayDates: ["2026-12-29"] },
+      timeMaps: [timeMap]
+    };
+    assert.deepEqual(filterActionableNeedsSchedulingTasks([task], options), []);
+    assert.deepEqual(filterActionableNeedsSchedulingTasks([task], {
+      ...options, timeMaps: [{ ...timeMap, skipHolidays: false }]
+    }), [task]);
+  });
+
   it("alerts for future-dated tasks after a scheduler attempt finds no slot", () => {
     const now = new Date("2026-07-05T21:00:00.000Z");
     const tasks = [

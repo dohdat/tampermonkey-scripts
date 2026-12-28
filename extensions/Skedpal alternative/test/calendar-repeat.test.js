@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "mocha";
 import { scheduleTasks, getUpcomingOccurrences } from "../src/core/scheduler.js";
 import { refreshCalendarRepeatOccurrences } from "../src/background/calendar-repeat.js";
-import { getDueOccurrenceCount } from "../src/background/schedule-helpers.js";
+import { getDueOccurrenceCount, getExpectedOccurrenceCount } from "../src/background/schedule-helpers.js";
 import { matchCalendarRepeatEvents } from "../src/core/scheduler/calendar-repeat.js";
 import { addDays, endOfDay } from "../src/core/scheduler/date-utils.js";
 import { GOOGLE_CALENDAR_SKEDPAL_INSTANCE_ID_KEY, TIME_MAP_RULE_MODE_FALLBACK } from "../src/constants.js";
@@ -151,6 +151,54 @@ describe("Google Calendar linked recurrence", () => {
     const task = buildTask("days-before", 1);
     const result = schedule(task, [], { timeMaps: workWeek, settings: { holidayDates: ["2026-12-04"] } });
     assert.deepEqual(result.scheduled[0]?.start, new Date(2026, 11, 3, 9));
+  });
+
+  it("skips prep and missed counts when holidays close every remaining window", () => {
+    const eventStart = new Date(2026, 11, 31, 8);
+    const runTime = new Date(2026, 11, 28, 14);
+    const task = {
+      ...buildTask("days-before", 1, eventStart),
+      scheduleStatus: "unscheduled",
+      lastScheduledRun: runTime.toISOString(),
+      timeMapOverrides: { "work-hours": { rules: workWeek[0].rules } }
+    };
+    const settings = { holidayDates: ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"] };
+    const options = { timeMaps: workWeek, settings, now: runTime, schedulingHorizonDays: 14 };
+    const result = schedule(task, [], options);
+    assert.deepEqual(result.unscheduled, []);
+    assert.deepEqual(result.ignored, [task.id]);
+    assert.deepEqual(result.scheduled, []);
+    const timeMapContext = { timeMaps: workWeek, holidayDates: settings.holidayDates };
+    assert.equal(getExpectedOccurrenceCount(task, runTime, 14, [task], timeMapContext), 0);
+    assert.equal(getDueOccurrenceCount(task, new Date(2026, 11, 31, 12), 14, [task], timeMapContext), 0);
+
+    const afterWindow = new Date(2026, 11, 31, 6);
+    assert.deepEqual(schedule(task, [], { ...options, now: afterWindow }).ignored, [task.id]);
+  });
+
+  it("still schedules before a holiday or reports a conflict on an allowed prep day", () => {
+    const task = buildTask("days-before", 1, new Date(2026, 11, 31, 8));
+    const runTime = new Date(2026, 11, 28, 14);
+    const options = { timeMaps: workWeek, settings: { holidayDates: ["2026-12-29", "2026-12-30", "2026-12-31"] }, now: runTime };
+    const [placement] = schedule(task, [], options).scheduled;
+    assert.equal(placement.start.getDate(), 28);
+    const busy = [{ start: runTime, end: new Date(2026, 11, 28, 17) }];
+    assert.deepEqual(schedule(task, busy, options).unscheduled, [task.id]);
+  });
+
+  it("keeps later calendar occurrences eligible after skipping a holiday-blocked occurrence", () => {
+    const task = buildTask("days-before", 1, new Date(2026, 11, 31, 8));
+    task.calendarRepeatOccurrences.instances.push({
+      id: "next",
+      start: new Date(2027, 0, 5, 8).toISOString()
+    });
+    const result = schedule(task, [], {
+      timeMaps: workWeek,
+      now: new Date(2026, 11, 28, 14),
+      settings: { holidayDates: ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"] }
+    });
+    assert.deepEqual(result.scheduled.map(({ start }) => start), [new Date(2027, 0, 4, 9)]);
+    assert.deepEqual(result.unscheduled, []);
   });
 
   it("prefers the closest weekend fallback when Friday is full", () => {

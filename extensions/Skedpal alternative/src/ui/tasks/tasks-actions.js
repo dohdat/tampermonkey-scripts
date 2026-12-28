@@ -508,7 +508,8 @@ export async function updateScheduleSummary(tasks = state.tasksCache, options = 
     now: options.now,
     collapsedTasks: state.collapsedTasks,
     schedulingHorizonDays: options.schedulingHorizonDays ?? state.settingsCache?.schedulingHorizonDays,
-    settings: options.settings ?? state.settingsCache
+    settings: options.settings ?? state.settingsCache,
+    timeMaps: state.tasksTimeMapsCache
   });
   if (!scheduleSummaryEl) {return counts;}
   scheduleSummaryEl.innerHTML = buildScheduleSummaryMarkup(counts);

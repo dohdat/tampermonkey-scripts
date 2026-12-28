@@ -510,10 +510,10 @@ export function buildOccurrenceDates(task, now, horizonEnd) {
 
 function buildOccurrenceEntriesForTask(task, now, effectiveHorizonEnd, timeMapContext) {
   if (!task) {return [];}
-  const normalized = normalizeTask(task, now, effectiveHorizonEnd);
-  if (normalized.repeat?.unit === CALENDAR_REPEAT_UNIT) {
-    return buildCalendarRepeatEntries(normalized, now, effectiveHorizonEnd, timeMapContext);
+  if (task.repeat?.unit === CALENDAR_REPEAT_UNIT) {
+    return buildCalendarRepeatEntries(task, now, effectiveHorizonEnd, timeMapContext);
   }
+  const normalized = normalizeTask(task, now, effectiveHorizonEnd);
   if (normalized.repeat?.unit === "day" && normalized.repeat?.dayMode === "completion") {
     const context = buildRepeatContext(normalized, now, effectiveHorizonEnd, normalized.repeat);
     const entry = buildCompletionBasedDailyOccurrenceEntry(context);
@@ -581,12 +581,13 @@ export function getUpcomingOccurrences(
   now = new Date(),
   count = TEN,
   horizonDays = DAYS_PER_YEAR,
-  allTasks = null
+  allTasks = null,
+  timeMapContext
 ) {
   if (!task) {return [];}
   const horizonEnd = endOfDay(addDays(now, horizonDays));
   const normalized = normalizeTask(task, now, horizonEnd);
-  const occurrences = getOccurrenceEntries(task, now, horizonEnd, allTasks);
+  const occurrences = getOccurrenceEntries(task, now, horizonEnd, allTasks, timeMapContext);
   const completedOccurrences = buildCompletedOccurrenceStore(task.completedOccurrences);
   return occurrences
     .map((entry, index) => {

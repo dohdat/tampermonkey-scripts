@@ -1032,7 +1032,7 @@ test('a rate-limited title explains the failure without retrying automatically',
     assert.deepEqual(player.container.childNodes, [player.original]);
 });
 
-test('autoplay recovers when the episode page and player API each require verification', async () => {
+test('autoplay uses normal episode-page caching and a fresh player lookup during verification', async () => {
     const page = { querySelector: selector => selector === '#player-cover' ? { dataset: { oynatici: 'episode=2' } } : null,
         querySelectorAll: () => [] };
     const api = new URL('/api/player?episode=2', next);
@@ -1040,17 +1040,19 @@ test('autoplay recovers when the episode page and player API each require verifi
     const player = fixture({ tv: true, tvDialog: true, parseSeasonHtml: () => page,
         verifySite: async url => { checks.push(url); return true; },
         fetchPlayback: async (url, options) => {
-            assert.equal(options.cache, 'no-store');
             const href = new URL(url).href;
-            requests.push(href);
+            requests.push({ href, cache: options.cache });
             if (!checks.includes(href)) return verificationResponse();
             return href === next.href ? new Response('Episode document') :
                 Response.json({ ok: true, servers: [{ url: origin + '/second' }] });
         } });
     player.send(player.original, { preloadNext: true });
     await flush();
-    assert.deepEqual(requests, [next.href]);
+    const titleRequest = { href: next.href, cache: 'default' };
+    const playerRequest = { href: api.href, cache: 'no-store' };
+    assert.deepEqual(requests, [titleRequest]);
     await player.switchEpisode(next.href);
+    assert.deepEqual(requests, [titleRequest, titleRequest, playerRequest, titleRequest, playerRequest]);
     assert.deepEqual(checks, [next.href, api.href]);
     assert.deepEqual(player.errors, []);
     assert.deepEqual(player.navigations, []);

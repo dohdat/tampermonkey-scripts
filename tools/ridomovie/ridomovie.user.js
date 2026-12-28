@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
-// @version      5.87
+ // @version      5.90
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -4234,6 +4234,42 @@
          if (link instanceof HTMLAnchorElement) requestResumePlayback(link.pathname);
      }
 
+     function loadTvSavedArtwork(img, poster) {
+         img.dataset.testSkedpal = 'rido-tv-saved-artwork';
+         if (!poster) {
+             img.style.visibility = 'hidden';
+             return;
+         }
+
+         const url = siteUrl(poster, location.href);
+         let fallback = '';
+         if (url && !url.search && !url.hash && /^\/uploads\/(?:movies|tv)\//.test(url.pathname) &&
+             TV_BACKDROP_VARIANT.test(url.pathname)) {
+             const variant = url.pathname.endsWith('-poster-detail.webp') ? '-poster-list.webp' : '-poster-detail.webp';
+             url.pathname = url.pathname.replace(TV_BACKDROP_VARIANT, variant);
+             fallback = url.href;
+         }
+
+         function finishArtworkLoad() {
+             img.onload = null;
+             img.onerror = null;
+         }
+
+         img.onload = function revealSavedArtwork() {
+             img.style.visibility = '';
+             finishArtworkLoad();
+         };
+         img.onerror = function recoverSavedArtwork() {
+             img.style.visibility = 'hidden';
+             if (fallback) {
+                 const alternate = fallback;
+                 fallback = '';
+                 img.src = alternate;
+             } else finishArtworkLoad();
+         };
+         img.src = poster;
+     }
+
      function card(item, type, prioritizeArtwork = false) {
          const movie = (item.type || 'tv') === 'movie';
          const name = isTvApp && type === 'history' && !movie ? tvPlaybackDetails(item).title
@@ -4252,13 +4288,16 @@
          const thumb = document.createElement('div');
          thumb.className = 'episode-thumb tm-thumb';
          const img = document.createElement('img');
-         img.src = item.poster || '';
          img.alt = name;
          img.loading = prioritizeArtwork ? 'eager' : 'lazy';
          if (prioritizeArtwork) img.fetchPriority = 'high';
          img.width = 120;
          img.height = 72;
-         img.onerror = () => { img.style.display = 'none'; };
+         if (isTvApp) loadTvSavedArtwork(img, item.poster);
+         else {
+             img.onerror = () => { img.style.display = 'none'; };
+             img.src = item.poster || '';
+         }
          thumb.append(img);
 
          const info = document.createElement('div');

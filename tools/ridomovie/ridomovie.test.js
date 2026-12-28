@@ -495,6 +495,48 @@ test('Continue Watching renders a progress line and minutes left from a valid pl
     assert.equal(playbackProgress(player.card(item, 'favorite').childNodes[0].childNodes[0]), undefined);
 });
 
+test('TV saved artwork recovers when the original backdrop fails to load', () => {
+    const app = fixture({ tv: true });
+    const poster = 'https://ridomovie.to/uploads/tv/show-backdrop-player-mobile.webp';
+    const item = { type: 'tv', slug: 'show', season: 1, episode: 1, url: new URL(start).pathname, poster };
+    const [link] = app.card(item, 'history', true).childNodes;
+    const [artwork] = link.childNodes[0].childNodes;
+    assert.equal(artwork.src, poster);
+    assert.equal(artwork.fetchPriority, 'high');
+
+    artwork.onerror();
+    assert.equal(artwork.src, 'https://ridomovie.to/uploads/tv/show-poster-detail.webp');
+    assert.equal(artwork.style.visibility, 'hidden');
+    assert.equal(artwork.style.display, undefined);
+
+    artwork.onload();
+    assert.equal(artwork.style.visibility, '');
+    assert.equal(artwork.onload, null);
+    assert.equal(artwork.onerror, null);
+});
+
+test('TV saved artwork tries only one alternate and keeps signed or external URLs intact', () => {
+    const app = fixture({ tv: true });
+    const makeArtwork = poster => {
+        const [link] = app.card({ type: 'movie', slug: 'film', url: '/movie/film', poster }, 'favorite').childNodes;
+        return link.childNodes[0].childNodes[0];
+    };
+    const poster = 'https://ridomovie.to/uploads/movies/film-poster-detail.webp';
+    const artwork = makeArtwork(poster);
+    artwork.onerror();
+    assert.equal(artwork.src, 'https://ridomovie.to/uploads/movies/film-poster-list.webp');
+    artwork.onerror();
+    assert.equal(artwork.style.visibility, 'hidden');
+    assert.equal(artwork.onerror, null);
+
+    for (const source of [poster + '?signature=test', poster.replace('ridomovie.to', 'images.example')]) {
+        const image = makeArtwork(source);
+        image.onerror();
+        assert.equal(image.src, source);
+        assert.equal(image.onerror, null);
+    }
+});
+
 test('synced checkpoints keep the known runtime only when they refer to the same episode', () => {
     const player = fixture({ watchHistory: [{ type: 'tv', slug: 'show', season: 1, episode: 1,
         url: new URL(start).pathname, position: 100, duration: 1200, positionAt: 1, watchedAt: 1 }] });

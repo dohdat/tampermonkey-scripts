@@ -19,10 +19,11 @@ ReceiveCodexChromeDebugSignal(sender, packet, message, receiver) {
     if (!data || !(StrGet(data + 4, 32, "UTF-8") == ChromeDebugApproval.relayToken))
         return 0
     chromePid := NumGet(data + 0, "UInt")
-    if (ChromeDebugApproval.pendingHwnd || IsChromeDebugApprovalArmed())
-        return 0
+    ; Reply codes for the hook: 0 unavailable, 1 armed, 2 busy, 3 existing dialog.
+    if IsChromeDebugApprovalArmed()
+        return 2
     StopChromeDebugApproval()
-    return ArmChromeDebugApproval(chromePid) ? 1 : 0
+    return ArmChromeDebugApproval(chromePid)
 }
 
 HandleChromeDebugShortcut() {
@@ -57,10 +58,10 @@ ArmChromeDebugApproval(chromePid, showTip := false) {
     global ChromeDebugApproval
     static armWindowSeconds := 6
     if (!chromePid || !WinExist("ahk_pid " chromePid " ahk_class Chrome_WidgetWin_1 ahk_exe chrome.exe"))
-        return false
+        return 0
     ; An already open prompt did not come from the connection about to start.
     if FindChromeDebugDialog(chromePid)
-        return false
+        return 3
 
     ChromeDebugApproval.chromePid := chromePid
     ChromeDebugApproval.expiresAt := DllCall("GetTickCount64", "Int64") + armWindowSeconds * 1000
@@ -68,7 +69,7 @@ ArmChromeDebugApproval(chromePid, showTip := false) {
     SetTimer, PollChromeDebugApproval, 100
     if showTip
         TrayTip, Chrome debugging, % "Armed for one request for " armWindowSeconds " seconds.", 2, 17
-    return true
+    return 1
 }
 
 PollChromeDebugApproval() {

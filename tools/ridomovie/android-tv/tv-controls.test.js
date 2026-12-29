@@ -399,7 +399,9 @@ test('both timelines use a larger red playhead that grows on focus', () => {
     assert.match(timeBar[0], /android:defaultFocusHighlightEnabled="false"/);
     assert.match(timeBar[0], /app:scrubber_color="@color\/rido_accent"/);
     assert.match(timeBar[0], /app:scrubber_enabled_size="16dp"/);
-    assert.match(timeBar[0], /app:scrubber_dragged_size="22dp"/);
+    const nativeDimensions = readFileSync(require.resolve('./src/main/res/values/player_dimens.xml'), 'utf8');
+    assert.match(timeBar[0], /app:scrubber_dragged_size="@dimen\/rido_player_scrubber_dragged_size"/);
+    assert.match(nativeDimensions, /<dimen name="rido_player_scrubber_dragged_size">22dp<\/dimen>/);
 });
 
 test('the center overlay hides provider transport buttons and keeps buffering feedback', () => {
@@ -1088,6 +1090,60 @@ test('the playhead previews each step and waits for the real rail to catch up af
     updateKnob();
     assert.equal(timeline.classes.has('rido-tv-seek-preview'), false);
     assert.equal(properties.size, 0);
+});
+
+test('only a slow seek shows the glass loading ring and it clears when playback is ready', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const player = element();
+    const video = { readyState: 4, duration: 120, currentTime: 30, closest: () => player };
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
+    document.createElement = element;
+    const runTimer = delay => {
+        const [callback] = [...timers].find(([, timeout]) => timeout === delay);
+        timers.delete(callback);
+        callback();
+    };
+
+    remotePress(handlers, 'ArrowRight');
+    runTimer(300);
+    const pill = player.children[0];
+    const ringClass = 'rido-tv-seek-feedback--buffering';
+    assert.equal(pill.classList.contains(ringClass), false);
+    assert.equal(player.classList.contains('rido-tv-seek-buffering'), false);
+    assert.ok(![...timers.values()].includes(180));
+
+    remotePress(handlers, 'ArrowLeft');
+    video.readyState = 2;
+    runTimer(300);
+    assert.equal(player.classList.contains('rido-tv-seek-buffering'), true);
+    assert.equal(pill.classList.contains(ringClass), false);
+    runTimer(180);
+    assert.equal(pill.classList.contains(ringClass), true);
+    assert.ok(![...timers.values()].includes(1250));
+    runTimer(3000);
+    assert.equal(player.classList.contains('rido-tv-remote'), true);
+
+    video.readyState = 3;
+    handlers.get('canplay')({ target: video });
+    assert.equal(pill.classList.contains(ringClass), false);
+    assert.equal(player.classList.contains('rido-tv-seek-buffering'), false);
+    runTimer(220);
+    assert.equal(pill.removed, true);
+});
+
+test('dismissing seek controls cancels a pending glass ring and restores the default loading state', () => {
+    const { handlers, document, timers } = setup('https://closeload.top');
+    const player = element();
+    const video = { readyState: 2, duration: 120, currentTime: 30, closest: () => player };
+    document.querySelector = selector => selector === 'video' ? video : selector === '.jwplayer' ? player : null;
+    document.createElement = element;
+    remotePress(handlers, 'ArrowRight');
+    [...timers].find(([, delay]) => delay === 300)[0]();
+    assert.equal(player.classList.contains('rido-tv-seek-buffering'), true);
+    handlers.get('window:rido-tv-hide-player-controls')();
+    assert.equal(timers.size, 0);
+    assert.equal(player.classList.contains('rido-tv-seek-buffering'), false);
+    assert.ok(player.children[0].removed);
 });
 
 test('Up opens on Play/Pause, moves to the timeline, and then hides the controls', () => {

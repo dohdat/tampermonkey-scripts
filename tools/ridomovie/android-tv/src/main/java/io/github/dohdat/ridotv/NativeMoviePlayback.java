@@ -69,6 +69,8 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private static final long SEEK_EXTENDED_STEP_MS = 120_000;
     private static final long SEEK_SETTLE_MS = 300;
     private static final long SEEK_LABEL_MS = 1250;
+    private static final long SEEK_RING_DELAY_MS = 180;
+    private static final long SEEK_COMPLETE_FEEDBACK_MS = 220;
     private static final int CONTROLS_TIMEOUT_MS = 3000;
     private static final float CONTROLS_SUBTITLE_INSET = 0.27f;
     private static final long PROGRESS_MS = 8_000;
@@ -86,9 +88,10 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable timeout = () -> stop("failed");
     private final Runnable finishSeek = this::commitSeek;
-    private final Runnable clearSeekLabel = () -> {
-        if (this.seekPreview != null) this.seekPreview.setVisibility(View.GONE);
-    };
+    private final Runnable clearSeekLabel = this::hideSeekFeedback;
+    private final Runnable showSeekRing = this::showSeekRing;
+    private final View.OnLayoutChangeListener alignSeekFeedback = (timelineView, left, top, right, bottom,
+            previousLeft, previousTop, previousRight, previousBottom) -> alignSeekFeedback(timelineView);
     private final Runnable checkpoint = new Runnable() {
         @Override public void run() {
             if (!active()) return;
@@ -110,10 +113,12 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
     private boolean closed;
     private boolean timelineRequested;
     private boolean centerHandled;
+    private boolean bufferingSeek;
+    private boolean seekRingVisible;
     private long seekFrom = C.TIME_UNSET;
     private long seekTarget = C.TIME_UNSET;
     private SeekPreviewTimeBar timeline;
-    private TextView seekPreview;
+    private SeekFeedbackView seekFeedback;
     private StableVolumeProcessor stableVolume;
     private CompoundButton stableVolumeToggle;
 
@@ -234,7 +239,8 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         view.setControllerAnimationEnabled(false);
         view.setControllerShowTimeoutMs(CONTROLS_TIMEOUT_MS);
         timeline = view.findViewById(androidx.media3.ui.R.id.exo_progress);
-        seekPreview = view.findViewById(R.id.rido_seek_preview);
+        seekFeedback = view.findViewById(R.id.rido_seek_feedback);
+        timeline.addOnLayoutChangeListener(alignSeekFeedback);
         stableVolumeToggle = view.findViewById(R.id.rido_stable_volume);
         stableVolumeToggle.setChecked(audioPreferences.stableVolume());
         stableVolumeToggle.setOnCheckedChangeListener(this::onStableVolumeChanged);
@@ -273,6 +279,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
 
             @Override public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) stop("closed");
+                else if (state != Player.STATE_BUFFERING) finishSeekBuffering();
             }
 
             @Override public void onTracksChanged(Tracks tracks) {
@@ -422,12 +429,12 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         String clock = seconds >= 3600
                 ? String.format(Locale.getDefault(), "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
                 : String.format(Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60);
-        seekPreview.setText(activity.getString(R.string.rido_player_seek_preview, clock, (seekTarget - seekFrom) / 1000));
-        seekPreview.setVisibility(View.VISIBLE);
+        seekFeedback.show(activity.getString(R.string.rido_player_seek_preview, clock, (seekTarget - seekFrom) / 1000),
+                seekTarget, duration, timeline);
         main.removeCallbacks(finishSeek);
         main.removeCallbacks(clearSeekLabel);
         main.postDelayed(finishSeek, SEEK_SETTLE_MS);
-        main.postDelayed(clearSeekLabel, SEEK_LABEL_MS);
+        if (!seekRingVisible) main.postDelayed(clearSeekLabel, SEEK_LABEL_MS);
     }
 
     private void commitSeek() {
@@ -437,8 +444,46 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         long start = seekFrom;
         seekFrom = C.TIME_UNSET;
         seekTarget = C.TIME_UNSET;
-        if (target != start) player.seekTo(target);
+        if (target != start) {
+            bufferingSeek = seekFeedback.getVisibility() == View.VISIBLE;
+            if (bufferingSeek) view.setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER);
+            player.seekTo(target);
+            if (bufferingSeek && player.getPlaybackState() == Player.STATE_BUFFERING) {
+                main.removeCallbacks(showSeekRing);
+                if (!seekRingVisible) main.postDelayed(showSeekRing, SEEK_RING_DELAY_MS);
+            } else finishSeekBuffering();
+        }
         timeline.finishPreview(player.getCurrentPosition());
+    }
+
+    private void alignSeekFeedback(View track) {
+        if (seekFeedback != null) seekFeedback.alignTo(track);
+    }
+
+    private void showSeekRing() {
+        if (!bufferingSeek || player.getPlaybackState() != Player.STATE_BUFFERING) return;
+        seekRingVisible = true;
+        main.removeCallbacks(clearSeekLabel);
+        view.setControllerShowTimeoutMs(0);
+        seekFeedback.setBuffering(true);
+    }
+
+    private void finishSeekBuffering() {
+        if (!bufferingSeek) return;
+        bufferingSeek = false;
+        main.removeCallbacks(showSeekRing);
+        view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
+        if (!seekRingVisible) return;
+        seekRingVisible = false;
+        seekFeedback.setBuffering(false);
+        view.setControllerShowTimeoutMs(CONTROLS_TIMEOUT_MS);
+        main.postDelayed(clearSeekLabel, seekTarget == C.TIME_UNSET ? SEEK_COMPLETE_FEEDBACK_MS : SEEK_LABEL_MS);
+    }
+
+    private void hideSeekFeedback() {
+        finishSeekBuffering();
+        main.removeCallbacks(clearSeekLabel);
+        if (seekFeedback != null) seekFeedback.hide();
     }
 
     boolean dismissControls() {
@@ -469,10 +514,11 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         main.removeCallbacks(timeout);
         main.removeCallbacks(checkpoint);
         main.removeCallbacks(finishSeek);
-        main.removeCallbacks(clearSeekLabel);
+        hideSeekFeedback();
         seekFrom = C.TIME_UNSET;
         seekTarget = C.TIME_UNSET;
-        seekPreview = null;
+        seekFeedback = null;
+        if (timeline != null) timeline.removeOnLayoutChangeListener(alignSeekFeedback);
         timeline = null;
         timelineRequested = false;
         centerHandled = false;

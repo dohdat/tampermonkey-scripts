@@ -448,6 +448,8 @@ function installTvIntroBridge(bridge) {
     ];
     const seekFeedbackMs = 1250;
     const seekCommitMs = 300;
+    const seekRingDelayMs = 180;
+    const seekCompleteFeedbackMs = 220;
     const controlsVisibleMs = 3000;
     const browseGroups = '[data-rido-tv-row], .rido-tv-main .tm-grid';
     const loadingSidebar = '.rido-tv-loading-rail[data-rido-tv-interactive] > .rido-tv-rail';
@@ -482,6 +484,7 @@ function installTvIntroBridge(bridge) {
     let playerTitle = '';
     let settingsTrigger;
     let seekFeedback;
+    let seekBuffering;
     let seekTimer;
     let seekCommitTimer;
     let pendingSeek;
@@ -631,7 +634,8 @@ function installTvIntroBridge(bridge) {
         reportControls(true);
         clearTimeout(controlsTimer);
         controlsTimer = setTimeout(function hidePlayerControls() {
-            if (!visiblePlayerMenu()) hidePlaybackOverlay(player);
+            controlsTimer = undefined;
+            if (!seekBuffering && !visiblePlayerMenu()) hidePlaybackOverlay(player);
         }, controlsVisibleMs);
     }
 
@@ -1164,8 +1168,49 @@ function installTvIntroBridge(bridge) {
     }
 
     function clearSeekFeedback() {
+        clearTimeout(seekTimer);
+        clearSeekBuffering();
         seekFeedback?.remove();
         seekFeedback = undefined;
+    }
+
+    function clearSeekBuffering() {
+        if (!seekBuffering) return;
+        clearTimeout(seekBuffering.timer);
+        seekBuffering.player.classList.remove('rido-tv-seek-buffering');
+        seekFeedback?.classList.remove('rido-tv-seek-feedback--buffering');
+        seekBuffering = undefined;
+    }
+
+    function waitingForSeek(video) {
+        return video.seeking || video.readyState < (video.paused ? 2 : 3);
+    }
+
+    function showSeekBuffering(video) {
+        const player = video.closest('.jwplayer');
+        if (!player || !seekFeedback || !waitingForSeek(video)) return;
+        if (seekBuffering?.video === video) return;
+        clearSeekBuffering();
+        player.classList.add('rido-tv-seek-buffering');
+        seekBuffering = { player, video, timer: setTimeout(function showSeekRing() {
+            if (!waitingForSeek(video)) {
+                finishSeekBuffering(video);
+                return;
+            }
+            clearTimeout(seekTimer);
+            seekFeedback?.classList.add('rido-tv-seek-feedback--buffering');
+        }, seekRingDelayMs) };
+    }
+
+    function finishSeekBuffering(video) {
+        if (seekBuffering?.video !== video || waitingForSeek(video)) return;
+        const ringVisible = seekFeedback?.classList.contains('rido-tv-seek-feedback--buffering');
+        clearSeekBuffering();
+        if (ringVisible) {
+            clearTimeout(seekTimer);
+            seekTimer = setTimeout(clearSeekFeedback, pendingSeek ? seekFeedbackMs : seekCompleteFeedbackMs);
+        }
+        if (playerControlsOpen && controlsTimer === undefined) revealPlayerControls();
     }
 
     function clearSeekPlayhead() {
@@ -1223,10 +1268,12 @@ function installTvIntroBridge(bridge) {
             seekFeedback.setAttribute('role', 'status');
             surface.append(seekFeedback);
         }
-        seekFeedback.style.setProperty('--rido-seek-position', (target / duration * 100) + '%');
+        seekFeedback.style.setProperty('--rido-seek-fraction', target / duration);
         seekFeedback.textContent = formatSeekTime(target) + ' · ' + (offset < 0 ? '−' : '+') + Math.round(Math.abs(offset)) + ' s';
         clearTimeout(seekTimer);
-        seekTimer = setTimeout(clearSeekFeedback, seekFeedbackMs);
+        if (!seekFeedback.classList.contains('rido-tv-seek-feedback--buffering')) {
+            seekTimer = setTimeout(clearSeekFeedback, seekFeedbackMs);
+        }
     }
 
     function commitSeek() {
@@ -1242,6 +1289,7 @@ function installTvIntroBridge(bridge) {
             return;
         }
         video.currentTime = target;
+        showSeekBuffering(video);
         if (seekPlayhead?.video === video) {
             seekPlayhead.observer = new MutationObserver(syncSeekPlayhead);
             seekPlayhead.observer.observe(seekPlayhead.knob, { attributes: true, attributeFilter: ['style'] });
@@ -1252,6 +1300,7 @@ function installTvIntroBridge(bridge) {
     function onSeekSettled(event) {
         if (pendingSeek?.video === event.target && seekCommitTimer === undefined) commitSeek();
         if (seekPlayhead?.video === event.target) syncSeekPlayhead();
+        finishSeekBuffering(event.target);
     }
 
     function onSeekSourceChanged(event) {
@@ -1262,6 +1311,7 @@ function installTvIntroBridge(bridge) {
         }
         if (event.target === document.querySelector('video')) resetSeekHold();
         if (seekPlayhead?.video === event.target) clearSeekPlayhead();
+        if (seekBuffering?.video === event.target) clearSeekFeedback();
     }
 
     function handleMedia(command, contentOnly = false, heldMs = 0) {
@@ -1427,6 +1477,7 @@ function installTvIntroBridge(bridge) {
         window.addEventListener('rido-tv-hide-player-controls', dismissPlaybackControls, listener);
         document.addEventListener('playing', onPlaybackStarted, { ...listener, capture: true });
         document.addEventListener('seeked', onSeekSettled, { ...listener, capture: true });
+        document.addEventListener('canplay', onSeekSettled, { ...listener, capture: true });
         document.addEventListener('emptied', onSeekSourceChanged, { ...listener, capture: true });
         document.addEventListener('error', onSeekSourceChanged, { ...listener, capture: true });
     }

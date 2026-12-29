@@ -10,6 +10,7 @@ import {
   withDefaultNotesBlock
 } from "./task-notes-editorjs-actions.js";
 import { setupTaskNotesChecklistSelection } from "./task-notes-checklist-selection.js";
+import { setupTaskNotesChecklistNavigation, setupTaskNotesChecklistReorder } from "./task-notes-checklist-keyboard.js";
 import { extendTaskNotesChecklistRenderer } from "./task-notes-checklist-status.js";
 import { setupTaskNotesBulkConversion } from "./task-notes-bulk-conversion.js";
 import { setupTaskNotesContextMenu } from "./task-notes-context-menu.js";
@@ -314,10 +315,10 @@ function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBl
     cleanupBulkConversion.clearSelection?.();
     getEditor()?.toolbar?.close();
   }
-  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, startChecklistRange, {
-    before: onBeforeInlineFormat,
-    after: onBlockMutation
-  });
+  const checklistMutation = { before: onBeforeInlineFormat, after: onBlockMutation };
+  const cleanupChecklistSelection = setupTaskNotesChecklistSelection(holder, startChecklistRange, checklistMutation);
+  const cleanupChecklistReorder = setupTaskNotesChecklistReorder(holder, checklistMutation);
+  const cleanupChecklistNavigation = setupTaskNotesChecklistNavigation(holder);
   const cleanupBulkConversion = setupTaskNotesBulkConversion(holder, getEditor, {
     onBlockMutation,
     onDelete: (selection) => {
@@ -337,6 +338,8 @@ function setupTaskNotesInteractions(holder, getEditor, { onChecklistToggle, onBl
   function cleanup() {
     cleanupContextMenu();
     cleanupBulkConversion();
+    cleanupChecklistNavigation();
+    cleanupChecklistReorder();
     cleanupChecklistSelection();
     cleanupInlineControls();
     cleanupHolderEvents();

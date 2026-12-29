@@ -34,21 +34,21 @@ function isPrimaryTaskNotesMouseDownEvent(event) {
   return true;
 }
 
-function resolveTaskNotesRangeFromPoint(clientX, clientY) {
-  if (typeof document?.caretRangeFromPoint === "function") {
+export function resolveTaskNotesRangeFromPoint(clientX, clientY, ownerDocument = document) {
+  if (typeof ownerDocument?.caretRangeFromPoint === "function") {
     try {
-      return document.caretRangeFromPoint(clientX, clientY);
+      return ownerDocument.caretRangeFromPoint(clientX, clientY);
     } catch {
       return null;
     }
   }
-  if (typeof document?.caretPositionFromPoint !== "function" || typeof document?.createRange !== "function") {
+  if (typeof ownerDocument?.caretPositionFromPoint !== "function" || typeof ownerDocument?.createRange !== "function") {
     return null;
   }
   try {
-    const position = document.caretPositionFromPoint(clientX, clientY);
+    const position = ownerDocument.caretPositionFromPoint(clientX, clientY);
     if (!position?.offsetNode) {return null;}
-    const range = document.createRange();
+    const range = ownerDocument.createRange();
     range.setStart(position.offsetNode, position.offset || 0);
     range.collapse(true);
     return range;

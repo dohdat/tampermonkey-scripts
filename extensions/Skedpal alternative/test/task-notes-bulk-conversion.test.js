@@ -65,6 +65,21 @@ function createListBlock(id, items, selectedIndices, blockSelected = false) {
   };
 }
 
+function createParagraphBlock(id, text, blockSelected = true) {
+  const content = createElement();
+  content.matches = () => false;
+  content.getBoundingClientRect = () => blockRect;
+  content.querySelector = () => null;
+  content.querySelectorAll = () => [];
+  return {
+    ...createElement(),
+    dataset: { id },
+    querySelector: () => content,
+    classList: { contains: () => blockSelected },
+    saved: { tool: "paragraph", data: { text } }
+  };
+}
+
 function mount(blocks) {
   const redactor = {};
   let inlineToolbarCloses = 0;
@@ -82,13 +97,23 @@ function mount(blocks) {
   };
   const document = {
     ...eventTarget(),
-    createElement: () => ({
-      ...createElement(),
-      focus() { document.activeElement = this; }
-    }),
+    createElement(tag) {
+      if (tag === "template") {
+        return {
+          content: { querySelectorAll: () => [] },
+          set innerHTML(html) { this.content.html = html; }
+        };
+      }
+      return {
+        ...createElement(),
+        get innerHTML() { return this.children.map((child) => child.html).join(""); },
+        focus() { document.activeElement = this; }
+      };
+    },
     getSelection: () => selection,
     createRange: () => ({
       selectNodeContents(node) { this.commonAncestorContainer = node; },
+      cloneContents() { return { html: this.commonAncestorContainer.html }; },
       toString() { return this.commonAncestorContainer.textContent; }
     })
   };
@@ -116,11 +141,16 @@ function mount(blocks) {
     querySelectorAll: () => blocks
   };
   const calls = [];
+  const blockIds = blocks.map((block) => block.dataset.id);
   const editor = {
     inlineToolbar: { close() { inlineToolbarCloses += 1; } },
     blocks: {
       getById(id) { return { id, save: async () => blocks.find((block) => block.dataset.id === id).saved }; },
-      getBlockIndex: (id) => blocks.findIndex((block) => block.dataset.id === id),
+      getBlockIndex: (id) => blockIds.indexOf(id),
+      delete(index) {
+        calls.push(["delete", index, blockIds[index]]);
+        blockIds.splice(index, 1);
+      },
       insert(...args) { calls.push(args); return args[6]; },
       insertMany: (newBlocks, index) => {
         calls.push([newBlocks, index]);
@@ -266,6 +296,46 @@ describe("Task Notes bulk conversion", () => {
       ["list", { style: "ordered", meta: {}, items: [second] }, undefined, 1, false, true, "second"],
       ["second", "end"]
     ]);
+    ui.cleanup();
+  });
+
+  it("combines adjacent selected paragraphs into a single checklist in their original order", async () => {
+    const ui = mount([
+      createParagraphBlock("first", "Baby wipes"),
+      createParagraphBlock("second", "<b>Paper towels</b>"),
+      createParagraphBlock("third", "Dish soap")
+    ]);
+    ui.holder.dispatch("keyup");
+    await ui.convert("checklist");
+    assert.deepEqual(ui.calls, [
+      ["list", { style: "checklist", meta: {}, items: [
+        { content: "Baby wipes", meta: {}, items: [] },
+        { content: "<b>Paper towels</b>", meta: {}, items: [] },
+        { content: "Dish soap", meta: {}, items: [] }
+      ] }, undefined, 0, false, true, "first"],
+      ["delete", 1, "second"],
+      ["delete", 1, "third"],
+      ["first", "end"]
+    ]);
+    assert.equal(ui.mutationSaves, 1);
+    ui.cleanup();
+  });
+
+  it("preserves an unselected paragraph and an existing checklist between converted paragraphs", async () => {
+    const ui = mount([
+      createParagraphBlock("first", "First"),
+      createParagraphBlock("untouched", "Heading to keep", false),
+      createParagraphBlock("second", "Second"),
+      createListBlock("existing", [item("Keep checked", true)], [], true),
+      createParagraphBlock("third", "Third"),
+      createParagraphBlock("fourth", "Fourth")
+    ]);
+    ui.holder.dispatch("keyup");
+    await ui.convert("checklist");
+    assert.deepEqual(ui.calls.filter(([type]) => type === "list").map((call) => [
+      call[6], call[1].items.map((entry) => entry.content)
+    ]), [["first", ["First"]], ["second", ["Second"]], ["third", ["Third", "Fourth"]]]);
+    assert.deepEqual(ui.calls.filter(([type]) => type === "delete"), [["delete", 5, "fourth"]]);
     ui.cleanup();
   });
 

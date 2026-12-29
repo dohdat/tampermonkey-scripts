@@ -12,6 +12,7 @@ import {
   TASK_NOTES_BULK_HANDLE_TEST_ID,
   TASK_NOTES_BULK_TOOLBAR_TEST_ID,
   TASK_NOTES_BULK_TOOLBAR_TOP,
+  TASK_NOTES_CHECKLIST_STYLE,
   TASK_NOTES_CODE_CONTENT_SELECTOR,
   TASK_NOTES_CONTEXT_MENU_SELECTOR,
   TASK_NOTES_CONTEXT_MOUSE_BUTTON,
@@ -167,14 +168,47 @@ async function prepareConversions(document, blocks, targets, format) {
   return Promise.all(targets.map(async ({ block, selectedRows }) => {
     const api = blocks.getById(block.dataset.id);
     const saved = await api?.save();
-    return { id: api?.id, replacements: saved ? convertNotesBlock(document, saved, selectedRows, format) : [] };
+    return {
+      id: api?.id,
+      replacements: saved ? convertNotesBlock(document, saved, selectedRows, format) : [],
+      textToChecklist: format === TASK_NOTES_CHECKLIST_STYLE && TASK_NOTES_TEXT_BLOCK_TYPES.includes(saved?.tool)
+    };
   }));
+}
+
+function mergeAdjacentTextChecklists(blocks, conversions) {
+  let previous;
+  for (const conversion of conversions) {
+    const { id, replacements, textToChecklist } = conversion;
+    if (!textToChecklist || !replacements.length) {
+      previous = null;
+      continue;
+    }
+    const index = blocks.getBlockIndex(id);
+    const first = replacements[0];
+    const last = replacements[replacements.length - 1];
+    if (previous && index === previous.index + 1 && first.type === "list") {
+      previous.list.data.items = previous.list.data.items.concat(first.data.items);
+      replacements.shift();
+      if (!replacements.length) {
+        conversion.removeOriginal = true;
+        previous.index = index;
+        continue;
+      }
+    }
+    previous = last.type === "list" ? { index, list: last } : null;
+  }
 }
 
 function applyConversions(editor, conversions) {
   const { blocks } = editor;
+  mergeAdjacentTextChecklists(blocks, conversions);
   let lastBlock;
-  for (const { id, replacements } of conversions) {
+  for (const { id, replacements, removeOriginal } of conversions) {
+    if (removeOriginal) {
+      blocks.delete(blocks.getBlockIndex(id));
+      continue;
+    }
     if (!replacements.length) {continue;}
     const index = blocks.getBlockIndex(id);
     const [first, ...rest] = replacements;

@@ -61,7 +61,7 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
             if (id < 1) return;
             if (request.has("openPrompt")) {
                 if (active != null && active.id == id && active.caller == browser &&
-                        WebPolicy.acceptsVerificationTarget(active.url, origin.toString())) {
+                        acceptsTarget(active.url, browser, origin)) {
                     active.openPrompt(request.optLong("openPrompt", PromptFrame.NONE));
                 }
                 return;
@@ -71,7 +71,7 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
                 return;
             }
             String url = request.getString("url");
-            if (active != null || !WebPolicy.acceptsVerificationTarget(url, origin.toString())) {
+            if (active != null || !acceptsTarget(url, browser, origin)) {
                 reply(reply, id, false);
                 return;
             }
@@ -85,6 +85,11 @@ final class SiteVerificationBridge implements WebViewCompat.WebMessageListener {
         } catch (JSONException invalid) {
             // Ignore incomplete or malformed commands.
         }
+    }
+
+    private static boolean acceptsTarget(String url, WebView browser, Uri origin) {
+        return WebPolicy.acceptsVerificationTarget(url, origin.toString()) ||
+                WebPolicy.acceptsArtworkVerificationTarget(url, browser.getUrl());
     }
 
     void cancel() {

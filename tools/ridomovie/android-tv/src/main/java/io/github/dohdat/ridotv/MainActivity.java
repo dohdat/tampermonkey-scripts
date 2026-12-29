@@ -20,6 +20,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
@@ -154,8 +156,16 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-            if (view == browser && isActivePageError(request) && !WebPolicy.isSiteVerification(response.getResponseHeaders())) {
+            if (view != browser) return;
+            boolean challenged = WebPolicy.isSiteVerification(response.getResponseHeaders());
+            if (isActivePageError(request) && !challenged) {
                 showPageError(getString(R.string.website_http_error, response.getStatusCode()));
+            } else if (challenged && !request.isForMainFrame()) {
+                String url = request.getUrl().toString();
+                if (WebPolicy.acceptsArtworkVerificationTarget(url, view.getUrl())) {
+                    view.evaluateJavascript("window.dispatchEvent(new CustomEvent('rido-tv-artwork-challenge',{detail:"
+                            + JSONObject.quote(url) + "}))", null);
+                }
             }
         }
 

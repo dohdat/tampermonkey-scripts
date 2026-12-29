@@ -629,6 +629,18 @@ body.rido-tv-layout:has(> .rido-tv-top-bar) {
     background: transparent;
 }
 .rido-tv-main .tm-item .tm-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 10px; }
+.rido-tv-main .tm-thumb:has(> img[data-rido-tv-artwork-state]) {
+    position: relative;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--tv-panel) 70%, var(--tv-bg)), var(--tv-bg));
+}
+.rido-tv-main .tm-thumb:has(> img[data-rido-tv-artwork-state])::after {
+    position: absolute;
+    inset: 0;
+    background: url('/rido-tv-assets/tv-launcher-mark-v1.webp') center / 18% auto no-repeat;
+    opacity: .24;
+    pointer-events: none;
+    content: '';
+}
 .rido-tv-main .tm-item .tm-info { padding: 8px 10px 6px; gap: 4px; }
 .rido-tv-main .tm-item .tm-title { color: var(--tv-text); font-size: clamp(14px, 1.55vw, 20px); }
 .rido-tv-main .tm-item .tm-meta { color: var(--tv-muted); font-size: clamp(11px, 1.15vw, 15px); }

@@ -44,6 +44,20 @@ public class WebPolicyTest {
     }
 
     @Test
+    public void artworkVerificationAcceptsOnlyUnsignedSameOriginHomeArtwork() {
+        String image = "https://ridomovie.to/uploads/tv/sample-poster-detail.webp";
+        assertTrue(WebPolicy.acceptsArtworkVerificationTarget(image, WebPolicy.HOME));
+        assertTrue(WebPolicy.acceptsArtworkVerificationTarget(
+                "https://ridomovie.to/uploads/tv/sample/season-1/episode-backdrop-player-mobile.webp", WebPolicy.HOME));
+        assertFalse(WebPolicy.acceptsArtworkVerificationTarget(image, "https://ridomovie.to/movies-rd1"));
+        assertFalse(WebPolicy.acceptsArtworkVerificationTarget(image, "https://www.ridomovie.to/rd1"));
+        assertFalse(WebPolicy.acceptsArtworkVerificationTarget(image + "?token=example", WebPolicy.HOME));
+        assertFalse(WebPolicy.acceptsArtworkVerificationTarget(image.replace("/tv/", "/tv/%2e%2e/"), WebPolicy.HOME));
+        assertFalse(WebPolicy.acceptsArtworkVerificationTarget(image.replace(".webp", ".svg"), WebPolicy.HOME));
+        assertFalse(WebPolicy.acceptsArtworkVerificationTarget(image, null));
+    }
+
+    @Test
     public void siteAndPlayerHaveSeparateNavigationScopes() {
         assertTrue(WebPolicy.allowsPage("https://ridomovie.to/tv/test", true));
         assertTrue(WebPolicy.allowsPage("https://WWW.RIDOMOVIE.TO:443/", true));

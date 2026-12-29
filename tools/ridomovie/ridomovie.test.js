@@ -93,7 +93,8 @@ function fixture({
     failedFetch = false, video, playerSelector, tv = false, createElement = () => new Frame(),
     watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
     tvCatalogFavorites, verifySite, beforeEpisodeFetch, startUrl = start, timingsRequest, getTestMediaIdentity,
-    tvSavedCardActions = new WeakMap(), tvConfirmSavedAction, requestFrame, prompt, alert, tvNativeMovie
+    tvSavedCardActions = new WeakMap(), tvConfirmSavedAction, requestFrame, prompt, alert, tvNativeMovie,
+    savedArtImages = [], artworkActions
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -149,9 +150,11 @@ function fixture({
                 removeAttribute: name => documentAttributes.delete(name),
                 toggleAttribute: (name, force) => force ? documentAttributes.add(name) : documentAttributes.delete(name)
             },
-            createElement, querySelectorAll: () => [],
+            createElement, querySelectorAll: selector => selector === '#tm-history .tm-thumb img, #tm-favorites .tm-thumb img'
+                ? savedArtImages : [],
             querySelector: selector => {
                 if (selector === playerSelector) return wrapper;
+                if (selector === '#tm-history .tm-history-actions') return artworkActions;
                 if (selector === '#tm-history' || selector === '#tm-favorites') {
                     return context.document.body.childNodes.find(child => '#' + child.id === selector);
                 }
@@ -258,6 +261,7 @@ function fixture({
             watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere, secondaryEpisodeTimings,
             episodePickerEntries, updateEpisodePickerCatalog,
             card, record, mergeWatchHistory, parseWatchSyncCode, approveTvPairing, favorite, remove, clearList, onTvPlayerFocus, render,
+            onSavedArtworkChallenge,
             setHidden(hidden) {
                 document.hidden = hidden;
                 onWatchVisibility();
@@ -535,6 +539,65 @@ test('TV saved artwork tries only one alternate and keeps signed or external URL
         assert.equal(image.src, source);
         assert.equal(image.onerror, null);
     }
+});
+
+test('one Home artwork verification retries both saved shelves without opening a video', async () => {
+    const images = [];
+    const checks = [];
+    let completeCheck;
+    const app = fixture({ tv: true, startUrl: 'https://ridomovie.to/rd1', savedArtImages: images, verifySite: url => {
+        checks.push(url);
+        return new Promise(resolve => { completeCheck = resolve; });
+    } });
+    for (const type of ['history', 'favorite']) {
+        const poster = `https://ridomovie.to/uploads/movies/${type}-poster-detail.webp`;
+        const [link] = app.card({ type: 'movie', slug: type, url: '/movie/' + type, poster }, type).childNodes;
+        const [img] = link.childNodes[0].childNodes;
+        img.onerror();
+        img.onerror();
+        assert.equal(img.dataset.ridoTvArtworkState, 'failed');
+        images.push(img);
+    }
+    await app.onSavedArtworkChallenge({ detail: 'https://ridomovie.to/uploads/movies/unsaved.webp' });
+    const checking = app.onSavedArtworkChallenge({ detail: images[0].src });
+    await app.onSavedArtworkChallenge({ detail: images[1].src });
+    assert.deepEqual(checks, ['https://ridomovie.to/uploads/movies/history-poster-list.webp']);
+    completeCheck(true);
+    await checking;
+    for (const img of images) {
+        assert.match(img.src, /-poster-detail\.webp$/);
+        assert.equal(img.dataset.ridoTvArtworkState, 'loading');
+        img.onload();
+        assert.equal(img.dataset.ridoTvArtworkState, undefined);
+    }
+    assert.deepEqual(app.launches, []);
+    assert.equal(app.requests(), 0);
+});
+
+test('Load artwork stays available after the background check needs help', async () => {
+    const actions = new Frame();
+    actions.querySelector = () => actions.childNodes.find(button => button.dataset.testSkedpal === 'rido-load-artwork');
+    const images = [];
+    let checks = 0;
+    let opened = 0;
+    const app = fixture({ tv: true, startUrl: 'https://ridomovie.to/rd1', savedArtImages: images, artworkActions: actions,
+        verifySite: async (_url, _signal, onPrompt) => {
+            checks++;
+            onPrompt(() => opened++);
+            return false;
+        }
+    });
+    const poster = 'https://ridomovie.to/uploads/movies/film-poster-detail.webp';
+    const [link] = app.card({ type: 'movie', slug: 'film', url: '/movie/film', poster }, 'history').childNodes;
+    images.push(link.childNodes[0].childNodes[0]);
+    await app.onSavedArtworkChallenge({ detail: poster });
+    assert.equal(opened, 0);
+    assert.equal(actions.childNodes[0].textContent, 'Load artwork');
+    actions.childNodes[0].onclick({ isTrusted: true });
+    await flush();
+    assert.equal(checks, 2);
+    assert.equal(opened, 1);
+    assert.equal(actions.childNodes[0].textContent, 'Load artwork');
 });
 
 test('synced checkpoints keep the known runtime only when they refer to the same episode', () => {

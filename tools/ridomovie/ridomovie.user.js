@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.91
+ // @version      5.92
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -895,6 +895,8 @@
      const PLAYER_COVER = '#player-cover[data-action="activate-player"]';
      const TV_PLAYER_COVER = '#player-cover';
      const TV_BACKDROP_VARIANT = /-(?:backdrop-player(?:-mobile)?|backdrop-episode|poster-list|poster-detail)\.webp$/;
+     const TV_SAVED_ARTWORK = '#tm-history .tm-thumb img, #tm-favorites .tm-thumb img';
+     const TV_ARTWORK_ACTION = '[data-test-skedpal="rido-load-artwork"]';
      const PLAYER_API_PATH = '/api/player';
      const PLAYER_API_TIMEOUT_MS = 10000;
      const MAX_SITE_VERIFICATION_CHECKS = 3;
@@ -1017,6 +1019,10 @@
      const tvPlayerWarmups = new Map();
      const tvSeriesStarts = new Map();
      const tvPreferredServers = new Map();
+     const tvSavedArtwork = new WeakMap();
+     let artworkCheck;
+     let artworkCheckUrl;
+     let artworkCheckAttempted = false;
      const frameMedia = new WeakMap();
      const frameRuntime = new WeakMap();
      const frameWatch = new WeakMap();
@@ -3218,6 +3224,7 @@
          dialog.inert = false;
          const launch = mobilePlayer = { dialog, wrapper, links: {}, warm };
          if (isTvApp) {
+             stopArtworkCheck();
              const artwork = $('img', trigger || null);
              mobilePlayer.artworkHint = artwork?.getAttribute('data-src') || artwork?.getAttribute('src');
          }
@@ -3242,6 +3249,11 @@
              dialog.remove();
              render();
              if (isTvApp) {
+                 if (launch.verifiedSite) {
+                     artworkCheckUrl = undefined;
+                     updateArtworkAction();
+                     retryTvSavedArtwork();
+                 }
                  tvPlaybackTransition.cancel(wrapper);
                  const focus = trigger?.isConnected ? trigger : $$('main a[href]').find(link => link.href === url.href);
                  focus?.focus({ preventScroll: true });
@@ -3404,16 +3416,24 @@
      }
 
      function releaseTvPlayback() {
+         stopArtworkCheck();
          clearTvPlayerWarmups();
          dismissTvPlayer(true);
      }
 
      function onWatchVisibility() {
          if (document.hidden) {
-             if (isTvApp) releaseTvPlayback();
+             if (isTvApp) {
+                 artworkCheckAttempted = false;
+                 artworkCheckUrl = undefined;
+                 releaseTvPlayback();
+             }
              return;
          }
-         if (isTvApp) render();
+         if (isTvApp) {
+             render();
+             retryTvSavedArtwork();
+         }
          syncWatchHistory();
      }
 
@@ -3564,6 +3584,7 @@
              tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.server);
          }
          function showRetryStatus() {
+             launch.verifiedSite = true;
              tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.retry);
          }
          async function preparePlayback() {
@@ -4236,12 +4257,12 @@
 
      function loadTvSavedArtwork(img, poster) {
          img.dataset.testSkedpal = 'rido-tv-saved-artwork';
-         if (!poster) {
-             img.style.visibility = 'hidden';
-             return;
-         }
+         img.style.visibility = 'hidden';
+         img.dataset.ridoTvArtworkState = poster ? 'loading' : 'missing';
+         if (!poster) return;
 
          const url = siteUrl(poster, location.href);
+         const source = url?.href;
          let fallback = '';
          if (url && !url.search && !url.hash && /^\/uploads\/(?:movies|tv)\//.test(url.pathname) &&
              TV_BACKDROP_VARIANT.test(url.pathname)) {
@@ -4249,6 +4270,7 @@
              url.pathname = url.pathname.replace(TV_BACKDROP_VARIANT, variant);
              fallback = url.href;
          }
+         tvSavedArtwork.set(img, { poster, source, alternate: fallback });
 
          function finishArtworkLoad() {
              img.onload = null;
@@ -4257,6 +4279,7 @@
 
          img.onload = function revealSavedArtwork() {
              img.style.visibility = '';
+             delete img.dataset.ridoTvArtworkState;
              finishArtworkLoad();
          };
          img.onerror = function recoverSavedArtwork() {
@@ -4265,9 +4288,97 @@
                  const alternate = fallback;
                  fallback = '';
                  img.src = alternate;
-             } else finishArtworkLoad();
+             } else {
+                 img.dataset.ridoTvArtworkState = 'failed';
+                 finishArtworkLoad();
+             }
          };
          img.src = poster;
+     }
+
+     function retryTvSavedArtwork() {
+         if (document.hidden || mobilePlayer || !HOME.test(location.pathname)) return;
+         for (const img of $$(TV_SAVED_ARTWORK)) {
+             const artwork = tvSavedArtwork.get(img);
+             if (artwork && img.dataset.ridoTvArtworkState === 'failed') {
+                 img.removeAttribute('src');
+                 loadTvSavedArtwork(img, artwork.poster);
+             }
+         }
+     }
+
+     function updateArtworkAction() {
+         const actions = $('#tm-history .tm-history-actions');
+         if (!actions) return;
+         const button = $(TV_ARTWORK_ACTION, actions);
+         if (document.hidden || mobilePlayer || (!artworkCheck?.openPrompt && (artworkCheck || !artworkCheckUrl))) {
+             if (button) {
+                 button.onclick = null;
+                 const focused = document.activeElement === button;
+                 button.remove();
+                 if (focused) $('#tm-history .tm-card, #tm-favorites .tm-card')?.focus({ preventScroll: true });
+             }
+             return;
+         }
+         if (button) return;
+         const action = document.createElement('button');
+         action.type = 'button';
+         action.className = 'tm-clear';
+         action.dataset.testSkedpal = 'rido-load-artwork';
+         action.textContent = 'Load artwork';
+         action.onclick = function onLoadArtwork(event) {
+             if (!isPlayerActivation(event)) return;
+             if (artworkCheck?.openPrompt) artworkCheck.openPrompt();
+             else if (!artworkCheck && isSavedArtworkUrl(artworkCheckUrl)) void checkSavedArtwork(artworkCheckUrl, true);
+         };
+         actions.prepend(action);
+     }
+
+     function stopArtworkCheck() {
+         const check = artworkCheck;
+         artworkCheck = undefined;
+         check?.request.abort();
+         updateArtworkAction();
+     }
+
+     function isSavedArtworkUrl(url) {
+         if (typeof url !== 'string') return false;
+         return $$(TV_SAVED_ARTWORK).some(img => {
+             const artwork = tvSavedArtwork.get(img);
+             return artwork && (artwork.source === url || artwork.alternate === url);
+         });
+     }
+
+     function onSavedArtworkChallenge(event) {
+         if (artworkCheckAttempted || document.hidden || mobilePlayer || !HOME.test(location.pathname) ||
+             typeof tvVerifySite !== 'function') return;
+         const url = event.detail;
+         if (!isSavedArtworkUrl(url)) return;
+         artworkCheckAttempted = true;
+         artworkCheckUrl = url;
+         return checkSavedArtwork(url);
+     }
+
+     async function checkSavedArtwork(url, userRequested = false) {
+         const check = artworkCheck = { request: new AbortController() };
+         updateArtworkAction();
+         try {
+             const verified = await tvVerifySite(url, check.request.signal, openPrompt => {
+                 if (artworkCheck !== check) return;
+                 if (userRequested && openPrompt) {
+                     openPrompt();
+                     return;
+                 }
+                 check.openPrompt = openPrompt;
+                 updateArtworkAction();
+             });
+             if (verified && artworkCheck === check) {
+                 artworkCheckUrl = undefined;
+                 retryTvSavedArtwork();
+             }
+         } finally {
+             if (artworkCheck === check) stopArtworkCheck();
+         }
      }
 
      function card(item, type, prioritizeArtwork = false) {
@@ -4460,6 +4571,7 @@
          const historyShelf = renderShelf('tm-history', 'Continue Watching', historyItems.slice(0, 12), 'history');
          const favorites = read(FK).filter(Boolean).sort((a, b) => b.addedAt - a.addedAt);
          renderShelf('tm-favorites', isTvApp ? 'My Favorites' : '♥ My Favorites', favorites, 'favorite', historyShelf);
+         if (isTvApp && artworkCheckUrl) updateArtworkAction();
      }
 
      function renderShelf(id, name, items, type, after) {
@@ -4559,6 +4671,7 @@
      }, true);
 
      const playerLifecycle = listenForEpisodeMessages(onEmbeddedEpisodeNavigation, () => {
+         if (isTvApp) stopArtworkCheck();
          nativeMovie?.cancel();
          nativeMovie = null;
          episodeRequest?.abort();
@@ -4574,6 +4687,7 @@
      if (isTvApp) {
          document.addEventListener('focusin', onTvPlayerFocus, playerLifecycle);
          window.addEventListener('rido-tv-app-pausing', releaseTvPlayback, playerLifecycle);
+         window.addEventListener('rido-tv-artwork-challenge', onSavedArtworkChallenge, playerLifecycle);
      }
      document.addEventListener('load', onPlayerFrameLoad, { ...playerLifecycle, capture: true });
      document.addEventListener('fullscreenchange', onPlayerFullscreenChange, playerLifecycle);

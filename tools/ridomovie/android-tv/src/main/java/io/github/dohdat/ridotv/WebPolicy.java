@@ -32,6 +32,8 @@ final class WebPolicy {
     private static final Pattern VERIFICATION_TARGET = Pattern.compile(
             "(?:/movie/[\\p{L}\\p{N}_-]+/?|/tv/[\\p{L}\\p{N}_-]+(?:/season-[0-9]+(?:-rd[0-9]+)?/episode-[0-9]+(?:-rd[0-9]+)?)?/?|/api/player)",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern SAVED_ARTWORK = Pattern.compile("/uploads/(?:movies|tv)/(?:[a-z0-9_-]+/){0,3}[a-z0-9_-]+\\.webp",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern PLAYER_CAPTION = Pattern.compile("/(?:vtt|srt)/(?:[a-z0-9_-]+/)*[a-z0-9._-]+\\.(?:vtt|srt)",
             Pattern.CASE_INSENSITIVE);
 
@@ -93,6 +95,14 @@ final class WebPolicy {
                 !httpsHost(url).equals(httpsHost(sourceOrigin))) return false;
         URI address = URI.create(url);
         return address.getRawFragment() == null && VERIFICATION_TARGET.matcher(address.getPath()).matches();
+    }
+
+    static boolean acceptsArtworkVerificationTarget(String url, String pageUrl) {
+        if (url == null || url.length() > 2048 || catalogTab(pageUrl) != CatalogTab.HOME ||
+                !allowsPage(url, true) || !httpsHost(url).equals(httpsHost(pageUrl))) return false;
+        URI address = URI.create(url);
+        return address.getRawQuery() == null && address.getRawFragment() == null &&
+                SAVED_ARTWORK.matcher(address.getRawPath()).matches();
     }
 
     static boolean allowsVerificationResource(String url, boolean mainFrame) {

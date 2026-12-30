@@ -389,6 +389,26 @@ describe("task ai parser", () => {
     assert.deepEqual(await fixTaskTitlesGrammar([original, purchase], { notesByTitle: [notes, "Yogurt"] }), [original, "Shop for groceries at Costco"]);
   });
 
+  it("keeps checklist rows out of title requests and rejects rewrites that add their details", async () => {
+    state.settingsCache = { groqApiKey: "test-key" };
+    const title = "Baby tasks";
+    const notes = "- [ ] Refill diapers upstairs\n- [x] Refill diapers downstairs\n- [-] Clean baby station";
+    const prose = "For the nursery";
+    const expanded = "Refill diapers upstairs & downstairs, clean baby station";
+    const requests = [];
+    let content = expanded;
+    global.fetch = async (_url, options) => {
+      requests.push(JSON.parse(options.body).messages.at(-1).content);
+      return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
+    };
+    assert.equal(await fixTaskTitleGrammar(title, { notes }), title);
+    content = "Nursery tasks";
+    assert.equal(await fixTaskTitleGrammar(title, { notes: `${notes}\n\n${prose}` }), content);
+    content = JSON.stringify({ 0: expanded, 1: "Clean baby station" });
+    assert.deepEqual(await fixTaskTitlesGrammar([title, "Clean the baby station"], { notesByTitle: [notes, notes] }), [title, "Clean baby station"]);
+    assert.deepEqual(requests, [title, JSON.stringify({ title, notes: prose }), JSON.stringify({ 0: title, 1: "Clean the baby station" })]);
+  });
+
   it("keeps a compact action while applying a meaningful title rewrite", async () => {
     state.settingsCache = { groqApiKey: "test-key" };
     const title = "Prep items for Costco trip";

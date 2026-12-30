@@ -1,6 +1,6 @@
 import { TASK_NOTES_CHECKLIST_FAILED_MARKER } from "../../core/constants.js";
 import { TASK_CHECKLIST_TITLE_FAILED_MARK } from "../constants.js";
-import { extractTaskNotesPlainText } from "./task-notes.js";
+import { extractTaskNotesPlainText } from "./task-notes-content.js";
 
 const deferredTaskNotesTitles = new Map();
 
@@ -21,7 +21,7 @@ export function getTaskNotesTitleDisplayTask(task) {
   return snapshot ? { ...task, notes: snapshot.notes } : task;
 }
 
-function parseChecklistTitleItem(line) {
+export function parseChecklistTitleItem(line) {
   const match = line.match(/^\s*(?:[-*]\s+)?\[([- xX])\]\s*(.*?)\s*$/u);
   if (!match) {return null;}
   const text = match[2].replace(/\s+/gu, " ").trim();

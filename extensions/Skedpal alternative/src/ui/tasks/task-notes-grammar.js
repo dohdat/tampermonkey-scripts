@@ -1,6 +1,7 @@
 import {
   GRAMMAR_FIX_SUCCESS_FEEDBACK_MS,
   SIX_THOUSAND_FIVE_HUNDRED,
+  TASK_NOTES_CHECKLIST_SELECTION,
   TASK_NOTES_GRAMMAR,
   TASK_TITLE_MAX_LENGTH,
   TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE,
@@ -65,9 +66,16 @@ function getNotesGrammarEdits(groups, response) {
   });
 }
 
-function getSuggestedTitle(value, originalTitle) {
+function getSuggestedTitle(value, originalTitle, groups, correctedGroups) {
   if (!originalTitle || typeof value !== "string") {return "";}
-  const title = preserveTaskTitleRewrite(originalTitle, value.replace(/\s+/g, " ").trim());
+  const checklist = [];
+  const context = [];
+  groups.forEach((group, index) => {
+    const inChecklist = group[0].node.parentElement.closest(TASK_NOTES_CHECKLIST_SELECTION.rootSelector);
+    const details = inChecklist ? checklist : context;
+    details.push(group.map(({ original }) => original).join(""), correctedGroups[index].join(""));
+  });
+  const title = preserveTaskTitleRewrite(originalTitle, value.replace(/\s+/g, " ").trim(), { checklist, context: context.join(" ") });
   return title.length <= TASK_TITLE_MAX_LENGTH && title !== originalTitle ? title : "";
 }
 
@@ -105,8 +113,9 @@ export async function fixTaskNotesGrammar({ holder, canApply, onApply, getTitle 
   const title = getTitle() || "";
   const response = await request(groups.map((group) => group.map(({ original }) => original)), { title });
   if (!canApply() || !matchesTextGroups(groups, readNotesTextGroups(holder))) {return null;}
-  const edits = getNotesGrammarEdits(groups, Array.isArray(response) ? response : response?.notes);
-  const revisedTitle = getSuggestedTitle(response?.suggestedTitle, title);
+  const correctedGroups = Array.isArray(response) ? response : response?.notes;
+  const edits = getNotesGrammarEdits(groups, correctedGroups);
+  const revisedTitle = getSuggestedTitle(response?.suggestedTitle, title, groups, correctedGroups);
   return applyNotesGrammarResult({ holder, canApply, onApply, getTitle, replaceTitle }, edits, title, revisedTitle);
 }
 

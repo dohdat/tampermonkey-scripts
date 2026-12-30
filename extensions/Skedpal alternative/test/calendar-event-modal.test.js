@@ -1439,7 +1439,7 @@ describe("calendar event modal", () => {
   it("uses G to fix and undo a calendar task title with this occurrence's notes", async () => {
     const { getAllTasks, saveTask } = await import("../src/data/db.js");
     const task = { ...state.tasksCache[0], id: "calendar-grammar-shortcut", title: "Refil water",
-      notes: "Base notes", checklistNotesByOccurrence: { "slot-1": "Water for the formula" } };
+      notes: "Base notes", checklistNotesByOccurrence: { "slot-1": "Water for the formula\n\n- [ ] Wash bottles\n- [ ] Refill diapers" } };
     const eventMeta = { taskId: task.id, occurrenceId: "slot-1", timeMapId: "tm-1",
       start: new Date(2026, 0, 6, 9), end: new Date(2026, 0, 6, 10) };
     const notificationNodes = new Map(["notification-banner", "notification-message", "notification-undo", "notification-close"]
@@ -1464,7 +1464,8 @@ describe("calendar event modal", () => {
     window.setTimeout = () => 0;
     globalThis.fetch = async (_url, options) => {
       requests.push(JSON.parse(JSON.parse(options.body).messages.at(-1).content));
-      return { ok: true, json: async () => ({ choices: [{ message: { content: "Refill formula water" } }] }) };
+      const content = requests.length === 1 ? "Refill formula water, wash bottles, and refill diapers" : "Refill formula water";
+      return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
     };
     try {
       state.tasksCache = [task];
@@ -1476,8 +1477,15 @@ describe("calendar event modal", () => {
       assert.equal(pressG({ target: input }), false);
       assert.equal(pressG({ repeat: true }), false);
       assert.equal(pressG(), true);
+      const status = notificationNodes.get("notification-message");
+      for (let attempt = 0; attempt < 40 && status.textContent !== "No grammar changes"; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      assert.equal(status.textContent, "No grammar changes");
+      await expectTitle("Refil water");
+      assert.equal(pressG(), true);
       await expectTitle("Refill formula water");
-      assert.deepEqual(requests, [{ title: "Refil water", notes: "Water for the formula" }]);
+      assert.deepEqual(requests, Array(2).fill({ title: "Refil water", notes: "Water for the formula" }));
       assert.equal(isCalendarEventModalOpen(), true);
       await notificationNodes.get("notification-undo").onclick();
       await expectTitle("Refil water");

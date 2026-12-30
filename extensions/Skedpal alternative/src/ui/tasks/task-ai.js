@@ -19,7 +19,7 @@ import { formatGroqErrorStatus } from "../groq-error-status.js";
 import { requestGroqWithRateLimitFallback } from "../groq-model-fallback.js";
 import { buildIconButton } from "../icon-button.js";
 import { state } from "../state/page-state.js";
-import { preserveTaskTitleRewrite, resolveFixGrammarPrompt } from "./task-grammar-feature.js";
+import { preserveTaskTitleRewrite, resolveFixGrammarPrompt, splitTaskTitleGrammarNotes } from "./task-grammar-feature.js";
 import { extractTaskNotesPlainText } from "./task-notes-content.js";
 
 const {
@@ -263,13 +263,14 @@ async function requestTaskTitleGrammarWithRetry(title, requestFn) {
 export async function fixTaskTitleGrammar(title, options = {}) {
   const fallbackTitle = normalizeTaskTitleText(title);
   if (!fallbackTitle) {return "";}
+  const notes = splitTaskTitleGrammarNotes(options.notes);
   const providedApiKey = typeof options.apiKey === "string" ? options.apiKey.trim() : "";
   const apiKey = providedApiKey || await ensureGroqApiKey();
   if (!apiKey) {return fallbackTitle;}
   const requestFn = typeof options.requestFn === "function"
     ? options.requestFn
     : (nextTitle, requestOptions = {}) => requestGroqTaskTitleGrammar(apiKey, nextTitle, {
-      notes: options.notes,
+      notes: notes.context,
       maxCompletionTokens:
         requestOptions.attempt > 1
           ? GROQ_TASK_TITLE_GRAMMAR_MAX_COMPLETION_TOKENS + nextTitle.length
@@ -280,7 +281,7 @@ export async function fixTaskTitleGrammar(title, options = {}) {
     return fallbackTitle;
   }
   const revised = parseTaskTitleGrammarResponse(result.content, fallbackTitle);
-  return preserveTaskTitleRewrite(fallbackTitle, revised);
+  return preserveTaskTitleRewrite(fallbackTitle, revised, notes);
 }
 
 function buildTaskNotesGrammarMessages(groups, title) {
@@ -317,7 +318,8 @@ export async function requestTaskNotesGrammar(groups, { title = "" } = {}) {
 }
 
 async function requestTaskTitleGrammarBatch(apiKey, prompt, titles, notesByTitle) {
-  const entries = Object.fromEntries(titles.map((title, index) => [index, notesByTitle[index] ? { title, notes: notesByTitle[index] } : title]));
+  const notes = titles.map((_, index) => splitTaskTitleGrammarNotes(notesByTitle[index]));
+  const entries = Object.fromEntries(titles.map((title, index) => [index, notes[index].context ? { title, notes: notes[index].context } : title]));
   const messages = [
     {
       role: "system",
@@ -342,7 +344,7 @@ async function requestTaskTitleGrammarBatch(apiKey, prompt, titles, notesByTitle
       throw new Error("Bulk grammar response was missing a title.");
     }
     const revised = normalizeTaskTitleText(correction);
-    return preserveTaskTitleRewrite(title, revised);
+    return preserveTaskTitleRewrite(title, revised, notes[index]);
   });
 }
 

@@ -3,16 +3,17 @@ import { afterEach, beforeEach, describe, it } from "mocha";
 
 const originalDocument = globalThis.document;
 globalThis.document ??= { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] };
-const { TASK_NOTES_GRAMMAR } = await import("../src/ui/constants.js");
+const { TASK_NOTES_CHECKLIST_SELECTION, TASK_NOTES_GRAMMAR } = await import("../src/ui/constants.js");
 const { fixTaskNotesGrammar } = await import("../src/ui/tasks/task-notes-grammar.js");
 const { requestTaskNotesGrammar } = await import("../src/ui/tasks/task-ai.js");
 const { state } = await import("../src/ui/state/page-state.js");
 globalThis.document = originalDocument;
 
-function makeNotes(fields) {
+function makeNotes(fields, { checklist = false } = {}) {
   const groups = fields.map((fragments) => fragments.map((fragment) => {
     const data = typeof fragment === "string" ? fragment : fragment.link;
-    return { data, parentElement: { closest: () => typeof fragment === "string" ? null : fragment } };
+    const link = typeof fragment === "string" ? null : fragment;
+    return { data, parentElement: { closest: (selector) => selector === TASK_NOTES_CHECKLIST_SELECTION.rootSelector ? checklist : link } };
   }));
   const holder = {
     querySelectorAll(selector) {
@@ -193,6 +194,21 @@ describe("task notes grammar", () => {
       request: async () => ({ notes, suggestedTitle: "Prepare Costco trip items" })
     });
     assert.equal(title, "Prep Costco trip items");
+  });
+
+  it("fixes checklist wording without copying the corrected item into the title", async () => {
+    const { holder, groups } = makeNotes([["Refil diapers upstair"], ["Clean baby station"]], { checklist: true });
+    const undo = await fixTaskNotesGrammar({
+      holder,
+      canApply: () => true,
+      getTitle: () => "Baby tasks",
+      replaceTitle: () => assert.fail("Checklist text was copied into the title"),
+      onApply: () => {},
+      request: async () => ({ notes: [["Refill diapers upstairs"], ["Clean baby station"]], suggestedTitle: "Refill diapers upstairs" })
+    });
+    assert.equal(groups[0][0].data, "Refill diapers upstairs");
+    await undo();
+    assert.equal(groups[0][0].data, "Refil diapers upstair");
   });
 
   it("uses the configured grammar provider and rejects truncated or unparseable responses", async () => {

@@ -286,6 +286,13 @@ function showTooltip(anchor, mode) {
   tooltipState.instance.show();
 }
 
+export function showTooltipFeedback(anchor) {
+  if (tooltipState.createTooltip && anchor.isConnected) {showTooltip(anchor, "focus");}
+  return () => {
+    if (tooltipState.activeAnchor === anchor) {hideTooltip();}
+  };
+}
+
 function clearPendingPointerTooltip() {
   if (tooltipState.pendingPointerTimer !== null) {
     clearTimeout(tooltipState.pendingPointerTimer);

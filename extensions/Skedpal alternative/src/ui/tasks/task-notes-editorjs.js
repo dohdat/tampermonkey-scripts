@@ -464,8 +464,8 @@ export function mountTaskNotesEditorJsWithLoader({ holder, keyboardScope = holde
   cleanup.flushPendingChanges = async function flushPendingChanges() { clearPendingSaveTimer(); await enqueueSave(editor, notesPreviewVersion); };
   return Object.assign(cleanup, actions, buildNotesReadiness(initialization, () => editor, attachments), {
     appendAttachmentBlocks: cleanupAttachmentInput?.appendAttachmentBlocks,
-    fixGrammar: () => fixTaskNotesGrammar({
-      holder,
+    fixGrammar: (onTitleSuggestion) => fixTaskNotesGrammar({
+      holder, getTitle: () => task.title, onTitleSuggestion,
       canApply: () => Boolean(editor?.save) && !destroyed && !clearing && !renderingNormalizedNotes && isGrammarFixEnabled(),
       onApply: () => queueSave(true)
     })

@@ -408,7 +408,7 @@
 .jwplayer .rido-tv-seek-feedback {
     --rido-seek-edge: 5.7em;
     position: absolute;
-    bottom: calc(100% + 10px);
+    bottom: calc(100% + 13px);
     left: clamp(var(--rido-seek-edge), calc(var(--rido-player-dock-padding) +
         (100% - 2 * var(--rido-player-dock-padding)) * var(--rido-seek-fraction, .5)), calc(100% - var(--rido-seek-edge)));
     z-index: 101;
@@ -444,11 +444,15 @@
 
 .jwplayer .rido-tv-seek-feedback::after {
     position: absolute;
-    top: 100%;
-    left: calc(50% - .5px);
-    width: 1px;
-    height: 8px;
-    background: var(--rido-player-glass-focus-edge);
+    top: calc(100% - 1px);
+    left: 50%;
+    width: 24px;
+    height: 14px;
+    transform: translateX(-50%);
+    background: var(--rido-player-glass), rgb(16 17 21 / 35%);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    clip-path: path("M0 0 H24 C17 0 14 3 12 14 C10 3 7 0 0 0 Z");
+    backdrop-filter: var(--rido-player-glass-blur);
     content: '';
 }
 

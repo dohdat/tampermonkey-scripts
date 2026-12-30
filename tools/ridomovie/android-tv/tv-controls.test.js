@@ -1131,6 +1131,18 @@ test('only a slow seek shows the glass loading ring and it clears when playback 
     assert.equal(pill.removed, true);
 });
 
+test('the glass seek pill uses a tapered pointer in both players', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
+    const pointer = styles.match(/\.rido-tv-seek-feedback::after\s*\{([^}]+)\}/);
+    assert.ok(pointer);
+    assert.match(pointer[1], /clip-path: path\("M0 0 H24 C17 0 14 3 12 14/);
+
+    const controls = readFileSync(require.resolve('./src/main/res/layout/native_movie_controls.xml'), 'utf8');
+    const nativePill = controls.match(/<io\.github\.dohdat\.ridotv\.SeekFeedbackView\b[\s\S]+?<\/io\.github\.dohdat\.ridotv\.SeekFeedbackView>/);
+    assert.ok(nativePill);
+    assert.match(nativePill[0], /android:background="@drawable\/player_seek_tail"/);
+});
+
 test('dismissing seek controls cancels a pending glass ring and restores the default loading state', () => {
     const { handlers, document, timers } = setup('https://closeload.top');
     const player = element();

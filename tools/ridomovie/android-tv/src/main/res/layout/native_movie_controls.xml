@@ -173,9 +173,10 @@
         </LinearLayout>
 
         <View
-            android:layout_width="1dp"
-            android:layout_height="6dp"
-            android:background="@color/rido_glass_focus_edge"
+            android:layout_width="20dp"
+            android:layout_height="11dp"
+            android:layout_marginTop="-1dp"
+            android:background="@drawable/player_seek_tail"
             android:importantForAccessibility="no" />
     </io.github.dohdat.ridotv.SeekFeedbackView>
 </FrameLayout>

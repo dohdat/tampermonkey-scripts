@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="11dp"
+    android:viewportWidth="24"
+    android:viewportHeight="14">
+    <path android:pathData="M0,0 H24 C17,0 14,3 12,14 C10,3 7,0 0,0 Z"
+        android:fillColor="@color/rido_glass_dark" />
+    <path android:pathData="M24,0 C17,0 14,3 12,13 C10,3 7,0 0,0"
+        android:strokeColor="@color/rido_glass_edge" android:strokeWidth="1" />
+</vector>

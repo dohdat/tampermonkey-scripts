@@ -174,6 +174,10 @@ export async function updateTaskTitles(updates, onPersist) {
   await saveTaskDetailChanges(updates.map(({ task, title }) => ({ ...task, title })), onPersist);
 }
 
+export async function updateTaskTimeMapTitleOverrides(task, timeMapOverrides) {
+  await saveTaskDetailChanges([{ ...task, timeMapOverrides }]);
+}
+
 export async function setTaskStreakPinned(taskId, pinned) {
   const task = state.tasksCache.find((entry) => entry.id === taskId);
   if (!isTrackedRepeatTask(task) || Boolean(task.streakPinned) === pinned) {return;}

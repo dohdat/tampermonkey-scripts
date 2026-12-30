@@ -229,7 +229,7 @@ export function mountTaskNotesControls(body, { task, editorActions, expandButton
   body.appendChild(actions);
   const cleanupFocus = setupTaskNotesFocus(body, actions, {
     buttonTestId: expandButtonTestId,
-    taskTitle: task.title,
+    taskTitle: target.getTitle() || task.title,
     expandOnOverflowClick: true
   });
   return () => {

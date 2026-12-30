@@ -95,9 +95,11 @@ export function resolveTimeMapContentOverrides(overrides, timeMapId, scheduledSt
     const endMinutes = parseAvailabilityTime(candidate.endTime, true);
     return startMinutes !== null && endMinutes !== null && minutes >= startMinutes && minutes < endMinutes;
   });
+  const titleRule = matchingRules.find((rule) => rule.titleOverride);
   const notesRule = matchingRules.find((rule) => rule.notesOverride !== undefined);
   return {
-    titleOverride: matchingRules.find((rule) => rule.titleOverride)?.titleOverride,
+    titleOverride: titleRule?.titleOverride,
+    titleOverrideRange: titleRule && [titleRule.day, titleRule.startTime, titleRule.endTime],
     linkOverride: matchingRules.find((rule) => rule.linkOverride !== undefined)?.linkOverride,
     notesOverride: notesRule?.notesOverride,
     notesOverrideRange: notesRule && [notesRule.day, notesRule.startTime, notesRule.endTime]

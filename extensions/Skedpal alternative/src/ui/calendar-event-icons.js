@@ -70,9 +70,8 @@ export function buildTaskModifiedTimeMapIndicator() {
   return buildCustomTimeMapIndicator("calendar-event-modified-timemap-icon");
 }
 
-export function buildTaskTitleOverrideIndicator() {
+export function buildTaskTitleOverrideIndicator(label = "This task uses a custom calendar title.") {
   const icon = document.createElement("span");
-  const label = "This task uses a custom calendar title.";
   icon.className = "calendar-event-icon calendar-event-icon--title-override";
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("data-skedpal-tooltip", label);

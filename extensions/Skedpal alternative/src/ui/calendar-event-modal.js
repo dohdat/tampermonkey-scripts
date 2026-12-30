@@ -55,7 +55,7 @@ import { setActionButtonTooltip, triggerTaskButton } from "./calendar-event-moda
 import { setExternalEventCollapsedOverride } from "./calendar-external-overrides.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js"; import { completeCalendarEventModalTask } from "./calendar-event-modal-complete.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
-import { refreshCalendarEventChecklistTitles, renderCalendarEventModalTaskTitle, syncCalendarEventModalTaskTitle } from "./calendar-event-modal-checklist-title.js";
+import { createCalendarTitleOverrideAccess, refreshCalendarEventChecklistTitles, renderCalendarEventModalTaskTitle, syncCalendarEventModalTaskTitle } from "./calendar-event-modal-checklist-title.js";
 import { isGrammarFixEnabled } from "./tasks/task-grammar-feature.js";
 import { applyTaskTitleGrammarFix } from "./tasks/task-title-grammar-actions.js";
 
@@ -234,9 +234,11 @@ async function fixCalendarEventTitle() {
   const pendingNotes = flushCalendarEventModalDetailNotes();
   if (pendingNotes) {await pendingNotes;}
   if (getActiveCalendarEventModalState().activeEventMeta !== activeEventMeta) {return false;}
+  const task = state.tasksCache.find(({ id }) => id === activeTask.id) || activeTask;
+  const titleAccess = createCalendarTitleOverrideAccess(task, activeEventMeta);
   return applyTaskTitleGrammarFix([activeTask.id], {
     readNotes: (task) => getTaskNotesForRepeatOccurrence(task, activeEventMeta),
-    onTitleChange: syncCalendarEventModalTaskTitle
+    ...(titleAccess ? { titleAccess } : { onTitleChange: syncCalendarEventModalTaskTitle })
   });
 }
 

@@ -1489,6 +1489,56 @@ describe("calendar event modal", () => {
     }
   });
 
+  it("shows the scheduled custom title and applies G and Undo to its exact TimeMap rule", async () => {
+    const { getAllTasks, saveTask } = await import("../src/data/db.js");
+    const rule = { day: 2, startTime: "09:00", endTime: "10:00", titleOverride: "Go to Santanna Row", linkOverride: "https://example.com/row" };
+    const otherRule = { ...rule, startTime: "13:00", endTime: "14:00" };
+    const task = { ...state.tasksCache[0], id: "calendar-override-grammar", title: "Go to Alum Rock library",
+      notes: "", scheduledStart: "2026-01-06T17:30:00.000Z", timeMapOverrides: { "tm-1": { contentOnly: true, rules: [rule, otherRule] } } };
+    const occurrence = { taskId: task.id, timeMapId: "tm-1", start: new Date(2026, 0, 6, 9, 30), end: new Date(2026, 0, 6, 10) };
+    const notificationNodes = new Map(["notification-banner", "notification-message", "notification-undo", "notification-close"]
+      .map((id) => [id, new FakeElement()]));
+    const originalGetElementById = document.getElementById;
+    const originalFetch = globalThis.fetch;
+    document.getElementById = (id) => notificationNodes.get(id) || (id === "task-list" ? null : originalGetElementById(id));
+    window.setTimeout = () => 0;
+    globalThis.fetch = async (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      assert.equal(messages.at(-1).content, rule.titleOverride);
+      return { ok: true, json: async () => ({ choices: [{ message: { content: "Go to Santana Row" } }] }) };
+    };
+
+    async function expectRuleTitle(title) {
+      for (let attempt = 0; attempt < 40 && refs.title.textContent !== title; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      assert.equal(refs.title.textContent, title);
+      const saved = (await getAllTasks()).find(({ id }) => id === task.id);
+      assert.equal(saved.title, task.title);
+      assert.equal(saved.scheduledStart, task.scheduledStart);
+      assert.deepEqual(saved.timeMapOverrides["tm-1"], { contentOnly: true, rules: [{ ...rule, titleOverride: title }, otherRule] });
+    }
+
+    try {
+      state.tasksCache = [task];
+      state.settingsCache = { ...state.settingsCache, fixGrammarEnabled: true, groqApiKey: "test" };
+      await saveTask(task);
+      initCalendarEventModal();
+      openCalendarEventModal(occurrence);
+      assert.equal(refs.title.textContent, rule.titleOverride);
+      assert.equal(findByTestId(refs.title, "calendar-event-title-override-icon")[0].attributes["data-skedpal-tooltip"], `Base task: ${task.title}`);
+      refs.documentListeners.keydown({ key: "g", target: { tagName: "DIV" } });
+      await expectRuleTitle("Go to Santana Row");
+      await notificationNodes.get("notification-undo").onclick();
+      await expectRuleTitle(rule.titleOverride);
+    } finally {
+      cleanupCalendarEventModal();
+      closeCalendarEventModal();
+      document.getElementById = originalGetElementById;
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("returns false when modal lacks a classList", () => {
     const originalModal = domRefs.calendarEventModal;
     domRefs.calendarEventModal = {};

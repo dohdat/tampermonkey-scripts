@@ -3,7 +3,7 @@ import { buildTaskModifiedTimeMapIndicator } from "./calendar-event-icons.js";
 import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
 import {
   CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ICONS,
-  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, DELETE_ACTION_LABEL, TASK_FIELD_LABELS, TASK_MIN_BLOCK_LABEL, closeIconSvg, domRefs, linkIconSvg, THREE, TWO
+  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, DELETE_ACTION_LABEL, TASK_FIELD_LABELS, TASK_MIN_BLOCK_LABEL, closeIconSvg, linkIconSvg, THREE, TWO
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
@@ -15,9 +15,10 @@ import { getTaskNotesEditorInitialValue } from "./tasks/task-notes-content.js";
 import { getTaskLinkLabel } from "./tasks/task-links.js";
 import { markTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
-import { updateCalendarEventModalChecklistTitle } from "./calendar-event-modal-checklist-title.js";
-import { deferCalendarEventChecklistTitle, getActiveCalendarEventModalState, getDeferredCalendarEventChecklistTitle } from "./calendar-event-modal-state.js";
-import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
+import { createCalendarTitleOverrideAccess, syncCalendarEventModalTaskTitle, updateCalendarEventModalChecklistTitle } from "./calendar-event-modal-checklist-title.js";
+import { deferCalendarEventChecklistTitle, getDeferredCalendarEventChecklistTitle } from "./calendar-event-modal-state.js";
+import { replaceCurrentTaskTitle } from "./tasks/task-title-grammar-actions.js";
+import { state } from "./state/page-state.js";
 
 let detailZoomButtons = [], detailZoomHandler = null, detailActionButtons = [], detailActionHandler = null;
 let detailDateClearButtons = [], detailDateClearHandler = null, detailNotesEditorCleanups = [];
@@ -233,6 +234,15 @@ function clearNodeChildren(node) {
   }
 }
 
+function getCalendarNotesTitleTarget(task, occurrence) {
+  const titleAccess = createCalendarTitleOverrideAccess(task, occurrence);
+  if (!titleAccess) {return undefined;}
+  return {
+    getTitle: () => titleAccess.readTitle(state.tasksCache.find(({ id }) => id === task.id) || task),
+    replaceTitle: (expectedTitle, title) => replaceCurrentTaskTitle(task.id, expectedTitle, title, undefined, titleAccess)
+  };
+}
+
 function mountCalendarEventNotesEditor({ task, value, occurrence, notes: initialNotes, timeMapNotes }) {
   if (!task?.id || !value || value.dataset?.notesEditing === "true") {return null;}
   value.dataset.notesEditing = "true";
@@ -276,10 +286,8 @@ function mountCalendarEventNotesEditor({ task, value, occurrence, notes: initial
   const cleanupControls = mountTaskNotesControls(value, {
     task: editorTask,
     editorActions,
-    onTitleChange: (title) => {
-      task.title = title;
-      if (getActiveCalendarEventModalState().activeTask === task) {renderTaskChecklistTitle(domRefs.calendarEventModalTitle, editorTask);}
-    },
+    titleTarget: getCalendarNotesTitleTarget(task, occurrence),
+    onTitleChange: (title) => syncCalendarEventModalTaskTitle(task.id, title),
     expandButtonTestId: "calendar-event-modal-notes-expand"
   });
   const cleanup = () => {

@@ -10,6 +10,15 @@ export function resolveFixGrammarPrompt(value) {
   return prompt || DEFAULT_FIX_GRAMMAR_PROMPT;
 }
 
+export function preserveTaskTitleRewrite(original, revised) {
+  if (/^(?:get|obtain)\b/iu.test(original.trim()) && /^(?:buy|purchase|shop)\b/iu.test(revised)) {return original;}
+  const prep = original.trim().match(/^prep\b/iu)?.[0];
+  if (!prep) {return revised;}
+  const compact = revised.replace(/^prepare\b/iu, prep);
+  const withoutArticles = (title) => title.replace(/\bthe\s+/giu, "");
+  return compact.length > original.length && withoutArticles(compact) === withoutArticles(original) ? original : compact;
+}
+
 export function setGrammarButtonEnabled(button, enabled) {
   if (!button) {return;}
   button.hidden = !enabled;

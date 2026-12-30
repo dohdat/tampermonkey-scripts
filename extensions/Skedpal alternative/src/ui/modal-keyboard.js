@@ -74,7 +74,7 @@ export function initModalKeyboardShortcuts(configs = [], target = document) {
     const matchedShortcut = shortcuts.find((shortcut) => {
       if (!matchesShortcut(event, shortcut)) {return false;}
       if (targetIsEditable && !shortcut.allowInInput) {return false;}
-      return true;
+      return shortcut.canRun?.(event) ?? true;
     });
     if (!matchedShortcut) {return;}
     runShortcut(event, matchedShortcut);

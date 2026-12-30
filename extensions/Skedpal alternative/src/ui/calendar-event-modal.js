@@ -11,6 +11,7 @@ import {
 import { resetCalendarModalPosition, scheduleCalendarEventModalPosition } from "./calendar-event-modal-layout.js";
 import {
   cleanupCalendarEventModalDetails,
+  flushCalendarEventModalDetailNotes,
   renderExternalDetailRows,
   renderTaskDetailRows
 } from "./calendar-event-modal-details.js";
@@ -23,7 +24,6 @@ import {
 import {
   clearActiveCalendarEventModalState,
   getActiveCalendarEventModalState,
-  getDeferredCalendarEventChecklistTitle,
   releaseCalendarEventChecklistTitle,
   setActiveExternalCalendarEventModalState,
   setActiveTaskCalendarEventModalState
@@ -54,9 +54,10 @@ import { TASK_NOTES_OPEN_DIALOG_SELECTOR } from "./tasks/task-notes-constants.js
 import { setActionButtonTooltip, triggerTaskButton } from "./calendar-event-modal-helpers.js";
 import { setExternalEventCollapsedOverride } from "./calendar-external-overrides.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js"; import { completeCalendarEventModalTask } from "./calendar-event-modal-complete.js";
-import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
 import { getTaskNotesForRepeatOccurrence } from "./tasks/task-repeat-checklist.js";
-import { refreshCalendarEventChecklistTitles } from "./calendar-event-modal-checklist-title.js";
+import { refreshCalendarEventChecklistTitles, renderCalendarEventModalTaskTitle, syncCalendarEventModalTaskTitle } from "./calendar-event-modal-checklist-title.js";
+import { isGrammarFixEnabled } from "./tasks/task-grammar-feature.js";
+import { applyTaskTitleGrammarFix } from "./tasks/task-title-grammar-actions.js";
 
 let calendarEventModalInitializedFor = null; let calendarEventModalCleanupFns = [];
 let selectedCalendarEventAnchor = null;
@@ -202,11 +203,7 @@ async function triggerCalendarEventShortcutAction(action) {
 function applyCalendarEventModalFields(task, eventMeta) {
   const displayTask = { ...task, notes: getTaskNotesForRepeatOccurrence(task, eventMeta) };
   const model = buildTaskCalendarEventModalModel(displayTask, eventMeta);
-  const title = resolveCalendarModalRef(domRefs.calendarEventModalTitle, "calendar-event-modal-title");
-  const deferredTitle = getDeferredCalendarEventChecklistTitle(task.id);
-  renderTaskChecklistTitle(title, deferredTitle
-    ? { ...displayTask, notes: getTaskNotesForRepeatOccurrence(deferredTitle, eventMeta) }
-    : displayTask);
+  renderCalendarEventModalTaskTitle(task, eventMeta);
   renderCalendarEventTiming(resolveCalendarModalRef(domRefs.calendarEventModalTime, "calendar-event-modal-time"), model.timing);
   setCalendarModalChecked(
     domRefs.calendarEventModalComplete,
@@ -225,6 +222,22 @@ function applyCalendarEventModalFields(task, eventMeta) {
     "calendar-event-modal-details"
   );
   renderTaskDetailRows(task, eventMeta, calendarEventModalDetails, handleTaskDetailAction);
+}
+
+function canFixCalendarEventTitle(event) {
+  return !event.repeat && !event.isComposing && isGrammarFixEnabled() && Boolean(getActiveCalendarEventModalState().activeTask?.id);
+}
+
+async function fixCalendarEventTitle() {
+  const { activeTask, activeEventMeta } = getActiveCalendarEventModalState();
+  closeCalendarEventActionMenu();
+  const pendingNotes = flushCalendarEventModalDetailNotes();
+  if (pendingNotes) {await pendingNotes;}
+  if (getActiveCalendarEventModalState().activeEventMeta !== activeEventMeta) {return false;}
+  return applyTaskTitleGrammarFix([activeTask.id], {
+    readNotes: (task) => getTaskNotesForRepeatOccurrence(task, activeEventMeta),
+    onTitleChange: syncCalendarEventModalTaskTitle
+  });
 }
 
 function openTaskDetailTaskZoom(taskId, options = {}) {
@@ -607,10 +620,10 @@ export function initCalendarEventModal() {
             closeCalendarEventModal();
           }
         },
-        shortcuts: Object.entries(CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS).map(([key, action]) => ({
-          key,
-          run: () => triggerCalendarEventShortcutAction(action)
-        }))
+        shortcuts: [
+          ...Object.entries(CALENDAR_EVENT_MODAL_SHORTCUT_ACTIONS).map(([key, action]) => ({ key, run: () => triggerCalendarEventShortcutAction(action) })),
+          { key: "g", canRun: canFixCalendarEventTitle, run: fixCalendarEventTitle }
+        ]
       }
     ])
   );

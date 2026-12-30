@@ -56,7 +56,7 @@ function buildRangeNotesField() {
   return { body, field };
 }
 
-export function createTimeMapRangeNotesEditor(block, { baseTaskNotes, baseTaskTitle } = {}, mountEditor = mountBrowserEditor) {
+export function createTimeMapRangeNotesEditor(block, { baseTaskNotes, baseTaskTitle, titleTarget } = {}, mountEditor = mountBrowserEditor) {
   const baseHtml = renderTaskNotesHtml(baseTaskNotes);
   const normalizedBase = normalizeEditorHtml(baseHtml);
   const { body, field } = buildRangeNotesField();
@@ -100,7 +100,7 @@ export function createTimeMapRangeNotesEditor(block, { baseTaskNotes, baseTaskTi
       initialHtml, onNotesChange: preview, onSave: preview, bubbleEditorKeydown
     });
     const cleanupControls = editor && mountTaskNotesControls(body, {
-      task, editorActions: editor, expandButtonTestId: "timemap-block-time-editor-notes-expand"
+      task, editorActions: editor, titleTarget, expandButtonTestId: "timemap-block-time-editor-notes-expand"
     });
     active = { holder, editor, commit, cleanupControls };
   }

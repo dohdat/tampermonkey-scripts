@@ -12,7 +12,7 @@ import {
 } from "../title-date-utils.js";
 import { state } from "../state/page-state.js";
 import { stopWatchingEditorDraft, watchEditorDraft } from "../unsaved-changes.js";
-import { fixTaskTitleGrammar } from "./task-ai.js";
+import { fixTaskTitleGrammar, getTaskTitleGrammarNotes } from "./task-ai.js";
 import { applyInlineTitleCaret, setInlineTitleRowEditing } from "./task-inline-edit-dom.js";
 import { createInlineTitleImagePasteController } from "./task-inline-edit-images.js";
 import {
@@ -336,7 +336,9 @@ async function runInlineTitleGrammarRequest({
   const previousSnapshot = captureTitleInputSnapshot(input, { includeParsingActive: true });
   setInlineTitleGrammarButtonLoading(grammarBtn, true);
   try {
-    const fixedTitle = await fixTaskTitleGrammar(sourceTitle);
+    const task = state.tasksCache.find((entry) => entry?.id === taskId);
+    const fixedTitle = await fixTaskTitleGrammar(sourceTitle, { notes: getTaskTitleGrammarNotes(task?.notes) });
+    if (!input.parentElement || input.value !== previousSnapshot.value) {return;}
     const didApply = applyInlineGrammarFixToInput(input, preview, fixedTitle);
     if (didApply) {
       showInlineTitleGrammarSuccessFeedback(grammarBtn);

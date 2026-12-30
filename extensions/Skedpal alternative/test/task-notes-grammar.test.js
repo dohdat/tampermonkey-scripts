@@ -93,15 +93,19 @@ describe("task notes grammar", () => {
     assert.equal(groups[0][0].data, "Teh note");
   });
 
-  it("suggests a more specific title even when the checklist needs no grammar changes", async () => {
+  it("replaces the title even when the checklist needs no edits and can undo the rename", async () => {
     const notes = [["Shampoo"], ["Conditioner"], ["Body wash"]];
     const { holder } = makeNotes(notes);
-    let suggestion;
+    let title = "Refill Bathroom Items";
     const undo = await fixTaskNotesGrammar({
       holder,
       canApply: () => true,
-      getTitle: () => "Refill Bathroom Items",
-      onTitleSuggestion: (title) => { suggestion = title; },
+      getTitle: () => title,
+      replaceTitle: async (expected, next) => {
+        assert.equal(title, expected);
+        title = next;
+        return true;
+      },
       onApply: () => assert.fail("No notes edits to save"),
       request: async (groups, options) => {
         assert.deepEqual(groups, notes);
@@ -109,8 +113,33 @@ describe("task notes grammar", () => {
         return { notes, suggestedTitle: " Refill Shower Bottles " };
       }
     });
-    assert.equal(suggestion, "Refill Shower Bottles");
-    assert.equal(undo, null);
+    assert.equal(title, "Refill Shower Bottles");
+    await undo();
+    assert.equal(title, "Refill Bathroom Items");
+  });
+
+  it("saves notes before renaming and restores both with one undo", async () => {
+    const { holder, groups } = makeNotes([["Refil bodywash"]]);
+    let title = "Refill Bathroom Items";
+    let savedNote;
+    const undo = await fixTaskNotesGrammar({
+      holder,
+      canApply: () => true,
+      getTitle: () => title,
+      replaceTitle: async (expected, next) => {
+        assert.equal(title, expected);
+        assert.equal(savedNote, groups[0][0].data);
+        title = next;
+        return true;
+      },
+      onApply: async () => { savedNote = groups[0][0].data; },
+      request: async () => ({ notes: [["Refill body wash"]], suggestedTitle: "Refill Body Wash Bottle" })
+    });
+    assert.equal(title, "Refill Body Wash Bottle");
+    assert.equal(savedNote, "Refill body wash");
+    await undo();
+    assert.equal(title, "Refill Bathroom Items");
+    assert.equal(savedNote, "Refil bodywash");
   });
 
   it("applies the notes correction but drops a suggestion for an outdated title", async () => {
@@ -120,7 +149,7 @@ describe("task notes grammar", () => {
       holder,
       canApply: () => true,
       getTitle: () => currentTitle,
-      onTitleSuggestion: () => assert.fail("Stale title suggestion was shown"),
+      replaceTitle: () => assert.fail("Stale title was replaced"),
       onApply: () => {},
       request: async () => {
         currentTitle = "Refill Toiletries";
@@ -128,8 +157,42 @@ describe("task notes grammar", () => {
       }
     });
     assert.equal(groups[0][0].data, "Body wash");
-    undo();
+    await undo();
     assert.equal(groups[0][0].data, "Bodywash");
+  });
+
+  it("fixes the notes while rejecting a title that assumes a purchase", async () => {
+    const { holder, groups } = makeNotes([["Bodywash"]]);
+    const undo = await fixTaskNotesGrammar({
+      holder,
+      canApply: () => true,
+      getTitle: () => "Get items for Costco trip",
+      replaceTitle: () => assert.fail("The original title does not specify buying"),
+      onApply: () => {},
+      request: async () => ({ notes: [["Body wash"]], suggestedTitle: "Buy items for Costco trip" })
+    });
+    assert.equal(groups[0][0].data, "Body wash");
+    await undo();
+    assert.equal(groups[0][0].data, "Bodywash");
+  });
+
+  it("keeps the short action when Notes supplies a more compact title", async () => {
+    const notes = [["Baby wipes"], ["Paper towels"]];
+    const { holder } = makeNotes(notes);
+    let title = "Prep items for Costco trip";
+    await fixTaskNotesGrammar({
+      holder,
+      canApply: () => true,
+      getTitle: () => title,
+      replaceTitle: (expected, next) => {
+        assert.equal(expected, title);
+        title = next;
+        return true;
+      },
+      onApply: () => assert.fail("No notes edits to save"),
+      request: async () => ({ notes, suggestedTitle: "Prepare Costco trip items" })
+    });
+    assert.equal(title, "Prep Costco trip items");
   });
 
   it("uses the configured grammar provider and rejects truncated or unparseable responses", async () => {
@@ -165,7 +228,8 @@ describe("task notes grammar", () => {
     globalThis.fetch = async (_url, options) => {
       const { messages } = JSON.parse(options.body);
       assert.match(messages[0].content, /Use US spelling\./);
-      assert.match(messages[0].content, /A useful rewrite is allowed/);
+      assert.match(messages[0].content, /Keep the original action, purpose, destination, and relationships/);
+      assert.match(messages[0].content, /Keep checklist items, item categories, and steps in the notes/);
       assert.deepEqual(JSON.parse(messages.at(-1).content), { title, notes });
       return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(expected) } }] }) };
     };

@@ -1436,6 +1436,59 @@ describe("calendar event modal", () => {
     assert.strictEqual(refs.modal.classList.contains("hidden"), true);
   });
 
+  it("uses G to fix and undo a calendar task title with this occurrence's notes", async () => {
+    const { getAllTasks, saveTask } = await import("../src/data/db.js");
+    const task = { ...state.tasksCache[0], id: "calendar-grammar-shortcut", title: "Refil water",
+      notes: "Base notes", checklistNotesByOccurrence: { "slot-1": "Water for the formula" } };
+    const eventMeta = { taskId: task.id, occurrenceId: "slot-1", timeMapId: "tm-1",
+      start: new Date(2026, 0, 6, 9), end: new Date(2026, 0, 6, 10) };
+    const notificationNodes = new Map(["notification-banner", "notification-message", "notification-undo", "notification-close"]
+      .map((id) => [id, new FakeElement()]));
+    const originalGetElementById = document.getElementById;
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    const input = { tagName: "DIV", isContentEditable: true };
+    function pressG(options = {}) {
+      let prevented = false;
+      refs.documentListeners.keydown({ key: "g", target: { tagName: "DIV" }, preventDefault: () => { prevented = true; }, ...options });
+      return prevented;
+    }
+    async function expectTitle(title) {
+      for (let attempt = 0; attempt < 40 && refs.title.textContent !== title; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      assert.equal(refs.title.textContent, title);
+      assert.equal((await getAllTasks()).find(({ id }) => id === task.id)?.title, title);
+    }
+    document.getElementById = (id) => notificationNodes.get(id) || (id === "task-list" ? null : originalGetElementById(id));
+    window.setTimeout = () => 0;
+    globalThis.fetch = async (_url, options) => {
+      requests.push(JSON.parse(JSON.parse(options.body).messages.at(-1).content));
+      return { ok: true, json: async () => ({ choices: [{ message: { content: "Refill formula water" } }] }) };
+    };
+    try {
+      state.tasksCache = [task];
+      await saveTask(task);
+      initCalendarEventModal();
+      openCalendarEventModal(eventMeta);
+      assert.equal(pressG(), false);
+      state.settingsCache = { ...state.settingsCache, fixGrammarEnabled: true, groqApiKey: "test" };
+      assert.equal(pressG({ target: input }), false);
+      assert.equal(pressG({ repeat: true }), false);
+      assert.equal(pressG(), true);
+      await expectTitle("Refill formula water");
+      assert.deepEqual(requests, [{ title: "Refil water", notes: "Water for the formula" }]);
+      assert.equal(isCalendarEventModalOpen(), true);
+      await notificationNodes.get("notification-undo").onclick();
+      await expectTitle("Refil water");
+    } finally {
+      cleanupCalendarEventModal();
+      closeCalendarEventModal();
+      document.getElementById = originalGetElementById;
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("returns false when modal lacks a classList", () => {
     const originalModal = domRefs.calendarEventModal;
     domRefs.calendarEventModal = {};

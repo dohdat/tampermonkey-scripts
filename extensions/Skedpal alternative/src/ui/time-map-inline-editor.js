@@ -188,9 +188,21 @@ function setupTitleOverrideInput({ block, baseTaskTitle = "", clearButton, input
     ? block.dataset.titleOverride
     : originalTaskTitle;
   syncTitleOverrideControls();
-  return function cleanupTitleOverrideInput() {
-    input.removeEventListener("input", handleTitleOverrideInput);
-    clearButton.removeEventListener("click", handleTitleOverrideClear);
+  const getTitle = () => input.value.trim() || originalTaskTitle;
+  return {
+    titleTarget: {
+      getTitle,
+      replaceTitle(expectedTitle, title) {
+        if (!input.isConnected || getTitle() !== expectedTitle) {return false;}
+        input.value = title;
+        handleTitleOverrideInput();
+        return true;
+      }
+    },
+    cleanup() {
+      input.removeEventListener("input", handleTitleOverrideInput);
+      clearButton.removeEventListener("click", handleTitleOverrideClear);
+    }
   };
 }
 
@@ -221,14 +233,15 @@ function createTimeEditorLayout({
   if (block.dataset.titleOverrideEnabled === "true") {
     const titleOverride = createTitleOverrideField();
     titleOverrideField = titleOverride.field;
-    cleanupTitleOverrideControl = setupTitleOverrideInput({
+    const titleControl = setupTitleOverrideInput({
       baseTaskTitle,
       block,
       clearButton: titleOverride.clearButton,
       input: titleOverride.input
     });
+    cleanupTitleOverrideControl = titleControl.cleanup;
     rangeLinkEditor = createTimeMapRangeLinkEditor(block, baseTaskLinks);
-    rangeNotesEditor = createTimeMapRangeNotesEditor(block, { baseTaskNotes, baseTaskTitle });
+    rangeNotesEditor = createTimeMapRangeNotesEditor(block, { baseTaskNotes, baseTaskTitle, titleTarget: titleControl.titleTarget });
   }
   return {
     cleanup: () => {

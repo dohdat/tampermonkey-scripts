@@ -351,6 +351,59 @@ describe("task ai parser", () => {
     await assert.rejects(fixTaskTitlesGrammar(titles), /missing a title/);
   });
 
+  it("sends Notes with individual titles and keeps bulk Notes matched to their own titles", async () => {
+    state.settingsCache = { groqApiKey: "test-key" };
+    const titles = ["Costco Shopping List: Baby Formula, Wipes, Household Supplies, and Food Items", "Prepare Meeting"];
+    const notesByTitle = ["Baby formula\nBaby wipes\nDish soap\nYogurt", "Write the quarterly budget agenda"];
+    const rewrites = ["Shop at Costco", "Prepare the Quarterly Budget Agenda"];
+    const requests = [];
+    global.fetch = async (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      assert.match(messages[0].content, /Use notes to understand the task and clarify its subject/);
+      assert.match(messages[0].content, /Do not list or summarize them in the title/);
+      requests.push(JSON.parse(messages[1].content));
+      const content = requests.length === 1 ? rewrites[0] : JSON.stringify({ 0: rewrites[0], 1: rewrites[1] });
+      return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
+    };
+    assert.equal(await fixTaskTitleGrammar(titles[0], { notes: notesByTitle[0] }), rewrites[0]);
+    assert.deepEqual(await fixTaskTitlesGrammar(titles, { notesByTitle }), rewrites);
+    const entries = titles.map((title, index) => ({ title, notes: notesByTitle[index] }));
+    assert.deepEqual(requests, [entries[0], { ...entries }]);
+  });
+
+  it("preserves an ambiguous acquisition while allowing a rewrite of an explicit purchase", async () => {
+    state.settingsCache = { groqApiKey: "test-key" };
+    const original = "Get items for Costco trip";
+    const purchase = "Buy groceries at Costco";
+    const notes = "Shampoo\nDish soap";
+    let content = "Buy items for Costco trip";
+    global.fetch = async (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      assert.match(messages[0].content, /Preserve ambiguous wording/);
+      return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
+    };
+    assert.equal(await fixTaskTitleGrammar(original, { notes }), original);
+    content = "Get items for the Costco trip";
+    assert.equal(await fixTaskTitleGrammar(original, { notes }), content);
+    content = JSON.stringify({ 0: "Buy items for Costco trip", 1: "Shop for groceries at Costco" });
+    assert.deepEqual(await fixTaskTitlesGrammar([original, purchase], { notesByTitle: [notes, "Yogurt"] }), [original, "Shop for groceries at Costco"]);
+  });
+
+  it("keeps a compact action while applying a meaningful title rewrite", async () => {
+    state.settingsCache = { groqApiKey: "test-key" };
+    const title = "Prep items for Costco trip";
+    const notes = "Baby wipes\nPaper towels";
+    let content = "Prepare items for the Costco trip";
+    global.fetch = async (_url, options) => {
+      const { messages } = JSON.parse(options.body);
+      assert.match(messages[0].content, /Use the fewest words that preserve the action, subject, and purpose/);
+      return { ok: true, json: async () => ({ choices: [{ message: { content } }] }) };
+    };
+    assert.equal(await fixTaskTitleGrammar(title, { notes }), title);
+    content = "Prepare Costco trip items";
+    assert.equal(await fixTaskTitleGrammar(title, { notes }), "Prep Costco trip items");
+  });
+
   it("builds lists, removes items, and cleans up listeners", async () => {
     state.settingsCache = { groqApiKey: "test-key" };
     const taskTitleInput = elements.get("task-title");

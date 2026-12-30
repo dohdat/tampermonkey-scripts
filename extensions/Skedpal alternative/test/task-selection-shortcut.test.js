@@ -7,6 +7,7 @@ import {
 } from "../src/ui/tasks/task-selection-shortcut.js";
 import { domRefs } from "../src/ui/constants.js";
 import { state } from "../src/ui/state/page-state.js";
+import { clearActiveCalendarEventModalState, setActiveTaskCalendarEventModalState } from "../src/ui/calendar-event-modal-state.js";
 
 class FakeClassList {
   constructor(initial = []) {
@@ -120,6 +121,19 @@ describe("task selection shortcut", () => {
     assert.strictEqual(selectedCard.buttons.get("task-menu-edit").clickCount, 1);
     assert.strictEqual(event.preventDefaultCalled, true);
     assert.strictEqual(event.stopPropagationCalled, true);
+  });
+
+  it("leaves G to the open calendar task popup even when another task is selected", async () => {
+    setActiveTaskCalendarEventModalState({ id: "calendar-task" }, {});
+    const event = createKeyboardEvent("g");
+    try {
+      assert.equal(await handleTaskSelectionShortcutKeydown(event, {
+        getSelectedTaskCards: () => assert.fail("G must stay with the calendar task")
+      }), false);
+      assert.equal(event.preventDefaultCalled, false);
+    } finally {
+      clearActiveCalendarEventModalState();
+    }
   });
 
   it("opens focused bulk edit fields for multi-selection shortcuts", async () => {

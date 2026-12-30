@@ -100,7 +100,7 @@ describe("task menu action updates", () => {
     globalThis.fetch = async (_url, options) => {
       const { messages } = JSON.parse(options.body);
       assert.match(messages[0].content, /^Use sentence case\./);
-      assert.equal(messages[1].content, task.title);
+      assert.deepEqual(JSON.parse(messages[1].content), { title: task.title, notes: task.notes });
       return { ok: true, json: async () => ({ choices: [{ message: { content: "The report" } }] }) };
     };
     state.tasksCache = [task];
@@ -181,7 +181,9 @@ describe("task menu action updates", () => {
     let respond;
     globalThis.fetch = (_url, options) => {
       const { messages } = JSON.parse(options.body);
-      assert.deepStrictEqual(JSON.parse(messages[1].content), { 0: first.title, 1: second.title, 2: third.title });
+      assert.deepStrictEqual(JSON.parse(messages[1].content), {
+        0: { title: first.title, notes: first.notes }, 1: second.title, 2: third.title
+      });
       return new Promise((resolve) => { respond = resolve; });
     };
     const readTasksById = async () => new Map((await getAllTasks()).map((task) => [task.id, task]));

@@ -5,6 +5,7 @@ import { stopWatchingEditorDraft, watchEditorDraft } from "../unsaved-changes.js
 import { getSubsectionTemplate } from "../sections.js";
 import {
   captureTitleInputSnapshot,
+  getTitleGrammarReplacement,
   restoreTitleInputSnapshot,
   showTaskTitleGrammarUndoBanner
 } from "./task-title-grammar-undo.js";
@@ -506,7 +507,7 @@ export async function handleAddTaskGrammarClick(event, options = {}) {
   try {
     const previousSnapshot = captureTitleInputSnapshot(input);
     const fixedTitle = await fixGrammarFn(selectionContext.sourceTitle);
-    const nextTitleSegment = String(fixedTitle || "").trim();
+    const nextTitleSegment = getTitleGrammarReplacement(input, previousSnapshot, fixedTitle);
     if (!nextTitleSegment) {return true;}
     applyAddTaskGrammarReplacement({ input, context: selectionContext, nextTitleSegment, maxTitleLength: TASK_TITLE_MAX_LENGTH });
     grammarButton.dataset.lastGrammarValue = String(input.value || "").trim();

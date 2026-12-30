@@ -170,8 +170,8 @@ export async function updateTaskChecklistTitleSetting(task, enabled, onChange) {
   }
 }
 
-export async function updateTaskTitles(updates) {
-  await saveTaskDetailChanges(updates.map(({ task, title }) => ({ ...task, title })));
+export async function updateTaskTitles(updates, onPersist) {
+  await saveTaskDetailChanges(updates.map(({ task, title }) => ({ ...task, title })), onPersist);
 }
 
 export async function setTaskStreakPinned(taskId, pinned) {
@@ -180,9 +180,10 @@ export async function setTaskStreakPinned(taskId, pinned) {
   await saveTaskDetailChanges([{ ...task, streakPinned: pinned }]);
 }
 
-async function saveTaskDetailChanges(tasks) {
+async function saveTaskDetailChanges(tasks, onPersist) {
   await saveTasks(tasks);
   state.tasksCache = mergeTasksIntoCache(state.tasksCache, tasks);
+  onPersist?.();
   renderFavoriteShortcuts();
   await refreshTaskViewsFromCache();
   emitTaskCacheUpdated();

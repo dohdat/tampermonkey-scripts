@@ -19,6 +19,10 @@ export function captureTitleInputSnapshot(input, options = {}) {
   };
 }
 
+export function getTitleGrammarReplacement(input, snapshot, revisedTitle, isCurrent = true) {
+  return isCurrent && input.value === snapshot.value ? String(revisedTitle || "").trim() : "";
+}
+
 function restoreTitleLiteralState(input, snapshot) {
   if (!input || !snapshot) {return;}
   if (snapshot.titleLiterals) {

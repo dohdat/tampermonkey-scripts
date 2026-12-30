@@ -9,9 +9,8 @@ import {
 } from "../constants.js";
 import { buildIconButton } from "../icon-button.js";
 import { showUndoBanner } from "../notifications.js";
-import { showTooltipFeedback } from "../tooltip.js";
 import { requestTaskNotesGrammar } from "./task-ai.js";
-import { isGrammarFixEnabled, setGrammarButtonEnabled } from "./task-grammar-feature.js";
+import { isGrammarFixEnabled, preserveTaskTitleRewrite, setGrammarButtonEnabled } from "./task-grammar-feature.js";
 
 function readEditableText(field) {
   const walker = field.ownerDocument.createTreeWalker(field, NodeFilter.SHOW_TEXT);
@@ -68,31 +67,47 @@ function getNotesGrammarEdits(groups, response) {
 
 function getSuggestedTitle(value, originalTitle) {
   if (!originalTitle || typeof value !== "string") {return "";}
-  const title = value.replace(/\s+/g, " ").trim();
+  const title = preserveTaskTitleRewrite(originalTitle, value.replace(/\s+/g, " ").trim());
   return title.length <= TASK_TITLE_MAX_LENGTH && title !== originalTitle ? title : "";
 }
 
-export async function fixTaskNotesGrammar({ holder, canApply, onApply, getTitle, onTitleSuggestion, request = requestTaskNotesGrammar }) {
+async function applyNotesGrammarResult({ holder, canApply, onApply, getTitle, replaceTitle }, edits, title, revisedTitle) {
+  let titleChanged = false;
+  try {
+    if (edits.length) {
+      edits.forEach(({ node, corrected }) => { node.data = corrected; });
+      await onApply();
+    }
+    if (revisedTitle && canApply() && getTitle() === title) {
+      titleChanged = await replaceTitle?.(title, revisedTitle);
+    }
+  } catch (error) {
+    await restoreNotes();
+    throw error;
+  }
+  if (!edits.length && !titleChanged) {return null;}
+  return async function undoNotesGrammar() {
+    await restoreNotes();
+    if (titleChanged) {await replaceTitle(revisedTitle, title);}
+  };
+
+  async function restoreNotes() {
+    if (!edits.length || !canApply() || !edits.every(({ node, corrected }) => holder.contains(node) && node.data === corrected)) {return;}
+    edits.forEach(({ node, original }) => { node.data = original; });
+    await onApply();
+  }
+}
+
+export async function fixTaskNotesGrammar({ holder, canApply, onApply, getTitle = () => "", replaceTitle, request = requestTaskNotesGrammar }) {
   if (!canApply()) {return null;}
   const groups = readNotesTextGroups(holder);
   if (!groups.length) {return null;}
-  const title = getTitle?.()?.trim() || "";
+  const title = getTitle() || "";
   const response = await request(groups.map((group) => group.map(({ original }) => original)), { title });
   if (!canApply() || !matchesTextGroups(groups, readNotesTextGroups(holder))) {return null;}
   const edits = getNotesGrammarEdits(groups, Array.isArray(response) ? response : response?.notes);
-  const suggestion = getSuggestedTitle(response?.suggestedTitle, title);
-  if (suggestion && getTitle?.()?.trim() === title) {onTitleSuggestion?.(suggestion);}
-  if (!edits.length) {return null;}
-  edits.forEach(({ node, corrected }) => { node.data = corrected; });
-  onApply();
-
-  return function undoNotesGrammar() {
-    if (!canApply() || !edits.every(({ node, corrected }) => holder.contains(node) && node.data === corrected)) {
-      return;
-    }
-    edits.forEach(({ node, original }) => { node.data = original; });
-    onApply();
-  };
+  const revisedTitle = getSuggestedTitle(response?.suggestedTitle, title);
+  return applyNotesGrammarResult({ holder, canApply, onApply, getTitle, replaceTitle }, edits, title, revisedTitle);
 }
 
 function setNotesGrammarFeedback(button, label, icon = sparklesIconSvg) {
@@ -102,24 +117,23 @@ function setNotesGrammarFeedback(button, label, icon = sparklesIconSvg) {
   button.setAttribute("data-skedpal-tooltip", label);
 }
 
-function showNotesGrammarResult(actions, button, undo, suggestedTitle) {
-  const { suggestedTitleLabel, unchangedLabel, undoLabel, successLabel } = TASK_NOTES_GRAMMAR;
-  const suggestion = suggestedTitle ? `${suggestedTitleLabel}: ${suggestedTitle}` : "";
+function showNotesGrammarResult(actions, button, undo) {
+  const { unchangedLabel, undoLabel, successLabel } = TASK_NOTES_GRAMMAR;
   if (!undo) {
-    setNotesGrammarFeedback(button, suggestion || unchangedLabel);
+    setNotesGrammarFeedback(button, unchangedLabel);
     return null;
   }
   button.dataset.success = "true";
   if (actions.closest?.(":popover-open")) {
-    setNotesGrammarFeedback(button, suggestion ? `${suggestion} · ${undoLabel}` : undoLabel, grammarSuccessIconSvg);
+    setNotesGrammarFeedback(button, undoLabel, grammarSuccessIconSvg);
     return undo;
   }
-  setNotesGrammarFeedback(button, suggestion || successLabel, grammarSuccessIconSvg);
+  setNotesGrammarFeedback(button, successLabel, grammarSuccessIconSvg);
   showUndoBanner(TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE, undo, { trackActivity: false });
   return null;
 }
 
-export function addTaskNotesGrammarButton(actions, fixGrammar) {
+export function addTaskNotesGrammarButton(actions, fixGrammar, titleTarget) {
   if (typeof fixGrammar !== "function") {return () => {};}
   const { buttonTestId, label, busyLabel, errorLabel } = TASK_NOTES_GRAMMAR;
   const button = buildIconButton({
@@ -133,24 +147,20 @@ export function addTaskNotesGrammarButton(actions, fixGrammar) {
   let feedbackTimer = null;
   let disposed = false;
   let inlineUndo = null;
-  let clearTooltipFeedback = null;
   setGrammarButtonEnabled(button, isGrammarFixEnabled());
 
   function resetFeedback() {
-    clearTooltipFeedback?.();
-    clearTooltipFeedback = null;
     inlineUndo = null;
     delete button.dataset.success;
     setNotesGrammarFeedback(button, label);
   }
 
-  function finishFeedback(suggestedTitle) {
+  function finishFeedback() {
     if (disposed) {return;}
     delete button.dataset.loading;
     button.removeAttribute("aria-busy");
     setGrammarButtonEnabled(button, isGrammarFixEnabled());
-    if (suggestedTitle) {clearTooltipFeedback = showTooltipFeedback(button);}
-    feedbackTimer = setTimeout(resetFeedback, inlineUndo || suggestedTitle ? SIX_THOUSAND_FIVE_HUNDRED : GRAMMAR_FIX_SUCCESS_FEEDBACK_MS);
+    feedbackTimer = setTimeout(resetFeedback, inlineUndo ? SIX_THOUSAND_FIVE_HUNDRED : GRAMMAR_FIX_SUCCESS_FEEDBACK_MS);
   }
 
   async function handleNotesGrammarClick(event) {
@@ -159,28 +169,34 @@ export function addTaskNotesGrammarButton(actions, fixGrammar) {
     if (button.disabled || !isGrammarFixEnabled()) {return;}
     clearTimeout(feedbackTimer);
     if (inlineUndo) {
-      inlineUndo();
+      const undo = inlineUndo;
       resetFeedback();
+      button.disabled = true;
+      try {
+        await undo();
+      } catch (error) {
+        setNotesGrammarFeedback(button, errorLabel);
+        console.warn("Failed to undo notes grammar fix.", error);
+      } finally {
+        setGrammarButtonEnabled(button, isGrammarFixEnabled());
+      }
       return;
     }
-    clearTooltipFeedback?.();
-    clearTooltipFeedback = null;
     button.disabled = true;
     button.dataset.loading = "true";
     button.setAttribute("aria-busy", "true");
     delete button.dataset.success;
     setNotesGrammarFeedback(button, busyLabel);
-    let suggestedTitle = "";
     try {
-      const undo = await fixGrammar((title) => { suggestedTitle = title; });
-      if (!disposed) {inlineUndo = showNotesGrammarResult(actions, button, undo, suggestedTitle);}
+      const undo = await fixGrammar(titleTarget);
+      if (!disposed) {inlineUndo = showNotesGrammarResult(actions, button, undo);}
+      else if (undo) {showUndoBanner(TASK_TITLE_GRAMMAR_UNDO_BANNER_MESSAGE, undo, { trackActivity: false });}
     } catch (error) {
       if (disposed) {return;}
-      suggestedTitle = "";
       setNotesGrammarFeedback(button, errorLabel);
       console.warn("Failed to fix notes grammar.", error);
     } finally {
-      finishFeedback(suggestedTitle);
+      finishFeedback();
     }
   }
 

@@ -211,7 +211,6 @@ export const TASK_NOTES_GRAMMAR = Object.freeze({
   label: ADD_TASK_GRAMMAR_DEFAULT_LABEL,
   busyLabel: "Fixing grammar…",
   successLabel: "Grammar fixed",
-  suggestedTitleLabel: "Suggested title",
   undoLabel: "Undo grammar fix",
   unchangedLabel: "No grammar changes",
   errorLabel: "Could not fix grammar"

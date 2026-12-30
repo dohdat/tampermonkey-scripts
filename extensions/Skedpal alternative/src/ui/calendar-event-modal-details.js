@@ -3,7 +3,7 @@ import { buildTaskModifiedTimeMapIndicator } from "./calendar-event-icons.js";
 import { buildTaskDetailRows } from "./calendar-event-modal-task-rows.js";
 import {
   CALENDAR_EVENT_DETAIL_ACTION_CLEAR_DATE, CALENDAR_EVENT_DETAIL_ICONS,
-  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, DELETE_ACTION_LABEL, TASK_FIELD_LABELS, TASK_MIN_BLOCK_LABEL, closeIconSvg, linkIconSvg, THREE, TWO
+  CALENDAR_MODAL_LINK_LABEL_MAX_LENGTH, DELETE_ACTION_LABEL, TASK_FIELD_LABELS, TASK_MIN_BLOCK_LABEL, closeIconSvg, domRefs, linkIconSvg, THREE, TWO
 } from "./constants.js";
 import { buildIconButton } from "./icon-button.js";
 import { previewTaskNotesDraft, updateTaskNotesDraft } from "./tasks/task-detail-updates.js";
@@ -16,7 +16,8 @@ import { getTaskLinkLabel } from "./tasks/task-links.js";
 import { markTaskLinkGroup } from "./tasks/task-link-opening.js";
 import { syncCalendarEventModalChecklistCompletion } from "./calendar-event-modal-checklist-completion.js";
 import { updateCalendarEventModalChecklistTitle } from "./calendar-event-modal-checklist-title.js";
-import { deferCalendarEventChecklistTitle, getDeferredCalendarEventChecklistTitle } from "./calendar-event-modal-state.js";
+import { deferCalendarEventChecklistTitle, getActiveCalendarEventModalState, getDeferredCalendarEventChecklistTitle } from "./calendar-event-modal-state.js";
+import { renderTaskChecklistTitle } from "./tasks/task-checklist-title.js";
 
 let detailZoomButtons = [], detailZoomHandler = null, detailActionButtons = [], detailActionHandler = null;
 let detailDateClearButtons = [], detailDateClearHandler = null, detailNotesEditorCleanups = [];
@@ -275,6 +276,10 @@ function mountCalendarEventNotesEditor({ task, value, occurrence, notes: initial
   const cleanupControls = mountTaskNotesControls(value, {
     task: editorTask,
     editorActions,
+    onTitleChange: (title) => {
+      task.title = title;
+      if (getActiveCalendarEventModalState().activeTask === task) {renderTaskChecklistTitle(domRefs.calendarEventModalTitle, editorTask);}
+    },
     expandButtonTestId: "calendar-event-modal-notes-expand"
   });
   const cleanup = () => {

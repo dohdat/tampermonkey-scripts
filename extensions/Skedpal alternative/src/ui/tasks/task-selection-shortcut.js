@@ -6,6 +6,7 @@ import {
   domRefs
 } from "../constants.js";
 import { state } from "../state/page-state.js";
+import { getActiveCalendarEventModalState } from "../calendar-event-modal-state.js";
 import { closeTaskActionMenus, openTaskActionMenu } from "./task-list-menu.js";
 import { getSelectedTaskCards, getSelectedTaskIds } from "./task-selection-utils.js";
 import { openBulkEditBanner } from "./task-bulk-edit.js";
@@ -39,7 +40,12 @@ function normalizeShortcutKey(event) {
   if (!event?.key || event.ctrlKey || event.metaKey || event.altKey) {
     return "";
   }
-  return String(event.key).toLowerCase();
+  const key = String(event.key).toLowerCase();
+  if (key === "g") {
+    const { activeTask, activeExternalEvent } = getActiveCalendarEventModalState();
+    if (activeTask || activeExternalEvent) {return "";}
+  }
+  return key;
 }
 
 function resolveShortcutDependencies(deps = {}) {

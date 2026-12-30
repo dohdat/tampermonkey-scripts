@@ -24,6 +24,7 @@ import { setupTaskNotesTitleDeferral } from "./task-notes-title-deferral.js";
 import { setupTaskNotesFocus } from "./task-notes-focus.js";
 import { showTaskNotesLoading } from "./task-notes-loading.js";
 import { addTaskNotesGrammarButton } from "./task-notes-grammar.js";
+import { replaceCurrentTaskTitle } from "./task-title-grammar-actions.js";
 import {
   buildReminderDeleteButton,
   buildTaskDetailEditButton,
@@ -131,7 +132,7 @@ function buildTaskNotesActionButton({ label, iconSvg, testId, iconTestId }) {
   });
 }
 
-export function buildTaskNotesActions({ task, editorActions }) {
+export function buildTaskNotesActions({ task, editorActions, titleTarget }) {
   const actions = document.createElement("div");
   actions.className = "task-notes-section__actions";
   actions.setAttribute("data-test-skedpal", "task-notes-actions");
@@ -190,7 +191,7 @@ export function buildTaskNotesActions({ task, editorActions }) {
 
   copyButton.addEventListener("click", handleCopyNotesClick);
   clearButton.addEventListener("click", handleClearNotesClick);
-  const cleanupGrammar = addTaskNotesGrammarButton(actions, editorActions.fixGrammar);
+  const cleanupGrammar = addTaskNotesGrammarButton(actions, editorActions.fixGrammar, titleTarget);
   actions.appendChild(copyButton);
   actions.appendChild(clearButton);
 
@@ -208,8 +209,23 @@ export function buildTaskNotesActions({ task, editorActions }) {
   };
 }
 
-export function mountTaskNotesControls(body, { task, editorActions, expandButtonTestId }) {
-  const { actions, cleanup: cleanupActions } = buildTaskNotesActions({ task, editorActions });
+export function mountTaskNotesControls(body, { task, editorActions, expandButtonTestId, titleTarget, onTitleChange }) {
+  const target = titleTarget || {
+    getTitle: () => task.title,
+    replaceTitle: (expectedTitle, title) => replaceCurrentTaskTitle(task.id, expectedTitle, title, () => {
+      task.title = title;
+      onTitleChange?.(title);
+    })
+  };
+  async function replaceNotesTitle(expectedTitle, title) {
+    const replaced = await target.replaceTitle(expectedTitle, title);
+    const headerTitle = body.querySelector?.('[data-test-skedpal="notes-focus-title"]');
+    if (replaced && headerTitle) {headerTitle.textContent = title;}
+    return replaced;
+  }
+  const { actions, cleanup: cleanupActions } = buildTaskNotesActions({
+    task, editorActions, titleTarget: { getTitle: target.getTitle, replaceTitle: replaceNotesTitle }
+  });
   body.appendChild(actions);
   const cleanupFocus = setupTaskNotesFocus(body, actions, {
     buttonTestId: expandButtonTestId,

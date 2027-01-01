@@ -159,11 +159,15 @@ test('a playback error stays on screen, focuses Retry, and cleans up the action 
     const [cover] = wrapper.children;
     const retry = document.activeElement;
     assert.equal(retry.textContent, 'Try again');
+    tvPlaybackTransition.fail(wrapper, { title: 'Example' }, () => { retries++; }, 'A late failure');
+    assert.equal(document.activeElement, retry);
     assert.equal(timers.size, 0);
     tvPlaybackTransition.reveal(wrapper);
     assert.ok(cover.classes.has('rido-tv-playback-cover--failed'));
     assert.equal(cover.classes.has('rido-tv-playback-cover--revealing'), false);
-    retry.onclick();
+    const click = retry.onclick;
+    click();
+    click();
     assert.equal(retries, 1);
     tvPlaybackTransition.cancel(wrapper);
     assert.equal(retry.onclick, null);
@@ -179,15 +183,15 @@ test('verification updates and shows the existing loading cover without offering
     const [info] = cover.children;
     const [, , status] = info.children;
     assert.equal(info.hidden, true);
-    tvPlaybackTransition.setStatus(wrapper, 'Finding a video server…');
+    tvPlaybackTransition.setStatus(wrapper, 'Connecting to the video server…');
     assert.equal(info.hidden, true);
     tvPlaybackTransition.setStatus(wrapper, 'Checking verification…', true);
     assert.equal(info.hidden, false);
     assert.equal(status.textContent, 'Checking verification…');
     assert.equal(status.children.length, 0);
     assert.equal(timers.size, 0);
-    tvPlaybackTransition.setStatus(wrapper, 'Retrying your title…');
-    assert.equal(status.textContent, 'Retrying your title…');
+    tvPlaybackTransition.setStatus(wrapper, 'Retrying playback…');
+    assert.equal(status.textContent, 'Retrying playback…');
 });
 
 test('the manual verification action replaces the existing status line and clears before playback', () => {
@@ -209,8 +213,8 @@ test('the manual verification action replaces the existing status line and clear
     assert.equal(opened, 0);
     action.onclick({ isTrusted: true });
     assert.equal(opened, 1);
-    tvPlaybackTransition.setStatus(wrapper, 'Retrying your title…');
-    assert.equal(status.textContent, 'Retrying your title…');
+    tvPlaybackTransition.setStatus(wrapper, 'Retrying playback…');
+    assert.equal(status.textContent, 'Retrying playback…');
     assert.equal(action.removed, true);
     assert.equal(action.onclick, null);
 });
@@ -225,7 +229,7 @@ test('player cover waits for its own frame, then fades and clears its timer on c
     assert.equal(title.textContent, 'A show');
     assert.equal(detail.textContent, 'Season 1 · Episode 2');
     assert.equal(status.attributes.role, 'status');
-    assert.match(status.textContent, /^Opening title/);
+    assert.equal(status.textContent, 'Loading video…');
     tvPlaybackTransition.setTitle({}, { title: 'Stale response' });
     assert.equal(title.textContent, 'A show');
     tvPlaybackTransition.setTitle(wrapper, { title: 'The show' });
@@ -239,6 +243,8 @@ test('player cover waits for its own frame, then fades and clears its timer on c
     assert.equal(cover.classes.size, 0);
     tvPlaybackTransition.reveal(wrapper);
     assert.ok(cover.classes.has('rido-tv-playback-cover--revealing'));
+    tvPlaybackTransition.setStatus(wrapper, 'Late status');
+    assert.equal(status.textContent, 'Loading video…');
     assert.deepEqual([...timers.values()], [850]);
     tvPlaybackTransition.cancel(wrapper);
     assert.equal(cover.removed, true);
@@ -376,7 +382,7 @@ test('verification retains the displayed artwork while replacement artwork is un
     tvPlaybackTransition.setTitle(wrapper, alternative);
     cover.children[2].dispatchEvent(new Event('error'));
     assert.ok(!artwork.removed);
-    tvPlaybackTransition.fail(wrapper, metadata, () => {}, 'Site verification didn’t finish');
+    tvPlaybackTransition.fail(wrapper, metadata, () => {}, 'Verification didn’t finish.');
     assert.equal(wrapper.children.length, 1);
     assert.ok(!artwork.removed);
 });
@@ -408,6 +414,14 @@ test('the center overlay hides provider transport buttons and keeps buffering fe
     const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
     assert.match(styles, /\.jwplayer:not\(\.jw-state-buffering\) \.jw-display-icon-display,\s*\.jwplayer \.jw-display-icon-display \.jw-svg-icon:not\(\.jw-svg-icon-buffer\)\s*\{ display: none !important; \}/);
     assert.match(styles, /\.jwplayer \.jw-display-icon-display\s*\{ pointer-events: none !important; \}/);
+    const glass = styles.match(/\.jw-state-buffering:not\(\.jw-flag-ads\) \.jw-display-icon-display \.jw-icon\s*\{([^}]+)\}/);
+    assert.ok(glass);
+    assert.match(glass[1], /backdrop-filter: var\(--rido-player-glass-blur\)/);
+    assert.match(styles, /\.rido-tv-seek-buffering:not\(\.jw-flag-ads\) \.jw-display-icon-container \{ display: none !important; \}/);
+
+    const nativeRing = readFileSync(require.resolve('./src/main/res/drawable/player_buffering_ring.xml'), 'utf8');
+    assert.match(nativeRing, /<animated-vector[\s\S]+android:drawable="@drawable\/player_seek_ring"/);
+    assert.match(nativeRing, /android:repeatCount="infinite"/);
 });
 
 test('Play/Pause lives inside the control dock in both playback layouts', () => {
@@ -923,6 +937,20 @@ test('Center immediately pauses when opening playback controls and still lets th
     releaseOk();
     assert.equal(remotePress(handlers, 'Enter'), true);
     assert.equal(video.paused, false);
+});
+
+test('skip and next-up prompts share the player glass and use an inset focus highlight', () => {
+    const styles = readFileSync(require.resolve('./src/main/assets/tv-player.css'), 'utf8');
+    const prompt = styles.match(/\.jwplayer \.tm-rido-next-up\s*\{([^}]+)\}/);
+    assert.ok(prompt);
+    assert.match(prompt[1], /background: var\(--rido-player-glass\)/);
+    assert.match(prompt[1], /backdrop-filter: var\(--rido-player-glass-blur\)/);
+
+    const focus = styles.match(/\.jwplayer \.tm-rido-next-up button:focus\s*\{([^}]+)\}/);
+    assert.ok(focus);
+    assert.match(focus[1], /background: var\(--rido-player-focus\)/);
+    assert.match(focus[1], /outline: none !important/);
+    assert.match(styles, /\.tm-rido-skip-panel:has\(\[data-test-skedpal="rido-keep-segment"\]\[hidden\]\)\s*\{[^}]*border-radius: 999px/);
 });
 
 test('Center activates Skip Intro without opening the toolbar and dismisses a temporary toolbar', () => {

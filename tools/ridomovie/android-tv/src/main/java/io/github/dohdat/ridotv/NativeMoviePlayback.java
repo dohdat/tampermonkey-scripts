@@ -16,6 +16,7 @@ import android.view.WindowManager;
 import android.webkit.WebView;
 import android.widget.CompoundButton;
 import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import androidx.media3.common.AudioAttributes;
@@ -229,6 +230,7 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         view = (PlayerView) activity.getLayoutInflater().inflate(R.layout.native_movie_player, root, false);
         view.setBackgroundColor(Color.BLACK);
         view.setPlayer(player);
+        styleBufferingIndicator();
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
         view.setShowNextButton(false);
         view.setShowPreviousButton(false);
@@ -411,6 +413,21 @@ final class NativeMoviePlayback implements WebViewCompat.WebMessageListener, Aut
         if (heldMs >= SEEK_LONG_HOLD_MS) return SEEK_LONG_STEP_MS;
         if (heldMs >= SEEK_MEDIUM_HOLD_MS) return SEEK_MEDIUM_STEP_MS;
         return SEEK_MS;
+    }
+
+    private void styleBufferingIndicator() {
+        ProgressBar indicator = view.findViewById(androidx.media3.ui.R.id.exo_buffering);
+        if (indicator == null) return;
+        int size = activity.getResources().getDimensionPixelSize(R.dimen.rido_player_buffering_size);
+        int inset = activity.getResources().getDimensionPixelSize(R.dimen.rido_player_buffering_inset);
+        ViewGroup.LayoutParams layout = indicator.getLayoutParams();
+        layout.width = size;
+        layout.height = size;
+        indicator.setLayoutParams(layout);
+        indicator.setBackgroundResource(R.drawable.player_buffering_glass);
+        indicator.setPadding(inset, inset, inset, inset);
+        indicator.setIndeterminateTintList(null);
+        indicator.setIndeterminateDrawable(activity.getDrawable(R.drawable.player_buffering_ring));
     }
 
     private void previewSeek(long offsetMs) {

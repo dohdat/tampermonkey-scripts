@@ -164,7 +164,8 @@ const tvPlaybackTransition = (() => {
     const minimumArtworkWidth = 960;
     const decodedFrameCheckMs = 150;
     const closingClass = 'rido-tv-player-dialog--closing';
-    const openingStatus = 'Opening title…';
+    const openingStatus = 'Loading video…';
+    const failureStatus = 'Couldn’t play this video.';
     let cover;
 
     function cancel(wrapper) {
@@ -272,7 +273,7 @@ const tvPlaybackTransition = (() => {
     }
 
     function setStatus(wrapper, message, showNow = false) {
-        if (cover?.wrapper !== wrapper || cover.retry) return;
+        if (cover?.wrapper !== wrapper || cover.revealing || cover.retry) return;
         clearVerificationAction();
         if (cover.status.textContent !== message) cover.status.textContent = message;
         if (showNow) show(wrapper);
@@ -307,7 +308,8 @@ const tvPlaybackTransition = (() => {
         cover.timer = setTimeout(onTimeout, firstFrameTimeoutMs);
     }
 
-    function fail(wrapper, metadata, retry, message = 'Could not load the video') {
+    function fail(wrapper, metadata, retry, message = failureStatus) {
+        if (cover?.wrapper === wrapper && cover.retry) return;
         if (cover?.wrapper !== wrapper || cover.revealing) start(wrapper, metadata);
         else setTitle(wrapper, metadata);
         show(wrapper);
@@ -318,7 +320,11 @@ const tvPlaybackTransition = (() => {
         const button = part('button', 'retry');
         button.type = 'button';
         button.textContent = 'Try again';
-        button.onclick = retry;
+        button.onclick = function retryPlayback() {
+            if (cover?.retry !== button || !button.onclick) return;
+            button.onclick = null;
+            retry();
+        };
         cover.retry = button;
         cover.status.append(button);
         button.focus({ preventScroll: true });

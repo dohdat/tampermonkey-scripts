@@ -1023,8 +1023,10 @@ test('verification retries the same episode in its existing player with live sta
     player.send(frame, { ready: true });
     player.send(frame, { playbackStarted: true });
     player.send(frame, { frameReady: true });
-    assert.deepEqual(player.statuses, ['Checking verification…', 'Retrying your title…', 'Finding a video server…',
-        'Connecting to the video server…', 'Preparing the stream…', 'Waiting for the first frame…']);
+    assert.deepEqual(player.statuses, ['Checking verification…', 'Retrying playback…',
+        'Connecting to the video server…', 'Starting playback…']);
+    showAction(() => assert.fail('Completed verification offered another prompt'));
+    assert.deepEqual(player.verificationActions, [{ label: 'Continue verification…', open }]);
     assert.equal(player.covers.length, 1);
     assert.equal(player.reveals.length, 1);
     assert.equal(frame.src, origin + '/second?tm_rido_resume=1');
@@ -1040,7 +1042,7 @@ test('autoplay stays in the player and offers Retry once when verification canno
     assert.equal(requests, 1);
     assert.deepEqual(player.navigations, []);
     assert.deepEqual(player.container.childNodes, [player.original]);
-    assert.deepEqual(player.errorMessages, ['Site verification didn’t finish']);
+    assert.deepEqual(player.errorMessages, ['Verification didn’t finish.']);
 });
 
 test('leaving the player during verification cancels the retry and preserves the current episode', async () => {
@@ -1083,16 +1085,89 @@ test('the worker checks the challenged API URL and a plain 403 stays a playback 
         assert.deepEqual(checks, challenged ? ['https://ridomovie.to/api/player?episode=2'] : []);
         assert.deepEqual(player.navigations, []);
         assert.equal(player.errors.length, 1);
-        assert.deepEqual(player.errorMessages, [challenged ? 'Site verification didn’t finish' : 'Rido refused the video request.']);
+        assert.deepEqual(player.errorMessages, [challenged ? 'Verification didn’t finish.' : 'Rido didn’t allow this video request.']);
     }
 });
 
 test('a rate-limited title explains the failure without retrying automatically', async () => {
     const player = fixture({ tv: true, tvDialog: true, fetchPlayback: async () => new Response('', { status: 429 }) });
     await player.switchEpisode(next.href);
-    assert.deepEqual(player.errorMessages, ['Rido is limiting video requests. Try again shortly.']);
+    assert.deepEqual(player.errorMessages, ['Too many video requests. Wait a moment before trying again.']);
     assert.equal(player.errors.length, 1);
     assert.deepEqual(player.container.childNodes, [player.original]);
+});
+
+test('TV playback explains connection problems, timeouts, and unavailable titles separately', async () => {
+    const failures = [
+        [new TypeError('Failed to fetch'), 'Couldn’t reach Rido. Check your internet connection.'],
+        [new DOMException('Request timed out', 'TimeoutError'), 'Rido took too long to respond.'],
+        [new Response('', { status: 404 }), 'This title isn’t available on Rido.'],
+        [new Response('', { status: 503 }), 'Rido’s video service is temporarily unavailable.'],
+        [new Response('', { status: 504 }), 'Rido took too long to respond.']
+    ];
+    for (const [failure, message] of failures) {
+        const player = fixture({ tv: true, tvDialog: true,
+            fetchPlayback: async () => {
+                if (failure instanceof Error) throw failure;
+                return failure;
+            } });
+        await player.switchEpisode(next.href);
+        assert.deepEqual(player.errorMessages, [message]);
+        assert.equal(player.errors.length, 1);
+        assert.deepEqual(player.verificationActions, []);
+    }
+});
+
+test('a preload challenge that clears before the next episode never shows a verification message', async () => {
+    const page = { querySelector: selector => selector === '#player-cover' ? { dataset: { oynatici: 'episode=2' } } : null,
+        querySelectorAll: () => [] };
+    const requests = [];
+    const player = fixture({ tv: true, tvDialog: true, parseSeasonHtml: () => page,
+        verifySite: async () => assert.fail('The active download should not need verification'),
+        fetchPlayback: async url => {
+            const path = new URL(url).pathname;
+            requests.push(path);
+            if (requests.length === 1) return verificationResponse();
+            if (path === next.pathname) return new Response('Episode document');
+            return Response.json({ ok: true, servers: [{ url: origin + '/second' }] });
+        } });
+    player.send(player.original, { preloadNext: true });
+    await flush();
+    assert.deepEqual(requests, [next.pathname]);
+    assert.deepEqual(player.statuses, []);
+    await player.switchEpisode(next.href);
+    assert.deepEqual(requests, [next.pathname, next.pathname, '/api/player']);
+    assert.deepEqual(player.statuses, ['Connecting to the video server…']);
+    assert.deepEqual(player.verificationActions, []);
+    assert.deepEqual(player.errors, []);
+});
+
+test('Play checks the current response after a focused title warmup hits verification', async () => {
+    const requests = [];
+    const page = { querySelector: selector => selector === '#player-cover' ? { dataset: { oynatici: 'episode=2' } } : null,
+        querySelectorAll: () => [] };
+    const player = fixture({ tv: true, testWarmup: true, parseSeasonHtml: () => page,
+        verifySite: async () => assert.fail('The active server lookup should not need verification'),
+        fetchPlayback: async url => {
+            const path = new URL(url).pathname;
+            requests.push(path);
+            if (path === next.pathname) return new Response('Episode document');
+            if (requests.length === 2) return verificationResponse();
+            return Response.json({ ok: true, servers: [{ url: origin + '/second' }] });
+        } });
+    player.original.remove();
+    player.onTvPlayerFocus({ target: { closest: selector => selector === '#player-cover' ? null : { href: next.href } } });
+    const [warm] = [...player.warmTimers].find(([, delay]) => delay === 400);
+    player.warmTimers.delete(warm);
+    warm();
+    await flush();
+    assert.deepEqual(requests, [next.pathname, '/api/player']);
+    assert.deepEqual(player.statuses, []);
+
+    await player.activateWarmup(next.href);
+    assert.deepEqual(requests, [next.pathname, '/api/player', next.pathname, '/api/player']);
+    assert.deepEqual(player.statuses, ['Connecting to the video server…']);
+    assert.deepEqual(player.errors, []);
 });
 
 test('autoplay uses normal episode-page caching and a fresh player lookup during verification', async () => {
@@ -1115,7 +1190,7 @@ test('autoplay uses normal episode-page caching and a fresh player lookup during
     const playerRequest = { href: api.href, cache: 'no-store' };
     assert.deepEqual(requests, [titleRequest]);
     await player.switchEpisode(next.href);
-    assert.deepEqual(requests, [titleRequest, titleRequest, playerRequest, titleRequest, playerRequest]);
+    assert.deepEqual(requests, [titleRequest, titleRequest, titleRequest, playerRequest, titleRequest, playerRequest]);
     assert.deepEqual(checks, [next.href, api.href]);
     assert.deepEqual(player.errors, []);
     assert.deepEqual(player.navigations, []);
@@ -1139,8 +1214,13 @@ test('a server failure during autoplay tries one alternate and can still reveal 
     const [second] = player.container.childNodes;
     assert.notEqual(second, first);
     assert.equal(second.src, backup + '/second?tm_rido_resume=1');
+    player.send(first, { ready: true });
     player.send(first, { frameReady: true });
+    assert.deepEqual(player.statuses, ['Connecting to the video server…', 'Trying another video server…']);
     assert.deepEqual(player.reveals, []);
+    player.send(second, { playbackStarted: true }, backup);
+    player.send(second, { ready: true }, backup);
+    assert.equal(player.statuses.filter(message => message === 'Starting playback…').length, 1);
     player.send(second, { frameReady: true }, backup);
     assert.equal(player.reveals.length, 1);
     assert.deepEqual(player.errors, []);
@@ -1158,6 +1238,7 @@ test('only the incoming TV frame can reveal the player and a stalled frame can b
     player.send(firstAttempt, { frameReady: true }, 'https://ridorapid.closeload.top');
     assert.deepEqual(player.reveals, []);
     player.startupTimeouts[0]();
+    assert.deepEqual(player.errorMessages, ['The video took too long to start.']);
     assert.deepEqual(player.container.childNodes, []);
     assert.equal(player.location.href, start);
     player.errors[0]();
@@ -1180,7 +1261,7 @@ test('the active playback server can report an unavailable video without waiting
     player.send(frame, { videoUnavailable: true }, 'https://ridorapid.closeload.top');
     assert.deepEqual(player.errorMessages, []);
     player.send(frame, { videoUnavailable: true });
-    assert.deepEqual(player.errorMessages, ['The video server returned Not Found']);
+    assert.deepEqual(player.errorMessages, ['This video is unavailable right now.']);
     assert.deepEqual(player.container.childNodes, []);
     player.startupTimeouts[0]();
     assert.equal(player.errors.length, 1);

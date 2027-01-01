@@ -243,6 +243,8 @@
     align-items: flex-start;
     gap: .7em;
     width: max-content;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     margin-top: clamp(18px, 3vw, 44px);
     padding: 0;
     color: var(--tv-muted);

@@ -1558,9 +1558,8 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"] .calendar-event--inline-task .calendar-event-time{display:inline-flex}')
     );
-    assert.ok(
-      css.includes('@media (max-width:1280px){[data-test-skedpal="calendar-grid"] .calendar-event-time{display:none}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-task-row{padding-right:var(--calendar-inline-end-gutter,var(--space-0-35))}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-title{font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-time{display:inline-flex;font-size:var(--font-size-xxs)}[data-test-skedpal="calendar-grid"] .calendar-event--dragging .calendar-event-time{display:flex!important;white-space:nowrap}}')
-    );
+    assert.match(css, /@media \(max-width:1280px\)\{\s*\[data-test-skedpal="calendar-grid"\] \.calendar-event-time:not\(:where\(\.calendar-day-col>\.calendar-event--task:not\(\.calendar-event--inline-task\)>\.calendar-event-time\)\)\{display:none\}/u);
+    assert.ok(css.includes('[data-test-skedpal="calendar-grid"] .calendar-event--inline-task .calendar-event-time{display:inline-flex;font-size:var(--font-size-xxs)}'));
     assert.ok(
       css.includes('[data-test-skedpal="calendar-grid"][data-calendar-scrolling="true"] .calendar-event{transition:none;box-shadow:none}')
     );
@@ -1586,6 +1585,9 @@ describe("app shell layout", () => {
     assert.ok(css.includes(`${card}:has(>.calendar-event-title ${checklist}){display:flex;flex-direction:column}`));
     assert.ok(css.includes(`${card}>.calendar-event-title:has(${checklist}){display:-webkit-box;min-height:0;-webkit-line-clamp:2}`));
     assert.ok(css.includes(`${card}>.calendar-event-time{flex-shrink:0}`));
+    const compactDayViews = ':where([data-test-skedpal="app-main-content"][data-calendar-view-mode="day"],[data-test-skedpal="app-main-content"][data-calendar-view-mode="three"])';
+    assert.ok(css.includes(`${compactDayViews} ${card}{display:flex;flex-direction:column}`));
+    assert.ok(css.includes(`${card}>.calendar-event-title{min-height:0}`));
     assert.match(css, /\.task-checklist-indicator\{[^}]*align-items:center;[^}]*font-weight:normal;[^}]*vertical-align:-0\.125em\}/u);
   });
 
@@ -1609,6 +1611,13 @@ describe("app shell layout", () => {
     assert.match(css, /\.calendar-event-title-link-text>\[data-test-skedpal="calendar-event-checklist-title-text"\]\{text-decoration-line:underline;/u);
     assert.ok(css.includes(".calendar-event-title-link-text>.calendar-event-checklist-next{color:var(--color-slate-300)}"));
     assert.match(css, /\.calendar-event--selected\.calendar-event :is\([^)]*\.calendar-event-checklist-next[^)]*\)\{color:rgb\(var\(--calendar-selection-ink\)\)/u);
+  });
+
+  it("gives the calendar title the first line and clips checklist details that wrap", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    assert.match(css, /:has\(>\.calendar-event-checklist-next\)\{[^}]*flex-wrap:wrap;[^}]*max-block-size:1lh;[^}]*overflow:hidden/u);
+    assert.match(css, /:has\(>\.calendar-event-checklist-next\)>\[data-test-skedpal="calendar-event-checklist-title-text"\]\{min-width:0;overflow:hidden;text-overflow:ellipsis\}/u);
+    assert.match(css, /\.calendar-event-checklist-next\{flex:none;white-space:nowrap/u);
   });
 
   it("aligns the custom TimeMap clock with the calendar title in compact and stacked cards", () => {

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="rido_player_scrubber_dragged_size">22dp</dimen>
+    <dimen name="rido_player_buffering_size">56dp</dimen>
+    <dimen name="rido_player_buffering_inset">14dp</dimen>
 </resources>

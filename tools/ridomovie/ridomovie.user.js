@@ -1,7 +1,7 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.92
+ // @version      5.94
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
@@ -843,13 +843,26 @@
      const RK = 'tm_rido_resume_playback_v1';
      const TV_PLAYBACK_STATUS = {
          episode: 'Finding your episode…',
-         server: 'Finding a video server…',
          verification: 'Checking verification…',
          continueVerification: 'Continue verification…',
-         retry: 'Retrying your title…',
+         retry: 'Retrying playback…',
          connecting: 'Connecting to the video server…',
-         preparing: 'Preparing the stream…',
-         starting: 'Waiting for the first frame…'
+         alternate: 'Trying another video server…',
+         reconnecting: 'Reconnecting to the video…',
+         starting: 'Starting playback…'
+     };
+     const TV_PLAYBACK_ERROR = {
+         generic: 'Couldn’t play this video.',
+         verification: 'Verification didn’t finish.',
+         connection: 'Couldn’t reach Rido. Check your internet connection.',
+         requestTimeout: 'Rido took too long to respond.',
+         limited: 'Too many video requests. Wait a moment before trying again.',
+         forbidden: 'Rido didn’t allow this video request.',
+         titleUnavailable: 'This title isn’t available on Rido.',
+         serviceUnavailable: 'Rido’s video service is temporarily unavailable.',
+         episodeUnavailable: 'Rido has no playable episodes for this show.',
+         videoUnavailable: 'This video is unavailable right now.',
+         startupTimeout: 'The video took too long to start.'
      };
      const RESUME_WINDOW_MS = 30000;
      const HOME = /^\/(?:rd\d+|home(?:-rd\d+)?)?\/?$/i;
@@ -899,6 +912,7 @@
      const TV_ARTWORK_ACTION = '[data-test-skedpal="rido-load-artwork"]';
      const PLAYER_API_PATH = '/api/player';
      const PLAYER_API_TIMEOUT_MS = 10000;
+     const TITLE_PAGE_TIMEOUT_MS = 10000;
      const MAX_SITE_VERIFICATION_CHECKS = 3;
      const API_SERVER_OPTION = '[data-test-skedpal="rido-api-server"]';
      const EPISODE_HISTORY = 'tmRidoEpisode';
@@ -956,20 +970,29 @@
      }
 
      class PlaybackRequestError extends Error {
-         constructor(step, status) {
-             super(step + ' returned ' + status);
+         constructor(step, status, cause) {
+             super(status === 0 ? step + ' could not connect' : step + ' returned ' + status, { cause });
              this.step = step;
              this.status = status;
          }
      }
 
+     class PlaybackUnavailableError extends Error {}
+
      function tvPlaybackFailureMessage(error) {
-         if (error instanceof SiteVerificationRequired) return 'Site verification didn’t finish';
-         if (!(error instanceof PlaybackRequestError)) return;
-         if (error.status === 429) return 'Rido is limiting video requests. Try again shortly.';
-         if (error.status === 403) return 'Rido refused the video request.';
-         if (error.status === 404) return error.step === 'Title page' ? 'This title is unavailable on Rido.' : 'The player link is unavailable.';
-         if (error.status >= 500) return 'Rido’s video service is temporarily unavailable.';
+         if (error instanceof SiteVerificationRequired) return TV_PLAYBACK_ERROR.verification;
+         if (error instanceof PlaybackUnavailableError) return error.message;
+         if (error?.name === 'TimeoutError') return TV_PLAYBACK_ERROR.requestTimeout;
+         if (!(error instanceof PlaybackRequestError)) return TV_PLAYBACK_ERROR.generic;
+         if (error.status === 0) return TV_PLAYBACK_ERROR.connection;
+         if (error.status === 408 || error.status === 504) return TV_PLAYBACK_ERROR.requestTimeout;
+         if (error.status === 429) return TV_PLAYBACK_ERROR.limited;
+         if (error.status === 403) return TV_PLAYBACK_ERROR.forbidden;
+         if (error.status === 404 || error.status === 410) {
+             return error.step === 'Title page' ? TV_PLAYBACK_ERROR.titleUnavailable : TV_PLAYBACK_ERROR.videoUnavailable;
+         }
+         if (error.status >= 500) return TV_PLAYBACK_ERROR.serviceUnavailable;
+         return TV_PLAYBACK_ERROR.generic;
      }
 
      if (!isEmbeddedPlayer && window.parent !== window && window.name === SEASON_LOOKUP_FRAME) return;
@@ -3040,13 +3063,11 @@
          try {
              const endpoint = new URL(PLAYER_API_PATH, location.origin);
              endpoint.search = query;
-             const response = await fetch(endpoint, {
-                 signal: AbortSignal.any([signal, AbortSignal.timeout(PLAYER_API_TIMEOUT_MS)]),
+             const response = await fetchPlaybackResource(endpoint, signal, {
+                 step: 'Player request', timeout: PLAYER_API_TIMEOUT_MS,
                  cache: isTvApp ? 'no-store' : 'default',
-                 headers: { Accept: 'application/json' }
+                 accept: 'application/json'
              });
-             checkSiteVerification(response, endpoint.href);
-             if (!response.ok) throw new PlaybackRequestError('Player request', response.status);
              const { ok, servers, default: preferred } = await response.json();
              const entries = ok === true && Array.isArray(servers) ? servers : [];
              const frames = entries.flatMap((server, index) => {
@@ -3059,7 +3080,7 @@
                  if (!embed) return [];
                  return [{ ...embed, serverIndex: index, serverLabel: clean(server.label) || 'Server ' + (index + 1) }];
              });
-             if (!frames.length) throw new Error('Player response had no supported servers');
+             if (!frames.length) throw new PlaybackUnavailableError(TV_PLAYBACK_ERROR.videoUnavailable);
              return frames.sort((first, second) => Number(second.serverIndex === preferred) - Number(first.serverIndex === preferred));
          } catch (error) {
              if (error instanceof SiteVerificationRequired || signal.aborted || !legacyFrames.length) throw error;
@@ -3291,14 +3312,26 @@
          } else tvPlaybackTransition.dismiss(launch.dialog);
      }
 
+     async function fetchPlaybackResource(url, signal, { step, timeout, cache, accept }) {
+         const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(timeout)]);
+         let response;
+         try {
+             response = await fetch(url, { signal: requestSignal, cache, headers: { Accept: accept } });
+         } catch (error) {
+             requestSignal.throwIfAborted();
+             if (error?.name === 'TypeError') throw new PlaybackRequestError(step, 0, error);
+             throw error;
+         }
+         requestSignal.throwIfAborted();
+         checkSiteVerification(response, String(url));
+         if (!response.ok) throw new PlaybackRequestError(step, response.status);
+         return response;
+     }
+
      async function fetchEpisodePage(url, signal) {
-         const response = await fetch(url, {
-             signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-             cache: 'default',
-             headers: { Accept: 'text/html' }
+         const response = await fetchPlaybackResource(url, signal, {
+             step: 'Title page', timeout: TITLE_PAGE_TIMEOUT_MS, cache: 'default', accept: 'text/html'
          });
-         checkSiteVerification(response, url);
-         if (!response.ok) throw new PlaybackRequestError('Title page', response.status);
          const pageUrl = new URL(response.url || url);
          const expected = fromLink(url);
          const actual = fromLink(pageUrl);
@@ -3329,7 +3362,15 @@
                  if (checked.has(resource)) throw error;
                  checked.add(resource);
                  onCheck();
-                 const verified = await tvVerifySite(target.href, signal, onPrompt);
+                 let checking = true;
+                 let verified;
+                 try {
+                     verified = await tvVerifySite(target.href, signal, open => {
+                         if (checking && !signal.aborted) onPrompt(open);
+                     });
+                 } finally {
+                     checking = false;
+                 }
                  signal.throwIfAborted();
                  if (!verified) throw error;
                  onRetry();
@@ -3380,12 +3421,11 @@
              if (!first.url.search && !first.url.hash) rememberTvPlaybackLookup(tvSeriesStarts, info, first.url.pathname);
              return first.url.href;
          }
-         throw new Error('No playable episode listed');
+         throw new PlaybackUnavailableError(TV_PLAYBACK_ERROR.episodeUnavailable);
      }
 
-     async function prepareEpisode(url, currentFrame, mobile, signal, source, onPageReady) {
+     async function prepareEpisode(url, currentFrame, mobile, signal, source) {
          const { page, pageUrl, actual } = source || await fetchEpisodePage(url, signal);
-         onPageReady?.();
          const frames = await loadEpisodeFrames(page, pageUrl, signal);
          const currentOrigin = currentFrame && new URL(currentFrame.src).origin;
          const preferred = isTvApp && source?.serverIndex === undefined && readTvPlaybackLookup(tvPreferredServers, actual);
@@ -3394,7 +3434,8 @@
                  (preferred && frames.find(({ url, serverIndex }) => url.origin === preferred.origin && serverIndex === preferred.serverIndex)) ||
                  frames[0] :
              frames.find(frame => frame.serverIndex === source.serverIndex);
-         if (!selected || (!mobile && !$('#video-ui-container .player-nav', page))) throw new Error('Episode player markup missing');
+         if (!selected) throw new PlaybackUnavailableError(TV_PLAYBACK_ERROR.videoUnavailable);
+         if (!mobile && !$('#video-ui-container .player-nav', page)) throw new Error('Episode player markup missing');
          return { page, pageUrl, actual, frames, selected };
      }
 
@@ -3573,6 +3614,7 @@
          const canSwitch = () => !request.signal.aborted && location.href === start &&
              playerWrapper() === wrapper && activePlayerFrame(wrapper) === currentFrame;
          let playbackUrl = url;
+         let usePreparedPlayback = true;
          function retryTvPlayback() {
              const info = fromLink(url);
              if (info?.type === 'tv' && !info.episode) {
@@ -3580,28 +3622,22 @@
                  switchEpisode(url);
              } else switchEpisode(playbackUrl);
          }
-         function showServerStatus() {
-             tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.server);
-         }
          function showRetryStatus() {
+             if (!canSwitch()) return;
              launch.verifiedSite = true;
              tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.retry);
          }
          async function preparePlayback() {
-             if (warm && !verificationPending) {
+             const prepared = usePreparedPlayback && (warm || pending);
+             usePreparedPlayback = false;
+             if (prepared) {
                  try {
-                     return await warm.result;
+                     return await prepared.result;
                  } catch (error) {
-                     if (error instanceof SiteVerificationRequired || !canSwitch()) throw error;
+                     if ((!warm && !alreadyPreloading) || !canSwitch()) throw error;
+                     // Only a challenge from the active playback request should start verification.
                  } finally {
-                     playbackUrl = warm.playbackUrl || url;
-                 }
-             }
-             if (pending && !verificationPending) {
-                 try {
-                     return await pending.result;
-                 } catch (error) {
-                     if (error instanceof SiteVerificationRequired || !alreadyPreloading || !canSwitch()) throw error;
+                     if (warm) playbackUrl = warm.playbackUrl || url;
                  }
              }
              if (isTvApp && launch && !currentFrame) {
@@ -3609,15 +3645,13 @@
                  if (info?.type === 'tv' && !info.episode) tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.episode);
                  playbackUrl = await tvStartupUrl(playbackUrl, request.signal);
              }
-             return prepareEpisode(playbackUrl, currentFrame, mobile, request.signal, source, isTvApp ? showServerStatus : undefined);
+             return prepareEpisode(playbackUrl, currentFrame, mobile, request.signal, source);
          }
-         let verificationPending = false;
          function showVerificationStatus() {
-             verificationPending = true;
-             tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.verification, true);
+             if (canSwitch()) tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.verification, true);
          }
          function showVerificationAction(open) {
-             if (request.signal.aborted) return;
+             if (!canSwitch()) return;
              if (open) tvPlaybackTransition.setVerificationAction(wrapper, TV_PLAYBACK_STATUS.continueVerification, open);
              else showVerificationStatus();
          }
@@ -3665,12 +3699,14 @@
                  if (isTvApp) {
                      launch.playbackEpisode = { ...episode, selected };
                      if (warmFrameReady) tvPlaybackTransition.reveal(wrapper);
-                     else waitForTvPlayback(launch, frame, metadata, retryTvPlayback,
-                         selected === episode.selected && alternate && tryAlternateServer);
+                     else waitForTvPlayback(launch, frame, metadata, retryTvPlayback, {
+                         status: selected !== episode.selected ? TV_PLAYBACK_STATUS.alternate : undefined,
+                         tryAlternateServer: selected === episode.selected && alternate ? tryAlternateServer : undefined
+                     });
                      function tryAlternateServer() {
                          launch.playbackEpisode = { ...episode, selected: alternate };
                          const fallbackFrame = showEpisodePlayer(alternate, null);
-                         waitForTvPlayback(launch, fallbackFrame, metadata, retryTvPlayback);
+                         waitForTvPlayback(launch, fallbackFrame, metadata, retryTvPlayback, { status: TV_PLAYBACK_STATUS.alternate });
                          refreshEpisodeNavigation();
                      }
                  }
@@ -3706,10 +3742,17 @@
          }
      }
 
-     function waitForTvPlayback(launch, frame, metadata, retry, tryAlternateServer) {
-         launch.waitingVideo = { frame, fail };
-         tvPlaybackTransition.setStatus(launch.wrapper, TV_PLAYBACK_STATUS.connecting);
-         tvPlaybackTransition.waitForFrame(launch.wrapper, () => fail('The video server did not start playback.'));
+     function waitForTvPlayback(launch, frame, metadata, retry, { status = TV_PLAYBACK_STATUS.connecting, tryAlternateServer } = {}) {
+         let startingReported = false;
+         launch.waitingVideo = { frame, starting, fail };
+         tvPlaybackTransition.setStatus(launch.wrapper, status);
+         tvPlaybackTransition.waitForFrame(launch.wrapper, () => fail(TV_PLAYBACK_ERROR.startupTimeout));
+
+         function starting() {
+             if (startingReported) return;
+             startingReported = true;
+             tvPlaybackTransition.setStatus(launch.wrapper, TV_PLAYBACK_STATUS.starting);
+         }
 
          function fail(message) {
              if (mobilePlayer !== launch || launch.closing || launch.waitingVideo?.frame !== frame) return;
@@ -3779,7 +3822,8 @@
                      const metadata = tvPlaybackMetadata(info);
                      tvPlaybackTransition.start(wrapper, metadata);
                      container.append(frame);
-                     waitForTvPlayback(launch, frame, metadata, () => switchEpisode(new URL(info.url, location.origin).href));
+                     waitForTvPlayback(launch, frame, metadata, () => switchEpisode(new URL(info.url, location.origin).href),
+                         { status: TV_PLAYBACK_STATUS.reconnecting });
                  }
              } else if (event.state === 'closed') {
                  nativeMovie = null;
@@ -3835,7 +3879,7 @@
          }
          if (mobilePlayer?.closing) return;
          if (isTvApp && event.data.videoUnavailable === true && mobilePlayer.waitingVideo?.frame === iframe) {
-             mobilePlayer.waitingVideo.fail('The video server returned Not Found');
+             mobilePlayer.waitingVideo.fail(TV_PLAYBACK_ERROR.videoUnavailable);
              return;
          }
          if (isTvApp && event.data.openEpisodes === true) {
@@ -3851,16 +3895,11 @@
              return;
          }
          const { direction, fullscreen, ready, automatic, playbackStarted, frameReady, preloadNext } = event.data;
-         if (ready === true) {
-             if (isTvApp && mobilePlayer.waitingVideo?.frame === iframe) {
-                 tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.preparing);
-             }
-             refreshEpisodeNavigation();
-         } else if (playbackStarted === true) {
-             if (isTvApp && mobilePlayer.waitingVideo?.frame === iframe) {
-                 tvPlaybackTransition.setStatus(wrapper, TV_PLAYBACK_STATUS.starting);
-             }
-             if (firefoxAndroid) restorePlayerLandscape();
+         if (ready === true || playbackStarted === true) {
+             const waiting = mobilePlayer?.waitingVideo;
+             if (isTvApp && waiting?.frame === iframe) waiting.starting();
+             if (ready === true) refreshEpisodeNavigation();
+             if (playbackStarted === true && firefoxAndroid) restorePlayerLandscape();
          } else if (isTvApp && frameReady === true) {
              revealTvPlayback(iframe);
          } else if (preloadNext === true && !episodeRequest) {

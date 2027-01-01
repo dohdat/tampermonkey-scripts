@@ -89,9 +89,10 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
             if (!capability.equals(request.optString("capability"))) return;
             int id = request.getInt("id");
             if (id < 1) return;
-            if ("settings".equals(request.getString("action"))) {
+            String action = request.getString("action");
+            if ("settings".equals(action)) {
                 showSettings(id, reply);
-            } else if ("sync".equals(request.getString("action"))) {
+            } else if ("sync".equals(action) || "sync-cno".equals(action)) {
                 if (!prefs.contains(CODE_PREF)) {
                     respond(id, reply, 204, "null");
                     return;
@@ -101,7 +102,7 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
                     respond(id, reply, 400, "null");
                     return;
                 }
-                exchange(id, reply, changes);
+                exchange(id, reply, changes, "sync-cno".equals(action) ? "/v1/watch/cno" : "/v1/watch");
             }
         } catch (JSONException malformed) {
             // Only the sync and settings protocol is accepted.
@@ -179,12 +180,12 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
         });
     }
 
-    private void exchange(int id, JavaScriptReplyProxy reply, byte[] changes) {
+    private void exchange(int id, JavaScriptReplyProxy reply, byte[] changes, String route) {
         int requestGeneration = generation;
         String stored = prefs.getString(CODE_PREF, "");
         try {
             worker.execute(() -> {
-                Result result = request(stored, changes);
+                Result result = request(stored, changes, route);
                 main.post(() -> {
                     if (generation == requestGeneration) respond(id, reply, result.status(), result.data());
                     else respond(id, reply, 304, "null");
@@ -195,12 +196,12 @@ final class WatchSyncBridge implements WebViewCompat.WebMessageListener, AutoClo
         }
     }
 
-    private Result request(String stored, byte[] changes) {
+    private Result request(String stored, byte[] changes, String route) {
         try {
             String code = readCode(stored);
             if (!CODE.matcher(code).matches()) return new Result(401, "null");
             int delimiter = code.indexOf('.');
-            return postRelay(code.substring(0, delimiter), "/v1/watch", code.substring(delimiter + 1), changes);
+            return postRelay(code.substring(0, delimiter), route, code.substring(delimiter + 1), changes);
         } catch (GeneralSecurityException | IOException unavailable) {
             return new Result(0, "null");
         }

@@ -350,6 +350,15 @@ public final class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (session != null && session.cnoPlayback.active()) {
+            if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) session.cnoPlayback.requestClose();
+                return true;
+            }
+            if (session.cnoPlayback.handleMediaKey(event)) return true;
+            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) return dispatchWebKey(event, KeyEvent.KEYCODE_ENTER);
+            return super.dispatchKeyEvent(event);
+        }
         boolean nativePlayback = session != null && session.nativeMovie.active();
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK &&
                 (nativePlayback || fullscreenView != null || fullscreenExitCover != null)) {
@@ -365,11 +374,7 @@ public final class MainActivity extends Activity {
             boolean favoritesMenu = menuPage != null && (WebPolicy.catalogTab(menuPage) == WebPolicy.CatalogTab.HOME
                     || menuPage.endsWith("#tm-favorites"));
             if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER || favoritesMenu) {
-                int keyCode = favoritesMenu ? KeyEvent.KEYCODE_F10 : KeyEvent.KEYCODE_ENTER;
-                KeyEvent webKey = new KeyEvent(event.getDownTime(), event.getEventTime(), event.getAction(),
-                        keyCode, event.getRepeatCount(), event.getMetaState(), event.getDeviceId(),
-                        event.getScanCode(), event.getFlags(), event.getSource());
-                return super.dispatchKeyEvent(webKey);
+                return dispatchWebKey(event, favoritesMenu ? KeyEvent.KEYCODE_F10 : KeyEvent.KEYCODE_ENTER);
             }
             String command = switch (event.getKeyCode()) {
                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "toggle";
@@ -387,6 +392,12 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    private boolean dispatchWebKey(KeyEvent event, int keyCode) {
+        return super.dispatchKeyEvent(new KeyEvent(event.getDownTime(), event.getEventTime(), event.getAction(),
+                keyCode, event.getRepeatCount(), event.getMetaState(), event.getDeviceId(),
+                event.getScanCode(), event.getFlags(), event.getSource()));
+    }
+
     private void sendMediaCommand(String command) {
         browser.evaluateJavascript("window.dispatchEvent(new Event('rido-tv-" + command + "'))", null);
     }
@@ -394,6 +405,10 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (session != null && session.cnoPlayback.active()) {
+            session.cnoPlayback.requestClose();
+            return;
+        }
         if (fullscreenExitCover != null || returningHome || checkingBack) return;
         if (fullscreenView != null || (session != null && session.nativeMovie.active())) {
             backFromPlayback();
@@ -470,6 +485,7 @@ public final class MainActivity extends Activity {
         resumed = false;
         cancelResumeCheck();
         homeResume.pause(SystemClock.elapsedRealtime());
+        if (session != null) session.cnoPlayback.close();
         if (browser != null) {
             if (session != null && session.nativeMovie.active()) session.nativeMovie.stop("closed");
             else sendMediaCommand("pause");

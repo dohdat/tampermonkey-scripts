@@ -39,16 +39,19 @@ final class RidoBrowserSession implements AutoCloseable {
     };
     private static final String[] MESSAGE_LISTENERS = {
             IntroBridge.NAME, WatchSyncBridge.NAME, NativeMoviePlayback.NAME, SiteVerificationBridge.NAME,
-            PlayerAudioPreferences.NAME, ConfirmationPrompt.NAME, CatalogTransition.READY_BRIDGE, DiscoverRatingsBridge.NAME
+            PlayerAudioPreferences.NAME, ConfirmationPrompt.NAME, CatalogTransition.READY_BRIDGE, DiscoverRatingsBridge.NAME,
+            CnoSearchBridge.NAME
     };
 
     final NativeMoviePlayback nativeMovie;
     final SiteVerificationBridge siteVerification;
     final ConfirmationPrompt confirmationPrompt;
+    final CnoPlayback cnoPlayback;
     private final WebView view;
     private final IntroBridge introBridge;
     private final WatchSyncBridge watchSyncBridge;
     private final DiscoverRatingsBridge discoverRatings;
+    private final CnoSearchBridge cnoSearch;
     private final ScriptHandler documentScript;
 
     private static boolean isSupported() {
@@ -99,6 +102,12 @@ final class RidoBrowserSession implements AutoCloseable {
         watchSyncBridge = new WatchSyncBridge(activity);
         discoverRatings = new DiscoverRatingsBridge(activity.getCacheDir());
         String capability = watchSyncBridge.capability();
+        String userscript = readAsset(activity, "ridomovie.user.js");
+        String playerStyles = TYPOGRAPHY + readAsset(activity, "tv-player.css");
+        String cnoStyles = playerStyles + readAsset(activity, "tv-cno-player.css");
+        cnoPlayback = new CnoPlayback(root, view, "const ridoCnoStyles = " + JSONObject.quote(cnoStyles) + ";\n"
+                + readAsset(activity, "tv-cno-player.js") + "\n" + userscript);
+        cnoSearch = new CnoSearchBridge(capability, cnoPlayback);
         PlayerAudioPreferences audioPreferences = new PlayerAudioPreferences(activity, capability);
         nativeMovie = new NativeMoviePlayback(activity, root, capability, audioPreferences);
         siteVerification = new SiteVerificationBridge(root, capability);
@@ -112,6 +121,7 @@ final class RidoBrowserSession implements AutoCloseable {
         WebViewCompat.addWebMessageListener(view, SiteVerificationBridge.NAME, WebPolicy.SITE_ORIGINS, siteVerification);
         WebViewCompat.addWebMessageListener(view, PlayerAudioPreferences.NAME, WebPolicy.SCRIPT_ORIGINS, audioPreferences);
         WebViewCompat.addWebMessageListener(view, ConfirmationPrompt.NAME, WebPolicy.SITE_ORIGINS, confirmationPrompt);
+        WebViewCompat.addWebMessageListener(view, CnoSearchBridge.NAME, WebPolicy.SITE_ORIGINS, cnoSearch);
         WebViewCompat.addWebMessageListener(view, CatalogTransition.READY_BRIDGE, WebPolicy.SITE_ORIGINS,
                 (browser, message, sourceOrigin, isMainFrame, reply) -> {
                     if (message.getType() != WebMessageCompat.TYPE_STRING) return;
@@ -120,7 +130,8 @@ final class RidoBrowserSession implements AutoCloseable {
                         onCatalogReady.accept(browser, url);
                     }
                 });
-        documentScript = WebViewCompat.addDocumentStartJavaScript(view, appScript(activity, capability), WebPolicy.SCRIPT_ORIGINS);
+        documentScript = WebViewCompat.addDocumentStartJavaScript(view, appScript(activity, capability, userscript, playerStyles),
+                WebPolicy.SCRIPT_ORIGINS);
 
         ServiceWorkerController workers = ServiceWorkerController.getInstance();
         workers.getServiceWorkerWebSettings().setAllowFileAccess(false);
@@ -128,21 +139,22 @@ final class RidoBrowserSession implements AutoCloseable {
         workers.setServiceWorkerClient(AD_FILTER);
     }
 
-    private static String appScript(Activity activity, String capability) throws IOException {
+    private static String appScript(Activity activity, String capability, String userscript, String playerStyles) throws IOException {
         String catalogStyles = TYPOGRAPHY + readAsset(activity, "tv-catalog.css") + readAsset(activity, "tv-overlays.css");
         return "(() => {\nconst ridoTvCatalogStyles = " + JSONObject.quote(catalogStyles)
-                + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(TYPOGRAPHY + readAsset(activity, "tv-player.css"))
+                + ";\nconst ridoTvPlayerStyles = " + JSONObject.quote(playerStyles)
                 + ";\nconst ridoTvAppVersion = " + JSONObject.quote(BuildConfig.VERSION_NAME)
                 + ";\nconst tvWatchCapability = " + JSONObject.quote(capability)
                 + ";\n" + readAsset(activity, "tv-stable-volume.js") + "\n" + readAsset(activity, "tv-catalog-favorites.js")
                 + "\n" + readAsset(activity, "tv-watched-titles.js")
                 + "\n" + readAsset(activity, "tv-controls.js")
-                + "\n" + readAsset(activity, "tv-episodes.js") + "\n" + readAsset(activity, "ridomovie.user.js")
+                + "\n" + readAsset(activity, "tv-episodes.js") + "\n" + userscript
                 + "\n" + readAsset(activity, "tv-catalog-art.js") + "\n" + readAsset(activity, "tv-catalog-ratings.js")
                 + "\n" + readAsset(activity, "tv-catalog-sidebar.js") + "\n" + readAsset(activity, "tv-catalog-paging.js")
                 + "\n" + readAsset(activity, "tv-home-shelves.js")
                 + "\n" + readAsset(activity, "tv-catalog-snapshots.js")
                 + "\n" + readAsset(activity, "tv-catalog-discover.js")
+                + "\n" + readAsset(activity, "tv-search-providers.js")
                 + "\n" + readAsset(activity, "tv-catalog.js") + "\n})();";
     }
 
@@ -170,6 +182,8 @@ final class RidoBrowserSession implements AutoCloseable {
         introBridge.close();
         watchSyncBridge.close();
         discoverRatings.close();
+        cnoSearch.close();
+        cnoPlayback.close();
         nativeMovie.close();
     }
 }

@@ -94,7 +94,7 @@ function fixture({
     watchHistory = [], favorites = [], seriesPage, relay, tvDialog = false, fetchSeason, parseSeasonHtml, fetchPlayback, testWarmup = false,
     tvCatalogFavorites, verifySite, beforeEpisodeFetch, startUrl = start, timingsRequest, getTestMediaIdentity,
     tvSavedCardActions = new WeakMap(), tvConfirmSavedAction, requestFrame, prompt, alert, tvNativeMovie,
-    savedArtImages = [], artworkActions
+    savedArtImages = [], artworkActions, gmState
 } = {}) {
     const original = new Frame();
     original.src = origin + '/first';
@@ -217,7 +217,9 @@ function fixture({
             fail: (_wrapper, _details, retry, message) => { errors.push(retry); errorMessages.push(message); } };
     }
     if (relay) {
-        context.GM_getValue = () => 'example.' + 'a'.repeat(43);
+        context.GM_getValue = (key, fallback) => key === 'rido-watch-sync-code' ? 'example.' + 'a'.repeat(43)
+            : gmState?.get(key) ?? fallback;
+        if (gmState) context.GM_setValue = (key, value) => gmState.set(key, value);
         context.GM_xmlhttpRequest = async request => {
             const response = await relay(new Request(request.url, {
                 method: request.method, headers: request.headers, body: request.data
@@ -225,8 +227,9 @@ function fixture({
             request.onload({ status: response.status, responseText: await response.text(), finalUrl: request.url });
         };
         context.tvWatchSync = async (action, changes) => {
-            assert.equal(action, 'sync');
-            const response = await relay(new Request('https://rido-watch-sync.example.workers.dev/v1/watch', {
+            assert.ok(['sync', 'sync-cno'].includes(action));
+            const endpoint = 'https://rido-watch-sync.example.workers.dev/v1/watch' + (action === 'sync-cno' ? '/cno' : '');
+            const response = await relay(new Request(endpoint, {
                 method: 'POST', headers: { Authorization: 'Bearer ' + 'a'.repeat(43), 'Content-Type': 'application/json' },
                 body: JSON.stringify(changes)
             }));
@@ -261,6 +264,7 @@ function fixture({
             watchEnglishCaptions, nativeCaptionTracks, playbackSegments, fetchSeasonPremiere, secondaryEpisodeTimings,
             episodePickerEntries, updateEpisodePickerCatalog,
             card, record, mergeWatchHistory, parseWatchSyncCode, approveTvPairing, favorite, remove, clearList, onTvPlayerFocus, render,
+            cnoLibrary, cnoTitleInfo,
             onSavedArtworkChallenge,
             setHidden(hidden) {
                 document.hidden = hidden;
@@ -641,23 +645,34 @@ test('an already-connected browser approves a TV using the displayed pairing cod
     assert.match(messages.at(-1), /Approved/);
 });
 
-test('TV and browser import existing favorites across pages and exchange adds, removals and Clear All', async t => {
+async function makeWatchRelay(t) {
     const { default: worker, WatchHistory } = await import('./watch-sync/worker.mjs');
-    const data = new Map();
-    const db = new DatabaseSync(':memory:');
-    t.after(() => db.close());
-    const history = new WatchHistory({ storage: {
-        transactionSync: action => action(),
-        kv: { get: key => data.get(key), put: (key, row) => data.set(key, row) },
-        sql: { exec(query, ...params) {
-            const rows = db.prepare(query).all(...params);
-            return { toArray: () => rows };
-        } }
-    } });
-    const relay = request => worker.fetch(request, {
+    const histories = new Map();
+    function get(name) {
+        if (histories.has(name)) return histories.get(name);
+        const data = new Map();
+        const db = new DatabaseSync(':memory:');
+        t.after(() => db.close());
+        const history = new WatchHistory({ storage: {
+            transactionSync: action => action(),
+            kv: { get: key => data.get(key), put: (key, row) => data.set(key, row) },
+            sql: { exec(query, ...params) {
+                const rows = db.prepare(query).all(...params);
+                return { toArray: () => rows };
+            } }
+        } });
+        const binding = { fetch: (url, init) => history.fetch(new Request(url, init)) };
+        histories.set(name, binding);
+        return binding;
+    }
+    return request => worker.fetch(request, {
         SYNC_TOKEN: 'a'.repeat(43),
-        HISTORY: { idFromName: name => name, get: () => ({ fetch: (url, init) => history.fetch(new Request(url, init)) }) }
+        HISTORY: { idFromName: name => name, get }
     });
+}
+
+test('TV and browser import existing favorites across pages and exchange adds, removals and Clear All', async t => {
+    const relay = await makeWatchRelay(t);
     const browser = fixture({ relay, favorites: [
         { type: 'movie', slug: 'old-film', url: '/movie/old-film', title: 'Old Film', addedAt: 10 },
         ...Array.from({ length: 109 }, (_, index) => ({
@@ -713,6 +728,33 @@ test('TV and browser import existing favorites across pages and exchange adds, r
     await tv.sync();
     await browser.sync();
     assert.deepEqual(browser.favorites(), []);
+});
+
+test('CNO playback and favorites sync from TV to the phone userscript with exact episode resume', async t => {
+    const relay = await makeWatchRelay(t);
+    const gmState = new Map();
+    const tv = fixture({ tv: true, relay });
+    const phone = fixture({ relay, gmState });
+    const episode = tv.cnoTitleInfo('/watch/show/70440-tunnel/1/2');
+    const poster = 'https://image.tmdb.org/t/p/w185/tunnel.jpg';
+    tv.cnoLibrary.receive({ kind: 'watch', path: episode.watchPath, title: 'Tunnel', poster, seconds: 2.5, duration: 2900 });
+    tv.cnoLibrary.receive({ kind: 'favorite', path: episode.watchPath, title: 'Tunnel', poster, favorite: true });
+    await tv.cnoLibrary.sync(true);
+    await phone.cnoLibrary.sync(true);
+    const [favorite] = phone.cnoLibrary.rows('favorite');
+    assert.equal(favorite.title, 'Tunnel');
+    const resume = phone.cnoLibrary.playback(favorite);
+    assert.equal(resume.watchPath, '/watch/show/70440/1/2');
+    assert.equal(resume.position, 2.5);
+    assert.equal(resume.duration, 2900);
+    assert.equal(resume.poster, poster);
+    assert.equal(phone.watchHistory().length, 0);
+    assert.equal(fixture({ relay, gmState }).cnoLibrary.rows('watch')[0].position, 2.5);
+    phone.cnoLibrary.remove(favorite, 'favorite');
+    await phone.cnoLibrary.sync(true);
+    await tv.cnoLibrary.sync(true);
+    assert.equal(tv.cnoLibrary.rows('favorite').length, 0);
+    assert.equal(tv.cnoLibrary.rows('watch').length, 1);
 });
 
 test('an older relay does not acknowledge pending favorite changes', async () => {

@@ -20,6 +20,13 @@
     const detail = route === 'detail';
     const lifecycle = new AbortController();
     const events = { signal: lifecycle.signal };
+    const cnoSearch = createTvCnoSearch(window.ridoTvCno,
+        typeof tvWatchCapability === 'string' ? tvWatchCapability : '', lifecycle.signal,
+        message => tvCnoContext.library?.receive(message));
+    if (cnoSearch) tvCnoContext.play = function playCnoTitle(item) {
+        cnoSearch.play(item.type, item.titleId, { season: item.season, episode: item.episode, seconds: item.position,
+            title: item.title, poster: item.poster, favorite: item.favorite });
+    };
     const titleLinks = 'a[href^="/movie/"], a[href^="/tv/"]';
     const catalogLinks = route === 'channels' ? titleLinks + ', a.channel-card[href^="/channels/"]' : titleLinks;
     const titleCards = home ? '#tm-history .tm-item, #tm-favorites .tm-item'
@@ -240,7 +247,7 @@
                 item.toggleAttribute(ratingAttribute, ratings.belowMinimum(key));
                 ratings.showBadge(item.querySelector('.rido-tv-search-result-info'), key);
             }
-            if (searchResults?.querySelector('a[' + ratingAttribute + ']') &&
+            if (!searchRequest && searchResults?.querySelector('a[' + ratingAttribute + ']') &&
                 !searchResults.querySelector('a:not([' + ratingAttribute + '])')) {
                 const focused = searchResults.contains(active);
                 searchResults.replaceChildren(searchStatus('No results found', 'search-no-results'));
@@ -444,6 +451,7 @@
             searchSource.dataset.testSkedpal = 'rido-tv-site-search';
             searchSource.addEventListener('input', onSearchInput, { ...events, capture: true });
             searchSource.addEventListener('click', onSearchClick, { ...events, capture: true });
+            searchResults.addEventListener('click', onCnoPlay, { ...events, capture: true });
             results.append(searchResults);
             entry.append(searchSource, buildSearchKeyboard());
             body.append(entry, results);
@@ -540,18 +548,35 @@
         return { entries, changed };
     }
 
-    function buildSearchResult({ href, label, image, meta }) {
+    function onCnoPlay(event) {
+        const result = event.target.closest('a[data-rido-tv-cno-id]');
+        if (!result) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (!event.isTrusted && !tvActivatedClick(event)) return;
+        const type = result.dataset.ridoTvCnoType;
+        const titleId = Number(result.dataset.ridoTvCnoId);
+        const item = { id: type + ':' + titleId, type, titleId,
+            title: result.querySelector('.rido-tv-search-result-title')?.textContent,
+            poster: result.querySelector('img')?.src };
+        tvCnoContext.play?.(tvCnoContext.library?.playback(item) || item);
+    }
+
+    function buildSearchResult({ href, label, image, meta, cno }) {
         const link = bindLink(create('a', 'search-result'), href);
         link.classList.add('search-item');
-        if (href.startsWith('/cast/')) link.classList.add('search-item-person');
+        if (cno) {
+            link.dataset.ridoTvCnoId = String(cno.titleId);
+            link.dataset.ridoTvCnoType = cno.type;
+        } else if (href.startsWith('/cast/')) link.classList.add('search-item-person');
         else if (titleKey(href)) link.dataset.ridoTvPlay = '';
-        const art = safeSiteUrl(typeof image === 'string' ? image : '');
+        const artwork = cno ? image : safeSiteUrl(typeof image === 'string' ? image : '')?.href;
         const picture = create('img', 'search-image');
-        picture.src = art?.href || (href.startsWith('/cast/') ? '/images/placeholder-avatar.jpg' : '/images/placeholder-poster.jpg');
+        picture.src = artwork || (href.startsWith('/cast/') ? '/images/placeholder-avatar.jpg' : '/images/placeholder-poster.jpg');
         picture.alt = '';
         picture.loading = 'lazy';
         picture.decoding = 'async';
-        catalogArt.upgradeArtwork(picture);
+        if (!cno) catalogArt.upgradeArtwork(picture);
         picture.width = 72;
         picture.height = 96;
         const info = create('div', 'search-result-info');
@@ -577,27 +602,40 @@
         const dropdown = searchResults;
         dropdown.dataset.testSkedpal ||= 'rido-tv-search-results';
         dropdown.classList.add('active');
-        dropdown.replaceChildren(searchStatus('Searching…', 'search-loading'));
+        const status = searchStatus('Searching…', 'search-loading');
+        dropdown.replaceChildren(status);
+        const sources = [['Rido', () => searchRidoTitles(query, request.signal)]];
+        if (cnoSearch) sources.push(['CNO', () => cnoSearch.search(query, request.signal)]);
         try {
-            const url = new URL('/api/search', location.origin);
-            url.search = new URLSearchParams({ q: query, lang: document.documentElement.lang || 'en', limit: '8' });
-            const response = await fetch(url, { signal: request.signal });
-            if (!response.ok) throw new Error('Search failed');
-            const data = await response.json();
-            if (request.signal.aborted) return;
-            const titles = knownCamTitles();
-            const { entries, changed } = searchEntries(data, titles);
-            if (changed) {
-                saveCamTitles(titles);
-                filterCatalog(catalog);
-            }
-            dropdown.replaceChildren(...(entries.length ? entries.map(buildSearchResult) :
-                [searchStatus('No results found', 'search-no-results')]));
-        } catch {
-            if (!request.signal.aborted) dropdown.replaceChildren(searchStatus('Search unavailable', 'search-no-results'));
+            await searchTvProviders(sources, request.signal, (entries, state) => {
+                for (const entry of entries) dropdown.insertBefore(buildSearchResult(entry), status);
+                const hasResults = Boolean(dropdown.querySelector('a:not([' + ratingAttribute + '])'));
+                const text = tvSearchStatus({ ...state, hasResults });
+                if (text) {
+                    status.textContent = text;
+                    status.classList.toggle('search-loading', state.pending.length > 0);
+                    status.classList.toggle('search-no-results', state.pending.length === 0);
+                } else status.remove();
+            });
         } finally {
             if (searchRequest === request) searchRequest = undefined;
         }
+    }
+
+    async function searchRidoTitles(query, signal) {
+        const url = new URL('/api/search', location.origin);
+        url.search = new URLSearchParams({ q: query, lang: document.documentElement.lang || 'en', limit: '8' });
+        const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]) });
+        if (!response.ok) return null;
+        const data = await response.json();
+        signal.throwIfAborted();
+        const titles = knownCamTitles();
+        const { entries, changed } = searchEntries(data, titles);
+        if (changed) {
+            saveCamTitles(titles);
+            filterCatalog(catalog);
+        }
+        return entries;
     }
 
     function markCatalogRow(section, kind) {

@@ -1,4 +1,4 @@
-.jwplayer {
+.jwplayer, .pl[data-rido-cno-player] {
     --rido-player-edge: clamp(26px, 5vw, 84px);
     --rido-player-bottom: clamp(14px, 4vh, 36px);
     --rido-player-button: clamp(28px, 5vw, 52px);

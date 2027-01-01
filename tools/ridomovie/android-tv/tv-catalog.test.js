@@ -8,7 +8,7 @@ const favoritesSource = readFileSync(require.resolve('./src/main/assets/tv-catal
 const sidebarSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-sidebar.js'), 'utf8');
 const homeShelvesSource = readFileSync(require.resolve('./src/main/assets/tv-home-shelves.js'), 'utf8');
 const snapshotSource = readFileSync(require.resolve('./src/main/assets/tv-catalog-snapshots.js'), 'utf8');
-const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-home-shelves.js', 'tv-catalog-snapshots.js', 'tv-catalog-discover.js', 'tv-catalog.js']
+const source = ['tv-catalog-favorites.js', 'tv-catalog-art.js', 'tv-catalog-ratings.js', 'tv-catalog-sidebar.js', 'tv-catalog-paging.js', 'tv-home-shelves.js', 'tv-catalog-snapshots.js', 'tv-catalog-discover.js', 'tv-search-providers.js', 'tv-catalog.js']
     .map(name => readFileSync(require.resolve('./src/main/assets/' + name), 'utf8')).join('\n');
 
 test('bundled Home provides the TV search controls without loading website dependencies', () => {

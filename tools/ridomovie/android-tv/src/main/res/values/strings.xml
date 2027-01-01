@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">RidoMovie</string>
     <string name="retry">Retry</string>
+    <string name="cno_loading">Opening CNO…</string>
+    <string name="cno_playback_unavailable">Couldn’t open CNO. Try again or press Back to return to Search.</string>
     <string name="exit_confirmation">Exit RidoMovie?</string>
     <string name="exit_stay">Stay</string>
     <string name="exit_confirm">Exit</string>

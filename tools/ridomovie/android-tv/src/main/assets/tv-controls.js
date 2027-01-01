@@ -7,6 +7,7 @@ function tvRemoteClick(element) {
 }
 const GM_xmlhttpRequest = installTvIntroBridge(window.ridoTvIntro);
 const tvSavedCardActions = new WeakMap();
+const tvCnoContext = { library: null, play: null };
 const tvConfirmSavedAction = installTvConfirmation(window.ridoTvConfirmation,
     typeof tvWatchCapability === 'string' ? tvWatchCapability : '');
 const tvWatchSync = installTvWatchSync(window.ridoTvWatchSync,
@@ -145,7 +146,7 @@ function installTvWatchSync(bridge, capability) {
 
     return (action, changes) => new Promise(resolve => {
         const id = ++nextId;
-        const timer = action === 'sync' ? setTimeout(() => finish({ status: 0 }), 9000) : undefined;
+        const timer = (action === 'sync' || action === 'sync-cno') ? setTimeout(() => finish({ status: 0 }), 9000) : undefined;
         pending.set(id, finish);
         try { send(encode({ id, action, changes, capability })); }
         catch { finish({ status: 0 }); }

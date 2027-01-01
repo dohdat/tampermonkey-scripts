@@ -1,12 +1,15 @@
 import { handlePairing, isPairingPath, updatePairing } from './pairing.mjs';
 
 const PATH = '/v1/watch';
+const CNO_PATH = '/v1/watch/cno';
 const MAX_BODY = 32 * 1024;
 const RETENTION_MS = 30 * 86400_000;
 const MAX_CLOCK_SKEW_MS = 120_000;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const TITLE_KEY = /^(movie|tv):([a-z\d][a-z\d-]{0,159})$/;
 const EPISODE_PATH = /^\/tv\/([a-z\d-]+)\/season-\d+(?:-rd\d+)?\/episode-\d+(?:-rd\d+)?\/?$/;
+const CNO_ID = /^(movie|tv):([1-9]\d{0,9})$/;
+const CNO_EPISODE = /^\/watch\/show\/([1-9]\d{0,9})\/(?:0|[1-9]\d{0,3})\/[1-9]\d{0,4}$/;
 const FAVORITE_OPERATIONS = new Set(['favorite', 'unfavorite', 'clear-favorites']);
 const FAVORITE_PAGE_SIZE = 100;
 
@@ -50,10 +53,13 @@ async function readChanges(request) {
     }
 }
 
-function artwork(poster) {
+function artwork(poster, cno) {
     if (typeof poster !== 'string' || poster.length > 500) return '';
     try {
         const url = new URL(poster);
+        if (cno) return url.origin === 'https://image.tmdb.org' && !url.username && !url.password &&
+            /^\/t\/p\/(?:w185|w342|w500|original)\/[a-z\d_-]{1,80}\.(?:jpg|jpeg|png|webp)$/i.test(url.pathname)
+            ? url.origin + url.pathname : '';
         if (url.protocol === 'https:' && !url.username && !url.password &&
             ['ridomovie.to', 'www.ridomovie.to'].includes(url.hostname) && url.pathname.startsWith('/uploads/')) {
             const image = url.origin + url.pathname;
@@ -63,44 +69,50 @@ function artwork(poster) {
     return '';
 }
 
-function normalize(change, now, includeFavorites) {
-    const { at, op, id, path, seconds, show, title, poster } = change || {};
+function normalize(change, now, includeFavorites, cno) {
+    const { at, op, id, path, seconds, duration, show, title, poster } = change || {};
     if (!Number.isSafeInteger(at) || at <= 0 || at > now + MAX_CLOCK_SKEW_MS) return null;
     const favorite = FAVORITE_OPERATIONS.has(op);
     if (favorite ? !includeFavorites : at < now - RETENTION_MS) return null;
     if (op === 'clear-favorites') return { at, op };
     if (op === 'clear') return { at, op };
-    const key = typeof id === 'string' && TITLE_KEY.exec(id);
+    const key = typeof id === 'string' && (cno ? CNO_ID : TITLE_KEY).exec(id);
     if (!key) return null;
     if (op === 'remove' || op === 'unfavorite') return { at, op, id };
     if (op === 'favorite') {
-        const titlePath = '/' + key[1] + '/' + key[2];
+        const titlePath = '/' + (cno && key[1] === 'tv' ? 'show' : key[1]) + '/' + key[2];
         if (path !== titlePath && path !== titlePath + '/') return null;
-        return { at, op, id, path: titlePath, title: typeof title === 'string' ? title.slice(0, 150) : '', poster: artwork(poster) };
+        return { at, op, id, path: titlePath, title: typeof title === 'string' ? title.slice(0, 150) : '', poster: artwork(poster, cno) };
     }
     if (op !== 'watch' || typeof path !== 'string' || path.length > 240 ||
-        (key[1] === 'movie' ? path.replace(/\/$/, '') !== '/movie/' + key[2] : EPISODE_PATH.exec(path)?.[1] !== key[2]) ||
+        !watchPathMatches(path, key, cno) ||
         !Number.isFinite(seconds) || seconds < 1 || seconds > 86400) return null;
-    return { at, op, id, path, seconds,
+    return { at, op, id, path, seconds, ...(cno && Number.isFinite(duration) && duration > 0 && duration <= 86400 ? { duration } : {}),
         show: typeof show === 'string' ? show.slice(0, 150) : '',
-        title: typeof title === 'string' ? title.slice(0, 150) : '', poster: artwork(poster) };
+        title: typeof title === 'string' ? title.slice(0, 150) : '', poster: artwork(poster, cno) };
+}
+
+function watchPathMatches(path, key, cno) {
+    if (cno) return key[1] === 'movie' ? path === '/watch/' + key[2] : CNO_EPISODE.exec(path)?.[1] === key[2];
+    return key[1] === 'movie' ? path.replace(/\/$/, '') === '/movie/' + key[2] : EPISODE_PATH.exec(path)?.[1] === key[2];
 }
 
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
         if (isPairingPath(url.pathname)) return handlePairing(request, env, authorized);
-        if (url.pathname !== PATH || url.search || request.method !== 'POST') return json({}, 404);
+        const cno = url.pathname === CNO_PATH;
+        if ((!cno && url.pathname !== PATH) || url.search || request.method !== 'POST') return json({}, 404);
         if (!await authorized(request, env.SYNC_TOKEN)) return json({}, 401);
         const raw = await readChanges(request);
         if (!raw) return json({}, 400);
         const now = Date.now();
         const favoriteRequest = raw.find(change => change?.op === 'favorites-sync');
         const includeFavorites = Boolean(favoriteRequest);
-        const after = typeof favoriteRequest?.after === 'string' && TITLE_KEY.test(favoriteRequest.after) ? favoriteRequest.after : '';
+        const after = typeof favoriteRequest?.after === 'string' && (cno ? CNO_ID : TITLE_KEY).test(favoriteRequest.after) ? favoriteRequest.after : '';
         // An expired offline entry cannot turn a whole batch into a permanent retry.
-        const changes = raw.map(change => normalize(change, now, includeFavorites)).filter(Boolean);
-        return env.HISTORY.get(env.HISTORY.idFromName('personal')).fetch('https://history.internal/', {
+        const changes = raw.map(change => normalize(change, now, includeFavorites, cno)).filter(Boolean);
+        return env.HISTORY.get(env.HISTORY.idFromName(cno ? 'personal-cno' : 'personal')).fetch('https://history.internal/', {
             method: 'POST', body: JSON.stringify({ changes, includeFavorites, after })
         });
     }

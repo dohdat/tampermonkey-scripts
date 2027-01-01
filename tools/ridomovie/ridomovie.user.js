@@ -1,12 +1,13 @@
 // ==UserScript==
  // @name         RidoMovie Continue Watching + Favorites
  // @namespace    https://ridomovie.to/
- // @version      5.94
+ // @version      5.95
  // @description  Compact watch history and favorites for movies and TV.
  // @match        https://ridomovie.to/*
  // @match        https://www.ridomovie.to/*
  // @match        https://closeload.top/*
  // @match        https://ridorapid.closeload.top/*
+ // @match        https://cno.to/*
  // @run-at       document-start
  // @grant        unsafeWindow
  // @grant        GM_xmlhttpRequest
@@ -828,6 +829,11 @@
          preparePlayerBuffer();
      }
 
+     if (location.origin === 'https://cno.to') {
+         onReady();
+         return;
+     }
+
      if (document.readyState === 'loading') {
          const options = { signal: lifecycle.signal };
          document.addEventListener('DOMContentLoaded', onReady, options);
@@ -889,6 +895,10 @@
      const SYNC_BUTTON_LABEL = '. Configure Continue Watching and Favorites sync';
      const WATCH_SYNC_INTERVAL_MS = 20_000;
      const WATCH_SYNC_RETRY_MS = 60_000;
+     const CNO_ORIGIN = 'https://cno.to';
+     const CNO_SYNC_ROUTE = '/v1/watch/cno';
+     const CNO_LIBRARY_KEY = 'tm-rido-cno-library-v1';
+     const CNO_ID = /^(movie|tv):[1-9]\d{0,9}$/;
      const WATCH_CHECKPOINT_SECONDS = 8;
      const MAX_WATCH_SECONDS = 86400;
      const PLAYER_WRAPPER = '#video-ui-container .player-frame-wrapper';
@@ -1032,6 +1042,10 @@
          return url ? parse(url.pathname) : null;
      };
 
+     const cnoPage = location.origin === CNO_ORIGIN;
+     const cnoLibrary = createCnoLibrary();
+     if (typeof tvCnoContext === 'object') tvCnoContext.library = cnoLibrary;
+
      let path = '', tracked = '';
      const shelfSignatures = new WeakMap();
      let resumeObserver = null, resumeTimeout = null;
@@ -1066,6 +1080,11 @@
      let homeSyncStarted = false;
      let favoriteSyncSeeded = false;
      let favoriteSyncCursor = '';
+
+     if (cnoPage) {
+         if (window === window.top) startCnoPage();
+         return;
+     }
 
      function title(info, root = document) {
          const selectors = ['.detail-title', '.heading-name', '.film-name', '.movie-title', '.detail_page h1', '.detail-info h1', 'h1'];
@@ -1173,7 +1192,7 @@
                  data: JSON.stringify(changes),
                  onload(response) {
                      if (response.finalUrl && response.finalUrl !== url) return resolve({ status: 0 });
-                     if (route !== '/v1/watch') return resolve({ status: response.status });
+                     if (route !== '/v1/watch' && route !== CNO_SYNC_ROUTE) return resolve({ status: response.status });
                      try { resolve({ status: response.status, data: JSON.parse(response.responseText) }); }
                      catch { resolve({ status: 0 }); }
                  },
@@ -1182,6 +1201,317 @@
                  onabort: () => resolve({ status: 0 })
              });
          });
+     }
+
+     function cnoTitleInfo(path) {
+         const episode = /^\/watch\/show\/([1-9]\d{0,9})(?:-[^/]+)?\/(0|[1-9]\d{0,3})\/([1-9]\d{0,4})\/?$/.exec(path);
+         const movie = /^\/(?:watch|movie)\/([1-9]\d{0,9})(?:-[^/]+)?\/?$/.exec(path);
+         const show = /^\/show\/([1-9]\d{0,9})(?:-[^/]+)?\/?$/.exec(path);
+         const titleId = Number((episode || movie || show)?.[1]);
+         if (!titleId || titleId > 2147483647) return null;
+         const type = movie ? 'movie' : 'tv';
+         const season = episode ? Number(episode[2]) : type === 'tv' ? 1 : undefined;
+         const number = episode ? Number(episode[3]) : type === 'tv' ? 1 : undefined;
+         const watchPath = type === 'movie' ? `/watch/${titleId}` : `/watch/show/${titleId}/${season}/${number}`;
+         return { id: `${type}:${titleId}`, type, titleId, season, episode: number, watchPath,
+             favoritePath: type === 'movie' ? `/movie/${titleId}` : `/show/${titleId}`, isWatchPage: path.startsWith('/watch/') };
+     }
+
+     function cnoPoster(value) {
+         try {
+             const url = new URL(value);
+             if (url.origin === 'https://image.tmdb.org' && !url.username && !url.password &&
+                 /^\/t\/p\/(?:w185|w342|w500|original)\/[a-z\d_-]{1,80}\.(?:jpg|jpeg|png|webp)$/i.test(url.pathname)) {
+                 return url.origin + url.pathname;
+             }
+         } catch { /* Artwork can be missing. */ }
+         return '';
+     }
+
+     function createCnoLibrary() {
+         let active, due = 0, retry = false, cursor = '';
+         const sharedStorage = !isTvApp && typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
+         const shelves = { watch: ['watch', 'remove', 'clear'], favorite: ['favorite', 'unfavorite', 'clear-favorites'] };
+         const shelf = ({ op }) => shelves.watch.includes(op) ? 'watch' : 'favorite';
+         const storage = {
+             read() {
+                 try {
+                     const raw = sharedStorage ? GM_getValue(CNO_LIBRARY_KEY, '') : localStorage.getItem(CNO_LIBRARY_KEY);
+                     const result = JSON.parse(raw || '{}');
+                     return { watch: result.watch || [], favorite: result.favorite || [], pending: result.pending || [] };
+                 } catch { return { watch: [], favorite: [], pending: [] }; }
+             },
+             write(state) {
+                 const value = JSON.stringify(state);
+                 if (sharedStorage) GM_setValue(CNO_LIBRARY_KEY, value);
+                 else localStorage.setItem(CNO_LIBRARY_KEY, value);
+             }
+         };
+
+         function merge(kind, local, remote, pending, clearedAt = 0) {
+             const entries = new Map(local.filter(row => row.at > clearedAt).map(row => [row.id, row]));
+             for (const row of [...remote, ...pending]) {
+                 if (!Number.isSafeInteger(row?.at)) continue;
+                 if (row.op === shelves[kind][2]) {
+                     clearedAt = Math.max(clearedAt, row.at);
+                     for (const [id, item] of entries) if (item.at <= clearedAt) entries.delete(id);
+                     continue;
+                 }
+                 const previous = entries.get(row.id);
+                 if (row.at <= clearedAt || !CNO_ID.test(row.id) || (previous?.at || 0) > row.at ||
+                     (previous?.at === row.at && previous.op === shelves[kind][1])) continue;
+                 if (row.op === shelves[kind][1] || (row.op === kind && cnoTitleInfo(row.path)?.id === row.id)) {
+                     entries.set(row.id, row);
+                 }
+             }
+             const next = [...entries.values()].filter(row => row.op === kind).sort((a, b) => b.at - a.at);
+             return kind === 'watch' ? next.slice(0, 50) : next;
+         }
+
+         function notify() {
+             if (!cnoPage && HOME.test(location.pathname)) render();
+         }
+
+         function apply(change, urgent) {
+             const state = storage.read();
+             const kind = shelf(change);
+             state[kind] = merge(kind, state[kind], [], [change]);
+             state.pending = state.pending.filter(row => shelf(row) !== kind || (change.id && row.id !== change.id));
+             state.pending.push(change);
+             try { storage.write(state); } catch { return; }
+             if (urgent) { notify(); sync(true); }
+         }
+
+         function sync(urgent = false) {
+             if (active || (Date.now() < due && (!urgent || retry))) return active;
+             const code = !isTvApp && watchSyncCode();
+             if (!isTvApp && !code) return;
+             const before = storage.read();
+             const pending = before.pending.slice(0, 8);
+             const changes = [{ op: 'favorites-sync', after: cursor }, ...pending];
+             due = Date.now() + WATCH_SYNC_INTERVAL_MS;
+             const request = isTvApp ? tvWatchSync('sync-cno', changes) : browserWatchSync(code, changes, CNO_SYNC_ROUTE);
+             let more = false;
+             active = request.then(({ status, data }) => {
+                 if (!isTvApp) {
+                     const current = watchSyncCode();
+                     if (current?.host !== code.host || current?.token !== code.token) return;
+                 }
+                 if (status === 204) return;
+                 if (status !== 200 || !Number.isSafeInteger(data?.clearedAt) || !Array.isArray(data.entries) ||
+                     !Number.isSafeInteger(data.favorites?.clearedAt) || !Array.isArray(data.favorites.entries)) throw new Error('CNO sync unavailable');
+                 const state = storage.read();
+                 const sent = new Set(pending.map(change => JSON.stringify(change)));
+                 state.pending = state.pending.filter(change => !sent.has(JSON.stringify(change)));
+                 state.watch = merge('watch', state.watch, data.entries, state.pending.filter(change => shelf(change) === 'watch'), data.clearedAt);
+                 state.favorite = merge('favorite', state.favorite, data.favorites.entries,
+                     state.pending.filter(change => shelf(change) === 'favorite'), data.favorites.clearedAt);
+                 storage.write(state);
+                 const next = data.favorites.next;
+                 cursor = typeof next === 'string' && next > cursor && CNO_ID.test(next) ? next : '';
+                 more = Boolean(cursor) || state.pending.length > 0;
+                 retry = false;
+                 notify();
+             }).catch(() => {
+                 retry = true;
+                 due = Date.now() + WATCH_SYNC_RETRY_MS;
+             }).finally(() => {
+                 active = undefined;
+                 if (more) sync(true);
+             });
+             return active;
+         }
+
+         function rows(kind) {
+             return storage.read()[kind].flatMap(row => {
+                 const info = cnoTitleInfo(row.path);
+                 if (!info) return [];
+                 const show = clean(row.show || row.title) || 'CNO title';
+                 return [{ ...info, provider: 'cno', slug: String(info.titleId), url: CNO_ORIGIN + info.watchPath,
+                     show, title: kind === 'favorite' ? show : '', poster: cnoPoster(row.poster),
+                     position: row.seconds, duration: row.duration, watchedAt: row.at, addedAt: row.at }];
+             });
+         }
+
+         return { rows, sync,
+             receive(message) {
+                 const info = typeof message?.path === 'string' && cnoTitleInfo(message.path);
+                 if (!info?.isWatchPage) return;
+                 if (message.kind === 'favorite' && typeof message.favorite === 'boolean') {
+                     this.setFavorite(info, message.title, message.poster, message.favorite);
+                 } else if (message.kind === 'watch') {
+                     this.checkpoint(info, message.title, message.poster, message.seconds, message.duration, message.urgent === true);
+                 }
+             },
+             playback(info) {
+                 const saved = rows('watch').find(row => row.id === info.id);
+                 const favorite = rows('favorite').find(row => row.id === info.id);
+                 return { ...info, ...(saved || {}), favorite: Boolean(favorite),
+                     title: saved?.show || favorite?.title || info.title, poster: saved?.poster || favorite?.poster || info.poster };
+             },
+             favorite(id) { return storage.read().favorite.some(row => row.id === id); },
+             setFavorite(info, title, poster, favorite) {
+                 const at = Date.now();
+                 apply(favorite ? { at, op: 'favorite', id: info.id, path: info.favoritePath,
+                     title: clean(title).slice(0, 150), poster: cnoPoster(poster) } : { at, op: 'unfavorite', id: info.id }, true);
+             },
+             checkpoint(info, title, poster, seconds, duration, urgent) {
+                 if (!info.isWatchPage || !Number.isFinite(seconds) || seconds < 1 || seconds > MAX_WATCH_SECONDS) return;
+                 apply({ at: Date.now(), op: 'watch', id: info.id, path: info.watchPath,
+                     show: clean(title).slice(0, 150), poster: cnoPoster(poster), seconds,
+                     ...(validWatchDuration(duration) ? { duration } : {}) }, urgent);
+             },
+             remove(item, kind) { apply({ at: Date.now(), op: shelves[kind][1], id: item.id }, true); },
+             clear(kind) { apply({ at: Date.now(), op: shelves[kind][2] }, true); }
+         };
+     }
+
+     function startCnoPage() {
+         const native = window.ridoCnoPlayback;
+         const initial = typeof ridoCnoInitial === 'object' ? ridoCnoInitial : null;
+         const lifecycle = new AbortController();
+         const events = { signal: lifecycle.signal };
+         const started = cnoTitleInfo(location.pathname);
+         let resume = initial?.seconds >= 1 ? initial.seconds : undefined;
+         let resumeId = started?.watchPath;
+         let lookingUpResume = !native && location.hash === '#rido-resume';
+         let videoSession, favoriteButton, favoriteOverride;
+         if (!native && typeof GM_registerMenuCommand === 'function') {
+             GM_registerMenuCommand('Rido · Sync devices', configureWatchSync);
+         }
+         if (!native) {
+             const lookUpResume = () => {
+                 if (!lookingUpResume) return;
+                 resume = cnoLibrary.rows('watch').find(row => row.watchPath === resumeId)?.position;
+                 lookingUpResume = false;
+                 refreshCnoPage();
+             };
+             if (lookingUpResume) {
+                 // Fetch the newest cross-device checkpoint before any local player events can overwrite it.
+                 Promise.resolve(cnoLibrary.sync()).then(lookUpResume);
+             } else cnoLibrary.sync();
+         }
+         const playerTimer = setInterval(refreshCnoPage, 1000);
+         const syncTimer = native ? null : setInterval(() => { if (!document.hidden) cnoLibrary.sync(); }, WATCH_SYNC_INTERVAL_MS);
+         window.addEventListener('pagehide', closeCnoPage, events);
+         window.addEventListener('rido-cno-checkpoint', flushCnoCheckpoint, events);
+         document.addEventListener('visibilitychange', onCnoVisibility, events);
+         refreshCnoPage();
+
+         function metadata(info) {
+             const sameTitle = initial?.titleId === info.titleId && initial?.type === info.type;
+             const pageTitle = clean(document.title).replace(/^Watch\s+/i, '').split(/\s+(?:Season\s+\d+\s+Episode|[·|])/i)[0];
+             return { title: (sameTitle && initial.title) || pageTitle || 'CNO title',
+                 poster: cnoPoster(sameTitle && initial.poster) || cnoPoster($('meta[property="og:image"]')?.content) };
+         }
+
+         function send(info, kind, fields) {
+             const { title, poster } = metadata(info);
+             if (native) {
+                 try { native.postMessage(JSON.stringify({ kind, path: info.watchPath, title, poster, ...fields })); } catch {}
+             } else if (kind === 'favorite') cnoLibrary.setFavorite(info, title, poster, fields.favorite);
+             else cnoLibrary.checkpoint(info, title, poster, fields.seconds, fields.duration, fields.urgent);
+         }
+
+         function refreshCnoPage() {
+             const info = cnoTitleInfo(location.pathname);
+             const video = info?.isWatchPage && $('video');
+             if (video !== videoSession?.video || info?.watchPath !== videoSession?.info.watchPath) {
+                 videoSession?.events.abort();
+                 videoSession = undefined;
+                 if (video) {
+                     videoSession = { video, info, events: new AbortController(), seenPlaying: !video.paused, saved: 0 };
+                     const options = { signal: videoSession.events.signal };
+                     video.addEventListener('playing', onCnoPlaying, options);
+                     video.addEventListener('pause', flushCnoCheckpoint, options);
+                     video.addEventListener('seeked', flushCnoCheckpoint, options);
+                     video.addEventListener('ended', flushCnoCheckpoint, options);
+                 }
+             }
+             if (video && resumeId === info.watchPath && resume >= 1 && video.readyState >= 1 && validWatchDuration(video.duration)) {
+                 if (resume < video.duration - 2) video.currentTime = resume;
+                 resume = undefined;
+             }
+             if (video && !video.paused) {
+                 videoSession.seenPlaying = true;
+                 if (Math.abs(video.currentTime - videoSession.saved) >= WATCH_CHECKPOINT_SECONDS) saveCnoVideo(false);
+             }
+             if (native && video) styleCnoDock(video);
+             if (info && document.body) mountCnoFavorite(info);
+             else favoriteButton?.remove();
+         }
+
+         function styleCnoDock(video) {
+             const player = video.closest('.pl');
+             const timeline = $('.vds-time-slider', player)?.closest('.vds-controls-group');
+             const transport = timeline?.nextElementSibling;
+             if (!player || !transport?.matches('.vds-controls-group') || timeline.dataset.ridoCnoDock) return;
+             player.dataset.ridoCnoPlayer = '';
+             player.dataset.testSkedpal ||= 'rido-cno-video-player';
+             timeline.dataset.ridoCnoDock = 'timeline';
+             timeline.dataset.testSkedpal = 'rido-cno-glass-timeline';
+             transport.dataset.ridoCnoDock = 'transport';
+             transport.dataset.testSkedpal = 'rido-cno-glass-transport';
+         }
+
+         function onCnoPlaying() {
+             if (videoSession) videoSession.seenPlaying = true;
+         }
+
+         function saveCnoVideo(urgent) {
+             if (lookingUpResume || !videoSession?.seenPlaying) return;
+             const { video, info, saved } = videoSession;
+             if (cnoTitleInfo(location.pathname)?.watchPath !== info.watchPath || video.currentTime < 1 ||
+                 (Math.abs(video.currentTime - saved) < .5 && !urgent)) return;
+             videoSession.saved = video.currentTime;
+             send(info, 'watch', { seconds: video.currentTime, duration: video.duration, urgent });
+         }
+
+         function flushCnoCheckpoint() { saveCnoVideo(true); }
+
+         function onCnoVisibility() {
+             if (document.hidden) flushCnoCheckpoint();
+             else if (!native) cnoLibrary.sync();
+         }
+
+         function mountCnoFavorite(info) {
+             const parent = $('.vds-controls > .vds-controls-group') || (!native ? document.body : null);
+             if (!parent) return;
+             if (!favoriteButton) {
+                 favoriteButton = document.createElement('button');
+                 favoriteButton.type = 'button';
+                 favoriteButton.className = 'tm-rido-cno-favorite';
+                 favoriteButton.dataset.testSkedpal = 'rido-cno-favorite';
+                 favoriteButton.addEventListener('click', onCnoFavorite, events);
+             }
+             const active = native ? (favoriteOverride?.id === info.id ? favoriteOverride.active :
+                 initial?.titleId === info.titleId && initial.type === info.type && initial.favorite === true) : cnoLibrary.favorite(info.id);
+             favoriteButton.textContent = active ? '♥ Favorited' : '♡ Favorite';
+             favoriteButton.setAttribute('aria-pressed', String(Boolean(active)));
+             if (parent === document.body) favoriteButton.style.cssText = 'position:fixed;inset:auto 12px 12px auto;z-index:1000';
+             else favoriteButton.removeAttribute('style');
+             if (favoriteButton.parentElement !== parent) parent.append(favoriteButton);
+         }
+
+         function onCnoFavorite(event) {
+             if (!event.isTrusted) return;
+             const info = cnoTitleInfo(location.pathname);
+             if (!info) return;
+             const favorite = favoriteButton.getAttribute('aria-pressed') !== 'true';
+             favoriteOverride = { id: info.id, active: favorite };
+             send(info, 'favorite', { favorite });
+             mountCnoFavorite(info);
+         }
+
+         function closeCnoPage(event) {
+             flushCnoCheckpoint();
+             if (event.persisted) return;
+             lifecycle.abort();
+             videoSession?.events.abort();
+             clearInterval(playerTimer);
+             clearInterval(syncTimer);
+             favoriteButton?.remove();
+         }
      }
 
      async function approveTvPairing() {
@@ -1247,6 +1577,7 @@
              }
              GM_setValue(WATCH_SYNC_CODE, code.host + '.' + code.token);
          }
+         if (cnoPage) { cnoLibrary.sync(true); return; }
          watchSyncConfigured = true;
          favoriteSyncSeeded = false;
          favoriteSyncCursor = '';
@@ -1544,6 +1875,10 @@
      }
 
      function remove(item, type) {
+         if (item.provider === 'cno') {
+             cnoLibrary.remove(item, type === 'favorite' ? 'favorite' : 'watch');
+             return;
+         }
          const k = type === 'favorite' ? FK : HK;
          save(k, read(k).filter(x => key(x) !== key(item)));
          if (type === 'history') queueWatchChange({ op: 'remove', id: key(item), at: Date.now() }, true);
@@ -4422,6 +4757,7 @@
 
      function card(item, type, prioritizeArtwork = false) {
          const movie = (item.type || 'tv') === 'movie';
+         const cno = item.provider === 'cno';
          const name = isTvApp && type === 'history' && !movie ? tvPlaybackDetails(item).title
              : (type === 'favorite' ? item.title : item.show) || slugTitle(item.slug);
          const wrapper = document.createElement('div');
@@ -4429,9 +4765,13 @@
 
          const link = document.createElement('a');
          link.className = 'episode-card tm-card';
-         link.href = item.url;
+         link.href = cno ? CNO_ORIGIN + cnoLibrary.playback(item).watchPath + '#rido-resume' : item.url;
          link.dataset.testSkedpal = type === 'history' ? 'rido-history-resume' : 'rido-favorite-open';
-         if (type === 'history') {
+         if (cno && isTvApp) link.onclick = function playSavedCno(event) {
+             event.preventDefault();
+             if (isPlayerActivation(event)) tvCnoContext.play?.(cnoLibrary.playback(item));
+         };
+         else if (type === 'history' && !cno) {
              link.onclick = onContinueWatchingClick;
          }
 
@@ -4443,7 +4783,7 @@
          if (prioritizeArtwork) img.fetchPriority = 'high';
          img.width = 120;
          img.height = 72;
-         if (isTvApp) loadTvSavedArtwork(img, item.poster);
+         if (isTvApp && !cno) loadTvSavedArtwork(img, item.poster);
          else {
              img.onerror = () => { img.style.display = 'none'; };
              img.src = item.poster || '';
@@ -4457,12 +4797,13 @@
          heading.textContent = name;
          info.append(heading);
 
-         if (!isTvApp || type !== 'favorite' || movie) {
+         if (cno || !isTvApp || type !== 'favorite' || movie) {
              const meta = document.createElement('div');
              meta.className = 'episode-meta tm-meta';
              meta.textContent = type === 'favorite'
                  ? `♥ Favorite ${movie ? 'Movie' : 'TV Series'}`
                  : movie ? 'Movie' : `Episode ${item.episode}, Season ${item.season}`;
+             if (cno) meta.textContent = (type === 'favorite' ? (movie ? 'Movie' : 'TV Series') : meta.textContent) + ' · CNO';
              if (isTvApp && type === 'history' && validWatchDuration(item.duration) &&
                  Number.isFinite(item.position) && item.position >= 1) {
                  const elapsed = Math.min(item.position, item.duration);
@@ -4524,6 +4865,7 @@
 
      function clearList(type) {
          save(type === 'favorite' ? FK : HK, []);
+         cnoLibrary.clear(type === 'favorite' ? 'favorite' : 'watch');
          if (type === 'history') queueWatchChange({ op: 'clear', at: Date.now() }, true);
          else queueSyncChange(FAVORITE_SYNC_QUEUE, { op: 'clear-favorites', at: Date.now() }, true);
          render();
@@ -4606,9 +4948,9 @@
 
      function render() {
          if (!HOME.test(location.pathname) || mobilePlayer) return;
-         const historyItems = read(HK).filter(Boolean).sort((a, b) => b.watchedAt - a.watchedAt);
+         const historyItems = [...read(HK).filter(Boolean), ...cnoLibrary.rows('watch')].sort((a, b) => b.watchedAt - a.watchedAt);
          const historyShelf = renderShelf('tm-history', 'Continue Watching', historyItems.slice(0, 12), 'history');
-         const favorites = read(FK).filter(Boolean).sort((a, b) => b.addedAt - a.addedAt);
+         const favorites = [...read(FK).filter(Boolean), ...cnoLibrary.rows('favorite')].sort((a, b) => b.addedAt - a.addedAt);
          renderShelf('tm-favorites', isTvApp ? 'My Favorites' : '♥ My Favorites', favorites, 'favorite', historyShelf);
          if (isTvApp && artworkCheckUrl) updateArtworkAction();
      }
@@ -4736,7 +5078,10 @@
          GM_registerMenuCommand('Rido · Pair a TV', approveTvPairing);
      }
      const watchSyncTimer = setInterval(function pollWatchHistory() {
-         if (!document.hidden || activePlayerFrame(playerWrapper())) syncWatchHistory();
+         if (!document.hidden || activePlayerFrame(playerWrapper())) {
+             syncWatchHistory();
+             cnoLibrary.sync();
+         }
      }, WATCH_SYNC_INTERVAL_MS);
      playerLifecycle.signal.addEventListener('abort', function stopWatchSync() {
          clearInterval(watchSyncTimer);
@@ -4760,5 +5105,6 @@
      if (isTvApp) syncWatchHistory();
      refresh();
      if (!isTvApp) syncWatchHistory();
+     cnoLibrary.sync();
      setInterval(refresh, 1500);
  });

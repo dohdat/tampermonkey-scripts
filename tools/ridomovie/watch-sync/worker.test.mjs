@@ -7,28 +7,54 @@ const token = 'a'.repeat(43);
 const endpoint = 'https://rido-watch-sync.example.workers.dev/v1/watch';
 
 function clients(t) {
-    const data = new Map();
-    const db = new DatabaseSync(':memory:');
-    t.after(() => db.close());
-    const storage = {
-        transactionSync: action => action(),
-        kv: { get: key => data.get(key), put: (key, row) => data.set(key, row) },
-        sql: { exec(query, ...params) {
-            const rows = db.prepare(query).all(...params);
-            return { toArray: () => rows };
-        } }
-    };
-    const history = new WatchHistory({ storage });
+    const histories = new Map();
+    function getHistory(name) {
+        if (histories.has(name)) return histories.get(name);
+        const data = new Map();
+        const db = new DatabaseSync(':memory:');
+        t.after(() => db.close());
+        const storage = {
+            transactionSync: action => action(),
+            kv: { get: key => data.get(key), put: (key, row) => data.set(key, row) },
+            sql: { exec(query, ...params) {
+                const rows = db.prepare(query).all(...params);
+                return { toArray: () => rows };
+            } }
+        };
+        const history = new WatchHistory({ storage });
+        const binding = { fetch: (url, init) => history.fetch(new Request(url, init)) };
+        histories.set(name, binding);
+        return binding;
+    }
     const env = {
         SYNC_TOKEN: token,
-        HISTORY: { idFromName: name => name, get: () => ({ fetch: (url, init) => history.fetch(new Request(url, init)) }) }
+        HISTORY: { idFromName: name => name, get: getHistory }
     };
-    return (changes = [], credential = token) => relay.fetch(new Request(endpoint, {
+    return (changes = [], credential = token, cno = false) => relay.fetch(new Request(endpoint + (cno ? '/cno' : ''), {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + credential, 'Content-Type': 'application/json' },
         body: JSON.stringify(changes)
     }), env);
 }
+
+test('CNO checkpoints and Favorites share authentication and stay independent of Rido clients', async t => {
+    const send = clients(t);
+    const at = Date.now() - 1000;
+    const poster = 'https://image.tmdb.org/t/p/w185/tunnel.jpg';
+    const watch = { op: 'watch', id: 'tv:70440', path: '/watch/show/70440/2/3', at, show: 'Tunnel', seconds: 51, duration: 2800, poster };
+    const favorite = { op: 'favorite', id: watch.id, path: '/show/70440', at, title: 'Tunnel', poster };
+    const sync = { op: 'favorites-sync' };
+    const copy = async () => (await send([sync], token, true)).json();
+    assert.equal((await send([sync, watch], 'b'.repeat(43), true)).status, 401);
+    await send([sync, watch, favorite, { ...watch, id: 'tv:42' }], token, true);
+    assert.deepEqual((await copy()).entries, [{ ...watch, title: '' }]);
+    assert.deepEqual((await copy()).favorites.entries, [favorite]);
+    await send([{ op: 'clear', at: at + 10 }, { op: 'clear-favorites', at: at + 10 }, sync]);
+    assert.equal((await copy()).entries[0].seconds, 51);
+    await send([sync, { op: 'unfavorite', id: watch.id, at: at + 20 }], token, true);
+    await send([sync, favorite], token, true);
+    assert.equal((await copy()).favorites.entries[0].op, 'unfavorite');
+});
 
 test('only the owner can exchange watch data', async t => {
     const send = clients(t);

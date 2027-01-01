@@ -3055,6 +3055,8 @@ button.global-search-result:not(:disabled,.global-search-result--disabled):hover
 .calendar-day-col>.calendar-event:not(.calendar-event--draft),
 .calendar-day-col>.calendar-event--grouped-joined{border-block-width:var(--size-2px);background-clip:padding-box}
 .calendar-day-col>.calendar-event--pinned{container:calendar-pinned-event / inline-size}
+.calendar-day-col>.calendar-event--task{container:calendar-task-event / inline-size}
+.calendar-day-col>.calendar-event--task.calendar-event--pinned{container-name:calendar-task-event calendar-pinned-event}
 .calendar-event--dragging{cursor:all-scroll!important;opacity:.88;z-index:calc(var(--z-toolbar) + 4);box-shadow:var(--shadow-float-lg);will-change:top}
 .calendar-event--dragging *{cursor:all-scroll!important}
 [data-test-skedpal="calendar-drag-readout"]{position:fixed;z-index:var(--z-tooltip);max-width:min(var(--size-320px),calc(100vw - var(--size-24px)));padding:var(--space-0-35) var(--space-0-55);border:var(--size-1px) solid rgba(var(--color-slate-400-rgb),.42);border-radius:var(--radius-ui-sm);background:var(--color-slate-900);color:var(--color-slate-100);box-shadow:var(--shadow-card);pointer-events:none}
@@ -3503,6 +3505,23 @@ a:hover .open-in-new-tab-icon,a:focus-visible .open-in-new-tab-icon{opacity:1;tr
     padding-inline-end:calc(var(--size-60px) + var(--size-30px) + var(--space-0-55))
   }
   .calendar-event--pinned>.calendar-event-status-wrap{right:calc(var(--size-60px) + var(--space-0-55))}
+}
+
+@container calendar-task-event (width < 14rem){
+  .calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)>.calendar-event-title{
+    display:-webkit-box;padding-inline-end:var(--size-20px);word-break:normal;-webkit-line-clamp:2
+  }
+  .calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task) .calendar-event-title-main{
+    display:inline;overflow:visible;word-break:inherit
+  }
+  .calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task) .calendar-event-title-main>.custom-timemap-indicator{translate:none}
+  .calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)>.calendar-event-time{padding-inline-end:0}
+  .calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task):has(>.calendar-event-status-wrap)>.calendar-event-title{
+    padding-inline-end:calc(var(--size-20px) * 2 + var(--space-0-35))
+  }
+  .calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)>.calendar-event-status-wrap{
+    right:calc(var(--size-20px) + var(--space-0-35) * 2)
+  }
 }
 
 .calendar-all-day-row>.calendar-event.calendar-all-day-span{min-height:var(--size-20px);padding-block:var(--size-1px)}

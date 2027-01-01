@@ -496,13 +496,15 @@ describe("calendar render", () => {
   });
 
   it("keeps the browser's localized labels when reusing the event time formatter", async () => {
-    const { formatEventStartTime, formatEventTimeRange } = await import("../src/ui/calendar-event-formatting.js");
+    const { formatCompactEventTimeRange, formatEventStartTime, formatEventTimeRange } = await import("../src/ui/calendar-event-formatting.js");
     const start = new Date(2026, 0, 6, 9, 15);
     const end = new Date(2026, 0, 6, 14, 5);
     const nativeLabel = (date) => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     assert.strictEqual(formatEventStartTime(start), nativeLabel(start));
     assert.strictEqual(formatEventStartTime(new Date(NaN)), nativeLabel(new Date(NaN)));
     assert.strictEqual(formatEventTimeRange(start, end), `${nativeLabel(start)} - ${nativeLabel(end)}`);
+    const tomorrow = new Date(2026, 0, 7, 1, 30);
+    assert.strictEqual(formatCompactEventTimeRange(start, tomorrow), formatEventTimeRange(start, tomorrow));
   });
 
   it("uses an inline start time for task cards shorter than 30 minutes", async () => {
@@ -538,6 +540,7 @@ describe("calendar render", () => {
     await renderCalendar(tasks);
 
     const events = findByTestId(domRefs.calendarGrid, "calendar-event");
+    assert.equal(Number(domRefs.calendarGrid.style["--calendar-visible-day-count"]), findByTestId(domRefs.calendarGrid, "calendar-day-col").length);
     const rows = findByTestId(events[0], "calendar-event-task-row");
     const title = findByTestId(events[0], "calendar-event-title")[0];
     const time = findByTestId(events[0], "calendar-event-time")[0];
@@ -561,7 +564,7 @@ describe("calendar render", () => {
     assert.strictEqual(longRows.length, 0);
     assert.strictEqual(longTitle.parentElement, events[1]);
     assert.strictEqual(longTime.parentElement, events[1]);
-    assert.strictEqual(longTime.textContent, "10:00 AM - 10:30 AM");
+    assert.strictEqual(longTime.textContent, "10:00–10:30 AM");
   });
 
   it("renders holiday toggle state in the day header", async () => {

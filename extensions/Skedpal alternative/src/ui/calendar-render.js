@@ -6,6 +6,7 @@ import {
 } from "./calendar-layout.js";
 import {
   CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES,
+  CALENDAR_VISIBLE_DAY_COUNT_PROPERTY,
   EIGHT,
   HOURS_PER_DAY,
   ICON_BUTTON_VARIANT_DEFAULT,
@@ -30,7 +31,7 @@ import { buildTintedCardBackground, getTaskBackgroundStyles } from "./task-backg
 import { state } from "./state/page-state.js";
 import { applyCalendarEventAccessibility } from "./calendar-event-accessibility.js";
 import { getCalendarPatternRemSize } from "./calendar-event-pattern.js";
-import { formatEventStartTime, formatEventTimeRange } from "./calendar-event-formatting.js";
+import { formatCompactEventTimeRange, formatEventStartTime, formatEventTimeRange } from "./calendar-event-formatting.js";
 import {
   buildCalendarEventStatusWrap,
   buildEventTitle,
@@ -356,9 +357,10 @@ function appendCalendarEventTaskContent(block, title, time) {
 function buildCalendarEventTime(item, { dueReminderBadge, isInlineEvent }) {
   const time = document.createElement("div");
   time.className = "calendar-event-time";
+  const formatRange = item.event.source === "external" ? formatEventTimeRange : formatCompactEventTimeRange;
   time.textContent = isInlineEvent
     ? formatEventStartTime(item.eventStart)
-    : formatEventTimeRange(item.eventStart, item.eventEnd);
+    : formatRange(item.eventStart, item.eventEnd);
   time.setAttribute("data-test-skedpal", "calendar-event-time");
   if (dueReminderBadge) {
     time.appendChild(dueReminderBadge);
@@ -544,6 +546,7 @@ export function renderCalendarGrid(range, events, timeMapColorById, calendarGrid
   body.style.gridTemplateColumns = "var(--calendar-time-column-width, 90px) 1fr";
   const timeCol = buildCalendarTimeColumn();
   const displayDays = options.displayDays || getCalendarDisplayDays(range);
+  calendarGrid.style.setProperty(CALENDAR_VISIBLE_DAY_COUNT_PROPERTY, String(displayDays.length));
   const daysWrap = buildCalendarDays(displayDays, timedEvents, timeMapColorById, patternRemSize);
   body.appendChild(timeCol);
   body.appendChild(daysWrap);

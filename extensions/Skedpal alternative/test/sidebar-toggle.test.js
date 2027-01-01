@@ -53,8 +53,14 @@ describe("sidebar toggle", () => {
 
     toggleBtn.listeners.click();
     assert.strictEqual(appShell.dataset.sidebarExpanded, "true");
-    sidebar.listeners.click();
+    sidebar.listeners.click({ target: { closest: () => null } });
+    assert.strictEqual(appShell.dataset.sidebarExpanded, "true");
+    sidebar.listeners.click({ target: { closest: (selector) => selector.includes("button[data-view]") } });
     assert.ok(!("sidebarExpanded" in appShell.dataset));
+
+    toggleBtn.listeners.click();
+    sidebar.listeners.keydown({ key: "Escape", preventDefault() {} });
+    assert.strictEqual(toggleBtn.attributes["aria-expanded"], "false");
 
     cleanup();
     assert.strictEqual(toggleBtn.listeners.click, undefined);
@@ -122,12 +128,37 @@ describe("sidebar toggle", () => {
     syncSidebarPinnedPreference(true, { appShell, sidebarToggleBtn: toggleBtn });
     assert.strictEqual(appShell.dataset.sidebarPinned, "true");
     assert.strictEqual(appShell.dataset.sidebarExpanded, "true");
-    sidebar.listeners.click();
+    sidebar.listeners.click({ target: { closest: (selector) => selector.includes("button[data-view]") } });
     assert.strictEqual(appShell.dataset.sidebarExpanded, "true");
 
     syncSidebarPinnedPreference(false, { appShell, sidebarToggleBtn: toggleBtn });
     assert.ok(!("sidebarPinned" in appShell.dataset));
     assert.ok(!("sidebarExpanded" in appShell.dataset));
     cleanup();
+  });
+
+  it("uses the drawer on a narrow screen and restores the saved pin when widened", () => {
+    const appShell = new FakeElement();
+    const sidebarToggleBtn = new FakeElement();
+    const compactMedia = new FakeElement();
+    compactMedia.matches = true;
+    const options = { appShell, sidebarToggleBtn, compactMedia };
+    const cleanup = initSidebarToggle(options);
+    syncSidebarPinnedPreference(true, options);
+    assert.equal(appShell.dataset.sidebarPinPreference, "true");
+    assert.equal(appShell.dataset.sidebarPinned, undefined);
+    sidebarToggleBtn.listeners.click();
+    assert.equal(sidebarToggleBtn.attributes["aria-expanded"], "true");
+
+    compactMedia.matches = false;
+    compactMedia.listeners.change();
+    assert.equal(appShell.dataset.sidebarPinned, "true");
+
+    compactMedia.matches = true;
+    compactMedia.listeners.change();
+    assert.equal(appShell.dataset.sidebarPinned, undefined);
+    assert.equal(sidebarToggleBtn.attributes["aria-expanded"], "false");
+    cleanup();
+    assert.equal(compactMedia.listeners.change, undefined);
   });
 });

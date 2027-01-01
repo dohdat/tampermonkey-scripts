@@ -180,7 +180,7 @@ describe("animation styles", () => {
     assert.ok(css.includes(".calendar-day-col>.calendar-event--task.calendar-event--pinned{container-name:calendar-task-event calendar-pinned-event}"));
     assert.match(css, /@container calendar-task-event \(width < 14rem\)\{\s*\.calendar-day-col>\.calendar-event--task:not\(\.calendar-event--inline-task\)>\.calendar-event-title\{\s*display:-webkit-box;padding-inline-end:var\(--size-20px\);word-break:normal;-webkit-line-clamp:2/u);
     assert.match(css, /\.calendar-event-title-main\{\s*display:inline;overflow:visible;word-break:inherit/u);
-    assert.ok(css.includes(".calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)>.calendar-event-time{padding-inline-end:0}"));
+    assert.ok(css.includes(".calendar-day-col>.calendar-event--task:not(.calendar-event--inline-task)>.calendar-event-time{padding-inline-end:0;white-space:nowrap}"));
   });
 
   it("keeps active pin badges opaque on patterned calendar cards", () => {

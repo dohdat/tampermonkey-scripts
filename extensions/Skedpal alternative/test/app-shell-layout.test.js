@@ -167,9 +167,8 @@ describe("app shell layout", () => {
     assert.ok(
       css.includes("@media (max-width:95.9375rem){")
     );
-    assert.ok(
-      css.includes(".sidebar{position:fixed;left:0;top:0;z-index:var(--z-modal);height:100dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;transform:translate3d(-100%,0,0);will-change:transform;backface-visibility:hidden;contain:paint}")
-    );
+    assert.match(css, /\.sidebar\{position:fixed;[^}]*overflow-y:auto;[^}]*transform:translate3d\(-100%,0,0\);visibility:hidden/u);
+    assert.ok(css.includes('.app-shell[data-sidebar-expanded="true"] .sidebar{transform:translate3d(0,0,0);visibility:visible}'));
     assert.ok(
       css.includes(".sidebar-backdrop{display:block;position:fixed;inset:0;background:rgba(var(--color-slate-980-rgb), .78);z-index:calc(var(--z-modal) - 1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--motion-base) ease,visibility 0s linear var(--motion-base);will-change:opacity}")
     );
@@ -1575,6 +1574,16 @@ describe("app shell layout", () => {
     const css = readProjectFile("styles", "tailwind.input.css");
 
     assert.match(css, /\.calendar-schedule-group-outline::before\{[^}]*border-radius:var\(--radius-ui-block\)\}/);
+  });
+
+  it("contains compact calendar scrolling and gives the split panes their own rows", () => {
+    const css = readProjectFile("styles", "tailwind.input.css");
+    const markup = readProjectFile("pages", "index.html");
+    assert.match(markup, /id="calendar-grid"[^>]+role="region" aria-label="Calendar schedule" tabindex="0"/u);
+    assert.match(css, /\[data-test-skedpal="calendar-grid"\]\{\s*--calendar-time-column-width:var\(--size-60px\)[^}]+overflow:auto;scrollbar-width:thin/u);
+    assert.match(css, /\.calendar-grid :is\(\.calendar-sticky-header,\.calendar-grid-body\)\{[^}]*var\(--calendar-visible-day-count,1\) \* var\(--calendar-min-day-width\)/u);
+    assert.ok(css.includes('[data-test-skedpal="tasks-calendar-split"][data-split-layout="true"]>[data-test-skedpal="calendar-view"]{grid-row:1;margin-top:0}'));
+    assert.match(css, /right:clamp\(var\(--space-0-5\),var\(--calendar-range-menu-right\),calc\(100% - var\(--calendar-range-menu-width\)/u);
   });
 
   it("limits stacked checklist titles and reserves space for the time range", () => {

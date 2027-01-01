@@ -22,12 +22,12 @@ export const TIME_MAP_LABEL_HOURS = [ZERO, THREE, SIX, NINE, TWELVE, FIFTEEN, EI
 export const DATE_PICKER_SUGGESTED_COUNT = THREE;
 export const CALENDAR_ALL_DAY_LABEL = "All day", CALENDAR_ALL_DAY_ROW_LABEL = "All-day", CALENDAR_ALL_DAY_VISIBLE_LIMIT = TWO, CALENDAR_ALL_DAY_SPLIT_VISIBLE_LIMIT = ONE, CALENDAR_MONTH_EVENT_VISIBLE_LIMIT = THREE;
 export const CALENDAR_INLINE_EVENT_MAX_DURATION_MINUTES = TWENTY_NINE, CALENDAR_TOOLBAR_HEIGHT_PROPERTY = "--calendar-toolbar-height";
+export const COMPACT_WORKSPACE_MEDIA_QUERY = "(max-width: 64rem)", CALENDAR_VISIBLE_DAY_COUNT_PROPERTY = "--calendar-visible-day-count";
 export const CALENDAR_HOLIDAY_RANGE_MAX_DAYS = 366;
 export const CALENDAR_VIDEO_LINK_DESCRIPTION_PREFIX = "Video link:";
 export const CALENDAR_TASK_BATCH_DRAG_TOOLTIP_PREFIX = "Task batch: ", CALENDAR_TASK_BATCH_DRAG_TOOLTIP_SUFFIX = ". Drag any linked task to move the batch. Shift-drag to move only this task.";
 export const VIDEO_MEETING_HOST_PATTERNS = Object.freeze([/(^|\.)webex\.com$/i, /(^|\.)zoom\.us$/i, /(^|\.)meet\.google\.com$/i, /(^|\.)teams\.microsoft\.com$/i, /(^|\.)teams\.live\.com$/i, /(^|\.)meet\.jit\.si$/i, /(^|\.)jitsi\.org$/i, /(^|\.)whereby\.com$/i, /(^|\.)gotomeeting\.com$/i, /(^|\.)bluejeans\.com$/i, /(^|\.)ringcentral\.com$/i, /(^|\.)8x8\.vc$/i, /(^|\.)chime\.aws$/i]);
-export const SETTINGS_TASK_ORGANIZATION_BATCH_SIZE = 20;
-export const SETTINGS_TASK_ORGANIZATION_CACHE_LIMIT = 500;
+export const SETTINGS_TASK_ORGANIZATION_BATCH_SIZE = 20, SETTINGS_TASK_ORGANIZATION_CACHE_LIMIT = 500;
 export const SETTINGS_TASK_ORGANIZATION_LOADING_LABEL = "Reviewing...";
 export const DURATION_STEPPER_INCREMENT = ONE, DURATION_STEPPER_DECREMENT = -ONE, DURATION_STEPPER_HOLD_DELAY_MS = 350, DURATION_STEPPER_HOLD_INTERVAL_MS = 90;
 export const DATE_PICKER_TIME_HOLD_DELAY_MS = 350, DATE_PICKER_TIME_HOLD_INTERVAL_MS = 90;

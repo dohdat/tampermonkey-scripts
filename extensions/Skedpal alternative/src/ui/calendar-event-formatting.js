@@ -14,6 +14,12 @@ export function formatEventTimeRange(start, end) {
   return `${startLabel} - ${endLabel}`;
 }
 
+export function formatCompactEventTimeRange(start, end) {
+  const sameDay = start.toDateString() === end.toDateString();
+  if (!sameDay || !(end >= start)) {return formatEventTimeRange(start, end);}
+  return eventTimeFormatter.formatRange(start, end).replaceAll("\u202f", " ").replace(/\s*–\s*/g, "–");
+}
+
 export function formatCalendarEventTiming(start, end, allDay = false) {
   if (!start || !end) {return null;}
   const first = new Date(start);
